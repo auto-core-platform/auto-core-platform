@@ -11,6 +11,7 @@ export interface IncomingReceiptItem {
   itemId: string;
   quantity: number;
   locationId?: string;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 }
 
 export interface PoItemSummary {
@@ -27,6 +28,9 @@ export interface ValidatedAggregatedReceiptItem {
   received: IncomingReceiptItem;
   poItem: PoItemSummary;
   quantityReceived: Decimal;
+  /** Units beyond the open rest, with the decision taken for them (zero when within the rest). */
+  excess: Decimal;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 }
 
 export interface ReceivedReservationState {
@@ -34,12 +38,40 @@ export interface ReceivedReservationState {
   detached_at: Date | null;
 }
 
+/** Resolves a quantity above the open rest by the given decision, or refuses it without one. */
+function applyOverDelivery(
+  aggregate: ValidatedAggregatedReceiptItem,
+  currentItem: PoItemSummary,
+): void {
+  const { quantity, overDelivery } = aggregate;
+  const rest = new Decimal(currentItem.quantity).sub(
+    currentItem.quantity_received,
+  );
+  if (quantity.lte(rest)) {
+    return;
+  }
+  if (!overDelivery || rest.lte(0)) {
+    const sku = currentItem.catalog_item?.sku ?? currentItem.catalog_item_id;
+    throw new BadRequestException({
+      code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+      message: `Cannot receive more than ordered for ${sku}: ${rest.toString()} open`,
+      sku,
+      remaining: rest.toString(),
+    });
+  }
+  aggregate.excess = quantity.sub(rest);
+  if (overDelivery === 'REJECT') {
+    aggregate.quantity = rest;
+  }
+}
+
 /**
  * Aggregates incoming received items by purchase order item and validates:
  * - itemId exists
  * - itemId belongs to the purchase order
  * - Item exists in current database snapshot
- * - Aggregated received quantity does not exceed ordered quantity
+ * - Aggregated received quantity does not exceed ordered quantity, unless an over-delivery decision was given
+ *   (ACCEPT books everything, REJECT books only the open rest)
  */
 export function aggregateAndValidateReceiptItems(
   receivedItems: IncomingReceiptItem[],
@@ -74,34 +106,22 @@ export function aggregateAndValidateReceiptItems(
         received,
         poItem,
         quantityReceived: new Decimal(currentItem?.quantity_received ?? 0),
+        excess: new Decimal(0),
+        overDelivery: received.overDelivery,
       });
     }
   }
 
   const validatedAggregatedItems = Array.from(aggregatedReceived.values());
 
-  for (const { poItem, quantity, received } of validatedAggregatedItems) {
+  for (const aggregate of validatedAggregatedItems) {
+    const { poItem, received } = aggregate;
     const currentItem = currentItemsMap.get(poItem.id);
     if (!currentItem) {
       throw new BadRequestException(`Item ${received.itemId} not found in DB`);
     }
 
-    if (
-      new Decimal(currentItem.quantity_received)
-        .add(quantity)
-        .gt(new Decimal(currentItem.quantity))
-    ) {
-      const remaining = new Decimal(currentItem.quantity).sub(
-        new Decimal(currentItem.quantity_received),
-      );
-      const sku = currentItem.catalog_item?.sku ?? currentItem.catalog_item_id;
-      throw new BadRequestException({
-        code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
-        message: `Cannot receive more than ordered for ${sku}: ${remaining.toString()} open`,
-        sku,
-        remaining: remaining.toString(),
-      });
-    }
+    applyOverDelivery(aggregate, currentItem);
   }
 
   return validatedAggregatedItems;
