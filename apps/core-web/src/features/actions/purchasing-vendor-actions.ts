@@ -111,7 +111,8 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     label: t('actions.send'),
     icon: Mail,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: (po) => po.status === 'DRAFT',
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onSend }) => onSend(po),
   }
 

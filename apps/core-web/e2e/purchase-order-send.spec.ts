@@ -26,7 +26,16 @@ async function mockDraftOrder(page: Page, sendResponse: { status: number; body: 
     status: "DRAFT",
     vendor_id: VENDOR_ID,
     vendor,
-    items: [],
+    items: [
+      {
+        id: "item-1",
+        catalog_item_id: "cat-1",
+        quantity: 10,
+        quantity_received: 0,
+        unit_cost: 15.0,
+        catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+      },
+    ],
   });
   const json = (body: () => unknown) => async (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback();

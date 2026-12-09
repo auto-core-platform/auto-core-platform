@@ -188,6 +188,16 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(sent.send).not.toHaveBeenCalled();
   });
 
+  it('rejects an order without lines and sends no e-mail', async () => {
+    const empty = build({ order: { ...orderRow, items: [] } });
+    await expect(empty.service.send('po-1', {})).rejects.toMatchObject({
+      response: { code: 'PURCHASE_ORDER_NO_ITEMS' },
+    });
+    expect(empty.send).not.toHaveBeenCalled();
+    expect(empty.page.pdf).not.toHaveBeenCalled();
+    expect(empty.purchase.markAsSent).not.toHaveBeenCalled();
+  });
+
   it('returns 404 for an order outside the tenant scope', async () => {
     const { service } = build({ order: null });
     await expect(service.renderPdf('po-x')).rejects.toBeInstanceOf(

@@ -106,6 +106,15 @@ describe('purchase order lock actions (AUT-1555)', () => {
     expect(sendIds('DRAFT', 'TECH')).toEqual([])
   })
 
+  it('does not enable send by e-mail for a draft without items (AUT-1568)', () => {
+    const empty = poRecord({ status: 'DRAFT', items: [] })
+    expect(detail.send.isEnabled(empty)).toBe(false)
+    const mode = typeof detail.send.whenUnavailable === 'function' ? detail.send.whenUnavailable(empty) : detail.send.whenUnavailable
+    expect(mode).toBe('disable')
+    expect(detail.send.isEnabled(poRecord())).toBe(true)
+    expect(filterEntityActions([detail.send], accessForRole('ADMIN'), empty)).toEqual([])
+  })
+
   it('offers delete item via Cmd+K only on drafts', () => {
     const deleteIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
       filterEntityActions([detail.deleteItem], accessForRole('ADMIN'), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)

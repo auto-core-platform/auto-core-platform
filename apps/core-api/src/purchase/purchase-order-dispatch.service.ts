@@ -60,6 +60,13 @@ export class PurchaseOrderDispatchService {
     data: PurchaseOrderDocumentData;
   }> {
     const data = await this.loadDocumentData(id);
+    return this.renderData(data, language);
+  }
+
+  private async renderData(
+    data: PurchaseOrderDocumentData,
+    language: DisplayLanguage,
+  ) {
     const pdf = await this.renderHtmlToPdf(
       buildPurchaseOrderHtml(data, language),
     );
@@ -68,14 +75,20 @@ export class PurchaseOrderDispatchService {
 
   async send(id: string, dto: SendPurchaseOrderDto) {
     const language = dto.language ?? 'de';
-    const { pdf, filename, data } = await this.renderPdf(id, language);
     const status = await this.currentStatus(id);
     if (status !== PurchaseOrderStatus.DRAFT) {
       throw new BadRequestException(
         'Only DRAFT purchase orders can be marked as sent',
       );
     }
-    const recipient = (dto.recipientEmail ?? data.vendor.email).trim();
+    const loaded = await this.loadDocumentData(id);
+    if (loaded.lines.length === 0) {
+      throw new UnprocessableEntityException({
+        code: 'PURCHASE_ORDER_NO_ITEMS',
+        message: 'Add at least one item before marking the order as sent.',
+      });
+    }
+    const recipient = (dto.recipientEmail ?? loaded.vendor.email).trim();
     if (!isPlainEmailAddress(recipient)) {
       throw new BadRequestException({
         code: CODES.PURCHASE_ORDER_RECIPIENT_INVALID,
@@ -83,6 +96,7 @@ export class PurchaseOrderDispatchService {
       });
     }
 
+    const { pdf, filename, data } = await this.renderData(loaded, language);
     await this.deliver(recipient, data, language, filename, pdf);
 
     const updated = await this.purchaseService.markAsSent(id);
