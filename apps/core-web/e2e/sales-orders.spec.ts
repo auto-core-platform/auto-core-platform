@@ -394,6 +394,143 @@ test.describe('Sales order editor save (AUT-1202)', () => {
   })
 })
 
+test.describe('Sales order draft without lines (AUT-1619)', () => {
+  test.use({ viewport: PHONE })
+
+  for (const scenario of [
+    { name: 'picking a customer', url: '/sales-orders/new', fromCustomer: false },
+    {
+      name: 'opening from the customer',
+      url: '/sales-orders/new?customerId=cust-so-1',
+      fromCustomer: true,
+    },
+  ]) {
+    test(`${scenario.name} sends no POST and Cancel leaves no draft at 375px`, async ({ page }, testInfo) => {
+      const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+      const writes: string[] = []
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+      })
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+        route.fulfill({ json: createMockListResponse([customer]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+        route.fulfill({ json: createMockListResponse([]) }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+        route.fulfill({ json: customer }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+        if (route.request().method() !== 'GET') writes.push(route.request().method())
+        await route.fulfill({ json: createMockListResponse([]) })
+      })
+
+      await new AutoCorePage(page, deSales.orders.create.title).navigate(scenario.url)
+      if (scenario.url.includes('customerId')) {
+        await expect(page.getByRole('combobox').first()).toContainText(/Ada Lovelace/i)
+      } else {
+        await page.getByRole('combobox').first().click()
+        await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+      }
+
+      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      expect(writes).toEqual([])
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      const body = await page.screenshot()
+      if (scenario.fromCustomer) {
+        await testInfo.attach('sales-order-from-customer-no-post-de-375', { body, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('sales-order-customer-picked-no-post-de-375', { body, contentType: 'image/png' })
+      }
+
+      await page.getByRole('button', { name: deSales.shared.cancel }).click()
+      await expect(page).toHaveURL(/\/sales-orders$/)
+      expect(writes).toEqual([])
+      expect(errors).toEqual([])
+    })
+  }
+})
+
+test.describe('Sales order emptied draft (AUT-1619)', () => {
+  test.use({ viewport: PHONE })
+
+  test('Cancel deletes a created draft whose line was removed at 375px', async ({ page }, testInfo) => {
+    const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
+    const writes: string[] = []
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-empty-1', order_number: 'SO-2026-0700', status: 'DRAFT', customer }),
+      items: [{ id: 'line-1' }],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      const method = route.request().method()
+      if (method === 'POST') {
+        writes.push(method)
+        await route.fulfill({ status: 201, json: saved() })
+        return
+      }
+      await route.fulfill({ json: createMockListResponse([]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/capped-count'), (route) =>
+      route.fulfill({ json: { count: 0, isCapped: false } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-empty-1'), async (route) => {
+      const method = route.request().method()
+      if (method !== 'GET') writes.push(method)
+      await route.fulfill(method === 'DELETE' ? { status: 204 } : { json: { ...saved(), items: [] } })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+    const created = page.waitForResponse((res) => res.request().method() === 'POST')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OIL-1/ }).click()
+    await created
+
+    const emptied = page.waitForResponse((res) => res.request().method() === 'PATCH')
+    await page.getByRole('button', { name: /entfernen/ }).first().click()
+    await emptied
+    await testInfo.attach('sales-order-line-removed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: deSales.shared.cancel }).click()
+    await expect(page).toHaveURL(/\/sales-orders$/)
+    expect(writes).toEqual(['POST', 'PATCH', 'DELETE'])
+    // The list must be rendered (not a skeleton) and must not contain the deleted draft.
+    await expect(page.getByRole('heading', { name: deSales.orders.list.title })).toBeVisible()
+    await expect(page.getByPlaceholder(deSales.orders.list.searchPlaceholder)).toBeVisible()
+    await expect(page.getByText('SO-2026-0700')).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('sales-order-emptied-draft-cancelled-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Sales order line validation (AUT-1616)', () => {
   test.use({ viewport: PHONE })
 
