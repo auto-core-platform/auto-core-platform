@@ -29,6 +29,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import { PEEK_SEARCH_PARAM } from '@/features/peek/peek-search-param'
 
+vi.mock('@/pages/sales/InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 vi.mock('@/api/vehicles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/vehicles')>()
   return {

@@ -7,10 +7,12 @@ import {
   ValidateNested,
   IsNumber,
   IsOptional,
+  IsBoolean,
   Min,
   Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { TrimText } from '../../common/validation/trimmed-text.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreatePurchaseInvoiceLineDto {
@@ -20,8 +22,9 @@ export class CreatePurchaseInvoiceLineDto {
   purchaseOrderItemId?: string;
 
   @ApiProperty()
+  // Blank after trim is rejected in the service with a dedicated error code.
+  @TrimText()
   @IsString()
-  @IsNotEmpty()
   description!: string;
 
   @ApiProperty()
@@ -49,8 +52,9 @@ export class CreatePurchaseInvoiceDto {
   vendorId!: string;
 
   @ApiProperty()
+  // Blank after trim is rejected in the service with a dedicated error code.
+  @TrimText()
   @IsString()
-  @IsNotEmpty()
   vendorInvoiceNumber!: string;
 
   @ApiProperty()
@@ -63,9 +67,31 @@ export class CreatePurchaseInvoiceDto {
   @IsNotEmpty()
   dueDate!: string;
 
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Gross total printed on the paper bill. Omit to keep, null to clear.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999.99)
+  documentTotal?: number | null;
+
   @ApiProperty({ type: [CreatePurchaseInvoiceLineDto] })
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreatePurchaseInvoiceLineDto)
   items!: CreatePurchaseInvoiceLineDto[];
+}
+
+export class PostPurchaseInvoiceDto {
+  @ApiPropertyOptional({
+    description:
+      'Confirms posting although the bill total differs from the document total.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  acknowledgeTotalDifference?: boolean;
 }

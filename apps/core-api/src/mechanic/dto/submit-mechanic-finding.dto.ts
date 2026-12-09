@@ -1,3 +1,4 @@
+import { AgentProposalStatus } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -22,7 +23,7 @@ export class SubmitMechanicFindingDto {
     type: [String],
     format: 'uuid',
     description:
-      'Workshop media ids uploaded by this mechanic for the task. Foreign or closed-task media is rejected.',
+      'Workshop media ids uploaded by this mechanic for the task. Omitted: all authorized task media are attached. Empty list: no media. Foreign or closed-task media is rejected.',
   })
   @IsOptional()
   @IsArray()
@@ -59,4 +60,10 @@ export class SubmitMechanicFindingResponseDto {
 
   @ApiProperty({ example: 'workshop_order.mechanic_finding' })
   actionType!: string;
+
+  @ApiProperty({ enum: AgentProposalStatus })
+  status!: AgentProposalStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
 }

@@ -13,6 +13,7 @@ type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
     defaultLocations: {
       select: {
         warehouse_root_id: true;
+        location_id: true;
         location: { select: { name: true } };
       };
     };
@@ -42,13 +43,23 @@ export function filterAtpStocks(
   );
 }
 
-/** List column "Standardplatz": the site-wide default, else the first warehouse default. */
+/** List column "Standardplatz": the site-wide default, else the first warehouse default (rows are ordered). */
 function pickListDefaultLocationName(
   defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
 ): string | null {
   const preferred =
     defaults.find((entry) => entry.warehouse_root_id === null) ?? defaults[0];
   return preferred?.location.name ?? null;
+}
+
+/** All default bins of the article in this site; the client picks per warehouse root (backend rule). */
+function toDefaultLocations(
+  defaults: CatalogItemWithStocksAndBrand['defaultLocations'],
+): { warehouse_root_id: string | null; location_id: string }[] {
+  return defaults.map((entry) => ({
+    warehouse_root_id: entry.warehouse_root_id,
+    location_id: entry.location_id,
+  }));
 }
 
 /** Newest supplier price per vendor (purchase-side price source, before `cost_price`). */
@@ -70,6 +81,19 @@ function toVendorCosts(
   }));
 }
 
+/** Vendors supplying the item's brand; only loaded for other-brand searches. */
+function toBrandVendors(
+  item: CatalogItemWithStocksAndBrand,
+): { id: string; name: string }[] | undefined {
+  const brand = item.brand as {
+    vendors?: { id: string; name: string }[];
+  } | null;
+  return brand?.vendors?.map((vendor) => ({
+    id: vendor.id,
+    name: vendor.name,
+  }));
+}
+
 export function transformInventoryListItem(
   item: CatalogItemWithStocksAndBrand,
   atpService: AtpService,
@@ -81,6 +105,7 @@ export function transformInventoryListItem(
     tenantId: item.tenant_id,
   });
   const available = totals.quantityAvailable.toNumber();
+  const brandVendors = toBrandVendors(item);
 
   let status: 'IN_STOCK' | 'OUT_OF_STOCK' | 'SUPERSEDED';
   if (item.superseded_by) {
@@ -97,6 +122,7 @@ export function transformInventoryListItem(
     name: item.name,
     brand: item.brand?.name || '',
     brand_id: item.brand_id,
+    ...(brandVendors ? { brand_vendors: brandVendors } : {}),
     price: Number(item.retail_price),
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
     vendor_costs: toVendorCosts(item.vendorArticles),
@@ -104,6 +130,7 @@ export function transformInventoryListItem(
     quantity_available: available,
     warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',
     default_location: pickListDefaultLocationName(item.defaultLocations),
+    default_locations: toDefaultLocations(item.defaultLocations),
     revision: catalogItemRevisionToJsonInteger(item.revision),
     superseded_by: item.superseded_by
       ? { id: item.superseded_by.id, sku: item.superseded_by.sku }
