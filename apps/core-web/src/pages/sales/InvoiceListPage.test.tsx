@@ -498,7 +498,7 @@ describe('InvoiceListPage', () => {
         paid_amount: '50.00',
         outstanding_amount: '70.00',
       }),
-      expectedTexts: ['Ausgestellt', 'Teilweise bezahlt', formatCurrency(50), formatCurrency(70), formatCurrency(120)],
+      expectedTexts: [deSales.invoices.paymentState.open, 'Teilweise bezahlt', formatCurrency(50), formatCurrency(70), formatCurrency(120)],
       absentTexts: [] as string[],
     },
     {
@@ -511,7 +511,7 @@ describe('InvoiceListPage', () => {
         paid_amount: '0.00',
         outstanding_amount: '120.00',
       }),
-      expectedTexts: ['Ausgestellt', formatCurrency(0), formatCurrency(120)],
+      expectedTexts: [deSales.invoices.paymentState.open, formatCurrency(0), formatCurrency(120)],
       absentTexts: ['Teilweise bezahlt'],
     },
     {
@@ -638,8 +638,10 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deEnums.status.ISSUED)
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deSales.invoices.paymentState.open)
+    for (const row of document.querySelectorAll('[data-table-row]')) {
+      expect(row.textContent).not.toContain(deSales.invoices.paymentState.open)
+    }
     expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.status })).not.toBeInTheDocument()
 
     cleanup()
@@ -651,14 +653,14 @@ describe('InvoiceListPage', () => {
 
     await screen.findByText('RE-2026-0001')
     expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
-    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(2)
+    expect(screen.getAllByText(deSales.invoices.paymentState.open).length).toBeGreaterThanOrEqual(2)
     expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(2)
 
     cleanup()
     renderPage('/sales/invoices')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.getByText(deEnums.status.ISSUED)).toBeInTheDocument()
+    expect(screen.getAllByText(deSales.invoices.paymentState.open).length).toBeGreaterThan(0)
     expect(screen.getByText(deEnums.status.DRAFT)).toBeInTheDocument()
   })
 })

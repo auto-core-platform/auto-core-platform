@@ -26,8 +26,9 @@ export function removeStatusFromColumnFilters(previous: ColumnFiltersState, stat
   })
 }
 
-function StatusFilterChip({ status, onRemove }: { status: string; onRemove: () => void }) {
-  const label = useStatusLabel(status)
+function StatusFilterChip({ status, label: labelOverride, onRemove }: { status: string; label?: string; onRemove: () => void }) {
+  const statusLabel = useStatusLabel(status)
+  const label = labelOverride ?? statusLabel
   return (
     <Button
       type="button"
@@ -46,16 +47,19 @@ function StatusFilterChip({ status, onRemove }: { status: string; onRemove: () =
 export function DataTableStatusFilterChips({
   statusFilter,
   onRemoveStatus,
+  resolveLabel,
 }: {
   statusFilter: string | undefined
   onRemoveStatus: (status: string) => void
+  /** Optional list-specific wording for a status value; `undefined` keeps the shared label. */
+  resolveLabel?: (status: string) => string | undefined
 }) {
   const values = parseStatusFilterValues(statusFilter)
   if (values.length === 0) return null
   return (
     <>
       {values.map((status) => (
-        <StatusFilterChip key={status} status={status} onRemove={() => onRemoveStatus(status)} />
+        <StatusFilterChip key={status} status={status} label={resolveLabel?.(status)} onRemove={() => onRemoveStatus(status)} />
       ))}
     </>
   )

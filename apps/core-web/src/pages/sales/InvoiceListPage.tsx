@@ -35,6 +35,7 @@ import {
   InvoiceTotalCell,
 } from './invoice-list-cells'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
+import { useInvoiceFilterLabel } from './InvoiceStatusBadge'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   const { t } = useTranslation('sales')
@@ -67,6 +68,7 @@ export default function InvoiceListPage() {
   const pending = useInvoicePendingCreate(data, dataUpdatedAt)
   const listLoading = Boolean(tableProps.isLoading) && pending.rows.length === data.length
 
+  const invoiceFilterLabel = useInvoiceFilterLabel()
   const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
     isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
@@ -164,6 +166,7 @@ export default function InvoiceListPage() {
         toolbarFilters={
           <DataTableStatusFilterChips
             statusFilter={statusFilter}
+            resolveLabel={invoiceFilterLabel}
             onRemoveStatus={(status) =>
               tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
             }

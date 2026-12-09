@@ -4,6 +4,7 @@ import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import type { Invoice } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { InvoiceStatusBadge } from './InvoiceStatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
 import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
@@ -49,11 +50,11 @@ export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoic
   const showPartial = isInvoicePartiallyPaid(invoice)
   if (!showPrimaryStatus && !showPartial) return null
   if (!showPartial) {
-    return <StatusBadge status={invoice.status} />
+    return <InvoiceStatusBadge invoice={invoice} />
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-start sm:gap-1">
-      {showPrimaryStatus ? <StatusBadge status={invoice.status} /> : null}
+      {showPrimaryStatus ? <InvoiceStatusBadge invoice={invoice} /> : null}
       <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
     </div>
   )
