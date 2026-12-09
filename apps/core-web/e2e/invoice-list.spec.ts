@@ -449,7 +449,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
       await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
       await expect(page.getByText('RE-2026-0101')).toHaveCount(0);
-      await expect(page.getByTestId('status-filter-chip-DRAFT')).toBeVisible();
+      await expect(page.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
       expect(cursorStatuses(requests)).toContain('DRAFT');
       expect(requests.count.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true);
@@ -468,22 +468,51 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       const requests = await mockStatusList(page);
       await openList(page, '?filter_status=DRAFT,ISSUED');
 
-      await expect(page.getByTestId('status-filter-chip-DRAFT')).toBeVisible();
-      await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
+      await expect(page.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
       await expect(page.getByText('RE-2026-0101')).toBeVisible();
       await expect(page.getByTestId('data-table-count')).toHaveText('4 Treffer');
       expect(cursorStatuses(requests)).toContain('DRAFT,ISSUED');
       await testInfo.attach('aut-1585-status-filter-two-chips-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
 
-      await page.getByTestId('status-filter-chip-DRAFT').click();
-      await expect(page.getByTestId('status-filter-chip-DRAFT')).toHaveCount(0);
-      await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
+      await page.getByTestId('invoice-quick-filter-draft').click();
+      await expect(page.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.getByTestId('invoice-quick-filter-open')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByText('RE-2026-0101')).toBeVisible();
       await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
       await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
       await expect.poll(() => cursorStatuses(requests).at(-1)).toBe('ISSUED');
       await testInfo.attach('aut-1585-status-filter-chip-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+      expect(problems).toEqual([]);
+    });
+
+    test('WHEN the quick filters Entwürfe and Offen are toggled THEN the URL, the request and the count follow and the row stays 44px high (desktop and 375px)', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const requests = await mockStatusList(page);
+      await openList(page, '');
+
+      await expect(page.getByTestId('data-table-count')).toHaveText('4 Treffer');
+      await page.getByTestId('invoice-quick-filter-draft').click();
+      await expect(page).toHaveURL(/filter_status=DRAFT/);
+      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
+      await expect(page.getByText('RE-2026-0101')).toHaveCount(0);
+      await testInfo.attach('aut-1586-quick-filter-draft-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+      await page.getByTestId('invoice-quick-filter-open').click();
+      await expect(page.getByTestId('data-table-count')).toHaveText('4 Treffer');
+      await expect.poll(() => cursorStatuses(requests).at(-1)).toBe('DRAFT,ISSUED,FINALIZED');
+
+      await page.getByTestId('invoice-quick-filter-draft').click();
+      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
+      await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      expect(await pageOverflow(page)).toBe(0);
+      const box = await page.getByTestId('invoice-quick-filter-overdue').boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await testInfo.attach('aut-1586-quick-filter-open-de-375', { body: await page.screenshot(), contentType: 'image/png' });
       expect(problems).toEqual([]);
     });
 

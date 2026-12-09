@@ -34,6 +34,7 @@ import {
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
+import { InvoiceStatusQuickFilters, statusesWithoutQuickFilter, toggleQuickFilter } from './invoice-status-quick-filters'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
@@ -162,12 +163,18 @@ export default function InvoiceListPage() {
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
         toolbarFilters={
-          <DataTableStatusFilterChips
-            statusFilter={statusFilter}
-            onRemoveStatus={(status) =>
-              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
-            }
-          />
+          <>
+            <InvoiceStatusQuickFilters
+              statusFilter={statusFilter}
+              onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
+            />
+            <DataTableStatusFilterChips
+              statusFilter={statusesWithoutQuickFilter(statusFilter)}
+              onRemoveStatus={(status) =>
+                tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+              }
+            />
+          </>
         }
         rowBehaviour={{
           getRowContextActions: (row) => isDataTablePendingRow(row)
