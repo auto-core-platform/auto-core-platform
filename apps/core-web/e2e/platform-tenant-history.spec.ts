@@ -132,6 +132,8 @@ for (const viewport of [
       await expect(entries.nth(0)).toContainText(ACTOR);
       await expect(entries.nth(0)).toContainText(`${T.history.fields.isActive}: ${T.form.statusInactive} → ${T.form.statusActive}`);
       await expect(entries.nth(1)).toContainText(`${T.history.fields.isActive}: ${T.form.statusActive} → ${T.form.statusInactive}`);
+      // Toasts of the two status changes would cover the entries in the screenshot.
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15000 });
       await entries.last().scrollIntoViewIfNeeded();
       await expect(entries.first()).toBeInViewport();
       await expect(entries.nth(1)).toBeInViewport();
@@ -146,7 +148,7 @@ for (const viewport of [
 
     test("history load error shows a message instead of an empty state", async ({ page }, testInfo) => {
       const tenant = newTenant();
-      watchForErrors(page, 500);
+      const problems = watchForErrors(page, 500);
       await mockPlatform(page, tenant, [], 500);
 
       const sheet = await openDetail(page, tenant.name);
@@ -156,6 +158,7 @@ for (const viewport of [
       await section.getByTestId("platform-tenant-history-error").scrollIntoViewIfNeeded();
       await expect(section.getByTestId("platform-tenant-history-error")).toBeInViewport();
       await shotHistory(sheet.getByTestId("platform-tenant-history"), testInfo, `tenant-history-error-de-${viewport.label}`);
+      expect(problems).toEqual([]);
     });
   });
 }
