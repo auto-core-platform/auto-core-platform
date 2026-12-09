@@ -336,7 +336,6 @@
         "title": "Verlauf",
         "empty": "Noch kein Verlauf",
         "loadError": "Verlauf konnte nicht geladen werden",
-        "retry": "Erneut laden",
         "system": "System",
         "unknownActor": "Unbekannt",
         "change": "{{from}} → {{to}}",

@@ -336,7 +336,6 @@
         "title": "History",
         "empty": "No history yet",
         "loadError": "Could not load history",
-        "retry": "Reload",
         "system": "System",
         "unknownActor": "Unknown",
         "change": "{{from}} → {{to}}",

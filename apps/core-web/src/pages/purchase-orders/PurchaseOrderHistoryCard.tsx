@@ -3,7 +3,7 @@ import {
   usePurchaseOrderHistory,
   type PurchaseOrderHistoryEvent,
 } from "@/api/purchase-order-history";
-import { Button } from "@/components/ui/button";
+import { DataTableFetchError } from "@/components/data-table/data-table-states";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDateTime, formatQuantity } from "@/lib/format";
 
@@ -125,19 +125,10 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
         {isError ? (
-          <div className="space-y-2" role="alert">
-            <p className="text-muted-foreground">
-              {t("purchaseOrders.detail.history.loadError")}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-11"
-              onClick={() => void refetch()}
-            >
-              {t("purchaseOrders.detail.history.retry")}
-            </Button>
-          </div>
+          <DataTableFetchError
+            message={t("purchaseOrders.detail.history.loadError")}
+            onRetry={() => void refetch()}
+          />
         ) : isLoading ? null : data && data.length > 0 ? (
           <ol className="space-y-4">
             {data.map((event) => (

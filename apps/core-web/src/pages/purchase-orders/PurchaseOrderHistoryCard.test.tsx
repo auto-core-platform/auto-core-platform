@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import deCommon from "../../../../../locales/de/common.json";
 import deFinance from "../../../../../locales/de/finance.json";
 import { registerGermanUiForTests } from "@/test/german-ui";
 import type { PurchaseOrderHistoryEvent } from "@/api/purchase-order-history";
@@ -84,7 +85,9 @@ describe("PurchaseOrderHistoryCard", () => {
     mockHistory({ isError: true, refetch });
     render(<PurchaseOrderHistoryCard orderId="po-1" />);
     expect(screen.getByText(history.loadError)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: history.retry }));
+    fireEvent.click(
+      screen.getByRole("button", { name: deCommon.dataTable.loading.retry }),
+    );
     expect(refetch).toHaveBeenCalled();
   });
 });

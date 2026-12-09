@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import deCommon from "../../../locales/de/common.json" with { type: "json" };
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
@@ -171,7 +172,7 @@ test.describe("AUT-1577: purchase order history", () => {
       page.getByText(history.loadError, { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: history.retry }),
+      page.getByRole("button", { name: deCommon.dataTable.loading.retry }),
     ).toBeVisible();
     await testInfo.attach("purchase-order-history-error-de-1280", {
       body: await page.screenshot(),
