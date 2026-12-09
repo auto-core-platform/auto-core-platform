@@ -593,11 +593,36 @@ describe('Global search (e2e)', () => {
     await prismaA.workshopTask.create({
       data: {
         tenant_id: tenantA.tenantId,
-        workshop_order_id: ids.orderBranch,
+        workshop_order_id: ids.orderMain,
         title: `Ölservice fremd ${SUFFIX}`,
         mechanic_id: employee.id,
       },
     });
+    // Task without its own mechanic: ownership falls back to the order's mechanic (ADR-0014 §2.2).
+    for (const [suffix, mechanicId, key] of [
+      ['fremd', employee.id, 'orderOtherMechanic'],
+      ['eigen', techEmployee.id, 'orderOwnMechanic'],
+    ] as const) {
+      const orderId = await createOrder(
+        mainSiteId,
+        `WO-SRCH-${SUFFIX}-M${suffix}`,
+        customer.id,
+        vehicle.id,
+      );
+      await prismaA.workshopOrder.update({
+        where: { id: orderId },
+        data: { mechanic_id: mechanicId },
+      });
+      const task = await prismaA.workshopTask.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          workshop_order_id: orderId,
+          title: `Ölservice Auftrag ${suffix} ${SUFFIX}`,
+          mechanic_id: null,
+        },
+      });
+      ids[key] = task.id;
+    }
 
     const extraLegalEntity = await prismaA.legalEntity.create({
       data: {
@@ -1173,7 +1198,7 @@ describe('Global search (e2e)', () => {
     });
 
     it('TECH finds only their own open tasks by title, plate and order number, and each hit opens the task', async () => {
-      for (const q of [`Ölservice ${SUFFIX}`, PLATE, `WO-SRCH-${SUFFIX}-1`]) {
+      for (const q of [`Ölservice ${SUFFIX}`, `WO-SRCH-${SUFFIX}-1`]) {
         const groups = await groupsFor(techToken, q);
         expect(groups).toHaveLength(1);
         expect(groups[0].results.map((r) => r.id)).toEqual([ids.mechanic_task]);
@@ -1181,8 +1206,30 @@ describe('Global search (e2e)', () => {
           `/mechanic/tasks/${ids.mechanic_task}`,
         );
       }
+      // The plate is shared by every order of the fixture: own tasks (task or order assignment) only.
+      const byPlate = await groupsFor(techToken, PLATE);
+      expect(byPlate).toHaveLength(1);
+      expect(byPlate[0].results.map((r) => r.id).sort()).toEqual(
+        [ids.mechanic_task, ids.orderOwnMechanic].sort(),
+      );
+    });
+
+    it('TECH never finds tasks of another mechanic, set on the task or inherited from the order', async () => {
+      // All three sit on a site the TECH user belongs to, so only the ownership rule hides them.
       const foreign = await groupsFor(techToken, `Ölservice fremd ${SUFFIX}`);
       expect(foreign[0].results).toEqual([]);
+      const inheritedForeign = await groupsFor(
+        techToken,
+        `Ölservice Auftrag fremd ${SUFFIX}`,
+      );
+      expect(inheritedForeign[0].results).toEqual([]);
+      const inheritedOwn = await groupsFor(
+        techToken,
+        `Ölservice Auftrag eigen ${SUFFIX}`,
+      );
+      expect(inheritedOwn[0].results.map((r) => r.id)).toEqual([
+        ids.orderOwnMechanic,
+      ]);
     });
 
     it('ADMIN never receives the mechanic task group', async () => {

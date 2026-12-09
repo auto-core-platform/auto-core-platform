@@ -83,6 +83,7 @@ test.describe('AUT-1495: mechanic search', () => {
     await option.click()
     await expect(page).toHaveURL(new RegExp(`/mechanic/tasks/${TASK_ID}$`))
     await expect(page.getByRole('heading', { name: /Ölservice/ })).toBeVisible()
+    await testInfo.attach('mechanic-search-task-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
 
