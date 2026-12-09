@@ -1,20 +1,10 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, CircleDollarSign, Loader2, Package, ReceiptText, Scale } from 'lucide-react'
+import { ArrowLeft, CircleDollarSign, Loader2, Package, ReceiptText } from 'lucide-react'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { Button } from '@/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { cn, formatCurrency } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
+import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBillPostControls'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { PurchaseBillFormModel } from '../form-model'
 
@@ -24,9 +14,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
     void ensureNamespaceLoaded('finance')
   }, [])
 
-  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isPending, isCreating, isPosting } = form
-
-  const hasDifference = totalDifference !== null && totalDifference !== 0
+  const { isEdit, initialData, onCancel, totals, totalDifference, saveStatus, isCreating } = form
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -71,23 +59,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
               {formatCurrency(totals.grandTotal)}
             </div>
           </div>
-          <div
-            data-testid="bill-difference-tile"
-            className={cn(
-              'rounded-xl border px-3 py-2',
-              totalDifference === null && 'bg-muted/40',
-              totalDifference === 0 && 'border-success/30 bg-success/10 text-success',
-              totalDifference !== null && totalDifference !== 0 && 'border-destructive/30 bg-destructive/10 text-destructive',
-            )}
-          >
-            <div className="flex items-center gap-1.5 text-xs">
-              <Scale className="h-3.5 w-3.5" />
-              <span>{t('purchaseBills.form.summaryDifference')}</span>
-            </div>
-            <div className="mt-1 text-sm font-semibold">
-              {totalDifference === null ? '–' : formatCurrency(totalDifference)}
-            </div>
-          </div>
+          <PurchaseBillDifferenceTile difference={totalDifference} />
         </div>
 
         <div className="flex items-center gap-4">
@@ -95,33 +67,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
             <div className="flex items-center gap-6">
               <DocumentSaveIndicator status={saveStatus} />
 
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button variant="default" className="bg-info hover:bg-info/90 max-md:min-h-11" disabled={isPending} aria-busy={isPosting}>
-                    {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                    {t('actions.postBill')}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {hasDifference
-                        ? t('purchaseBills.form.postDifferenceDescription', {
-                            difference: formatCurrency(totalDifference ?? 0),
-                          })
-                        : t('purchaseBills.form.postConfirmDescription')}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => void form.handlePost()} disabled={isPosting} aria-busy={isPosting}>
-                      {isPosting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                      {hasDifference ? t('purchaseBills.form.postAnyway') : t('actions.postBill')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+              <PurchaseBillPostDialog form={form} />
             </div>
           ) : (
             <div className="flex gap-2">
