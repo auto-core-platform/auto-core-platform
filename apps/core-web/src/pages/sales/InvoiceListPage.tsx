@@ -17,7 +17,6 @@ import {
   toggleQuickFilter,
 } from '@/components/data-table/data-table-status-quick-filters'
 import {
-  DataTableStatusFilterChips,
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -40,6 +39,7 @@ import {
   InvoiceTotalCell,
 } from './invoice-list-cells'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
+import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   const { t } = useTranslation('sales')
@@ -74,7 +74,7 @@ export default function InvoiceListPage() {
 
   const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
-    isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+    isDataTablePendingRow(row) || (isStatusImpliedByFilter(row, singleStatusFilter) && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
   ))
 
   // "Open" and "overdue" are derived by the API: issued or finalized with a remaining balance (overdue: due date passed).
@@ -183,7 +183,7 @@ export default function InvoiceListPage() {
               testIdPrefix="invoice-quick-filter"
               onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
             />
-            <DataTableStatusFilterChips
+            <InvoiceStatusFilterChips
               statusFilter={statusesWithoutQuickFilter(statusFilter, quickFilterOptions)}
               onRemoveStatus={(status) =>
                 tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))

@@ -267,27 +267,29 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
   test('AUT-947 scenario 1: WHEN an ADMIN opens /sales/invoices at 375px in DE THEN each card right border is visible and status badge and amounts are inset', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
 
-    await expectFramedCardsWithRightInset(page, 'Abgeschlossen');
+    await expectFramedCardsWithRightInset(page, 'Offen');
+    await testInfo.attach('aut-947-invoice-card-inset-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-947 scenario 2: WHEN the same list is opened at 390px THEN the same inset and complete frame hold', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
 
-    await expectFramedCardsWithRightInset(page, 'Abgeschlossen');
+    await expectFramedCardsWithRightInset(page, 'Offen');
+    await testInfo.attach('aut-947-invoice-card-inset-de-390', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-947 scenario 3: WHEN the list is opened at 375px in EN THEN badge and amount typography still fits inside the card frame with no overflow', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.addInitScript((storageKey) => {
       window.localStorage.setItem(storageKey, 'en');
@@ -295,12 +297,13 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
 
-    await expectFramedCardsWithRightInset(page, 'Finalized');
+    await expectFramedCardsWithRightInset(page, 'Open');
+    await testInfo.attach('aut-947-invoice-card-inset-en-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-947 scenario 4: WHEN the list is opened at desktop ~1400 THEN table layout matches pre-fix desktop behaviour', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
     await openList(page, '');
@@ -308,8 +311,9 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await expect(page.locator('table')).toBeVisible();
     await expect(page.locator('ul[data-table-list="true"]')).toHaveCount(0);
     await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    await expect(page.getByText('Abgeschlossen').first()).toBeVisible();
+    await expect(page.getByText('Offen').first()).toBeVisible();
     expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-947-invoice-table-de-1400', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-1066: WHEN an infinite invoice list returns 403 THEN it shows Keine Berechtigung without empty state or retry loop (desktop and 375px)', async ({
@@ -1058,7 +1062,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     const partialDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
     await expect(partialDesktopRow).toBeVisible();
-    await expect(partialDesktopRow).toContainText('Ausgestellt');
+    await expect(partialDesktopRow).toContainText('Offen');
     await expect(partialDesktopRow).toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
     await expect(partialDesktopRow).toContainText(/€\s*50,00/);
     await expect(partialDesktopRow).toContainText(/€\s*70,00/);
@@ -1091,7 +1095,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     });
   });
 
-  // AUT-1099: WHEN an issued invoice is unpaid THEN paid is € 0,00, outstanding is the remaining gross, and status stays Ausgestellt (no Teilweise bezahlt).
+  // AUT-1099: WHEN an issued invoice is unpaid THEN paid is € 0,00, outstanding is the remaining gross, and status reads Offen (no Teilweise bezahlt).
   test('AUT-1099: WHEN an issued invoice is unpaid THEN the list shows € 0,00 paid and € 120,00 outstanding without Teilweise bezahlt at desktop and 375px', async ({
     page,
   }, testInfo) => {
@@ -1112,7 +1116,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     const unpaidDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0004' });
     await expect(unpaidDesktopRow).toBeVisible();
-    await expect(unpaidDesktopRow).toContainText('Ausgestellt');
+    await expect(unpaidDesktopRow).toContainText('Offen');
     await expect(unpaidDesktopRow).not.toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
     await expect(unpaidDesktopRow).toContainText(/€\s*0,00/);
     await expect(unpaidDesktopRow).toContainText(/€\s*120,00/);
@@ -1125,7 +1129,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     const unpaidMobileRow = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0004' });
     await expect(unpaidMobileRow).toBeVisible();
-    await expect(unpaidMobileRow).toContainText('Ausgestellt');
+    await expect(unpaidMobileRow).toContainText('Offen');
     await expect(unpaidMobileRow).not.toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
     await expect(unpaidMobileRow).toContainText(/€\s*0,00/);
     await expect(unpaidMobileRow).toContainText(/€\s*120,00/);
@@ -1168,5 +1172,52 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       contentType: 'image/png',
     });
   });
-});
 
+  // AUT-1588: WHEN FINALIZED and ISSUED invoices are open or fully credited THEN list and phone card use Offen / Gutgeschrieben.
+  test('AUT-1588: WHEN FINALIZED and ISSUED invoices have an open balance THEN both read Offen, and a fully credited one reads Gutgeschrieben at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    const rows = [
+      { ...invoiceRows[0], id: 'inv-fin', invoice_number: 'RE-2026-0010', status: 'FINALIZED', total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' },
+      { ...invoiceRows[1], id: 'inv-iss', invoice_number: 'RE-2026-0004', status: 'ISSUED', total_gross: '913.80', paid_amount: '0.00', outstanding_amount: '913.80' },
+      { ...invoiceRows[2], id: 'inv-cred', invoice_number: 'RE-2026-0009', status: 'FINALIZED', total_gross: '120.00', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '120.00' },
+    ];
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openList(page, '');
+
+    const rowOf = (number: string) => page.locator('tbody tr[data-table-row="true"]').filter({ hasText: number });
+    await expect(rowOf('RE-2026-0010')).toContainText(DE_SALES.invoices.paymentState.open);
+    await expect(rowOf('RE-2026-0004')).toContainText(DE_SALES.invoices.paymentState.open);
+    await expect(rowOf('RE-2026-0009')).toContainText(DE_SALES.invoices.paymentState.credited);
+    await expect(page.locator('tbody')).not.toContainText('Abgeschlossen');
+    await expect(page.locator('tbody')).not.toContainText('Ausgestellt');
+    await testInfo.attach('aut-1588-invoice-status-open-credited-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const cardOf = (number: string) => page.locator('li[data-table-row="true"]').filter({ hasText: number });
+    await expect(cardOf('RE-2026-0010')).toContainText(DE_SALES.invoices.paymentState.open);
+    await expect(cardOf('RE-2026-0004')).toContainText(DE_SALES.invoices.paymentState.open);
+    await expect(cardOf('RE-2026-0009')).toContainText(DE_SALES.invoices.paymentState.credited);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1588-invoice-status-open-credited-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  // AUT-1588: WHEN the list is filtered by FINALIZED THEN the credited row keeps its Gutgeschrieben badge next to the Offen chip.
+  test('AUT-1588: WHEN filtered by FINALIZED THEN a fully credited row still reads Gutgeschrieben and the status column stays', async ({
+    page,
+  }, testInfo) => {
+    const rows = [
+      { ...invoiceRows[0], id: 'inv-fin', invoice_number: 'RE-2026-0010', status: 'FINALIZED', total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' },
+      { ...invoiceRows[2], id: 'inv-cred', invoice_number: 'RE-2026-0009', status: 'FINALIZED', total_gross: '120.00', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '120.00' },
+    ];
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await openList(page, '?filter_status=FINALIZED');
+
+    await expect(page.getByTestId('status-filter-chip-FINALIZED')).toHaveText(DE_SALES.invoices.paymentState.open);
+    const credited = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0009' });
+    await expect(credited).toContainText(DE_SALES.invoices.paymentState.credited);
+    await testInfo.attach('aut-1588-invoice-filtered-finalized-credited-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
