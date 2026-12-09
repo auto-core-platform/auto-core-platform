@@ -37,6 +37,11 @@ for (const { name, width, height } of [
 const SITE_WIEN = { id: '11111111-1111-4111-8111-111111111111', code: 'W', name: 'Wien', legalEntityId: 'le-1' };
 const SITE_GRAZ = { id: '22222222-2222-4222-8222-222222222222', code: 'G', name: 'Graz', legalEntityId: 'le-1' };
 
+const SITE_AGE_REPORT = {
+  meta: { total: 2, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+  summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
+};
+
 function ageRow(id: string, siteId: string) {
   return {
     id, make: 'VW', model: 'Golf', year: 2020, vin: null, plate: null, inventory_role: 'USED', stock_status: 'IN_STOCK',
@@ -59,8 +64,19 @@ for (const { name, width, height } of [
       const siteId = new URL(route.request().url()).searchParams.get('siteId');
       requestedSites.push(siteId);
       const data = siteId === SITE_GRAZ.id ? [ageRow('v-g', SITE_GRAZ.id)] : [ageRow('v-w', SITE_WIEN.id), ageRow('v-g', SITE_GRAZ.id)];
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...AGE_REPORT, data }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...SITE_AGE_REPORT, data }) });
     });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [],
+          meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
+          totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {} },
+        }),
+      }),
+    );
     await page.goto('/vehicle-stock/reports');
 
     const picker = page.getByRole('combobox', { name: 'Standort' });
