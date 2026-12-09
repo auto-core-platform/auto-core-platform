@@ -248,6 +248,8 @@
     "year": "Year",
     "plate": "License plate",
     "vin": "VIN",
+    "openExisting": "Open vehicle",
+    "editEntries": "Edit",
     "vinInvalid": "The VIN must have 17 characters (no I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",

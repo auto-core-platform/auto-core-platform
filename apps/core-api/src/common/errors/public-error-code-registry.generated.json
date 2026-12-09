@@ -3282,6 +3282,13 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_VIN_DUPLICATE": {
+      "public": true,
+      "params": [
+        "existingVehicleId",
+        "existingVehicleLabel"
+      ]
+    },
     "VEHICLE_VIN_INVALID": {
       "public": false,
       "params": []

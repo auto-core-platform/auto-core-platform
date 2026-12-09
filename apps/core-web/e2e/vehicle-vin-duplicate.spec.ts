@@ -1,0 +1,144 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
+import { createMockCustomer, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { expectNoPageScroll } from './utils/phone-layout'
+
+/** AUT-1747: a VIN that already exists names the vehicle and links it, on create and on the inline edit. */
+
+const LABEL = 'VW Golf VII, W-12345AB (Max Mustermann)'
+const VIN_TAKEN = {
+  status: 409,
+  body: {
+    code: 'VEHICLE_VIN_DUPLICATE',
+    message: 'Another vehicle already has this VIN.',
+    existingVehicleId: 'veh-existing',
+    existingVehicleLabel: LABEL,
+  },
+}
+const TAKEN_TEXT = `Diese FIN gehört zu ${LABEL}.`
+
+const detail = {
+  ...createMockVehicleListItem({ id: 'veh-audi', make: 'Audi', model: 'A4', plate: 'W-7741UA', vin: 'WAUZZZ8K9DA123456' }),
+  sales_orders: [],
+  workshop_orders: [],
+  invoices: [],
+  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
+}
+
+async function mockJson(page: Page, path: string, body: unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+}
+
+async function mockWrite(page: Page, path: string, method: 'POST' | 'PATCH', counter: { n: number }) {
+  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
+    if (route.request().method() !== method) return route.fallback()
+    counter.n += 1
+    return route.fulfill({ status: VIN_TAKEN.status, contentType: 'application/json', body: JSON.stringify(VIN_TAKEN.body) })
+  })
+}
+
+/** Console and network errors of the flow; the expected 409 is not one of them. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('409')) problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400 && response.status() !== 409) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
+async function submitGolf(page: Page, counter: { n: number }) {
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', [])
+  await mockJson(page, '/api/vehicles/capped-count', { count: 0, isCapped: false })
+  await mockJson(page, '/api/vehicles', createMockListResponse([]))
+  await mockWrite(page, '/api/vehicles', 'POST', counter)
+  const corePage = new AutoCorePage(page, deVehicles.list.addVehicle)
+  await corePage.navigate('/vehicles')
+  await corePage.createButton.first().click()
+  await page.getByRole('textbox', { name: deVehicles.dialog.make, exact: true }).fill('VW')
+  await page.getByRole('textbox', { name: deVehicles.dialog.model, exact: true }).fill('Golf VII')
+  await page.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true }).fill('wvw zzz 1kz 8w 123456')
+  await page.getByRole('button', { name: deVehicles.dialog.create }).click()
+}
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`Vehicle VIN taken at ${viewport.width}px (AUT-1747)`, () => {
+    test.use({ viewport })
+
+    test('WHEN the VIN is taken on create THEN the row names the vehicle and links it', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await submitGolf(page, { n: 0 })
+
+      const alert = page.getByRole('alert')
+      await expect(alert).toContainText(TAKEN_TEXT)
+      const link = alert.getByRole('link', { name: deVehicles.dialog.openExisting })
+      await expect(link).toHaveAttribute('href', '/vehicles/veh-existing')
+      if (viewport.width < 640) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      expect(problems).toEqual([])
+      await testInfo.attach(`vehicle-vin-taken-row-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN Edit is chosen THEN the dialog reopens with every entry and the text at the VIN field', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await submitGolf(page, { n: 0 })
+
+      await page.getByRole('alert').getByRole('button', { name: deVehicles.dialog.editEntries }).click()
+
+      await expect(page.getByRole('textbox', { name: deVehicles.dialog.make, exact: true })).toHaveValue('VW')
+      await expect(page.getByRole('textbox', { name: deVehicles.dialog.model, exact: true })).toHaveValue('Golf VII')
+      const vin = page.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true })
+      await expect(vin).toHaveValue('WVWZZZ1KZ8W123456')
+      const notice = page.getByRole('dialog').getByRole('alert')
+      await expect(notice).toContainText(TAKEN_TEXT)
+      await expect(notice.getByRole('link', { name: deVehicles.dialog.openExisting })).toHaveAttribute('href', '/vehicles/veh-existing')
+      await notice.scrollIntoViewIfNeeded()
+      await expect(notice).toBeInViewport()
+      expect(problems).toEqual([])
+      await testInfo.attach(`vehicle-vin-taken-edit-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the VIN is changed inline to a taken one THEN one PATCH is sent and the field names the vehicle', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const patches = { n: 0 }
+      await mockJson(page, `/api/vehicles/${detail.id}`, detail)
+      await mockJson(page, `/api/vehicles/${detail.id}/parties`, { data: [], suggested_bill_to: null })
+      await mockJson(page, `/api/vehicles/${detail.id}/inspection-records`, [])
+      await mockJson(page, `/api/vehicles/${detail.id}/pickerl-open-order`, null)
+      await mockJson(page, '/api/inspection-source-connections', { data: [] })
+      await mockJson(page, '/api/me/sites', [])
+      await mockJson(page, '/api/saved-views', [])
+      await ensureDefaultScopeContextHandshake(page)
+      await mockJson(page, `/api/vehicles/${detail.id}/notices`, { data: [] })
+      await mockJson(page, `/api/tyre-sets/by-vehicle/${detail.id}`, [])
+      await mockJson(page, `/api/tyre-sets/by-customer/${detail.customer.id}`, [])
+      await mockWrite(page, `/api/vehicles/${detail.id}`, 'PATCH', patches)
+      await page.goto(`/vehicles/${detail.id}`)
+
+      await page.getByRole('button', { name: detail.vin }).click()
+      const input = page.getByRole('textbox', { name: deVehicles.detail.aria.vin })
+      await input.fill('WVWZZZ1KZ8W123456')
+      await input.press('Enter')
+
+      const field = page.getByRole('alert').filter({ hasText: TAKEN_TEXT })
+      await expect(field).toBeVisible()
+      await expect(field.getByRole('link', { name: deVehicles.dialog.openExisting })).toHaveAttribute('href', '/vehicles/veh-existing')
+      await expect(input).toHaveValue('WVWZZZ1KZ8W123456')
+      expect(patches.n).toBe(1)
+      expect(problems).toEqual([])
+      await testInfo.attach(`vehicle-vin-taken-inline-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}
