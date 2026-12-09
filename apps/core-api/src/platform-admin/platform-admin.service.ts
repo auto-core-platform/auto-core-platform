@@ -19,6 +19,7 @@ import {
   CreatePlatformTenantDto,
   InvitePlatformTenantAdminDto,
   ListPlatformTenantsQueryDto,
+  type PlatformTenantSortField,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -309,18 +310,19 @@ export class PlatformAdminService {
     query: ListPlatformTenantsQueryDto,
   ): PrismaTypes.TenantOrderByWithRelationInput[] {
     const direction = query.sortDirection === 'desc' ? 'desc' : 'asc';
-    const primary: PrismaTypes.TenantOrderByWithRelationInput | undefined =
-      query.sortField === 'name'
-        ? { name: direction }
-        : query.sortField === 'slug'
-          ? { slug: direction }
-          : query.sortField === 'isActive'
-            ? { is_active: direction }
-            : query.sortField === 'memberCount'
-              ? { memberships: { _count: direction } }
-              : query.sortField === 'createdAt'
-                ? { created_at: direction }
-                : undefined;
+    const primaryBySortField: Record<
+      PlatformTenantSortField,
+      PrismaTypes.TenantOrderByWithRelationInput
+    > = {
+      name: { name: direction },
+      slug: { slug: direction },
+      isActive: { is_active: direction },
+      memberCount: { memberships: { _count: direction } },
+      createdAt: { created_at: direction },
+    };
+    const primary = query.sortField
+      ? primaryBySortField[query.sortField]
+      : undefined;
 
     // `id` keeps pages stable when the primary key ties.
     return [

@@ -5,7 +5,8 @@ import { useAuthSession } from '@/api/auth-session'
 import { type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
 import deErrors from '../../../../../locales/de/errors.json'
 import dePlatform from '../../../../../locales/de/platform.json'
-import PlatformTenantsPage, { pageOpenSetupTenants } from './PlatformTenantsPage'
+import PlatformTenantsPage from './PlatformTenantsPage'
+import { pageOpenSetupTenants } from './useTenantList'
 import { isOnboardingOpen } from './PlatformTenantOnboarding'
 
 const createMutateAsync = vi.fn()
