@@ -48,9 +48,10 @@ type AppSidebarNavProps = {
   groups: ReturnType<typeof getVisibleNavGroups>
   accessContext: NavAccessContext
   showPickerl: boolean
+  activeSiteId: string | null
 }
 
-function AppSidebarNav({ groups, accessContext, showPickerl }: AppSidebarNavProps) {
+function AppSidebarNav({ groups, accessContext, showPickerl, activeSiteId }: AppSidebarNavProps) {
   const { t } = useTranslation('nav')
 
   return (
@@ -58,7 +59,7 @@ function AppSidebarNav({ groups, accessContext, showPickerl }: AppSidebarNavProp
       {groups.map((group, index) => (
         <Fragment key={group.id}>
           {index > 0 ? <SidebarSeparator /> : null}
-          <NavGroupMenu group={group} accessContext={accessContext} />
+          <NavGroupMenu group={group} accessContext={accessContext} activeSiteId={activeSiteId} />
         </Fragment>
       ))}
       <SidebarSeparator />
@@ -150,6 +151,7 @@ export function AppSidebar({
           groups={groups}
           accessContext={accessContext}
           showPickerl={Boolean(capabilities?.pickerl57a)}
+          activeSiteId={activeSiteId}
         />
 
         <ShellGlossaryHints />

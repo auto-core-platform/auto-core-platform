@@ -24,6 +24,7 @@ import {
   isSiteContextUpdatedPayload,
   isStockTransferUpdatedPayload,
 } from '@/features/realtime/types'
+import { showTransferNotice } from '@/features/stock-transfers/transfer-notice'
 import { firebaseAuth } from '@/lib/firebase'
 import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
@@ -70,10 +71,16 @@ export function resolveRealtimeConnection({
 
 type RealtimeDashboardSyncProviderProps = {
   children: React.ReactNode
+  /** The site the user works in; a transfer update for this site raises a notice (AUT-1682). */
+  activeSiteId?: string | null
 }
 
-export function RealtimeDashboardSyncProvider({ children }: RealtimeDashboardSyncProviderProps) {
+export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }: RealtimeDashboardSyncProviderProps) {
   const queryClient = useQueryClient()
+  const activeSiteIdRef = React.useRef(activeSiteId)
+  React.useEffect(() => {
+    activeSiteIdRef.current = activeSiteId
+  }, [activeSiteId])
   const { signOutUser, user } = useAuth()
   const [token, setToken] = React.useState<string | null>(null)
   const shouldSkipRealtime =
@@ -168,6 +175,7 @@ export function RealtimeDashboardSyncProvider({ children }: RealtimeDashboardSyn
         queryKey: inventoryKeys.all,
         refetchType: 'active',
       })
+      showTransferNotice(payload.action, payload.transfer, activeSiteIdRef.current)
     }
 
     // onClaimsUpdated and onSiteContextUpdated skip the echo filter: they switch the user's context, so all cached

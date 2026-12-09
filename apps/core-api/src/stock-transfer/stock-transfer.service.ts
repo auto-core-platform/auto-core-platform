@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   ApproveStockTransferDto,
@@ -27,12 +28,14 @@ export class StockTransferService {
     @Inject(TenantContextService) tenantContext: TenantContextService,
     @Inject(LedgerService) ledgerService: LedgerService,
     realtimeService: DashboardRealtimeService,
+    notificationOutbox: NotificationOutboxService,
   ) {
     const wired = wireStockTransferServiceForUnitTest(
       prisma,
       tenantContext,
       ledgerService,
       realtimeService,
+      notificationOutbox,
     );
     this.queryService = wired.queryService;
     this.mutationService = wired.mutationService;

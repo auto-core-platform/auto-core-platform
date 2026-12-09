@@ -150,6 +150,7 @@ describe('StockTransferService', () => {
   const realtimeService = {
     emitStockTransferUpdated: jest.fn(),
   } as unknown as Pick<DashboardRealtimeService, 'emitStockTransferUpdated'>;
+  const notificationOutbox = { enqueueInTx: jest.fn() };
 
   let prisma: ReturnType<typeof buildTransactionClient> & {
     $transaction: jest.Mock;
@@ -239,6 +240,7 @@ describe('StockTransferService', () => {
       tenantContext,
       ledgerService as never,
       realtimeService as never,
+      notificationOutbox as never,
     );
   });
 
@@ -1058,6 +1060,23 @@ describe('StockTransferService', () => {
       ]);
     });
 
+    it('notifies the destination site once with the line count (AUT-1682)', async () => {
+      notificationOutbox.enqueueInTx.mockClear();
+
+      await service.ship(transferId, shipDto);
+
+      expect(notificationOutbox.enqueueInTx).toHaveBeenCalledTimes(1);
+      expect(notificationOutbox.enqueueInTx).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          tenantId,
+          eventType: 'STOCK_TRANSFER_SHIPPED',
+          recipientKey: `site:${toSiteId}`,
+          payload: expect.objectContaining({ lineCount: 1 }),
+        }),
+      );
+    });
+
     it('writes one paired ledger movement against the in-transit location (ruling 34)', async () => {
       const result = await service.ship(transferId, shipDto);
 
@@ -1141,7 +1160,9 @@ describe('StockTransferService', () => {
       });
       expect(tx.stockTransferLine.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ id: { in: ['line-zero-approved'] } }),
+          where: expect.objectContaining({
+            id: { in: ['line-zero-approved'] },
+          }),
           data: expect.objectContaining({
             shipped_qty: decimal('0'),
             source_location_id: null,
@@ -1677,6 +1698,107 @@ describe('StockTransferService', () => {
       await expect(
         service.cancel(transferId, { expectedVersion: 1 }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe('in-app notices (AUT-1682)', () => {
+    beforeEach(() => {
+      notificationOutbox.enqueueInTx.mockReset();
+      notificationOutbox.enqueueInTx.mockResolvedValue({ blocked: false });
+      prisma.siteMembership.findMany.mockResolvedValue([
+        {
+          site_id: fromSiteId,
+          tenantMember: { role: 'OWNER' },
+          user: { firebaseUid: 'firebase-1' },
+        },
+        {
+          site_id: toSiteId,
+          tenantMember: { role: 'OWNER' },
+          user: { firebaseUid: 'firebase-2' },
+        },
+      ]);
+    });
+
+    function lastNotice() {
+      expect(notificationOutbox.enqueueInTx).toHaveBeenCalledTimes(1);
+      const [txArg, input] = notificationOutbox.enqueueInTx.mock.calls[0];
+      expect(txArg).toBe(tx);
+      return input;
+    }
+
+    it('a new request notifies the source site in the same transaction', async () => {
+      tx.catalogItem.findMany.mockResolvedValue([{ id: itemId }]);
+      tx.stockTransfer.create.mockResolvedValue(buildTransfer());
+
+      await service.create({
+        fromSiteId,
+        toSiteId,
+        lines: [{ catalogItemId: itemId, requestedQty: 5 }],
+      });
+
+      expect(lastNotice()).toEqual(
+        expect.objectContaining({
+          tenantId,
+          eventType: 'STOCK_TRANSFER_REQUESTED',
+          channel: 'IN_APP',
+          recipientKey: `site:${fromSiteId}`,
+        }),
+      );
+    });
+
+    it('an approval notifies the requesting site', async () => {
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.APPROVED, version: 2 }),
+        );
+
+      await service.approve(transferId, { expectedVersion: 1 });
+
+      expect(lastNotice()).toEqual(
+        expect.objectContaining({
+          eventType: 'STOCK_TRANSFER_APPROVED',
+          recipientKey: `site:${toSiteId}`,
+        }),
+      );
+    });
+
+    it('a rejection notifies the requesting site with the reason', async () => {
+      tx.stockTransfer.findFirst
+        .mockResolvedValueOnce(
+          buildTransfer({ status: StockTransferStatus.REQUESTED }),
+        )
+        .mockResolvedValueOnce(
+          buildTransfer({
+            status: StockTransferStatus.REJECTED,
+            version: 2,
+            reject_reason: 'Nicht auf Lager',
+          }),
+        );
+
+      await service.reject(transferId, {
+        expectedVersion: 1,
+        reason: 'Nicht auf Lager',
+      });
+
+      const input = lastNotice();
+      expect(input.eventType).toBe('STOCK_TRANSFER_REJECTED');
+      expect(input.recipientKey).toBe(`site:${toSiteId}`);
+      expect(input.payload.reason).toBe('Nicht auf Lager');
+    });
+
+    it('a failed state change writes no notice', async () => {
+      tx.stockTransfer.findFirst.mockResolvedValue(
+        buildTransfer({ status: StockTransferStatus.SHIPPED }),
+      );
+
+      await expect(
+        service.reject(transferId, { expectedVersion: 1 }),
+      ).rejects.toThrow();
+
+      expect(notificationOutbox.enqueueInTx).not.toHaveBeenCalled();
     });
   });
 

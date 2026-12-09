@@ -557,6 +557,12 @@
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer"
+    },
+    "notices": {
+      "requested": "New request {{number}} from {{site}}",
+      "approved": "{{number}} approved",
+      "rejected": "{{number}} rejected: {{reason}}",
+      "shipped": "{{number}} shipped ({{count}} items)"
     }
   },
   "tyreStorage": {
