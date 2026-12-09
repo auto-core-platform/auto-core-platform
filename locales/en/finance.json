@@ -76,6 +76,8 @@
     "unitCost": "Unit cost",
     "unitPrice": "Unit price",
     "lineTotal": "Line total",
+    "netColumn": "Net",
+    "grossColumn": "Gross",
     "taxPercent": "Tax (%)",
     "quantity": "Quantity",
     "invoiceNumber": "Invoice #",
@@ -399,6 +401,13 @@
     "detail": {
       "loading": "Loading bill details…",
       "loadFailed": "Failed to load bill. It might have been deleted.",
+      "totals": {
+        "title": "Totals",
+        "net": "Net",
+        "tax": "VAT",
+        "gross": "Gross",
+        "taxRateRow": "VAT {{rate}} % on {{net}}"
+      },
       "lineItems": "Line items",
       "paidAmount": "Paid",
       "openAmount": "Open"
@@ -484,6 +493,13 @@
         "exceedsOpen": "At most {{open}} possible.",
         "reasonRequired": "Enter a reason."
       }
+    },
+    "due": {
+      "overdue_one": "Overdue ({{count}} day)",
+      "overdue_other": "Overdue ({{count}} days)",
+      "soon_one": "Due in {{count}} day",
+      "soon_other": "Due in {{count}} days",
+      "today": "Due today"
     }
   },
   "vendors": {
