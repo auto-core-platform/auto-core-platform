@@ -1,5 +1,9 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  PURCHASE_INVOICE_CANCEL_REASON_REQUIRED: "Please enter a reason for the cancellation.",
+  PURCHASE_INVOICE_HAS_PAYMENTS: "The bill has payments. Cancel the payments first.",
+  PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
+  PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
   LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
   LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
@@ -462,6 +466,7 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   INVENTORY_COUNT_POSTING_NO_VALUATION:
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
+  MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   CREDIT_DATE_BEFORE_INVOICE:

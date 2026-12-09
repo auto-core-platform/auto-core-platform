@@ -1,4 +1,5 @@
 import { assertInventoryUnit } from './inventory-unit.js';
+import { catalogCodeWhere } from './catalog-code-match.js';
 import { splitSearchTerms } from '../workshop/workshop-customer-name-search.helpers.js';
 import {
   Injectable,
@@ -159,12 +160,12 @@ function buildLegacyInventoryWhere(
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
     // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
-    where.AND = terms.map((term) => {
+    const termMatch = terms.map((term) => {
       const normalized = normalizeIdentifier(term);
       return {
         OR: [
-          { name: { contains: term, mode: 'insensitive' } },
-          { sku: { contains: term, mode: 'insensitive' } },
+          { name: { contains: term, mode: 'insensitive' as const } },
+          { sku: { contains: term, mode: 'insensitive' as const } },
           ...(normalized
             ? [
                 {
@@ -175,10 +176,14 @@ function buildLegacyInventoryWhere(
                 },
               ]
             : []),
-          { brand: { name: { contains: term, mode: 'insensitive' } } },
+          { brand: { name: { contains: term, mode: 'insensitive' as const } } },
         ],
       };
     });
+    // A scanned EAN or an OEM number matches the whole input instead of word by word.
+    const codeMatch = catalogCodeWhere(params.search);
+    if (codeMatch.length) where.OR = [{ AND: termMatch }, ...codeMatch];
+    else where.AND = termMatch;
   }
   if (params.brand) {
     where.brand = { name: { equals: params.brand, mode: 'insensitive' } };
