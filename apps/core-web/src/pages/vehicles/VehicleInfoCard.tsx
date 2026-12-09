@@ -4,6 +4,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { z, type ZodType } from 'zod'
 import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
@@ -77,6 +78,74 @@ function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
   )
 }
 
+type FieldsInput = {
+  t: TFunction<'vehicles'>
+  vehicle: VehicleDetailResponse
+  saveField: (field: EditableVehicleField, nextValue: string) => Promise<void> | void
+  savePlate: (nextValue: string) => Promise<void> | void
+}
+
+function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput): EditableFieldConfig[] {
+  const requiredText = z.string().trim().min(1, t('detail.requiredText'))
+  return [
+    {
+      field: 'year',
+      onSave: (nextValue) => saveField('year', nextValue),
+      label: t('detail.year'),
+      value: vehicle.year > 0 ? String(vehicle.year) : '',
+      placeholder: t('detail.placeholders.year'),
+      ariaLabel: t('detail.aria.year'),
+    },
+    {
+      field: 'engine_code',
+      onSave: (nextValue) => saveField('engine_code', nextValue),
+      label: t('detail.engine'),
+      value: vehicle.engine_code,
+      placeholder: t('detail.placeholders.engineCode'),
+      emptyText: t('detail.empty.engineCode'),
+      ariaLabel: t('detail.aria.engineCode'),
+    },
+    {
+      field: 'make',
+      onSave: (nextValue) => saveField('make', nextValue),
+      label: t('detail.make'),
+      value: vehicle.make,
+      placeholder: t('detail.placeholders.make'),
+      ariaLabel: t('detail.aria.make'),
+      schema: requiredText,
+    },
+    {
+      field: 'model',
+      onSave: (nextValue) => saveField('model', nextValue),
+      label: t('detail.model'),
+      value: vehicle.model,
+      placeholder: t('detail.placeholders.model'),
+      ariaLabel: t('detail.aria.model'),
+      schema: requiredText,
+    },
+    {
+      field: 'vin',
+      onSave: (nextValue) => saveField('vin', nextValue),
+      label: t('detail.vin'),
+      value: vehicle.vin,
+      placeholder: t('detail.placeholders.vin'),
+      emptyText: t('detail.empty.vin'),
+      ariaLabel: t('detail.aria.vin'),
+      wide: true,
+    },
+    {
+      field: 'plate',
+      onSave: savePlate,
+      label: t('detail.plate'),
+      value: vehicle.plate,
+      placeholder: t('detail.placeholders.plate'),
+      emptyText: t('detail.empty.plate'),
+      ariaLabel: t('detail.aria.plate'),
+      wide: true,
+    },
+  ]
+}
+
 export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
@@ -87,65 +156,12 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     save: (nextValue) => saveVehicleField('plate', nextValue),
   })
   const firstRegistrationDate = getFirstRegistrationDate(vehicle)
-  const requiredText = z.string().trim().min(1, t('detail.requiredText'))
-
-  const editableFields: EditableFieldConfig[] = [
-    {
-      field: 'year',
-      onSave: (nextValue) => saveVehicleField('year', nextValue),
-      label: t('detail.year'),
-      value: vehicle.year > 0 ? String(vehicle.year) : '',
-      placeholder: t('detail.placeholders.year'),
-      ariaLabel: t('detail.aria.year'),
-    },
-    {
-      field: 'engine_code',
-      onSave: (nextValue) => saveVehicleField('engine_code', nextValue),
-      label: t('detail.engine'),
-      value: vehicle.engine_code,
-      placeholder: t('detail.placeholders.engineCode'),
-      emptyText: t('detail.empty.engineCode'),
-      ariaLabel: t('detail.aria.engineCode'),
-    },
-    {
-      field: 'make',
-      onSave: (nextValue) => saveVehicleField('make', nextValue),
-      label: t('detail.make'),
-      value: vehicle.make,
-      placeholder: t('detail.placeholders.make'),
-      ariaLabel: t('detail.aria.make'),
-      schema: requiredText,
-    },
-    {
-      field: 'model',
-      onSave: (nextValue) => saveVehicleField('model', nextValue),
-      label: t('detail.model'),
-      value: vehicle.model,
-      placeholder: t('detail.placeholders.model'),
-      ariaLabel: t('detail.aria.model'),
-      schema: requiredText,
-    },
-    {
-      field: 'vin',
-      onSave: (nextValue) => saveVehicleField('vin', nextValue),
-      label: t('detail.vin'),
-      value: vehicle.vin,
-      placeholder: t('detail.placeholders.vin'),
-      emptyText: t('detail.empty.vin'),
-      ariaLabel: t('detail.aria.vin'),
-      wide: true,
-    },
-    {
-      field: 'plate',
-      onSave: plateSave.savePlate,
-      label: t('detail.plate'),
-      value: vehicle.plate,
-      placeholder: t('detail.placeholders.plate'),
-      emptyText: t('detail.empty.plate'),
-      ariaLabel: t('detail.aria.plate'),
-      wide: true,
-    },
-  ]
+  const editableFields = buildEditableFields({
+    t,
+    vehicle,
+    saveField: saveVehicleField,
+    savePlate: plateSave.savePlate,
+  })
 
   return (
     <Card className='lg:col-span-1'>
