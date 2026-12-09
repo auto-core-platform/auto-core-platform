@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseService } from './purchase.service.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
+import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseInvoiceListService } from './purchase-invoice-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
@@ -38,6 +39,7 @@ import { SiteModule } from '../site/site.module.js';
     PurchaseInvoiceService,
     PurchaseInvoiceListService,
     PurchaseOrderListService,
+    PurchaseOrderHistoryService,
     PurchaseInvoiceLifecycleService,
     PurchaseInvoicePaymentService,
     PurchaseProposeDraftService,

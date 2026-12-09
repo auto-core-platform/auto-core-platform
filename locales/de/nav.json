@@ -134,7 +134,8 @@
       "noBin": "Kein Platz",
       "receive": "Einbuchen",
       "move": "Umlagern",
-      "adjust": "Korrigieren"
+      "adjust": "Korrigieren",
+      "onOrder": "{{quantity}} bestellt"
     },
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",

@@ -134,7 +134,8 @@
       "noBin": "No bin",
       "receive": "Receive",
       "move": "Move",
-      "adjust": "Adjust"
+      "adjust": "Adjust",
+      "onOrder": "{{quantity}} on order"
     },
     "otherSite": "Other site",
     "recent": "Recently opened",
