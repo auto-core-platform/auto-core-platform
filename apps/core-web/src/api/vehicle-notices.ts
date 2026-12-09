@@ -24,6 +24,7 @@ export const vehicleNoticeKeys = {
   forVehicle: (vehicleId: string) => [...vehicleNoticeKeys.all, 'vehicle', vehicleId] as const,
   list: (vehicleId: string, status?: 'OPEN') => [...vehicleNoticeKeys.forVehicle(vehicleId), status ?? 'all'] as const,
   open: (filters: OpenNoticeFilters) => [...vehicleNoticeKeys.all, 'open', filters] as const,
+  openMakes: () => [...vehicleNoticeKeys.all, 'open-makes'] as const,
 }
 
 const requestNotice = requestVehicleJson
@@ -62,7 +63,7 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
 
 export function useOpenNoticeMakes() {
   return useQuery<OpenNoticeMakeOption[]>({
-    queryKey: [...vehicleNoticeKeys.all, 'open-makes'],
+    queryKey: vehicleNoticeKeys.openMakes(),
     queryFn: async () =>
       (
         await requestNotice<{ data: OpenNoticeMakeOption[] }>(
