@@ -17,7 +17,12 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
         evidence: null,
       },
     ]);
+    const findCustomerMany = jest.fn().mockResolvedValue([
+      { id: 'cust-1', legacy_restricted_at: null, custom_fields: null },
+      { id: 'cust-2', legacy_restricted_at: null, custom_fields: null },
+    ]);
     const prisma = {
+      customer: { findMany: findCustomerMany },
       legalEntity: {
         findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
       },
@@ -57,6 +62,12 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
         }),
       }),
     );
+    expect(findCustomerMany).toHaveBeenCalledTimes(1);
+    expect(findCustomerMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', id: { in: ['cust-1', 'cust-2'] } },
+      }),
+    );
     expect(result.get('cust-1')).toBe(true);
     expect(result.get('cust-2')).toBe(false);
   });
@@ -92,6 +103,20 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
 
   it('resolves consent across multiple active controllers and respects per-controller restriction', async () => {
     const prisma = {
+      customer: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'cust-restricted-on-le1',
+            legacy_restricted_at: null,
+            custom_fields: null,
+          },
+          {
+            id: 'cust-granted-on-le2',
+            legacy_restricted_at: null,
+            custom_fields: null,
+          },
+        ]),
+      },
       legalEntity: {
         findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }, { id: 'le-2' }]),
       },
@@ -157,6 +182,16 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
 
   it('rejects PHONE SOFT_OPT_IN and incomplete GRANTED proof', async () => {
     const prisma = {
+      customer: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'cust-soft', legacy_restricted_at: null, custom_fields: null },
+          {
+            id: 'cust-incomplete',
+            legacy_restricted_at: null,
+            custom_fields: null,
+          },
+        ]),
+      },
       legalEntity: {
         findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
       },
@@ -214,6 +249,78 @@ describe('CustomerConsentService.loadPhonePickerlConsentByCustomerIds', () => {
     expect(result.get('cust-soft')).toBe(false);
     expect(result.get('cust-incomplete')).toBe(false);
   });
+
+  it('returns false for blocked or unknown customers despite a valid GRANTED ledger entry', async () => {
+    const granted = (customer_id: string) => ({
+      customer_id,
+      controller_legal_entity_id: 'le-1',
+      purpose: 'PICKERL_REMINDER',
+      channel: 'PHONE',
+      status: 'GRANTED',
+      sequence: 1,
+      basis: 'CONSENT',
+      text_version: 'v1',
+      text_snapshot: 'Wording',
+      evidence: null,
+    });
+    const ids = [
+      'cust-ok',
+      'cust-restricted',
+      'cust-objection',
+      'cust-mailstop',
+      'cust-missing',
+    ];
+    const prisma = {
+      customer: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'cust-ok', legacy_restricted_at: null, custom_fields: {} },
+          {
+            id: 'cust-restricted',
+            legacy_restricted_at: new Date('2020-01-01T00:00:00.000Z'),
+            custom_fields: null,
+          },
+          {
+            id: 'cust-objection',
+            legacy_restricted_at: null,
+            custom_fields: { privacy_objection: true },
+          },
+          {
+            id: 'cust-mailstop',
+            legacy_restricted_at: null,
+            custom_fields: { mail_stop: true },
+          },
+        ]),
+      },
+      legalEntity: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'le-1' }]),
+      },
+      customerCommunicationState: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      customerConsent: {
+        findMany: jest.fn().mockResolvedValue(ids.map(granted)),
+      },
+    };
+
+    const service = new CustomerConsentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const result = await service.loadPhonePickerlConsentByCustomerIds(
+      'tenant-1',
+      ids,
+    );
+
+    expect(result.get('cust-ok')).toBe(true);
+    expect(result.get('cust-restricted')).toBe(false);
+    expect(result.get('cust-objection')).toBe(false);
+    expect(result.get('cust-mailstop')).toBe(false);
+    expect(result.get('cust-missing')).toBe(false);
+    expect(prisma.customer.findMany).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('CustomerConsentService.revokePhonePickerlConsents', () => {
@@ -227,7 +334,9 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
             { controller_legal_entity_id: 'le-1' },
             { controller_legal_entity_id: 'le-2' },
           ]),
-        findFirst: jest.fn().mockResolvedValue({ sequence: 1, status: 'GRANTED' }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ sequence: 1, status: 'GRANTED' }),
         create: jest.fn().mockImplementation(async ({ data }) => ({
           ...data,
           recorded_at: new Date(),
@@ -243,7 +352,9 @@ describe('CustomerConsentService.revokePhonePickerlConsents', () => {
       },
       $queryRaw: jest
         .fn()
-        .mockResolvedValue([{ id: 'state-1', revision: 1, processing_status: 'ACTIVE' }]),
+        .mockResolvedValue([
+          { id: 'state-1', revision: 1, processing_status: 'ACTIVE' },
+        ]),
     };
 
     const service = new CustomerConsentService(
