@@ -162,7 +162,10 @@ test.describe('Finding photos states', () => {
     await expect(page.getByText(t.finding.toast.sentToAdvisor)).toBeVisible();
     await expect(page.getByRole('list', { name: t.media.attachedList })).toHaveCount(0);
 
-    await page.getByRole('button', { name: t.diagnostics.sendFinding }).click();
+    // AUT-1487: the same text is not sent twice; a changed text enables "Ergänzung senden".
+    await expect(page.getByRole('button', { name: t.diagnostics.sendAddition })).toBeDisabled();
+    await page.getByPlaceholder(t.diagnostics.placeholder).fill('Bremsscheibe verschlissen, Ergänzung');
+    await page.getByRole('button', { name: t.diagnostics.sendAddition }).click();
     await expect.poll(() => bodies.length).toBe(2);
     expect(bodies[1]).toEqual({ command_id: expect.any(String), media_ids: [] });
   });
