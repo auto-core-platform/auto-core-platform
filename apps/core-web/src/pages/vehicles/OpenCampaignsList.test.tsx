@@ -20,6 +20,9 @@ const item = (id: string) =>
   }) as never
 
 function mockQuery(state: Record<string, unknown>) {
+  vi.mocked(noticesApi.useOpenNoticeMakes).mockReturnValue({
+    data: [{ key: 'SKODA', label: 'Skoda', count: 3 }],
+  } as never)
   vi.mocked(noticesApi.useOpenVehicleNotices).mockReturnValue({
     data: undefined,
     isError: false,
@@ -52,15 +55,17 @@ describe('OpenCampaignsList', () => {
     expect(screen.getByRole('link', { name: /Skoda Octavia/ }).getAttribute('href')).toBe('/vehicles/v-1')
   })
 
-  it('passes the campaign code and make filters to the query', () => {
+  it('passes the campaign code filter and offers the makes as a selection', () => {
     mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
 
     renderList()
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: ' SYN-9 ' } })
-    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
 
+    expect(screen.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).textContent).toBe(
+      deVehicles.openCampaigns.filters.allMakes,
+    )
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
-      expect.objectContaining({ external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
+      expect.objectContaining({ external_ref: 'SYN-9', page: 1 }),
     )
   })
 

@@ -26,6 +26,10 @@ import {
   NOTICE_ORDER_SELECT,
   toNoticeResponse,
 } from './vehicle-notice.mapper.js';
+import {
+  buildNoticeMakeOptions,
+  noticeMakeKey,
+} from './vehicle-notice-make-options.js';
 
 export const VEHICLE_NOTICE_ERROR_CODES = {
   WRITE_FORBIDDEN: 'VEHICLE_NOTICE_WRITE_FORBIDDEN',
@@ -70,23 +74,72 @@ export class VehicleNoticeService {
     };
   }
 
+  private openActionWhere(
+    tenantId: string,
+    type?: 'CAMPAIGN' | 'RECALL',
+  ): Prisma.VehicleNoticeWhereInput {
+    return {
+      tenant_id: tenantId,
+      status: VehicleNoticeStatus.OPEN,
+      type: type
+        ? VehicleNoticeType[type]
+        : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+    };
+  }
+
+  private async openMakeSources(
+    tenantId: string,
+    type?: 'CAMPAIGN' | 'RECALL',
+  ) {
+    const rows = await this.prisma.vehicleNotice.findMany({
+      where: this.openActionWhere(tenantId, type),
+      select: {
+        vehicle: {
+          select: { make: true, makeBrand: { select: { name: true } } },
+        },
+      },
+    });
+    return rows.map((row) => row.vehicle);
+  }
+
+  /** Makes that occur in open actions, with counts (accent/brand-insensitive). */
+  async listOpenMakes() {
+    const tenantId = await this.tenantContext.getTenantId();
+    return {
+      data: buildNoticeMakeOptions(await this.openMakeSources(tenantId)),
+    };
+  }
+
+  private async openMakeFilter(
+    tenantId: string,
+    make: string,
+    type?: 'CAMPAIGN' | 'RECALL',
+  ): Promise<Prisma.VehicleNoticeWhereInput> {
+    const wanted = noticeMakeKey({ make, makeBrand: null });
+    const sources = await this.openMakeSources(tenantId, type);
+    const makes = [
+      ...new Set(
+        sources
+          .filter((source) => noticeMakeKey(source) === wanted)
+          .map((source) => source.make),
+      ),
+    ];
+    return { vehicle: { make: { in: makes } } };
+  }
+
   async listOpen(query: ListOpenVehicleNoticesQueryDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
     const where: Prisma.VehicleNoticeWhereInput = {
-      tenant_id: tenantId,
-      status: VehicleNoticeStatus.OPEN,
-      type: query.type
-        ? VehicleNoticeType[query.type]
-        : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+      ...this.openActionWhere(tenantId, query.type),
       ...(query.external_ref
         ? {
             external_ref: { contains: query.external_ref, mode: 'insensitive' },
           }
         : {}),
       ...(query.make
-        ? { vehicle: { make: { equals: query.make, mode: 'insensitive' } } }
+        ? await this.openMakeFilter(tenantId, query.make, query.type)
         : {}),
     };
     const [rows, total] = await Promise.all([

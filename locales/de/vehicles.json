@@ -431,7 +431,8 @@
     "title": "Offene Aktionen",
     "filters": {
       "code": "Aktionscode",
-      "make": "Marke"
+      "make": "Marke",
+      "allMakes": "Alle Marken"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",

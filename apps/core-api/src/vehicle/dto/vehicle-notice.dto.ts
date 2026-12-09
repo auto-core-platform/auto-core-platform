@@ -99,7 +99,9 @@ export class ListOpenVehicleNoticesQueryDto {
   @MaxLength(100)
   external_ref?: string;
 
-  @ApiPropertyOptional({ description: 'Vehicle make, case-insensitive.' })
+  @ApiPropertyOptional({
+    description: 'Make key from the open-makes list; accent-insensitive.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -260,4 +262,20 @@ export class VehicleOpenNoticeDto {
     description: 'Workshop order that already carries the campaign task.',
   })
   workshop_order_id!: string | null;
+}
+
+export class OpenVehicleNoticeMakeDto {
+  @ApiProperty({ description: 'Accent-insensitive make key (filter value).' })
+  key!: string;
+
+  @ApiProperty()
+  label!: string;
+
+  @ApiProperty({ description: 'Open campaigns/recalls for this make.' })
+  count!: number;
+}
+
+export class OpenVehicleNoticeMakesResponseDto {
+  @ApiProperty({ type: [OpenVehicleNoticeMakeDto] })
+  data!: OpenVehicleNoticeMakeDto[];
 }

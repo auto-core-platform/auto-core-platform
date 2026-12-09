@@ -26,6 +26,7 @@ import {
   CreateVehicleNoticeDto,
   ListOpenVehicleNoticesQueryDto,
   ListVehicleNoticesQueryDto,
+  OpenVehicleNoticeMakesResponseDto,
   OpenVehicleNoticesResponseDto,
   ResolveVehicleNoticeDto,
   UpdateVehicleNoticeDto,
@@ -42,6 +43,14 @@ export class VehicleNoticeController {
     private readonly notices: VehicleNoticeService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  @Get('vehicle-notices/open/makes')
+  @ApiForbiddenResponse({ description: 'Role may not plan open campaigns' })
+  @ApiOperation({ summary: 'List makes that occur in open campaigns/recalls' })
+  @ApiOkResponse({ type: OpenVehicleNoticeMakesResponseDto })
+  listOpenMakes() {
+    return this.notices.listOpenMakes();
+  }
 
   @Get('vehicle-notices/open')
   @ApiForbiddenResponse({ description: 'Role may not plan open campaigns' })

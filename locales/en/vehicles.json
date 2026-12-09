@@ -431,7 +431,8 @@
     "title": "Open campaigns",
     "filters": {
       "code": "Campaign code",
-      "make": "Make"
+      "make": "Make",
+      "allMakes": "All makes"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",

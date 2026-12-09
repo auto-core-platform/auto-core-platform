@@ -112,6 +112,39 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" filters by a selected make with counts', async ({ page }, testInfo) => {
+    const seen: string[] = []
+    await mockJson(page, '/api/vehicle-notices/open/makes', {
+      data: [
+        { key: 'SKODA', label: 'Skoda', count: 3 },
+        { key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      seen.push(route.request().url())
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'Škoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+          total: 1,
+          page: 1,
+          limit: 25,
+        }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+    await expect(page.getByRole('option', { name: 'Volkswagen (27)' })).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-make-options-de-375')
+    await page.getByRole('option', { name: 'Skoda (3)' }).click()
+
+    await expect.poll(() => seen.some((url) => url.includes('make=SKODA'))).toBe(true)
+    await expect(page.getByText('Škoda Octavia')).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
+  })
+
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')
