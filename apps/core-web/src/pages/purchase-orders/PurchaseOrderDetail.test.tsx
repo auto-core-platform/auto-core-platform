@@ -24,7 +24,8 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 
 const navigateMock = vi.hoisted(() => vi.fn())
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'DEMO' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
 vi.mock('@/api/locations')
@@ -224,6 +225,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    roleMock.role = 'ADMIN'
     updateMutateAsync = vi.fn().mockResolvedValue({})
     updateMutate = vi.fn()
     addMutate = vi.fn()
@@ -355,6 +357,22 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
     })
+
+    it.each(['DRAFT', 'SENT', 'PARTIAL'] as const)(
+      'AUT-1554: a read-only role (DEMO) sees a %s order without actions, quick add, editable lines or unlock',
+      (status) => {
+        roleMock.role = 'DEMO'
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+        expect(screen.getByRole('heading', { name: 'PO-2026-0001' })).toBeInTheDocument()
+        expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+        expect(screen.queryByTestId('po-edit-order')).not.toBeInTheDocument()
+        for (const name of [deFinance.actions.markAsSent, deFinance.actions.receiveGoods, detail.editOrder]) {
+          expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+        }
+        expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
+      },
+    )
 
     it('disables the bill button without unbilled receipts of this order', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-OTHER' }])
