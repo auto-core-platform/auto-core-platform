@@ -206,6 +206,33 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(await screen.findByText('OIL-1'))
   }
 
+  it('adds a free line from the search text and focuses the price', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    expect(await screen.findByText(deSales.orders.create.noParts)).toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(deSales.orders.create.searchPartsBySku), {
+      target: { value: 'Altbatterie Pfand' },
+    })
+    fireEvent.click(await screen.findByText('Freie Position „Altbatterie Pfand“ hinzufügen'))
+
+    const description = await screen.findByDisplayValue('Altbatterie Pfand')
+    expect(description).toBeInTheDocument()
+    const [quantity, price] = screen.getAllByRole('spinbutton')
+    expect(quantity).toHaveValue(1)
+    await waitFor(() => expect(price).toHaveFocus())
+  })
+
+  it('offers a free line without search text and keeps it empty for entry', async () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText(deSales.orders.create.freeLine))
+
+    expect(await screen.findAllByRole('spinbutton')).toHaveLength(2)
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.orders.create.errors.descriptionRequired)
+  })
+
   it('asks before Cancel discards unsaved lines and stays on Stay', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     await addLine()

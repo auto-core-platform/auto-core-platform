@@ -776,23 +776,39 @@ describe('SalesOrderService', () => {
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects replacement items that omit catalog_item_id', async () => {
+  it('stores a replacement item without catalog_item_id as a free line', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder());
+    transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+    transactionContext.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      total_amount: new Prisma.Decimal(15),
+      items: [],
+    });
+    mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+      callback(transactionContext),
+    );
 
-    await expect(
-      service.update('so-1', {
-        items: [
-          {
-            description: 'Oil Filter',
-            quantity: 3,
-            unit_price: 10,
-            tax_rate: 20,
-          },
-        ],
-      }),
-    ).rejects.toThrow('Each sales order item must include catalog_item_id');
+    await service.update('so-1', {
+      items: [
+        {
+          description: 'Altbatterie Pfand',
+          quantity: 1,
+          unit_price: 15,
+          tax_rate: 20,
+        },
+      ],
+    });
 
-    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.catalogItem.count).not.toHaveBeenCalled();
+    expect(transactionContext.salesOrderItem.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          sales_order_id: 'so-1',
+          catalog_item_id: null,
+          description: 'Altbatterie Pfand',
+        }),
+      ],
+    });
   });
 
   describe('guarded retargeting', () => {

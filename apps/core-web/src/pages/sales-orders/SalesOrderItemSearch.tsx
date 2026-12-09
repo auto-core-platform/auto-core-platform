@@ -6,7 +6,6 @@ import { useInventory } from '@/api/inventory'
 import { Button } from '@/components/ui/button'
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -16,7 +15,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { formatCurrency } from '@/lib/utils'
 
 /** Popover that searches the parts inventory and hands the picked part back. */
-export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem) => void }) {
+export function SalesOrderItemSearch({
+  onPick,
+  onPickFree,
+}: {
+  onPick: (item: InventoryItem) => void
+  onPickFree: (description: string) => void
+}) {
   const { t } = useTranslation('sales')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -37,7 +42,9 @@ export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem)
             onValueChange={setQuery}
           />
           <CommandList>
-            <CommandEmpty>{t('orders.create.noParts')}</CommandEmpty>
+            {inventory?.data.length ? null : (
+              <p className="py-4 text-center text-sm text-muted-foreground">{t('orders.create.noParts')}</p>
+            )}
             <CommandGroup>
               {inventory?.data.map((item) => (
                 <CommandItem
@@ -54,6 +61,22 @@ export function SalesOrderItemSearch({ onPick }: { onPick: (item: InventoryItem)
                   <div className="ml-auto font-medium">{formatCurrency(item.price)}</div>
                 </CommandItem>
               ))}
+            </CommandGroup>
+            <CommandGroup>
+              <CommandItem
+                value="free-line"
+                className="min-h-11"
+                onSelect={() => {
+                  onPickFree(query.trim())
+                  setOpen(false)
+                  setQuery('')
+                }}
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                {query.trim()
+                  ? t('orders.create.freeLineNamed', { text: query.trim() })
+                  : t('orders.create.freeLine')}
+              </CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>
