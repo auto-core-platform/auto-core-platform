@@ -136,7 +136,6 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
       const normalized = normalizeVendorRow(
         record,
         mapping,
-        'synthetic_dms:synth_fixture',
         context,
       );
       return planVendorDryRunRow(

@@ -39,8 +39,8 @@ function readBrandIds(payload: Record<string, unknown>): number[] {
 
 function pickVendorAuditSnapshot(vendor: {
   name: string;
-  account_number: string;
-  email: string;
+  account_number: string | null;
+  email: string | null;
   supportedBrands?: Array<{ id: number }>;
 }): Record<string, unknown> {
   return {
@@ -66,7 +66,7 @@ async function createVendor(
       tenant_id: ctx.tenantId,
       name: String(payload.name),
       account_number: String(payload.account_number),
-      email: String(payload.email),
+      email: typeof payload.email === 'string' ? payload.email : null,
       supportedBrands:
         brandIds.length > 0
           ? { connect: brandIds.map((id) => ({ id })) }

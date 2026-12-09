@@ -9325,8 +9325,8 @@ export interface components {
         VendorResponseDto: {
             id: string;
             name: string;
-            email: string;
-            account_number: string;
+            email: string | null;
+            account_number: string | null;
             payment_term_days?: number | null;
             skonto_days?: number | null;
             /** @description Decimal string */

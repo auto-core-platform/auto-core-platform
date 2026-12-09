@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { ImportRowAction } from '@prisma/client';
 import {
   cell,
@@ -19,8 +18,7 @@ export type NormalizedVendorRow = {
   external_id: string;
   name: string;
   account_number: string;
-  email: string;
-  is_placeholder_email: boolean;
+  email: string | null;
   address_street: string | null;
   address_zip: string | null;
   address_city: string | null;
@@ -31,8 +29,8 @@ export type NormalizedVendorRow = {
 
 export type VendorSnapshot = {
   name: string;
-  account_number: string;
-  email: string;
+  account_number: string | null;
+  email: string | null;
   brand_ids: number[];
 };
 
@@ -48,16 +46,6 @@ export type VendorMatchContext = {
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
-
-export function buildVendorPlaceholderEmail(
-  sourceSystem: string,
-  externalId: string,
-): string {
-  const digest = createHash('sha256')
-    .update(`${sourceSystem}\n${externalId}`, 'utf8')
-    .digest('hex');
-  return `migration-${digest}@example.invalid`;
-}
 
 function parseSupportedBrands(
   raw: string,
@@ -122,32 +110,21 @@ function parseSupportedBrands(
 
 function resolveVendorEmail(
   rawEmail: string,
-  sourceSystem: string,
-  externalId: string,
   issues: ImportRowIssue[],
-  warnings: ImportRowIssue[],
-): { email: string; isPlaceholder: boolean } {
+): string | null {
   if (!rawEmail) {
-    const placeholder = buildVendorPlaceholderEmail(sourceSystem, externalId);
-    warnings.push({
-      code: IMPORT_ERROR_CODES.VENDOR_PLACEHOLDER_EMAIL,
-      message: 'Missing email replaced by placeholder address',
-      field: 'email',
-    });
-    return { email: placeholder, isPlaceholder: true };
+    return null;
   }
   const normalized = rawEmail.toLowerCase();
   if (!EMAIL_PATTERN.test(normalized)) {
     issues.push(invalidIssue('email', 'Invalid email address format'));
-    return { email: normalized, isPlaceholder: false };
   }
-  return { email: normalized, isPlaceholder: false };
+  return normalized;
 }
 
 export function normalizeVendorRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
-  sourceSystem: string,
   context: Pick<VendorMatchContext, 'brandByName'>,
 ): {
   row: NormalizedVendorRow | null;
@@ -181,13 +158,7 @@ export function normalizeVendorRow(
   }
 
   const rawEmail = cell(record, mapping, 'email');
-  const { email, isPlaceholder } = resolveVendorEmail(
-    rawEmail,
-    sourceSystem,
-    externalId,
-    issues,
-    warnings,
-  );
+  const email = resolveVendorEmail(rawEmail, issues);
 
   const addressStreet = cell(record, mapping, 'address_street') || null;
   const addressZip = cell(record, mapping, 'address_zip') || null;
@@ -227,7 +198,6 @@ export function normalizeVendorRow(
       name,
       account_number: accountNumber,
       email,
-      is_placeholder_email: isPlaceholder,
       address_street: addressStreet,
       address_zip: addressZip,
       address_city: addressCity,
@@ -246,7 +216,6 @@ function buildVendorPayload(row: NormalizedVendorRow): Record<string, unknown> {
     name: row.name,
     account_number: row.account_number,
     email: row.email,
-    is_placeholder_email: row.is_placeholder_email,
     address_street: row.address_street,
     address_zip: row.address_zip,
     address_city: row.address_city,
@@ -301,7 +270,7 @@ function resolveExistingVendorId(
     },
     {
       field: 'email',
-      id: !row.is_placeholder_email
+      id: row.email
         ? (context.vendorByEmail.get(row.email.toLowerCase()) ?? null)
         : null,
     },

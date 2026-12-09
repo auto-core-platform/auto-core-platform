@@ -40,8 +40,8 @@ export class VendorService {
 
   async create(data: {
     name: string;
-    email: string;
-    accountNumber: string;
+    email?: string | null;
+    accountNumber?: string | null;
     brandIds?: number[];
     paymentTermDays?: number | null;
     skontoDays?: number | null;
@@ -158,8 +158,8 @@ export class VendorService {
     id: string,
     data: {
       name?: string;
-      email?: string;
-      accountNumber?: string;
+      email?: string | null;
+      accountNumber?: string | null;
       brandIds?: number[];
       paymentTermDays?: number | null;
       skontoDays?: number | null;

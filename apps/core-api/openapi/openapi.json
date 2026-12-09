@@ -30280,10 +30280,12 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "account_number": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "payment_term_days": {
             "type": "number",

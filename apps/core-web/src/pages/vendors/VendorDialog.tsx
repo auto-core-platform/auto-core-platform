@@ -10,9 +10,13 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+
+/** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
+const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 interface VendorDialogProps {
     open: boolean
@@ -41,9 +45,9 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
         if (submitted.current) return
         submitted.current = true
         onCreate({
-            name,
-            email,
-            account_number: accountNumber,
+            name: name.trim(),
+            email: email.trim() || null,
+            account_number: accountNumber.trim() || null,
             brandIds: selectedBrandIds,
         })
         onOpenChange(false)
@@ -65,9 +69,10 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="grid gap-4 py-4">
                     <div className="grid gap-2">
-                        <Label htmlFor="name">{t('columns.name')}</Label>
+                        <Label htmlFor="name" className={REQUIRED_LABEL_CLASS}>{t('columns.name')}</Label>
                         <Input
                             id="name"
+                            aria-required
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             required
@@ -80,16 +85,19 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            required
                         />
                     </div>
                     <div className="grid gap-2">
-                        <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
+                        <div className="flex items-center gap-1">
+                            <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
+                            <InfoHint label={t('vendors.dialog.accountNumberHintLabel')}>
+                                {t('vendors.dialog.accountNumberHint')}
+                            </InfoHint>
+                        </div>
                         <Input
                             id="accountNumber"
                             value={accountNumber}
                             onChange={(e) => setAccountNumber(e.target.value)}
-                            required
                         />
                     </div>
                     <div className="grid gap-2">

@@ -16,12 +16,13 @@ export class CreateVendorDto {
   name!: string;
 
   @IsEmail()
-  @IsNotEmpty()
-  email!: string;
+  @IsOptional()
+  email?: string | null;
 
   @IsString()
   @IsNotEmpty()
-  accountNumber!: string;
+  @IsOptional()
+  accountNumber?: string | null;
 
   @IsArray()
   @IsInt({ each: true })

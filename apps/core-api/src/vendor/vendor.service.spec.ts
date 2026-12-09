@@ -58,6 +58,17 @@ describe('VendorService', () => {
   describe('create', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 
+    it('creates a vendor with the name only (email and account number stay null)', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-name-only' });
+      await service.create({ name: 'Händler ums Eck' });
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: 'tenant-1',
+        name: 'Händler ums Eck',
+        email: undefined,
+        account_number: undefined,
+      });
+    });
+
     it('omits supportedBrands connect when brandIds is empty', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
 

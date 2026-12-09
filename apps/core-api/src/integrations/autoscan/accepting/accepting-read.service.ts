@@ -105,7 +105,7 @@ function toView(
     id: row.id,
     number: row.order_number,
     status: row.status,
-    vendorNumber: row.vendor.account_number,
+    vendorNumber: row.vendor.account_number ?? '',
     vendorName: row.vendor.name,
     createdAt: row.createdAt,
     lines: row.items.map((item) => toLine(item, duplicates)),

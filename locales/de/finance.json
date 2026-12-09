@@ -677,15 +677,15 @@
       "emailPlaceholder": "lieferant@beispiel.at",
       "addEmail": "E-Mail hinzufügen",
       "vendorEmailAria": "Lieferanten-E-Mail",
-      "accountNumberLabel": "Kontonr.:",
-      "accountNumberPlaceholder": "Kontonummer",
-      "addAccountNumber": "Kontonummer hinzufügen",
-      "accountNumberAria": "Lieferanten-Kontonummer",
+      "accountNumberLabel": "Kreditorennr.:",
+      "accountNumberPlaceholder": "Kreditorennummer",
+      "addAccountNumber": "Kreditorennummer hinzufügen",
+      "accountNumberAria": "Lieferanten-Kreditorennummer",
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
         "email": "E-Mail",
-        "account_number": "Kontonummer"
+        "account_number": "Kreditorennummer"
       },
       "tabs": {
         "activeOrders": "Aktive Bestellungen",
@@ -726,7 +726,9 @@
     },
     "dialog": {
       "title": "Lieferant anlegen",
-      "accountNumber": "Kontonummer",
+      "accountNumber": "Kreditorennummer (Buchhaltung)",
+      "accountNumberHintLabel": "Hinweis zur Kreditorennummer",
+      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Nur für den Buchhaltungsexport nötig. Leer lassen, wenn unbekannt.",
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",

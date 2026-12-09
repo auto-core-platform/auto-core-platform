@@ -17,14 +17,13 @@ export class UpdateVendorDto {
   name?: string;
 
   @IsEmail()
-  @IsNotEmpty()
   @IsOptional()
-  email?: string;
+  email?: string | null;
 
   @IsString()
   @IsNotEmpty()
   @IsOptional()
-  accountNumber?: string;
+  accountNumber?: string | null;
 
   @IsArray()
   @IsInt({ each: true })

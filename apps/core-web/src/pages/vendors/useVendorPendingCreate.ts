@@ -7,18 +7,18 @@ import { describePendingCreateError, useListPendingCreate } from '@/features/int
 
 export type VendorCreateRequest = {
   name: string
-  email: string
-  account_number: string
+  email: string | null
+  account_number: string | null
   brandIds: number[]
 }
 
-/** The entered name and email only. The account number and brands wait for the server. */
+/** The entered name and email (if any) only. The account number and brands wait for the server. */
 function buildPendingVendor(localId: string, payload: VendorCreateRequest): Vendor {
   return {
     id: localId,
     name: payload.name,
     email: payload.email,
-    account_number: '',
+    account_number: null,
     supportedBrands: [],
     createdAt: '',
     updatedAt: '',

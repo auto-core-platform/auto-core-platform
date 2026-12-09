@@ -35,8 +35,8 @@ const ORDER_BY: Prisma.VendorOrderByWithRelationInput[] = [
 type VendorRow = {
   id: string;
   name: string;
-  email: string;
-  account_number: string;
+  email: string | null;
+  account_number: string | null;
 };
 
 function nameWhere(

@@ -34,7 +34,7 @@ function VendorRow({
   return (
     <CommandItem
       value={`${prefix}${vendor.id}`}
-      keywords={[vendor.name, vendor.account_number, ...brandNames]}
+      keywords={[vendor.name, vendor.account_number ?? '', ...brandNames]}
       onSelect={() => onPick(vendor)}
       className="min-h-11 flex-col items-start gap-0.5"
     >

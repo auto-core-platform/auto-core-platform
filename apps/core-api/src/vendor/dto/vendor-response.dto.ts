@@ -10,11 +10,11 @@ export class VendorResponseDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty()
-  email!: string;
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
 
-  @ApiProperty()
-  account_number!: string;
+  @ApiProperty({ type: String, nullable: true })
+  account_number!: string | null;
 
   @ApiProperty({ type: Number, nullable: true, required: false })
   payment_term_days?: number | null;
