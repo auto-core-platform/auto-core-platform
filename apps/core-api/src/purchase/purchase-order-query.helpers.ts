@@ -138,19 +138,12 @@ export async function executeFindAllPurchaseOrders(
   return { data, total: data.length };
 }
 
-/** Hard ceiling of rows loaded to sort by the computed order value. */
-const TOTAL_SORT_ROW_CAP = 2000;
-
-export function purchaseOrderTotal(order: {
-  items: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal }[];
-}): Prisma.Decimal {
-  return order.items.reduce(
-    (sum, item) => sum.plus(item.quantity.mul(item.unit_cost)),
-    new Prisma.Decimal(0),
-  );
-}
-
-/** Offset list sorted by order value (sum of quantity x unit cost): sorted in memory, then paged. */
+/**
+ * Offset list sorted by order value (sum of quantity x unit cost). Raw SQL is banned (AUT-65), so the value is
+ * computed from a slim projection (id, order number, line quantity and cost) of ALL matching orders: the total and
+ * the order are exact, nothing is capped. Only the requested page is then loaded with its relations.
+ * Equal values fall back to the order number ascending, whatever the direction.
+ */
 export async function executeFindAllPurchaseOrdersByTotal(
   prisma: PrismaService,
   tenantId: string,
@@ -165,19 +158,42 @@ export async function executeFindAllPurchaseOrdersByTotal(
     tenant_id: tenantId,
     site_id: siteId,
   };
-  const rows = await prisma.purchaseOrder.findMany({
+  const slim = await prisma.purchaseOrder.findMany({
     where,
-    include: { vendor: true, items: true },
-    take: TOTAL_SORT_ROW_CAP,
+    select: {
+      id: true,
+      order_number: true,
+      items: { select: { quantity: true, unit_cost: true } },
+    },
   });
   const sign = direction === 'desc' ? -1 : 1;
-  const sorted = rows
-    .map((order) => ({ order, total: purchaseOrderTotal(order) }))
+  const sortedIds = slim
+    .map((order) => ({ order, total: purchaseOrderTotal(order.items) }))
     .sort(
       (a, b) =>
         sign * a.total.comparedTo(b.total) ||
         a.order.order_number.localeCompare(b.order.order_number),
     )
-    .map(({ order }) => order);
-  return { data: sorted.slice(skip, skip + take), total: sorted.length };
+    .map(({ order }) => order.id);
+  const pageIds = sortedIds.slice(skip, skip + take);
+  if (pageIds.length === 0) return { data: [], total: sortedIds.length };
+
+  const rows = await prisma.purchaseOrder.findMany({
+    where: { id: { in: pageIds }, tenant_id: tenantId },
+    include: { vendor: true, items: true },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return {
+    data: pageIds.flatMap((id) => byId.get(id) ?? []),
+    total: sortedIds.length,
+  };
+}
+
+function purchaseOrderTotal(
+  items: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal }[],
+): Prisma.Decimal {
+  return items.reduce(
+    (sum, item) => sum.plus(item.quantity.mul(item.unit_cost)),
+    new Prisma.Decimal(0),
+  );
 }
