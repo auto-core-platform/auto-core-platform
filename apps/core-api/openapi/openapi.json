@@ -28637,6 +28637,14 @@
             "type": "string",
             "nullable": true
           },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "balance_after": {
+            "type": "string",
+            "nullable": true
+          },
           "reversal_of_transaction_id": {
             "type": "string",
             "nullable": true

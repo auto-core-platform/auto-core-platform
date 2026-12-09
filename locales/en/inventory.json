@@ -58,8 +58,12 @@
       "cost": "Cost",
       "value": "Value",
       "reason": "Reason",
+      "by": "By",
+      "balanceAfter": "Balance after",
       "actions": "Actions"
     },
+    "balanceAfterShort": "Stock {{qty}}",
+    "systemUser": "System",
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",
     "loadMore": "Load more",
