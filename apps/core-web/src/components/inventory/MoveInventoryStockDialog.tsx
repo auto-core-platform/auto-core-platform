@@ -17,11 +17,12 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { isDefaultBin, presetTargetBin } from './default-bin'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
 type MoveInventoryStockDialogProps = {
-  item: Pick<InventoryItem, 'id' | 'sku' | 'name'>
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name'> & Partial<Pick<InventoryItem, 'default_locations'>>
   open: boolean
   onOpenChange: (open: boolean) => void
   onDone: () => void
@@ -47,6 +48,7 @@ function BinSelect({
   onChange,
   locations,
   excludeId,
+  hint,
   includeIds,
   detailById,
 }: {
@@ -57,6 +59,7 @@ function BinSelect({
   onChange: (value: string) => void
   locations: StorageLocation[]
   excludeId?: string
+  hint?: string | null
   includeIds?: ReadonlySet<string>
   detailById?: Record<string, string>
 }) {
@@ -74,6 +77,7 @@ function BinSelect({
         includeIds={includeIds}
         detailById={detailById}
       />
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }
@@ -152,7 +156,9 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
   const moveMutation = useMoveInventoryStock(item.id)
   const { data: locations } = useLocations({ enabled: open })
   const { stockRows, sources, sourceIds, detailById, fromId, setFromId, freeAtSource } = useMoveSources(item.id, open, initialFromId)
-  const [toId, setToId] = React.useState('')
+  const [pickedToId, setPickedToId] = React.useState<string | null>(null)
+  const presetToId = presetTargetBin(item.default_locations, fromId, locations ?? [])
+  const toId = pickedToId ?? presetToId
   const [quantity, setQuantity] = React.useState('')
   const [setAsDefault, setSetAsDefault] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -208,9 +214,10 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone, ini
               label={t('moveStock.to')}
               placeholder={t('moveStock.selectBin')}
               value={toId}
-              onChange={setToId}
+              onChange={setPickedToId}
               locations={locations ?? []}
               excludeId={fromId}
+              hint={isDefaultBin(item.default_locations, toId) ? t('moveStock.defaultBin') : null}
             />
             <MoveQuantityField
               value={quantity}
