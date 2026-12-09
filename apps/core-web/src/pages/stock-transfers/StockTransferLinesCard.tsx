@@ -179,15 +179,15 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
               </InfoHint>
             </div>
           ) : (
-          <Select
-            value={inputs.destLocationByLine[line.id]}
-            onValueChange={(value) => inputs.setDestLocation(line.id, value)}
-          >
-            <SelectTrigger className="h-11 w-full md:h-8">
-              <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
-            </SelectTrigger>
-            <SelectContent>{binOptions(t, bins)}</SelectContent>
-          </Select>
+            <Select
+              value={inputs.destLocationByLine[line.id]}
+              onValueChange={(value) => inputs.setDestLocation(line.id, value)}
+            >
+              <SelectTrigger className="h-11 w-full md:h-8">
+                <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
+              </SelectTrigger>
+              <SelectContent>{binOptions(t, bins)}</SelectContent>
+            </Select>
           )}
         </div>
       ) : null}
