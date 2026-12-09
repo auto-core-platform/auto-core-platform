@@ -38,7 +38,6 @@ export function VendorStatusToggle({
       className='max-sm:min-h-11'
       disabled={disabled}
       onClick={() => onChange(isInactive)}
-      data-action-id='vendor.toggleActive'
     >
       {t(isInactive ? 'vendors.detail.activate' : 'vendors.detail.deactivate')}
     </Button>
