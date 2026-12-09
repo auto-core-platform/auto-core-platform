@@ -31,7 +31,10 @@ export const gewaehrleistungDueSaleSelect = {
   },
 } satisfies Prisma.VehicleSaleSelect;
 
-/** REST row of the cursor list: the shared select without the MCP-only `customer.type`. */
+/**
+ * REST row of both lists: the shared select without the MCP-only `customer.type`, plus the contact fields the list
+ * shows (AUT-1765). The MCP select stays free of phone and email.
+ */
 export const gewaehrleistungDueRowSelect = {
   ...gewaehrleistungDueSaleSelect,
   customer: {
@@ -40,6 +43,8 @@ export const gewaehrleistungDueRowSelect = {
       first_name: true,
       last_name: true,
       company_name: true,
+      email: true,
+      phone: true,
     },
   },
 } satisfies Prisma.VehicleSaleSelect;

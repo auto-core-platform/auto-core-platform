@@ -6,6 +6,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   Prisma,
+  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleLedgerEntryType,
   VehiclePurchaseSellerType,
@@ -162,29 +163,67 @@ describe('VehiclePurchaseService', () => {
       expect(prisma.vehiclePurchase.create).not.toHaveBeenCalled();
     });
 
-    it('persists a blank VIN as null when creating a vehicle purchase', async () => {
+
+    it.each([
+      ['123', 'VEHICLE_PURCHASE_VIN_INVALID', { vin: '123' }],
+      ['blank VIN', 'VEHICLE_PURCHASE_VIN_INVALID', { vin: '   ' }],
+      [
+        'VIN with I/O/Q',
+        'VEHICLE_PURCHASE_VIN_INVALID',
+        { vin: 'WVWZZZ1JZXW00000I' },
+      ],
+      ['blank make', 'VEHICLE_PURCHASE_MAKE_REQUIRED', { make: '   ' }],
+      ['blank model', 'VEHICLE_PURCHASE_MODEL_REQUIRED', { model: '' }],
+      ['year 2099', 'VEHICLE_PURCHASE_YEAR_INVALID', { year: 2099 }],
+      [
+        'year after next year',
+        'VEHICLE_PURCHASE_YEAR_INVALID',
+        { year: new Date().getUTCFullYear() + 2 },
+      ],
+    ])(
+      'rejects %s with 400 and a public error code',
+      async (_label, code, override) => {
+        await expect(
+          service.create({
+            seller_type: VehiclePurchaseSellerType.VENDOR,
+            vendor_id: 'vendor-1',
+            vin: 'WVWZZZ1JZXW000001',
+            make: 'Peugeot',
+            model: '308',
+            year: 2024,
+            purchase_price: 10000,
+            ...override,
+          }),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: expect.objectContaining({ code }),
+        });
+        expect(prisma.vehiclePurchase.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('accepts the year after the current one', async () => {
       prisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       prisma.financeSettings.upsert.mockResolvedValue({ id: 'settings-1' });
       prisma.financeSettings.update.mockResolvedValue({
         next_vehicle_purchase_number: 2,
       });
-      prisma.vehiclePurchase.create.mockResolvedValue({
-        id: purchaseId,
-        vin: null,
-      });
+      prisma.vehiclePurchase.create.mockResolvedValue({ id: purchaseId });
 
       await service.create({
         seller_type: VehiclePurchaseSellerType.VENDOR,
         vendor_id: 'vendor-1',
-        vin: '   ',
+        vin: 'WVWZZZ1JZXW000001',
         make: 'Peugeot',
         model: '308',
-        year: 2024,
+        year: new Date().getUTCFullYear() + 1,
         purchase_price: 10000,
       });
 
       expect(prisma.vehiclePurchase.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ vin: null }),
+        data: expect.objectContaining({
+          year: new Date().getUTCFullYear() + 1,
+        }),
       });
     });
 
@@ -261,10 +300,10 @@ describe('VehiclePurchaseService', () => {
       };
       prisma.vehiclePurchase.findFirst
         .mockResolvedValueOnce(draftPurchase)
-        .mockResolvedValueOnce({ ...draftPurchase, vin: 'VF1ABC123' });
+        .mockResolvedValueOnce({ ...draftPurchase, vin: 'VF1ABC12345678901' });
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
 
-      await service.updateDraft(purchaseId, { vin: ' vf1abc123 ' });
+      await service.updateDraft(purchaseId, { vin: ' vf1abc12345678901 ' });
 
       expect(prisma.vehiclePurchase.updateMany).toHaveBeenCalledWith({
         where: {
@@ -273,36 +312,28 @@ describe('VehiclePurchaseService', () => {
           site_id: 'site-1',
           status: VehiclePurchaseStatus.DRAFT,
         },
-        data: expect.objectContaining({ vin: 'VF1ABC123' }),
+        data: expect.objectContaining({ vin: 'VF1ABC12345678901' }),
       });
     });
 
-    it('persists a blank VIN as null when updating a draft vehicle purchase', async () => {
-      const draftPurchase = {
-        id: purchaseId,
-        site_id: 'site-1',
-        status: VehiclePurchaseStatus.DRAFT,
-        seller_type: VehiclePurchaseSellerType.VENDOR,
-        vendor_id: 'vendor-1',
-        customer_id: null,
-      };
-      prisma.vehiclePurchase.findFirst
-        .mockResolvedValueOnce(draftPurchase)
-        .mockResolvedValueOnce({ ...draftPurchase, vin: null });
-      prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
-
-      await service.updateDraft(purchaseId, { vin: '   ' });
-
-      expect(prisma.vehiclePurchase.updateMany).toHaveBeenCalledWith({
-        where: {
-          id: purchaseId,
-          tenant_id: tenantId,
-          site_id: 'site-1',
-          status: VehiclePurchaseStatus.DRAFT,
-        },
-        data: expect.objectContaining({ vin: null }),
-      });
-    });
+    it.each([
+      ['VIN 123', { vin: '123' }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['blank VIN', { vin: '   ' }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['blank make', { make: ' ' }, 'VEHICLE_PURCHASE_MAKE_REQUIRED'],
+      ['blank model', { model: ' ' }, 'VEHICLE_PURCHASE_MODEL_REQUIRED'],
+      ['year 2099', { year: 2099 }, 'VEHICLE_PURCHASE_YEAR_INVALID'],
+    ])(
+      'rejects %s on PATCH with 400 and a public error code',
+      async (_label, dto, code) => {
+        await expect(
+          service.updateDraft(purchaseId, dto),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: expect.objectContaining({ code }),
+        });
+        expect(prisma.vehiclePurchase.updateMany).not.toHaveBeenCalled();
+      },
+    );
 
     it('throws ConflictException when updating non-draft purchase', async () => {
       prisma.vehiclePurchase.findFirst.mockResolvedValue({
@@ -415,7 +446,7 @@ describe('VehiclePurchaseService', () => {
     const defaultDraftPurchase = {
       id: purchaseId,
       site_id: 'site-1',
-      vin: 'VF1ABC123',
+      vin: 'VF1ABC12345678901',
       make: 'Volkswagen',
       model: 'Golf',
       year: 2018,
@@ -469,7 +500,7 @@ describe('VehiclePurchaseService', () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehiclePurchase.findFirst.mockResolvedValue({
         ...defaultDraftPurchase,
-        vin: ' vf1abc123 ',
+        vin: ' vf1abc12345678901 ',
       });
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
@@ -489,7 +520,7 @@ describe('VehiclePurchaseService', () => {
       await service.receive(purchaseId);
 
       expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({
-        where: { tenant_id: tenantId, vin: 'VF1ABC123' },
+        where: { tenant_id: tenantId, vin: 'VF1ABC12345678901' },
       });
 
       expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
@@ -560,54 +591,40 @@ describe('VehiclePurchaseService', () => {
       }
     });
 
-    it('looks up and creates a vehicle with a nullable blank VIN when receiving a purchase', async () => {
+    it.each([
+      ['a blank VIN', { vin: '   ' }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['no VIN', { vin: null }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['VIN 123', { vin: '123' }, 'VEHICLE_PURCHASE_VIN_INVALID'],
+      ['a blank make', { make: '  ' }, 'VEHICLE_PURCHASE_MAKE_REQUIRED'],
+      ['year 2099', { year: 2099 }, 'VEHICLE_PURCHASE_YEAR_INVALID'],
+    ])(
+      'rejects receiving a legacy draft with %s with 422',
+      async (_label, override, code) => {
+        prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
+        prisma.vehiclePurchase.findFirst.mockResolvedValue({
+          ...defaultDraftPurchase,
+          ...override,
+        });
+
+        await expect(service.receive(purchaseId)).rejects.toMatchObject({
+          status: 422,
+          response: expect.objectContaining({ code }),
+        });
+        expect(prisma.vehicle.create).not.toHaveBeenCalled();
+        expect(ledger.append).not.toHaveBeenCalled();
+      },
+    );
+
+    it('still receives a trade-in purchase without a VIN as a VIN-less vehicle', async () => {
       const purchase = {
         ...defaultDraftPurchase,
-        vin: '   ',
-        make: 'Peugeot',
-        model: '308',
-        year: 2024,
-      };
-      prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
-      prisma.vehiclePurchase.findFirst
-        .mockResolvedValueOnce(purchase)
-        .mockResolvedValueOnce({ ...purchase, vehicle_id: vehicleId });
-      prisma.vehicle.findFirst.mockResolvedValue(null);
-      prisma.vehicle.create.mockResolvedValue({ id: vehicleId, vin: null });
-
-      await service.receive(purchaseId);
-
-      expect(prisma.vehicle.findFirst).not.toHaveBeenCalled();
-      expect(prisma.vehicle.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ vin: null }),
-      });
-      expect(ledger.append).toHaveBeenCalledWith(
-        expect.objectContaining({
-          vehicleId,
-          entryType: VehicleLedgerEntryType.PURCHASE,
-          vehiclePurchaseId: purchaseId,
-        }),
-        expect.anything(),
-      );
-    });
-
-    it('creates a new vehicle instead of reusing an existing VIN-less vehicle', async () => {
-      const purchase = {
-        ...defaultDraftPurchase,
+        acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
         vin: null,
       };
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehiclePurchase.findFirst
         .mockResolvedValueOnce(purchase)
         .mockResolvedValueOnce({ ...purchase, vehicle_id: vehicleId });
-      prisma.vehicle.findFirst.mockResolvedValue({
-        id: 'unrelated-v-1',
-        vin: null,
-        plate: 'OTHER-PLATE',
-        inventory_role: VehicleInventoryRole.CUSTOMER,
-        stock_status: VehicleStockStatus.IN_STOCK,
-      });
-      prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehicle.create.mockResolvedValue({ id: vehicleId, vin: null });
 
       await service.receive(purchaseId);
@@ -623,7 +640,7 @@ describe('VehiclePurchaseService', () => {
       prisma.vehiclePurchase.findFirst.mockResolvedValue(defaultDraftPurchase);
       prisma.vehicle.findFirst.mockResolvedValue({
         id: vehicleId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12345678901',
         plate: 'OLD-1',
         identity_resolution_generation: 'generation-1',
         identity_resolution_token: null,
@@ -677,7 +694,7 @@ describe('VehiclePurchaseService', () => {
       prisma.vehicle.findFirst.mockResolvedValue(null);
       prisma.vehicle.create.mockResolvedValue({
         id: vehicleId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12345678901',
       });
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
@@ -695,7 +712,7 @@ describe('VehiclePurchaseService', () => {
       prisma.vehicle.findFirst.mockResolvedValue(null);
       prisma.vehicle.create.mockResolvedValue({
         id: vehicleId,
-        vin: 'VF1ABC123',
+        vin: 'VF1ABC12345678901',
       });
 
       await expect(service.receive(purchaseId)).rejects.toThrow(
