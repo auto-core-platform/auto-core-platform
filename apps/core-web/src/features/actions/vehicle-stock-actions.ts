@@ -87,13 +87,15 @@ export type VehicleCostActionContext = {
   reverse: (entryId: string) => void | Promise<void>
 }
 
-/** External cost can be booked or cancelled while the vehicle is in stock; a sold vehicle's margin is closed. */
+/** Same statuses as the API accepts (VehicleCostService): not ordered-only, and a sold vehicle's margin is closed. */
+const COST_BOOKABLE_STATUSES: readonly string[] = ['IN_STOCK', 'RESERVED', 'IN_PREP']
+
 export function isVehicleCostBookable(vehicle: Pick<VehicleCostActionRecord, 'stock_status'>): boolean {
-  return vehicle.stock_status !== null && vehicle.stock_status !== 'SOLD'
+  return vehicle.stock_status !== null && COST_BOOKABLE_STATUSES.includes(vehicle.stock_status)
 }
 
 export function createVehicleCostActions(t: TFunction<'vehicleStock'>) {
-  const add: EntityActionDefinition<VehicleCostActionRecord, VehicleCostActionContext> = {
+  const add: EntityActionDefinition<VehicleCostActionRecord, Pick<VehicleCostActionContext, 'openDialog'>> = {
     id: ENTITY_ACTION_IDS.vehicleStockCostAdd,
     kind: 'dialog',
     label: t('stockDetail.cost.add'),

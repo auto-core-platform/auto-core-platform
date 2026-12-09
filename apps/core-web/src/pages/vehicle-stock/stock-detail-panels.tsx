@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import type { Customer } from '@/api/types'
 import { useReverseVehicleCost, type VehicleLedgerEntry, type VehicleStockDetail } from '@/api/vehicle-stock'
 import { useAccess } from '@/access/use-access'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehicleCostActions, type VehicleCostActionContext } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -168,10 +170,12 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
   const reverse = useReverseVehicleCost(vehicleId)
   const entries = vehicle.ledger_entries
   const [costOpen, setCostOpen] = useState(false)
+  const openCost = useCallback(() => setCostOpen(true), [])
+  useActionParamOpen(ENTITY_ACTION_IDS.vehicleStockCostAdd, openCost)
   const actions = useMemo(() => createVehicleCostActions(t), [t])
   const runContext = useMemo<VehicleCostActionContext>(
     () => ({
-      openDialog: () => setCostOpen(true),
+      openDialog: openCost,
       reverse: async (entryId) => {
         try {
           await reverse.mutateAsync(entryId)
@@ -181,7 +185,7 @@ export function StockLedgerPanel({ vehicleId, vehicle }: { vehicleId: string; ve
         }
       },
     }),
-    [reverse, t],
+    [openCost, reverse, t],
   )
   const canReverse = actions.reverse.isAllowed(access) && actions.reverse.isEnabled({ ...vehicle, entryId: 'any' })
 

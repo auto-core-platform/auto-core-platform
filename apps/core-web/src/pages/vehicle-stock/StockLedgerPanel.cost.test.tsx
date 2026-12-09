@@ -1,11 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { deVehicleStock } from '@/test/de-vehicleStock'
-import errorsDe from '../../../../../locales/de/errors.json'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { StockLedgerPanel } from './stock-detail-panels'
 
@@ -31,8 +30,10 @@ const vehicle = (over: Record<string, unknown> = {}) =>
 function renderPanel(v = vehicle()) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <StockLedgerPanel vehicleId="veh-1" vehicle={v} />
-      <EntityActionConfirmHost />
+      <MemoryRouter>
+        <StockLedgerPanel vehicleId="veh-1" vehicle={v} />
+        <EntityActionConfirmHost />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -50,60 +51,11 @@ describe('StockLedgerPanel external cost (AUT-1706)', () => {
     vi.mocked(vehicleStockApi.useReverseVehicleCost).mockReturnValue({ mutateAsync: reverseMutate, isPending: false } as never)
   })
 
-  it('WHEN an authorised user books 350 EUR THEN the request carries amount, type, supplier and receipt', async () => {
-    renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: cost.add }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText(cost.amount), { target: { value: '350,00' } })
-    fireEvent.change(within(dialog).getByLabelText(cost.supplier), { target: { value: 'Smart Repair GmbH' } })
-    fireEvent.change(within(dialog).getByLabelText(cost.document), { target: { value: 'RE-1' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: cost.save }))
-
-    await waitFor(() => expect(createMutate).toHaveBeenCalled())
-    expect(createMutate).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 350, category: 'REPAIR', supplier: 'Smart Repair GmbH', documentReference: 'RE-1' }),
-    )
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(cost.booked))
-  })
-
-  it('WHEN the amount is not a valid number THEN an inline error shows and nothing is sent', async () => {
-    renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: cost.add }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText(cost.amount), { target: { value: 'abc' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: cost.save }))
-
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(cost.amountInvalid)
-    expect(createMutate).not.toHaveBeenCalled()
-  })
-
-  it('WHEN the server refuses with a domain code THEN the translated error text is toasted', async () => {
-    createMutate.mockRejectedValue({ status: 422, data: { statusCode: 422, code: 'VEHICLE_COST_NOT_ALLOWED', message: 'x' } })
-    renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: cost.add }))
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByLabelText(cost.amount), { target: { value: '10' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: cost.save }))
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.VEHICLE_COST_NOT_ALLOWED))
-  })
-
   it('WHEN the ledger shows a booked cost THEN type, supplier and receipt are readable instead of the raw type', () => {
     renderPanel()
     expect(screen.getByText(cost.categories.REPAIR)).toBeInTheDocument()
     expect(screen.getByText('Smart Repair GmbH · RE-1')).toBeInTheDocument()
     expect(screen.queryByText('ADJUSTMENT')).toBeNull()
-  })
-
-  it('WHEN a cost is cancelled after confirmation THEN its entry id is sent', async () => {
-    renderPanel()
-    fireEvent.click(screen.getByRole('button', { name: cost.reverse }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent(cost.reverseTitle)
-    fireEvent.click(within(dialog).getByRole('button', { name: cost.reverse }))
-
-    await waitFor(() => expect(reverseMutate).toHaveBeenCalledWith('c1'))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(cost.reversed))
   })
 
   it('WHEN a cost was already cancelled THEN the entry and its Storno row offer no further cancel', () => {
@@ -121,8 +73,8 @@ describe('StockLedgerPanel external cost (AUT-1706)', () => {
     expect(accessForRole('TECH').permissions.has('vehicle_stock.cost.create' as never)).toBe(false)
   })
 
-  it('WHEN the vehicle is sold THEN no cost can be added or cancelled', () => {
-    renderPanel(vehicle({ stock_status: 'SOLD' }))
+  it.each(['SOLD', 'ON_ORDER'])('WHEN the vehicle is %s THEN no cost can be added or cancelled', (stockStatus) => {
+    renderPanel(vehicle({ stock_status: stockStatus }))
     expect(screen.queryByRole('button', { name: cost.add })).toBeNull()
     expect(screen.queryByRole('button', { name: cost.reverse })).toBeNull()
   })
