@@ -9284,6 +9284,13 @@ export interface components {
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Expected delivery day (UTC midnight of the calendar date)
+             */
+            expected_delivery_date: string | null;
+            /** Format: date-time */
+            sent_at: string | null;
         };
         ReceiveItemDto: {
             /**
@@ -9385,6 +9392,12 @@ export interface components {
              * @example site-uuid
              */
             expectedSiteId?: string;
+            /**
+             * Format: date
+             * @description Expected delivery day (YYYY-MM-DD); null clears it. Not allowed on completed orders.
+             * @example 2026-12-24
+             */
+            expectedDeliveryDate?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -13900,6 +13913,8 @@ export interface components {
             first_name: string | null;
             last_name: string | null;
             company_name: string | null;
+            email: string | null;
+            phone: string | null;
         };
         GewaehrleistungDueListItemDto: {
             id: string;
@@ -13915,6 +13930,8 @@ export interface components {
             gewaehrleistung_rule_version: string | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+            /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
+            phone_consent_allowed: boolean;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];
@@ -13996,6 +14013,9 @@ export interface components {
             gross_margin_unknown_count: number;
             gross_margin_total: string;
             gross_margin_average: string | null;
+            gross_margin_percent_average: string | null;
+            sale_price_total: string;
+            days_to_sell_average: string | null;
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
             };
@@ -16648,6 +16668,8 @@ export interface components {
             receivedByUserId: string | null;
             rejectReason: string | null;
             cancelReason: string | null;
+            /** @enum {string|null} */
+            returnReason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -16726,6 +16748,8 @@ export interface components {
         ReturnStockTransferDto: {
             expectedVersion: number;
             idempotencyKey: string;
+            /** @enum {string} */
+            reason: "TRANSPORT_DAMAGE" | "NOT_ARRIVED" | "WRONG_DELIVERY";
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
         };
         InventoryCountEntryResponseDto: {
@@ -20496,7 +20520,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all";
+                status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "in_transit" | "all" | "OVERDUE";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */

@@ -9,6 +9,7 @@ import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { watchForErrors } from './utils/hr-employee-mocks'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { contentClippedByAncestor, controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
@@ -945,6 +946,66 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+/** AUT-1680: the site hint carries a button that switches the active site without leaving the page. */
+test.describe('Stock Transfer site switch hint (AUT-1680)', () => {
+  for (const { width, height } of PHONE_SIZES) {
+    test(`WHEN the receiving site is not active THEN the hint button switches there and the receive controls appear at ${width}x${height}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      const errors = trackErrors(page)
+      for (const path of ['/api/saved-views', '/api/workshop/resources']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
+      let patchedSiteId: string | null = null
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
+        patchedSiteId = (route.request().postDataJSON() as { siteId: string }).siteId
+        await page.evaluate((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), patchedSiteId)
+        await route.fulfill({ json: { siteId: patchedSiteId } })
+      })
+      await routeTransferDetail(
+        page,
+        binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '0.000' }),
+        { locations: QA_BINS, activeSiteId: MAIN_SITE_ID },
+      )
+
+      const switchButton = page.getByRole('button', {
+        name: detailCopy.switchSiteAction.replace('{{site}}', 'Graz Workshop'),
+      })
+      await expect(switchButton).toBeVisible()
+      await expect(page.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toHaveCount(0)
+      expect((await switchButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+
+      // Cmd+K offers the same switch while the hint is shown.
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByRole('option', { name: detailCopy.switchSiteAction.replace('{{site}}', 'Graz Workshop') }),
+      ).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await testInfo.attach(`transfer-site-switch-hint-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await switchButton.click()
+
+      await expect(page.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeVisible()
+      await expect(switchButton).toHaveCount(0)
+      expect(patchedSiteId).toBe(GRZ_SITE_ID)
+      await expect(page).toHaveURL(new RegExp(`/stock-transfers/${BIN_DETAIL_ID}$`))
+      await testInfo.attach(`transfer-site-switched-receive-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
 })
 
 test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
@@ -2134,6 +2195,108 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+/** AUT-1677: returning unreceived stock asks first (summary + mandatory reason) and stores the reason. */
+test.describe('Stock Transfer return confirmation (AUT-1677)', () => {
+  async function setupReturn(page: Page) {
+    let currentTransfer = binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' })
+    const returnBodies: Array<Record<string, unknown>> = []
+    const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/history`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+
+    await page.addInitScript(
+      (siteId) => window.localStorage.setItem('e2e-active-site-id', siteId),
+      GRZ_SITE_ID,
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' })]),
+        ),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(QA_BINS) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}`), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(withPartLabels(currentTransfer, DEFAULT_PART_ITEMS)),
+      })
+    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/return`),
+      async (route) => {
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        returnBodies.push(body)
+        currentTransfer = {
+          ...binTransfer('COMPLETED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
+          returnReason: body.reason as 'NOT_ARRIVED',
+        }
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(currentTransfer) })
+      },
+    )
+
+    const corePage = new AutoCorePage(page, '')
+    await corePage.navigate(`/stock-transfers/${BIN_DETAIL_ID}`)
+    await expect(page.getByRole('heading', { name: 'TR-2026-0001', exact: false }).first()).toBeVisible()
+    return { returnBodies, problems }
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN unreceived stock is returned THEN the dialog asks for a reason first and the reason is shown afterwards (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const { returnBodies, problems } = await setupReturn(page)
+
+      await page.getByPlaceholder(detailCopy.returnQtyPlaceholder).fill('3')
+      await page.getByRole('button', { name: DE_INVENTORY.actions.returnUnreceived }).click()
+
+      // Without a reason nothing is booked: the confirm button stays disabled.
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByTestId('return-summary')).toContainText('3')
+      const confirm = dialog.getByRole('button', { name: detailCopy.returnDialog.confirm })
+      await expect(confirm).toBeDisabled()
+      await testInfo.attach(`stock-transfer-return-dialog-no-reason-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(returnBodies).toHaveLength(0)
+
+      await dialog.getByLabel(detailCopy.returnReasons.TRANSPORT_DAMAGE).check()
+      await expect(confirm).toBeEnabled()
+      await testInfo.attach(`stock-transfer-return-dialog-reason-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await confirm.click()
+
+      await expect(page.getByText(detailCopy.returnReasonLabel)).toBeVisible()
+      await expect(page.getByText(detailCopy.returnReasons.TRANSPORT_DAMAGE, { exact: true })).toBeVisible()
+      expect(returnBodies).toHaveLength(1)
+      expect(returnBodies[0]).toMatchObject({ reason: 'TRANSPORT_DAMAGE' })
+      await testInfo.attach(`stock-transfer-returned-reason-shown-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      // No console, page or network errors in the whole flow.
+      expect(problems).toEqual([])
+    })
+  }
 })
 
 /** AUT-1674: a 422 from ship/receive names part number and bin code, and marks the position. */

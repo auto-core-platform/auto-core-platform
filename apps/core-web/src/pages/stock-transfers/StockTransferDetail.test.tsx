@@ -22,6 +22,7 @@ const apiMocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
+  switchSite: vi.fn(),
   useInventory: vi.fn(),
   useInventoryStockByLocation: vi.fn(),
   useInventoryItem: vi.fn(),
@@ -40,7 +41,10 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: apiMocks.useAuth }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
-vi.mock('@/api/sites', () => ({ useMySites: apiMocks.useMySites }))
+vi.mock('@/api/sites', () => ({
+  useMySites: apiMocks.useMySites,
+  useSetActiveSite: () => ({ isPending: false, mutateAsync: apiMocks.switchSite }),
+}))
 vi.mock('@/api/inventory', () => ({
   useInventory: apiMocks.useInventory,
   useInventoryStockByLocation: apiMocks.useInventoryStockByLocation,
@@ -101,6 +105,7 @@ const baseTransfer: StockTransfer = {
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-03-04T10:30:00.000Z',
   updatedAt: '2026-03-04T10:30:00.000Z',
   lines: [baseLine],
@@ -323,6 +328,7 @@ describe('StockTransferDetail', () => {
       expect(screen.getByText('Werkstatt Süd')).toBeInTheDocument()
       expect(screen.queryByText(detail.rejectReason)).not.toBeInTheDocument()
       expect(screen.queryByText(detail.cancelReason)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.returnReasonLabel)).not.toBeInTheDocument()
     })
 
     it('falls back to site ids when names are missing', () => {
@@ -562,6 +568,37 @@ describe('StockTransferDetail', () => {
   })
 
   describe('site switch hints', () => {
+    it.each([
+      { status: 'APPROVED', active: TO_SITE, name: 'Werkstatt Nord', expected: FROM_SITE },
+      { status: 'SHIPPED', active: FROM_SITE, name: 'Werkstatt Süd', expected: TO_SITE },
+    ] as const)(
+      'WHEN the $status hint button is clicked THEN it switches to $expected',
+      ({ status, active, name, expected }) => {
+        apiMocks.switchSite.mockResolvedValue({})
+        setup({ transfer: { status }, activeSiteId: active })
+        renderPage()
+
+        fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', name) }))
+        expect(apiMocks.switchSite).toHaveBeenCalledWith(expected)
+      },
+    )
+
+    it('WHEN the switch fails THEN an error toast is shown', async () => {
+      apiMocks.switchSite.mockRejectedValue(new Error('boom'))
+      setup({ transfer: { status: 'SHIPPED' }, activeSiteId: FROM_SITE })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', 'Werkstatt Süd') }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String)))
+    })
+
+    it('uses the generic button label when the site has no name', () => {
+      setup({ transfer: { status: 'SHIPPED', toSiteName: null }, activeSiteId: FROM_SITE })
+      renderPage()
+
+      expect(screen.getByRole('button', { name: detail.switchSiteActionFallback })).toBeInTheDocument()
+    })
+
     it('asks to switch to the source site before shipping, with the site name', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE })
       renderPage()
@@ -604,6 +641,7 @@ describe('StockTransferDetail', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: FROM_SITE })
       renderPage()
       expect(screen.queryByText(/Wechseln Sie den aktiven Standort/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /wechseln/ })).not.toBeInTheDocument()
 
       cleanup()
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE, memberSiteIds: [TO_SITE] })
@@ -1152,7 +1190,7 @@ describe('StockTransferDetail', () => {
       expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
     })
 
-    it('returns lines with a quantity', async () => {
+    it('returns lines with a quantity only after a summary and a reason (AUT-1677)', async () => {
       const mutations = setup(shipped)
       renderPage()
 
@@ -1164,13 +1202,66 @@ describe('StockTransferDetail', () => {
       })
       fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
 
+      // Nothing is booked yet: the dialog asks first, shows the summary and blocks confirming without a reason.
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByText(detail.returnDialog.title)).toBeInTheDocument()
+      expect(within(dialog).getByTestId('return-summary')).toHaveTextContent('SKU-1')
+      const confirm = within(dialog).getByRole('button', { name: detail.returnDialog.confirm })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE))
+      expect(confirm).toBeEnabled()
+      fireEvent.click(confirm)
+
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.returned))
       expect(mutations.return.mutateAsync).toHaveBeenCalledWith({
         expectedVersion: 7,
         idempotencyKey: 'idem-key-1',
+        reason: 'TRANSPORT_DAMAGE',
         lines: [{ id: 'line-1', returnQty: 2 }],
       })
     })
+
+    it('keeps the stored reason for a further partial return (AUT-1677)', async () => {
+      setup({ ...shipped, transfer: { status: 'SHIPPED' as const, returnReason: 'NOT_ARRIVED' as const } })
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.returnQtyPlaceholder), {
+        target: { value: '1' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+
+      expect(within(dialog).getByLabelText(detail.returnReasons.NOT_ARRIVED)).toBeChecked()
+      expect(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE)).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: detail.returnDialog.confirm })).toBeEnabled()
+    })
+
+    it('cancelling the return dialog books nothing (AUT-1677)', async () => {
+      const mutations = setup(shipped)
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.returnQtyPlaceholder), {
+        target: { value: '2' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows the stored return reason in the detail (AUT-1677)', () => {
+    setup({ transfer: { status: 'COMPLETED', returnReason: 'WRONG_DELIVERY' } })
+    renderPage()
+
+    expect(screen.getByText(detail.returnReasonLabel)).toBeInTheDocument()
+    expect(screen.getByText(detail.returnReasons.WRONG_DELIVERY)).toBeInTheDocument()
   })
 
   describe('phone list mode', () => {

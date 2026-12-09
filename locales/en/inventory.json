@@ -524,11 +524,27 @@
       "switchToSourceSiteFallback": "the source site",
       "switchToDestSite": "Switch your active site to {{site}} to receive stock.",
       "switchToDestSiteFallback": "the destination site",
+      "switchSiteAction": "Switch to {{site}}",
+      "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
         "reasonOptional": "Reason (optional)"
       },
+      "returnDialog": {
+        "title": "Return unreceived stock?",
+        "effect": "The stock counts as back at the source site.",
+        "hintLabel": "Return info",
+        "reasonLegend": "Reason",
+        "confirm": "Return stock"
+      },
+      "returnReasons": {
+        "TRANSPORT_DAMAGE": "Transport damage",
+        "NOT_ARRIVED": "Not arrived",
+        "WRONG_DELIVERY": "Wrong delivery"
+      },
+      "returnReasonLabel": "Return reason",
+      "returnSection": "Report difference",
       "cancelDialog": {
         "title": "Cancel transfer?",
         "description": "This stops the transfer before any stock has shipped.",
