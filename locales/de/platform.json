@@ -93,6 +93,7 @@
       "done": "erledigt",
       "open": "offen",
       "filterOpen": "Einrichtung offen",
+      "filterCapped": "Nur die neuesten {{count}} Mandanten geprüft.",
       "steps": {
         "adminInvited": "Admin eingeladen",
         "legalEntity": "Rechtsträger angelegt",

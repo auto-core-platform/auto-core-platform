@@ -161,7 +161,7 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
     try {
       const list = await request(app.getHttpServer())
         .get('/api/platform/tenants')
-        .query({ includeInactive: true, limit: 100 })
+        .query({ includeInactive: true, limit: 100, sortField: 'createdAt', sortDirection: 'desc' })
         .set('Authorization', `Bearer ${platformToken()}`)
         .expect(200);
       type Row = {

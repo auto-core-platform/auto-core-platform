@@ -32015,7 +32015,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 /** @description Sort field; default is creation order */
-                sortField?: "name" | "slug" | "memberCount" | "isActive";
+                sortField?: "name" | "slug" | "memberCount" | "isActive" | "createdAt";
             };
             header?: never;
             path?: never;

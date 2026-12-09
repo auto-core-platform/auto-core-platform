@@ -125,10 +125,21 @@ async function mockPlatform(
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       return
     }
+    const params = new URL(route.request().url()).searchParams
+    const limit = Number(params.get('limit') ?? 100)
+    const pageNo = Number(params.get('page') ?? 1)
+    const direction = params.get('sortDirection') === 'desc' ? -1 : 1
+    const sorted =
+      params.get('sortField') === 'createdAt'
+        ? [...tenants].sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt))
+        : tenants
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ data: tenants, meta: { total: tenants.length, page: 1, limit: 100, totalPages: 1 } }),
+      body: JSON.stringify({
+        data: sorted.slice((pageNo - 1) * limit, pageNo * limit),
+        meta: { total: tenants.length, page: pageNo, limit, totalPages: Math.max(1, Math.ceil(tenants.length / limit)) },
+      }),
     })
   })
 
@@ -386,6 +397,27 @@ for (const viewport of [
       await page.keyboard.press('Escape')
       await expect(sheet).toBeHidden()
       await expect(rowFor(page, 'Autohaus Frisch')).toContainText('0/5')
+      expect(errors).toEqual([])
+    })
+
+    test('the open filter finds the newest open tenant among more than 100 tenants and says what it checked', async ({ page }) => {
+      const errors = trackErrors(page)
+      const done: OnboardingStepId[] = ['adminInvited', 'legalEntity', 'site', 'financeSettings', 'firstData']
+      const finished = Array.from({ length: 120 }, (_, index) => {
+        const n = String(index + 1).padStart(3, '0')
+        const day = String((index % 28) + 1).padStart(2, '0')
+        return tenantRow(`t-${n}`, `Autohaus Alt ${n}`, `autohaus-alt-${n}`, 2, true, done, `2025-01-${day}T10:00:00.000Z`)
+      })
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [...finished, tenantRow('t-newest', 'Autohaus Allerneuest', 'autohaus-allerneuest', 0, true, [], '2026-12-01T10:00:00.000Z')],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
+      await expect(rowFor(page, 'Autohaus Allerneuest')).toContainText('0/5')
+      await expect(page.getByRole('status').filter({ hasText: '100' })).toBeVisible()
       expect(errors).toEqual([])
     })
 

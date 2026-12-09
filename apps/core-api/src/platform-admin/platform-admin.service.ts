@@ -318,7 +318,9 @@ export class PlatformAdminService {
             ? { is_active: direction }
             : query.sortField === 'memberCount'
               ? { memberships: { _count: direction } }
-              : undefined;
+              : query.sortField === 'createdAt'
+                ? { created_at: direction }
+                : undefined;
 
     // `id` keeps pages stable when the primary key ties.
     return [

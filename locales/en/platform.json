@@ -93,6 +93,7 @@
       "done": "done",
       "open": "open",
       "filterOpen": "Setup open",
+      "filterCapped": "Only the newest {{count}} tenants checked.",
       "steps": {
         "adminInvited": "Admin invited",
         "legalEntity": "Legal entity created",

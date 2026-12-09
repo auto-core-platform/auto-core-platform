@@ -333,6 +333,19 @@ describe('PlatformAdminService', () => {
     });
   });
 
+  it('sorts by creation date, newest first, when asked', async () => {
+    mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
+    mockSystemPrisma.tenant.count.mockResolvedValue(0);
+
+    await service.findAll({ sortField: 'createdAt', sortDirection: 'desc' });
+
+    expect(mockSystemPrisma.tenant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ created_at: 'desc' }, { created_at: 'asc' }, { id: 'asc' }],
+      }),
+    );
+  });
+
   it('keeps creation order when no sort is requested', async () => {
     mockSystemPrisma.tenant.findMany.mockResolvedValue([]);
     mockSystemPrisma.tenant.count.mockResolvedValue(0);

@@ -67,7 +67,16 @@ export function OnboardingChecklist({ onboarding }: { onboarding: Onboarding }) 
   )
 }
 
-export function OnboardingOpenFilter({ active, onToggle }: { active: boolean; onToggle: () => void }) {
+export function OnboardingOpenFilter({
+  active,
+  onToggle,
+  checkedLimit,
+}: {
+  active: boolean
+  onToggle: () => void
+  /** Set when the filter only looked at the newest tenants. */
+  checkedLimit?: number
+}) {
   const { t } = useTranslation('platform')
   return (
     <div className='flex min-h-11 items-center gap-2'>
@@ -75,6 +84,11 @@ export function OnboardingOpenFilter({ active, onToggle }: { active: boolean; on
       <Label htmlFor='tenant-onboarding-open-filter' className='cursor-pointer text-sm'>
         {t('tenants.onboarding.filterOpen')}
       </Label>
+      {active && checkedLimit ? (
+        <span className='text-xs text-muted-foreground' role='status'>
+          {t('tenants.onboarding.filterCapped', { count: checkedLimit })}
+        </span>
+      ) : null}
     </div>
   )
 }

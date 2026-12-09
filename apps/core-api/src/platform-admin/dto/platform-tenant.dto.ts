@@ -37,6 +37,7 @@ export const PLATFORM_TENANT_SORT_FIELDS = [
   'slug',
   'memberCount',
   'isActive',
+  'createdAt',
 ] as const;
 export type PlatformTenantSortField =
   (typeof PLATFORM_TENANT_SORT_FIELDS)[number];

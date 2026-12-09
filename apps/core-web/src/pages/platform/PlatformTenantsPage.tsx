@@ -99,7 +99,7 @@ function TenantStatusRow({
   )
 }
 
-const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive'] as const
+const TENANT_SORT_FIELDS = ['name', 'slug', 'memberCount', 'isActive', 'createdAt'] as const
 
 /** Old or hand-edited URLs may carry a sort field the API rejects with 400; those fall back to the default order. */
 function isTenantSortField(field: string | undefined): field is (typeof TENANT_SORT_FIELDS)[number] {
@@ -119,9 +119,11 @@ function toTenantListOptions(
   },
   onlyOpenSetup: boolean,
 ): ListPlatformTenantsOptions {
-  const sort = isTenantSortField(params.sortField)
+  const userSort = isTenantSortField(params.sortField)
     ? { sortField: params.sortField, sortDirection: params.sortDirection }
     : {}
+  // The newest tenants are the ones most likely still in setup, so the capped fetch starts with them.
+  const sort = onlyOpenSetup && !userSort.sortField ? { sortField: 'createdAt' as const, sortDirection: 'desc' as const } : userSort
   const paging = onlyOpenSetup
     ? { page: 1, limit: OPEN_SETUP_FETCH_LIMIT }
     : { page: params.page, limit: params.pageSize }
@@ -189,6 +191,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     [setGlobalFilter, setPagination],
   )
   const [onlyOpenSetup, setOnlyOpenSetup] = React.useState(false)
+  // The filter changes the page count: start at page one, not on a page that may no longer exist.
+  const toggleOnlyOpenSetup = React.useCallback(() => {
+    setOnlyOpenSetup((previous) => !previous)
+    setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+  }, [setPagination])
   const { data: responseData, error, isLoading, refetch } = usePlatformTenants(
     toTenantListOptions(queryParams, onlyOpenSetup),
   )
@@ -242,7 +249,6 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       },
       {
         accessorKey: 'createdAt',
-        enableSorting: false,
         meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.createdAt')} />,
         cell: ({ row }) => formatDateUtcMedium(row.original.createdAt),
@@ -382,7 +388,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
         toolbarFilters={
-          <OnboardingOpenFilter active={onlyOpenSetup} onToggle={() => setOnlyOpenSetup((previous) => !previous)} />
+          <OnboardingOpenFilter
+            active={onlyOpenSetup}
+            onToggle={toggleOnlyOpenSetup}
+            checkedLimit={(responseData?.meta.total ?? 0) > OPEN_SETUP_FETCH_LIMIT ? OPEN_SETUP_FETCH_LIMIT : undefined}
+          />
         }
         setPagination={setPagination}
         setGlobalFilter={handleGlobalFilterChange}
