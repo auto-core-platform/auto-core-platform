@@ -195,6 +195,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         po,
       ),
     ).toEqual([])
+    expect(filterEntityActions([vendorDetail.importPriceList], accessForRole('SALES'), vendor)).toEqual([])
+    expect(filterEntityActions([vendorDetail.importPriceList], accessForRole('ADMIN'), vendor)).toHaveLength(1)
     expect(filterEntityActions([vendorList.create], accessForRole('TECH'), {})).toEqual([])
     expect(filterEntityActions([vendorList.remove], accessForRole('TECH'), vendor)).toEqual([])
     expect(

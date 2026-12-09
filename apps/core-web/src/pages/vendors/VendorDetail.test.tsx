@@ -8,7 +8,7 @@ import * as vendorsApi from '@/api/vendors'
 import * as brandsApi from '@/api/brands'
 import VendorDetail from './VendorDetail'
 
-const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
@@ -167,6 +167,15 @@ describe('VendorDetail Price List & Articles integration', () => {
       roleMock.role = role
       renderComponent()
       expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('AUT-1844: hides the price list import for roles without access to the admin data import', () => {
+    for (const role of ['SALES', 'ACCOUNTING'] as const) {
+      roleMock.role = role
+      renderComponent()
+      expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).toBeNull()
       cleanup()
     }
   })

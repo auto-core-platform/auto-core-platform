@@ -9,6 +9,7 @@ import {
   canCreatePurchaseOrder,
   canDeletePurchaseOrder,
   canManageVendors,
+  canOpenDataImport,
   canReadPurchaseOrder,
   canReceivePurchaseOrder,
   canSendPurchaseOrder,
@@ -270,7 +271,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('vendors.detail.importPriceList'),
     icon: FileUp,
-    isAllowed: canManageVendors,
+    isAllowed: canOpenDataImport,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`)

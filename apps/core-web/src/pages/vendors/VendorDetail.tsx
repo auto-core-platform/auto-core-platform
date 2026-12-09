@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, FileUp, Package, ReceiptText } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseOrder, canOpenDataImport } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -71,6 +71,7 @@ export default function VendorDetail() {
         description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
         actions={
           <>
+          {canOpenDataImport(access) && (
           <Button variant='outline' className='max-sm:min-h-11' asChild>
             <Link
               to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`}
@@ -79,6 +80,7 @@ export default function VendorDetail() {
               <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
             </Link>
           </Button>
+          )}
           {canCreatePurchaseOrder(access) && (
             <Button className='max-sm:min-h-11' asChild>
               <Link

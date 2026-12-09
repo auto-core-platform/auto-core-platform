@@ -49,6 +49,7 @@ import type { Brand } from "@/api/types"
 import { FinanceSettingsTab, LockDateAlertDialog, useFinanceSettingsForm } from "./settings-finance-tab"
 import {
     getVisibleTabsForSession,
+    isValidSettingsTab,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -293,6 +294,15 @@ function SettingsSectionPanel({
     return SECTION_RENDERERS[section]({ canManageTeam, openExportProfile, entityId })
 }
 
+/** Redirects to the settings overview and says why (no silent jump, AUT-1844). */
+function RestrictedSectionRedirect({ notify }: { notify: boolean }) {
+    const { t } = useTranslation(['settings'])
+    React.useEffect(() => {
+        if (notify) toast.info(t('page.sectionRestricted'))
+    }, [notify, t])
+    return <Navigate to={APP_ROUTE_PATHS.settings} replace />
+}
+
 // ─── Main Settings Page ────────────────────────────────────────────────────
 export default function SettingsPage() {
     const { t } = useTranslation(['settings', 'common'])
@@ -324,7 +334,7 @@ export default function SettingsPage() {
 
     const activeSection = visibleTabs.find((tab) => tab === section)
     if (!activeSection) {
-        return <Navigate to={APP_ROUTE_PATHS.settings} replace />
+        return <RestrictedSectionRedirect notify={isValidSettingsTab(section)} />
     }
 
     const sectionTitle = t(SETTINGS_SECTION_META[activeSection].labelKey)
