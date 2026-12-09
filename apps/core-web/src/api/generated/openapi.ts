@@ -9067,6 +9067,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
+            documentTotal?: number | null;
             items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
         };
         /** @enum {string} */
@@ -9130,6 +9132,11 @@ export interface components {
             due_date: string;
             /** @example 100.00 */
             total_amount: string;
+            /**
+             * @description Gross total printed on the paper bill (null = not entered).
+             * @example 100.00
+             */
+            document_total?: string | null;
             /** @example 0.00 */
             paid_amount: string;
             /** @example 100.00 */
@@ -9147,6 +9154,10 @@ export interface components {
         PurchaseInvoiceCursorPageResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        PostPurchaseInvoiceDto: {
+            /** @description Confirms posting although the bill total differs from the document total. */
+            acknowledgeTotalDifference?: boolean;
         };
         RecordPurchaseInvoicePaymentDto: {
             /**
@@ -20355,7 +20366,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PostPurchaseInvoiceDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
