@@ -36,7 +36,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
 import { formatDateTime } from '@/lib/format'
 import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
-import { PlatformTenantInviteSection } from './PlatformTenantInviteSection'
+import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
 
 type TenantFormState = {
@@ -455,7 +455,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
           ) : null}
           {detailTenant ? (
             <>
-              <PlatformTenantInviteSection tenant={detailTenant} />
+              <PlatformTenantPeopleSections tenant={detailTenant} />
               <PlatformTenantHistorySection tenantId={detailTenant.id} />
             </>
           ) : null}

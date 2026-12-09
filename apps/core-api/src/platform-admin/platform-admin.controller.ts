@@ -21,6 +21,7 @@ import {
   InvitePlatformTenantAdminDto,
   ListPlatformTenantsQueryDto,
   PlatformTenantListResponseDto,
+  PlatformTenantMemberResponseDto,
   PlatformTenantResponseDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
@@ -47,6 +48,12 @@ export class PlatformAdminController {
     @Req() request: Request & { user: AuthenticatedUser },
   ) {
     return this.platformAdminService.create(dto, request.user);
+  }
+
+  @Get(':id/members')
+  @ApiOkResponse({ type: [PlatformTenantMemberResponseDto] })
+  listMembers(@Param('id', ParseUUIDPipe) id: string) {
+    return this.platformAdminService.listMembers(id);
   }
 
   @Post(':id/members/invite')

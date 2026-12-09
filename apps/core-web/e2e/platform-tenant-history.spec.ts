@@ -57,6 +57,9 @@ async function mockPlatform(page: Page, tenant: MockTenant, history: MockHistory
     );
   }
   await mockPlatformTenantHistory(page, () => [...history].reverse(), { status: historyStatus });
+  await page.route(/\/api\/platform\/tenants\/[^/?]+\/members$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
   await page.route(/\/api\/platform\/tenants\/[^/?]+$/, async (route) => {
     const body = route.request().postDataJSON() as { isActive?: boolean };
     const occurredAt = `2026-12-08T0${history.length + 1}:00:00.000Z`;

@@ -11,6 +11,7 @@ export type UpdatePlatformTenantPayload = components['schemas']['UpdatePlatformT
 
 export type PlatformTenantHistoryEntry = components['schemas']['PlatformTenantHistoryEntryDto']
 export type PlatformTenantHistoryResponse = components['schemas']['PlatformTenantHistoryResponseDto']
+export type PlatformTenantMember = components['schemas']['PlatformTenantMemberResponseDto']
 
 export type PlatformSession = components['schemas']['PlatformSessionResponseDto']
 
@@ -25,6 +26,7 @@ export const platformTenantKeys = {
   all: ['platform-tenants'] as const,
   list: (options?: ListPlatformTenantsOptions) => [...platformTenantKeys.all, 'list', options] as const,
   session: () => [...platformTenantKeys.all, 'session'] as const,
+  members: (id: string) => [...platformTenantKeys.all, 'members', id] as const,
   detail: (id: string) => [...platformTenantKeys.all, 'detail', id] as const,
   history: (id: string) => [...platformTenantKeys.all, 'history', id] as const,
 }
@@ -67,6 +69,14 @@ export function usePlatformTenants(options?: ListPlatformTenantsOptions) {
       );
     },
   });
+}
+
+export function usePlatformTenantMembers(tenantId: string) {
+  return useQuery<PlatformTenantMember[]>({
+    queryKey: platformTenantKeys.members(tenantId),
+    queryFn: () =>
+      fetchJsonWithAuth(`/api/platform/tenants/${tenantId}/members`, 'Failed to fetch tenant members'),
+  })
 }
 
 export function useCreatePlatformTenant() {

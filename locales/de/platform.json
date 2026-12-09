@@ -96,6 +96,13 @@
         "customFieldsEnabled": "Eigene Felder",
         "publicApiWriteEnabled": "Öffentliche API (Schreiben)"
       }
+    },
+    "members": {
+      "title": "Mitglieder",
+      "empty": "Noch keine Mitglieder.",
+      "loadFailed": "Mitglieder konnten nicht geladen werden.",
+      "active": "Aktiv",
+      "inactive": "Inaktiv"
     }
   }
 }

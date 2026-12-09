@@ -29,5 +29,5 @@ export default function MechanicTaskDetailPage() {
     )
   }
 
-  return <MechanicTaskDetailView task={task} refetch={refetch} />
+  return <MechanicTaskDetailView key={task.taskId} task={task} refetch={refetch} />
 }
