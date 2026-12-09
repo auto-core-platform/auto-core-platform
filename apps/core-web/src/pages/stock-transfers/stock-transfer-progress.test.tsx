@@ -1,26 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { outstandingQty, receiptProgress } from './stock-transfer-progress'
 
-const lines = (shippedQty: string, receivedQty: string, returnedQty: string) => [
-  { shippedQty, receivedQty, returnedQty },
-]
-type Input = Parameters<typeof receiptProgress>[0]
-const transfer = (status: string, l: ReturnType<typeof lines>) => ({ status, lines: l }) as unknown as Input
+type Qty = [shipped: string, received: string, returned: string]
+const transfer = (status: string, [shippedQty, receivedQty, returnedQty]: Qty) => ({
+  status,
+  lines: [{ shippedQty, receivedQty, returnedQty }],
+})
 
 describe('receiptProgress', () => {
-  it('flags a shipped transfer with received goods as partial', () => {
-    expect(receiptProgress(transfer('SHIPPED', lines('3', '2', '0')))).toBe('PARTIAL')
+  it.each([
+    ['SHIPPED', ['3', '2', '0'], 'PARTIAL'],
+    ['SHIPPED', ['3', '0', '0'], null],
+    ['COMPLETED', ['3', '2.5', '0.5'], 'DIFFERENCE'],
+    ['COMPLETED', ['3', '3', '0'], null],
+    ['APPROVED', ['0', '0', '0'], null],
+  ] as [string, Qty, string | null][])('%s with shipped/received/returned %j gives %s', (status, qty, expected) => {
+    expect(receiptProgress(transfer(status, qty) as Parameters<typeof receiptProgress>[0])).toBe(expected)
   })
-  it('keeps a shipped transfer without bookings plain', () => {
-    expect(receiptProgress(transfer('SHIPPED', lines('3', '0', '0')))).toBeNull()
-  })
-  it('flags a completed transfer with returned goods as difference', () => {
-    expect(receiptProgress(transfer('COMPLETED', lines('3', '2.5', '0.5')))).toBe('DIFFERENCE')
-  })
-  it('keeps a fully received transfer plain', () => {
-    expect(receiptProgress(transfer('COMPLETED', lines('3', '3', '0')))).toBeNull()
-  })
+
   it('computes the open quantity', () => {
-    expect(outstandingQty(lines('3', '2', '0.5')[0])).toBe(0.5)
+    expect(outstandingQty({ shippedQty: '3', receivedQty: '2', returnedQty: '0.5' })).toBe(0.5)
   })
 })

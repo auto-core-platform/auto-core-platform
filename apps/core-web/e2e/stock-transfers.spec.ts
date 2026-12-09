@@ -1448,36 +1448,34 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
     })
   }
 
-  test('WHEN the rest is returned THEN the detail shows "Abgeschlossen mit Differenz" and open 0 (1280px)', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'COMPLETED', ['3.000', '2.500', '0.500']), {
-      activeSiteId: GRZ_SITE_ID,
-    })
+  const closedCases = [
+    {
+      name: 'the rest is returned THEN the detail shows "Abgeschlossen mit Differenz" and open 0',
+      qty: ['3.000', '2.500', '0.500'] as [string, string, string],
+      differenceCount: 1,
+      attachment: 'stock-transfer-detail-difference-de-1280',
+    },
+    {
+      name: 'everything is received THEN the status stays plain "Abgeschlossen" without difference',
+      qty: ['3.000', '3.000', '0.000'] as [string, string, string],
+      differenceCount: 0,
+      attachment: 'stock-transfer-detail-full-receipt-de-1280',
+    },
+  ]
+  for (const { name, qty, differenceCount, attachment } of closedCases) {
+    test(`WHEN ${name} (1280px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'COMPLETED', qty), {
+        activeSiteId: GRZ_SITE_ID,
+      })
 
-    const main = page.locator('main')
-    await expect(main.getByText(deInventory.stockTransfers.progress.difference).first()).toBeVisible()
-    await expect(main.getByTestId('outstanding-qty')).toHaveText('0')
-    await testInfo.attach('stock-transfer-detail-difference-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      const main = page.locator('main')
+      await expect(main.getByText(DE_STATUS.COMPLETED).or(main.getByText(deInventory.stockTransfers.progress.difference)).first()).toBeVisible()
+      await expect(main.getByText(deInventory.stockTransfers.progress.difference)).toHaveCount(differenceCount)
+      await expect(main.getByTestId('outstanding-qty')).toHaveText('0')
+      await testInfo.attach(attachment, { body: await page.screenshot(), contentType: 'image/png' })
     })
-  })
-
-  test('WHEN everything is received THEN the status stays plain "Abgeschlossen" without difference (1280px)', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await routeTransferDetail(page, transferWith(BIN_DETAIL_ID, 'TR-2026-0001', 'COMPLETED', ['3.000', '3.000', '0.000']), {
-      activeSiteId: GRZ_SITE_ID,
-    })
-
-    const main = page.locator('main')
-    await expect(main.getByText(DE_STATUS.COMPLETED).first()).toBeVisible()
-    await expect(main.getByText(deInventory.stockTransfers.progress.difference)).toHaveCount(0)
-    await expect(main.getByTestId('outstanding-qty')).toHaveText('0')
-    await testInfo.attach('stock-transfer-detail-full-receipt-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
+  }
 
   test('WHEN the list has partial, difference and full transfers THEN badges differ and the filter narrows to the difference (1280px)', async ({
     page,
@@ -1506,6 +1504,11 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+
+    await new AutoCorePage(page, '').navigate('/stock-transfers?cols=receiptProgress')
+    // badge plus the now visible "Empfang" column
+    await expect(main.getByRole('row', { name: /TR-L-DIFF/ }).getByText(deInventory.stockTransfers.progress.difference)).toHaveCount(2)
+    await expect(main.getByRole('row', { name: /TR-L-FULL/ })).not.toContainText(deInventory.stockTransfers.progress.difference)
 
     await new AutoCorePage(page, '').navigate('/stock-transfers?filter_receiptProgress=DIFFERENCE')
     await expect(main.getByText('TR-L-DIFF')).toBeVisible()

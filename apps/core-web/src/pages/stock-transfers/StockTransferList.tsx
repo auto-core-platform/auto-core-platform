@@ -140,7 +140,10 @@ export default function StockTransferList() {
         accessorKey: 'receiptProgress',
         header: t('stockTransfers.list.columns.receiptProgress'),
         enableSorting: false,
-        cell: () => null,
+        cell: ({ row }) => {
+          const progress = receiptProgress(row.original)
+          return progress ? t(`stockTransfers.progress.${progress === 'PARTIAL' ? 'partial' : 'difference'}`) : ''
+        },
         meta: {
           defaultHidden: true,
           mobile: 'hidden' as const,
