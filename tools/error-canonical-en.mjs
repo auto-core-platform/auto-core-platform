@@ -161,6 +161,10 @@ export const CANONICAL_EN_MESSAGES = {
     'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
     'First registration must be more than one year before handover.',
+  VENDOR_VAT_ID_INVALID:
+    'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
+  VENDOR_COUNTRY_INVALID:
+    'The country is invalid. Use a two-letter code such as AT or DE.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
@@ -357,8 +361,6 @@ export const CANONICAL_EN_MESSAGES = {
     'A required value is missing. Fill in the missing value for this row.',
   IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED:
     'The supplier account number is missing. Enter it for this row.',
-  IMPORT_VENDOR_ADDRESS_NOT_STORED:
-    'The supplier address is not imported.',
   IMPORT_VENDOR_NAME_REQUIRED:
     'The supplier name is missing. Enter a name for this row.',
   IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:

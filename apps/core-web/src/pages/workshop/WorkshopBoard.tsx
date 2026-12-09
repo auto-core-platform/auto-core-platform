@@ -5,6 +5,8 @@ import {
   DragOverlay,
   MeasuringStrategy,
 } from '@dnd-kit/core'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
@@ -42,6 +44,7 @@ export default function WorkshopBoard() {
 
   const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData()
   const sensors = useDndSensors()
+  const canAssign = can(useAccess(), 'workshop.board.assign')
 
   const quickAssignTargets = React.useMemo(
     () => buildQuickAssignTargets(resourcesData),
@@ -140,6 +143,7 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
+                  canAssign={canAssign}
                 />
               ))}
             </HorizontalScrollArea>
