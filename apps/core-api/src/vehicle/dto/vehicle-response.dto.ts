@@ -10,6 +10,7 @@ import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { PickerlDueDto } from './pickerl-due.dto.js';
+import { PickerlHiddenDto } from './pickerl-hide.dto.js';
 import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
@@ -183,6 +184,14 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
+
+  @ApiProperty({
+    type: () => PickerlHiddenDto,
+    required: false,
+    nullable: true,
+    description: 'Set when the vehicle is hidden from the Pickerl due list.',
+  })
+  pickerl_hidden?: PickerlHiddenDto | null;
 
   @ApiProperty({
     type: Object,

@@ -138,6 +138,21 @@ export class VehicleService {
     });
   }
 
+  async hidePickerlVehicle(
+    vehicleId: string,
+    dto: import('./dto/pickerl-hide.dto.js').HidePickerlVehicleDto,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    return this.pickerlDue.hideVehicle(vehicleId, dto, { tenantId, userId });
+  }
+
+  async unhidePickerlVehicle(vehicleId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    return this.pickerlDue.unhideVehicle(vehicleId, { tenantId, userId });
+  }
+
   async create(createVehicleDto: CreateVehicleDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const validatedCustomFields =

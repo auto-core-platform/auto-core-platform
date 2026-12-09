@@ -35,6 +35,16 @@ export class PickerlDueListQueryDto {
   @IsIn(['yes', 'no', 'older_than'])
   contacted?: 'yes' | 'no' | 'older_than';
 
+  @ApiProperty({
+    required: false,
+    enum: ['only'],
+    description:
+      'Without it hidden vehicles are left out. "only" lists just the hidden ones.',
+  })
+  @IsOptional()
+  @IsIn(['only'])
+  hidden?: 'only';
+
   @ApiProperty({ required: false, minimum: 1, type: Number })
   @IsOptional()
   @Type(() => Number)

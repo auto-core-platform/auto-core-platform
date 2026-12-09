@@ -311,6 +311,47 @@ export function usePickerlDueList(queryParams: Record<string, unknown>, options:
   })
 }
 
+export type PickerlHideReason = components['schemas']['PickerlHideReason']
+
+export type HidePickerlVehicleInput = {
+  vehicleId: string
+  reason: PickerlHideReason
+  note?: string
+}
+
+export function useHidePickerlVehicle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleKeys.all, 'pickerl-hide'],
+    mutationFn: async ({ vehicleId, ...body }: HidePickerlVehicleInput) => {
+      const response = await fetchWithAuth(`/api/vehicles/${vehicleId}/pickerl-hide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.hidePickerlFailed'))
+      }
+      return (await response.json()) as components['schemas']['PickerlHiddenDto']
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() }),
+  })
+}
+
+export function useUnhidePickerlVehicle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleKeys.all, 'pickerl-unhide'],
+    mutationFn: async (vehicleId: string) => {
+      const response = await fetchWithAuth(`/api/vehicles/${vehicleId}/pickerl-hide`, { method: 'DELETE' })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.unhidePickerlFailed'))
+      }
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() }),
+  })
+}
+
 export type RecordPickerlContactInput = {
   vehicleId: string
   channel: 'PHONE' | 'EMAIL' | 'SMS' | 'IN_PERSON' | 'POST'

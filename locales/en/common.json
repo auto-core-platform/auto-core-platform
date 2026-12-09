@@ -537,7 +537,9 @@
       "resolveIdentityFailed": "Failed to resolve vehicle identity",
       "updateFailed": "Failed to update vehicle",
       "recordPickerlFailed": "Failed to record Pickerl",
-      "recordPickerlContactFailed": "Failed to record Pickerl contact"
+      "recordPickerlContactFailed": "Failed to record Pickerl contact",
+      "hidePickerlFailed": "Failed to hide the Pickerl reminder",
+      "unhidePickerlFailed": "Failed to show the Pickerl reminder again"
     },
     "vendors": {
       "articlesLoadFailed": "Failed to load vendor articles"
