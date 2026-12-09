@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { cleanup, fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach } from 'vitest'
 import deEnums from '../../../../../locales/de/enums.json'
 import { VehicleGewaehrleistungSection } from './VehicleGewaehrleistungSection'
@@ -12,6 +14,8 @@ const sale = (overrides: Partial<VehicleSale>) => ({
   id: 'sale-1', sale_number: 'VS-1', status: 'INVOICED', vehicle_id: 'vehicle-1', customer_id: 'customer-1', sale_price: 12000,
   ...overrides,
 }) as VehicleSale
+
+const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>)
 
 afterEach(cleanup)
 
@@ -120,5 +124,25 @@ describe('VehicleGewaehrleistungSection', () => {
 
     expect(screen.getByRole('heading', { name: 'Gewährleistung' })).toBeInTheDocument()
     expect(screen.queryByText('Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.')).not.toBeInTheDocument()
+  })
+
+  it('links to the sale and invoice and shows an agreed shortening', () => {
+    render(<VehicleGewaehrleistungSection sales={[sale({
+      buyer_is_consumer: true,
+      gewaehrleistung_ends_on: '2027-10-08',
+      presumption_ends_on: '2027-10-08',
+      gewaehrleistung_shortened_negotiated: true,
+      invoice: { id: 'inv-1', invoice_number: 'RE-2026-0010', tax_mode: 'MARGIN' },
+    })]} />)
+    expect(screen.getByRole('link', { name: 'Verkauf VS-1' })).toHaveAttribute('href', '/vehicle-stock/sales/sale-1')
+    expect(screen.getByRole('link', { name: 'Rechnung RE-2026-0010' })).toHaveAttribute('href', '/sales/invoices/inv-1')
+    expect(screen.getByText('Verkürzt auf 1 Jahr (vereinbart)')).toBeInTheDocument()
+  })
+
+  it('omits the invoice link and the shortening when absent', () => {
+    render(<VehicleGewaehrleistungSection sales={[sale({ buyer_is_consumer: false })]} />)
+    expect(screen.getByRole('link', { name: 'Verkauf VS-1' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Rechnung/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Verkürzt/)).not.toBeInTheDocument()
   })
 })

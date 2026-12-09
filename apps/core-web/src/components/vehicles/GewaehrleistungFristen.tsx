@@ -9,6 +9,8 @@ type GewaehrleistungFristenSale = Pick<
   | 'presumption_ends_on'
   | 'gewaehrleistung_ends_on_expired'
   | 'presumption_ends_on_expired'
+  | 'gewaehrleistung_shortened_negotiated'
+  | 'garantie_months'
 >
 
 function ExpiredMarker({ expired }: { expired: boolean | undefined }) {
@@ -31,6 +33,8 @@ export function GewaehrleistungFristen({ sale }: { sale: GewaehrleistungFristenS
         {t('gewaehrleistungFristen.presumption', { date: formatWarrantyDay(sale.presumption_ends_on) })}
         <ExpiredMarker expired={sale.presumption_ends_on_expired} />
       </p>
+      {sale.gewaehrleistung_shortened_negotiated ? <p>{t('gewaehrleistungFristen.shortened')}</p> : null}
+      {sale.garantie_months ? <p>{t('gewaehrleistungFristen.warranty', { months: sale.garantie_months })}</p> : null}
     </div>
   )
 }

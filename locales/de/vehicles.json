@@ -200,6 +200,7 @@
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
     "columns": {
+      "sale": "Verkauf",
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
       "handover": "Übergabe",
@@ -338,12 +339,17 @@
     "b2b": "B2B – Gewährleistung laut Vertrag",
     "dataUnknown": "Gewährleistungsdaten unbekannt.",
     "noSale": "Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.",
+    "saleLink": "Verkauf {{number}}",
+    "invoiceLink": "Rechnung",
+    "invoiceLinkNumber": "Rechnung {{number}}",
     "repairsNote": "Verlängerungen durch Reparaturen werden nicht erfasst.",
     "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Basisfrist bis {{date}}",
     "presumption": "Vermutungsfrist bis {{date}}",
+    "shortened": "Verkürzt auf 1 Jahr (vereinbart)",
+    "warranty": "Garantie {{months}} Monate",
     "expired": "Abgelaufen"
   },
   "dashboardWidgets": {
