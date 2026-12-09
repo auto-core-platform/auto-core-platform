@@ -15,7 +15,7 @@ import {
   useReturnStockTransfer,
   useShipStockTransfer,
 } from '@/api/stock-transfers'
-import type { StockTransfer } from '@/api/stock-transfers'
+import type { ApproveStockTransferPayload, StockTransfer } from '@/api/stock-transfers'
 import { generateId } from '@/lib/id'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -123,10 +123,10 @@ export function useRequestActions(id: string) {
     cancelReason,
     setCancelReason,
     approvePending: approveMutation.isPending,
-    approve: (transfer: StockTransfer) => {
+    approve: (transfer: StockTransfer, lines?: ApproveStockTransferPayload['lines']) => {
       if (approveMutation.isPending) return
       return runAction(t('inventory:stockTransfers.detail.toast.approved'), failed, () =>
-        approveMutation.mutateAsync({ expectedVersion: transfer.version }),
+        approveMutation.mutateAsync({ expectedVersion: transfer.version, ...(lines ? { lines } : {}) }),
       )
     },
     reject: (transfer: StockTransfer) =>

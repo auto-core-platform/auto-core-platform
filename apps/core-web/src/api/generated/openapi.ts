@@ -16293,6 +16293,14 @@ export interface components {
             /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
             permissionsVersion: string;
         };
+        StockTransferLineBinAvailabilityDto: {
+            locationId: string;
+            /** @example QA-BIN-MAIN-01 */
+            code: string;
+            name: string;
+            /** @example 5.000 */
+            qty: string;
+        };
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
@@ -16318,6 +16326,12 @@ export interface components {
             /** @example QA-BIN-GRZ-01 */
             toBinCode: string | null;
             toBinName: string | null;
+            /**
+             * @description Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.
+             * @example 5.000
+             */
+            availableQty: string | null;
+            availableByBin: components["schemas"]["StockTransferLineBinAvailabilityDto"][] | null;
         };
         StockTransferResponseDto: {
             id: string;

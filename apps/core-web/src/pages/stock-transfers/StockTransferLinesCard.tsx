@@ -23,6 +23,8 @@ import {
 import { formatNumber } from '@/lib/format'
 import { useIsMobile } from '@/hooks/use-mobile'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { AvailabilityCell } from './StockTransferAvailability'
+import { hasAvailability } from './stock-transfer-availability'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 
@@ -246,6 +248,14 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
             </dd>
           </div>
         ))}
+        {hasAvailability(line) ? (
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('inventory:stockTransfers.detail.columns.available')}</dt>
+            <dd>
+              <AvailabilityCell line={line} transfer={ctx.transfer} />
+            </dd>
+          </div>
+        ) : null}
       </dl>
       {hasControls ? (
         <p className="text-sm text-muted-foreground">
@@ -317,6 +327,18 @@ function buildLineColumns(
       meta: { mobile: 'title' as const },
     },
     ...quantityColumns,
+    ...(ctx.transfer.lines.some(hasAvailability)
+      ? [
+          {
+            id: 'available',
+            header: t('stockTransfers.detail.columns.available'),
+            cell: ({ row }: { row: { original: TransferLine } }) => (
+              <AvailabilityCell line={row.original} transfer={ctx.transfer} />
+            ),
+            meta: { mobile: 'hidden' as const },
+          } satisfies ColumnDef<TransferLine>,
+        ]
+      : []),
     {
       id: 'sourceBin',
       header: t('stockTransfers.detail.columns.sourceBin'),

@@ -1,6 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { StockTransferStatus } from '@prisma/client';
 
+export class StockTransferLineBinAvailabilityDto {
+  @ApiProperty()
+  locationId!: string;
+
+  @ApiProperty({ example: 'QA-BIN-MAIN-01' })
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ example: '5.000' })
+  qty!: string;
+}
+
 export class StockTransferLineResponseDto {
   @ApiProperty()
   id!: string;
@@ -46,6 +60,21 @@ export class StockTransferLineResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   toBinName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '5.000',
+    description:
+      'Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.',
+  })
+  availableQty!: string | null;
+
+  @ApiProperty({
+    type: [StockTransferLineBinAvailabilityDto],
+    nullable: true,
+  })
+  availableByBin!: StockTransferLineBinAvailabilityDto[] | null;
 }
 
 export class StockTransferResponseDto {

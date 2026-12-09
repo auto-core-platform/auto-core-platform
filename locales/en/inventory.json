@@ -483,7 +483,8 @@
         "received": "Received",
         "returned": "Returned",
         "sourceBin": "Source bin",
-        "destBin": "Dest bin"
+        "destBin": "Dest bin",
+        "available": "Available"
       },
       "confirmSourceBin": "Confirm source bin",
       "receiveQtyPlaceholder": "Receive qty",
@@ -520,6 +521,19 @@
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line"
+      },
+      "availability": {
+        "binsLabel": "Available per bin",
+        "none": "No stock",
+        "short": "Only {{available}} of {{requested}} available"
+      },
+      "approveShortfall": {
+        "title": "Not enough stock",
+        "description": "The source site has less available than requested.",
+        "line": "{{sku}}: {{available}} of {{requested}} available",
+        "partial": "Approve available only",
+        "force": "Approve anyway",
+        "back": "Back"
       }
     },
     "create": {

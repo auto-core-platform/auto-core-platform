@@ -721,7 +721,10 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
     await routeBinDetail(page)
 
     await expect(page.locator('[data-table-list="true"]')).toHaveCount(0)
-    const columns = DE_INVENTORY.stockTransfers.detail.columns
+    // The availability column only appears while the API sends source-site stock (AUT-1671).
+    const columns = Object.values(DE_INVENTORY.stockTransfers.detail.columns).filter(
+      (label) => label !== DE_INVENTORY.stockTransfers.detail.columns.available,
+    )
     const headers = page.getByRole('columnheader')
     await expect(headers).toHaveCount(8)
 
@@ -736,7 +739,7 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
       expect(box.right, box.text).toBeLessThanOrEqual(1400)
     }
     const labels = boxes.map((box) => box.text)
-    for (const label of Object.values(columns)) {
+    for (const label of columns) {
       expect(labels.some((text) => text.includes(label))).toBe(true)
     }
 
@@ -1381,4 +1384,82 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+/** AUT-1671: a requested position the source site cannot cover (100 requested, 5 available). */
+function shortStockRequest() {
+  return createMockStockTransfer({
+    id: BIN_DETAIL_ID,
+    transferNumber: 'TR-2026-0001',
+    fromSiteId: MAIN_SITE_ID,
+    fromSiteName: 'Vienna Workshop',
+    toSiteId: GRZ_SITE_ID,
+    toSiteName: 'Graz Workshop',
+    status: 'REQUESTED',
+    version: 1,
+    requestedByUserId: 'e2e-test-user',
+    lines: [
+      {
+        id: 'line-1',
+        catalogItemId: CATALOG_ITEM_ID,
+        requestedQty: '100.000',
+        approvedQty: '0.000',
+        shippedQty: '0.000',
+        receivedQty: '0.000',
+        returnedQty: '0.000',
+        sourceLocationId: null,
+        destLocationId: null,
+        availableQty: '5.000',
+        availableByBin: [
+          { locationId: SOURCE_BIN_UUID, code: SOURCE_BIN.code, name: SOURCE_BIN.name, qty: '5.000' },
+        ],
+      },
+    ],
+  })
+}
+
+test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () => {
+  const approveCopy = detailCopy.approveShortfall
+
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`shows the shortfall and asks before approving at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await routeTransferDetail(page, shortStockRequest(), { activeSiteId: MAIN_SITE_ID })
+
+      const availability = page.getByTestId('line-availability')
+      await expect(availability).toContainText('Nur 5 von 100 verfügbar')
+      await expect(availability).toContainText(`${SOURCE_BIN.code}: 5`)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`transfer-request-availability-short-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      let approveBody: Record<string, unknown> | null = null
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/approve`), async (route) => {
+        approveBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(shortStockRequest()) })
+      })
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText(approveCopy.title)
+      await expect(dialog).toContainText('5 von 100 verfügbar')
+      expect(approveBody).toBeNull()
+      if (width < 768) expect(await controlsShorterThan44(dialog)).toEqual([])
+      await testInfo.attach(`transfer-approve-shortfall-dialog-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await dialog.getByRole('button', { name: approveCopy.partial }).click()
+      await expect.poll(() => approveBody).toMatchObject({
+        expectedVersion: 1,
+        lines: [{ id: 'line-1', approvedQty: 5 }],
+      })
+    })
+  }
 })

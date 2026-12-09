@@ -17,6 +17,14 @@ export interface SerializedTransferLine {
   fromBinName: string | null;
   toBinCode: string | null;
   toBinName: string | null;
+  /** Available at the source site (on hand minus reserved); null when not applicable. */
+  availableQty: string | null;
+  availableByBin: Array<{
+    locationId: string;
+    code: string;
+    name: string;
+    qty: string;
+  }> | null;
 }
 
 export interface SerializedStockTransfer {
@@ -123,6 +131,8 @@ export function serializeStockTransfer(
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      availableQty: null,
+      availableByBin: null,
       ...serializeBins(line, includeSourceBin),
     })),
   };
@@ -182,6 +192,8 @@ export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
       sourceLocationId: null,
       fromBinCode: null,
       fromBinName: null,
+      availableQty: null,
+      availableByBin: null,
     })),
   };
 }
