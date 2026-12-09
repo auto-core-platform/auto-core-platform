@@ -753,7 +753,7 @@ export function LegalEntityAccountingProfileForm({
       )}
 
       <div className="space-y-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <h3 className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
           <InfoHint label={t('legalEntities.profile.mappings.infoAria')}>
               {t('legalEntities.profile.mappings.description')}
@@ -762,7 +762,7 @@ export function LegalEntityAccountingProfileForm({
             type="button"
             variant="outline"
             size="sm"
-            className="ml-auto min-h-11"
+            className="h-auto min-h-11 w-full whitespace-normal sm:ml-auto sm:w-auto"
             disabled={applicableSuggestions === 0}
             onClick={() =>
               updateForm((current) => ({
