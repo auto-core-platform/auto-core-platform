@@ -327,6 +327,27 @@ export function ReceiveInventoryStockDialog({
                 {t('dialogs.receiveStock.purchaseOrderHint')}
               </InfoHint>
             </div>
+            <ReceiveCostFields
+              unitCostText={form.unitCostText}
+              onUnitCostChange={form.setUnitCostText}
+              averageCost={averageCost}
+            />
+            {locationId ? (
+              <ReceiveValueSummary
+                averageCost={averageCost}
+                valueSource={valuation?.valueSource}
+                enteredCost={typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined}
+                quantity={Number(form.quantityText) || 0}
+              />
+            ) : null}
+            <div className="flex items-center gap-1 text-sm">
+              <Link to="/purchase-orders" className="font-medium underline underline-offset-2">
+                {t('dialogs.receiveStock.purchaseOrderLink')}
+              </Link>
+              <InfoHint label={t('dialogs.receiveStock.purchaseOrderHintLabel')}>
+                {t('dialogs.receiveStock.purchaseOrderHint')}
+              </InfoHint>
+            </div>
           </div>
           <DialogFooter>
             <SubmitButtonPending
