@@ -187,7 +187,10 @@ for (const width of [1280, 375]) {
       // Render the native option list inline so the screenshot shows which suppliers are offered.
       await picker.evaluate((el: HTMLSelectElement) => {
         el.size = el.options.length
+        el.style.height = 'auto'
       })
+      // Every option must be fully visible in the screenshot (nothing clipped).
+      expect(await picker.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
       await attach(page, testInfo, `vehicle-purchase-vendor-picker-without-inactive-de-${width}`)
       expect(errors).toEqual([])
     })
