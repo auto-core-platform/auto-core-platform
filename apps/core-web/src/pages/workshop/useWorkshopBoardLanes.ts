@@ -1,26 +1,25 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import type { BoardOrder } from '@/api/workshop'
+import type { BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import {
   buildWorkshopBoardColumns,
   buildWorkshopBoardStatusColumns,
+  pickBoardResources,
   type WorkshopBoardColumnModel,
 } from './workshop-board-model'
-
-type BoardResource = { id: string; name: string }
 
 /** Lanes of the current view: resource lanes (mechanic, bay) or the five status lanes, with translated labels. */
 export function useWorkshopBoardLanes(
   viewMode: BoardViewMode,
-  resourcesData: { mechanics: BoardResource[]; bays: BoardResource[] } | undefined,
+  resourcesData: WorkshopResourcesResponse | undefined,
   orders: BoardOrder[],
   canAssign: boolean,
 ) {
   const { t } = useTranslation('workshop')
   return React.useMemo(() => {
     const isStatusView = viewMode === 'status'
-    const resources = laneResources(viewMode, resourcesData)
+    const resources = pickBoardResources(resourcesData, viewMode)
     const columns: WorkshopBoardColumnModel[] = isStatusView
       ? buildWorkshopBoardStatusColumns(orders, (id) => t(`board.statusColumns.${id}`))
       : buildWorkshopBoardColumns(viewMode, resources, orders, t('board.unassigned'), t('board.reassign.title'))
@@ -32,13 +31,4 @@ export function useWorkshopBoardLanes(
       lanesAssignable: canAssign && !isStatusView,
     }
   }, [viewMode, resourcesData, orders, canAssign, t])
-}
-
-function laneResources(
-  viewMode: BoardViewMode,
-  resourcesData: { mechanics: BoardResource[]; bays: BoardResource[] } | undefined,
-): BoardResource[] {
-  if (viewMode === 'mechanic') return resourcesData?.mechanics ?? []
-  if (viewMode === 'bay') return resourcesData?.bays ?? []
-  return []
 }

@@ -12,6 +12,15 @@ export type WorkshopBoardColumnModel = {
   orders: BoardOrder[]
 }
 
+/** Columns of the active view: mechanics or bays (none in the status view). */
+export function pickBoardResources(
+  resourcesData: WorkshopResourcesResponse | undefined,
+  viewMode: BoardViewMode,
+): Array<{ id: string; name: string }> {
+  if (viewMode === 'status') return []
+  return (viewMode === 'mechanic' ? resourcesData?.mechanics : resourcesData?.bays) ?? []
+}
+
 export function buildQuickAssignTargets(
   resourcesData: WorkshopResourcesResponse | undefined,
 ): BoardAssignmentTarget[] {
