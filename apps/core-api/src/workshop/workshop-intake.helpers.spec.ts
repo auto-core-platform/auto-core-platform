@@ -155,10 +155,31 @@ describe('workshop-intake.helpers', () => {
         OR: [
           { vin: { contains: 'ABC', mode: 'insensitive' } },
           { plate: { contains: 'ABC', mode: 'insensitive' } },
+          { plate_normalized: { contains: 'ABC' } },
           { make: { contains: 'ABC', mode: 'insensitive' } },
           { model: { contains: 'ABC', mode: 'insensitive' } },
         ],
       });
+    });
+  });
+
+  describe('buildVehicleSearchWhere plate normalization', () => {
+    it.each(['W 12345 AB', 'W12345AB', 'w12345ab', 'w-12345ab', '12345'])(
+      'searches plate_normalized for "%s", tenant-scoped',
+      (query) => {
+        const where = buildVehicleSearchWhere('tenant-1', query);
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.OR).toContainEqual({
+          plate_normalized: {
+            contains: query.replace(/[ -]/g, '').toUpperCase(),
+          },
+        });
+      },
+    );
+
+    it('skips the normalized plate condition for separator-only input', () => {
+      const where = buildVehicleSearchWhere('tenant-1', ' - ');
+      expect(JSON.stringify(where.OR)).not.toContain('plate_normalized');
     });
   });
 

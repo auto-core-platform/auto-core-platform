@@ -230,6 +230,16 @@
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
     },
+    "completed": {
+      "title": "Fertig – abholbereit",
+      "emptyTitle": "Keine fertigen Autos",
+      "readyAt": "fertig seit {{time}}",
+      "readyOn": "fertig seit {{date}}, {{time}}",
+      "openOrder": "Auftrag {{orderNumber}} öffnen",
+      "hintAria": "Hinweis zu „Fertig – abholbereit“",
+      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "open": "Öffnen"
+    },
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
@@ -514,6 +524,8 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
+    "removeMechanic": "Mechaniker entfernen",
+    "removeBay": "Bühne entfernen",
     "dealerStock": "Händlerbestand",
     "taskMechanics": "Aufgaben bei: {{names}}",
     "unknownMechanic": "Unbekannt",
@@ -1570,6 +1582,10 @@
     "loadErrorFallback": "Kostenvoranschlag konnte nicht geladen werden.",
     "emptyEditable": "Noch kein Kostenvoranschlag für diesen Auftrag.",
     "emptyReadonly": "Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.",
+    "emptyClosed": {
+      "invoiced": "Auftrag abgerechnet – kein neuer KVA möglich",
+      "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
+    },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
@@ -1671,6 +1687,7 @@
     "makePlaceholder": "Marke",
     "modelPlaceholder": "Modell",
     "yearPlaceholder": "Baujahr",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
     "customerSection": "Kunde",
     "selectExisting": "Bestand wählen",
     "createNew": "Neu anlegen",
@@ -1968,7 +1985,11 @@
       "404": "Dieser Link ist nicht gültig.",
       "409": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
       "410": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",
-      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
+      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+      }
     },
     "workshop": "Werkstatt",
     "customer": "Kunde",
@@ -2001,7 +2022,9 @@
     "declined": "Abgelehnt",
     "approvedAt": "Elektronisch bestätigt am {{date}} Uhr",
     "decidedAt": "Entschieden am {{date}} Uhr",
-    "uid": "UID {{vatId}}"
+    "uid": "UID {{vatId}}",
+    "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
+    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
     "title": "Kostenvoranschläge",
@@ -2242,6 +2265,11 @@
       "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
+    "openSearchLabel": "Anfragen durchsuchen",
+    "openSearchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
+    "noMatch": "Keine Anfrage passt zur Suche",
+    "openHint": "Offene Online-Anfrage für {{date}}",
+    "openHintLabel": "Offene Online-Anfrage",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",

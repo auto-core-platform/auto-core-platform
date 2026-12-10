@@ -211,8 +211,18 @@
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
-      }
+      },
+      "note": "Notiz",
+      "notePlaceholder": "z. B. ruft nach dem Urlaub zurück",
+      "followUp": "Wiedervorlage am",
+      "followUpTomorrow": "Morgen",
+      "followUpWeek": "In 1 Woche",
+      "followUpClear": "Entfernen"
     },
+    "followUpAria": "Wiedervorlage filtern",
+    "followUpAll": "Wiedervorlage: Alle",
+    "followUpDue": "Wiedervorlage fällig",
+    "followUpLabel": "Wiedervorlage {{date}}",
     "hideAction": "Nicht mehr erinnern",
     "unhideAction": "Wieder einblenden",
     "viewAria": "Ansicht",

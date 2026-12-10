@@ -61,7 +61,7 @@ describe('intake form helpers', () => {
   it('needs a customer and a valid vehicle before a new-vehicle order can be submitted', () => {
     const base = {
       tab: 'new-vehicle' as const,
-      newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf' },
+      newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf', year: '2018' },
       newCustomer: emptyCustomerForm(),
       customerMode: 'existing' as const,
       odometer: '12000',
@@ -74,6 +74,8 @@ describe('intake form helpers', () => {
     expect(
       canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '1800' }, selectedCustomerId: 'c-1' }),
     ).toBe(false)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '' }, selectedCustomerId: 'c-1' })).toBe(false)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '2099' }, selectedCustomerId: 'c-1' })).toBe(false)
   })
 
   it('builds the registration payload from the form', () => {

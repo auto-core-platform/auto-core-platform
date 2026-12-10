@@ -2569,7 +2569,7 @@ export interface paths {
         };
         /**
          * Read a sent estimate by its approval link
-         * @description Repeatable and read-only. It never consumes the token. Answers only while the estimate can still be decided.
+         * @description Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.
          */
         get: operations["PublicEstimateApprovalController_read"];
         put?: never;
@@ -10467,6 +10467,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -12529,6 +12532,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -12594,6 +12600,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -12748,8 +12757,21 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        BoardCompletedOrderDto: {
+            id: string;
+            orderNumber: string;
+            customer?: components["schemas"]["BoardCustomerDto"] | null;
+            vehicle: components["schemas"]["BoardVehicleDto"];
+            /**
+             * Format: date-time
+             * @description Last order update, used as the completion time.
+             */
+            completedAt: string;
+        };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
+            /** @description Completed orders without a live invoice (ready for pickup); not assignable. */
+            completed: components["schemas"]["BoardCompletedOrderDto"][];
         };
         AssignBoardDto: {
             /** @description Workshop order ID to assign */
@@ -15791,6 +15813,13 @@ export interface components {
             phone_consent_text_snapshot?: string;
             /** @description Language (e.g. de) of the wording. */
             phone_consent_text_language?: string;
+            /** @description Free-text note (trimmed; empty counts as none). */
+            note?: string;
+            /**
+             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.
+             * @example 2026-12-15
+             */
+            follow_up_on?: string;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -15804,6 +15833,8 @@ export interface components {
             outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             /** @enum {string|null} */
             no_consent_reason: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT" | null;
+            note: string | null;
+            follow_up_on: string | null;
             actor_member_id: string | null;
             actor_name: string | null;
             phone_consent_allowed: boolean;
@@ -17056,6 +17087,14 @@ export interface components {
             /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
             permissionsVersion: string;
         };
+        StockTransferLineBinAvailabilityDto: {
+            locationId: string;
+            /** @example QA-BIN-MAIN-01 */
+            code: string;
+            name: string;
+            /** @example 5.000 */
+            qty: string;
+        };
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
@@ -17081,6 +17120,12 @@ export interface components {
             /** @example QA-BIN-GRZ-01 */
             toBinCode: string | null;
             toBinName: string | null;
+            /**
+             * @description Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.
+             * @example 5.000
+             */
+            availableQty: string | null;
+            availableByBin: components["schemas"]["StockTransferLineBinAvailabilityDto"][] | null;
         };
         StockTransferResponseDto: {
             id: string;
@@ -18751,7 +18796,7 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
             /** Format: uuid */
             id: string;
             title: string;
@@ -18776,7 +18821,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -25023,7 +25068,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The link has expired or was used. */
+            /** @description The link or estimate expired, or a new version replaced the estimate. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -30344,6 +30389,7 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
                 page?: number;
@@ -30375,6 +30421,9 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                followUp?: "due";
+                /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
+                hidden?: "only";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";

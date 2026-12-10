@@ -1,3 +1,4 @@
+import { maxVehicleYear, vehicleYearProblem, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
@@ -166,6 +167,7 @@ type IntakeNewVehiclePanelProps = {
 
 export function IntakeNewVehiclePanel(props: IntakeNewVehiclePanelProps) {
   const { t, newVehicle, onVehicleChange } = props
+  const yearInvalid = vehicleYearProblem(newVehicle.year) === 'range'
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -173,7 +175,10 @@ export function IntakeNewVehiclePanel(props: IntakeNewVehiclePanelProps) {
         <Input placeholder={t('orderIntake.platePlaceholder')} value={newVehicle.plate} onChange={(event) => onVehicleChange({ ...newVehicle, plate: event.target.value })} />
         <Input placeholder={t('orderIntake.makePlaceholder')} value={newVehicle.make} onChange={(event) => onVehicleChange({ ...newVehicle, make: event.target.value })} />
         <Input placeholder={t('orderIntake.modelPlaceholder')} value={newVehicle.model} onChange={(event) => onVehicleChange({ ...newVehicle, model: event.target.value })} />
-        <Input placeholder={t('orderIntake.yearPlaceholder')} type="number" value={newVehicle.year} onChange={(event) => onVehicleChange({ ...newVehicle, year: event.target.value })} />
+        <div className="space-y-1">
+          <Input placeholder={t('orderIntake.yearPlaceholder')} type="number" inputMode="numeric" aria-invalid={yearInvalid} aria-describedby={yearInvalid ? 'intake-year-error' : undefined} value={newVehicle.year} onChange={(event) => onVehicleChange({ ...newVehicle, year: event.target.value })} />
+          {yearInvalid ? <span id="intake-year-error" className="text-destructive text-xs">{t('orderIntake.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() })}</span> : null}
+        </div>
       </div>
       <IntakeCustomerSection {...props} />
     </>

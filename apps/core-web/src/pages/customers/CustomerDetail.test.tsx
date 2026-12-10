@@ -23,6 +23,7 @@ import { PageBreadcrumbsProvider, PageContainerWithBreadcrumbs } from '@/compone
 
 const mockNavigate = vi.fn()
 
+vi.mock('@/components/online-booking/OpenBookingRequestsHint', () => ({ OpenBookingRequestsHint: () => null }))
 vi.mock('@/api/client', () => ({
   fetchWithAuth: vi.fn(),
 }))

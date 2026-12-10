@@ -6,6 +6,7 @@ type OrderIntakeCopy = {
   platePlaceholder: string
   makePlaceholder: string
   modelPlaceholder: string
+  yearPlaceholder: string
   firstName: string
   lastName: string
   email: string
@@ -60,6 +61,7 @@ export function shopFormValues(copy: OrderIntakeCopy, withEmail: boolean) {
     [copy.platePlaceholder]: 'W-NEU2',
     [copy.makePlaceholder]: 'Fiat',
     [copy.modelPlaceholder]: 'Punto',
+    [copy.yearPlaceholder]: '2012',
     [copy.firstName]: 'Susanne',
     [copy.lastName]: 'Andere',
     ...(withEmail ? { [copy.email]: 'max@example.at' } : {}),
