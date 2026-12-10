@@ -41,6 +41,12 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
   }
 })
 
+// AUT-1815: km and fuel are required and no longer prefilled, so a create needs them typed.
+function fillIntakeValues() {
+  fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
+  fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
+}
+
 describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -115,6 +121,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     await waitFor(() => {
@@ -162,6 +169,12 @@ describe('WorkshopOrderIntakeDialog', () => {
         }),
       )
     })
+    // AUT-1815: no km/fuel fields, nothing invented in the payload.
+    expect(document.getElementById('order-intake-odometer')).toBeNull()
+    expect(document.getElementById('order-intake-fuel')).toBeNull()
+    const sent = createOrder.mock.calls[0][0] as Record<string, unknown>
+    expect(sent).not.toHaveProperty('odometer')
+    expect(sent).not.toHaveProperty('fuelLevel')
     // AUT-1793: the checked campaigns and recalls become tasks of the order that was just created.
     await waitFor(() => expect(attachNoticeTasks).toHaveBeenCalledWith('order-1'))
   })
@@ -185,6 +198,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     expect(
@@ -228,6 +242,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     await waitFor(() => expect(onPendingOrderFailed).toHaveBeenCalledTimes(1))
@@ -259,6 +274,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
     fireEvent.change(screen.getByPlaceholderText(oi.firstName), { target: { value: 'Pilot' } })
     fireEvent.change(screen.getByPlaceholderText(oi.lastName), { target: { value: 'Customer' } })
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(oi.toastCreateFailed))
@@ -288,6 +304,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
     fireEvent.change(screen.getByPlaceholderText(oi.firstName), { target: { value: 'Pilot' } })
     fireEvent.change(screen.getByPlaceholderText(oi.lastName), { target: { value: 'Customer' } })
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     await waitFor(() => expect(screen.getByPlaceholderText(oi.searchPlaceholder)).toHaveValue('W-12345AB'))
@@ -317,6 +334,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     await waitFor(() => {
@@ -369,6 +387,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByRole('button', { name: openWo20260007 })).toBeInTheDocument()
 
@@ -423,6 +442,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
 
     fireEvent.click(await screen.findByRole('button', { name: openWo20260007 }))
@@ -476,6 +496,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     expect(await screen.findByRole('button', { name: openWo20260007 })).toBeInTheDocument()
 
@@ -496,6 +517,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
+    fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     fireEvent.click(screen.getByRole('button', { name: oi.cancel }))
     rejectOrder(

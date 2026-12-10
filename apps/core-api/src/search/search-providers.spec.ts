@@ -889,6 +889,18 @@ describe('customer provider and the TECH restriction', () => {
     ]);
   });
 
+  it('never finds a deactivated vendor in the global search (AUT-1835)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('Bosch'));
+    expect(findMany.mock.calls.length).toBeGreaterThan(0);
+    for (const [{ where }] of findMany.mock.calls) {
+      expect(where.is_active).toBe(true);
+    }
+  });
+
   it('also searches names for plate-shaped input such as A1', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
