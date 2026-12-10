@@ -30,13 +30,50 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1)
 }
 
+type Box = { x: number; y: number; width: number; height: number }
+
+/**
+ * Reads the trigger, popover and search boxes in one frame, once none of them has moved for five
+ * frames. The order page keeps loading after the trigger is clickable: sections such as
+ * Reifengutachten and Kommunikation swap their skeleton for the loaded or error state and change
+ * height, which moves the trigger. The popover follows one frame later, and its open animation
+ * scales it, so separate boundingBox() calls could pair a moved trigger with a stale popover.
+ */
+async function settledAnchorBoxes(
+  trigger: Locator,
+): Promise<{ trigger: Box; dialog: Box; search: Box } | null> {
+  return trigger.evaluate(async (triggerEl, placeholder) => {
+    const box = (el: Element): Box => {
+      const r = el.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }
+    const read = () => {
+      const dialog = document.querySelector('[role="dialog"]')
+      const search = [...(dialog?.querySelectorAll('input') ?? [])].find(
+        (input) => input.getAttribute('placeholder') === placeholder,
+      )
+      return dialog && search ? { trigger: box(triggerEl), dialog: box(dialog), search: box(search) } : null
+    }
+    let last = ''
+    let stableFrames = 0
+    for (let frame = 0; frame < 300 && stableFrames < 5; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const current = JSON.stringify(read())
+      stableFrames = current === last ? stableFrames + 1 : 0
+      last = current
+    }
+    return read()
+  }, SEARCH)
+}
+
 async function expectSearchAnchoredTo(page: Page, trigger: Locator) {
   const dialog = page.getByRole('dialog')
   const search = dialog.getByPlaceholder(SEARCH)
   await expect(search).toBeVisible()
-  const searchBox = await search.boundingBox()
-  const dialogBox = await dialog.boundingBox()
-  const triggerBox = await trigger.boundingBox()
+  const boxes = await settledAnchorBoxes(trigger)
+  const searchBox = boxes?.search ?? null
+  const dialogBox = boxes?.dialog ?? null
+  const triggerBox = boxes?.trigger ?? null
   const viewport = page.viewportSize()
   expect(searchBox).not.toBeNull()
   expect(dialogBox).not.toBeNull()

@@ -135,19 +135,21 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
   ])(
     'lists only active MECHANIC rows of the tenant, never %s staff',
     async () => {
-      const findMany = jest
-        .fn()
-        .mockResolvedValue([
-          {
-            id: 'm1',
-            name: 'Mech',
-            role: 'MECHANIC',
-            is_active: true,
-            sort_order: 0,
-          },
-        ]);
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          id: 'm1',
+          name: 'Mech',
+          role: 'MECHANIC',
+          is_active: true,
+          sort_order: 0,
+          workSchedules: [],
+        },
+      ]);
       const prisma = {
         employee: { findMany },
+        site: {
+          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        },
         bay: { findMany: jest.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
@@ -166,4 +168,50 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
       expect(result.mechanics.map((m) => m.id)).toEqual(['m1']);
     },
   );
+});
+
+describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
+  const row = (id: string, site: string | null | undefined) => ({
+    id,
+    name: id,
+    role: 'MECHANIC',
+    is_active: true,
+    sort_order: 0,
+    workSchedules: site === undefined ? [] : [{ site_id: site }],
+  });
+
+  it('keeps only mechanics whose current schedule version is at the active site', async () => {
+    const prisma = {
+      employee: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            row('here', 'site-1'),
+            row('moved-away', 'site-2'),
+            row('all-sites', null),
+            row('no-schedule', undefined),
+          ]),
+      },
+      site: {
+        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      },
+      bay: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+
+    const result = await service.getBoardResources();
+
+    expect(result.mechanics.map((m) => m.id)).toEqual([
+      'here',
+      'all-sites',
+      'no-schedule',
+    ]);
+    const select = prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
+    expect(select.take).toBe(1);
+    expect(select.orderBy).toEqual({ effective_from: 'desc' });
+  });
 });

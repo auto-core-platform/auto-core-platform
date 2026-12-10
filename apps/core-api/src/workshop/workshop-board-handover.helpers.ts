@@ -5,6 +5,7 @@ import type { Prisma } from '@prisma/client';
 export const WORKSHOP_BOARD_ERROR_CODES = {
   HANDOVER_CONFIRMATION_REQUIRED:
     'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
+  MECHANIC_NOT_AT_SITE: 'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
 } as const;
 
 export type BoardHandoverMode = 'ALL' | 'OPEN_TASKS_ONLY';
