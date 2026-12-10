@@ -10,6 +10,7 @@ import {
 } from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
+import { boardSearchMatchOf } from './workshop-board-search'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
 
 function boardColumnTestId(id: string) {
@@ -18,11 +19,40 @@ function boardColumnTestId(id: string) {
   return id
 }
 
+function WorkshopBoardColumnHeader({
+  label,
+  count,
+  isReassign,
+  isMoveTarget,
+}: {
+  label: string
+  count: number
+  isReassign: boolean
+  isMoveTarget: boolean
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
+      <span className="text-sm font-semibold text-foreground">{label}</span>
+      {isReassign && (
+        <InfoHint label={t('board.reassign.hintAria')} side="bottom">
+          {t('board.reassign.info')}
+        </InfoHint>
+      )}
+      {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
+      <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
+        {count}
+      </span>
+    </div>
+  )
+}
+
 export function WorkshopBoardColumn({
   id,
   label,
   orders,
   activeId,
+  matchingIds,
   quickAssignTargets,
   pendingMoves,
   mechanicNameById,
@@ -33,6 +63,8 @@ export function WorkshopBoardColumn({
   label: string
   orders: BoardOrder[]
   activeId: string | null
+  /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
+  matchingIds: ReadonlySet<string> | null
   quickAssignTargets: BoardAssignmentTarget[]
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
@@ -61,18 +93,12 @@ export function WorkshopBoardColumn({
             : 'border-border'
       }`}
     >
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
-        <span className="text-sm font-semibold text-foreground">{label}</span>
-        {isReassign && (
-          <InfoHint label={t('board.reassign.hintAria')} side="bottom">
-            {t('board.reassign.info')}
-          </InfoHint>
-        )}
-        {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
-        <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
-          {orders.length}
-        </span>
-      </div>
+      <WorkshopBoardColumnHeader
+        label={label}
+        count={orders.length}
+        isReassign={isReassign}
+        isMoveTarget={isMoveTarget}
+      />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => (
@@ -82,6 +108,7 @@ export function WorkshopBoardColumn({
             isPlaceholder={order.id === activeId}
             canAssign={canAssign}
             isMoving={pendingMoves.has(order.id)}
+            searchMatch={boardSearchMatchOf(matchingIds, order.id)}
             quickAssignTargets={quickAssignTargets}
             taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}

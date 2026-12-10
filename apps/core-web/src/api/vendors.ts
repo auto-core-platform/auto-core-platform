@@ -220,7 +220,7 @@ export function useVendorArticles(vendorId: string | null | undefined) {
 export type VendorDuplicateCandidate = {
     id: string
     name: string
-    accountNumber: string
+    accountNumber: string | null
     matchedOn: Array<'name' | 'email'>
 }
 

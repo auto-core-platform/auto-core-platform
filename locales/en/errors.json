@@ -830,6 +830,8 @@
     "VENDOR_ACCOUNT_NUMBER_TAKEN": "This account number belongs to {{existingVendorName}}.",
     "VENDOR_BIC_INVALID": "Invalid BIC, e.g. BKAUATWW.",
     "VENDOR_COUNTRY_INVALID": "The country is invalid. Use a two-letter code such as AT or DE.",
+    "VENDOR_FIELD_BLANK": "The field must not be blank.",
+    "VENDOR_FIELD_TOO_LONG": "The value is too long.",
     "VENDOR_HAS_LINKED_RECORDS": "Vendor cannot be deleted. Linked – purchase orders: {{purchaseOrders}}, bills: {{purchaseInvoices}}, vehicle purchases: {{vehiclePurchases}}, article mappings: {{vendorArticles}}.",
     "VENDOR_IBAN_INVALID": "Invalid IBAN (check digits).",
     "VENDOR_VALIDATION_FAILED": "Some fields are invalid.",

@@ -697,6 +697,7 @@
         "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
+      "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
@@ -769,7 +770,14 @@
       "created": "Lieferant angelegt",
       "createFailed": "Lieferant konnte nicht angelegt werden",
       "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
-      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "errors": {
+        "nameRequired": "Name darf nicht leer sein",
+        "accountNumberRequired": "Kontonummer darf nicht leer sein",
+        "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+      },
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kreditorennummer {{accountNumber}}):",
+      "duplicateHintNoAccount": "Lieferant „{{name}}“ existiert schon:",
       "duplicateMatchName": "gleicher Name",
       "duplicateMatchEmail": "gleiche E-Mail",
       "openExisting": "Öffnen"

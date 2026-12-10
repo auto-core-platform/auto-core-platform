@@ -84,8 +84,8 @@ export class VendorDuplicateCandidateDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty()
-  accountNumber!: string;
+  @ApiProperty({ type: String, nullable: true })
+  accountNumber!: string | null;
 
   @ApiProperty({ enum: ['name', 'email'], isArray: true })
   matchedOn!: Array<'name' | 'email'>;

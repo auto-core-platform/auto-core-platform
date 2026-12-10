@@ -1,27 +1,37 @@
 import {
-  IsString,
-  IsNotEmpty,
   IsEmail,
   IsArray,
   IsInt,
   IsOptional,
+  IsString,
   IsNumber,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+
+export const VENDOR_TEXT_ERROR_CODES = {
+  summary: 'VENDOR_VALIDATION_FAILED',
+  blank: 'VENDOR_FIELD_BLANK',
+  tooLong: 'VENDOR_FIELD_TOO_LONG',
+};
+
+export const VENDOR_NAME_MAX_LENGTH = 200;
+export const VENDOR_ACCOUNT_NUMBER_MAX_LENGTH = 50;
 
 export class CreateVendorDto {
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
   name!: string;
 
   @IsEmail()
   @IsOptional()
   email?: string | null;
 
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(
+    VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
+    VENDOR_TEXT_ERROR_CODES,
+  )
   @IsOptional()
   accountNumber?: string | null;
 

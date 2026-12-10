@@ -13,7 +13,7 @@ async function openDialog(page: Page, posts: Array<Record<string, unknown>>) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/capped-count'), (route) =>
-    route.fulfill(json({ count: 0, isCapped: false })),
+    route.fulfill(json({ count: posts.length, isCapped: false })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill(json(createMockListResponse([]))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), async (route) => {

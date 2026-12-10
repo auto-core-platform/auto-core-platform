@@ -33050,7 +33050,8 @@
             "type": "string"
           },
           "accountNumber": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "matchedOn": {
             "type": "array",

@@ -697,6 +697,7 @@
         "vendorArticles": "Articles"
       },
       "openOrderAria": "Open purchase order {{number}}",
+      "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
@@ -769,7 +770,14 @@
       "created": "Vendor created",
       "createFailed": "Failed to create vendor",
       "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
-      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "errors": {
+        "nameRequired": "Name must not be blank",
+        "accountNumberRequired": "Account number must not be blank",
+        "nameTooLong": "Name must be at most {{max}} characters",
+        "accountNumberTooLong": "Account number must be at most {{max}} characters"
+      },
+      "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
+      "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
       "duplicateMatchName": "same name",
       "duplicateMatchEmail": "same email",
       "openExisting": "Open"

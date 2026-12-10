@@ -10121,7 +10121,7 @@ export interface components {
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
-            accountNumber: string;
+            accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
         UpdateVendorDto: Record<string, never>;

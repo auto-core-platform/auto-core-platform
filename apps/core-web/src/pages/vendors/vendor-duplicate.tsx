@@ -51,7 +51,9 @@ export function VendorDuplicateHint({ name, email }: { name: string; email: stri
             {candidates.map((candidate) => (
                 <div key={candidate.id} className="flex flex-wrap items-center gap-x-2">
                     <span>
-                        {t('vendors.dialog.duplicateHint', { name: candidate.name, accountNumber: candidate.accountNumber })}{' '}
+                        {candidate.accountNumber === null
+                            ? t('vendors.dialog.duplicateHintNoAccount', { name: candidate.name })
+                            : t('vendors.dialog.duplicateHint', { name: candidate.name, accountNumber: candidate.accountNumber })}{' '}
                         {candidate.matchedOn
                             .map((reason) => reasonLabels[reason])
                             .join(', ')}

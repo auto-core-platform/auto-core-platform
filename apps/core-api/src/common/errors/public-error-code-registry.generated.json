@@ -3497,6 +3497,14 @@
       "public": true,
       "params": []
     },
+    "VENDOR_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
