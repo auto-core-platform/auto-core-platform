@@ -41969,6 +41969,29 @@
             "nullable": true,
             "description": "Own mechanic of the task; it takes precedence over the order mechanic."
           },
+          "runningSince": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Start of the open labor entry; null when nobody is clocked in."
+          },
+          "runningMechanicName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic with the open labor entry."
+          },
+          "pauseReason": {
+            "type": "string",
+            "enum": [
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "AUTO_SHIFT_CLOSE",
+              "SWITCHED_TO_HIGHER_PRIORITY",
+              "OTHER"
+            ],
+            "nullable": true,
+            "description": "Reason of the latest pause while the task is paused or waiting."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -42789,10 +42812,12 @@
             "type": "string"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reported_issue": {
             "type": "string",
@@ -45092,10 +45117,12 @@
             }
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "inspection_id": {
             "type": "string",
@@ -48950,7 +48977,8 @@
             "nullable": true
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicTaskVehicleDto"
@@ -62644,6 +62672,21 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "bayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site."
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window."
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other end than the reserved one; requires scheduledStartAt."
           }
         }
       },
@@ -64736,10 +64779,12 @@
             "format": "uuid"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuelLevel": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reportedIssue": {
             "type": "string",

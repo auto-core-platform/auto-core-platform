@@ -97,6 +97,7 @@
     "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
     "CHECK_IN_ORDER_STATUS": "Check-in is only available for orders in intake or in progress.",
     "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
+    "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
     "CHECK_IN_ZONE_INVALID": "This vehicle zone is not valid for a check-in marker.",
     "CLAIMED_FITMENT": "Claimed fitment.",
     "COMMAND_ID_REUSED": "This command ID has already been used. Please start a new command.",

@@ -219,6 +219,16 @@
       "cancel": "Abbrechen",
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
+    },
+    "search": {
+      "label": "Board durchsuchen",
+      "placeholder": "Kennzeichen, Kunde, Auftrag",
+      "partsWaiting": "Teile wartend",
+      "overdue": "Überfällig",
+      "clear": "Zurücksetzen",
+      "noMatches": "Keine Treffer",
+      "matches_one": "{{count}} Treffer",
+      "matches_other": "{{count}} Treffer"
     }
   },
   "mechanic": {
@@ -501,7 +511,27 @@
     "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
     "scheduleStartMissed": "Start verpasst",
-    "scheduleWindowAria": "Termin {{window}}"
+    "scheduleWindowAria": "Termin {{window}}",
+    "progress": "{{done}}/{{total}} Aufgaben",
+    "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
+    "tasksToggle": "Aufgaben ein-/ausklappen",
+    "runningSince": "Läuft seit {{time}} ({{name}})",
+    "paused": "Pausiert: {{reason}}",
+    "pauseReasons": {
+      "WAITING_PARTS": "wartet auf Teile",
+      "WAITING_CUSTOMER": "wartet auf Kunde",
+      "AUTO_SHIFT_CLOSE": "Schichtende",
+      "SWITCHED_TO_HIGHER_PRIORITY": "Wechsel auf höhere Priorität",
+      "OTHER": "Sonstiges"
+    },
+    "taskStatus": {
+      "NOT_STARTED": "Offen",
+      "IN_PROGRESS": "In Arbeit",
+      "WAITING_PARTS": "Wartet auf Teile",
+      "WAITING_CUSTOMER": "Wartet auf Kunde",
+      "PAUSED": "Pausiert",
+      "DONE": "Erledigt"
+    }
   },
   "planner": {
     "viewMode": {
@@ -1940,6 +1970,7 @@
       "CHECK_IN_MEDIA_INVALID": "Mindestens ein Foto ist für diese Annahme nicht gültig.",
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
+      "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
       "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen."
     },
     "inspection": {
@@ -2076,6 +2107,7 @@
     "loanerNoShowKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
+    "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
@@ -2195,8 +2227,20 @@
     "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
     "type": "Terminart",
     "slot": "Termin",
+    "bay": "Hebebühne",
     "holdUntil": "Reserviert bis",
     "accept": "Annehmen",
+    "reschedule": "Anderer Termin",
+    "rescheduleTitle": "Anderen Termin annehmen?",
+    "rescheduleConfirm": "Mit diesem Termin annehmen",
+    "slotsTitle": "Freie Termine",
+    "slotsHintLabel": "Info zu freien Terminen",
+    "slotsHint": "Der Kunde erhält die Bestätigung mit dem neuen Termin. Die reservierte Zeit wird frei.",
+    "slotsHours": "Dauer (h)",
+    "slotsFrom": "Ab Datum",
+    "slotsSearch": "Suchen",
+    "slotsEmpty": "Keine freien Termine",
+    "slotsError": "Termine konnten nicht geladen werden",
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",

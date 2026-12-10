@@ -104,6 +104,7 @@
   "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
   "CHECK_IN_ORDER_STATUS": "Annahme ist nur bei Aufträgen in Annahme oder in Bearbeitung möglich.",
   "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
+  "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
   "CHECK_IN_ZONE_INVALID": "Dieser Fahrzeugbereich ist für eine Schadensmarkierung nicht zulässig.",
   "CLAIMED_FITMENT": "Behauptete Passform.",
   "COMMAND_ID_REUSED": "Diese Befehls-ID wurde bereits verwendet. Bitte starten Sie einen neuen Befehl.",
