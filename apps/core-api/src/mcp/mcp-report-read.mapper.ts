@@ -257,7 +257,7 @@ export function toMcpPickerlDueRow(vehicle: McpPickerlDueVehicle) {
 const NOVA_NOTE =
   'Preview only: nothing is saved and no invoice is changed. The Steuerberater must still confirm this NoVA amount while any unconfirmed rule applies.';
 const NOVA_NOTE_UNVERIFIED =
-  ' An unconfirmed rule applies to this calculation (see warnings), so the Steuerberater must confirm the amount before it is totals.';
+  ' An unconfirmed rule applies to this calculation (see warnings), so the Steuerberater must confirm the amount before it is used.';
 
 /** The NoVA note is always present. It names the Steuerberater, and says more while a rule is unconfirmed. */
 export function novaPreviewNote(hasUnverifiedRules: boolean): string {

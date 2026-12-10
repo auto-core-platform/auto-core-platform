@@ -292,7 +292,7 @@ for (const { name, width, height } of [
       marginReport: {
         data: [roleRow('VS-N', 'NEW'), roleRow('VS-D', 'DEMO'), roleRow('VS-U', null)],
         meta: { total: 3, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
-        totals: { count: 3, gross_margin_total: '1500.00', gross_margin_average: '500.00', gross_margin_known_count: 3, gross_margin_unknown_count: 0, by_inventory_role: {} },
+        totals: { count: 3, sale_price_total: '28500.00', gross_margin_total: '1500.00', gross_margin_average: '500.00', gross_margin_known_count: 3, gross_margin_unknown_count: 0, by_inventory_role: {} },
       },
     });
     await page.goto('/vehicle-stock/reports');

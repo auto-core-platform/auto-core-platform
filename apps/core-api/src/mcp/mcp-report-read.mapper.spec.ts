@@ -86,6 +86,7 @@ describe('novaPreviewNote', () => {
     expect(note.startsWith(novaPreviewNote(false))).toBe(true);
     expect(note).toMatch(/An unconfirmed rule applies/);
     expect(note).toMatch(/Steuerberater must confirm/);
+    expect(note).toMatch(/before it is used\.$/);
   });
 });
 
