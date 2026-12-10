@@ -230,6 +230,16 @@
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
     },
+    "completed": {
+      "title": "Fertig – abholbereit",
+      "emptyTitle": "Keine fertigen Autos",
+      "readyAt": "fertig seit {{time}}",
+      "readyOn": "fertig seit {{date}}, {{time}}",
+      "openOrder": "Auftrag {{orderNumber}} öffnen",
+      "hintAria": "Hinweis zu „Fertig – abholbereit“",
+      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "open": "Öffnen"
+    },
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
