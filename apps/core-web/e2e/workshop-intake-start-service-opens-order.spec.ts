@@ -34,6 +34,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('W-12345AB')
   await page.getByRole('button', { name: 'Service starten' }).click()
