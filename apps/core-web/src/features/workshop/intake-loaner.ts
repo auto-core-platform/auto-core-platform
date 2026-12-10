@@ -16,7 +16,7 @@ export function intakeLoanerWindow(now: Date): { from: string; to: string } {
 }
 
 /** State and booking call of the "loaner needed" block in the intake dialog. */
-export function useIntakeLoaner(customerId: string) {
+export function useIntakeLoaner() {
   const access = useAccess()
   const allowed =
     can(access, 'loaner.booking.create') && can(access, 'loaner.vehicle.availability.read')
@@ -27,7 +27,7 @@ export function useIntakeLoaner(customerId: string) {
   const createBooking = useCreateLoanerBooking()
 
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */
-  const book = async (workshopOrderId: string, failedMessage: string): Promise<boolean> => {
+  const book = async (workshopOrderId: string, customerId: string, failedMessage: string): Promise<boolean> => {
     if (!allowed || !requested || !vehicleId) return true
     const bookingWindow = intakeLoanerWindow(new Date())
     try {

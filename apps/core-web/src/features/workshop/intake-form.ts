@@ -1,3 +1,4 @@
+import { vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import type { RegisterIntakePayload } from '@/api/types'
 import { i18n } from '@/lib/i18n'
 import { getErrorBody, getErrorCode, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
@@ -58,7 +59,7 @@ export interface ExistingOrderConflict {
 }
 
 export function emptyVehicleForm(): NewVehicleForm {
-  return { vin: '', plate: '', make: '', model: '', year: String(new Date().getFullYear()) }
+  return { vin: '', plate: '', make: '', model: '', year: '' }
 }
 
 export function emptyCustomerForm(): NewCustomerForm {
@@ -101,8 +102,8 @@ export function canSubmitOrder(input: {
 
   const { newVehicle, newCustomer } = input
   const vehicleValid =
-    Boolean(newVehicle.vin.trim() && newVehicle.plate.trim() && newVehicle.make.trim() && newVehicle.model.trim()) &&
-    Number(newVehicle.year) >= 1900
+    Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim()) &&
+    vehicleYearProblem(newVehicle.year) === null
   if (!vehicleValid || !intakeValid) {
     return false
   }
@@ -119,8 +120,9 @@ export function buildRegisterPayload(
   selectedCustomerId?: string,
 ): RegisterIntakePayload {
   const payload: RegisterIntakePayload = {
-    vin: newVehicle.vin.trim(),
-    plate: newVehicle.plate.trim(),
+    // Plate or VIN is enough (AUT-1948): a blank one is left out so the API never receives "".
+    ...(newVehicle.vin.trim() ? { vin: newVehicle.vin.trim() } : {}),
+    ...(newVehicle.plate.trim() ? { plate: newVehicle.plate.trim() } : {}),
     make: newVehicle.make.trim(),
     model: newVehicle.model.trim(),
     year: Number(newVehicle.year),

@@ -43,6 +43,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: SEARCH_RESULT.data.vehicles[0] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockVehicle({ id: 'veh-123' }) }))
@@ -55,8 +56,8 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.goto('/workshop/intake')
   await page.getByPlaceholder(copy.search).fill('W-12345AB')
   await page.getByRole('button', { name: copy.start }).first().click()
-  await page.getByLabel(copy.odometer).fill('87450')
-  await page.getByLabel(copy.fuel).fill('25')
+  await page.getByRole('dialog').getByPlaceholder(copy.odometer).fill('87450')
+  await page.getByRole('dialog').getByPlaceholder(copy.fuel).fill('25')
   await page.getByRole('dialog').getByRole('button', { name: copy.later, exact: true }).click()
 }
 

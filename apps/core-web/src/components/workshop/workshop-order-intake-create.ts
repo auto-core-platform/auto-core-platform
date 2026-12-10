@@ -15,7 +15,7 @@ import {
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
-import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
+import { parseExistingVehicle } from './parse-existing-vehicle'
 
 type ExistingVehicle = {
   id: string
@@ -43,11 +43,12 @@ export type CreateOrderPayload = {
   odometer?: number
   fuelLevel?: number
   reportedIssue?: string
+  notes?: string
   createPickerlTask?: boolean
   confirmPickerlOtherSite?: boolean
 }
 
-type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string }>
+type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string; order_number?: string }>
 
 export function buildWorkshopOrderPendingListRow(
   localId: string,
@@ -148,7 +149,7 @@ type IntakeCreateDeps = {
   pendingCallbacks: PendingCallbacks
   notify: {
     toastSuccess: (message: string) => void
-    onNavigateCreated: (orderId: string, message: string) => void
+    onNavigateCreated: (orderId: string, message: string, orderNumber?: string) => void
     toastError: (message: string) => void
     /** The VIN already belongs to this vehicle: the dialog can continue with it instead of registering. */
     onVehicleExists: (vehicleId: string) => void
@@ -237,7 +238,7 @@ async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeC
   }
   try {
     const order = await deps.createOrder(payload)
-    deps.notify.onNavigateCreated(order.id, successMessage)
+    deps.notify.onNavigateCreated(order.id, successMessage, order.order_number)
   } catch (error) {
     reportIntakeCreateFailure(vehicle, error, deps)
   }

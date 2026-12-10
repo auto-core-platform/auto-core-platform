@@ -135,6 +135,9 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     }
     let created: Record<string, unknown> | undefined
     await open(page, DAY)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001'), (route) =>
+      route.fulfill({ json: { id: 'veh-1001', year: 2020, make: 'VW', model: 'Golf', vin: 'WVW1', plate: 'W-1001', customer: { id: 'cus-1001', first_name: 'Anna', last_name: 'Muster' } } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001/notices'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
       created = route.request().postDataJSON() as Record<string, unknown>
@@ -148,9 +151,9 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     )
     await page.getByRole('button', { name: /Anna Muster/ }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Kilometerstand (km)').fill('88000')
-    await dialog.getByLabel('Tankfüllung (%)').fill('60')
-    await dialog.getByRole('button', { name: 'Service starten' }).click()
+    await dialog.getByPlaceholder('Kilometerstand (km)').fill('88000')
+    await dialog.getByPlaceholder('Tankfüllung (%)').fill('60')
+    await dialog.getByRole('button', { name: 'Auftrag anlegen', exact: true }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/1001\/check-in$/)
     await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
     expect(created).toMatchObject({ customerId: 'cus-1001', vehicleId: 'veh-1001' })

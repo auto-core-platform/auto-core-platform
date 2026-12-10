@@ -65,7 +65,7 @@ async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = '
   }
   await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vehicles\/[^/]+\/(notices|inspection-records)/, (route) => route.fulfill(json({ data: [] })))
-  await page.route(/\/api\/vehicles\/[^/?]+$/, (route) => route.fulfill(json({ id: 'veh-1' })))
+  await page.route(/\/api\/vehicles\/[^/?]+$/, (route) => route.fulfill(json(SEARCH_RESULT.data.vehicles[0])))
   await page.route(/\/api\/(workshop-orders\/(order-aut1952\/measurements|inspection-device-sources)|settings\/catalog-providers)/, (route) =>
     route.fulfill(json({ data: [] })),
   )
@@ -76,8 +76,8 @@ async function startService(page: Page, buttonName: string) {
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Golf')
   await page.getByRole('button', { name: 'Service starten' }).first().click()
-  await page.getByLabel(DE_WORKSHOP.startService.odometer).fill('88000')
-  await page.getByLabel(DE_WORKSHOP.startService.fuelLevel).fill('60')
+  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.odometerPlaceholder).fill('88000')
+  await page.getByPlaceholder(DE_WORKSHOP.orderIntake.fuelPlaceholder).fill('60')
   await page.getByRole('dialog').getByRole('button', { name: buttonName, exact: true }).click()
 }
 
@@ -86,7 +86,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 768, height: 1024 })
     await mockWorkshop(page)
-    await startService(page, DE_WORKSHOP.startService.submit)
+    await startService(page, DE_WORKSHOP.orderIntake.createOrder)
 
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
     await expect(page.locator('#check-in-odometer')).toHaveValue('88000')
@@ -99,10 +99,10 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 800 })
     await mockWorkshop(page)
-    await startService(page, DE_WORKSHOP.startService.checkInLater)
+    await startService(page, DE_WORKSHOP.orderIntake.checkInLater)
 
     await expect(page).toHaveURL(/\/workshop\/intake$/)
-    await expect(page.getByText(DE_WORKSHOP.startService.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-1952'))).toBeVisible()
+    await expect(page.getByText(DE_WORKSHOP.orderIntake.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-1952'))).toBeVisible()
     await testInfo.attach('aut-1952-check-in-later-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goto(`/workshop/orders/${ORDER_ID}`)

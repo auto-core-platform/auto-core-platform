@@ -68,7 +68,7 @@ describe('submitWorkshopIntakeOrder', () => {
       vehicleId: 'vehicle-1',
       createPickerlTask: true,
     }))
-    expect(input.notify.onNavigateCreated).toHaveBeenCalledWith('order-1', 'pickerl')
+    expect(input.notify.onNavigateCreated).toHaveBeenCalledWith('order-1', 'pickerl', undefined)
   })
 
   it('marks the pending row when create rejects in list-pending mode', async () => {

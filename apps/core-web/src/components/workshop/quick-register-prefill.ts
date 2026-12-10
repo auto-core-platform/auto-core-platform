@@ -12,7 +12,3 @@ export function prefillFromSearch(term: string | undefined): Partial<RegisterInt
     if (NAME_PATTERN.test(value)) return { lastName: value }
     return {}
 }
-
-export function registerDefaults(term: string | undefined): Partial<RegisterIntakePayload> {
-    return { vin: '', year: '' as unknown as number, ...prefillFromSearch(term) }
-}
