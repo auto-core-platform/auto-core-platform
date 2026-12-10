@@ -62,6 +62,7 @@ const VIEW: PublicEstimateView = {
   totals: { total_net: '100.00', total_tax: '20.00', total_gross: '120.00', tax_breakdown: [] },
   legal: { text_version: 'v1', text_sha256: 'abc', paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'] },
   tyre_report: null,
+  decision: null,
 }
 
 const APPROVE_LABEL = 'Kostenvoranschlag annehmen'
@@ -253,6 +254,51 @@ describe('PublicEstimateApprovalPage', () => {
     fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
 
     expect(await screen.findByText('Dieser Link ist abgelaufen oder wurde bereits verwendet.')).toBeTruthy()
+  })
+
+  it('shows the recorded approval read-only, with positions and total, and no form', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      decision: { decision: 'APPROVED', decided_at: '2026-12-06T06:12:00.000Z' },
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+
+    const banner = await screen.findByTestId('recorded-decision')
+    expect(banner.textContent).toContain('Sie haben diesen Kostenvoranschlag am')
+    expect(banner.textContent).toContain('angenommen')
+    expect(banner.textContent).toContain('07:12')
+    expect(screen.getByText('Bremsen prüfen')).toBeTruthy()
+    expect(screen.getByText('Summe brutto')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ablehnen' })).toBeNull()
+    expect(screen.queryByTestId('legal-paragraphs')).toBeNull()
+    expect(screen.queryByText(/Dieser Link ist abgelaufen/)).toBeNull()
+  })
+
+  it('shows the recorded decline read-only', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      decision: { decision: 'DECLINED', decided_at: '2026-12-06T06:12:00.000Z' },
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+
+    const banner = await screen.findByTestId('recorded-decision')
+    expect(banner.textContent).toContain('abgelehnt')
+    expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+  })
+
+  it.each([
+    ['ESTIMATE_APPROVAL_EXPIRED', 'Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.'],
+    [
+      'ESTIMATE_APPROVAL_SUPERSEDED',
+      'Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.',
+    ],
+  ])('shows its own message for %s on load', async (code, message) => {
+    asMock(publicApi.fetchPublicEstimate).mockRejectedValue(new publicApi.PublicEstimateApprovalError(410, code, 'gone'))
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(screen.queryByText(/bereits verwendet/)).toBeNull()
   })
 
   it('keeps the form and shows a hint when the server rejects incomplete confirmations', async () => {

@@ -33,8 +33,6 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
 
   @ApiProperty({ required: false })
   @IsInt()
-  @Min(1900)
-  @Max(2100)
   @IsOptional()
   year?: number;
 

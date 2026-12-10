@@ -7,6 +7,8 @@ import { useAddNoticeTask, useVehicleNotices, type VehicleNotice } from '@/api/v
 import { Alert, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import type { IntakeNoticeSelection } from '@/features/workshop/use-intake-notice-tasks'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
   canAddNoticeTask,
@@ -18,6 +20,8 @@ type VehicleNoticeBannerProps = {
   vehicleId: string
   /** With an order, campaigns and recalls offer the quick action "add campaign task". */
   orderId?: string
+  /** Before the order exists (intake): campaigns and recalls become tasks of the order that is created. */
+  taskSelection?: IntakeNoticeSelection
   className?: string
 }
 
@@ -56,11 +60,21 @@ function NoticeTaskAction({
   )
 }
 
+function NoticeTaskCheckbox({ notice, selection }: { notice: VehicleNotice; selection: IntakeNoticeSelection }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <label className='flex min-h-11 cursor-pointer items-center gap-2 text-sm'>
+      <Checkbox checked={selection.isChecked(notice.id)} onCheckedChange={() => selection.onToggle(notice.id)} />
+      {t('vehicleNotices.takeAsTask')}
+    </label>
+  )
+}
+
 /**
  * Warning at intake, order creation and on the mechanic tablet: open campaigns, recalls and warnings
  * of the vehicle. Renders nothing while loading, on error or when the vehicle has none.
  */
-export function VehicleNoticeBanner({ vehicleId, orderId, className }: VehicleNoticeBannerProps) {
+export function VehicleNoticeBanner({ vehicleId, orderId, taskSelection, className }: VehicleNoticeBannerProps) {
   const { t } = useTranslation('workshop')
   const query = useVehicleNotices(vehicleId, 'OPEN')
   const notices = selectIntakeNotices(query.data?.data ?? [])
@@ -86,6 +100,9 @@ export function VehicleNoticeBanner({ vehicleId, orderId, className }: VehicleNo
             {notice.body ? <p className='whitespace-pre-wrap break-words text-muted-foreground'>{notice.body}</p> : null}
             {orderId && canAddTask && canAddNoticeTask(notice) ? (
               <NoticeTaskAction notice={notice} orderId={orderId} vehicleId={vehicleId} />
+            ) : null}
+            {taskSelection?.candidateIds.has(notice.id) ? (
+              <NoticeTaskCheckbox notice={notice} selection={taskSelection} />
             ) : null}
           </li>
         ))}

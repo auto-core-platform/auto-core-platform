@@ -1,6 +1,13 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList } from './cursor-list'
-import { useGewaehrleistungDueList, vehicleGewaehrleistungKeys, type VehicleGewaehrleistungDueRow } from './vehicle-stock'
+import {
+  gewaehrleistungDueRangeParam,
+  useGewaehrleistungDueList,
+  vehicleGewaehrleistungKeys,
+  type GewaehrleistungDueWindow,
+  type GewaehrleistungFollowUpStand,
+  type VehicleGewaehrleistungDueRow,
+} from './vehicle-stock'
 
 const NO_ROWS: VehicleGewaehrleistungDueRow[] = []
 
@@ -19,10 +26,11 @@ export function isGewaehrleistungDueCursorEligible(query: DueQuery): boolean {
   return query.sortField === undefined || query.sortField === CURSOR_SORT_COLUMN
 }
 
-function cursorParams(days: 30 | 60 | 90, query: DueQuery) {
+function cursorParams(days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand, query: DueQuery) {
   const sorted = query.sortField === CURSOR_SORT_COLUMN
   return {
-    endsWithinDays: String(days),
+    ...gewaehrleistungDueRangeParam(days),
+    followUpStand: stand,
     sortField: sorted ? CURSOR_SORT_FIELD : undefined,
     sortDirection: sorted ? (query.sortDirection ?? 'asc') : undefined,
   }
@@ -33,10 +41,14 @@ function cursorParams(days: 30 | 60 | 90, query: DueQuery) {
  * (blocks of 50, cap 2,000, "1.000+" only when the count is capped); search and every other sort keep the unpaged
  * list. Only the active mode requests.
  */
-export function useGewaehrleistungDueListState(days: 30 | 60 | 90, query: DueQuery) {
+export function useGewaehrleistungDueListState(
+  days: GewaehrleistungDueWindow,
+  stand: GewaehrleistungFollowUpStand,
+  query: DueQuery,
+) {
   const cursorEligible = isGewaehrleistungDueCursorEligible(query)
-  const params = cursorParams(days, query)
-  const countParams = { endsWithinDays: params.endsWithinDays }
+  const params = cursorParams(days, stand, query)
+  const countParams = { ...gewaehrleistungDueRangeParam(days), followUpStand: stand }
   const cursorList = useCursorList<VehicleGewaehrleistungDueRow>({
     enabled: cursorEligible,
     path: '/api/vehicle-stock/gewaehrleistung-due',
@@ -48,7 +60,7 @@ export function useGewaehrleistungDueListState(days: 30 | 60 | 90, query: DueQue
     countParams,
   })
   const infiniteMode = cursorEligible && cursorList.tableProps.scopeOffsetLatch !== true
-  const unpaged = useGewaehrleistungDueList(days, { enabled: !infiniteMode })
+  const unpaged = useGewaehrleistungDueList(days, stand, { enabled: !infiniteMode })
   if (infiniteMode) {
     return { infinite: true as const, rows: cursorList.rows, tableProps: cursorList.tableProps }
   }
@@ -57,5 +69,7 @@ export function useGewaehrleistungDueListState(days: 30 | 60 | 90, query: DueQue
     rows: unpaged.data?.data ?? NO_ROWS,
     isLoading: unpaged.isLoading,
     isError: unpaged.isError,
+    hasUsableData: unpaged.data !== undefined,
+    refetch: unpaged.refetch,
   }
 }

@@ -186,6 +186,48 @@ describe('DecisionCustomerImportApplier', () => {
     );
   });
 
+  it('PROPOSE: audits only the failed write as a fallback and keeps the saved proposal', async () => {
+    const { applier, proposals, audit } = buildApplier({ tier: 'PROPOSE' });
+    proposals.persistPendingAction
+      .mockResolvedValueOnce({ id: 'proposal-1' })
+      .mockRejectedValueOnce(new Error('insert failed'));
+
+    await expect(applier.apply(params())).resolves.toEqual({
+      mode: 'live',
+      totals: params().totals,
+    });
+
+    expect(audit.record).toHaveBeenCalledTimes(2);
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'proposed',
+        targetEntityId: 'customer-1',
+      }),
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        outcome: 'fallback',
+        reason: 'apply_failed',
+        targetEntityId: null,
+      }),
+    );
+  });
+
+  it('PROPOSE: audits every row as a fallback when all proposal writes fail', async () => {
+    const { applier, proposals, audit } = buildApplier({ tier: 'PROPOSE' });
+    proposals.persistPendingAction.mockRejectedValue(new Error('down'));
+
+    await expect(applier.apply(params())).resolves.toEqual({
+      mode: 'live',
+      totals: params().totals,
+    });
+
+    expect(audit.record).toHaveBeenCalledTimes(2);
+    expect(audit.record).not.toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'proposed' }),
+    );
+  });
+
   it('records a provider answer that is not adoptable as a fallback and writes nothing', async () => {
     const { applier, prisma, providerClient, audit } = buildApplier({
       tier: 'AUTO',

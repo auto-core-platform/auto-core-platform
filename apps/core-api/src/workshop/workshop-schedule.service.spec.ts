@@ -491,15 +491,24 @@ describe('WorkshopScheduleService', () => {
       mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([
         {
           id: 'req-1',
+          customer_name: 'Klaus Kombi',
           bay_id: 'bay-1',
           scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
           scheduled_end_at: new Date('2026-08-21T09:30:00.000Z'),
         },
       ]);
 
-      await expect(service.assertCanBook(window)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      const error: unknown = await service
+        .assertCanBook(window)
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+        bookingRequestId: 'req-1',
+        customerName: 'Klaus Kombi',
+        startAt: '2026-08-21T08:30:00.000Z',
+        endAt: '2026-08-21T09:30:00.000Z',
+      });
       const where = mockPrisma.workshopBookingRequest.findMany.mock.calls[0][0]
         .where as Record<string, unknown>;
       expect(where).toMatchObject({
@@ -507,6 +516,55 @@ describe('WorkshopScheduleService', () => {
         bay_id: 'bay-1',
         hold_expires_at: { gt: expect.any(Date) },
       });
+    });
+
+    const heldRow = {
+      id: 'req-1',
+      customer_name: 'Klaus Kombi',
+      bay_id: 'bay-1',
+      scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
+      scheduled_end_at: new Date('2026-08-21T09:30:00.000Z'),
+    };
+
+    it('names the requester and the request for SALES', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([heldRow]);
+      mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+        userId: 'u-1',
+        tenantId: TENANT_ID,
+        role: 'SALES',
+      });
+
+      const error: unknown = await service
+        .assertCanBook(window)
+        .catch((e: unknown) => e);
+
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+        bookingRequestId: 'req-1',
+        customerName: 'Klaus Kombi',
+      });
+    });
+
+    it('sends neither name nor request id to DEMO, only the held window', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([heldRow]);
+      mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+        userId: 'u-2',
+        tenantId: TENANT_ID,
+        role: 'DEMO',
+      });
+
+      const error: unknown = await service
+        .assertCanBook(window)
+        .catch((e: unknown) => e);
+
+      const body = (error as ConflictException).getResponse();
+      expect(body).toMatchObject({
+        code: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
+        startAt: '2026-08-21T08:30:00.000Z',
+        endAt: '2026-08-21T09:30:00.000Z',
+      });
+      expect(body).not.toHaveProperty('customerName');
+      expect(body).not.toHaveProperty('bookingRequestId');
     });
 
     it('assertBayHoldable locks the bay with the explicit site and checks holds', async () => {

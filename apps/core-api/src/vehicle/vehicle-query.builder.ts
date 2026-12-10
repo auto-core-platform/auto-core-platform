@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, VehicleInventoryRole } from '@prisma/client';
 import { normalizePlate } from './vehicle-plate.util.js';
 
 export interface VehiclePaginationParams {
@@ -7,6 +7,58 @@ export interface VehiclePaginationParams {
   skip: number;
   take: number;
 }
+
+/** List filter: customer vehicles, dealer stock (USED/NEW/DEMO) or both (AUT-1758). */
+export const VEHICLE_KINDS = ['customer', 'stock', 'all'] as const;
+export type VehicleKind = (typeof VEHICLE_KINDS)[number];
+
+const STOCK_ROLES = [
+  VehicleInventoryRole.USED,
+  VehicleInventoryRole.NEW,
+  VehicleInventoryRole.DEMO,
+];
+
+/**
+ * Kind predicate on the role the caller actually sees. The list projection nulls the dealer role of stock parked
+ * outside the caller's sites (ruling 48), so `stock` only matches lots on authorized sites and `customer` also
+ * takes the stock the caller cannot see (it is listed with `inventory_role: null`).
+ */
+export function vehicleKindWhere(
+  kind: VehicleKind | undefined,
+  authorizedSiteIds: readonly string[],
+): Prisma.VehicleWhereInput[] {
+  const sites = [...authorizedSiteIds];
+  const stockOnVisibleLot: Prisma.VehicleWhereInput = {
+    inventory_role: { in: STOCK_ROLES },
+    location_id: { not: null },
+    site_id: { in: sites },
+  };
+  if (kind === 'stock') return [stockOnVisibleLot];
+  if (kind === 'customer') {
+    return [
+      {
+        OR: [
+          { inventory_role: VehicleInventoryRole.CUSTOMER },
+          {
+            inventory_role: { in: STOCK_ROLES },
+            OR: [
+              { location_id: null },
+              { site_id: null },
+              { site_id: { notIn: sites } },
+            ],
+          },
+        ],
+      },
+    ];
+  }
+  return [];
+}
+
+/** Common short forms typed at the counter that are no substring of the stored make. */
+const MAKE_SEARCH_ALIASES: Record<string, string> = { vw: 'Volkswagen' };
+
+/** Bounds the query size: each word adds ~9 bind parameters (twice per request). */
+const MAX_SEARCH_WORDS = 5;
 
 export class VehicleQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
@@ -18,9 +70,15 @@ export class VehicleQueryBuilder {
   static buildWhere(
     tenantId: string,
     search?: string,
+    kind?: VehicleKind,
+    authorizedSiteIds: readonly string[] = [],
   ): Prisma.VehicleWhereInput {
+    const kindConditions = vehicleKindWhere(kind, authorizedSiteIds);
+    const kindWhere: Prisma.VehicleWhereInput = kindConditions.length
+      ? { AND: kindConditions }
+      : {};
     if (!search) {
-      return { tenant_id: tenantId };
+      return { tenant_id: tenantId, ...kindWhere };
     }
 
     // Same normalisation as the global search (AUT-662): "W 12345AB" / "w12345ab" find "W-12345AB",
@@ -39,26 +97,72 @@ export class VehicleQueryBuilder {
       });
     }
 
+    const wholeTermFilters = VehicleQueryBuilder.termFilters(search);
+    // AUT-1744: "VW Golf" / "Max Mustermann" – every word must hit some field (AND over words, OR over fields).
+    // Kept as one more OR branch, so the whole-string match above (plates with spaces, VIN) still works and a
+    // single word behaves exactly as before.
+    const seen = new Set<string>();
+    const words = search
+      .split(/\s+/)
+      .filter((word) => {
+        const key = word.toLowerCase();
+        if (!word || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, MAX_SEARCH_WORDS);
+    const perWordFilters: Prisma.VehicleWhereInput[] =
+      words.length > 1
+        ? [
+            {
+              AND: words.map((word) => ({
+                OR: VehicleQueryBuilder.termFilters(word, true),
+              })),
+            },
+          ]
+        : [];
+
     return {
       tenant_id: tenantId,
-      OR: [
-        ...normalizedFilters,
-        { make: { contains: search, mode: 'insensitive' } },
-        { model: { contains: search, mode: 'insensitive' } },
-        { plate: { contains: search, mode: 'insensitive' } },
-        { vin: { contains: search, mode: 'insensitive' } },
-        { engine_code: { contains: search, mode: 'insensitive' } },
-        {
-          customer: {
-            OR: [
-              { first_name: { contains: search, mode: 'insensitive' } },
-              { last_name: { contains: search, mode: 'insensitive' } },
-              { company_name: { contains: search, mode: 'insensitive' } },
-            ],
-          },
-        },
-      ],
+      ...kindWhere,
+      OR: [...normalizedFilters, ...wholeTermFilters, ...perWordFilters],
     };
+  }
+
+  private static termFilters(
+    term: string,
+    withMakeAlias = false,
+  ): Prisma.VehicleWhereInput[] {
+    const alias = withMakeAlias
+      ? MAKE_SEARCH_ALIASES[term.toLowerCase()]
+      : undefined;
+    const plateNormalized = normalizePlate(term);
+    const plateFilters: Prisma.VehicleWhereInput[] =
+      withMakeAlias && plateNormalized
+        ? [{ plate_normalized: { contains: plateNormalized } }]
+        : [];
+    const aliasFilters: Prisma.VehicleWhereInput[] = alias
+      ? [{ make: { contains: alias, mode: 'insensitive' } }]
+      : [];
+    const filters: Prisma.VehicleWhereInput[] = [
+      ...plateFilters,
+      { make: { contains: term, mode: 'insensitive' } },
+      ...aliasFilters,
+      { model: { contains: term, mode: 'insensitive' } },
+      { plate: { contains: term, mode: 'insensitive' } },
+      { vin: { contains: term, mode: 'insensitive' } },
+      { engine_code: { contains: term, mode: 'insensitive' } },
+      {
+        customer: {
+          OR: [
+            { first_name: { contains: term, mode: 'insensitive' } },
+            { last_name: { contains: term, mode: 'insensitive' } },
+            { company_name: { contains: term, mode: 'insensitive' } },
+          ],
+        },
+      },
+    ];
+    return filters;
   }
 
   static computeOrderBy(

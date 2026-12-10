@@ -40,18 +40,23 @@ for (const viewport of [
       await gotoWithReadySession(page, '/settings/legal-entities')
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const footerField = page.locator('#brand-footer-text')
-      await expect(footerField).toBeVisible()
+      const invoiceData = page.getByRole('link', { name: 'Rechnungsdaten' })
+      const branding = page.getByRole('link', { name: 'Briefpapier' })
 
       // Seller data and a footer that was composed from it.
       await saveSellerField(page, '#seller-street', OLD_STREET)
       await saveSellerField(page, '#seller-zip', '1010')
       await saveSellerField(page, '#seller-city', 'Wien')
       const name = await page.locator('#seller-name').inputValue()
+      await branding.click()
+      await expect(footerField).toBeVisible()
       await footerField.fill(`${name} · ${OLD_STREET} · 1010 Wien · UID ATU12345678`)
       await expect(page.getByTestId('brand-footer-stale-hint')).toHaveCount(0)
 
       // The user moves: the footer still holds the old address.
+      await invoiceData.click()
       await saveSellerField(page, '#seller-street', NEW_STREET)
+      await branding.click()
       const hint = page.getByTestId('brand-footer-stale-hint')
       await expect(hint).toBeVisible()
       await expect(hint).toContainText('Fußtext enthält noch alte Firmendaten.')

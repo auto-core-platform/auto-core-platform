@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { cn, formatCurrency } from '@/lib/utils'
+import { vehicleOptionLabel } from './sales-order-form'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
@@ -103,9 +104,9 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
         <CardTitle className="text-base font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="font-medium">
-          {vehicle.make} {vehicle.model}
-        </div>
+        <Button variant="link" className="h-auto px-0 font-medium" asChild>
+          <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
+        </Button>
         <div className="text-sm text-muted-foreground">{vehicle.year}</div>
         <div className="mt-2 text-sm">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>
@@ -196,6 +197,16 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
       <div role="cell">
         <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
         {formatCurrency(Number(item.unit_price))}
+        {item.line_discount_type && item.line_discount_value && (
+          <div className="text-xs text-muted-foreground" data-testid={`sales-order-discount-${item.id}`}>
+            {t('orders.detail.discountLine', {
+              value:
+                item.line_discount_type === 'PERCENTAGE'
+                  ? `${Number(item.line_discount_value)} %`
+                  : formatCurrency(Number(item.line_discount_value)),
+            })}
+          </div>
+        )}
       </div>
       <div role="cell">
         <CardLabel>{t('orders.detail.columns.tax')}</CardLabel>
@@ -207,6 +218,26 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
       </div>
     </div>
   ))
+}
+
+function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
+  const { t } = useTranslation('sales')
+  const subtotal = items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
+  const discount = subtotal - items.reduce((sum, item) => sum + Number(item.total), 0)
+  if (discount <= 0.004) return null
+
+  return (
+    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50" data-testid="sales-order-discount-summary">
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.detail.subtotal')}</dt>
+        <dd>{formatCurrency(subtotal)}</dd>
+      </div>
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.detail.discountTotal')}</dt>
+        <dd>−{formatCurrency(discount)}</dd>
+      </div>
+    </dl>
+  )
 }
 
 export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
@@ -229,6 +260,7 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
           </LineHeaderRow>
           <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
         </div>
+        <SalesOrderDiscountSummary items={order.items} />
         <OrderTotalsFooter
           summary={summarizeTax(
             order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),

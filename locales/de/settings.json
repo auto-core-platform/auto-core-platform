@@ -3,7 +3,8 @@
     "sectionLabel": "Bereich",
     "title": "Einstellungen",
     "description": "Plattformkonfiguration, Stammdaten und Lagerorte verwalten.",
-    "backToOverview": "Zurück zu Einstellungen"
+    "backToOverview": "Zurück zu Einstellungen",
+    "sectionRestricted": "Dieser Bereich ist nur für Administratoren verfügbar."
   },
   "overview": {
     "searchLabel": "Einstellungen durchsuchen",
@@ -1434,6 +1435,23 @@
         "capNet": {
           "range": "Wert ab 0 angeben"
         }
+      },
+      "state": {
+        "saved": "Gespeichert",
+        "unsaved": "Nicht gespeichert"
+      }
+    },
+    "detail": {
+      "navAria": "Bereiche des Rechtsträgers",
+      "sections": {
+        "invoice-data": "Rechnungsdaten",
+        "shop-supplies": "Kleinmaterial",
+        "accounting": "Buchhaltung",
+        "branding": "Briefpapier"
+      },
+      "accounting": {
+        "open": "Im Buchhaltungsexport bearbeiten",
+        "loadFailed": "Status nicht ladbar"
       }
     },
     "deactivateDialog": {

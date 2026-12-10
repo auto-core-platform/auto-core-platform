@@ -1,5 +1,7 @@
 import {
+  ArrowRightLeft,
   Building2,
+  CalendarCheck,
   Calendar,
   Car,
   CarFront,
@@ -48,6 +50,7 @@ export const SEARCH_TYPE_REGISTRY: Record<SearchResultType, SearchTypeEntry> = {
     prefix: 'mt',
   },
   appointment: { icon: Calendar, labelKey: 'nav:globalSearch.groups.appointment', prefix: 'tm' },
+  booking_request: { icon: CalendarCheck, labelKey: 'nav:globalSearch.groups.bookingRequest', prefix: 'oa' },
   estimate: { icon: FileSignature, labelKey: 'nav:globalSearch.groups.estimate', prefix: 'kv' },
   sales_order: { icon: ClipboardList, labelKey: 'nav:globalSearch.groups.salesOrder', prefix: 'ka' },
   vehicle_sale: { icon: CarFront, labelKey: 'nav:globalSearch.groups.vehicleSale', prefix: 'vk' },
@@ -63,6 +66,7 @@ export const SEARCH_TYPE_REGISTRY: Record<SearchResultType, SearchTypeEntry> = {
   vendor: { icon: Truck, labelKey: 'nav:globalSearch.groups.vendor', prefix: 'l' },
   purchase_order: { icon: ShoppingCart, labelKey: 'nav:globalSearch.groups.purchaseOrder', prefix: 'b' },
   purchase_invoice: { icon: ReceiptText, labelKey: 'nav:globalSearch.groups.purchaseInvoice', prefix: 'er' },
+  stock_transfer: { icon: ArrowRightLeft, labelKey: 'nav:globalSearch.groups.stockTransfer', prefix: 'um' },
   employee: { icon: Users, labelKey: 'nav:globalSearch.groups.employee', prefix: 'm' },
   user: { icon: UserCheck, labelKey: 'nav:globalSearch.groups.user', prefix: 'u' },
   legal_entity: { icon: Building2, labelKey: 'nav:globalSearch.groups.legalEntity', prefix: 'f' },

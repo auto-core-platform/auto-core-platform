@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
@@ -6,7 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatIsoDateOnly } from '@/lib/format'
-import { getCustomerName } from './vehicle-detail-model'
+import { getCustomerName, type ActiveOrderRow } from './vehicle-detail-model'
 
 type ChangeCustomerDialogProps = {
   open: boolean
@@ -22,6 +23,9 @@ type ChangeCustomerDialogProps = {
   maxDate: string
   currentOwner: string | null
   pending: boolean
+  /** Open orders of the current holder; shown as a notice when the holder would change. */
+  openOrders?: ActiveOrderRow[]
+  currentHolderName?: string
 }
 
 function HandOverSummary({
@@ -60,8 +64,11 @@ export function ChangeCustomerDialog({
   maxDate,
   currentOwner,
   pending,
+  openOrders = [],
+  currentHolderName = '',
 }: ChangeCustomerDialogProps) {
   const { t } = useTranslation('vehicles')
+  const showOpenOrders = openOrders.length > 0
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -91,6 +98,25 @@ export function ChangeCustomerDialog({
             ) : null}
           </div>
           <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />
+          {showOpenOrders && (
+            <div role='status' className='rounded-md border border-border bg-muted p-3 text-sm'>
+              <p className='font-medium'>
+                {t('detail.changeCustomerDialog.openOrders', { count: openOrders.length, name: currentHolderName })}
+              </p>
+              <ul className='mt-1'>
+                {openOrders.map((order) => (
+                  <li key={`${order.type}-${order.id}`}>
+                    <Link
+                      className='inline-flex min-h-11 items-center underline'
+                      to={order.type === 'Service' ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
+                    >
+                      {order.number}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>
               {t('detail.changeCustomerDialog.unassign')}

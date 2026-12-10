@@ -34,6 +34,9 @@ describe('HrAttendanceService', () => {
     leaveRequest: {
       aggregate: jest.Mock;
     };
+    employeeWorkSchedule: {
+      findFirst: jest.Mock;
+    };
     laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
     workshopTask: { updateMany: jest.Mock };
   };
@@ -68,6 +71,9 @@ describe('HrAttendanceService', () => {
       },
       leaveRequest: {
         aggregate: jest.fn(),
+      },
+      employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
       },
       laborEntry: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -626,6 +632,27 @@ describe('HrAttendanceService', () => {
       const result = await service.getMeProfile();
 
       expect(result.timezone).toBe('America/Los_Angeles');
+    });
+
+    it('returns the average workday of the current schedule, 480 without one', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValueOnce({
+        days: [
+          {
+            is_working: true,
+            start_time: '08:00',
+            end_time: '12:00',
+            break_minutes: 0,
+          },
+        ],
+      });
+
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(240);
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(480);
     });
   });
 

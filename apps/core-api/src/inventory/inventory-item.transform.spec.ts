@@ -116,3 +116,11 @@ describe('transformInventoryListItem brand vendors (AUT-1569)', () => {
     expect(out).not.toHaveProperty('brand_vendors');
   });
 });
+
+describe('transformInventoryListItem unit (AUT-1466)', () => {
+  it('exposes the item unit so quantities render with it', () => {
+    expect(transformInventoryListItem(row({ unit: 'l' }), atp, 's1').unit).toBe(
+      'l',
+    );
+  });
+});

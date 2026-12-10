@@ -24,6 +24,10 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST:
+    "This bay is held by an online request from {{customerName}}.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
+    "This bay is held by an online request.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
@@ -82,8 +86,15 @@ export const CANONICAL_EN_MESSAGES = {
     'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_VIN_INVALID:
+    'The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).',
+  VEHICLE_PURCHASE_MAKE_REQUIRED: 'Please enter the make.',
+  VEHICLE_PURCHASE_MODEL_REQUIRED: 'Please enter the model.',
+  VEHICLE_PURCHASE_YEAR_INVALID: 'The year must not be later than {{maxYear}}.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
+  VEHICLE_PURCHASE_VIN_IN_STOCK:
+    'This vehicle is already in stock. Please open the existing vehicle.',
   HR_ATTENDANCE_INVALID_TRANSITION:
     '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
@@ -150,8 +161,14 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
+    'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
     'First registration must be more than one year before handover.',
+  VENDOR_VAT_ID_INVALID:
+    'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
+  VENDOR_COUNTRY_INVALID:
+    'The country is invalid. Use a two-letter code such as AT or DE.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
@@ -159,6 +176,9 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
+  VENDOR_ACCOUNT_NUMBER_TAKEN:
+    'This account number belongs to {{existingVendorName}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
@@ -347,8 +367,6 @@ export const CANONICAL_EN_MESSAGES = {
     'A required value is missing. Fill in the missing value for this row.',
   IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED:
     'The supplier account number is missing. Enter it for this row.',
-  IMPORT_VENDOR_ADDRESS_NOT_STORED:
-    'The supplier address is not imported.',
   IMPORT_VENDOR_NAME_REQUIRED:
     'The supplier name is missing. Enter a name for this row.',
   IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:
@@ -490,6 +508,7 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
   STOCK_ADJUST_COUNT_CONFLICT:
     'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
@@ -510,6 +529,11 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
+  PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
+  PICKERL_CONTACT_TOO_OLD:
+    'The contact time is more than 12 months before the due month.',
+  PICKERL_DUE_MONTH_INVALID:
+    'Use the current or previous due month of this vehicle.',
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:
@@ -567,15 +591,26 @@ export const CANONICAL_EN_MESSAGES = {
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
+  VEHICLE_YEAR_OUT_OF_RANGE:
+    'Build year must be between 1900 and next year.',
   LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
   LEGAL_ENTITY_HAS_ACTIVE_SITES:
     'This legal entity still has active sites. Move or deactivate them first.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
+  VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
+  WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
+  WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
+  WORKSHOP_BOARD_ORDER_NOT_ACTIVE: 'Order {{orderNumber}} is already closed. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_NOT_FOUND: 'Order {{orderNumber}}: mechanic not found. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_INACTIVE: 'Order {{orderNumber}}: mechanic is inactive. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_WRONG_ROLE: 'Order {{orderNumber}}: employee is not a mechanic. Board refreshed.',
+  WORKSHOP_BOARD_BAY_NOT_FOUND: 'Order {{orderNumber}}: bay not found. Board refreshed.',
+  WORKSHOP_BOARD_BAY_INACTIVE: 'Order {{orderNumber}}: bay is inactive. Board refreshed.',
   WORKSHOP_NOTICE_TASK_ALREADY_PLANNED: 'A task is already planned for this notice.',
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',

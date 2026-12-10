@@ -1,10 +1,19 @@
 import { WorkshopBookingRequestStatus, type Prisma } from '@prisma/client';
 
+/** AUT-1895: staff scheduling onto a bay that a verified online request holds. */
+export const WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE =
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST';
+
+/** AUT-1895: same conflict for callers without online_booking.request.read: no requester name, no request id. */
+export const WORKSHOP_BAY_HELD_NO_DETAILS_CODE =
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS';
+
 export type BookingHoldWindow = {
   id: string;
   bayId: string;
   start: Date;
   end: Date;
+  customerName: string;
 };
 
 /**
@@ -42,6 +51,7 @@ export async function findOccupyingHolds(
     },
     select: {
       id: true,
+      customer_name: true,
       bay_id: true,
       scheduled_start_at: true,
       scheduled_end_at: true,
@@ -55,6 +65,7 @@ export async function findOccupyingHolds(
             bayId: row.bay_id,
             start: row.scheduled_start_at,
             end: row.scheduled_end_at,
+            customerName: row.customer_name,
           },
         ]
       : [],

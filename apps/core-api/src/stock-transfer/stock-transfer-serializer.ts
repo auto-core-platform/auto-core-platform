@@ -1,4 +1,8 @@
-import type { Prisma, StockTransferStatus } from '@prisma/client';
+import type {
+  Prisma,
+  StockTransferReturnReason,
+  StockTransferStatus,
+} from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 export interface SerializedTransferLine {
@@ -17,6 +21,14 @@ export interface SerializedTransferLine {
   fromBinName: string | null;
   toBinCode: string | null;
   toBinName: string | null;
+  /** Available at the source site (on hand minus reserved); null when not applicable. */
+  availableQty: string | null;
+  availableByBin: Array<{
+    locationId: string;
+    code: string;
+    name: string;
+    qty: string;
+  }> | null;
 }
 
 export interface SerializedStockTransfer {
@@ -36,6 +48,7 @@ export interface SerializedStockTransfer {
   receivedByUserId: string | null;
   rejectReason: string | null;
   cancelReason: string | null;
+  returnReason: StockTransferReturnReason | null;
   createdAt: Date;
   updatedAt: Date;
   lines: SerializedTransferLine[];
@@ -116,6 +129,7 @@ export function serializeStockTransfer(
     receivedByUserId: transfer.received_by_user_id,
     rejectReason: transfer.reject_reason,
     cancelReason: transfer.cancel_reason,
+    returnReason: transfer.return_reason,
     createdAt: transfer.createdAt,
     updatedAt: transfer.updatedAt,
     lines: transfer.lines.map((line) => ({
@@ -128,6 +142,8 @@ export function serializeStockTransfer(
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      availableQty: null,
+      availableByBin: null,
       ...serializeBins(line, includeSourceBin),
     })),
   };
@@ -146,6 +162,7 @@ type TransferRow = {
   received_by_user_id: string | null;
   reject_reason: string | null;
   cancel_reason: string | null;
+  return_reason: StockTransferReturnReason | null;
   createdAt: Date;
   updatedAt: Date;
   from_site: { name: string } | null;
@@ -192,6 +209,8 @@ export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
       sourceLocationId: null,
       fromBinCode: null,
       fromBinName: null,
+      availableQty: null,
+      availableByBin: null,
     })),
   };
 }

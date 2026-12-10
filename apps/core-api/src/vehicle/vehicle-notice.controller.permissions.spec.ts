@@ -14,6 +14,11 @@ const OPEN: Route = {
   method: 'GET',
   path: '/api/vehicle-notices/open',
 };
+const OPEN_MAKES: Route = {
+  handler: 'listOpenMakes',
+  method: 'GET',
+  path: '/api/vehicle-notices/open/makes',
+};
 const LIST: Route = {
   handler: 'list',
   method: 'GET',
@@ -72,6 +77,19 @@ describe('Vehicle notice permissions (AUT-1799)', () => {
       ForbiddenException,
     );
   });
+
+  it('denies ACCOUNTING on the open-makes list with 403', async () => {
+    await expect(canActivate('ACCOUNTING', OPEN_MAKES)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'keeps %s on the open-makes list',
+    async (role) => {
+      await expect(canActivate(role, OPEN_MAKES)).resolves.toBe(true);
+    },
+  );
 
   it.each(['OWNER', 'ADMIN', 'SALES'])(
     'keeps %s on the open-actions list',

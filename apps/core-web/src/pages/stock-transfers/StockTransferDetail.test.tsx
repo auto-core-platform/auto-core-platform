@@ -22,11 +22,13 @@ const apiMocks = vi.hoisted(() => ({
   useAuth: vi.fn(),
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
+  switchSite: vi.fn(),
   useInventory: vi.fn(),
   useInventoryStockByLocation: vi.fn(),
   useInventoryItem: vi.fn(),
   useLocations: vi.fn(),
   useStockTransfer: vi.fn(),
+  useStockTransferHistory: vi.fn(),
   useApproveStockTransfer: vi.fn(),
   useRejectStockTransfer: vi.fn(),
   useCancelStockTransfer: vi.fn(),
@@ -39,7 +41,10 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: apiMocks.useAuth }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
-vi.mock('@/api/sites', () => ({ useMySites: apiMocks.useMySites }))
+vi.mock('@/api/sites', () => ({
+  useMySites: apiMocks.useMySites,
+  useSetActiveSite: () => ({ isPending: false, mutateAsync: apiMocks.switchSite }),
+}))
 vi.mock('@/api/inventory', () => ({
   useInventory: apiMocks.useInventory,
   useInventoryStockByLocation: apiMocks.useInventoryStockByLocation,
@@ -48,6 +53,7 @@ vi.mock('@/api/inventory', () => ({
 vi.mock('@/api/locations', () => ({ useLocations: apiMocks.useLocations }))
 vi.mock('@/api/stock-transfers', () => ({
   useStockTransfer: apiMocks.useStockTransfer,
+  useStockTransferHistory: apiMocks.useStockTransferHistory,
   useApproveStockTransfer: apiMocks.useApproveStockTransfer,
   useRejectStockTransfer: apiMocks.useRejectStockTransfer,
   useCancelStockTransfer: apiMocks.useCancelStockTransfer,
@@ -81,6 +87,8 @@ const baseLine: TransferLine = {
   fromBinName: null,
   toBinCode: null,
   toBinName: null,
+  availableQty: null,
+  availableByBin: null,
 }
 
 const baseTransfer: StockTransfer = {
@@ -99,6 +107,7 @@ const baseTransfer: StockTransfer = {
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-03-04T10:30:00.000Z',
   updatedAt: '2026-03-04T10:30:00.000Z',
   lines: [baseLine],
@@ -188,6 +197,7 @@ function setup(scenario: Scenario = {}) {
     },
   })
   apiMocks.useStockTransfer.mockReturnValue({ data: transfer, isLoading: false, error: null })
+  apiMocks.useStockTransferHistory.mockReturnValue({ data: [], isLoading: false, error: null })
   apiMocks.useApproveStockTransfer.mockReturnValue(mutations.approve)
   apiMocks.useRejectStockTransfer.mockReturnValue(mutations.reject)
   apiMocks.useCancelStockTransfer.mockReturnValue(mutations.cancel)
@@ -234,6 +244,25 @@ afterEach(() => {
 describe('StockTransferDetail', () => {
   beforeEach(() => {
     setup()
+  })
+
+  describe('history timeline (AUT-1681)', () => {
+    it('WHEN a cancelled step has no recorded actor and time THEN it shows Unbekannt and Zeit nicht erfasst', async () => {
+      setup({})
+      apiMocks.useStockTransferHistory.mockReturnValue({
+        data: [
+          { id: 'requested', kind: 'REQUESTED', occurredAt: '2026-12-01T08:00:00.000Z', actorName: 'Ben Maier', reason: null, lines: [] },
+          { id: 'cancelled', kind: 'CANCELLED', occurredAt: null, actorName: null, reason: 'Kein Bedarf', lines: [] },
+        ],
+        isLoading: false,
+        error: null,
+      })
+      renderPage()
+
+      const cancelled = await screen.findByTestId('transfer-history-CANCELLED')
+      expect(cancelled).toHaveTextContent(detail.history.actorUnknown)
+      expect(cancelled).toHaveTextContent(detail.history.timeUnknown)
+    })
   })
 
   describe('loading, not found and header', () => {
@@ -301,6 +330,7 @@ describe('StockTransferDetail', () => {
       expect(screen.getByText('Werkstatt Süd')).toBeInTheDocument()
       expect(screen.queryByText(detail.rejectReason)).not.toBeInTheDocument()
       expect(screen.queryByText(detail.cancelReason)).not.toBeInTheDocument()
+      expect(screen.queryByText(detail.returnReasonLabel)).not.toBeInTheDocument()
     })
 
     it('falls back to site ids when names are missing', () => {
@@ -326,13 +356,17 @@ describe('StockTransferDetail', () => {
     it('renders the column headers', () => {
       renderPage()
 
-      for (const label of Object.values(detail.columns)) {
+      // The availability column only appears while the API sends source-site stock (AUT-1671).
+      const { available, ...alwaysShown } = detail.columns
+      for (const label of Object.values(alwaysShown)) {
         expect(screen.getByRole('columnheader', { name: label })).toBeInTheDocument()
       }
+      expect(screen.queryByRole('columnheader', { name: available })).not.toBeInTheDocument()
     })
 
     it('renders sku, name and formatted quantities per line', () => {
       setup({
+        transfer: { status: 'APPROVED' },
         lines: [
           {
             ...baseLine,
@@ -357,6 +391,17 @@ describe('StockTransferDetail', () => {
       expect(cells[5]).toHaveTextContent('n/a')
     })
 
+    it('AUT-1676: shows the open quantity per line and the partial-receipt badge', () => {
+      setup({
+        transfer: { status: 'SHIPPED' },
+        lines: [{ ...baseLine, shippedQty: '3.000', receivedQty: '2.000', returnedQty: '0.000' }],
+      })
+      renderPage()
+
+      expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent(formatNumber(1))
+      expect(screen.getAllByText(/Teilweise empfangen|Partially received/).length).toBeGreaterThan(0)
+    })
+
     it('falls back to the catalog item id and omits the name when the line has no part label', () => {
       setup({ catalog: [] })
       renderPage()
@@ -369,8 +414,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent(emDash)
       expect(cells[7]).toHaveTextContent(emDash)
+      expect(cells[8]).toHaveTextContent(emDash)
     })
 
     it('hides the source bin without membership of the source site', () => {
@@ -381,8 +426,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent(emDash)
-      expect(cells[6]).not.toHaveTextContent('A-1')
+      expect(cells[7]).toHaveTextContent(emDash)
+      expect(cells[7]).not.toHaveTextContent('A-1')
     })
 
     it('labels bins from the loaded locations and falls back to the raw id', () => {
@@ -394,8 +439,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent('A-1 — Regal 1')
-      expect(cells[7]).toHaveTextContent('bin-unknown')
+      expect(cells[7]).toHaveTextContent('A-1 — Regal 1')
+      expect(cells[8]).toHaveTextContent('bin-unknown')
     })
 
     it('AUT-909: shows the API bin codes for source and destination instead of raw ids', () => {
@@ -415,10 +460,10 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent('QA-BIN-MAIN-01 — Main Bin')
-      expect(cells[6]).not.toHaveTextContent('5814c62c')
-      expect(cells[7]).toHaveTextContent('QA-BIN-GRZ-01 — Graz Bin')
+      expect(cells[7]).toHaveTextContent('QA-BIN-MAIN-01 — Main Bin')
       expect(cells[7]).not.toHaveTextContent('5814c62c')
+      expect(cells[8]).toHaveTextContent('QA-BIN-GRZ-01 — Graz Bin')
+      expect(cells[8]).not.toHaveTextContent('5814c62c')
     })
 
     it('shows the raw source bin id while locations are not loaded', () => {
@@ -426,10 +471,15 @@ describe('StockTransferDetail', () => {
       apiMocks.useLocations.mockReturnValue({ data: undefined })
       renderPage()
 
-      expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent('bin-1')
+      expect(within(lineRow()).getAllByRole('cell')[7]).toHaveTextContent('bin-1')
     })
 
-    it('loads locations only while ship or receive controls are visible', () => {
+    it('loads locations only while approve, ship or receive controls are visible', () => {
+      renderPage()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: true })
+
+      cleanup()
+      setup({ role: 'SALES' })
       renderPage()
       expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
 
@@ -523,6 +573,37 @@ describe('StockTransferDetail', () => {
   })
 
   describe('site switch hints', () => {
+    it.each([
+      { status: 'APPROVED', active: TO_SITE, name: 'Werkstatt Nord', expected: FROM_SITE },
+      { status: 'SHIPPED', active: FROM_SITE, name: 'Werkstatt Süd', expected: TO_SITE },
+    ] as const)(
+      'WHEN the $status hint button is clicked THEN it switches to $expected',
+      ({ status, active, name, expected }) => {
+        apiMocks.switchSite.mockResolvedValue({})
+        setup({ transfer: { status }, activeSiteId: active })
+        renderPage()
+
+        fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', name) }))
+        expect(apiMocks.switchSite).toHaveBeenCalledWith(expected)
+      },
+    )
+
+    it('WHEN the switch fails THEN an error toast is shown', async () => {
+      apiMocks.switchSite.mockRejectedValue(new Error('boom'))
+      setup({ transfer: { status: 'SHIPPED' }, activeSiteId: FROM_SITE })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.switchSiteAction.replace('{{site}}', 'Werkstatt Süd') }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String)))
+    })
+
+    it('uses the generic button label when the site has no name', () => {
+      setup({ transfer: { status: 'SHIPPED', toSiteName: null }, activeSiteId: FROM_SITE })
+      renderPage()
+
+      expect(screen.getByRole('button', { name: detail.switchSiteActionFallback })).toBeInTheDocument()
+    })
+
     it('asks to switch to the source site before shipping, with the site name', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE })
       renderPage()
@@ -565,11 +646,101 @@ describe('StockTransferDetail', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: FROM_SITE })
       renderPage()
       expect(screen.queryByText(/Wechseln Sie den aktiven Standort/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /wechseln/ })).not.toBeInTheDocument()
 
       cleanup()
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE, memberSiteIds: [TO_SITE] })
       renderPage()
       expect(screen.queryByText(/Wechseln Sie den aktiven Standort/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('availability at the source site (AUT-1671)', () => {
+    const shortLine: TransferLine = {
+      ...baseLine,
+      requestedQty: '100.000',
+      approvedQty: '0.000',
+      availableQty: '5.000',
+      availableByBin: [{ locationId: 'bin-1', code: 'A-1', name: 'Regal 1', qty: '5.000' }],
+    }
+
+    it('shows the available stock per position and bin with a warning when short', () => {
+      setup({ transfer: { status: 'REQUESTED' }, lines: [shortLine] })
+      renderPage()
+
+      const cell = within(lineRow()).getByTestId('line-availability')
+      expect(cell).toHaveTextContent('Nur 5 von 100 verfügbar')
+      expect(cell).toHaveTextContent('A-1: 5')
+    })
+
+    it('asks before approving more than is available and offers the available quantity', async () => {
+      const mutations = setup({ transfer: { status: 'REQUESTED' }, lines: [shortLine] })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+      const dialog = screen.getByRole('alertdialog')
+      expect(within(dialog).getByText('BRK-001: 5 von 100 verfügbar')).toBeInTheDocument()
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: detail.approveShortfall.partial }))
+
+      await waitFor(() =>
+        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', approvedQty: 5 }],
+        }),
+      )
+    })
+
+    it('approves the full quantity when the approver confirms anyway', async () => {
+      const mutations = setup({ transfer: { status: 'REQUESTED' }, lines: [shortLine] })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: detail.approveShortfall.force }),
+      )
+
+      await waitFor(() =>
+        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', approvedQty: 100 }],
+        }),
+      )
+    })
+
+    it('offers no partial approval when nothing is available and keeps the request on back', () => {
+      const mutations = setup({
+        transfer: { status: 'REQUESTED' },
+        lines: [{ ...shortLine, availableQty: '0.000', availableByBin: [] }],
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+      const dialog = screen.getByRole('alertdialog')
+      expect(
+        within(dialog).queryByRole('button', { name: detail.approveShortfall.partial }),
+      ).not.toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: detail.approveShortfall.back }))
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('approves straight away when enough is available', async () => {
+      const mutations = setup({
+        transfer: { status: 'REQUESTED' },
+        lines: [{ ...shortLine, requestedQty: '3.000' }],
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() =>
+        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', approvedQty: 3 }],
+        }),
+      )
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     })
   })
 
@@ -581,7 +752,74 @@ describe('StockTransferDetail', () => {
       fireEvent.click(screen.getByRole('button', { name: actions.approve }))
 
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
-      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({ expectedVersion: 7 })
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 5 }],
+      })
+    })
+
+    it('sends the typed partial quantity and the chosen source bin', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '2' } })
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: /A-2/ }))
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 2, sourceLocationId: 'bin-2' }],
+      })
+    })
+
+    it('sends 0 for a position that is not delivered', async () => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value: '0' } })
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.approved))
+      expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+        expectedVersion: 7,
+        lines: [{ id: 'line-1', approvedQty: 0 }],
+      })
+    })
+
+    it.each(['6', '-1', '', '1.2345'])('rejects the approve quantity "%s" without calling the API', (value) => {
+      const mutations = setup()
+      renderPage()
+
+      fireEvent.change(screen.getByLabelText(/Freigeben: BRK-001/), { target: { value } })
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.approveQtyInvalid)
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('hides the source bin select and skips locations when the active site is not the source site', () => {
+      setup({ activeSiteId: TO_SITE })
+      renderPage()
+
+      expect(screen.getByLabelText(/Freigeben: BRK-001/)).toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(apiMocks.useLocations).toHaveBeenLastCalledWith({ enabled: false })
+    })
+
+    it('flags a position approved below the request after approval', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '2.000' }] })
+      renderPage()
+
+      expect(within(lineRow()).getByText(detail.partialApproval)).toBeInTheDocument()
+    })
+
+    it('shows no partial flag when the full quantity is approved', () => {
+      setup({ transfer: { status: 'APPROVED' }, lines: [{ ...baseLine, approvedQty: '5.000' }] })
+      renderPage()
+
+      expect(within(lineRow()).queryByText(detail.partialApproval)).not.toBeInTheDocument()
     })
 
     it('reports a failed action with the generic message', async () => {
@@ -1046,7 +1284,7 @@ describe('StockTransferDetail', () => {
       expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
     })
 
-    it('returns lines with a quantity', async () => {
+    it('returns lines with a quantity only after a summary and a reason (AUT-1677)', async () => {
       const mutations = setup(shipped)
       renderPage()
 
@@ -1058,13 +1296,66 @@ describe('StockTransferDetail', () => {
       })
       fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
 
+      // Nothing is booked yet: the dialog asks first, shows the summary and blocks confirming without a reason.
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+      const dialog = await screen.findByRole('alertdialog')
+      expect(within(dialog).getByText(detail.returnDialog.title)).toBeInTheDocument()
+      expect(within(dialog).getByTestId('return-summary')).toHaveTextContent('SKU-1')
+      const confirm = within(dialog).getByRole('button', { name: detail.returnDialog.confirm })
+      expect(confirm).toBeDisabled()
+      fireEvent.click(confirm)
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE))
+      expect(confirm).toBeEnabled()
+      fireEvent.click(confirm)
+
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.returned))
       expect(mutations.return.mutateAsync).toHaveBeenCalledWith({
         expectedVersion: 7,
         idempotencyKey: 'idem-key-1',
+        reason: 'TRANSPORT_DAMAGE',
         lines: [{ id: 'line-1', returnQty: 2 }],
       })
     })
+
+    it('keeps the stored reason for a further partial return (AUT-1677)', async () => {
+      setup({ ...shipped, transfer: { status: 'SHIPPED' as const, returnReason: 'NOT_ARRIVED' as const } })
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.returnQtyPlaceholder), {
+        target: { value: '1' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+
+      expect(within(dialog).getByLabelText(detail.returnReasons.NOT_ARRIVED)).toBeChecked()
+      expect(within(dialog).getByLabelText(detail.returnReasons.TRANSPORT_DAMAGE)).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: detail.returnDialog.confirm })).toBeEnabled()
+    })
+
+    it('cancelling the return dialog books nothing (AUT-1677)', async () => {
+      const mutations = setup(shipped)
+      renderPage()
+
+      fireEvent.change(within(lineRow('SKU-1')).getByPlaceholderText(detail.returnQtyPlaceholder), {
+        target: { value: '2' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: actions.returnUnreceived }))
+      const dialog = await screen.findByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows the stored return reason in the detail (AUT-1677)', () => {
+    setup({ transfer: { status: 'COMPLETED', returnReason: 'WRONG_DELIVERY' } })
+    renderPage()
+
+    expect(screen.getByText(detail.returnReasonLabel)).toBeInTheDocument()
+    expect(screen.getByText(detail.returnReasons.WRONG_DELIVERY)).toBeInTheDocument()
   })
 
   describe('phone list mode', () => {

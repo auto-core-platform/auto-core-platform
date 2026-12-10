@@ -37,3 +37,18 @@ describe('resolveWidgetRequest purchase orders (AUT-1566)', () => {
     expect(request?.hasClientOnlyFilters).toBe(false)
   })
 })
+
+describe('resolveWidgetRequest vehicles kind (AUT-1758)', () => {
+  it.each([
+    ['no kind (list default)', '/vehicles', 'customer'],
+    ['kind=customer', '/vehicles?kind=customer', 'customer'],
+    ['kind=stock', '/vehicles?kind=stock', 'stock'],
+    ['kind=all', '/vehicles?kind=all', 'all'],
+    ['an unknown kind', '/vehicles?kind=bogus', 'customer'],
+  ])('WHEN the href has %s THEN the API gets vehicleKind=%s', (_name, href, vehicleKind) => {
+    const request = resolveWidgetRequest(href)
+    const url = new URL(request?.apiUrl ?? '', 'http://localhost')
+    expect(url.pathname).toBe('/api/vehicles')
+    expect(url.searchParams.get('vehicleKind')).toBe(vehicleKind)
+  })
+})

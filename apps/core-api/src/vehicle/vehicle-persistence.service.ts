@@ -1,3 +1,4 @@
+import type { ExistingVinHolder } from './vehicle-vin-duplicate.js';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ImportEntityType,
@@ -27,6 +28,11 @@ import {
   OPEN_NOTICE_DETAIL_LIMIT,
 } from './vehicle-party.query.js';
 import { dayToDate } from './vehicle-party-date.util.js';
+import {
+  buildPickerlDueBuckets,
+  pickerlDueOrderBy,
+  type PickerlDueBucketFilter,
+} from './pickerl/pickerl-due-buckets.js';
 import { withPlateNormalized } from './vehicle-plate.util.js';
 import {
   lockVehicleForPartyWrite,
@@ -94,6 +100,30 @@ export class VehiclePersistenceService {
       select: { custom_fields: true },
     });
     return row?.custom_fields ?? {};
+  }
+
+  /** The vehicle of the tenant that holds the VIN (AUT-1747), without the one being written. */
+  async findVehicleByVin(
+    tenantId: string,
+    vin: string,
+    excludeVehicleId?: string,
+  ): Promise<ExistingVinHolder | null> {
+    return this.prisma.vehicle.findFirst({
+      where: {
+        tenant_id: tenantId,
+        vin,
+        ...(excludeVehicleId ? { id: { not: excludeVehicleId } } : {}),
+      },
+      select: {
+        id: true,
+        make: true,
+        model: true,
+        plate: true,
+        customer: {
+          select: { first_name: true, last_name: true, company_name: true },
+        },
+      },
+    });
   }
 
   async customerExists(customerId: string, tenantId: string): Promise<boolean> {
@@ -246,6 +276,11 @@ export class VehiclePersistenceService {
         sales: {
           where: { site_id: { in: authorizedSiteIds } },
           orderBy: { createdAt: 'desc' },
+          include: {
+            invoice: {
+              select: { id: true, invoice_number: true, tax_mode: true },
+            },
+          },
         },
         invoices: invoicesHistorySlice(historySlice),
         inspection_records: {
@@ -334,13 +369,137 @@ export class VehiclePersistenceService {
     };
   }
 
-  async findPickerlCandidates(where: Prisma.VehicleWhereInput) {
+  /** Due months ('YYYY-MM') that have Pickerl contact logs in the tenant (a handful, not one per vehicle). */
+  async findPickerlContactDueMonths(tenantId: string): Promise<string[]> {
+    const rows = await this.prisma.pickerlContactLog.findMany({
+      where: { tenant_id: tenantId, due_month: { not: null } },
+      distinct: ['due_month'],
+      select: { due_month: true },
+    });
+    return rows.flatMap((row) => (row.due_month ? [row.due_month] : []));
+  }
+
+  /**
+   * Vehicle/due month pairs whose latest contact (the one the list shows) has `outcome` (AUT-1812).
+   */
+  async findPickerlLatestOutcomeMatches(
+    tenantId: string,
+    outcome: 'NO_ANSWER' | 'DECLINED',
+  ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
+    const withOutcome = await this.prisma.pickerlContactLog.findMany({
+      where: { tenant_id: tenantId, outcome },
+      distinct: ['vehicle_id'],
+      select: { vehicle_id: true },
+    });
+    if (withOutcome.length === 0) {
+      return [];
+    }
+    const latest = await this.prisma.pickerlContactLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: { in: withOutcome.map((row) => row.vehicle_id) },
+      },
+      orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
+      distinct: ['vehicle_id', 'due_month'],
+      select: { vehicle_id: true, due_month: true, outcome: true },
+    });
+    return latest
+      .filter((row) => row.outcome === outcome)
+      .map((row) => ({ vehicleId: row.vehicle_id, dueMonth: row.due_month }));
+  }
+
+  /**
+   * Vehicle/due month pairs whose latest contact carries a follow-up day up to `day` (Vienna day,
+   * YYYY-MM-DD) (AUT-1813).
+   */
+  async findPickerlFollowUpDueMatches(
+    tenantId: string,
+    day: string,
+  ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
+    const dueUntil = new Date(`${day}T00:00:00.000Z`);
+    const withFollowUp = await this.prisma.pickerlContactLog.findMany({
+      where: { tenant_id: tenantId, follow_up_on: { lte: dueUntil } },
+      distinct: ['vehicle_id'],
+      select: { vehicle_id: true },
+    });
+    if (withFollowUp.length === 0) {
+      return [];
+    }
+    const latest = await this.prisma.pickerlContactLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: { in: withFollowUp.map((row) => row.vehicle_id) },
+      },
+      orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
+      distinct: ['vehicle_id', 'due_month'],
+      select: { vehicle_id: true, due_month: true, follow_up_on: true },
+    });
+    return latest
+      .filter(
+        (row) => row.follow_up_on !== null && row.follow_up_on <= dueUntil,
+      )
+      .map((row) => ({ vehicleId: row.vehicle_id, dueMonth: row.due_month }));
+  }
+
+  /**
+   * One page of the Pickerl due list, ranked, filtered and counted in the database (AUT-1820): the
+   * list order is split into status buckets, each counted, and only the buckets the page overlaps are read.
+   */
+  async findPickerlDueRankedPage(
+    tenantId: string,
+    filter: PickerlDueBucketFilter,
+    page: { offset: number; limit: number },
+  ): Promise<{ ids: string[]; total: number }> {
+    const buckets = buildPickerlDueBuckets(tenantId, filter);
+    const counts = await Promise.all(
+      buckets.map((bucket) =>
+        this.prisma.vehicle.count({ where: bucket.where }),
+      ),
+    );
+    const total = counts.reduce((sum, count) => sum + count, 0);
+
+    const pageEnd = page.offset + page.limit;
+    const reads: Promise<string[]>[] = [];
+    let bucketStart = 0;
+    buckets.forEach((bucket, index) => {
+      const bucketEnd = bucketStart + counts[index];
+      const from = Math.max(page.offset, bucketStart);
+      const to = Math.min(pageEnd, bucketEnd);
+      if (from < to) {
+        reads.push(
+          this.prisma.vehicle
+            .findMany({
+              where: bucket.where,
+              orderBy: pickerlDueOrderBy(bucket, filter.today),
+              skip: from - bucketStart,
+              take: to - from,
+              select: { id: true },
+            })
+            .then((rows) => rows.map((row) => row.id)),
+        );
+      }
+      bucketStart = bucketEnd;
+    });
+    const ids = (await Promise.all(reads)).flat();
+    return { ids, total };
+  }
+
+  async findPickerlVehiclesByIds(tenantId: string, ids: string[]) {
+    if (ids.length === 0) {
+      return [];
+    }
     return this.prisma.vehicle.findMany({
-      where,
+      where: { tenant_id: tenantId, id: { in: ids } },
       include: {
         customer: true,
         inspection_records: {
-          orderBy: { inspected_on: 'desc' },
+          // Same-day tie-break as the persisted due state: the attach step sorts ascending by day and keeps
+          // the tie order, so the later expiry must come last here to be the record SQL ranked by.
+          orderBy: [
+            { inspected_on: 'desc' },
+            { plaketten_valid_until_year: 'asc' },
+            { plaketten_valid_until_month: 'asc' },
+          ],
           select: {
             inspected_on: true,
             plaketten_valid_until_year: true,
@@ -376,7 +535,7 @@ export class VehiclePersistenceService {
     tenantId: string,
     siteId: string,
   ) {
-    return this.prisma.workshopOrder.findFirst({
+    const order = await this.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
@@ -385,8 +544,25 @@ export class VehiclePersistenceService {
         tasks: { some: { title: PICKERL_TASK_TITLE } },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        tasks: {
+          where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { id: true, status: true },
+        },
+      },
     });
+    if (!order) return null;
+    const task = order.tasks[0];
+    return {
+      id: order.id,
+      order_number: order.order_number,
+      pickerl_task_id: task?.id ?? null,
+      pickerl_task_status: task?.status ?? null,
+    };
   }
 
   async findPickerlContactLogs(tenantId: string, vehicleIds: string[]) {
@@ -409,6 +585,39 @@ export class VehiclePersistenceService {
                 email: true,
               },
             },
+          },
+        },
+      },
+    });
+  }
+
+  /** Every hide of the tenant with the due month and keeper it was set for (AUT-1810); the ranking matches on them. */
+  async findPickerlHiddenRows(
+    tenantId: string,
+  ): Promise<
+    { vehicleId: string; dueMonth: string | null; customerId: string | null }[]
+  > {
+    const rows = await this.prisma.pickerlHiddenVehicle.findMany({
+      where: { tenant_id: tenantId },
+      select: { vehicle_id: true, due_month: true, customer_id: true },
+    });
+    return rows.map((row) => ({
+      vehicleId: row.vehicle_id,
+      dueMonth: row.due_month,
+      customerId: row.customer_id,
+    }));
+  }
+
+  async findPickerlHiddenVehicles(tenantId: string, vehicleIds: string[]) {
+    if (vehicleIds.length === 0) {
+      return [];
+    }
+    return this.prisma.pickerlHiddenVehicle.findMany({
+      where: { tenant_id: tenantId, vehicle_id: { in: vehicleIds } },
+      include: {
+        hidden_by_member: {
+          include: {
+            user: { select: { firstName: true, lastName: true, email: true } },
           },
         },
       },
