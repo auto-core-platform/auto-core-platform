@@ -391,13 +391,20 @@ export async function findLiveOrderForVehicle(
   tenantId: string,
   siteId: string,
   vehicleId: string,
+  ignoreScheduled = false,
 ) {
   return tx.workshopOrder.findFirst({
     where: {
       tenant_id: tenantId,
       site_id: siteId,
       vehicle_id: vehicleId,
-      status: { in: LIVE_ORDER_STATUSES },
+      status: {
+        in: ignoreScheduled
+          ? LIVE_ORDER_STATUSES.filter(
+              (status) => status !== WorkshopOrderStatus.SCHEDULED,
+            )
+          : LIVE_ORDER_STATUSES,
+      },
     },
     select: { id: true, order_number: true },
   });

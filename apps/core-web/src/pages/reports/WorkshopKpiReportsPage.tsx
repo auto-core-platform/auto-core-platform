@@ -13,6 +13,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { dateDaysAgo, KPI_UNASSIGNED_ROW_KEY, localIsoDate, splitKpiRows } from './workshop-kpi-format'
 import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
 import { KpiTiles } from './workshop-kpi-summary'
 import { PageHeader } from '@/components/layout/PageHeader'
 
@@ -150,6 +151,7 @@ export default function WorkshopKpiReportsPage() {
   const [groupBy, setGroupBy] = useState<KpiGroupBy>('mechanic')
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
   const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
+  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
 
   const exportCsv = useCallback(() => {
@@ -175,19 +177,22 @@ export default function WorkshopKpiReportsPage() {
         from={from}
         to={to}
         groupBy={groupBy}
+        compare={compare}
         onSiteChange={setSiteId}
         onFromChange={setFrom}
         onToChange={setTo}
         onGroupByChange={setGroupBy}
+        onCompareChange={setCompare}
       />
       {report.isError && (
         <p role="alert" className="text-sm text-destructive">
           {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
         </p>
       )}
+      <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
-      <KpiTiles totals={report.data?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
-      <LaborPerformanceCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
+      <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
+      <LaborPerformanceCard report={report.data} previousReport={previousReport} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )

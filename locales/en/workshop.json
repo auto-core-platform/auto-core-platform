@@ -1894,6 +1894,13 @@
     "toastSelectVehicle": "Select a vehicle linked to a customer.",
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
+    "toastOrderTaken": "Appointment {{orderNumber}} accepted",
+    "scheduled": {
+      "title": "Scheduled: {{orderNumber}}, {{when}}",
+      "take": "Take appointment",
+      "separate": "Create new order",
+      "required": "Please choose"
+    },
     "toastSelectCustomer": "Select an existing customer.",
     "toastNoCustomerLinked": "Vehicle was created but no customer was linked.",
     "toastCreateFailed": "Failed to create workshop order",

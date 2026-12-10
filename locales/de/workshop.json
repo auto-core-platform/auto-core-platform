@@ -1894,6 +1894,13 @@
     "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
     "toastOrderCreated": "Werkstattauftrag erstellt",
+    "toastOrderTaken": "Termin {{orderNumber}} angenommen",
+    "scheduled": {
+      "title": "Geplant: {{orderNumber}}, {{when}}",
+      "take": "Termin annehmen",
+      "separate": "Neuen Auftrag anlegen",
+      "required": "Bitte wählen"
+    },
     "toastSelectCustomer": "Bestehenden Kunden wählen.",
     "toastNoCustomerLinked": "Fahrzeug erstellt, aber kein Kunde verknüpft.",
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",

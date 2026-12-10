@@ -48,6 +48,8 @@ import {
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
+import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
+import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-choice'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
@@ -121,6 +123,8 @@ export function WorkshopOrderIntakeDialog({
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const loaner = useIntakeLoaner()
+  // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
+  const decision = useScheduledOrderDecision(activeTab === 'existing' ? (selectedVehicle?.id ?? '') : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
     customerMode,
@@ -252,6 +256,8 @@ export function WorkshopOrderIntakeDialog({
     setExistingOrderConflict(null)
     setOtherSiteOrder(null)
     setCustomerMatch(null)
+    const scheduledDecision = decision.resolve()
+    if (!scheduledDecision) return
     attemptRef.current += 1
     const attempt = attemptRef.current
     await submitWorkshopIntakeOrder({
@@ -261,7 +267,9 @@ export function WorkshopOrderIntakeDialog({
       customerMode,
       newVehicle,
       newCustomer,
-      orderPayload,
+      orderPayload: { ...orderPayload, ...scheduledDecision },
+      acceptedOrderMessage: (orderNumber) =>
+        decision.choice === 'take' && decision.order ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
       isCurrentAttempt: () => attempt === attemptRef.current,
       formSignature,
@@ -277,7 +285,13 @@ export function WorkshopOrderIntakeDialog({
       },
       registerVehicle: (payload) => registerIntake.mutateAsync(payload) as Promise<ExistingVehicle>,
       createOrder: async (payload) => {
-        const order = await createOrderWithNoticeTasks(createOrder.mutateAsync, noticeTasks.attach)(payload)
+        let order: Awaited<ReturnType<typeof createOrder.mutateAsync>>
+        try {
+          order = await createOrderWithNoticeTasks(createOrder.mutateAsync, noticeTasks.attach)(payload)
+        } catch (error) {
+          decision.refetchOnDecisionRequired(error)
+          throw error
+        }
         await loaner.book(order.id, payload.customerId, t('orderIntake.loaner.bookFailed'))
         return order
       },
@@ -412,6 +426,8 @@ export function WorkshopOrderIntakeDialog({
               onOverrideReasonChange={blockOverride.setOverrideReason}
             />
           ) : null}
+
+          <ScheduledOrderChoiceField decision={decision} />
 
           {!pickerlMode && !listPendingMode ? <IntakeLoanerSection loaner={loaner} /> : null}
 

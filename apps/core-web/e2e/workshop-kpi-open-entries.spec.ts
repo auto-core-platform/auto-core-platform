@@ -71,6 +71,6 @@ test.describe('AUT-1970: open time entries in the KPI report', () => {
     await expect(openCell).toHaveText('0')
     await expect(page.getByRole('button', { name: /offene Zeit(en)? anzeigen/ })).toHaveCount(0)
     await openCell.scrollIntoViewIfNeeded()
-    await testInfo.attach('aut1970-open-entries-none-de-1280', { body: await page.getByRole('table').first().screenshot(), contentType: 'image/png' })
+    await testInfo.attach('aut1970-open-entries-none-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

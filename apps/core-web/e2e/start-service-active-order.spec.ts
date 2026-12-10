@@ -54,7 +54,9 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+    }
     return route.fulfill({ status: createStatus, contentType: 'application/json', body: JSON.stringify(createBody) })
   })
   await page.setViewportSize({ width: 375, height: 812 })

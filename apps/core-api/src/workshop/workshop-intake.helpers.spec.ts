@@ -652,12 +652,17 @@ describe('workshop-intake.helpers', () => {
         $queryRaw: jest
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+        site: {
+          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        },
         workshopOrder: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              { id: 'target-1', scheduled_start_at: scheduledDate },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'target-1',
+              order_number: 'WO-1',
+              scheduled_start_at: scheduledDate,
+            },
+          ]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirst: jest.fn().mockResolvedValue({
             id: 'target-1',

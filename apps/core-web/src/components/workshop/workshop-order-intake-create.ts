@@ -46,6 +46,9 @@ export type CreateOrderPayload = {
   notes?: string
   createPickerlTask?: boolean
   confirmPickerlOtherSite?: boolean
+  /** The advisor's decision on the vehicle's appointment (AUT-1955). */
+  scheduledOrderId?: string
+  createSeparate?: boolean
 }
 
 type CreateOrderFn = (payload: CreateOrderPayload) => Promise<{ id: string; order_number?: string }>
@@ -140,6 +143,8 @@ type IntakeCreateDeps = {
   isCurrentAttempt: () => boolean
   formSignature: string
   messages: IntakeCreateMessages
+  /** Success text when the order was an accepted appointment; undefined for a new order. */
+  acceptedOrderMessage?: (orderNumber: string) => string | undefined
   /** Set when the advisor answered the email-match prompt (AUT-1943). */
   customerChoice?: CustomerMatchChoice
   /** Set when the advisor confirmed a second §57a order although one is open at another site. */
@@ -238,7 +243,8 @@ async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeC
   }
   try {
     const order = await deps.createOrder(payload)
-    deps.notify.onNavigateCreated(order.id, successMessage, order.order_number)
+    const accepted = order.order_number ? deps.acceptedOrderMessage?.(order.order_number) : undefined
+    deps.notify.onNavigateCreated(order.id, accepted ?? successMessage, order.order_number)
   } catch (error) {
     reportIntakeCreateFailure(vehicle, error, deps)
   }
