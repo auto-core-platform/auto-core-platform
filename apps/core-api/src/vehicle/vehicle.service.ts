@@ -341,6 +341,7 @@ export class VehicleService {
         existingVehicle,
         data,
         resolveCustomFields,
+        updateVehicleDto.owner_valid_from,
       );
 
       return this.maskVehicleCustomFields(

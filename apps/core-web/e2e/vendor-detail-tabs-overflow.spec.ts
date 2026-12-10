@@ -13,6 +13,9 @@ async function mockVendor(page: Page) {
   const vendor = { ...createMockVendor({ id: VENDOR_ID, name: "Bosch Parts Direct" }), purchase_orders: [], purchase_invoices: [] };
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
+    route.fulfill({ json: { data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } } }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/payables`), (route) =>
     route.fulfill({ json: { open_amount: "0.00", overdue_amount: "0.00", open_count: 0, overdue_count: 0 } }),

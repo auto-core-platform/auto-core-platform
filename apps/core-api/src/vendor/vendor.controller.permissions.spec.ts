@@ -22,6 +22,11 @@ const READS: Route[] = [
   { handler: 'findOne', method: 'GET', path: '/api/vendors/v1' },
   { handler: 'getArticles', method: 'GET', path: '/api/vendors/v1/articles' },
   {
+    handler: 'getOpenOrders',
+    method: 'GET',
+    path: '/api/vendors/v1/open-orders',
+  },
+  {
     handler: 'getBankHistory',
     method: 'GET',
     path: '/api/vendors/v1/bank-history',
@@ -34,6 +39,12 @@ const READS: Route[] = [
   { handler: 'getPayables', method: 'GET', path: '/api/vendors/v1/payables' },
   { handler: 'getInvoices', method: 'GET', path: '/api/vendors/v1/invoices' },
 ];
+
+const OPEN_ORDERS_ROUTE: Route = {
+  handler: 'getOpenOrders',
+  method: 'GET',
+  path: '/api/vendors/v1/open-orders',
+};
 
 function canActivate(role: string, route: Route): Promise<boolean> {
   const resolver = new PermissionResolver({
@@ -77,6 +88,14 @@ describe('VendorController permissions (AUT-1829)', () => {
   it.each(
     ['ACCOUNTING', 'MECHANIC', 'DEMO'].flatMap((role) =>
       WRITES.map((route) => [role, route.handler, route] as const),
+    ),
+  )('denies %s on %s with 403', async (role, _handler, route) => {
+    await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);
+  });
+
+  it.each(
+    ['ACCOUNTING', 'MECHANIC'].map(
+      (role) => [role, OPEN_ORDERS_ROUTE.handler, OPEN_ORDERS_ROUTE] as const,
     ),
   )('denies %s on %s with 403', async (role, _handler, route) => {
     await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);

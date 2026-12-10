@@ -14,6 +14,7 @@ type LoanerVehicleWithVehicle = LoanerVehicle & {
 type LoanerBookingWithRelations = LoanerBooking & {
   customer?: Pick<Customer, 'id' | 'first_name' | 'last_name' | 'company_name'>;
   loaner_vehicle?: Pick<LoanerVehicle, 'id' | 'display_name' | 'site_id'>;
+  workshop_order?: { id: string; order_number: string } | null;
 };
 
 export type LoanerVehicleResponse = {
@@ -70,6 +71,7 @@ export type LoanerBookingResponse = {
     displayName: string;
     siteId: string;
   };
+  workshopOrder?: { id: string; orderNumber: string } | null;
 };
 
 export function mapLoanerVehicle(
@@ -141,6 +143,14 @@ export function mapLoanerBooking(
             id: row.loaner_vehicle.id,
             displayName: row.loaner_vehicle.display_name,
             siteId: row.loaner_vehicle.site_id,
+          },
+        }
+      : {}),
+    ...(row.workshop_order
+      ? {
+          workshopOrder: {
+            id: row.workshop_order.id,
+            orderNumber: row.workshop_order.order_number,
           },
         }
       : {}),
