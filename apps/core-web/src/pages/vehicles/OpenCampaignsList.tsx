@@ -142,6 +142,7 @@ function useCampaignFilters() {
   const [seenCode, setSeenCode] = useState(code)
   if (seenCode !== code) {
     setSeenCode(code)
+    setActionRef(undefined)
     setPage(1)
   }
   const setCode = (value: string) =>

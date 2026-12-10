@@ -78,7 +78,7 @@ describe('OpenCampaignsList', () => {
   })
 
   it('applies a code from the URL while the list is already open (AUT-1798)', () => {
-    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+    mockQuery({ data: { data: [item('a')], total: 1, actions: [action], actions_total: 1 }, isSuccess: true })
     let go: (to: string) => void = () => undefined
     function Nav() {
       go = useNavigate()
@@ -91,12 +91,15 @@ describe('OpenCampaignsList', () => {
       </MemoryRouter>,
     )
     expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByTestId('open-campaigns-action'))
+    const selected = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls
+    expect(selected[selected.length - 1][0].action_ref).toBeDefined()
 
     act(() => go('/vehicles/open-campaigns?code=UIA-RC-77'))
 
     expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-77')
     const calls = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls
-    expect(calls[calls.length - 1][0]).toMatchObject({ external_ref: 'UIA-RC-77', page: 1 })
+    expect(calls[calls.length - 1][0]).toMatchObject({ external_ref: 'UIA-RC-77', action_ref: undefined, page: 1 })
 
     act(() => go('/vehicles/open-campaigns?code=UIA-RC-78'))
 
