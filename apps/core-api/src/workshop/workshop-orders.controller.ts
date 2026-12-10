@@ -37,6 +37,10 @@ import {
   parsePaginationParams,
 } from './workshop-controller.http-helpers.js';
 import * as intake from './workshop-intake.service.js';
+import {
+  LastOdometerQueryDto,
+  LastOdometerResponseDto,
+} from './workshop-odometer.helpers.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
   ApiWorkshopOrderCreatedResponse,
@@ -105,6 +109,17 @@ export class WorkshopOrdersController {
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
     });
+  }
+
+  @Get('orders/last-odometer')
+  @ApiOperation({
+    operationId: 'WorkshopController_lastOdometer',
+    summary:
+      'Last known odometer of a vehicle (order history, else vehicle record)',
+  })
+  @ApiOkResponse({ type: LastOdometerResponseDto })
+  lastOdometer(@Query() query: LastOdometerQueryDto) {
+    return this.intakeService.lastOdometer(query.vehicleId);
   }
 
   @Get('orders/:id')

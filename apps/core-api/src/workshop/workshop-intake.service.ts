@@ -27,6 +27,7 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -133,6 +134,12 @@ export class WorkshopIntakeService {
       siteId,
       params,
     );
+  }
+
+  async lastOdometer(vehicleId: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    return findLastKnownOdometer(services.prisma, tenantId, vehicleId);
   }
 
   async findOne(id: string) {

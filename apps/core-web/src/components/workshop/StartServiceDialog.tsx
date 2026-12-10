@@ -6,7 +6,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { useCreateWorkshopOrder } from '../../api/workshop'
+import { useCreateWorkshopOrder, useLastKnownOdometer } from '../../api/workshop'
+import { OdometerField } from './StartServiceOdometerField'
+import { parseOdometer } from '@/features/tyre-storage/odometer-input'
+import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
 import type { CreateWorkshopOrderPayload } from '../../api/types'
 import { toast } from 'sonner'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
@@ -67,6 +70,44 @@ function fuelErrorKey(type: string): 'startService.required' | 'startService.fue
     return type === 'required' ? 'startService.required' : 'startService.fuelRange'
 }
 
+type StartServiceFormValues = Omit<CreateWorkshopOrderPayload, 'odometer'> & { odometer: string }
+
+function submitLabelKey(busy: boolean, needsConfirm: boolean) {
+    if (busy) return 'startService.creating'
+    return needsConfirm ? 'startService.confirmSubmit' : 'startService.submit'
+}
+
+function toOrderPayload(form: StartServiceFormValues, customerId: string, vehicleId: string): CreateWorkshopOrderPayload {
+    return {
+        ...form,
+        customerId,
+        vehicleId,
+        odometer: parseOdometer(String(form.odometer)).value ?? 0,
+        fuelLevel: Number(form.fuelLevel),
+    }
+}
+
+function ConflictAlert({ conflict, onOpenOrder }: { conflict: ExistingOrderConflict; onOpenOrder: (orderId: string) => void }) {
+    const { t } = useTranslation('workshop')
+    return (
+        <Alert>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{conflict.message}</span>
+                <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto min-h-11 p-0"
+                    onClick={() => onOpenOrder(conflict.orderId)}
+                >
+                    {conflict.orderNumber
+                        ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
+                        : t('orderIntake.openExistingOrder')}
+                </Button>
+            </AlertDescription>
+        </Alert>
+    )
+}
+
 function StartServiceDialogForm({
     onOpenChange,
     customerId,
@@ -75,7 +116,7 @@ function StartServiceDialogForm({
     onCreated,
 }: Omit<StartServiceDialogProps, 'open'>) {
     const { t } = useTranslation('workshop')
-    const { register, handleSubmit, reset, formState: { errors } } = useForm<CreateWorkshopOrderPayload>({
+    const { register, handleSubmit, reset, watch, formState: { errors } } = useForm<StartServiceFormValues>({
         defaultValues: {
             customerId,
             vehicleId,
@@ -87,13 +128,16 @@ function StartServiceDialogForm({
     const navigate = useNavigate()
     const busy = [mutation.isPending, noticeTasks.attaching].some(Boolean)
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
+    const lastOdometer = useLastKnownOdometer(vehicleId).data
+    const { warning, needsConfirm, confirm } = useOdometerConfirm(watch('odometer'), lastOdometer)
 
-    const onSubmit = (data: CreateWorkshopOrderPayload) => {
+    const onSubmit = (form: StartServiceFormValues) => {
+        if (needsConfirm) {
+            confirm()
+            return
+        }
         setConflict(null)
-        data.customerId = customerId
-        data.vehicleId = vehicleId
-        data.odometer = Number(data.odometer)
-        data.fuelLevel = Number(data.fuelLevel)
+        const data = toOrderPayload(form, customerId, vehicleId)
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
@@ -122,17 +166,13 @@ function StartServiceDialogForm({
             </DialogHeader>
             <VehicleNoticeBanner vehicleId={vehicleId} taskSelection={noticeTasks.selection} />
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                <div className="space-y-2">
-                    <Label htmlFor="odometer">{t('startService.odometer')}</Label>
-                    <Input
-                        id="odometer"
-                        type="number"
-                        aria-invalid={Boolean(errors.odometer)}
-                        aria-describedby={errors.odometer ? 'odometer-error' : undefined}
-                        {...register('odometer', { required: true, min: 0 })}
-                    />
-                    {errors.odometer && <span id="odometer-error" className="text-destructive text-xs">{t('startService.required')}</span>}
-                </div>
+                <OdometerField
+                    register={register}
+                    error={errors.odometer?.message}
+                    last={lastOdometer}
+                    warning={warning}
+                    confirmed={warning !== null && !needsConfirm}
+                />
                 <div className="space-y-2">
                     <Label htmlFor="fuelLevel">{t('startService.fuelLevel')}</Label>
                     <Input
@@ -154,30 +194,14 @@ function StartServiceDialogForm({
                     />
                 </div>
 
-                {conflict ? (
-                    <Alert>
-                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{conflict.message}</span>
-                            <Button
-                                type="button"
-                                variant="link"
-                                className="h-auto min-h-11 p-0"
-                                onClick={() => {
-                                    onOpenChange(false)
-                                    navigate(`/workshop/orders/${conflict.orderId}`)
-                                }}
-                            >
-                                {conflict.orderNumber
-                                    ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
-                                    : t('orderIntake.openExistingOrder')}
-                            </Button>
-                        </AlertDescription>
-                    </Alert>
-                ) : null}
+                {conflict ? <ConflictAlert conflict={conflict} onOpenOrder={(orderId) => {
+                    onOpenChange(false)
+                    navigate(`/workshop/orders/${orderId}`)
+                }} /> : null}
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={busy}>
-                        {busy ? t('startService.creating') : t('startService.submit')}
+                        {t(submitLabelKey(busy, needsConfirm))}
                     </Button>
                 </div>
             </form>

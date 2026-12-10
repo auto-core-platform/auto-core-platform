@@ -1010,7 +1010,14 @@
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
     "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden"
+    "error": "Service konnte nicht gestartet werden",
+    "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
+    "lastKnownNoDate": "Zuletzt: {{km}} km",
+    "odometerInvalid": "Ungültiger Kilometerstand",
+    "odometerLower": "Niedriger als zuletzt – bitte prüfen.",
+    "odometerJump": "Ungewöhnlich großer Sprung – bitte prüfen.",
+    "odometerConfirmed": "Bestätigt.",
+    "confirmSubmit": "Trotzdem starten"
   },
   "inspection": {
     "catalogueRef": {

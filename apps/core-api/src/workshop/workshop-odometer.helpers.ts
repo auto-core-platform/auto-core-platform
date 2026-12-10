@@ -1,0 +1,85 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsUUID } from 'class-validator';
+import type { Prisma } from '@prisma/client';
+
+export class LastOdometerQueryDto {
+  @ApiProperty({ description: 'Vehicle whose last known odometer is wanted.' })
+  @IsUUID()
+  vehicleId!: string;
+}
+
+export class LastOdometerResponseDto {
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'When the reading was recorded (order creation); null for a vehicle-record value.',
+  })
+  recordedAt!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  orderNumber!: string | null;
+
+  @ApiPropertyOptional({ enum: ['ORDER', 'VEHICLE'], nullable: true })
+  source!: 'ORDER' | 'VEHICLE' | null;
+}
+
+/**
+ * Last known odometer of a vehicle: the newest workshop order with a reading, else the value kept on the
+ * vehicle record (import). Tenant-scoped; the order history spans sites on purpose.
+ */
+export async function findLastKnownOdometer(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vehicleId: string,
+): Promise<LastOdometerResponseDto> {
+  const order = await tx.workshopOrder.findFirst({
+    where: {
+      tenant_id: tenantId,
+      vehicle_id: vehicleId,
+      odometer: { not: null },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { odometer: true, order_number: true, createdAt: true },
+  });
+  if (order?.odometer != null) {
+    return {
+      odometer: order.odometer,
+      recordedAt: order.createdAt.toISOString(),
+      orderNumber: order.order_number,
+      source: 'ORDER',
+    };
+  }
+  const vehicle = await tx.vehicle.findFirst({
+    where: { id: vehicleId, tenant_id: tenantId },
+    select: { mileage: true },
+  });
+  if (vehicle?.mileage != null) {
+    return {
+      odometer: vehicle.mileage,
+      recordedAt: null,
+      orderNumber: null,
+      source: 'VEHICLE',
+    };
+  }
+  return { odometer: null, recordedAt: null, orderNumber: null, source: null };
+}
+
+/** Carries the odometer taken at acceptance over to the vehicle record (tenant-scoped). */
+export async function advanceVehicleMileage(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vehicleId: string,
+  odometer: number | null | undefined,
+): Promise<void> {
+  if (odometer == null) {
+    return;
+  }
+  await tx.vehicle.updateMany({
+    where: { id: vehicleId, tenant_id: tenantId },
+    data: { mileage: odometer },
+  });
+}

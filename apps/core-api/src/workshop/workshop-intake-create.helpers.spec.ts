@@ -35,7 +35,10 @@ const plainDto = {
 function buildServices(role = 'ADMIN') {
   return {
     prisma: {
-      vehicle: { findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }) },
+      vehicle: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c-1' }) },
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn(),
@@ -267,6 +270,11 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
         jest.fn().mockResolvedValue('WO-99'),
       ),
     ).resolves.toMatchObject({ id: 'wo-99' });
+    // AUT-1960: the acceptance carries the odometer over to the vehicle, tenant-scoped.
+    expect(services.prisma.vehicle.updateMany).toHaveBeenCalledWith({
+      where: { id: 'v-1', tenant_id: 'tenant-1' },
+      data: { mileage: 52000 },
+    });
     expect(services.auditService.recordTenantMutation).toHaveBeenCalledWith(
       expect.objectContaining({
         entityType: 'WorkshopOrder',

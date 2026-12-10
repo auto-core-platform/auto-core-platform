@@ -32,6 +32,7 @@ const ROUTES: Row[] = [
   { controller: WorkshopOrdersController, handler: 'create', method: 'POST', path: '/api/workshop/orders', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'cappedCount', method: 'GET', path: '/api/workshop/orders/capped-count', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'findAll', method: 'GET', path: '/api/workshop/orders', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopOrdersController, handler: 'lastOdometer', method: 'GET', path: '/api/workshop/orders/last-odometer', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'findOne', method: 'GET', path: '/api/workshop/orders/o1', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'updateOrder', method: 'PATCH', path: '/api/workshop/orders/o1', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'undoOrderNotes', method: 'POST', path: '/api/workshop/orders/o1/notes/undo', allowed: WITH_DEMO },

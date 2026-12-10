@@ -1010,7 +1010,14 @@
     "creating": "Creating order...",
     "submit": "Start service",
     "success": "Service started",
-    "error": "Failed to start service"
+    "error": "Failed to start service",
+    "lastKnown": "Last: {{km}} km on {{date}} ({{source}})",
+    "lastKnownNoDate": "Last: {{km}} km",
+    "odometerInvalid": "Invalid odometer",
+    "odometerLower": "Lower than last reading – please check.",
+    "odometerJump": "Unusually large jump – please check.",
+    "odometerConfirmed": "Confirmed.",
+    "confirmSubmit": "Start anyway"
   },
   "inspection": {
     "catalogueRef": {

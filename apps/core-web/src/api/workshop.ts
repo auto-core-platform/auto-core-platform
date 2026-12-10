@@ -90,6 +90,7 @@ export const workshopKeys = {
   holidaysAll: () => [...workshopKeys.all, 'holidays'] as const,
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
+  lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
 }
 
 export function useWorkshopTaskChecklist(orderId: string, taskId: string) {
@@ -624,6 +625,26 @@ export const useCatalogSearch = (
       return response.json()
     },
     enabled: enabled && normalizedQuery.length >= 2 && !!normalizedWorkshopOrderId,
+  })
+}
+
+export interface LastKnownOdometerResponse {
+  odometer: number | null
+  recordedAt: string | null
+  orderNumber: string | null
+  source: 'ORDER' | 'VEHICLE' | null
+}
+
+/** Last known odometer of a vehicle (newest order reading, else the vehicle record). */
+export function useLastKnownOdometer(vehicleId: string) {
+  return useQuery<LastKnownOdometerResponse>({
+    queryKey: workshopKeys.lastOdometer(vehicleId),
+    enabled: !!vehicleId,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/last-odometer?vehicleId=${encodeURIComponent(vehicleId)}`)
+      if (!response.ok) throw new Error('Failed to fetch last odometer')
+      return response.json()
+    },
   })
 }
 

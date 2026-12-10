@@ -515,6 +515,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await stubBackgroundApi(page)
       await mockVehicle(page)
       await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: notices, open_count: notices.length })
+      await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
       await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
       await mockJson(page, `/api/workshop/orders/${createdOrder.id}/estimates`, [])
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {

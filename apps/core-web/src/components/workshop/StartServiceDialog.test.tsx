@@ -24,6 +24,10 @@ function render(ui: ReactElement) {
   return rtlRender(<MemoryRouter>{ui}<LocationProbe /></MemoryRouter>)
 }
 
+function mockLastOdometer(data: unknown) {
+  ;(workshopApi.useLastKnownOdometer as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data })
+}
+
 function mockFailingCreate(error: unknown) {
   const mutate = vi.fn((_data: unknown, opts: { onError: (e: unknown) => void }) => opts.onError(error))
   ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
@@ -67,6 +71,48 @@ describe('StartServiceDialog', () => {
       mutate: vi.fn(),
       isPending: false,
     })
+    mockLastOdometer(undefined)
+  })
+
+  it('shows the last known reading and accepts a thousands separator (AUT-1960)', async () => {
+    mockLastOdometer({ odometer: 82310, recordedAt: '2026-03-14T09:00:00.000Z', orderNumber: 'WO-3', source: 'ORDER' })
+    const mutate = vi.fn()
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+    expect(await screen.findByTestId('odometer-last-known')).toHaveTextContent('Zuletzt: 82.310 km am 14.03.2026 (WO-3)')
+    const input = screen.getByLabelText(ss.odometer)
+    expect(input).toHaveAttribute('inputmode', 'numeric')
+    fireEvent.change(input, { target: { value: '87.450' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+    expect(mutate.mock.calls[0][0]).toMatchObject({ odometer: 87450, vehicleId: 'v1' })
+  })
+
+  it('warns on a lower reading and only submits after confirmation (AUT-1960)', async () => {
+    mockLastOdometer({ odometer: 82310, recordedAt: '2026-03-14T09:00:00.000Z', orderNumber: 'WO-3', source: 'ORDER' })
+    const mutate = vi.fn()
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '8745' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+    expect(await screen.findByText(ss.odometerLower)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: ss.confirmSubmit }))
+    await screen.findByText(new RegExp(ss.odometerConfirmed))
+    expect(mutate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+    expect(mutate.mock.calls[0][0]).toMatchObject({ odometer: 8745 })
+  })
+
+  it('shows no last-known line and no warning without history, and rejects unparsable text (AUT-1960)', async () => {
+    render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12abc' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+    expect(await screen.findByText(ss.odometerInvalid)).toBeInTheDocument()
+    expect(screen.queryByTestId('odometer-last-known')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('links the required odometer error to its input', async () => {

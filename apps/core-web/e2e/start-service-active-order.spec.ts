@@ -50,6 +50,7 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, [])
   await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
+  await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
