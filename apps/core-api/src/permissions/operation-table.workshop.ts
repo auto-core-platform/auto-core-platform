@@ -236,6 +236,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.createQuote': op(
+    'workshop.estimate.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.create': op(
     'workshop.estimate.create',
     BACK_OFFICE,

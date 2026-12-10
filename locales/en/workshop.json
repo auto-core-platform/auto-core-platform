@@ -230,6 +230,16 @@
       "openOnly": "Open tasks only",
       "all": "Hand over all"
     },
+    "completed": {
+      "title": "Done – ready for pickup",
+      "emptyTitle": "No finished cars",
+      "readyAt": "done since {{time}}",
+      "readyOn": "done since {{date}}, {{time}}",
+      "openOrder": "Open order {{orderNumber}}",
+      "hintAria": "About “Done – ready for pickup”",
+      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "open": "Open"
+    },
     "search": {
       "label": "Search board",
       "placeholder": "Plate, customer, order",
@@ -1609,6 +1619,10 @@
     "loadErrorFallback": "Could not load estimate.",
     "emptyEditable": "No estimate for this job yet.",
     "emptyReadonly": "No estimate was created for this job.",
+    "emptyClosed": {
+      "invoiced": "Order invoiced – no new estimate possible",
+      "completed": "Order completed – no new estimate possible"
+    },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunBannerTitle": "Job exceeds approved estimate",
@@ -2087,7 +2101,8 @@
     "loadMore": "Load more",
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
-    "loadErrorFallback": "Estimates could not be loaded."
+    "loadErrorFallback": "Estimates could not be loaded.",
+    "newEstimate": "New estimate"
   },
   "orderPicker": {
     "label": "Workshop order",
@@ -2335,5 +2350,21 @@
       "workshopByStatus": "Orders by status",
       "purchaseBillsOpen": "Open vendor bills"
     }
+  },
+  "estimateQuote": {
+    "title": "New estimate",
+    "customer": "Customer",
+    "customerPick": "Select customer",
+    "vehicle": "Vehicle",
+    "vehiclePick": "Select vehicle",
+    "vehicleNeedsCustomer": "Select a customer first",
+    "vehicleNone": "No vehicles",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "cancel": "Cancel",
+    "defaultTaskTitle": "Estimate",
+    "created": "Estimate created",
+    "reused": "Opened existing order",
+    "failed": "Could not create the estimate."
   }
 }
