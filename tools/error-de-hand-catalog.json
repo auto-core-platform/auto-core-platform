@@ -164,9 +164,11 @@
   "ESTIMATE_ALREADY_EXISTS": "Für diesen Werkstattauftrag existiert bereits ein Kostenvoranschlag. Erstellen Sie eine Revision.",
   "ESTIMATE_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
   "ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE": "Bitte bestätigen Sie noch die Hinweise und die Erklärung und tragen Sie Ihren vollständigen Namen ein.",
+  "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen.",
   "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": "Der Freigabe-Link kann derzeit nicht erstellt werden. Bitte versuchen Sie es später erneut.",
   "ESTIMATE_APPROVAL_NOT_FOUND": "Dieser Link ist ungültig.",
   "ESTIMATE_APPROVAL_RATE_LIMITED": "Zu viele Anfragen – bitte versuchen Sie es später erneut.",
+  "ESTIMATE_APPROVAL_SUPERSEDED": "Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.",
   "ESTIMATE_APPROVAL_UNAVAILABLE": "Dieser Link ist abgelaufen oder wurde schon verwendet.",
   "ESTIMATE_CONFLICT": "Der Kostenvoranschlag wurde beim Speichern geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
   "ESTIMATE_CUSTOMER_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
@@ -529,6 +531,7 @@
   "PART_NOT_AVAILABLE": "Teileposition erfordert einen Katalogartikel.",
   "PERSONAL_ITEMS": "Persönliche Gegenstände.",
   "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
+  "PICKERL_FOLLOW_UP_IN_PAST": "Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.",
   "PICKERL_CONSENT_BLOCKED": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
   "PICKERL_CONTACT_IN_FUTURE": "Der Kontaktzeitpunkt darf nicht in der Zukunft liegen.",
   "PICKERL_CONTACT_TOO_OLD": "Der Kontaktzeitpunkt liegt mehr als 12 Monate vor der Fälligkeit.",
@@ -889,5 +892,7 @@
   "PURCHASE_INVOICE_TOTAL_MISMATCH": "Die Summe weicht vom Betrag laut Beleg ab. Bitte bestätigen.",
   "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
+  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Diese Bühne ist durch eine Online-Anfrage von {{customerName}} reserviert.",
+  "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Diese Bühne ist durch eine Online-Anfrage reserviert.",
   "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto."
 }

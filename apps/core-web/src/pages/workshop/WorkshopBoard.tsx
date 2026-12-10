@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   DndContext,
   DragOverlay,
+  MeasuringStrategy,
 } from '@dnd-kit/core'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -15,8 +16,10 @@ import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
+import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
+import { workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
@@ -79,6 +82,7 @@ export default function WorkshopBoard() {
   )
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
+  const completedOrders = React.useMemo(() => boardData?.completed ?? [], [boardData])
 
   const mechanicNameById = React.useMemo(
     () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
@@ -146,6 +150,8 @@ export default function WorkshopBoard() {
           <DndContext
             sensors={sensors}
             accessibility={accessibility}
+            collisionDetection={workshopBoardCollisionDetection}
+            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
             onDragStart={dragHandlers.onDragStart}
             onDragEnd={dragHandlers.onDragEnd}
             onDragCancel={dragHandlers.onDragCancel}
@@ -167,9 +173,11 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
+                  onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
                 />
               ))}
+              <WorkshopBoardCompletedSection orders={completedOrders} />
             </HorizontalScrollArea>
 
             <DragOverlay dropAnimation={null}>

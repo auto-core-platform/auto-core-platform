@@ -54,6 +54,8 @@ const baseTransfer: StockTransfer = {
       fromBinName: null,
       toBinCode: null,
       toBinName: null,
+      availableQty: null,
+      availableByBin: null,
     },
   ],
 }
