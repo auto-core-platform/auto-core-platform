@@ -118,6 +118,7 @@ describe('WorkshopBoard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     accessMock.current = accessForRole('OWNER')
     capturedOnDragEnd = null
     capturedOnDragStart = null
@@ -223,6 +224,40 @@ describe('WorkshopBoard', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Demo Mechanic A' }))
     expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
+  })
+
+  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-waiting order, nothing is assignable', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={['/workshop/board?view=status']}>
+          <WorkshopBoard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus })).toBeChecked()
+    for (const id of ['scheduled', 'intake', 'inProgress', 'waiting', 'done']) {
+      expect(screen.getByTestId(`board-column-${id}`)).toBeInTheDocument()
+    }
+    const waiting = screen.getByTestId('board-column-waiting')
+    expect(within(waiting).getByText('WO-2026-0001')).toBeInTheDocument()
+    expect(within(screen.getByTestId('board-column-intake')).queryByText('WO-2026-0001')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Zuweisen/ })).toBeNull()
+    expect(screen.queryByTestId('board-column-unassigned')).toBeNull()
+    expect(assignMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the status toggle is clicked THEN the status view and its lanes show', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopBoard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus }))
+    expect(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus })).toBeChecked()
+    expect(screen.getByTestId('board-column-waiting')).toBeInTheDocument()
   })
 
   it('opens a visible Assign menu for the order and sends the chosen mechanic id', () => {
@@ -414,6 +449,21 @@ describe('WorkshopBoard', () => {
       expect(screen.getByTestId('workshop-order-card-order-1')).not.toHaveAttribute('aria-busy', 'true')
       expect(toast.error).toHaveBeenCalledWith(message)
     })
+
+    it.each([
+      ['order closed (422)', 422, 'WORKSHOP_BOARD_ORDER_NOT_ACTIVE'],
+      ['order gone (404)', 404, 'WORKSHOP_BOARD_ORDER_NOT_FOUND'],
+      ['mechanic inactive (404)', 404, 'WORKSHOP_BOARD_MECHANIC_INACTIVE'],
+      ['employee not a mechanic (422)', 422, 'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE'],
+    ] as const)('names order and reason for a rejected move: %s', async (_name, status, code) => {
+      const { failMove } = dropOnMechanic()
+
+      await act(async () => {
+        failMove(Object.assign(new Error('rejected'), { status, data: { code } }))
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(errorsDe.codes[code].replace('{{orderNumber}}', 'WO-2026-0001'))
+    })
   })
 
   it('announces drag events with the order number and column label instead of ids', () => {
@@ -472,7 +522,7 @@ describe('WorkshopBoard', () => {
   // AUT-952: Kompakte Texte — cards with NO_PARTS do not show a repeated "Keine Teile" chip.
   it('WHEN a board card has partsStatus NO_PARTS THEN no Keine Teile chip is rendered', () => {
     const queryClient = createQueryClient()
-    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
         data: [
           {

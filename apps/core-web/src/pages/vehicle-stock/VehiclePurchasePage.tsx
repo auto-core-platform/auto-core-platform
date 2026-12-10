@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { useVendors } from '@/api/vendors'
+import { usePurchaseVendors } from './use-purchase-vendors'
 import {
   useCreateVehiclePurchase,
   useUpdateVehiclePurchase,
@@ -138,7 +138,7 @@ export default function VehiclePurchasePage() {
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
   const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId, learnFromError)
-  const { data: vendorsResponse } = useVendors({ page: 1, pageSize: 50, filters: [] })
+  const vendors = usePurchaseVendors(form.vendor_id)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const lastSavedSerialized = useRef<string | null>(null)
@@ -214,8 +214,6 @@ export default function VehiclePurchasePage() {
     access,
     t('purchase.title'),
   )
-
-  const vendors = vendorsResponse?.data ?? []
 
   return (
     <div className="space-y-6">

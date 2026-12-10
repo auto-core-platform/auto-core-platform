@@ -219,6 +219,129 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByTestId('board-column-unassigned')).toBeVisible()
   })
 
+  test.describe('Status view (AUT-1863)', () => {
+    // All five lanes fit side by side, so each screenshot shows every lane header, count and card.
+    test.use({ viewport: { width: 1920, height: 1080 } })
+
+    const statusOrder = (id: string, orderNumber: string, patch: Record<string, unknown>) => ({
+      ...mockUnassignedOrder,
+      id,
+      orderNumber,
+      ...patch,
+    })
+    const statusOrders = [
+      statusOrder('st-1', 'WO-2026-0001', { status: 'SCHEDULED' }),
+      statusOrder('st-2', 'WO-2026-0002', { status: 'INTAKE' }),
+      statusOrder('st-3', 'WO-2026-0003', { status: 'IN_PROGRESS', partsStatus: 'WAITING' }),
+      statusOrder('st-4', 'WO-2026-0004', { status: 'INTAKE', partsStatus: 'SHORTAGE' }),
+      statusOrder('st-5', 'WO-2026-0005', {
+        status: 'IN_PROGRESS',
+        tasks: [{ id: 't-1', title: 'Service', status: 'IN_PROGRESS', mechanicId: null, lineItems: [] }],
+      }),
+      statusOrder('st-9', 'WO-2026-0009', {
+        status: 'IN_PROGRESS',
+        tasks: [{ id: 't-9', title: 'Bremsen', status: 'WAITING_CUSTOMER', mechanicId: null, lineItems: [] }],
+      }),
+      statusOrder('st-6', 'WO-2026-0006', { status: 'COMPLETED' }),
+      statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
+    ]
+
+    /** Like the real API: finished orders only come back when `includeDone=true` is asked for (status view). */
+    async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
+      const boardUrls: string[] = []
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        boardUrls.push(route.request().url())
+        if (failBoard) {
+          await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+          return
+        }
+        const includeDone = route.request().url().includes('includeDone=true')
+        const data = empty
+          ? []
+          : statusOrders.filter((order) => includeDone || !['COMPLETED', 'INVOICED'].includes(order.status as string))
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+      })
+      return boardUrls
+    }
+
+    test('WHEN "Nach Status" is chosen THEN the URL carries view=status and Wartet lists parts and approval waits', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.addInitScript(() => window.localStorage.removeItem('workshop-board-view-mode'))
+      const boardUrls = await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+      expect(boardUrls.every((url) => !url.includes('includeDone'))).toBe(true)
+
+      await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus }).click()
+      await expect(page).toHaveURL(/[?&]view=status/)
+
+      const waiting = page.getByTestId('board-column-waiting')
+      await expect(waiting.getByText('WO-2026-0003')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0004')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0009')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0005')).toHaveCount(0)
+      await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0005')).toBeVisible()
+      // Finished orders come from includeDone=true; the other views never ask for them.
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0006')).toBeVisible()
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0007')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
+      expect(boardUrls.some((url) => url.includes('includeDone=true'))).toBe(true)
+      await expect(page.getByTestId('board-column-unassigned')).toHaveCount(0)
+      await waiting.scrollIntoViewIfNeeded()
+      expect(errors).toEqual([])
+      await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN /workshop/board?view=status is opened THEN the status view is selected', async ({ page }, testInfo) => {
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      await expect(page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus })).toBeChecked()
+      await expect(page.getByTestId('board-column-scheduled')).toBeVisible()
+      await testInfo.attach('status-view-url-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      const card = page.getByTestId('workshop-order-card-st-3')
+      await expect(card).toBeVisible()
+      await expect(card.getByRole('button')).toHaveCount(0)
+      await testInfo.attach('status-view-readonly-de-1920', {
+        body: await page.getByTestId('board-column-waiting').screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN the board has no orders THEN all five lanes show the empty text', async ({ page }, testInfo) => {
+      await setup(page, false, true)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      for (const lane of ['scheduled', 'intake', 'inProgress', 'waiting', 'done']) {
+        await expect(page.getByTestId(`board-column-${lane}`).getByText(DE_WORKSHOP.board.emptyColumn)).toBeVisible()
+      }
+      await testInfo.attach('status-view-empty-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN loading the board fails THEN the load error shows in the status view', async ({ page }, testInfo) => {
+      await setup(page, true)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      await expect(page.getByText(DE_WORKSHOP.board.loadError.title)).toBeVisible()
+      await testInfo.attach('status-view-error-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the status view is opened at 375px THEN the toggle fits and the page does not scroll sideways', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      const status = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus })
+      await expect(status).toBeVisible()
+      expect((await status.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await expectNoPageScroll(page)
+      await testInfo.attach('status-view-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+
   test('View mode persists across page refreshes via localStorage', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
@@ -293,6 +416,92 @@ test.describe('Blueprint: Workshop Board', () => {
 
     // Unassigned column still visible alongside the empty state
     await expect(page.getByText(DE_WORKSHOP.board.unassigned)).toBeVisible()
+  })
+
+  test.describe('AUT-1860 day filter', () => {
+    const TOMORROW_ORDER = {
+      ...mockUnassignedOrder,
+      id: 'ws-board-tomorrow',
+      orderNumber: 'WO-2026-0001-LATER',
+      mechanicId: MECHANIC_ID,
+    }
+
+    /** Mirrors the server: the later order only appears once the selected day reaches its appointment. */
+    async function routeBoardByDate(page: import('@playwright/test').Page, requestedDates: string[]) {
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      const tomorrow = '2999-01-02'
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        const date = new URL(route.request().url()).searchParams.get('date') ?? ''
+        requestedDates.push(date)
+        const data = date >= tomorrow ? [mockOrder, TOMORROW_ORDER] : [mockOrder]
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+      })
+    }
+
+    for (const width of [1280, 375] as const) {
+      test(`WHEN the board opens at ${width}px THEN it shows today and a later appointment is not in the column`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await page.setViewportSize({ width, height: 812 })
+        const requestedDates: string[] = []
+        await routeBoardByDate(page, requestedDates)
+        await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+        await expect(page.getByText('WO-2026-0001', { exact: true })).toBeVisible()
+        await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
+        await expect(page.getByRole('button', { name: DE_WORKSHOP.board.day.today })).toBeDisabled()
+        expect(requestedDates[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        if (width === 375) {
+          await expectNoPageScroll(page)
+          const next = await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).boundingBox()
+          expect(next?.width ?? 0).toBeGreaterThanOrEqual(44)
+          expect(next?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+        expect(errors).toEqual([])
+        await testInfo.attach(`workshop-board-day-today-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+
+    test('WHEN ?date= names the appointment day THEN the later order shows and a reload keeps the day', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requestedDates: string[] = []
+      await routeBoardByDate(page, requestedDates)
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await corePage.navigate('/workshop/board?date=2999-01-02')
+
+      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+      await page.reload()
+      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+      expect(page.url()).toContain('date=2999-01-02')
+      expect(requestedDates.at(-1)).toBe('2999-01-02')
+      expect(errors).toEqual([])
+      await testInfo.attach('workshop-board-day-later-date-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN next day is clicked THEN ?date= changes and the board reloads for that day', async ({ page }, testInfo) => {
+      const requestedDates: string[] = []
+      await routeBoardByDate(page, requestedDates)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?date=2999-01-01')
+      await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
+
+      await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).click()
+
+      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+      await expect(page).toHaveURL(/date=2999-01-02/)
+      await page.getByRole('link', { name: DE_WORKSHOP.board.day.today }).click()
+      await expect(page).not.toHaveURL(/date=/)
+      await testInfo.attach('workshop-board-day-next-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
   })
 
   for (const endpoint of ['/api/workshop/board/active', '/api/workshop/resources'] as const) {

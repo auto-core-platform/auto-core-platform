@@ -599,6 +599,10 @@
       "exportDownloadFailed": "Failed to download accounting export",
       "checksumMismatch": "The file is corrupt or was modified.",
       "readinessLoadFailed": "Failed to load export readiness"
+    },
+    "followUp": {
+      "loadFailed": "Could not load the follow-up history",
+      "recordFailed": "Could not save the follow-up"
     }
   },
   "customFields": {

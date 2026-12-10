@@ -1,11 +1,10 @@
-import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { useMySites, useSetActiveSite } from '@/api/sites'
+import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
@@ -17,9 +16,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
+import { CapacityWeekToolbar } from '@/components/workshop/capacity/CapacityWeekToolbar'
+import { CapacityWeekView } from '@/components/workshop/capacity/CapacityWeekView'
 import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
-import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { useCapacityWeekParam } from '@/features/workshop/capacity-week-param'
+import { addLocalDays } from '@/features/workshop/planner/planner-time'
 
 function CapacityOverbookedInfoPopover() {
   const { t } = useTranslation('workshop')
@@ -30,9 +31,14 @@ function CapacityOverbookedInfoPopover() {
   )
 }
 
+function CapacityHolidaysHint({ weekStart }: { weekStart: string | undefined }) {
+  if (!weekStart) return null
+  return <MissingHolidaysHint variant="openDays" startOn={weekStart} endOn={addLocalDays(weekStart, 6)} />
+}
+
 export default function WorkshopCapacityPage() {
   const { t } = useTranslation('workshop')
-  const [anchorWeek, setAnchorWeek] = React.useState<string | undefined>(undefined)
+  const [anchorWeek, setAnchorWeek] = useCapacityWeekParam()
   const capacity = useWorkshopCapacityWeek(anchorWeek)
   const session = useAuthSession()
   const sites = useMySites()
@@ -43,10 +49,6 @@ export default function WorkshopCapacityPage() {
   const siteList = sites.data ?? []
   const activeSiteId = session.data?.activeSiteId ?? null
   const activeSite = siteList.find((site) => site.id === activeSiteId)
-
-  const shiftWeek = (days: number) => {
-    if (shownWeekStart) setAnchorWeek(addLocalDays(shownWeekStart, days))
-  }
 
   return (
     <div className="space-y-6">
@@ -78,37 +80,11 @@ export default function WorkshopCapacityPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('capacity.page.previousWeek')}
-            disabled={!shownWeekStart}
-            onClick={() => shiftWeek(-7)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button variant="outline" onClick={() => setAnchorWeek(undefined)}>
-            {t('capacity.page.thisWeek')}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('capacity.page.nextWeek')}
-            disabled={!shownWeekStart}
-            onClick={() => shiftWeek(7)}
-          >
-            <ChevronRight />
-          </Button>
-          {week ? (
-            <p className="ml-2 text-sm font-medium text-foreground">
-              {formatDateLabel(week.weekStart, week.timezone)} –{' '}
-              {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
-            </p>
-          ) : null}
-        </div>
+        <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
         <CapacityOverbookedInfoPopover />
       </div>
+
+      <CapacityHolidaysHint weekStart={shownWeekStart} />
 
       {capacity.isError && !week ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
@@ -137,7 +113,7 @@ export default function WorkshopCapacityPage() {
           aria-busy={capacity.isPlaceholderData}
           className={capacity.isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
         >
-          <CapacityWeekGrid week={week} />
+          <CapacityWeekView week={week} />
         </div>
         </>
       )}

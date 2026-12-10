@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Clock, FileUp, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Clock, FileUp, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -10,10 +10,11 @@ import {
   canDeletePurchaseOrder,
   canCreateVendor,
   canDeleteVendor,
-  canUpdateVendor,
+  canOpenDataImport,
   canReadPurchaseOrder,
   canReceivePurchaseOrder,
   canSendPurchaseOrder,
+  canUpdateVendor,
   canUpdatePurchaseOrder,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionChild, type EntityActionDefinition } from './entity-action'
@@ -42,7 +43,7 @@ export type PurchaseOrderListActionContext = {
   onFilterOverdue: () => void
 }
 
-export type VendorActionRecord = Pick<Vendor, 'id' | 'name'>
+export type VendorActionRecord = Pick<Vendor, 'id' | 'name'> & Partial<Pick<Vendor, 'is_active'>>
 
 export type VendorListActionContext = {
   navigate: NavigateFunction
@@ -53,6 +54,10 @@ export type VendorListActionContext = {
 export type VendorDetailActionContext = {
   navigate: NavigateFunction
   onDelete: (vendorId: string) => void | Promise<void>
+}
+
+export type VendorStatusActionContext = {
+  onSetActive: (vendorId: string, isActive: boolean) => void | Promise<void>
 }
 
 export function purchaseOrderItemDeleteActionId(itemId: string): string {
@@ -266,13 +271,13 @@ export function createVendorListActions(t: TFunction<'finance'>) {
   return { create, remove }
 }
 
-export function createVendorDetailActions(t: TFunction<'finance'>) {
+export function createVendorDetailActions(t: TFunction<'finance'>, isActive = true) {
   const importPriceList: EntityActionDefinition<VendorActionRecord, Pick<VendorDetailActionContext, 'navigate'>> = {
     id: ENTITY_ACTION_IDS.vendorImportPriceList,
     kind: 'navigate',
     label: t('vendors.detail.importPriceList'),
     icon: FileUp,
-    isAllowed: canUpdateVendor,
+    isAllowed: canOpenDataImport,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`)
@@ -285,7 +290,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     label: t('vendors.detail.purchaseOrder'),
     icon: Package,
     isAllowed: canCreatePurchaseOrder,
-    isEnabled: () => true,
+    isEnabled: (vendor) => vendor.is_active !== false,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-orders/new?vendorId=${vendor.id}`)
     },
@@ -297,13 +302,24 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     label: t('vendors.detail.purchaseBill'),
     icon: ReceiptText,
     isAllowed: canCreateBillFromPurchaseOrder,
-    isEnabled: () => true,
+    isEnabled: (vendor) => vendor.is_active !== false,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-bills/new?vendorId=${vendor.id}`)
     },
   }
 
-  return { importPriceList, newPurchaseOrder, newPurchaseBill }
+  /** AUT-1835: deactivates an active vendor and reactivates an inactive one; the label follows `isActive`. */
+  const toggleActive: EntityActionDefinition<Pick<Vendor, 'id' | 'is_active'>, VendorStatusActionContext> = {
+    id: ENTITY_ACTION_IDS.vendorToggleActive,
+    kind: 'run',
+    label: t(isActive ? 'vendors.detail.deactivate' : 'vendors.detail.activate'),
+    icon: Power,
+    isAllowed: canUpdateVendor,
+    isEnabled: () => true,
+    run: (vendor, { onSetActive }) => onSetActive(vendor.id, !vendor.is_active),
+  }
+
+  return { importPriceList, newPurchaseOrder, newPurchaseBill, toggleActive }
 }
 
 type DetailMarkSent = { orderId: string; run: () => void | Promise<void> }

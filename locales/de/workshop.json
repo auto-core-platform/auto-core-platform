@@ -167,11 +167,26 @@
     "title": "Werkstattboard",
     "description": "Aufträge per Drag & Drop Mechanikern und Hebebühnen zuweisen.",
     "loading": "Board wird geladen…",
+    "day": {
+      "previous": "Vorheriger Tag",
+      "today": "Heute",
+      "next": "Nächster Tag"
+    },
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
-      "byBay": "Nach Hebebühne"
+      "byBay": "Nach Hebebühne",
+      "byStatus": "Nach Status"
     },
+    "statusColumns": {
+      "scheduled": "Geplant",
+      "intake": "Annahme",
+      "inProgress": "In Arbeit",
+      "waiting": "Wartet",
+      "done": "Fertig"
+    },
+    "statusWaitingHintAria": "Hinweis zu Wartet",
+    "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
     "loadError": {
       "title": "Board konnte nicht geladen werden"
@@ -214,6 +229,16 @@
       "cancel": "Abbrechen",
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
+    },
+    "search": {
+      "label": "Board durchsuchen",
+      "placeholder": "Kennzeichen, Kunde, Auftrag",
+      "partsWaiting": "Teile wartend",
+      "overdue": "Überfällig",
+      "clear": "Zurücksetzen",
+      "noMatches": "Keine Treffer",
+      "matches_one": "{{count}} Treffer",
+      "matches_other": "{{count}} Treffer"
     }
   },
   "mechanic": {
@@ -496,7 +521,27 @@
     "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
     "scheduleStartMissed": "Start verpasst",
-    "scheduleWindowAria": "Termin {{window}}"
+    "scheduleWindowAria": "Termin {{window}}",
+    "progress": "{{done}}/{{total}} Aufgaben",
+    "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
+    "tasksToggle": "Aufgaben ein-/ausklappen",
+    "runningSince": "Läuft seit {{time}} ({{name}})",
+    "paused": "Pausiert: {{reason}}",
+    "pauseReasons": {
+      "WAITING_PARTS": "wartet auf Teile",
+      "WAITING_CUSTOMER": "wartet auf Kunde",
+      "AUTO_SHIFT_CLOSE": "Schichtende",
+      "SWITCHED_TO_HIGHER_PRIORITY": "Wechsel auf höhere Priorität",
+      "OTHER": "Sonstiges"
+    },
+    "taskStatus": {
+      "NOT_STARTED": "Offen",
+      "IN_PROGRESS": "In Arbeit",
+      "WAITING_PARTS": "Wartet auf Teile",
+      "WAITING_CUSTOMER": "Wartet auf Kunde",
+      "PAUSED": "Pausiert",
+      "DONE": "Erledigt"
+    }
   },
   "planner": {
     "viewMode": {
@@ -798,6 +843,10 @@
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
     "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
+    "onlineRequest": "Online-Anfrage vom {{date}}",
+    "onlineRequestType": "Terminart: {{type}}",
+    "onlineRequestMessage": "Kundennachricht: {{message}}",
+    "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "printJobCard": "Jobkarte drucken",
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
@@ -872,18 +921,17 @@
     }
   },
   "estimateSend": {
-    "title": "Version {{version}} an Kunden senden?",
+    "title": "Version {{version}} übergeben?",
     "description": "Mit dem Versand wird der Stand des Auftrags als Momentaufnahme festgeschrieben. Spätere Änderungen am Auftrag wirken erst nach einer neuen Version.",
     "recipient": "Empfänger:",
     "validity": "Gültigkeit:",
     "validityValue": "gültig 14 Tage ab Versand",
-    "notifyEmail": "Per E-Mail an den Kunden senden",
     "emailMissing": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
-    "recordOnly": "Der Versand wird nur im Auftrag erfasst. Es wird keine E-Mail gesendet.",
     "emailConfirmed": "Der Kunde hat mir diese E-Mail-Adresse für die Auftragskommunikation mitgeteilt.",
     "cancel": "Abbrechen",
+    "sendEmail": "Per E-Mail senden",
+    "printHandOver": "Drucken und aushändigen",
     "sending": "Wird gesendet…",
-    "send": "Senden",
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -1028,6 +1076,9 @@
       "dayBooked": "{{hours}} gebucht",
       "inactiveBay": "inaktiv"
     },
+    "dayView": {
+      "days": "Tage der Woche"
+    },
     "cell": {
       "closed": "Geschlossen",
       "closedWithOrdersOne": "Geschlossen, {{count}} Auftrag eingeplant",
@@ -1055,6 +1106,7 @@
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
@@ -1559,6 +1611,11 @@
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
     "versionDraftSubline": "Entwurf · noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
+    "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
+    "sentChannel": {
+      "EMAIL": "per E-Mail",
+      "IN_PERSON": "persönlich"
+    },
     "gross": "Brutto {{amount}}",
     "preview": "(Vorschau)",
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
@@ -1590,7 +1647,7 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
-      "sent": "Version {{version}} gesendet",
+      "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },
@@ -1923,6 +1980,7 @@
       "CHECK_IN_MEDIA_INVALID": "Mindestens ein Foto ist für diese Annahme nicht gültig.",
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Ihr Benutzerkonto ist keinem aktiven Mitarbeiter dieses Betriebs zugeordnet. Bitte lassen Sie es von einem Administrator verknüpfen.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Bitte tragen Sie den Namen ein, bestätigen Sie den Hinweis und lassen Sie unterschreiben, bevor Sie abschließen.",
+      "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
       "UPLOAD_ID_REUSED": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen."
     },
     "inspection": {
@@ -2059,6 +2117,7 @@
     "loanerNoShowKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Buchungsanfrage annehmen",
+    "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
@@ -2178,8 +2237,20 @@
     "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
     "type": "Terminart",
     "slot": "Termin",
+    "bay": "Hebebühne",
     "holdUntil": "Reserviert bis",
     "accept": "Annehmen",
+    "reschedule": "Anderer Termin",
+    "rescheduleTitle": "Anderen Termin annehmen?",
+    "rescheduleConfirm": "Mit diesem Termin annehmen",
+    "slotsTitle": "Freie Termine",
+    "slotsHintLabel": "Info zu freien Terminen",
+    "slotsHint": "Der Kunde erhält die Bestätigung mit dem neuen Termin. Die reservierte Zeit wird frei.",
+    "slotsHours": "Dauer (h)",
+    "slotsFrom": "Ab Datum",
+    "slotsSearch": "Suchen",
+    "slotsEmpty": "Keine freien Termine",
+    "slotsError": "Termine konnten nicht geladen werden",
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
@@ -2188,7 +2259,9 @@
     "candidateBlocked": "Gesperrt",
     "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
-    "accepted": "Anfrage angenommen",
+    "acceptedAt": "{{number}} für {{when}} angelegt",
+    "openOrder": "Auftrag öffnen",
+    "order": "Auftrag",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",
@@ -2197,12 +2270,29 @@
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
       "CONTACT_US": "Bitte anrufen",
-      "OTHER": "Sonstiges"
+      "OTHER": "Sonstiges",
+      "EXPIRED": "Keine Entscheidung rechtzeitig",
+      "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
-    "rejectFailed": "Ablehnen fehlgeschlagen"
+    "rejectFailed": "Ablehnen fehlgeschlagen",
+    "tabOpen": "Offen",
+    "tabDone": "Erledigt",
+    "searchLabel": "Erledigte Anfragen durchsuchen",
+    "searchPlaceholder": "Name, Kennzeichen oder E-Mail",
+    "status": {
+      "ACCEPTED": "Angenommen",
+      "REJECTED": "Abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    },
+    "decidedAt": "Entschieden",
+    "openOrder": "Auftrag {{number}} öffnen",
+    "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
+    "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
+    "historyEmpty": "Noch keine erledigten Anfragen",
+    "historyNoMatch": "Keine Treffer"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

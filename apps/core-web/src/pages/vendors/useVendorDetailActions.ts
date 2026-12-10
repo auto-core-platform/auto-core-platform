@@ -6,6 +6,7 @@ import type { Vendor } from '@/api/types'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { isVendorEmailRefused } from './vendor-email-field'
 
 type EditableVendorField = 'name' | 'email' | 'account_number'
 
@@ -22,7 +23,9 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
       if (!vendor) return Promise.reject(new Error('missing vendor'))
       return updateVendor.mutateAsync({ id: vendor.id, data: { [field]: value } })
     },
-    isOptimistic: (field, value) => isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
+    // The e-mail is validated by the server: the editor stays open with the input so a refusal is shown at the field.
+    isOptimistic: (field, value) => field !== 'email' && isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
+    isShownAtField: (error, field) => field === 'email' && isVendorEmailRefused(error),
     successMessage: t('vendors.detail.toast.updated', { ns: 'finance' }),
     failureMessage: t('vendors.detail.toast.updateFailed', { ns: 'finance' }),
   })
@@ -64,7 +67,19 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
     }
   }
 
+  /** Deactivate or reactivate (AUT-1835); inactive vendors leave the pickers for new documents. */
+  const setActive = async (isActive: boolean) => {
+    if (!vendor) return
+    try {
+      await updateVendor.mutateAsync({ id: vendor.id, data: { isActive } })
+      toast.success(t(isActive ? 'vendors.detail.toast.activated' : 'vendors.detail.toast.deactivated', { ns: 'finance' }))
+    } catch (statusError: unknown) {
+      errorToast(statusError, t('vendors.detail.toast.statusFailed', { ns: 'finance' }))
+    }
+  }
+
   return {
+    setActive,
     brandIds,
     saveField,
     changeBrands,
