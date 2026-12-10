@@ -16,6 +16,7 @@ type MockVersion = {
   status: 'DRAFT' | 'SENT' | 'SUPERSEDED'
   pdf_generated_at: string | null
   pdf_generation_error: string | null
+  sent_channel?: 'EMAIL' | 'IN_PERSON'
 }
 
 type MockEstimateState = {
@@ -29,6 +30,7 @@ function versionSummary(version: MockVersion) {
     version: version.version,
     status: version.status,
     sent_at: sent ? '2026-10-10T08:05:00.000Z' : null,
+    sent_channel: sent ? (version.sent_channel ?? 'EMAIL') : null,
     valid_from: sent ? '2026-10-10T08:05:00.000Z' : null,
     valid_until: sent ? '2026-10-24T08:05:00.000Z' : null,
     total_net: sent ? '180.00' : null,
@@ -58,7 +60,7 @@ function estimateResponse(state: MockEstimateState) {
 }
 
 test.describe('Workshop order: Kostenvoranschlag', () => {
-  test('advisor creates, sends, revises, sends again and downloads the revised PDF', async ({ page }) => {
+  test('advisor emails v1, hands over v2 at the counter in one step and sees both channels', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({
       id: ORDER_ID,
@@ -101,9 +103,16 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
       const versionId = match?.[1] ?? ''
       const action = match?.[2] ?? ''
       if (action === 'send' && route.request().method() === 'POST') {
+        const notifyByEmail = (route.request().postDataJSON() as { notifyCustomerByEmail?: boolean } | null)
+          ?.notifyCustomerByEmail === true
         state.versions = state.versions.map((version) => {
           if (version.id === versionId) {
-            return { ...version, status: 'SENT', pdf_generated_at: '2026-10-10T08:05:01.000Z' }
+            return {
+              ...version,
+              status: 'SENT',
+              sent_channel: notifyByEmail ? 'EMAIL' : 'IN_PERSON',
+              pdf_generated_at: '2026-10-10T08:05:01.000Z',
+            }
           }
           return version.status === 'SENT' ? { ...version, status: 'SUPERSEDED' } : version
         })
@@ -167,8 +176,11 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     await page.getByRole('button', { name: 'An Kunden senden' }).click()
     const sendDialog = page.getByRole('dialog')
     await sendDialog.getByRole('checkbox', { name: CONTACT_CONFIRMATION }).check()
-    await sendDialog.getByRole('button', { name: 'Senden' }).click()
+    await expect(sendDialog.getByRole('button', { name: 'Drucken und aushändigen' })).toBeVisible()
+    await testInfo.attach('estimate-send-dialog-two-ways-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await sendDialog.getByRole('button', { name: 'Per E-Mail senden' }).click()
     await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
+    await expect(page.getByTestId('estimate-version-1')).toContainText('per E-Mail')
 
     // 3. Revise: version 2 is a DRAFT, and version 1 stays listed.
     await page.getByRole('button', { name: 'Neue Version erstellen' }).click()
@@ -179,11 +191,16 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     await page.getByRole('button', { name: 'An Kunden senden' }).click()
     const revisedDialog = page.getByRole('dialog')
     await expect(revisedDialog.getByRole('checkbox', { name: CONTACT_CONFIRMATION })).toHaveCount(0)
-    await revisedDialog.getByRole('button', { name: 'Senden' }).click()
+    // 5. Hand over at the counter: freezes version 2 and opens its PDF in the same step.
+    const handOverDownload = page.waitForEvent('download')
+    await revisedDialog.getByRole('button', { name: 'Drucken und aushändigen' }).click()
+    expect((await handOverDownload).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
     await expect(page.getByTestId('estimate-version-1')).toContainText('Ersetzt')
     await expect(page.getByTestId('estimate-version-2')).toContainText('Gesendet')
+    await expect(page.getByTestId('estimate-version-2')).toContainText('persönlich')
+    await testInfo.attach('estimate-handed-over-channel-de', { body: await page.screenshot(), contentType: 'image/png' })
 
-    // 5. Download the revised PDF.
+    // 6. The PDF stays downloadable from the card.
     const download = page.waitForEvent('download')
     await page.getByTestId('estimate-version-2').getByRole('button', { name: 'PDF herunterladen' }).click()
     expect((await download).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')

@@ -13242,6 +13242,11 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
             sent_at: string | null;
+            /**
+             * @description How the version reached the customer; null while a draft.
+             * @enum {string|null}
+             */
+            sent_channel: "EMAIL" | "IN_PERSON" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
@@ -13400,6 +13405,11 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
             sent_at: string | null;
+            /**
+             * @description How the version reached the customer; null while a draft.
+             * @enum {string|null}
+             */
+            sent_channel: "EMAIL" | "IN_PERSON" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;

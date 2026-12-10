@@ -707,6 +707,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
         version: 1,
         status: 'SENT',
         sent_at: '2026-10-10T08:05:00.000Z',
+        sent_channel: null,
         valid_from: null,
         valid_until: '2026-10-24T08:05:00.000Z',
         total_net: '180.00',

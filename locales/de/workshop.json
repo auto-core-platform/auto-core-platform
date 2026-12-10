@@ -877,18 +877,17 @@
     }
   },
   "estimateSend": {
-    "title": "Version {{version}} an Kunden senden?",
+    "title": "Version {{version}} übergeben?",
     "description": "Mit dem Versand wird der Stand des Auftrags als Momentaufnahme festgeschrieben. Spätere Änderungen am Auftrag wirken erst nach einer neuen Version.",
     "recipient": "Empfänger:",
     "validity": "Gültigkeit:",
     "validityValue": "gültig 14 Tage ab Versand",
-    "notifyEmail": "Per E-Mail an den Kunden senden",
     "emailMissing": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
-    "recordOnly": "Der Versand wird nur im Auftrag erfasst. Es wird keine E-Mail gesendet.",
     "emailConfirmed": "Der Kunde hat mir diese E-Mail-Adresse für die Auftragskommunikation mitgeteilt.",
     "cancel": "Abbrechen",
+    "sendEmail": "Per E-Mail senden",
+    "printHandOver": "Drucken und aushändigen",
     "sending": "Wird gesendet…",
-    "send": "Senden",
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -1564,6 +1563,11 @@
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
     "versionDraftSubline": "Entwurf · noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
+    "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
+    "sentChannel": {
+      "EMAIL": "per E-Mail",
+      "IN_PERSON": "persönlich"
+    },
     "gross": "Brutto {{amount}}",
     "preview": "(Vorschau)",
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
@@ -1595,7 +1599,7 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
-      "sent": "Version {{version}} gesendet",
+      "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },

@@ -19,6 +19,9 @@ import type { Customer } from '@/api/types'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
+/** How the version reaches the customer: an emailed link, or printed and handed over at the counter. */
+export type EstimateSendChannel = 'EMAIL' | 'IN_PERSON'
+
 export type EstimateSendCustomer = components['schemas']['WorkshopCustomerSummaryDto']
 
 export function describeSendError(error: unknown): string {
@@ -38,7 +41,7 @@ interface EstimateSendDialogProps {
   customer: EstimateSendCustomer | null
   isSending: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
-  onSend: (version: WorkshopEstimateVersionSummary, notifyCustomerByEmail: boolean) => Promise<void>
+  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => Promise<void>
   onClose: () => void
 }
 
@@ -50,27 +53,26 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
   const { t } = useTranslation('workshop')
   const customerQuery = useCustomer<Customer>(customer?.id ?? '')
   const updateCustomer = useUpdateCustomer()
-  const [notifyOverride, setNotifyOverride] = useState<boolean | null>(null)
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [working, setWorking] = useState(false)
 
   const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
   const hasEmail = email.length > 0
-  const notify = hasEmail && (notifyOverride ?? true)
   const contactConfirmedOnServer = customerQuery.data?.contact_email_ok === true
-  const needsConfirmation = notify && !contactConfirmedOnServer
+  const needsConfirmation = hasEmail && !contactConfirmedOnServer
   const busy = working || isSending
-  const canSend = !busy && !(notify && customerQuery.isLoading) && !(needsConfirmation && !emailConfirmed)
+  const canPrint = !busy
+  const canEmail = !busy && hasEmail && !customerQuery.isLoading && !(needsConfirmation && !emailConfirmed)
 
-  const handleSend = async () => {
+  const handleSend = async (channel: EstimateSendChannel) => {
     setError(null)
     setWorking(true)
     try {
-      if (notify && needsConfirmation && customer) {
+      if (channel === 'EMAIL' && needsConfirmation && customer) {
         await updateCustomer.mutateAsync({ id: customer.id, data: { contact_email_ok: true } })
       }
-      await onSend(version, notify)
+      await onSend(version, channel)
     } catch (sendError: unknown) {
       setError(describeSendError(sendError))
     } finally {
@@ -97,20 +99,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
           </div>
         </dl>
 
-        <div className='flex items-start gap-2'>
-          <Checkbox
-            id='estimate-send-notify'
-            checked={notify}
-            disabled={!hasEmail || busy}
-            onCheckedChange={(checked) => setNotifyOverride(checked === true)}
-          />
-          <Label htmlFor='estimate-send-notify' className='leading-snug'>
-            {t('estimateSend.notifyEmail')}
-          </Label>
-        </div>
-
         {!hasEmail && <p className='text-muted-foreground'>{t('estimateSend.emailMissing')}</p>}
-        {!notify && <p className='text-muted-foreground'>{t('estimateSend.recordOnly')}</p>}
 
         {needsConfirmation && (
           <div className='flex items-start gap-2'>
@@ -133,12 +122,15 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         )}
       </div>
 
-      <DialogFooter>
+      <DialogFooter className='gap-2'>
         <Button variant='outline' onClick={onClose} disabled={busy}>
           {t('estimateSend.cancel')}
         </Button>
-        <Button onClick={() => void handleSend()} disabled={!canSend}>
-          {busy ? t('estimateSend.sending') : t('estimateSend.send')}
+        <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
+          {t('estimateSend.sendEmail')}
+        </Button>
+        <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={!canPrint}>
+          {busy ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
         </Button>
       </DialogFooter>
     </DialogContent>

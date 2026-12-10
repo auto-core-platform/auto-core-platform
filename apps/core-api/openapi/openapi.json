@@ -43881,6 +43881,15 @@
             "type": "string",
             "nullable": true
           },
+          "sent_channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "IN_PERSON"
+            ],
+            "nullable": true,
+            "description": "How the version reached the customer; null while a draft."
+          },
           "valid_from": {
             "type": "string",
             "nullable": true
@@ -43939,6 +43948,7 @@
           "version",
           "status",
           "sent_at",
+          "sent_channel",
           "valid_from",
           "valid_until",
           "total_net",
@@ -44477,6 +44487,15 @@
             "type": "string",
             "nullable": true
           },
+          "sent_channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "IN_PERSON"
+            ],
+            "nullable": true,
+            "description": "How the version reached the customer; null while a draft."
+          },
           "valid_from": {
             "type": "string",
             "nullable": true
@@ -44562,6 +44581,7 @@
           "version",
           "status",
           "sent_at",
+          "sent_channel",
           "valid_from",
           "valid_until",
           "total_net",
