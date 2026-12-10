@@ -125,7 +125,10 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     });
   }
 
-  /** Historical fixture dates are fine: `allowPastStart` skips the only comparison with "now". */
+  /**
+   * Historical fixture dates are fine: `allowPastStart` skips the comparison with "now" on create, and every
+   * check-in names the appointment it takes over (`scheduledOrderId`, AUT-1955), because it lies on another day.
+   */
   async function scheduleOrder(vehicleId: string, day: string) {
     const res = await http()
       .post('/api/workshop/orders')
@@ -471,6 +474,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
           vehicleId: vehicle.id,
           odometer: 1000,
           fuelLevel: 50,
+          scheduledOrderId: orderId,
         })
         .expect(201);
 
@@ -504,6 +508,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
           vehicleId: vehicle.id,
           odometer: 1000,
           fuelLevel: 50,
+          scheduledOrderId: orderId,
         })
         .expect(201);
       expect(res.body.dry_run).toBe(true);
@@ -551,6 +556,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
           vehicleId: vehicle.id,
           odometer: 1000,
           fuelLevel: 50,
+          scheduledOrderId: orderId,
         })
         .expect(201);
       // The subscriber is created after the events: they are only reachable through replay.
