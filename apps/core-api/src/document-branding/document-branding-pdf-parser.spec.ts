@@ -46,6 +46,17 @@ describe('DocumentBrandingPdfParser', () => {
     });
   });
 
+  it('accepts PDFs whose stream data contains action and embedded-file tokens', async () => {
+    const result = await parser.validateAndRasterize(
+      createPdf({ streamData: '/EF /AF /AA /OpenAction /Encrypt ' }),
+    );
+
+    expect(result.pageCount).toBe(1);
+    expect(result.raster.subarray(0, 8)).toEqual(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    );
+  });
+
   it('rejects documents with more than five pages before rasterizing', async () => {
     await expect(
       parser.validateAndRasterize(createPdf({ pageCount: 6 })),
@@ -66,6 +77,7 @@ function createPdf(
     encrypted?: boolean;
     openAction?: boolean;
     embeddedFile?: boolean;
+    streamData?: string;
   } = {},
 ): Buffer {
   const pageCount = options.pageCount ?? 1;
@@ -79,9 +91,14 @@ function createPdf(
     ...Array.from(
       { length: pageCount },
       (_, index) =>
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >>${options.streamData !== undefined ? ` /Contents ${pageCount + 3} 0 R` : ''} >>`,
     ),
   ];
+  if (options.streamData !== undefined) {
+    objects.push(
+      `<< /Length ${options.streamData.length} >>\nstream\n${options.streamData}\nendstream`,
+    );
+  }
   if (options.openAction) {
     objects.push('<< /S /JavaScript /JS (app.alert) >>');
   }

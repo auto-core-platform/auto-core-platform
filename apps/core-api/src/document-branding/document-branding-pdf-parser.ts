@@ -1,6 +1,7 @@
 import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 import {
   PayloadTooLargeException,
   UnprocessableEntityException,
@@ -191,7 +192,7 @@ function startsWithPdfSignature(bytes: Buffer): boolean {
 }
 
 function hasEncryptedTrailer(bytes: Buffer): boolean {
-  return /\/Encrypt\b/.test(bytes.toString('latin1'));
+  return /\/Encrypt\b/.test(pdfStructureText(bytes));
 }
 
 function parserException(
