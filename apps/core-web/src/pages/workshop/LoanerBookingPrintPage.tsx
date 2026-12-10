@@ -80,7 +80,7 @@ export default function LoanerBookingPrintPage() {
           body { background: white; }
         }
       `}</style>
-      <div className='mx-auto max-w-3xl space-y-8 p-8 print:p-0'>
+      <div className='mx-auto max-w-3xl space-y-8 p-8 print:space-y-3 print:p-0'>
         <div className='loaner-print-actions flex justify-end gap-2'>
           <LoanerPrintActions booking={booking} />
         </div>
