@@ -344,12 +344,13 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
   })
 
-  test('AUT-1887: WHEN a mechanic opens the page THEN no reschedule button is offered', async ({ page }) => {
+  test('AUT-1887: WHEN a mechanic opens the page THEN no reschedule button is offered', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'TECH' })
     await mockRequests(page)
     await page.goto('/workshop/booking-requests')
     await expect(page.getByRole('heading', { name: deWorkshop.mechanic.accessDenied.title })).toBeVisible()
     await expect(page.getByRole('button', { name: de.reschedule })).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-reschedule-mechanic-de-1280')
   })
 
   test('AUT-1887: WHEN Cmd+K opens the reschedule link THEN the reschedule dialog opens', async ({ page }, testInfo) => {
