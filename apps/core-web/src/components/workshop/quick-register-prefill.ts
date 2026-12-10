@@ -14,5 +14,5 @@ export function prefillFromSearch(term: string | undefined): Partial<RegisterInt
 }
 
 export function registerDefaults(term: string | undefined): Partial<RegisterIntakePayload> {
-    return { vin: '', year: new Date().getFullYear(), ...prefillFromSearch(term) }
+    return { vin: '', year: '' as unknown as number, ...prefillFromSearch(term) }
 }
