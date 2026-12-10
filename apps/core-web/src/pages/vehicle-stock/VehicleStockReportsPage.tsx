@@ -36,7 +36,8 @@ function csvAmount(value: string | null): string {
   return value ? value.replace('.', ',') : ''
 }
 
-function inventoryRoleLabel(role: string, t: ReportsTranslate) {
+function inventoryRoleLabel(role: string | null, t: ReportsTranslate) {
+  if (role === null) return t('reports.roles.UNKNOWN')
   if (role === 'USED' || role === 'NEW' || role === 'DEMO') {
     return t(`reports.roles.${role}`)
   }
@@ -191,7 +192,8 @@ function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
   )
 }
 
-function roleLabel(role: string, t: ReportsTranslate) {
+function roleLabel(role: string | null, t: ReportsTranslate) {
+  if (role === null) return t('reports.roles.UNKNOWN')
   return t(`reports.roles.${role}` as 'reports.roles.USED', { defaultValue: role })
 }
 
@@ -226,10 +228,10 @@ function marginRowCells(row: VehicleStockMarginReportRow, t: ReportsTranslate, f
   ]
 }
 
-function marginCard(row: VehicleStockMarginReportRow, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
+function marginCard(row: VehicleStockMarginReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
   return {
     title: `${row.make} ${row.model} (${row.year})`,
-    subtitle: [row.sale_number, row.buyer_name, formatDate(row.invoice_date), ...siteParts].join(' · '),
+    subtitle: [row.sale_number, row.buyer_name, formatDate(row.invoice_date), roleLabel(row.inventory_role, t), ...siteParts].join(' · '),
     trailing: formatMoney(row.gross_margin_eur),
     trailingSub: marginPercentLabel(row, emDash),
   }
@@ -479,7 +481,7 @@ function MarginSection({ t, headers, formatMoney, emDash, siteCell, loading, sor
         onSort={onSort}
         onSetSort={onSetSort}
         rows={marginRows.map((row) => marginRowCells(row, t, formatMoney, emDash, siteCell(row.site_id)))}
-        cards={marginRows.map((row) => marginCard(row, formatMoney, emDash, siteCell(row.site_id)))}
+        cards={marginRows.map((row) => marginCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
         onRowClick={(index) => navigate(`/vehicle-stock/sales/${marginRows[index].id}`)}
       />
     </>

@@ -13,6 +13,7 @@ import {
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
+import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
 import {
   appendFreeTextLine,
@@ -365,10 +366,7 @@ export async function executePostPurchaseBill(params: {
     params.onSuccess(posted)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
-      description: getErrorMessage(
-        error,
-        i18n.t('purchaseBills.form.toast.createFailedHint', { ns: 'finance' }),
-      ),
+      description: getSaveErrorMessage(error),
     })
   } finally {
     params.setIsPosting(false)
