@@ -39,7 +39,9 @@ export type RealAdapterServices = {
   workshopOrderCompletion: WorkshopOrderCompletionService;
   workshopEstimateSendPropose: WorkshopEstimateSendProposeService;
   spies: AdapterLowLevelSpies;
-  enrichExecutorPrisma: (base: Record<string, unknown>) => Record<string, unknown>;
+  enrichExecutorPrisma: (
+    base: Record<string, unknown>,
+  ) => Record<string, unknown>;
 };
 
 export function buildRealAdapterServices(): RealAdapterServices {
@@ -57,10 +59,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
   };
 
   const mediaStorage = new MechanicMediaStorage();
-  const generateUploadPolicy = jest.spyOn(
-    mediaStorage,
-    'generateUploadPolicy',
-  );
+  const generateUploadPolicy = jest.spyOn(mediaStorage, 'generateUploadPolicy');
 
   const workshopMediaCreate = jest.fn();
   const uploadEphemeralWeeklyReportPdf = jest.fn();
@@ -107,9 +106,11 @@ export function buildRealAdapterServices(): RealAdapterServices {
           purpose: 'CUSTOMER_REPAIR',
         },
       }),
-      findMany: jest.fn().mockResolvedValue([
-        { id: TASK_ID, status: WorkshopTaskStatus.IN_PROGRESS },
-      ]),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([
+          { id: TASK_ID, status: WorkshopTaskStatus.IN_PROGRESS },
+        ]),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     workshopMedia: { create: workshopMediaCreate },
@@ -179,8 +180,9 @@ export function buildRealAdapterServices(): RealAdapterServices {
         valid_until: null,
       }),
     },
-    $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
-      fn(sharedPrisma),
+    $transaction: jest.fn(
+      async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
+        fn(sharedPrisma),
     ),
     $queryRaw: jest.fn().mockResolvedValue([]),
   };
@@ -216,6 +218,7 @@ export function buildRealAdapterServices(): RealAdapterServices {
     } as never,
     { onOrderCompletedInTx: jest.fn().mockResolvedValue('outbox-1') } as never,
     new NotificationCloudTasksService(),
+    { appendInTx: jest.fn() },
   );
 
   const workshopEstimates = new WorkshopEstimateService(
@@ -228,7 +231,10 @@ export function buildRealAdapterServices(): RealAdapterServices {
     { observe: jest.fn().mockResolvedValue(null) } as never,
   );
   const estimateSendVersion = jest.spyOn(workshopEstimates, 'sendVersion');
-  const estimateCreateForOrder = jest.spyOn(workshopEstimates, 'createForOrder');
+  const estimateCreateForOrder = jest.spyOn(
+    workshopEstimates,
+    'createForOrder',
+  );
   const estimateCreateRevision = jest.spyOn(
     workshopEstimates,
     'createRevision',

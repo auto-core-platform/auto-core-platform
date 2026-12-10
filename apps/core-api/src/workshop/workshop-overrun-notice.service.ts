@@ -111,7 +111,10 @@ export class WorkshopOverrunNoticeService {
     if (!order) {
       throw new NotFoundException('Workshop order not found');
     }
-    if (order.status === WorkshopOrderStatus.INVOICED) {
+    if (
+      order.status === WorkshopOrderStatus.INVOICED ||
+      order.status === WorkshopOrderStatus.CANCELLED
+    ) {
       throw new ConflictException({
         code: 'WORKSHOP_ORDER_CLOSED',
         message: 'An invoiced order takes no overrun notice.',

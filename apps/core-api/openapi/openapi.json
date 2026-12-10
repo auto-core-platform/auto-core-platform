@@ -5876,6 +5876,58 @@
         ]
       }
     },
+    "/api/agent/domain-events": {
+      "get": {
+        "description": "Read-only, resumable feed ordered by monotonic sequence. Only sites the caller is authorized for are returned.",
+        "operationId": "DomainEventFeedController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.next_cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "eventType",
+            "required": false,
+            "in": "query",
+            "description": "Filter by event_type, e.g. workshop_order.scheduled.v1",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maximum": 25,
+              "default": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainEventFeedListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List committed domain events (OWNER/ADMIN)",
+        "tags": [
+          "Agent domain events"
+        ]
+      }
+    },
     "/api/customers": {
       "post": {
         "operationId": "CustomerController_create",
@@ -10090,7 +10142,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
             "schema": {
               "type": "string"
             }
@@ -10206,7 +10258,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
             "schema": {
               "type": "string"
             }
@@ -10353,6 +10405,55 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/cancel": {
+      "post": {
+        "operationId": "WorkshopController_cancelOrder",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "required": false,
+            "in": "query",
+            "description": "Simulate the state changes of this operation within a rolled-back transaction without persisting data.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Dry-Run",
+            "in": "header",
+            "description": "Present and set to true when dry_run was active.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a scheduled or checked-in order before work starts (AUT-1159)",
         "tags": [
           "Workshop"
         ]
@@ -13161,58 +13262,6 @@
         },
         "tags": [
           "Workshop"
-        ]
-      }
-    },
-    "/api/agent/domain-events": {
-      "get": {
-        "description": "Read-only, resumable feed ordered by monotonic sequence. Only sites the caller is authorized for are returned.",
-        "operationId": "DomainEventFeedController_list",
-        "parameters": [
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "description": "Opaque cursor from meta.next_cursor",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "eventType",
-            "required": false,
-            "in": "query",
-            "description": "Filter by event_type, e.g. workshop_order.scheduled.v1",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maximum": 25,
-              "default": 10,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainEventFeedListResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "List committed domain events (OWNER/ADMIN)",
-        "tags": [
-          "Agent domain events"
         ]
       }
     },
@@ -36897,6 +36946,91 @@
           "failureCode"
         ]
       },
+      "DomainEventEnvelopeResponseDto": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "schema_version": {
+            "type": "number"
+          },
+          "tenant_id": {
+            "type": "string"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "entity_id": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "trace_id": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "string",
+            "description": "Monotonic position in the tenant feed"
+          },
+          "estimate_version_id": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "DECLINED"
+            ]
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "schema_version",
+          "tenant_id",
+          "site_id",
+          "entity_id",
+          "occurred_at",
+          "trace_id",
+          "sequence"
+        ]
+      },
+      "DomainEventFeedMetaDto": {
+        "type": "object",
+        "properties": {
+          "next_cursor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Opaque cursor for the next page, or null when exhausted"
+          }
+        },
+        "required": [
+          "next_cursor"
+        ]
+      },
+      "DomainEventFeedListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DomainEventEnvelopeResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DomainEventFeedMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "CreateCustomerDto": {
         "type": "object",
         "properties": {
@@ -37310,7 +37444,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "createdAt": {
@@ -41778,7 +41913,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "occupancyKind": {
@@ -42643,7 +42779,8 @@
           "INTAKE",
           "IN_PROGRESS",
           "COMPLETED",
-          "INVOICED"
+          "INVOICED",
+          "CANCELLED"
         ]
       },
       "WorkshopSearchActiveOrderDto": {
@@ -43698,7 +43835,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "customer": {
@@ -44543,7 +44681,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "purpose": {
@@ -48769,91 +48908,6 @@
         "required": [
           "odometerIn",
           "fuelIn"
-        ]
-      },
-      "DomainEventEnvelopeResponseDto": {
-        "type": "object",
-        "properties": {
-          "event_id": {
-            "type": "string"
-          },
-          "event_type": {
-            "type": "string"
-          },
-          "schema_version": {
-            "type": "number"
-          },
-          "tenant_id": {
-            "type": "string"
-          },
-          "site_id": {
-            "type": "string"
-          },
-          "entity_id": {
-            "type": "string"
-          },
-          "occurred_at": {
-            "type": "string"
-          },
-          "trace_id": {
-            "type": "string"
-          },
-          "sequence": {
-            "type": "string",
-            "description": "Monotonic position in the tenant feed"
-          },
-          "estimate_version_id": {
-            "type": "string"
-          },
-          "decision": {
-            "type": "string",
-            "enum": [
-              "APPROVED",
-              "DECLINED"
-            ]
-          }
-        },
-        "required": [
-          "event_id",
-          "event_type",
-          "schema_version",
-          "tenant_id",
-          "site_id",
-          "entity_id",
-          "occurred_at",
-          "trace_id",
-          "sequence"
-        ]
-      },
-      "DomainEventFeedMetaDto": {
-        "type": "object",
-        "properties": {
-          "next_cursor": {
-            "type": "string",
-            "nullable": true,
-            "description": "Opaque cursor for the next page, or null when exhausted"
-          }
-        },
-        "required": [
-          "next_cursor"
-        ]
-      },
-      "DomainEventFeedListResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DomainEventEnvelopeResponseDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/DomainEventFeedMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
         ]
       },
       "CreateVehiclePurchaseDto": {
