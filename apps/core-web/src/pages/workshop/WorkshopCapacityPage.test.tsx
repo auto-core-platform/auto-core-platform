@@ -426,6 +426,29 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getByTestId('capacity-view-site-note')).toHaveTextContent('Second site')
   })
 
+  it('AUT-1910: WHEN another site is viewed THEN order chips are not links and the free-slot search is hidden', () => {
+    renderPage('/?siteId=site-second')
+
+    expect(screen.getByText('WO-CAP-1')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /WO-CAP-1/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: cap.slots.title })).not.toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN the active site is shown THEN order chips link to the order and the free-slot search is offered', () => {
+    renderPage()
+
+    expect(screen.getByRole('link', { name: /WO-CAP-1/ })).toHaveAttribute('href', '/workshop/orders/order-1')
+    expect(screen.getByRole('heading', { name: cap.slots.title })).toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN another site without bays is viewed THEN no bay settings link is offered', () => {
+    mockCapacity({ data: buildWeek([]) })
+    renderPage('/?siteId=site-second')
+
+    expect(screen.getByText(cap.page.noBays)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: cap.page.openBaySettings })).not.toBeInTheDocument()
+  })
+
   it.each(['/?siteId=site-main', '/?siteId=foreign'])(
     'AUT-1910: WHEN the url is %s THEN the active site is shown without a note',
     (entry) => {

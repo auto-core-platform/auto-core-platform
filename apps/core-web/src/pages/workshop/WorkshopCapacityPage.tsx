@@ -1,17 +1,14 @@
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
+import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeekContent'
 import { CapacitySiteNote, CapacitySiteSelect } from '@/components/workshop/capacity/CapacitySiteSelect'
 import { useCapacitySiteView } from '@/features/workshop/capacity/use-capacity-site-view'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
-import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
 import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
 
 function CapacityOverbookedInfoPopover() {
@@ -87,27 +84,12 @@ export default function WorkshopCapacityPage() {
         </div>
       ) : !week ? (
         <Skeleton className="h-96 w-full rounded-xl" />
-      ) : week.bays.length === 0 ? (
-        <Empty className="rounded-xl border">
-          <EmptyDescription>{t('capacity.page.noBays')}</EmptyDescription>
-          <EmptyContent>
-            <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
-              <Link to="/settings/bays">
-                {t('capacity.page.openBaySettings')}
-              </Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
       ) : (
-        <>
-        <FreeSlotSearch bays={week.bays} />
-        <div
-          aria-busy={capacity.isPlaceholderData}
-          className={capacity.isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
-        >
-          <CapacityWeekGrid week={week} />
-        </div>
-        </>
+        <CapacityWeekContent
+          week={week}
+          readOnly={Boolean(siteView.viewSite)}
+          isPlaceholderData={capacity.isPlaceholderData}
+        />
       )}
     </div>
   )

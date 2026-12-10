@@ -412,6 +412,8 @@ test.describe('Workshop capacity week board', () => {
       await expect(page).toHaveURL(/siteId=site-graz/)
       await expect(page.getByRole('combobox', { name: C.page.switchSite })).toContainText('Graz Workshop')
       await expect(page.getByRole('rowheader').first()).toBeVisible()
+      await expect(page.getByRole('link', { name: /WO-DEMO-101/ })).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: C.slots.title })).toHaveCount(0)
       await expect(page.getByRole('button', { name: C.page.nextWeek })).toBeEnabled()
       await expect(page.getByTestId('capacity-view-site-note')).toHaveText(
         C.page.viewingOtherSite.replace('{{site}}', 'Graz Workshop').replace('{{active}}', 'Wien Workshop'),
