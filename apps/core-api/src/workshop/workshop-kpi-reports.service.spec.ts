@@ -1000,7 +1000,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     expect(report.meta.unassigned_mechanic_count).toBe(2);
   });
 
-  it('AUT-1970: counts and lists an open entry that started before the range, scoped by tenant and site', async () => {
+  it.each(['mechanic', 'week', 'month'] as const)('AUT-1970: counts and lists an open entry that started before the range, scoped by tenant and site (%s)', async (groupBy) => {
     const { service, prisma } = reportService({
       employees: [{ id: 'm1', name: 'Florian', is_active: true }],
       schedules: [siteSchedule('m1')],
@@ -1008,14 +1008,15 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     });
 
     const report = await service.getReport({
-      siteId: 'site-1', from: '2026-11-07', to: '2026-12-06', groupBy: 'mechanic',
+      siteId: 'site-1', from: '2026-11-07', to: '2026-12-06', groupBy,
     });
 
-    expect(report.data[0]).toMatchObject({ mechanic_id: 'm1', open_labor_entry_count: 1 });
+    expect(report.data[0].open_labor_entry_count).toBe(1);
     expect(report.totals.open_labor_entry_count).toBe(1);
+    expect(report.open_labor_entries[0].period).toBe(report.data[0].period);
     expect(report.open_labor_entries).toEqual([
       {
-        id: 'open-m1', period: '2026-11-07–2026-12-06', mechanic_id: 'm1', mechanic_name: 'Florian',
+        id: 'open-m1', period: report.data[0].period, mechanic_id: 'm1', mechanic_name: 'Florian',
         started_at: '2026-10-01T08:00:00.000Z', task_title: 'Brake job',
         workshop_order_id: 'order-1', order_number: 'WO-1',
       },

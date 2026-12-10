@@ -27,9 +27,23 @@ async function mockApi(page: Page, openEntries: unknown[], count: number) {
     }))
 }
 
+function collectErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    // Unmocked shell calls fail with "Failed to load resource"; they are not part of this flow.
+    if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/reports/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
+  return errors
+}
+
 test.describe('AUT-1970: open time entries in the KPI report', () => {
   for (const width of [1280, 375]) {
     test(`WHEN an entry started before the range is still open THEN the count opens the list with start and order link (${width}px)`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
       await page.setViewportSize({ width, height: 900 })
       await mockApi(page, [entry], 1)
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
@@ -43,6 +57,7 @@ test.describe('AUT-1970: open time entries in the KPI report', () => {
       await expect(link).toHaveAttribute('href', '/workshop/orders/order-3')
       await expect(page.getByText('läuft seit 01.10.2026, 10:00')).toBeVisible()
       await expect(page.getByText('über 24 h')).toBeVisible()
+      expect(errors).toEqual([])
       await testInfo.attach(`aut1970-open-entries-popover-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
@@ -52,8 +67,10 @@ test.describe('AUT-1970: open time entries in the KPI report', () => {
     await mockApi(page, [], 0)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 
-    await expect(page.getByRole('row', { name: /Florian Brandl/ })).toBeVisible()
+    const openCell = page.getByRole('row', { name: /Florian Brandl/ }).getByRole('cell').last()
+    await expect(openCell).toHaveText('0')
     await expect(page.getByRole('button', { name: /offene Zeiten anzeigen/ })).toHaveCount(0)
-    await testInfo.attach('aut1970-open-entries-none-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await openCell.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut1970-open-entries-none-de-1280', { body: await page.getByRole('table').first().screenshot(), contentType: 'image/png' })
   })
 })

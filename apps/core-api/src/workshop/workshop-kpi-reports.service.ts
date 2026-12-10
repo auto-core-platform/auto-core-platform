@@ -531,7 +531,8 @@ function addOpenEntries(
     );
     const period = periodForInstant(buckets, counted);
     const accumulator = bucketFor(buckets, entry.employee_id, period);
-    if (accumulator) accumulator.openEntries += 1;
+    if (!accumulator) continue;
+    accumulator.openEntries += 1;
     listed.push({
       id: entry.id,
       period,
