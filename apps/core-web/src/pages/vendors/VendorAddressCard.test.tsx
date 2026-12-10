@@ -24,7 +24,7 @@ function renderCard(overrides: Partial<Vendor> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <VendorAddressCard vendor={{ ...vendor, ...overrides }} />
+      <VendorAddressCard vendor={{ ...vendor, ...overrides }} canEdit />
     </QueryClientProvider>,
   )
 }
