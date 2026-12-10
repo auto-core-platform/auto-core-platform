@@ -266,6 +266,16 @@ describe('Workshop intake promote (e2e)', () => {
           vin: `VIN-DECISION-${offsetDays}-${Date.now()}`,
         },
       });
+      // One bay per appointment: equal slots of different vehicles must not collide.
+      const ownBay = await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Decision Bay ${offsetDays} ${Date.now()}-${Math.random()}`,
+          is_active: true,
+          sort_order: 9,
+          site_id: siteId,
+        },
+      });
       const start = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
       const end = new Date(start.getTime() + 60 * 60 * 1000);
       const scheduled = await request(app.getHttpServer())
@@ -275,7 +285,7 @@ describe('Workshop intake promote (e2e)', () => {
           customerId,
           vehicleId: vehicle.id,
           status: 'SCHEDULED',
-          bayId,
+          bayId: ownBay.id,
           scheduledStartAt: start.toISOString(),
           scheduledEndAt: end.toISOString(),
           allowPastStart: true,
