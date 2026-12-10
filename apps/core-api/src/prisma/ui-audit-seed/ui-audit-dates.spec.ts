@@ -3,6 +3,8 @@ import {
   upcomingSlotDay,
   viennaDate,
   viennaDateTime,
+  viennaDay,
+  weekdayRange,
 } from './ui-audit-dates.js';
 
 describe('ui-audit-dates', () => {
@@ -96,6 +98,55 @@ describe('ui-audit-dates', () => {
         const now = new Date(Date.UTC(2026, 11, 8, 23, minutes));
         const start = viennaDateTime(upcomingSlotDay(14, now), 14, 0, now);
         expect(start.getTime()).toBeGreaterThan(now.getTime());
+      }
+    });
+  });
+
+  describe('weekdayRange (AUT-2273)', () => {
+    // Wednesday 2026-12-09 and Thursday 2026-12-10, 06:00 Vienna.
+    const wed = new Date('2026-12-09T05:00:00.000Z');
+    const thu = new Date('2026-12-10T05:00:00.000Z');
+
+    it.each([
+      {
+        label: 'past range from a Wednesday',
+        start: -21,
+        days: 3,
+        now: wed,
+        expected: { from: -21, to: -19 },
+      },
+      {
+        label: 'five weekdays over a weekend',
+        start: 14,
+        days: 5,
+        now: wed,
+        expected: { from: 14, to: 20 },
+      },
+      {
+        label: 'start on Friday spans the weekend',
+        start: 30,
+        days: 3,
+        now: wed,
+        expected: { from: 30, to: 34 },
+      },
+      {
+        label: 'start on Saturday moves to Monday',
+        start: 30,
+        days: 3,
+        now: thu,
+        expected: { from: 32, to: 34 },
+      },
+    ])('$label', ({ start, days, now, expected }) => {
+      expect(weekdayRange(start, days, now)).toEqual(expected);
+    });
+
+    it('starts and ends on a weekday for every weekday the seed runs on', () => {
+      for (let runDay = 0; runDay < 7; runDay += 1) {
+        const now = new Date(Date.UTC(2026, 11, 7 + runDay, 5));
+        const { from, to } = weekdayRange(30, 3, now);
+        for (const offset of [from, to]) {
+          expect([0, 6]).not.toContain(viennaDay(offset, now).getUTCDay());
+        }
       }
     });
   });
