@@ -172,6 +172,26 @@ describe('pickerl due buckets (AUT-1820)', () => {
     expect(where('UNKNOWN_NULL', filter)).toContain('{"id":{"in":["v-2"]}}');
   });
 
+  it('keeps only vehicles whose latest contact has a due follow-up (AUT-1813)', () => {
+    const filter = {
+      today,
+      windowEndDate: null,
+      followUpDue: true,
+      followUpDueMatches: [
+        { vehicleId: 'v-1', dueMonth: '2026-12' },
+        { vehicleId: 'v-2', dueMonth: null },
+      ],
+    };
+
+    expect(where('DUE_SOON', filter)).toContain(
+      `{"OR":[{"id":"v-1","pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')}}]}`,
+    );
+    expect(where('UNKNOWN_NULL', filter)).toContain('{"id":{"in":["v-2"]}}');
+    expect(where('UNKNOWN_NULL', { today, windowEndDate: null })).not.toContain(
+      '"v-2"',
+    );
+  });
+
   it('leaves vehicles with a still effective hide out and lists only them for hidden=only', () => {
     const base = {
       today,

@@ -32,11 +32,13 @@ import { UpdateVendorDto } from './dto/update-vendor.dto.js';
 import {
   VendorBankChangeResponseDto,
   VendorCursorPageResponseDto,
+  VendorDuplicateCandidateDto,
   VendorPaginatedResponseDto,
   VendorResponseDto,
 } from './dto/vendor-response.dto.js';
 import { VendorListService } from './vendor-list.service.js';
 import {
+  parseIncludeInactive,
   parseVendorSortDirection,
   vendorBrandWhere,
 } from './vendor-list-cursor.js';
@@ -97,6 +99,11 @@ export class VendorController {
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    schema: { type: 'boolean' },
+  })
+  @ApiQuery({
     name: 'brandIds',
     required: false,
     description: 'Comma-separated brand ids; suppliers carrying any of them.',
@@ -109,11 +116,13 @@ export class VendorController {
     @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.vendorList.cappedListCount(
       {
         search: search || undefined,
+        includeInactive: parseIncludeInactive(includeInactive),
         brandIds: brandIds || undefined,
         page,
         pageSize,
@@ -124,6 +133,13 @@ export class VendorController {
 
   @Get()
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    description:
+      'true also lists deactivated suppliers (default: active only).',
+    schema: { type: 'boolean' },
+  })
   @ApiQuery({
     name: 'brandIds',
     required: false,
@@ -162,12 +178,15 @@ export class VendorController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
+    const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
       return this.vendorList.findAllWithCursor(
         {
           search: search || undefined,
+          includeInactive: withInactive,
           brandIds: brandIds || undefined,
           page,
           pageSize,
@@ -188,15 +207,20 @@ export class VendorController {
         sortDirection,
       }),
       vendorBrandWhere(brandIds),
+      withInactive,
     );
   }
 
   private async findAllOffset(
     queryParams: QueryParams,
-    brandWhere?: Prisma.VendorWhereInput,
+    brandWhere: Prisma.VendorWhereInput | undefined,
+    includeInactive: boolean,
   ) {
     if (Object.keys(queryParams).length === 0 && !brandWhere) {
-      const result = await this.vendorService.findAll();
+      const result = await this.vendorService.findAll(
+        undefined,
+        includeInactive,
+      );
       return {
         data: result.data,
         meta: {
@@ -219,6 +243,7 @@ export class VendorController {
             where: { AND: [prismaQuery.where ?? {}, brandWhere] },
           }
         : prismaQuery,
+      includeInactive,
     );
     return {
       data: result.data,
@@ -229,6 +254,27 @@ export class VendorController {
         pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
       },
     };
+  }
+
+  @Get('duplicates')
+  @ApiOperation({
+    operationId: 'VendorController_findDuplicates',
+    summary: 'Vendors of the tenant with the same name or email (AUT-1833)',
+  })
+  @ApiQuery({ name: 'name', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'email', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({ type: [VendorDuplicateCandidateDto] })
+  findDuplicates(
+    @Query('name') name?: string,
+    @Query('email') email?: string,
+    @Query('excludeId') excludeId?: string,
+  ) {
+    return this.vendorService.findDuplicateCandidates({
+      name,
+      email,
+      excludeId,
+    });
   }
 
   @Get(':id')

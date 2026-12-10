@@ -5,10 +5,12 @@ export const DE_WORKSHOP = {
   board: {
     title: deWorkshop.board.title,
     viewMode: deWorkshop.board.viewMode,
+    search: deWorkshop.board.search,
     day: deWorkshop.board.day,
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
     emptyColumn: deWorkshop.board.emptyColumn,
+    completed: deWorkshop.board.completed,
     emptyResources: deWorkshop.board.emptyResources,
     loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,
@@ -31,6 +33,8 @@ export const DE_WORKSHOP = {
   },
   orderHeader: {
     orderInfo: deWorkshop.orderHeader.orderInfo,
+    mileage: deWorkshop.orderHeader.mileage,
+    fuel: deWorkshop.orderHeader.fuel,
   },
   orders: {
     list: {
@@ -54,6 +58,7 @@ export const DE_WORKSHOP = {
   planner: {
     page: deWorkshop.planner.page,
     createSheet: deWorkshop.planner.createSheet,
+    onlineRequest: deWorkshop.planner.onlineRequest,
     viewMode: deWorkshop.planner.viewMode,
     grid: deWorkshop.planner.grid,
     overlap: deWorkshop.planner.overlap,

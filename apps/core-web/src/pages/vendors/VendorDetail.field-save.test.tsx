@@ -10,7 +10,7 @@ import { vendorKeys } from '@/api/vendors'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorDetail from './VendorDetail'
-import { describeVendorEmailError, isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
+import { vendorEmailSchema } from './vendor-email-field'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -142,14 +142,33 @@ describe('vendor email helpers (AUT-1839)', () => {
   ])('checks the format of %j before saving: %s', (value, valid) => {
     expect(schema.safeParse(value).success).toBe(valid)
   })
+})
+
+describe('vendor name and account number validation (AUT-1834)', () => {
+  const errors = deFinance.vendors.dialog.errors
+  const puts = () => vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'PUT')
 
   it.each([
-    [400, 'invalid', true],
-    [403, null, false],
-    [500, null, false],
-  ])('maps a %i answer to the field text %j', (status, text, refused) => {
-    const error = { status, data: { statusCode: status } }
-    expect(describeVendorEmailError('invalid')(error)).toBe(text)
-    expect(isVendorEmailRefused(error)).toBe(refused)
+    ['name', 'Alt', deFinance.vendors.detail.vendorNameAria, '   ', errors.nameRequired],
+    ['name', 'Alt', deFinance.vendors.detail.vendorNameAria, 'Z'.repeat(201), errors.nameTooLong.replace('{{max}}', '200')],
+    ['account number', '70001', deFinance.vendors.detail.accountNumberAria, '  ', errors.accountNumberRequired],
+    [
+      'account number',
+      '70001',
+      deFinance.vendors.detail.accountNumberAria,
+      'Z'.repeat(51),
+      errors.accountNumberTooLong.replace('{{max}}', '50'),
+    ],
+  ])('shows a field error for a blank or too long %s and sends nothing', async (_field, current, aria, value, message) => {
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    fireEvent.click(screen.getByRole('button', { name: current }))
+    const input = screen.getByLabelText(aria)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(puts()).toEqual([])
   })
 })

@@ -5,10 +5,10 @@ import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
+import type { VendorContactsSave } from './vendor-contact-details'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
-import { isVendorEmailRefused } from './vendor-email-field'
 
-type EditableVendorField = 'name' | 'email' | 'account_number'
+type EditableVendorField = 'name' | 'account_number'
 
 function errorToast(error: unknown, fallback: string) {
   toast.error(getPermissionAwareErrorMessage(error, fallback))
@@ -23,9 +23,7 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
       if (!vendor) return Promise.reject(new Error('missing vendor'))
       return updateVendor.mutateAsync({ id: vendor.id, data: { [field]: value } })
     },
-    // The e-mail is validated by the server: the editor stays open with the input so a refusal is shown at the field.
-    isOptimistic: (field, value) => field !== 'email' && isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
-    isShownAtField: (error, field) => field === 'email' && isVendorEmailRefused(error),
+    isOptimistic: (field, value) => isVendorUpdateOptimisticEligible({ data: { [field]: value } }),
     successMessage: t('vendors.detail.toast.updated', { ns: 'finance' }),
     failureMessage: t('vendors.detail.toast.updateFailed', { ns: 'finance' }),
   })
@@ -44,6 +42,18 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
   const saveField = (field: EditableVendorField, nextValue: string) => {
     if (!vendor) return
     return fieldSave.saveField(field, nextValue)
+  }
+
+  /** Server-confirmed save of e-mail, phone and contact persons; rethrows so the dialog stays open. */
+  const saveContacts = async (payload: VendorContactsSave) => {
+    if (!vendor) return
+    try {
+      await updateVendor.mutateAsync({ id: vendor.id, data: payload })
+      toast.success(t('vendors.detail.contacts.saved', { ns: 'finance' }))
+    } catch (error: unknown) {
+      errorToast(error, t('vendors.detail.contacts.saveFailed', { ns: 'finance' }))
+      throw error
+    }
   }
 
   const changeBrands = async (nextIds: number[]) => {
@@ -67,9 +77,22 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
     }
   }
 
+  /** Deactivate or reactivate (AUT-1835); inactive vendors leave the pickers for new documents. */
+  const setActive = async (isActive: boolean) => {
+    if (!vendor) return
+    try {
+      await updateVendor.mutateAsync({ id: vendor.id, data: { isActive } })
+      toast.success(t(isActive ? 'vendors.detail.toast.activated' : 'vendors.detail.toast.deactivated', { ns: 'finance' }))
+    } catch (statusError: unknown) {
+      errorToast(statusError, t('vendors.detail.toast.statusFailed', { ns: 'finance' }))
+    }
+  }
+
   return {
+    setActive,
     brandIds,
     saveField,
+    saveContacts,
     changeBrands,
     isUpdating: updateVendor.isPending,
     failures: fieldSave.failures,

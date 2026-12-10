@@ -123,7 +123,8 @@
       "engine_code": "Motorcode",
       "vin": "FIN",
       "plate": "Kennzeichen"
-    }
+    },
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
@@ -210,11 +211,21 @@
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
-      }
+      },
+      "note": "Notiz",
+      "notePlaceholder": "z. B. ruft nach dem Urlaub zurück",
+      "followUp": "Wiedervorlage am",
+      "followUpTomorrow": "Morgen",
+      "followUpWeek": "In 1 Woche",
+      "followUpClear": "Entfernen"
     },
     "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
     "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
     "unknownHintAction": "Nachpflegen",
+    "followUpAria": "Wiedervorlage filtern",
+    "followUpAll": "Wiedervorlage: Alle",
+    "followUpDue": "Wiedervorlage fällig",
+    "followUpLabel": "Wiedervorlage {{date}}",
     "hideAction": "Nicht mehr erinnern",
     "unhideAction": "Wieder einblenden",
     "viewAria": "Ansicht",
@@ -509,6 +520,7 @@
       "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
       "make": "Marke",
+      "allMakes": "Alle Marken",
       "state": "Status"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
@@ -557,6 +569,13 @@
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
     }
+  },
+  "plateConflict": {
+    "message": "Kennzeichen ist bei {{vehicle}} eingetragen",
+    "messageWithCustomer": "Kennzeichen ist bei {{vehicle}} ({{customer}}) eingetragen",
+    "open": "Fahrzeug öffnen",
+    "createAnyway": "Trotzdem anlegen",
+    "saveAnyway": "Trotzdem speichern"
   },
   "followUp": {
     "title": "Nachfassen",

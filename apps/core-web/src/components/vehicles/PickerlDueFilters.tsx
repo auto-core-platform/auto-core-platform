@@ -14,6 +14,7 @@ export type ContactedFilter = 'yes' | 'no' | 'older_than' | 'no_answer' | 'decli
 export const WINDOW_ALL = 'ALL'
 const STATUS_ALL = 'ALL'
 const CONTACTED_ALL = 'ALL'
+const FOLLOW_UP_ALL = 'ALL'
 export const DEFAULT_OLDER_THAN_DAYS = 14
 
 function upsertFilter(
@@ -31,6 +32,7 @@ type PickerlDueFiltersProps = {
   status?: string
   contacted?: ContactedFilter
   contactedDays?: number
+  followUp?: 'due'
   hidden?: boolean
   setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>>
   resetPage: () => void
@@ -41,6 +43,7 @@ export function PickerlDueFilters({
   status,
   contacted,
   contactedDays,
+  followUp,
   hidden = false,
   setColumnFilters,
   resetPage,
@@ -121,6 +124,24 @@ export function PickerlDueFilters({
           <SelectItem value="older_than">{t('pickerlDue.contactedOlderThan')}</SelectItem>
           <SelectItem value="no_answer">{t('pickerlDue.contactedNoAnswer')}</SelectItem>
           <SelectItem value="declined">{t('pickerlDue.contactedDeclined')}</SelectItem>
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={followUp ?? FOLLOW_UP_ALL}
+        onValueChange={(value) => {
+          setColumnFilters((current) =>
+            upsertFilter(current, 'followUp', value === FOLLOW_UP_ALL ? null : value),
+          )
+          resetPage()
+        }}
+      >
+        <SelectTrigger aria-label={t('pickerlDue.followUpAria')} className="w-[200px] max-sm:min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={FOLLOW_UP_ALL}>{t('pickerlDue.followUpAll')}</SelectItem>
+          <SelectItem value="due">{t('pickerlDue.followUpDue')}</SelectItem>
         </SelectContent>
       </Select>
 
