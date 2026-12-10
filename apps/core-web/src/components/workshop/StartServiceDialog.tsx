@@ -129,7 +129,7 @@ function StartServiceDialogForm({
                 toast.success(t(successKey(offerCheckIn && later), { orderNumber: order.order_number }), {
                     action: {
                         label: t('startService.openOrder'),
-                        onClick: () => navigate(`/workshop/orders/${order.id}`),
+                        onClick: () => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', order.id)),
                     },
                 })
                 await noticeTasks.attach(order.id)
