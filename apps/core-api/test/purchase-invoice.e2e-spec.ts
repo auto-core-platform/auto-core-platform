@@ -253,6 +253,43 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(Number(poItem?.quantity_invoiced)).toBe(5);
   });
 
+  it('rejects a VAT rate outside 0/10/13/20 with 400 and stores the tax code (AUT-1536)', async () => {
+    const base = {
+      vendorId: vendorId,
+      invoiceDate: new Date().toISOString(),
+      dueDate: new Date().toISOString(),
+    };
+    const bad = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        ...base,
+        vendorInvoiceNumber: 'INV-TAX-BAD',
+        items: [{ description: 'X', quantity: 1, unitPrice: 10, taxRate: 19 }],
+      })
+      .expect(400);
+    expect(bad.body.code).toBe('PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED');
+
+    const ok = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        ...base,
+        vendorInvoiceNumber: 'INV-TAX-RC',
+        items: [
+          {
+            description: 'X',
+            quantity: 1,
+            unitPrice: 10,
+            taxRate: 0,
+            taxCode: 'REVERSE_CHARGE',
+          },
+        ],
+      })
+      .expect(201);
+    expect(ok.body.lines[0].tax_code).toBe('REVERSE_CHARGE');
+  });
+
   it('Post Invoice', async () => {
     // Reset for isolation
     await prisma.purchaseOrderItem.updateMany({

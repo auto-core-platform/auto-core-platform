@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
 import { Plus } from 'lucide-react'
@@ -391,7 +392,13 @@ export default function LoanerVehiclesPage() {
                         <p className='font-medium'>{getLoanerBookingCustomerLabel(booking)}</p>
                         {booking.workshopOrderId ? (
                           <p className='text-xs text-muted-foreground'>
-                            {t('loaner.workshopOrder', { id: booking.workshopOrderId })}
+                            {t('loaner.workshopOrderLabel')}{' '}
+                            <Link
+                              className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline'
+                              to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
+                            >
+                              {booking.workshopOrder?.orderNumber ?? t('loaner.workshopOrderOpen')}
+                            </Link>
                           </p>
                         ) : null}
                       </div>

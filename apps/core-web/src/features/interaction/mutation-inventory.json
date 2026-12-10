@@ -170,6 +170,13 @@
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
     },
     {
+      "operationId": "parts-requisition.order-shortages",
+      "owningHook": "useOrderShortages",
+      "sourceFile": "api/parts-requisitions.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ordering raises a requisition, reserves parts for the jobs and creates the purchase order with its number. The page opens the created order only after the server answers."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",

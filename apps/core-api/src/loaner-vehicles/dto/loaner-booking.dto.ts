@@ -220,6 +220,16 @@ export class LoanerBookingVehicleSummaryDto {
   siteId!: string;
 }
 
+export class LoanerBookingWorkshopOrderSummaryDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    description: 'Human-readable order number, e.g. WO-2026-0006.',
+  })
+  orderNumber!: string;
+}
+
 export class LoanerBookingResponseDto {
   @ApiProperty()
   id!: string;
@@ -292,6 +302,9 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: () => LoanerBookingVehicleSummaryDto })
   loanerVehicle?: LoanerBookingVehicleSummaryDto;
+
+  @ApiPropertyOptional({ type: () => LoanerBookingWorkshopOrderSummaryDto })
+  workshopOrder?: LoanerBookingWorkshopOrderSummaryDto;
 }
 
 export class LoanerBookingListResponseDto {

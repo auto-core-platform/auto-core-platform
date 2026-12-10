@@ -92,6 +92,7 @@
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
     "creditQty": "Credit qty",
+    "taxCode": "Tax code",
     "deliveryDate": "Delivery date"
   },
   "accountingExportReadiness": {
@@ -321,7 +322,8 @@
       "deleteConfirmTitle": "Delete purchase order",
       "deleteConfirm": "Are you sure you want to delete this purchase order?",
       "deleted": "Purchase order deleted",
-      "deleteFailed": "Failed to delete purchase order"
+      "deleteFailed": "Failed to delete purchase order",
+      "shortages": "Missing parts"
     },
     "create": {
       "title": "Create purchase order",
@@ -427,6 +429,9 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "toTote": "→ Job tote {{code}}",
+        "toStock": "→ Stock",
+        "noTote": "No job tote – receipt not possible",
         "receiveAll": "Receive all",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter at least one quantity",
@@ -461,6 +466,7 @@
         "sent": "Order sent to {{email}}",
         "sendFailed": "Order could not be sent"
       },
+      "forOrder": "for",
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
       "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
@@ -608,6 +614,12 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "taxCode": {
+      "DOMESTIC": "Domestic",
+      "INTRA_COMMUNITY": "Intra-EU acquisition",
+      "REVERSE_CHARGE": "Reverse charge",
+      "THIRD_COUNTRY": "Third country"
+    },
     "skonto": {
       "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
       "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
@@ -711,6 +723,11 @@
       "openOrderAria": "Open purchase order {{number}}",
       "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
+      "allSites": "All sites",
+      "siteFilterAria": "Filter by site",
+      "ordersLoadFailed": "Could not load orders",
+      "ordersTotal_one": "{{count}} open order",
+      "ordersTotal_other": "{{count}} open orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
       "brandsHint": "Changes are saved automatically. Selected brands will be available for parts procurement from this vendor.",
@@ -1167,5 +1184,23 @@
     "label": "Customer credit",
     "noteLabel": "Credit info",
     "note": "Record the refund or offset outside ACP."
+  },
+  "shortages": {
+    "title": "Open parts requests",
+    "loadFailed": "Parts requests could not be loaded.",
+    "empty": "No open parts requests.",
+    "noPlate": "no plate",
+    "appointment": "Appt. {{date}}",
+    "selectLine": "Select {{item}}",
+    "missing": "Missing: {{quantity}}",
+    "noCatalogItem": "No catalog item assigned.",
+    "noBrand": "Vehicle make unknown.",
+    "noVendors": "No vendor for this make.",
+    "vendorPlaceholder": "Choose vendor",
+    "order": "Order",
+    "ordered": "Purchase order {{orderNumber}} created",
+    "requisitionFailed": "Parts request could not be created.",
+    "orderFailed": "Purchase order could not be created.",
+    "pendingNotice": "Order failed – order again"
   }
 }
