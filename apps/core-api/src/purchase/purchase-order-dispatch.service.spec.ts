@@ -13,6 +13,7 @@ const orderRow = {
   status: PurchaseOrderStatus.DRAFT,
   vendor_id: 'v1',
   createdAt: new Date('2026-03-02T10:00:00Z'),
+  expected_delivery_date: new Date('2027-01-15T00:00:00Z'),
   vendor: { name: 'Mahle', email: 'sales@mahle.example', account_number: 'K1' },
   site: {
     name: 'Site',
@@ -100,6 +101,7 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(result.filename).toBe('PO-2026-0006.pdf');
     expect(result.pdf.subarray(0, 4).toString()).toBe('%PDF');
     expect(result.data.lines[0].vendorArticleNo).toBe('OX-1');
+    expect(result.data.deliveryDate).toEqual(new Date('2027-01-15T00:00:00Z'));
     expect(setContent).toHaveBeenCalledWith(
       expect.stringContaining('OX-1'),
       expect.anything(),

@@ -22,6 +22,8 @@ export interface PurchaseOrderDocumentData {
     lineTotal: string;
   }[];
   total: string;
+  /** Calendar date (`@db.Date`); null prints the "as agreed" wording. */
+  deliveryDate: Date | null;
 }
 
 const LABELS = {
@@ -38,7 +40,8 @@ const LABELS = {
     unitPrice: 'EK-Preis',
     total: 'Summe',
     sum: 'Gesamtsumme netto',
-    delivery: 'Liefertermin: nach Vereinbarung',
+    delivery: 'Liefertermin',
+    deliveryAsAgreed: 'nach Vereinbarung',
   },
   en: {
     title: 'Purchase order',
@@ -53,7 +56,8 @@ const LABELS = {
     unitPrice: 'Unit cost',
     total: 'Total',
     sum: 'Total net',
-    delivery: 'Delivery date: as agreed',
+    delivery: 'Delivery date',
+    deliveryAsAgreed: 'as agreed',
   },
 } as const;
 
@@ -66,9 +70,13 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function formatDate(date: Date, language: DisplayLanguage): string {
+function formatDate(
+  date: Date,
+  language: DisplayLanguage,
+  timeZone = 'Europe/Vienna',
+): string {
   return new Intl.DateTimeFormat(language === 'de' ? 'de-AT' : 'en-GB', {
-    timeZone: 'Europe/Vienna',
+    timeZone,
   }).format(date);
 }
 
@@ -124,7 +132,7 @@ export function buildPurchaseOrderHtml(
     <th class="num">${t.qty}</th><th class="num">${t.unitPrice}</th><th class="num">${t.total}</th>
   </tr></thead><tbody>${rows}</tbody></table>
   <div class="sum">${t.sum}: ${e(data.total)}</div>
-  <div class="meta">${t.delivery}</div>
+  <div class="meta">${t.delivery}: ${e(data.deliveryDate ? formatDate(data.deliveryDate, language, 'UTC') : t.deliveryAsAgreed)}</div>
 </body></html>`;
 }
 
@@ -179,6 +187,7 @@ export function firstVendorArticleNumbers(
 interface OrderInput {
   order_number: string;
   createdAt: Date;
+  expected_delivery_date: Date | null;
   vendor: { name: string; email: string; account_number: string };
   site: {
     name: string;
@@ -255,5 +264,6 @@ export function buildPurchaseOrderDocumentData(
     },
     lines,
     total: money.format(total),
+    deliveryDate: order.expected_delivery_date,
   };
 }

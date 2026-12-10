@@ -45,6 +45,7 @@ const data: PurchaseOrderDocumentData = {
     },
   ],
   total: '€ 18,00',
+  deliveryDate: null,
 };
 
 describe('purchase order document layout (AUT-1568)', () => {
@@ -54,7 +55,17 @@ describe('purchase order document layout (AUT-1568)', () => {
     expect(html).toContain('Mahle Parts');
     expect(html).toContain('OX-123');
     expect(html).toContain('Gesamtsumme netto: € 18,00');
-    expect(html).toContain('Liefertermin');
+    expect(html).toContain('Liefertermin: nach Vereinbarung');
+  });
+
+  it.each([
+    ['de', new Date('2027-01-15T00:00:00Z'), 'Liefertermin: 15.1.2027'],
+    ['en', new Date('2027-01-15T00:00:00Z'), 'Delivery date: 15/01/2027'],
+    ['de', null, 'Liefertermin: nach Vereinbarung'],
+    ['en', null, 'Delivery date: as agreed'],
+  ] as const)('prints the delivery date (%s, %s)', (language, deliveryDate, expected) => {
+    const html = buildPurchaseOrderHtml({ ...data, deliveryDate }, language);
+    expect(html).toContain(expected);
   });
 
   it('escapes HTML in tenant-controlled text', () => {
