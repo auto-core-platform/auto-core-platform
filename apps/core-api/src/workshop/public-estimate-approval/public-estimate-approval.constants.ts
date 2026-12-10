@@ -53,6 +53,15 @@ export const ESTIMATE_APPROVAL_ERRORS = {
     code: 'ESTIMATE_APPROVAL_UNAVAILABLE',
     message: 'Dieser Link ist abgelaufen oder wurde bereits verwendet.',
   },
+  expired: {
+    code: 'ESTIMATE_APPROVAL_EXPIRED',
+    message: 'Dieser Kostenvoranschlag ist abgelaufen.',
+  },
+  superseded: {
+    code: 'ESTIMATE_APPROVAL_SUPERSEDED',
+    message:
+      'Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.',
+  },
   notDecidable: {
     code: 'ESTIMATE_NOT_DECIDABLE',
     message:

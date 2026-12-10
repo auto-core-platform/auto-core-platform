@@ -24,6 +24,10 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+vi.mock('@/features/workshop/intake-loaner', () => ({
+  useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
+}))
+vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -45,6 +49,20 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
 function fillIntakeValues() {
   fireEvent.change(document.getElementById('order-intake-odometer') as HTMLInputElement, { target: { value: '12000' } })
   fireEvent.change(document.getElementById('order-intake-fuel') as HTMLInputElement, { target: { value: '50' } })
+}
+
+function mockScheduledOrders(orders: unknown[]) {
+  vi.mocked(workshopApi.useWorkshopOrders).mockReturnValue({ data: { data: orders }, isLoading: false, refetch: vi.fn() } as never)
+}
+
+function scheduledOrder(offsetMs: number) {
+  return {
+    id: 'wo-1',
+    vehicle_id: 'vehicle-1',
+    order_number: 'WO-2026-0001',
+    status: 'SCHEDULED',
+    scheduled_start_at: new Date(Date.now() + offsetMs).toISOString(),
+  }
 }
 
 describe('WorkshopOrderIntakeDialog', () => {
@@ -83,6 +101,9 @@ describe('WorkshopOrderIntakeDialog', () => {
       isLoading: false,
     })
 
+    mockScheduledOrders([])
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({ data: undefined } as never)
+
     ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       mutateAsync: vi.fn(),
       isPending: false,
@@ -113,6 +134,52 @@ describe('WorkshopOrderIntakeDialog', () => {
     cleanup()
   })
 
+  it('shows the last reading and submits an odometer with a thousands separator (AUT-1960)', async () => {
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({
+      data: { odometer: 82310, recordedAt: '2026-03-14T09:00:00.000Z', orderNumber: 'WO-3', source: 'ORDER' },
+    } as never)
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const input = screen.getByLabelText(oi.odometerPlaceholder)
+    expect(input).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByTestId('odometer-last-known')).toHaveTextContent('Zuletzt: 82.310 km am 14.03.2026 (WO-3)')
+    fireEvent.change(input, { target: { value: '87.450' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometer: 87450 })))
+  })
+
+  it('requires confirmation before submitting a lower reading (AUT-1960)', async () => {
+    vi.mocked(workshopApi.useLastKnownOdometer).mockReturnValue({
+      data: { odometer: 82310, recordedAt: null, orderNumber: null, source: 'VEHICLE' },
+    } as never)
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    expect(screen.getByText(oi.odometerLower)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: oi.confirmSubmit }))
+    expect(screen.getByRole('alert')).toHaveTextContent(oi.odometerConfirmed)
+    expect(createOrder).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometer: 12000 })))
+  })
+
+  it('rejects invalid text and shows no history or warning without a previous reading (AUT-1960)', () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    const input = screen.getByLabelText(oi.odometerPlaceholder)
+    fireEvent.change(input, { target: { value: '12abc' } })
+    expect(input).toHaveAccessibleDescription(oi.odometerInvalid)
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.queryByTestId('odometer-last-known')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('shows the backend error message when workshop order creation fails', async () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
@@ -127,6 +194,21 @@ describe('WorkshopOrderIntakeDialog', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(oi.toastCreateFailed)
     })
+  })
+
+  it('sends the reported issue and the internal note as separate fields and omits an empty note', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByPlaceholderText(oi.notesPlaceholder), { target: { value: 'Bremsen quietschen' } })
+    fireEvent.change(screen.getByLabelText(oi.internalNote), { target: { value: 'Kunde wartet' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    expect(createOrder.mock.calls[0][0]).toMatchObject({ reportedIssue: 'Bremsen quietschen', notes: 'Kunde wartet' })
   })
 
   it('fills the screen on a phone, stacks the tabs and keeps the actions in a pinned footer', () => {
@@ -441,6 +523,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
     fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
@@ -495,6 +578,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
     fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
@@ -538,5 +622,88 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
 
     expect(screen.queryByRole('button', { name: openWo20260007 })).not.toBeInTheDocument()
+  })
+
+  describe('scheduled appointment (AUT-1955)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const create = () => {
+      const mutateAsync = vi.fn().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001' })
+      vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+      return mutateAsync
+    }
+    const pickVehicle = () => {
+      render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fillIntakeValues()
+    }
+
+    it('blocks the create for an appointment of another day until a choice is made', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      pickVehicle()
+      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      expect(await screen.findByText(oi.scheduled.required)).toBeInTheDocument()
+      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(screen.getByRole('radio', { name: oi.scheduled.take })).not.toBeChecked()
+    })
+
+    it('sends scheduledOrderId and names the accepted order in the toast', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      pickVehicle()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001')),
+      )
+    })
+
+    it('sends createSeparate for a new order', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      pickVehicle()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>
+      expect(payload.createSeparate).toBe(true)
+      expect(payload).not.toHaveProperty('scheduledOrderId')
+    })
+
+    it('asks for the choice in the §57a intake too and sends it with the Pickerl task', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      render(<WorkshopOrderIntakeDialog open pickerlMode onOpenChange={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fireEvent.click(screen.getByRole('button', { name: oi.createPickerl }))
+      expect(await screen.findByText(oi.scheduled.required)).toBeInTheDocument()
+      expect(mutateAsync).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      fireEvent.click(screen.getByRole('button', { name: oi.createPickerl }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ createPickerlTask: true, createSeparate: true })
+    })
+
+    it('ignores an appointment that belongs to another vehicle', () => {
+      mockScheduledOrders([{ ...scheduledOrder(2 * DAY_MS), vehicle_id: 'vehicle-other' }])
+      create()
+      pickVehicle()
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    })
+
+    it('pre-selects the appointment of today', () => {
+      mockScheduledOrders([scheduledOrder(0)])
+      create()
+      pickVehicle()
+      expect(screen.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
+    })
+
+    it('shows no choice without an appointment', () => {
+      create()
+      pickVehicle()
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    })
   })
 })

@@ -47,13 +47,19 @@ describe('slot create link', () => {
   })
 
   it('ignores incomplete or inverted prefill params', () => {
-    expect(parseCreatePrefillParams(new URLSearchParams('bayId=b'))).toBeNull()
+    expect(parseCreatePrefillParams(new URLSearchParams('date=2026-10-15'))).toBeNull()
     expect(parseCreatePrefillParams(new URLSearchParams('bayId=b&start=x&end=y'))).toBeNull()
     expect(
       parseCreatePrefillParams(
         new URLSearchParams(`bayId=b&start=${slot.endAt}&end=${slot.startAt}`),
       ),
     ).toBeNull()
+  })
+})
+
+describe('bay-only prefill', () => {
+  it('prefills only the bay from a capacity cell link', () => {
+    expect(parseCreatePrefillParams(new URLSearchParams('date=2026-10-15&bayId=b&action=create'))).toEqual({ bayId: 'b' })
   })
 })
 
@@ -70,5 +76,12 @@ describe('buildPlannerCreateHref', () => {
     const url = new URL(buildPlannerCreateHref({ vehicleId: 'veh-1', reason: ' ' }), 'http://x')
     expect(url.searchParams.has('reason')).toBe(false)
     expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1' })
+  })
+
+  it('carries the order to schedule, only together with a vehicle', () => {
+    const href = buildPlannerCreateHref({ vehicleId: 'veh-1', orderId: 'order-9' })
+    const url = new URL(href, 'http://x')
+    expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1', orderId: 'order-9' })
+    expect(parseCreatePrefillParams(new URLSearchParams('orderId=order-9'))).toBeNull()
   })
 })

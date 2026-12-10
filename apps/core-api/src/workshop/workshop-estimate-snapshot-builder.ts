@@ -1,0 +1,188 @@
+import {
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import {
+  collectCustomerMissingFields,
+  resolveBrandingSnapshot,
+} from '../invoices/invoice-snapshot-v2.helpers.js';
+import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
+import {
+  loadTenantDefaultLocale,
+  resolveCustomerDocumentLanguage,
+} from '../common/i18n/customer-document-language.js';
+import {
+  buildWorkshopEstimateLines,
+  buildWorkshopEstimateTotals,
+  collectEstimateCustomerSendBlockers,
+  collectEstimateSourceLines,
+} from './workshop-estimate-lines.helpers.js';
+import {
+  buildWorkshopEstimateSnapshot,
+  buildWorkshopEstimateValidityWindow,
+  type WorkshopEstimateSnapshot,
+} from './workshop-estimate-snapshot.js';
+import { loadLatestWorkshopEstimateTyreReport } from './workshop-estimate-tyre-report.js';
+import {
+  findOrderInScope,
+  loadAndLockOrderForWrite,
+} from './workshop-estimate-order-access.js';
+import type { OrderForEstimate } from './workshop-estimate-order.select.js';
+import type { EstimateScope } from './workshop-estimate-scope.js';
+
+export type BuiltEstimateSnapshot = {
+  snapshot: WorkshopEstimateSnapshot;
+  totals: ReturnType<typeof buildWorkshopEstimateTotals>;
+  logo: WorkshopEstimateSnapshot['branding']['logo'];
+  order: OrderForEstimate;
+  customer: NonNullable<OrderForEstimate['customer']>;
+  legalEntity: { id: string; name: string };
+  issuedAt: Date;
+  validFrom: Date;
+  validUntil: Date;
+};
+
+/**
+ * Builds the customer-facing snapshot of a draft version. Send freezes it, and the draft preview renders it
+ * without storing anything, so both show exactly the same document. `mode: 'send'` locks the order rows and
+ * the logo; `mode: 'preview'` only reads.
+ */
+export async function buildEstimateSnapshotInTx(
+  tx: Prisma.TransactionClient,
+  params: {
+    scope: EstimateScope;
+    version: {
+      version: number;
+      estimate: { estimate_number: string; workshop_order_id: string };
+    };
+    mode: 'send' | 'preview';
+    validUntilOverride?: Date | null;
+  },
+): Promise<BuiltEstimateSnapshot> {
+  const { scope, version, mode } = params;
+  const lock = mode === 'send';
+
+  const order = lock
+    ? await loadAndLockOrderForWrite(
+        tx,
+        scope,
+        version.estimate.workshop_order_id,
+      )
+    : await findOrderInScope(tx, scope, version.estimate.workshop_order_id);
+  const sourceLines = collectEstimateSourceLines(order.tasks);
+  const sendBlockers = collectEstimateCustomerSendBlockers(sourceLines);
+  if (sendBlockers.length > 0) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
+      message:
+        'The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.',
+      blockers: sendBlockers,
+    });
+  }
+  const lines = buildWorkshopEstimateLines(sourceLines);
+  if (lines.length === 0) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_NO_LINES',
+      message: 'The estimate needs at least one labor or parts line.',
+    });
+  }
+  if (!order.customer) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_CUSTOMER_REQUIRED',
+      message: 'The workshop order needs a customer before sending.',
+    });
+  }
+  const missingCustomer = collectCustomerMissingFields(order.customer);
+  if (missingCustomer.length > 0) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_CUSTOMER_INCOMPLETE',
+      message: 'Customer details are incomplete for the estimate.',
+      missingFields: missingCustomer,
+    });
+  }
+
+  const site = await tx.site.findFirst({
+    where: { id: scope.siteId, tenant_id: scope.tenantId },
+    select: { legal_entity: true },
+  });
+  if (!site) {
+    throw new NotFoundException('Workshop order site not found');
+  }
+  const legalEntity = site.legal_entity;
+  const readiness = computeSellerReadiness(legalEntity);
+  if (!readiness.isReady) {
+    throw new UnprocessableEntityException({
+      code: 'SELLER_IDENTITY_INCOMPLETE',
+      message: 'Seller identity is incomplete for the estimate.',
+      missingFields: readiness.missingFields,
+    });
+  }
+
+  const issuedAt = new Date();
+  const { validFrom, validUntil: defaultValidUntil } =
+    buildWorkshopEstimateValidityWindow(issuedAt);
+  const validUntil = params.validUntilOverride ?? defaultValidUntil;
+  if (validUntil.getTime() <= validFrom.getTime()) {
+    throw new UnprocessableEntityException({
+      code: 'ESTIMATE_VALID_UNTIL_INVALID',
+      message: 'The estimate validity end must be after the issue time.',
+    });
+  }
+  const branding = await resolveBrandingSnapshot(
+    tx,
+    scope.tenantId,
+    legalEntity.id,
+    issuedAt,
+    { lockLogo: lock },
+  );
+  const totals = buildWorkshopEstimateTotals(lines);
+  const tenantDefaultLocale = await loadTenantDefaultLocale(tx, scope.tenantId);
+  const documentLocale = resolveCustomerDocumentLanguage(
+    order.customer,
+    tenantDefaultLocale,
+  );
+  const tyreReport = await loadLatestWorkshopEstimateTyreReport(
+    tx,
+    scope,
+    order.id,
+  );
+  const snapshot = buildWorkshopEstimateSnapshot({
+    estimateNumber: version.estimate.estimate_number,
+    version: version.version,
+    issuedAt,
+    validFrom,
+    validUntil,
+    freeOfCharge: true,
+    seller: legalEntity,
+    customer: order.customer,
+    vehicle: {
+      make: order.vehicle.make,
+      model: order.vehicle.model,
+      year: order.vehicle.year,
+      vin: order.vehicle.vin,
+      plate: order.vehicle.plate,
+    },
+    order: {
+      order_number: order.order_number,
+      odometer: order.odometer,
+    },
+    lines,
+    totals,
+    branding,
+    documentLocale,
+    tyreReport,
+  });
+
+  return {
+    snapshot,
+    totals,
+    logo: branding.logo,
+    order,
+    customer: order.customer,
+    legalEntity: { id: legalEntity.id, name: legalEntity.name },
+    issuedAt,
+    validFrom,
+    validUntil,
+  };
+}

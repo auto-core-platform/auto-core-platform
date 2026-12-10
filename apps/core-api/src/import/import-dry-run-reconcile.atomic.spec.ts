@@ -72,7 +72,10 @@ describe('atomic reconcile units', () => {
     });
     expect(units).toHaveLength(2);
     expect(units.map((unit) => unit.replan_row_nos.sort())).toEqual(
-      expect.arrayContaining([[1, 21_000], [100, 600]]),
+      expect.arrayContaining([
+        [1, 21_000],
+        [100, 600],
+      ]),
     );
   });
 

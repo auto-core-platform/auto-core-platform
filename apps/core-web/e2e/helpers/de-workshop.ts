@@ -9,7 +9,9 @@ export const DE_WORKSHOP = {
     day: deWorkshop.board.day,
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
+    presence: deWorkshop.board.presence,
     emptyColumn: deWorkshop.board.emptyColumn,
+    completed: deWorkshop.board.completed,
     emptyResources: deWorkshop.board.emptyResources,
     loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,
@@ -34,6 +36,11 @@ export const DE_WORKSHOP = {
     orderInfo: deWorkshop.orderHeader.orderInfo,
     mileage: deWorkshop.orderHeader.mileage,
     fuel: deWorkshop.orderHeader.fuel,
+    loanerOpenTitle: deWorkshop.orderHeader.loanerOpenTitle,
+    loanerOpenReturn: deWorkshop.orderHeader.loanerOpenReturn,
+    loanerReservedTitle: deWorkshop.orderHeader.loanerReservedTitle,
+    loanerOpenNoShow: deWorkshop.orderHeader.loanerOpenNoShow,
+    loanerOpenCancel: deWorkshop.orderHeader.loanerOpenCancel,
   },
   orders: {
     list: {
@@ -67,6 +74,7 @@ export const DE_WORKSHOP = {
     cell: deWorkshop.capacity.cell,
     weekGrid: deWorkshop.capacity.weekGrid,
     chip: deWorkshop.capacity.chip,
+    move: deWorkshop.capacity.move,
     slots: deWorkshop.capacity.slots,
   },
   orderIntake: {

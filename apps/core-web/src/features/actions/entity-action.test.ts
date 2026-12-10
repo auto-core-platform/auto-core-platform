@@ -31,7 +31,7 @@ import { createCustomerNoteActions } from './customer-note-actions'
 import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderLineReleasePicksAction, createSalesOrderRowActions } from './sales-order-row-actions'
-import { createEstimateRowActions } from './estimate-row-actions'
+import { createEstimateListActions, createEstimateRowActions } from './estimate-row-actions'
 import {
   ENTITY_ACTION_IDS,
   executeEntityAction,
@@ -47,7 +47,12 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
-import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions, createVehicleNoticeActions } from './vehicle-notice-actions'
+import {
+  createOpenCampaignsBulkActions,
+  createOpenCampaignsPagerActions,
+  createOpenCampaignsPlanningActions,
+  createVehicleNoticeActions,
+} from './vehicle-notice-actions'
 import {
   createGewaehrleistungFollowUpAction,
   createVehiclePickerlContactAction,
@@ -181,6 +186,7 @@ describe('entity action registry helpers', () => {
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsBulkActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPlanningActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
@@ -200,6 +206,7 @@ describe('entity action registry helpers', () => {
       createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
+      ...Object.values(createEstimateListActions(passthroughT as TFunction<'workshop'>)),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
@@ -246,6 +253,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).filterOverdue,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).send,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,

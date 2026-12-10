@@ -7,8 +7,13 @@ import {
 } from '@nestjs/common';
 import type { AssignBoardDto } from './dto/assign-board.dto.js';
 import { PartsStatus } from './dto/board-response.dto.js';
+import {
+  ORDER_ESTIMATE_STATE_INCLUDE,
+  orderEstimateState,
+} from './workshop-order-estimate-state.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  InvoiceStatus,
   LaborPauseReason,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
@@ -19,8 +24,14 @@ import {
   assertAssignableBoardResources,
   currentScheduleSelect,
   resolveSiteToday,
+  targetHoursForDay,
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
+import {
+  plannedLaborHoursOf,
+  plannedLaborHoursOnDay,
+} from './workshop-capacity.helpers.js';
+import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
@@ -28,6 +39,12 @@ import {
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import { WorkshopSettingsService } from './workshop-settings.service.js';
+import {
+  canReadBoardAttendance,
+  loadBoardPresence,
+  type BoardPresence,
+} from './workshop-board-presence.helpers.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -46,6 +63,9 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+/** Cap for the "ready for pickup" list so a backlog of uncollected orders cannot bloat the board payload. */
+const COMPLETED_BOARD_LIMIT = 50;
 
 const STARTED_TASK_STATUSES: WorkshopTaskStatus[] = [
   WorkshopTaskStatus.IN_PROGRESS,
@@ -70,15 +90,22 @@ export class WorkshopBoardService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(WorkshopSettingsService)
+    private readonly settingsService: WorkshopSettingsService,
   ) {}
 
-  async getBoardResources() {
+  async getBoardResources(date?: string) {
+    if (date !== undefined && !isValidIsoDate(date)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
-    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    // Schedule version and weekday of the viewed board day (default today).
+    const siteToday = await resolveSiteToday(this.prisma, tenantId, siteId);
+    const today = date ? new Date(`${date}T00:00:00.000Z`) : siteToday;
     const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -107,6 +134,17 @@ export class WorkshopBoardService {
       worksAtSite(m.workSchedules, siteId),
     );
 
+    const presence = await loadBoardPresence(
+      this.prisma,
+      tenantId,
+      mechanics.map((m) => m.id),
+      today,
+      // Same gate as HrController.getAttendance (hr.attendance.read, ADMINS): SALES and DEMO only learn about leave.
+      // Clock events describe the present, so on another board day only the leave of that day is reported.
+      canReadBoardAttendance(this.tenantContext.getAuthenticatedUser()?.role) &&
+        today.getTime() === siteToday.getTime(),
+    );
+
     return {
       mechanics: mechanics.map((m) => ({
         id: m.id,
@@ -114,6 +152,8 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
+        ...(presence.get(m.id) as BoardPresence),
+        targetHoursOnDay: targetHoursForDay(m.workSchedules, today),
       })),
       bays: bays.map((b) => ({
         id: b.id,
@@ -171,6 +211,7 @@ export class WorkshopBoardService {
         ...scope,
       },
       include: {
+        ...ORDER_ESTIMATE_STATE_INCLUDE,
         customer: true,
         vehicle: true,
         tasks: {
@@ -241,6 +282,20 @@ export class WorkshopBoardService {
         : [];
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
+
+    // Same day rule and opening hours as the capacity grid (tenant- and site-scoped).
+    const [settings, holidays] = await Promise.all([
+      this.settingsService.getSettingsForSite(tenantId, siteId),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+    ]);
+    const week = {
+      timezone: settings.timezone,
+      today: formatLocalDate(new Date(), settings.timezone),
+      hoursFor: (date: string) =>
+        effectiveHours(date, holidays, settings.openingHours),
+    };
 
     // Query 4: labor entries for the shown tasks (open = running, latest closed = pause reason)
     const taskIds = orders.flatMap((o) => o.tasks.map((t) => t.id));
@@ -326,6 +381,9 @@ export class WorkshopBoardService {
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
+        estimateState: orderEstimateState(order),
+        plannedLaborHours: plannedLaborHoursOf(order.tasks),
+        plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,
@@ -358,7 +416,67 @@ export class WorkshopBoardService {
       };
     });
 
-    return { data };
+    const completed = await this.getCompletedUninvoiced(tenantId, siteId);
+
+    return { data, completed };
+  }
+
+  /**
+   * Completed orders of the site that have no live invoice yet ("ready for pickup"). Kept apart
+   * from the draggable `data` list: they cannot be assigned. `completedAt` is the last order
+   * update, the closest available stamp of the COMPLETED transition. Independent of the board day
+   * filter on purpose: it is the current yard status, not a day plan.
+   */
+  private async getCompletedUninvoiced(tenantId: string, siteId: string) {
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopOrderStatus.COMPLETED,
+        invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
+      },
+      select: {
+        id: true,
+        order_number: true,
+        updatedAt: true,
+        customer: {
+          select: {
+            id: true,
+            type: true,
+            first_name: true,
+            last_name: true,
+            company_name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            make: true,
+            model: true,
+            year: true,
+            plate: true,
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: COMPLETED_BOARD_LIMIT,
+    });
+
+    return orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.order_number,
+      customer: order.customer
+        ? {
+            id: order.customer.id,
+            type: order.customer.type,
+            firstName: order.customer.first_name,
+            lastName: order.customer.last_name,
+            companyName: order.customer.company_name,
+          }
+        : null,
+      vehicle: order.vehicle,
+      completedAt: order.updatedAt,
+    }));
   }
 
   async assignBoard(dto: AssignBoardDto) {

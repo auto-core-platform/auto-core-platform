@@ -118,9 +118,11 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
       params.set('page', '1')
       params.set('pageSize', String(MAX_VEHICLE_LIST_PAGE_SIZE))
       const windowFilter = queryParams.filters.find((filter) => filter.field === 'window')?.value
-      if (windowFilter) params.set('window', windowFilter)
+      if (windowFilter === '30' || windowFilter === '60' || windowFilter === '90') params.set('window', windowFilter)
       const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
       if (statusFilter) params.set('status', statusFilter)
+      // Same list as the page: vehicles without Pickerl data only show with the status "Unbekannt".
+      else params.set('exclude_unknown', 'true')
       return `/api/vehicles/pickerl-due?${params.toString()}`
     },
   },

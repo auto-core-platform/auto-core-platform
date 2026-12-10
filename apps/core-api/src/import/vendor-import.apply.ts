@@ -62,8 +62,8 @@ function readAddressFields(
 
 function pickVendorAuditSnapshot(vendor: {
   name: string;
-  account_number: string;
-  email: string;
+  account_number: string | null;
+  email: string | null;
   address_street: string | null;
   address_zip: string | null;
   address_city: string | null;
@@ -97,7 +97,7 @@ async function createVendor(
       tenant_id: ctx.tenantId,
       name: String(payload.name),
       account_number: String(payload.account_number),
-      email: String(payload.email),
+      email: typeof payload.email === 'string' ? payload.email : null,
       ...readAddressFields(payload),
       supportedBrands:
         brandIds.length > 0

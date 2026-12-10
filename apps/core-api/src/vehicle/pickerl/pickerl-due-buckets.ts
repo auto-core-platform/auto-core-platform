@@ -31,6 +31,8 @@ export interface PickerlDueBucketFilter {
   /** Window end (last millisecond of today + window days); null without a window. */
   windowEndDate: Date | null;
   status?: string;
+  /** Leaves out UNKNOWN rows when no status is set: they are a data-maintenance task (AUT-1811). */
+  excludeUnknown?: boolean;
   contacted?: 'yes' | 'no' | 'older_than' | 'no_answer' | 'declined';
   contactedDays?: number;
   /** Search clause over all customer vehicles (AUT-1804). */
@@ -42,6 +44,10 @@ export interface PickerlDueBucketFilter {
    * only read with those filters.
    */
   contactedOutcomeMatches?: readonly PickerlOutcomeMatch[];
+  /** Only vehicles whose latest contact has a follow-up day up to today (AUT-1813). */
+  followUpDue?: boolean;
+  /** Vehicle/due month pairs of those latest contacts; only read with `followUpDue`. */
+  followUpDueMatches?: readonly PickerlOutcomeMatch[];
   /** Hides of the tenant; hidden vehicles are left out, or the only ones listed with `onlyHidden`. */
   hiddenVehicles?: readonly PickerlHiddenMatch[];
   onlyHidden?: boolean;
@@ -189,6 +195,26 @@ function inIntervals(
   return anyOf(intervals.map((interval) => ({ [column]: interval })));
 }
 
+/** Vehicles named by vehicle/due month pairs of this bucket (rows without due month match by id only). */
+function matchPairsWhere(
+  allMatches: readonly PickerlOutcomeMatch[] | undefined,
+  column: DueColumn,
+  nullDue: boolean,
+): Prisma.VehicleWhereInput {
+  const matches = (allMatches ?? []).filter(
+    (match) => (match.dueMonth === null) === nullDue,
+  );
+  if (nullDue) {
+    return { id: { in: matches.map((match) => match.vehicleId) } };
+  }
+  return anyOf(
+    matches.map((match) => ({
+      id: match.vehicleId,
+      [column]: parseDueMonthIndex(match.dueMonth as string),
+    })),
+  );
+}
+
 /**
  * Contact filter per bucket. A contact counts for a vehicle when its log carries the vehicle's due
  * month (AUT-1041), so the log months are enumerated and matched against the persisted due index.
@@ -223,18 +249,7 @@ function contactWhere(
           })),
         );
   if (filter.contacted === 'no_answer' || filter.contacted === 'declined') {
-    const matches = (filter.contactedOutcomeMatches ?? []).filter(
-      (match) => (match.dueMonth === null) === nullDue,
-    );
-    if (nullDue) {
-      return { id: { in: matches.map((match) => match.vehicleId) } };
-    }
-    return anyOf(
-      matches.map((match) => ({
-        id: match.vehicleId,
-        [column]: parseDueMonthIndex(match.dueMonth as string),
-      })),
-    );
+    return matchPairsWhere(filter.contactedOutcomeMatches, column, nullDue);
   }
   if (filter.contacted === 'yes') {
     return matching();
@@ -249,6 +264,31 @@ function contactWhere(
   const cutoff = new Date(filter.today.getTime() - days * 86_400_000);
   // Latest matching contact is older than the cutoff: one exists, none is as new as the cutoff.
   return { AND: [matching(), { NOT: matching(cutoff) }] };
+}
+
+/** Follow-up filter per bucket: the vehicle/due month pairs whose latest contact is due (AUT-1813). */
+function followUpWhere(
+  filter: PickerlDueBucketFilter,
+  column: DueColumn,
+  nullDue: boolean,
+): Prisma.VehicleWhereInput | null {
+  if (!filter.followUpDue) {
+    return null;
+  }
+  return matchPairsWhere(filter.followUpDueMatches, column, nullDue);
+}
+
+/** Hide, contact and follow-up clauses of one bucket. */
+function listFilterWhere(
+  filter: PickerlDueBucketFilter,
+  column: DueColumn,
+  nullDue: boolean,
+): Prisma.VehicleWhereInput[] {
+  const optional = [
+    contactWhere(filter, column, nullDue),
+    followUpWhere(filter, column, nullDue),
+  ].filter((clause): clause is Prisma.VehicleWhereInput => clause !== null);
+  return [hiddenWhere(filter, column, nullDue), ...optional];
 }
 
 /** Vehicles whose hide still counts: same vehicle, same keeper and, in this bucket, the same due month. */
@@ -301,8 +341,6 @@ export function buildPickerlDueBuckets(
     parts: Prisma.VehicleWhereInput[],
     options: { windowed: boolean; nullDue: boolean },
   ): PickerlDueBucket => {
-    const contact = contactWhere(filter, column, options.nullDue);
-    const hidden = hiddenWhere(filter, column, options.nullDue);
     return {
       id,
       orderByDue: !options.nullDue,
@@ -311,8 +349,7 @@ export function buildPickerlDueBuckets(
           ...base,
           ...parts,
           ...(options.windowed ? windowed : []),
-          hidden,
-          ...(contact ? [contact] : []),
+          ...listFilterWhere(filter, column, options.nullDue),
         ],
       },
     };
@@ -381,7 +418,7 @@ export function buildPickerlDueBuckets(
       if (filter.status) {
         return bucket.id === filter.status;
       }
-      return true;
+      return !(filter.excludeUnknown && bucket.id.startsWith('UNKNOWN'));
     })
     .filter(
       (bucket) =>

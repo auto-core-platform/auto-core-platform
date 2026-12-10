@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/popover"
 import { Badge } from "@/components/ui/badge"
 import { useBrands } from "@/api/brands"
+import { ensureNamespaceLoaded } from "@/lib/i18n"
 
 interface BrandMultiSelectProps {
   value: number[]
@@ -37,6 +38,9 @@ export function BrandMultiSelect({
   disabled = false,
 }: BrandMultiSelectProps) {
   const { t } = useTranslation('settings')
+  React.useEffect(() => {
+    void ensureNamespaceLoaded('settings')
+  }, [])
   const [open, setOpen] = React.useState(false)
   const { data: brands, isLoading } = useBrands(
     vehicleMakesOnly ? { isVehicleMake: true } : undefined,

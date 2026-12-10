@@ -22,6 +22,10 @@ import {
   type CustomerWaitingTriageRecord,
 } from '../workshop/workshop-order-communications.js';
 import type { SupervisionTriageCandidate } from '../agent-supervision/agent-supervision-triage-order.js';
+import {
+  buildOrderSearchWhere,
+  buildProposalFilterWhere,
+} from './agent-proposal-list-filter.js';
 import { toAgentProposalResponseDto } from './agent-proposal-response.mapper.js';
 import { toWorkshopOrderSummary } from './agent-proposal-order-summary.js';
 import type {
@@ -54,6 +58,25 @@ function resolveTriageSiteId(
     : null;
 }
 
+const MAX_SEARCH_ORDER_MATCHES = 50;
+
+/** Distinct workshop order ids referenced by the given proposals. */
+function collectOrderIds(
+  proposals: ReadonlyArray<Pick<AgentProposal, 'action_type' | 'payload_json'>>,
+): string[] {
+  const orderIds = new Set<string>();
+  for (const proposal of proposals) {
+    const orderId = resolveWorkshopOrderId(
+      proposal.action_type,
+      (proposal.payload_json ?? {}) as Record<string, unknown>,
+    );
+    if (orderId !== null) {
+      orderIds.add(orderId);
+    }
+  }
+  return [...orderIds];
+}
+
 /** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
 export class AgentProposalReadService {
@@ -81,11 +104,14 @@ export class AgentProposalReadService {
       },
     });
 
+    const matchedOrderIds = query.q
+      ? await this.findOrderIdsMatching(tenantId, query.q)
+      : [];
+
     const proposals = await this.prisma.agentProposal.findMany({
       where: {
         tenant_id: tenantId,
-        ...(query.status ? { status: query.status } : {}),
-        ...(query.ids?.length ? { id: { in: [...query.ids] } } : {}),
+        ...buildProposalFilterWhere(query, matchedOrderIds),
       },
       orderBy: {
         createdAt: 'desc',
@@ -109,6 +135,28 @@ export class AgentProposalReadService {
         toAgentProposalResponseDto(proposal, workshopOrderSummaries, deciders),
       ),
     };
+  }
+
+  /** Orders in the caller's sites whose number, customer or plate match the search. */
+  private async findOrderIdsMatching(
+    tenantId: string,
+    q: string,
+  ): Promise<string[]> {
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    if (siteIds.length === 0) {
+      return [];
+    }
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        OR: buildOrderSearchWhere(q),
+      },
+      select: { id: true },
+      orderBy: { createdAt: 'desc' },
+      take: MAX_SEARCH_ORDER_MATCHES,
+    });
+    return orders.map((order) => order.id);
   }
 
   async getProposalById(id: string): Promise<AgentProposalResponseDto> {
@@ -173,18 +221,7 @@ export class AgentProposalReadService {
     proposals: AgentProposal[],
   ): Promise<Map<string, AgentProposalWorkshopOrderSummaryDto>> {
     const summaries = new Map<string, AgentProposalWorkshopOrderSummaryDto>();
-    const orderIds = [
-      ...new Set(
-        proposals
-          .map((proposal) =>
-            resolveWorkshopOrderId(
-              proposal.action_type,
-              (proposal.payload_json ?? {}) as Record<string, unknown>,
-            ),
-          )
-          .filter((orderId): orderId is string => orderId !== null),
-      ),
-    ];
+    const orderIds = collectOrderIds(proposals);
     if (orderIds.length === 0) {
       return summaries;
     }
@@ -265,18 +302,7 @@ export class AgentProposalReadService {
       },
     });
 
-    const orderIds = [
-      ...new Set(
-        proposals
-          .map((proposal) =>
-            resolveWorkshopOrderId(
-              proposal.action_type,
-              (proposal.payload_json ?? {}) as Record<string, unknown>,
-            ),
-          )
-          .filter((orderId): orderId is string => orderId !== null),
-      ),
-    ];
+    const orderIds = collectOrderIds(proposals);
 
     const orderSiteById = new Map<string, string>();
     if (orderIds.length > 0) {

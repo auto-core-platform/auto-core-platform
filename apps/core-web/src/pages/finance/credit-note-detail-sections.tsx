@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { isAfterDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { formatDateShort, formatPercent, formatQuantity, formatQuantityInput } from '@/lib/format'
 import { readCreditLineAmounts } from '@/lib/credit-note-amounts'
 import { formatInvoiceCustomerName } from '@/api/invoice-list'
@@ -51,8 +51,10 @@ export function CreditNoteInfoCard({
 }) {
   const { t } = useTranslation('finance')
   const originalInvoiceLabel = originalInvoice?.invoice_number ?? creditNote.originalInvoiceId.slice(0, 8)
-  const dateInFuture = isFutureDateInput(draft.date)
   const invoiceDate = originalInvoice?.date?.slice(0, 10)
+  // The invoice date was set in the site time zone and is never in the future for the API.
+  const latestDate = latestNotFutureDateInput(invoiceDate)
+  const dateInFuture = isAfterDateInput(draft.date, latestDate)
   const dateBeforeInvoice = draft.dateBeforeInvoice
   const dateHintId = dateInFuture || dateBeforeInvoice ? 'credit-note-date-hint' : undefined
 
@@ -89,7 +91,7 @@ export function CreditNoteInfoCard({
               id="credit-note-date"
               type="date"
               min={invoiceDate}
-              max={todayInputValue()}
+              max={latestDate}
               value={draft.date}
               aria-invalid={dateInFuture || dateBeforeInvoice}
               aria-describedby={dateHintId}

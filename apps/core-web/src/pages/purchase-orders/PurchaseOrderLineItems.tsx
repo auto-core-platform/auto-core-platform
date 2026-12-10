@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { JobReservationLink } from "./JobReservationLink";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
@@ -119,6 +120,15 @@ function DeleteItemButton({
   );
 }
 
+function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: string }) {
+  return (
+    <>
+      {name}
+      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+    </>
+  );
+}
+
 function LineItemRow({
   orderId,
   item,
@@ -149,7 +159,7 @@ function LineItemRow({
     >
       <TableCell>{sku}</TableCell>
       <TableCell>
-        {name}
+        <ItemNameCell item={item} name={name} />
         <OverDeliveryNote item={item} />
       </TableCell>
       <TableCell className="text-right">

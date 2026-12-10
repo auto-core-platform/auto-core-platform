@@ -71,6 +71,28 @@ describe('pickerl due buckets (AUT-1820)', () => {
     );
   });
 
+  it('leaves every UNKNOWN bucket out with excludeUnknown unless a status is asked for (AUT-1811)', () => {
+    const open = ids({ today, windowEndDate: null, excludeUnknown: true });
+    expect(open).toEqual(['OVERDUE', 'IN_GRACE', 'DUE_SOON', 'OK']);
+    expect(
+      ids({
+        today,
+        windowEndDate: null,
+        excludeUnknown: true,
+        status: 'UNKNOWN',
+      }),
+    ).toEqual(['UNKNOWN_DUE', 'UNKNOWN_NULL']);
+  });
+
+  it('leaves the UNKNOWN buckets out of a window with excludeUnknown (AUT-1811)', () => {
+    const windowEndDate = new Date(Date.UTC(2027, 0, 11, 23, 59, 59, 999));
+
+    expect(ids({ today, windowEndDate, excludeUnknown: true })).not.toContain(
+      'UNKNOWN_DUE',
+    );
+    expect(ids({ today, windowEndDate })).toContain('UNKNOWN_DUE');
+  });
+
   it('splits the legacy tolerance (−1/+4 months) into status intervals around today', () => {
     const filter = { today, windowEndDate: null };
 
@@ -157,6 +179,26 @@ describe('pickerl due buckets (AUT-1820)', () => {
       `{"OR":[{"id":"v-1","pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')}}]}`,
     );
     expect(where('UNKNOWN_NULL', filter)).toContain('{"id":{"in":["v-2"]}}');
+  });
+
+  it('keeps only vehicles whose latest contact has a due follow-up (AUT-1813)', () => {
+    const filter = {
+      today,
+      windowEndDate: null,
+      followUpDue: true,
+      followUpDueMatches: [
+        { vehicleId: 'v-1', dueMonth: '2026-12' },
+        { vehicleId: 'v-2', dueMonth: null },
+      ],
+    };
+
+    expect(where('DUE_SOON', filter)).toContain(
+      `{"OR":[{"id":"v-1","pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')}}]}`,
+    );
+    expect(where('UNKNOWN_NULL', filter)).toContain('{"id":{"in":["v-2"]}}');
+    expect(where('UNKNOWN_NULL', { today, windowEndDate: null })).not.toContain(
+      '"v-2"',
+    );
   });
 
   it('leaves vehicles with a still effective hide out and lists only them for hidden=only', () => {

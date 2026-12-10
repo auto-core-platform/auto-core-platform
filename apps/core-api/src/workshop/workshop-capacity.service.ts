@@ -1,5 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import { WorkshopLineItemType, WorkshopOrderStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import {
+  EmployeeRole,
+  LeaveRequestStatus,
+  WorkshopLineItemType,
+  WorkshopOrderStatus,
+} from '@prisma/client';
+import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,17 +20,25 @@ import {
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildCapacityTotals,
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
+import {
+  buildCapacityMechanics,
+  worksAtSiteOn,
+  type CapacityMechanicInput,
+} from './workshop-capacity.mechanics.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
+  formatUtcDate,
   isoMondayOnOrBefore,
   isValidIsoDate,
   parseLocalDate,
+  upcomingIsoMonday,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -51,6 +69,23 @@ export class WorkshopCapacityService {
   async getCapacityWeek(
     query: WorkshopCapacityQueryDto,
   ): Promise<WorkshopCapacityWeekDto> {
+    const { siteId: requestedSiteId, ...weekQuery } = query;
+    if (!requestedSiteId) {
+      return this.buildCapacityWeek(weekQuery);
+    }
+    // View filter only (AUT-1910): the explicit site is scoped to this call
+    // chain and never written to the user's active site.
+    return runWithExplicitSite(requestedSiteId, async () => {
+      if (!(await this.siteContext.findSiteId())) {
+        throw new ForbiddenException('No access to the requested site');
+      }
+      return this.buildCapacityWeek(weekQuery);
+    });
+  }
+
+  private async buildCapacityWeek(
+    query: Omit<WorkshopCapacityQueryDto, 'siteId'>,
+  ): Promise<WorkshopCapacityWeekDto> {
     if (query.weekStart !== undefined && !isValidIsoDate(query.weekStart)) {
       throw new BadRequestException('weekStart must be a real calendar date');
     }
@@ -65,7 +100,10 @@ export class WorkshopCapacityService {
     );
     const timezone = settings.timezone;
     const today = formatLocalDate(new Date(), timezone);
-    const weekStart = isoMondayOnOrBefore(query.weekStart ?? today);
+    const weekStart =
+      query.weekStart === undefined
+        ? upcomingIsoMonday(today)
+        : isoMondayOnOrBefore(query.weekStart);
     const dates = Array.from({ length: CAPACITY_DAY_COUNT }, (_, index) =>
       addIsoDays(weekStart, index),
     );
@@ -110,6 +148,7 @@ export class WorkshopCapacityService {
           order_number: true,
           status: true,
           bay_id: true,
+          mechanic_id: true,
           scheduled_start_at: true,
           scheduled_end_at: true,
           vehicle: { select: { plate: true } },
@@ -166,11 +205,25 @@ export class WorkshopCapacityService {
       (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
     );
 
+    const mechanics = await this.loadMechanics({
+      tenantId,
+      siteId,
+      dates,
+      orderMechanicIds: [
+        ...new Set(
+          orderRows
+            .map((row) => row.mechanicId)
+            .filter((id): id is string => id !== null),
+        ),
+      ],
+    });
+
     return {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs, orderRows),
+      days: buildCapacityDays(dayInputs, orderRows, bays.length),
+      totals: buildCapacityTotals(dayInputs, orderRows, bays.length, today),
       bays: buildCapacityBays({
         bays: allBays.map((bay) => ({
           id: bay.id,
@@ -182,7 +235,99 @@ export class WorkshopCapacityService {
         orders: orderRows,
       }),
       unassigned: buildUnassignedCells({ days: dayInputs, orders: orderRows }),
+      mechanics: buildCapacityMechanics({
+        mechanics,
+        days: dayInputs,
+        orders: orderRows,
+        siteId,
+      }),
+      unassignedMechanic: buildUnassignedCells({
+        days: dayInputs,
+        orders: orderRows,
+        by: 'mechanic',
+      }),
     };
+  }
+
+  /**
+   * Active mechanics working at the site, plus every mechanic that carries an
+   * order in the week (also deactivated ones: their orders are never lost).
+   */
+  private async loadMechanics(input: {
+    tenantId: string;
+    siteId: string;
+    dates: string[];
+    orderMechanicIds: string[];
+  }): Promise<CapacityMechanicInput[]> {
+    const { tenantId, siteId, dates, orderMechanicIds } = input;
+    const employees = await this.prisma.employee.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          { role: EmployeeRole.MECHANIC, is_active: true },
+          { id: { in: orderMechanicIds } },
+        ],
+      },
+      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        workSchedules: {
+          where: { tenant_id: tenantId },
+          select: {
+            effective_from: true,
+            site_id: true,
+            days: {
+              where: { tenant_id: tenantId },
+              select: {
+                weekday: true,
+                is_working: true,
+                start_time: true,
+                end_time: true,
+                break_minutes: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    const withSchedules = employees.map((employee) => ({
+      id: employee.id,
+      name: employee.name,
+      schedules: employee.workSchedules.map((schedule) => ({
+        effectiveFrom: formatUtcDate(schedule.effective_from),
+        siteId: schedule.site_id,
+        days: schedule.days,
+      })),
+    }));
+    const shown = withSchedules.filter(
+      (mechanic) =>
+        orderMechanicIds.includes(mechanic.id) ||
+        dates.some((date) => worksAtSiteOn(mechanic.schedules, date, siteId)),
+    );
+    const leaves = shown.length
+      ? await this.prisma.leaveRequest.findMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: { in: shown.map((mechanic) => mechanic.id) },
+            status: LeaveRequestStatus.BOOKED,
+            start_on: {
+              lte: new Date(`${dates[dates.length - 1]}T00:00:00.000Z`),
+            },
+            end_on: { gte: new Date(`${dates[0]}T00:00:00.000Z`) },
+          },
+          select: { employee_id: true, start_on: true, end_on: true },
+        })
+      : [];
+    return shown.map((mechanic) => ({
+      ...mechanic,
+      leaves: leaves
+        .filter((leave) => leave.employee_id === mechanic.id)
+        .map((leave) => ({
+          startOn: formatUtcDate(leave.start_on),
+          endOn: formatUtcDate(leave.end_on),
+        })),
+    }));
   }
 }
 

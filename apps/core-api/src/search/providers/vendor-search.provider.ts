@@ -26,6 +26,7 @@ const SELECT = {
   name: true,
   email: true,
   account_number: true,
+  phone: true,
 } as const;
 const ORDER_BY: Prisma.VendorOrderByWithRelationInput[] = [
   { name: 'asc' },
@@ -35,8 +36,9 @@ const ORDER_BY: Prisma.VendorOrderByWithRelationInput[] = [
 type VendorRow = {
   id: string;
   name: string;
-  email: string;
-  account_number: string;
+  email: string | null;
+  account_number: string | null;
+  phone?: string | null;
 };
 
 function nameWhere(
@@ -72,7 +74,7 @@ function toResult({ row, score, fuzzy }: ScoredRow<VendorRow>): SearchResult {
     type: 'vendor',
     id: row.id,
     title: row.name,
-    subtitle: joinParts([row.account_number, row.email]),
+    subtitle: joinParts([row.account_number, row.phone, row.email]),
     href: `/vendors/${row.id}`,
     score,
     ...fuzzyFlag({ fuzzy }),

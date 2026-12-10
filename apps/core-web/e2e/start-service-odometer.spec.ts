@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
-import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
+import { createMockCustomer, createMockVehicle, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1960: last known odometer in the Service-starten dialog, plausibility warning with confirmation, "87.450" accepted. */
 const vehicle = {
@@ -13,9 +13,15 @@ const vehicle = {
   invoices: [],
   customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
 }
-const createdOrder = { id: 'order-odo', order_number: 'WO-2026-0010', status: 'INTAKE', vehicle_id: vehicle.id }
+const createdOrder = createMockWorkshopOrder({
+  id: 'order-odo',
+  order_number: 'WO-2026-0010',
+  vehicle: createMockVehicle({ id: vehicle.id }),
+  customer: vehicle.customer,
+})
 const last = { odometer: 82310, recordedAt: '2026-03-14T09:00:00.000Z', orderNumber: 'WO-2026-0003', source: 'ORDER' }
 const none = { odometer: null, recordedAt: null, orderNumber: null, source: null }
+const oi = deWorkshop.orderIntake
 
 async function mockJson(page: Page, path: string, body: unknown) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
@@ -37,6 +43,8 @@ async function openDialog(page: Page, lastOdometer: unknown, viewport: { width: 
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
+  await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
+  await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
   await mockJson(page, '/api/workshop/orders/last-odometer', lastOdometer)
   await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
@@ -47,7 +55,7 @@ async function openDialog(page: Page, lastOdometer: unknown, viewport: { width: 
   await page.setViewportSize(viewport)
   await page.goto(`/vehicles/${vehicle.id}`)
   await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
-  const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
+  const dialog = page.getByRole('dialog', { name: oi.title })
   await expect(dialog).toBeVisible()
   return { dialog, posted }
 }
@@ -63,13 +71,13 @@ test.describe('Service starten: Kilometerstand (AUT-1960)', () => {
     page.on('pageerror', (error) => problems.push(error.message))
     const { dialog, posted } = await openDialog(page, last, { width: 375, height: 812 })
     await expect(dialog.getByTestId('odometer-last-known')).toHaveText('Zuletzt: 82.310 km am 14.03.2026 (WO-2026-0003)')
-    const odometer = dialog.getByLabel(deWorkshop.startService.odometer)
+    const odometer = dialog.getByLabel(oi.odometerPlaceholder)
     await expect(odometer).toHaveAttribute('inputmode', 'numeric')
     await odometer.fill('87.450')
-    await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
+    await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
     await expect(dialog.getByRole('alert')).toHaveCount(0)
     await shot(page, testInfo, 'aut1960-odometer-last-known-thousands-de-375')
-    await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect.poll(() => posted.length).toBe(1)
     expect(posted[0]).toMatchObject({ vehicleId: vehicle.id, odometer: 87450 })
     expect(problems).toEqual([])
@@ -77,21 +85,21 @@ test.describe('Service starten: Kilometerstand (AUT-1960)', () => {
 
   test('a lower reading warns and needs a second confirming click', async ({ page }, testInfo) => {
     const { dialog, posted } = await openDialog(page, last, { width: 768, height: 1024 })
-    await dialog.getByLabel(deWorkshop.startService.odometer).fill('8745')
-    await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
-    await expect(dialog.getByText(deWorkshop.startService.odometerLower)).toBeVisible()
-    await dialog.getByRole('button', { name: deWorkshop.startService.confirmSubmit }).click()
-    await expect(dialog.getByText(deWorkshop.startService.odometerConfirmed)).toBeVisible()
+    await dialog.getByLabel(oi.odometerPlaceholder).fill('8745')
+    await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
+    await expect(dialog.getByText(oi.odometerLower)).toBeVisible()
+    await dialog.getByRole('button', { name: oi.confirmSubmit }).click()
+    await expect(dialog.getByRole('alert')).toContainText(oi.odometerConfirmed)
     expect(posted).toHaveLength(0)
     await shot(page, testInfo, 'aut1960-odometer-lower-warning-confirmed-de-768')
-    await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect.poll(() => posted.length).toBe(1)
     expect(posted[0]).toMatchObject({ odometer: 8745 })
   })
 
   test('without any known reading no last-known line is shown', async ({ page }, testInfo) => {
     const { dialog } = await openDialog(page, none, { width: 375, height: 812 })
-    await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
+    await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
     await expect(dialog.getByTestId('odometer-last-known')).toHaveCount(0)
     await expect(dialog.getByRole('alert')).toHaveCount(0)
     await shot(page, testInfo, 'aut1960-odometer-no-history-de-375')

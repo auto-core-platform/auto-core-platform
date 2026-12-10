@@ -1,5 +1,6 @@
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget, BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
+import type { BoardPresence } from './workshop-board-presence'
 import { sortOrdersByScheduledStart } from './workshop-board-schedule'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -10,6 +11,8 @@ export type WorkshopBoardColumnModel = {
   id: string
   label: string
   orders: BoardOrder[]
+  /** Mechanic view only: today's presence of the column's mechanic. */
+  presence?: BoardPresence
 }
 
 /** Columns of the active view: mechanics or bays (none in the status view). */
@@ -38,13 +41,13 @@ export function buildQuickAssignTargets(
 }
 
 /**
- * One column per active resource, plus "Unassigned" (no resource) and, only when needed,
+ * "Unassigned" (no resource) comes first so the distribution lane is always visible, then, only when needed,
  * "Reassign" for orders pointing at a resource that is not in the list (inactive, deleted or the
  * resource list failed to load). Every order lands in exactly one column.
  */
 export function buildWorkshopBoardColumns(
   viewMode: BoardViewMode,
-  resourceList: Array<{ id: string; name: string }>,
+  resourceList: Array<{ id: string; name: string } & Partial<BoardPresence>>,
   orders: BoardOrder[],
   unassignedLabel: string,
   reassignLabel: string,
@@ -57,6 +60,13 @@ export function buildWorkshopBoardColumns(
     id: resource.id,
     label: resource.name,
     orders: sortOrdersByScheduledStart(orders.filter((order) => resourceIdOf(order) === resource.id)),
+    presence: resource.presenceStatus && resource.presenceStatus !== 'UNKNOWN'
+      ? {
+          presenceStatus: resource.presenceStatus,
+          presentSince: resource.presentSince ?? null,
+          leaveUntil: resource.leaveUntil ?? null,
+        }
+      : undefined,
   }))
   const unassignedOrders = sortOrdersByScheduledStart(orders.filter((order) => !resourceIdOf(order)))
   const reassignOrders = sortOrdersByScheduledStart(
@@ -67,11 +77,11 @@ export function buildWorkshopBoardColumns(
   )
 
   return [
+    { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: unassignedOrders },
     ...(reassignOrders.length > 0
       ? [{ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: reassignLabel, orders: reassignOrders }]
       : []),
     ...resourceCols,
-    { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: unassignedOrders },
   ]
 }
 

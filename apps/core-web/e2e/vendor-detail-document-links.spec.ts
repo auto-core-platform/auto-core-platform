@@ -33,9 +33,6 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
       const vendor = {
         ...createMockVendor({ id: VENDOR_ID, name: 'Teile GmbH' }),
-        purchase_orders: [
-          { id: 'po-1', order_number: 'PO-2026-0004', status: 'SENT', createdAt: '2026-01-02T00:00:00.000Z', items: [] },
-        ],
         purchase_invoices: [
           { id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03', total_amount: '120.00' },
         ],
@@ -43,6 +40,23 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill({ json: [] }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              {
+                id: 'po-1',
+                order_number: 'PO-2026-0004',
+                status: 'SENT',
+                createdAt: '2026-01-02T00:00:00.000Z',
+                site: { id: 'site-1', name: 'Wien' },
+                items: [],
+              },
+            ],
+            meta: { page: 1, pageSize: 20, totalCount: 1, pageCount: 1, hasMore: false },
+          },
+        }),
+      )
       await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices/bill-1'), (route) =>
         route.fulfill({
           json: {

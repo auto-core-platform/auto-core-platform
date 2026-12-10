@@ -18,7 +18,7 @@ import {
   type PickerlContactChannel,
   type PickerlContactOutcome,
 } from './PickerlContactCell'
-import { DEFAULT_OLDER_THAN_DAYS, type ContactedFilter } from './PickerlDueFilters'
+import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
   id: string
@@ -33,11 +33,19 @@ export type PickerlDueRow = {
   lastContactedAt: string | null
   lastContactChannel: PickerlContactChannel | null
   lastContactBy: string | null
+  lastContactNote: string | null
+  followUpOn: string | null
   lastContactOutcome: PickerlContactOutcome | null
   phoneConsentAllowed: boolean
   phone: string
   email: string
-  openPickerlOrder: { id: string; order_number: string } | null
+  openPickerlOrder: {
+    id: string
+    order_number: string
+    site_id?: string | null
+    site_name?: string | null
+    is_active_site?: boolean
+  } | null
   hidden: PickerlHiddenInfo | null
 }
 
@@ -51,13 +59,18 @@ export type PickerlHiddenInfo = {
 export type PickerlDueQueryParams = {
   window?: 30 | 60 | 90
   status?: string
+  exclude_unknown?: 'true'
   contacted?: ContactedFilter
   contactedDays?: number
+  followUp?: 'due'
   hidden?: 'only'
   search?: string
   page?: number
   pageSize?: number
 }
+
+/** Default work list = dashboard card. Applied by the page only when the URL carries no filter at all, so older links and saved views keep their meaning. */
+export const PICKERL_DEFAULT_FILTERS: ColumnFiltersState = [{ id: 'window', value: '30' }]
 
 export function buildPickerlDueQueryParams(
   tableQueryParams: { page?: number; pageSize?: number; search?: string },
@@ -71,13 +84,17 @@ export function buildPickerlDueQueryParams(
   if (search) {
     params.search = search
   }
-  const windowFilter = columnFilters.find((f) => f.id === 'window')
-  if (windowFilter?.value) {
-    params.window = Number(windowFilter.value) as 30 | 60 | 90
-  }
   const statusFilter = columnFilters.find((f) => f.id === 'status')
   if (statusFilter?.value) {
     params.status = statusFilter.value as string
+  }
+  const windowFilter = columnFilters.find((f) => f.id === 'window')
+  if (windowFilter?.value && windowFilter.value !== WINDOW_ALL) {
+    params.window = Number(windowFilter.value) as 30 | 60 | 90
+  }
+  if (!params.status) {
+    // Vehicles without Pickerl data are a data-maintenance task: only the status filter "Unbekannt" lists them.
+    params.exclude_unknown = 'true'
   }
   if (columnFilters.some((f) => f.id === 'hidden' && f.value === 'only')) {
     params.hidden = 'only'
@@ -94,6 +111,9 @@ export function buildPickerlDueQueryParams(
           : DEFAULT_OLDER_THAN_DAYS
     }
   }
+  if (columnFilters.some((f) => f.id === 'followUp' && f.value === 'due')) {
+    params.followUp = 'due'
+  }
   return params
 }
 
@@ -105,6 +125,30 @@ function formatCustomerName(
     return customer.company_name
   }
   return `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()
+}
+
+function mapLastContact(vehicle: components['schemas']['VehicleResponseDto']) {
+  return {
+    lastContactedAt: vehicle.last_contacted_at ?? null,
+    lastContactChannel:
+      (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
+    lastContactBy: vehicle.last_contact_by ?? null,
+    lastContactNote: vehicle.last_contact_note ?? null,
+    followUpOn: vehicle.follow_up_on ?? null,
+    lastContactOutcome: vehicle.last_contact_outcome ?? null,
+  }
+}
+
+function mapHiddenInfo(
+  hidden: components['schemas']['VehicleResponseDto']['pickerl_hidden'],
+): PickerlHiddenInfo | null {
+  if (!hidden) return null
+  return {
+    reason: hidden.reason,
+    note: hidden.note,
+    hiddenAt: formatDate(hidden.hidden_at),
+    hiddenBy: hidden.hidden_by,
+  }
 }
 
 export function mapPickerlDueRow(
@@ -129,23 +173,12 @@ export function mapPickerlDueRow(
     lastInspection: lastInspectedOn
       ? format(new Date(`${lastInspectedOn}T00:00:00.000Z`), 'PP')
       : null,
-    lastContactedAt: vehicle.last_contacted_at ?? null,
-    lastContactChannel:
-      (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
-    lastContactBy: vehicle.last_contact_by ?? null,
-    lastContactOutcome: vehicle.last_contact_outcome ?? null,
+    ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
-    hidden: vehicle.pickerl_hidden
-      ? {
-          reason: vehicle.pickerl_hidden.reason,
-          note: vehicle.pickerl_hidden.note,
-          hiddenAt: formatDate(vehicle.pickerl_hidden.hidden_at),
-          hiddenBy: vehicle.pickerl_hidden.hidden_by,
-        }
-      : null,
+    hidden: mapHiddenInfo(vehicle.pickerl_hidden),
   }
 }
 
@@ -190,7 +223,7 @@ export function buildPickerlDueColumns({
   canManagePickerl: boolean
   onRecordContact: (row: PickerlDueRow) => void
   onRecordPickerl: (vehicleId: string) => void
-  onOpenOrder: (orderId: string) => void
+  onOpenOrder: (order: NonNullable<PickerlDueRow['openPickerlOrder']>) => void
   onCreateOrder: (vehicleId: string) => void
   onHide: (row: PickerlDueRow) => void
   onUnhide: (vehicleId: string) => void
@@ -279,7 +312,7 @@ export function buildPickerlDueColumns({
     {
       id: 'lastContact',
       enableSorting: false,
-      meta: { mobile: 'subtitle' },
+      meta: { mobile: 'details' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.lastContact')} />
       ),
@@ -288,6 +321,8 @@ export function buildPickerlDueColumns({
           contactedAt={row.original.lastContactedAt}
           channel={row.original.lastContactChannel}
           actorName={row.original.lastContactBy}
+          note={row.original.lastContactNote}
+          followUpOn={row.original.followUpOn}
           outcome={row.original.lastContactOutcome}
           emDash={emDash}
           dimmed={!row.original.phoneConsentAllowed}
@@ -365,14 +400,27 @@ export function buildPickerlDueColumns({
                 {t('pickerlDue.recordPickerl')}
               </Button>
               {row.original.openPickerlOrder ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-sm:min-h-11"
-                  onClick={() => onOpenOrder(row.original.openPickerlOrder!.id)}
-                >
-                  {t('pickerlDue.openOrder')}
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="max-sm:min-h-11"
+                    onClick={() => onOpenOrder(row.original.openPickerlOrder!)}
+                  >
+                    {t('pickerlDue.openOrder')}
+                  </Button>
+                  {row.original.openPickerlOrder.is_active_site === false && row.original.openPickerlOrder.site_name ? (
+                    <span
+                      className="w-full whitespace-nowrap text-right text-xs text-muted-foreground max-sm:text-left"
+                      data-testid="pickerl-open-order-site"
+                    >
+                      {t('pickerlDue.openOrderSite', {
+                        orderNumber: row.original.openPickerlOrder.order_number,
+                        site: row.original.openPickerlOrder.site_name,
+                      })}
+                    </span>
+                  ) : null}
+                </>
               ) : (
                 <Button
                   variant="outline"

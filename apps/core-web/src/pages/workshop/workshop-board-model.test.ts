@@ -28,7 +28,7 @@ const order: BoardOrder = {
 describe('workshop-board-model', () => {
   it('builds mechanic and bay assign targets', () => {
     const targets = buildQuickAssignTargets({
-      mechanics: [{ id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC' }],
+      mechanics: [{ id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC', presenceStatus: 'NOT_PRESENT', presentSince: null, leaveUntil: null }],
       bays: [{ id: 'b1', name: 'Bay 1', isActive: true, sortOrder: 1 }],
     })
     expect(targets).toHaveLength(2)
@@ -44,8 +44,8 @@ describe('workshop-board-model', () => {
       'Neu zuweisen',
     )
     expect(columns).toHaveLength(2)
+    expect(columns[0].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
     expect(columns[0].orders).toHaveLength(1)
-    expect(columns[1].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
     expect(columns[1].orders).toHaveLength(1)
   })
 
@@ -63,8 +63,8 @@ describe('workshop-board-model', () => {
       'Nicht zugewiesen',
       'Neu zuweisen',
     )
-    expect(columns[0].orders.map((o) => o.id)).toEqual(['early', 'late', 'none'])
-    expect(columns[1].orders.map((o) => o.id)).toEqual(['u-early', 'u-none'])
+    expect(columns[1].orders.map((o) => o.id)).toEqual(['early', 'late', 'none'])
+    expect(columns[0].orders.map((o) => o.id)).toEqual(['u-early', 'u-none'])
   })
 
   it('puts orders on an unknown or inactive resource into a reassign column, in both views', () => {
@@ -72,28 +72,45 @@ describe('workshop-board-model', () => {
     const all = [order, { ...order, id: 'o2', mechanicId: null }, orphan]
 
     const mech = buildWorkshopBoardColumns('mechanic', [{ id: 'm1', name: 'Alex' }], all, 'U', 'R')
-    expect(mech[0]).toMatchObject({ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: 'R' })
-    expect(mech[0].orders.map((o) => o.id)).toEqual(['o3'])
+    expect(mech[0].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
+    expect(mech[1]).toMatchObject({ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: 'R' })
+    expect(mech[1].orders.map((o) => o.id)).toEqual(['o3'])
     expect(mech.flatMap((c) => c.orders)).toHaveLength(all.length)
 
     const bay = buildWorkshopBoardColumns('bay', [{ id: 'b1', name: 'B1' }], all, 'U', 'R')
-    expect(bay[0].id).toBe(WORKSHOP_BOARD_REASSIGN_COLUMN_ID)
-    expect(bay[0].orders.map((o) => o.id)).toEqual(['o3'])
+    expect(bay[0].id).toBe(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
+    expect(bay[1].id).toBe(WORKSHOP_BOARD_REASSIGN_COLUMN_ID)
+    expect(bay[1].orders.map((o) => o.id)).toEqual(['o3'])
     expect(bay.flatMap((c) => c.orders)).toHaveLength(all.length)
   })
 
   it('keeps every assigned order visible when the resource list is empty (load error)', () => {
     const columns = buildWorkshopBoardColumns('mechanic', [], [order], 'U', 'R')
     expect(columns.map((c) => c.id)).toEqual([
-      WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
       WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
+      WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
     ])
-    expect(columns[0].orders).toHaveLength(1)
+    expect(columns[1].orders).toHaveLength(1)
   })
 
   it('omits the reassign column when all resources are known', () => {
     const columns = buildWorkshopBoardColumns('mechanic', [{ id: 'm1', name: 'A' }], [order], 'U', 'R')
     expect(columns.some((c) => c.id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID)).toBe(false)
+  })
+})
+
+describe('board presence columns (AUT-1868)', () => {
+  const mechanics = [
+    { id: 'm1', name: 'Alex', presenceStatus: 'PRESENT' as const, presentSince: '2026-12-10T06:02:00.000Z', leaveUntil: null },
+    { id: 'm2', name: 'Bea', presenceStatus: 'ON_LEAVE' as const, presentSince: null, leaveUntil: '2026-12-12' },
+    { id: 'm3', name: 'Cem', presenceStatus: 'UNKNOWN' as const, presentSince: null, leaveUntil: null },
+  ]
+
+  it('shows a status line per mechanic, none for UNKNOWN (no attendance right or another day)', () => {
+    const columns = buildWorkshopBoardColumns('mechanic', mechanics, [], 'u', 'r')
+    expect(columns.find((column) => column.id === 'm1')?.presence?.presenceStatus).toBe('PRESENT')
+    expect(columns.find((column) => column.id === 'm2')?.presence?.presenceStatus).toBe('ON_LEAVE')
+    expect(columns.find((column) => column.id === 'm3')?.presence).toBeUndefined()
   })
 })
 

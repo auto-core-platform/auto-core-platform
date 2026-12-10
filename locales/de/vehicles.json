@@ -107,10 +107,17 @@
       "service": "Werkstatt"
     },
     "changeCustomerDialog": {
-      "title": "Fahrzeugkunde ändern",
-      "save": "Speichern",
+      "title": "Halterwechsel",
+      "save": "Halterwechsel speichern",
       "cancel": "Abbrechen",
       "unassign": "Zuweisung aufheben",
+      "validFrom": "Gültig ab",
+      "summary": "{{from}} bis {{date}} → {{to}} ab {{date}}",
+      "summaryNoPrevious": "{{to}} ab {{date}}",
+      "noOwner": "kein Halter",
+      "dateRequired": "Datum wählen",
+      "dateInFuture": "Nicht in der Zukunft",
+      "dateBeforeOwnerStart": "Nach dem Beginn des bisherigen Halters",
       "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
       "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
     },
@@ -123,7 +130,8 @@
       "engine_code": "Motorcode",
       "vin": "FIN",
       "plate": "Kennzeichen"
-    }
+    },
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
@@ -140,6 +148,7 @@
     "searchPlaceholder": "Kennzeichen, Fahrzeug, Kunde, Telefon oder E-Mail suchen…",
     "recordPickerl": "Pickerl erfasst",
     "openOrder": "§57a-Auftrag öffnen",
+    "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "§57a-Auftrag anlegen",
     "recordContact": "Kontakt erfassen",
     "callPhone": "Anrufen",
@@ -210,8 +219,21 @@
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
-      }
+      },
+      "note": "Notiz",
+      "notePlaceholder": "z. B. ruft nach dem Urlaub zurück",
+      "followUp": "Wiedervorlage am",
+      "followUpTomorrow": "Morgen",
+      "followUpWeek": "In 1 Woche",
+      "followUpClear": "Entfernen"
     },
+    "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
+    "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
+    "unknownHintAction": "Nachpflegen",
+    "followUpAria": "Wiedervorlage filtern",
+    "followUpAll": "Wiedervorlage: Alle",
+    "followUpDue": "Wiedervorlage fällig",
+    "followUpLabel": "Wiedervorlage {{date}}",
     "hideAction": "Nicht mehr erinnern",
     "unhideAction": "Wieder einblenden",
     "viewAria": "Ansicht",
@@ -236,7 +258,14 @@
     },
     "unhideSuccess": "Fahrzeug wieder eingeblendet.",
     "unhideError": "Das Fahrzeug konnte nicht eingeblendet werden. Bitte versuchen Sie es erneut.",
-    "hiddenMeta": "{{by}} · {{date}}"
+    "hiddenMeta": "{{by}} · {{date}}",
+    "switchSite": {
+      "title": "Standort wechseln?",
+      "message": "Der Auftrag {{orderNumber}} liegt am Standort {{site}}. Zum Öffnen wird dieser Standort aktiv.",
+      "confirm": "Wechseln und öffnen",
+      "cancel": "Abbrechen",
+      "failed": "Standort konnte nicht gewechselt werden."
+    }
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -357,7 +386,8 @@
     "sourceEbv": "EBV importiert",
     "sourceManual": "Manuell",
     "sourceLegacy": "Altdaten-Import",
-    "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen"
+    "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen",
+    "openOrderOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen."
   },
   "recordPickerlDialog": {
     "title": "Pickerl erfasst",
@@ -506,6 +536,7 @@
       "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
       "make": "Marke",
+      "allMakes": "Alle Marken",
       "state": "Status"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
@@ -513,6 +544,14 @@
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}",
+    "selected": "{{count}} ausgewählt",
+    "bulk": {
+      "markDone": "Ausgewählte erledigen",
+      "partial_one": "Der Hinweis konnte nicht abgeschlossen werden.",
+      "partial_other": "{{failed}} von {{count}} Hinweisen konnten nicht abgeschlossen werden.",
+      "done_one": "{{count}} Hinweis abgeschlossen.",
+      "done_other": "{{count}} Hinweise abgeschlossen."
+    },
     "openOrder": "Offener Auftrag {{number}} ({{status}})",
     "addToOrder": "Zum Auftrag hinzufügen",
     "addSelected": "Markierte hinzufügen ({{count}})",
@@ -554,6 +593,13 @@
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
     }
+  },
+  "plateConflict": {
+    "message": "Kennzeichen ist bei {{vehicle}} eingetragen",
+    "messageWithCustomer": "Kennzeichen ist bei {{vehicle}} ({{customer}}) eingetragen",
+    "open": "Fahrzeug öffnen",
+    "createAnyway": "Trotzdem anlegen",
+    "saveAnyway": "Trotzdem speichern"
   },
   "followUp": {
     "title": "Nachfassen",

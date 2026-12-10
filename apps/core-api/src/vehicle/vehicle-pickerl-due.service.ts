@@ -21,7 +21,9 @@ import type {
   HidePickerlVehicleDto,
   PickerlHiddenDto,
 } from './dto/pickerl-hide.dto.js';
+import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
+import { toViennaDayString } from './pickerl/pickerl-date.util.js';
 import { selectPickerlComputationRecords } from './pickerl/apply-pickerl-record-selection.js';
 import {
   assertPickerlContactDueMonth,
@@ -49,6 +51,7 @@ export interface VehiclePickerlScope {
 
 export interface VehiclePickerlOpenOrderScope {
   tenantId: string;
+  authorizedSiteIds: readonly string[];
   activeSiteId: string | null;
 }
 
@@ -92,6 +95,13 @@ export class VehiclePickerlDueService {
           outcome,
         )
       : undefined;
+    const followUpDueMatches =
+      query.followUp === 'due'
+        ? await this.persistence.findPickerlFollowUpDueMatches(
+            scope.tenantId,
+            toViennaDayString(today),
+          )
+        : undefined;
     const hiddenVehicles = await this.persistence.findPickerlHiddenRows(
       scope.tenantId,
     );
@@ -104,11 +114,14 @@ export class VehiclePickerlDueService {
           today,
         ),
         status: query.status,
+        excludeUnknown: query.exclude_unknown === 'true',
         contacted: query.contacted,
         contactedDays: query.contactedDays,
         search: VehiclePickerlQueryBuilder.buildSearchWhere(query.search),
         contactedDueMonths,
         contactedOutcomeMatches,
+        followUpDue: query.followUp === 'due' ? true : undefined,
+        followUpDueMatches,
         hiddenVehicles,
         onlyHidden: 'hidden' in query && query.hidden === 'only',
       },
@@ -208,12 +221,7 @@ export class VehiclePickerlDueService {
               formatActorName(hidden.hidden_by_member?.user),
             )
           : null,
-        last_contacted_at: latestContact
-          ? latestContact.contacted_at.toISOString()
-          : null,
-        last_contact_channel: latestContact?.channel ?? null,
-        last_contact_by: formatActorName(latestContact?.actor_member?.user),
-        last_contact_outcome: latestContact?.outcome ?? null,
+        ...mapLatestContact(latestContact),
         phone_consent_allowed: vehicle.customer_id
           ? (phoneConsentMap.get(vehicle.customer_id) ?? false)
           : false,
@@ -228,11 +236,11 @@ export class VehiclePickerlDueService {
   ) {
     const vehicleIds = pageRows.map((vehicle) => vehicle.id);
     const openOrders =
-      vehicleIds.length === 0 || !scope.activeSiteId
+      vehicleIds.length === 0 || scope.authorizedSiteIds.length === 0
         ? []
         : await this.persistence.findOpenPickerlOrders(
             scope.tenantId,
-            scope.activeSiteId,
+            scope.authorizedSiteIds,
             vehicleIds,
           );
     const openOrderByVehicle = indexOpenOrdersByVehicle(openOrders);
@@ -242,7 +250,7 @@ export class VehiclePickerlDueService {
       return {
         ...vehicle,
         open_pickerl_order: openOrder
-          ? { id: openOrder.id, order_number: openOrder.order_number }
+          ? toOpenPickerlOrder(openOrder, scope.activeSiteId)
           : null,
       };
     });
@@ -273,6 +281,8 @@ export class VehiclePickerlDueService {
     }
     const dueMonth =
       dto.due_month !== undefined ? dto.due_month : currentDueMonth;
+
+    assertFollowUpDay(dto.follow_up_on, now);
 
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
@@ -307,6 +317,8 @@ export class VehiclePickerlDueService {
       channel: created.channel,
       outcome: created.outcome,
       no_consent_reason: created.no_consent_reason,
+      note: created.note,
+      follow_up_on: formatFollowUpDay(created.follow_up_on),
       actor_member_id: created.actor_member_id,
       actor_name: formatActorName(actorMember?.user),
       phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
@@ -411,6 +423,8 @@ export class VehiclePickerlDueService {
         channel: p.channel,
         outcome: dto.outcome ?? null,
         no_consent_reason: dto.no_consent_reason ?? null,
+        note: dto.note ?? null,
+        follow_up_on: parseFollowUpDay(dto.follow_up_on),
         actor_member_id: p.actorMemberId,
       },
     });
@@ -582,6 +596,51 @@ function resolvePhoneConsentAfter(
   return hasPhoneConsent || Boolean(dto.grant_phone_consent);
 }
 
+type LatestPickerlContact = Awaited<
+  ReturnType<VehiclePersistenceService['findPickerlContactLogs']>
+>[number];
+
+function mapLatestContact(latestContact: LatestPickerlContact | undefined) {
+  return {
+    last_contacted_at: latestContact
+      ? latestContact.contacted_at.toISOString()
+      : null,
+    last_contact_channel: latestContact?.channel ?? null,
+    last_contact_by: formatActorName(latestContact?.actor_member?.user),
+    last_contact_outcome: latestContact?.outcome ?? null,
+    last_contact_note: latestContact?.note ?? null,
+    follow_up_on: formatFollowUpDay(latestContact?.follow_up_on),
+  };
+}
+
+function assertFollowUpDay(day: string | undefined, now: Date): void {
+  if (!day) {
+    return;
+  }
+  const parsed = parseFollowUpDay(day);
+  const isRealDate = !Number.isNaN(parsed?.getTime());
+  if (
+    !isRealDate ||
+    formatFollowUpDay(parsed) !== day ||
+    day < toViennaDayString(now)
+  ) {
+    throw new BadRequestException({
+      code: 'PICKERL_FOLLOW_UP_IN_PAST',
+      message: 'The follow-up date must be a valid date from today on.',
+    });
+  }
+}
+
+function parseFollowUpDay(day: string | undefined): Date | null {
+  return day ? new Date(`${day}T00:00:00.000Z`) : null;
+}
+
+function formatFollowUpDay(day: Date | null | undefined): string | null {
+  return day && !Number.isNaN(day.getTime())
+    ? day.toISOString().slice(0, 10)
+    : null;
+}
+
 function resolveContactAuditSource(
   reason?: RecordPickerlContactDto['no_consent_reason'],
 ): string {
@@ -607,6 +666,8 @@ function buildContactAuditAfter(params: {
     channel: params.channel,
     outcome: params.dto.outcome ?? null,
     no_consent_reason: params.dto.no_consent_reason ?? null,
+    note: params.dto.note ?? null,
+    follow_up_on: params.dto.follow_up_on ?? null,
     actor_member_id: params.actorMemberId,
     revoke_phone_consent: Boolean(params.dto.revoke_phone_consent),
     grant_phone_consent: Boolean(params.dto.grant_phone_consent),

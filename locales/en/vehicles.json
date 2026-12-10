@@ -107,10 +107,17 @@
       "service": "Service"
     },
     "changeCustomerDialog": {
-      "title": "Change vehicle customer",
-      "save": "Save",
+      "title": "Change of owner",
+      "save": "Save owner change",
       "cancel": "Cancel",
       "unassign": "Unassign",
+      "validFrom": "Valid from",
+      "summary": "{{from}} until {{date}} → {{to}} from {{date}}",
+      "summaryNoPrevious": "{{to}} from {{date}}",
+      "noOwner": "no owner",
+      "dateRequired": "Pick a date",
+      "dateInFuture": "Not in the future",
+      "dateBeforeOwnerStart": "After the current owner started",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
@@ -123,7 +130,8 @@
       "engine_code": "Engine code",
       "vin": "VIN",
       "plate": "License plate"
-    }
+    },
+    "newEstimate": "New estimate"
   },
   "pickerlDue": {
     "title": "Pickerl due",
@@ -140,6 +148,7 @@
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
     "recordPickerl": "Record Pickerl",
     "openOrder": "Open §57a order",
+    "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
     "recordContact": "Log contact",
     "callPhone": "Call",
@@ -210,8 +219,21 @@
         "CUSTOMER_CALLED": "Customer called / requested callback",
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
-      }
+      },
+      "note": "Note",
+      "notePlaceholder": "e.g. calls back after holiday",
+      "followUp": "Follow-up on",
+      "followUpTomorrow": "Tomorrow",
+      "followUpWeek": "In 1 week",
+      "followUpClear": "Clear"
     },
+    "unknownHint_one": "{{count}} vehicle without Pickerl data",
+    "unknownHint_other": "{{count}} vehicles without Pickerl data",
+    "unknownHintAction": "Complete data",
+    "followUpAria": "Filter follow-up",
+    "followUpAll": "Follow-up: All",
+    "followUpDue": "Follow-up due",
+    "followUpLabel": "Follow-up {{date}}",
     "hideAction": "Stop reminders",
     "unhideAction": "Show again",
     "viewAria": "View",
@@ -236,7 +258,14 @@
     },
     "unhideSuccess": "Vehicle shown again.",
     "unhideError": "The vehicle could not be shown again. Please try again.",
-    "hiddenMeta": "{{by}} · {{date}}"
+    "hiddenMeta": "{{by}} · {{date}}",
+    "switchSite": {
+      "title": "Switch site?",
+      "message": "Order {{orderNumber}} is at site {{site}}. Opening it makes that site active.",
+      "confirm": "Switch and open",
+      "cancel": "Cancel",
+      "failed": "Could not switch the site."
+    }
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -357,7 +386,8 @@
     "sourceEbv": "EBV imported",
     "sourceManual": "Manual",
     "sourceLegacy": "Legacy import",
-    "warningsInfoAria": "Show §57a calculation hints"
+    "warningsInfoAria": "Show §57a calculation hints",
+    "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."
   },
   "recordPickerlDialog": {
     "title": "Record Pickerl",
@@ -506,6 +536,7 @@
       "search": "Plate, VIN, customer",
       "code": "Campaign code",
       "make": "Make",
+      "allMakes": "All makes",
       "state": "Status"
     },
     "loadFailed": "Campaigns could not be loaded.",
@@ -513,6 +544,14 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "selected": "{{count}} selected",
+    "bulk": {
+      "markDone": "Mark selected done",
+      "partial_one": "The notice could not be closed.",
+      "partial_other": "{{failed}} of {{count}} notices could not be closed.",
+      "done_one": "{{count}} notice closed.",
+      "done_other": "{{count}} notices closed."
+    },
     "openOrder": "Open order {{number}} ({{status}})",
     "addToOrder": "Add to order",
     "addSelected": "Add selected ({{count}})",
@@ -554,6 +593,13 @@
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
     }
+  },
+  "plateConflict": {
+    "message": "Plate is already on {{vehicle}}",
+    "messageWithCustomer": "Plate is already on {{vehicle}} ({{customer}})",
+    "open": "Open vehicle",
+    "createAnyway": "Create anyway",
+    "saveAnyway": "Save anyway"
   },
   "followUp": {
     "title": "Follow up",

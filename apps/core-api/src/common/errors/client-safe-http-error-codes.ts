@@ -10,6 +10,7 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  * with WARRANTY_CLAIM_ERROR_CODES in warranty-claim.rules.ts.
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
+  'PICKERL_ORDER_AT_OTHER_SITE',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
@@ -107,6 +108,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_ON_LOAN',
   'LOANER_FLEET_DELETE_BLOCKED',
   'LOANER_FLEET_NOT_BOOKABLE',
+  'LOANER_VEHICLE_CUSTOMER_OWNED',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
@@ -131,6 +133,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
   'VENDOR_FIELD_BLANK',
   'VENDOR_FIELD_TOO_LONG',
+  // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
+  'WORKSHOP_REGISTER_VALIDATION_FAILED',
+  'WORKSHOP_REGISTER_FIELD_BLANK',
+  'WORKSHOP_REGISTER_FIELD_TOO_LONG',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
@@ -160,6 +166,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
+  'SALES_ORDER_LINE_DISCOUNT_INVALID',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -210,6 +217,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
@@ -291,6 +299,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
   'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
@@ -313,6 +322,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  'SCHEDULED_ORDER_DECISION_REQUIRED',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
   'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
@@ -365,6 +375,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
   'ESTIMATE_APPROVAL_UNAVAILABLE',
+  'ESTIMATE_APPROVAL_EXPIRED',
+  'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
@@ -379,6 +391,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
   'ESTIMATE_CUSTOMER_INCOMPLETE',
@@ -448,6 +461,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'RECEIPT_WAREHOUSE_REQUIRED',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
+  'PURCHASE_ORDER_RECIPIENT_INVALID',
+  'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
+  'PURCHASE_ORDER_PDF_UNAVAILABLE',
   'PURCHASE_ORDER_NO_ITEMS',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
@@ -642,7 +658,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
   'IMPORT_VENDOR_NAME_REQUIRED',
   'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
-  'IMPORT_VENDOR_PLACEHOLDER_EMAIL',
   'IMPORT_VIN_CHECK_DIGIT',
   'IMPORT_VIN_INVALID',
   'IMPORT_VIN_REQUIRED',
@@ -841,6 +856,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  SCHEDULED_ORDER_DECISION_REQUIRED: [
+    'orderId',
+    'orderNumber',
+    'scheduledStartAt',
+  ],
+  PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
@@ -940,6 +961,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
+  // Names the customer holding the vehicle that cannot join the loaner fleet.
+  LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],

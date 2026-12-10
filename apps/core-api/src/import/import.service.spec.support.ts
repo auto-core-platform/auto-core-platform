@@ -304,7 +304,11 @@ export function setupImportCollaborators(
     const logger = new Logger(IMPORT_LOGGER_CONTEXT);
     const audit = new ImportAuditWriter(harness.tenantContext as never);
     const jobStore = new ImportJobStore(prisma);
-    const rowRunner = new RowByRowApplyRunner(prisma, audit, serializeImportJob);
+    const rowRunner = new RowByRowApplyRunner(
+      prisma,
+      audit,
+      serializeImportJob,
+    );
     const supplierRunner = new SupplierChunkedApplyRunner(
       prisma,
       audit,

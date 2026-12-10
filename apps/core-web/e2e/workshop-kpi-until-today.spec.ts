@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /** AUT-1968: KPIs stop at today; the dashboard card and the report say so. */
@@ -11,8 +12,8 @@ const row = {
 }
 const report = (from: string, to: string, effectiveTo: string) => ({
   data: [], totals: row,
-  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
-  parts_turnover: { issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
+  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  parts_turnover: { issued_cost: '0.00', workshop_issued_cost: '0.00', counter_issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 })
 
 async function mockApi(page: Page, requests: URLSearchParams[]) {
@@ -58,4 +59,43 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
       contentType: 'image/png',
     })
   })
+})
+
+test.describe('AUT-1976: parts turnover counts counter sales', () => {
+  for (const width of [375, 1280]) {
+    test(`WHEN the report has workshop and counter issues THEN the card shows the split (${width}px)`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await mockApi(page, [])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
+        const q = new URL(route.request().url()).searchParams
+        const base = report(q.get('from')!, q.get('to')!, q.get('to')!)
+        return route.fulfill({
+          json: {
+            ...base,
+            parts_turnover: {
+              ...base.parts_turnover,
+              issued_cost: '300.00',
+              workshop_issued_cost: '100.00',
+              counter_issued_cost: '200.00',
+              average_stock_value: '1000.00',
+              turnover: '0.30',
+            },
+          },
+        })
+      })
+      await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+
+      const split = page.getByText(/davon Werkstatt:.*100,00.*Theke:.*200,00/)
+      await expect(split).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'no console, page or API errors').toEqual([])
+      await split.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut1976-parts-turnover-split-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

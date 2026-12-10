@@ -9,6 +9,7 @@ import {
   useAssignBoard,
 } from '@/api/workshop'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { boardAbsentAssignedMessage, type BoardPresence } from './workshop-board-presence'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 import type { BoardHandoverRequest } from './BoardHandoverDialog'
 import {
@@ -24,12 +25,17 @@ export type PendingBoardMoves = ReadonlyMap<string, string>
 export interface BoardHandoverContext {
   orders: readonly BoardOrder[]
   mechanicNameById: ReadonlyMap<string, string>
+  /** Today's presence per mechanic id (AUT-1868): assigning to an absent one shows a hint. */
+  presenceByMechanicId?: ReadonlyMap<string, BoardPresence>
 }
+
+type BoardAssignmentKind = BoardAssignmentTarget['kind']
 
 interface PendingHandover {
   orderId: string
   target: BoardAssignmentTarget | null
   payload: AssignBoardPayload
+  clearKind?: BoardAssignmentKind
   request: BoardHandoverRequest
 }
 
@@ -48,13 +54,22 @@ function buildBoardAssignPayload(
   orderId: string,
   target: BoardAssignmentTarget | null,
   viewMode: BoardViewMode,
+  clearKind?: BoardAssignmentKind,
 ): AssignBoardPayload {
+  if (clearKind === 'mechanic') return { orderId, mechanicId: null }
+  if (clearKind === 'bay') return { orderId, bayId: null }
   if (target?.kind === 'mechanic') return { orderId, mechanicId: target.id }
   if (target?.kind === 'bay') return { orderId, bayId: target.id }
   return viewMode === 'mechanic' ? { orderId, mechanicId: null } : { orderId, bayId: null }
 }
 
-function getBoardAssignSuccessKey(target: BoardAssignmentTarget | null, viewMode: BoardViewMode) {
+function getBoardAssignSuccessKey(
+  target: BoardAssignmentTarget | null,
+  viewMode: BoardViewMode,
+  clearKind?: BoardAssignmentKind,
+) {
+  if (clearKind === 'mechanic') return 'orderDetail.toast.technicianUnassigned' as const
+  if (clearKind === 'bay') return 'board.bayUnassigned' as const
   if (target?.kind === 'mechanic') return 'orderDetail.toast.technicianAssigned' as const
   if (target?.kind === 'bay') return 'board.bayAssigned' as const
   return viewMode === 'mechanic'
@@ -71,7 +86,7 @@ export function useWorkshopBoardAssignment(
   const [pendingMoves, setPendingMoves] = React.useState<PendingBoardMoves>(new Map())
   const [pendingHandover, setPendingHandover] = React.useState<PendingHandover | null>(null)
   const inFlight = React.useRef(new Set<string>())
-  const { orders, mechanicNameById } = context
+  const { orders, mechanicNameById, presenceByMechanicId } = context
 
   const buildHandoverRequest = React.useCallback(
     (orderId: string, target: BoardAssignmentTarget | null, taskTitles: string[]): BoardHandoverRequest => {
@@ -84,10 +99,16 @@ export function useWorkshopBoardAssignment(
   )
 
   const execute = React.useCallback(
-    (orderId: string, target: BoardAssignmentTarget | null, payload: AssignBoardPayload) => {
+    (
+      orderId: string,
+      target: BoardAssignmentTarget | null,
+      payload: AssignBoardPayload,
+      clearKind?: BoardAssignmentKind,
+    ) => {
       // One move per card at a time: the second drop would be validated against a board the first has not changed yet.
       if (inFlight.current.has(orderId)) return
-      const successMessage = t(getBoardAssignSuccessKey(target, viewMode))
+      const successMessage = t(getBoardAssignSuccessKey(target, viewMode, clearKind))
+      const presence = target?.kind === 'mechanic' ? presenceByMechanicId?.get(target.id) : undefined
 
       inFlight.current.add(orderId)
       setPendingMoves((previous) =>
@@ -95,6 +116,11 @@ export function useWorkshopBoardAssignment(
       )
       mutateAsync(payload)
         .then(() => {
+          const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence)
+          if (absentMessage) {
+            toast.warning(absentMessage)
+            return
+          }
           toast.success(successMessage)
         })
         .catch((error: unknown) => {
@@ -104,6 +130,7 @@ export function useWorkshopBoardAssignment(
               orderId,
               target,
               payload,
+              clearKind,
               request: buildHandoverRequest(orderId, target, []),
             })
             return
@@ -120,19 +147,25 @@ export function useWorkshopBoardAssignment(
           })
         })
     },
-    [buildHandoverRequest, mutateAsync, orders, t, viewMode],
+    [buildHandoverRequest, mutateAsync, orders, presenceByMechanicId, t, viewMode],
   )
 
   const assign = React.useCallback(
-    (orderId: string, target: BoardAssignmentTarget | null) => {
-      const payload = buildBoardAssignPayload(orderId, target, viewMode)
+    (orderId: string, target: BoardAssignmentTarget | null, clearKind?: BoardAssignmentKind) => {
+      const payload = buildBoardAssignPayload(orderId, target, viewMode, clearKind)
       const order = orders.find((candidate) => candidate.id === orderId)
       const taskTitles = findStartedTaskTitles(order, payload)
       if (taskTitles.length > 0 && !inFlight.current.has(orderId)) {
-        setPendingHandover({ orderId, target, payload, request: buildHandoverRequest(orderId, target, taskTitles) })
+        setPendingHandover({
+          orderId,
+          target,
+          payload,
+          clearKind,
+          request: buildHandoverRequest(orderId, target, taskTitles),
+        })
         return
       }
-      execute(orderId, target, payload)
+      execute(orderId, target, payload, clearKind)
     },
     [buildHandoverRequest, execute, orders, viewMode],
   )
@@ -141,7 +174,12 @@ export function useWorkshopBoardAssignment(
     (handover: BoardHandoverMode) => {
       if (!pendingHandover) return
       setPendingHandover(null)
-      execute(pendingHandover.orderId, pendingHandover.target, { ...pendingHandover.payload, handover })
+      execute(
+        pendingHandover.orderId,
+        pendingHandover.target,
+        { ...pendingHandover.payload, handover },
+        pendingHandover.clearKind,
+      )
     },
     [execute, pendingHandover],
   )

@@ -1,5 +1,6 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { AppointmentSearchProvider } from './providers/appointment-search.provider.js';
+import { BookingRequestSearchProvider } from './providers/booking-request-search.provider.js';
 import { CreditNoteSearchProvider } from './providers/credit-note-search.provider.js';
 import { CustomerSearchProvider } from './providers/customer-search.provider.js';
 import { EmployeeSearchProvider } from './providers/employee-search.provider.js';
@@ -18,6 +19,7 @@ import { StockVehicleSearchProvider } from './providers/stock-vehicle-search.pro
 import { StockTransferSearchProvider } from './providers/stock-transfer-search.provider.js';
 import { TyreSetSearchProvider } from './providers/tyre-set-search.provider.js';
 import { UserSearchProvider } from './providers/user-search.provider.js';
+import { VehicleNoticeSearchProvider } from './providers/vehicle-notice-search.provider.js';
 import { VehicleSaleSearchProvider } from './providers/vehicle-sale-search.provider.js';
 import { VehicleSearchProvider } from './providers/vehicle-search.provider.js';
 import { VendorSearchProvider } from './providers/vendor-search.provider.js';
@@ -34,6 +36,7 @@ export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
     new WorkshopOrderSearchProvider(prisma),
     new MechanicTaskSearchProvider(prisma),
     new AppointmentSearchProvider(prisma),
+    new BookingRequestSearchProvider(prisma),
     new EstimateSearchProvider(prisma),
     new SalesOrderSearchProvider(prisma),
     new VehicleSaleSearchProvider(prisma),
@@ -46,6 +49,7 @@ export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
     new PurchaseOrderSearchProvider(prisma),
     new PurchaseInvoiceSearchProvider(prisma),
     new StockTransferSearchProvider(prisma),
+    new VehicleNoticeSearchProvider(prisma),
     new EmployeeSearchProvider(prisma),
     new UserSearchProvider(prisma),
     new LegalEntitySearchProvider(prisma),

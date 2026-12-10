@@ -188,6 +188,14 @@
     "statusWaitingHintAria": "Hinweis zu Wartet",
     "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
+    "presence": {
+      "present": "da seit {{time}}",
+      "paused": "Pause",
+      "atDoctor": "Beim Arzt",
+      "onLeave": "Urlaub bis {{date}}",
+      "notPresent": "noch nicht da",
+      "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
+    },
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
@@ -229,6 +237,23 @@
       "cancel": "Abbrechen",
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
+    },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Überlast +{{hours}} h",
+      "aria": "Auslastung: {{planned}} von {{target}} Stunden",
+      "ariaPlannedOnly": "Vorgabe: {{planned}} Stunden"
+    },
+    "completed": {
+      "title": "Fertig – abholbereit",
+      "emptyTitle": "Keine fertigen Autos",
+      "readyAt": "fertig seit {{time}}",
+      "readyOn": "fertig seit {{date}}, {{time}}",
+      "openOrder": "Auftrag {{orderNumber}} öffnen",
+      "hintAria": "Hinweis zu „Fertig – abholbereit“",
+      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "open": "Öffnen"
     },
     "search": {
       "label": "Board durchsuchen",
@@ -509,11 +534,30 @@
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Entwurf",
+      "PENDING": "ausstehend",
+      "APPROVED": "freigegeben",
+      "DECLINED": "abgelehnt",
+      "EXPIRED": "abgelaufen",
+      "DEVIATES": "weicht ab"
+    },
+    "DRAFT": "KVA Entwurf",
+    "PENDING": "KVA ausstehend",
+    "APPROVED": "KVA freigegeben",
+    "DECLINED": "KVA abgelehnt",
+    "EXPIRED": "KVA abgelaufen",
+    "DEVIATES": "KVA weicht ab",
+    "filterTitle": "KVA-Stand"
+  },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
+    "removeMechanic": "Mechaniker entfernen",
+    "removeBay": "Bühne entfernen",
     "dealerStock": "Händlerbestand",
     "taskMechanics": "Aufgaben bei: {{names}}",
     "unknownMechanic": "Unbekannt",
@@ -522,6 +566,7 @@
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
+    "laborHours": "{{hours}} h Vorgabe",
     "progress": "{{done}}/{{total}} Aufgaben",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",
@@ -595,6 +640,9 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "scheduleTitle": "Termin planen",
+      "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
+      "scheduleButton": "Termin speichern",
       "createButton": "+ Werkstattauftrag",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
@@ -747,6 +795,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
+        "estimate": "KVA",
         "opened": "Eröffnet",
         "status": "Status"
       }
@@ -841,12 +890,20 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Hebebühne: {{bay}}",
     "noScheduleOrAssignment": "Noch nicht terminiert / zugewiesen",
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
+    "loanerOpenTitle": "Ersatzwagen noch nicht zurück",
+    "loanerOpenBody": "{{label}} beim Kunden bis {{date}}",
+    "loanerReservedTitle": "Reservierung nicht abgeholt",
+    "loanerReservedBody": "{{label}} reserviert bis {{date}}",
+    "loanerOpenReturn": "Rückgabe jetzt erfassen",
+    "loanerOpenNoShow": "Nicht erschienen",
+    "loanerOpenCancel": "Reservierung stornieren",
     "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
@@ -966,58 +1023,12 @@
     "reportLink": "Zum Workshop-Bericht"
   },
   "quickRegister": {
-    "title": "Fahrzeug schnell anlegen",
-    "vin": "FIN",
-    "plate": "Kennzeichen",
-    "make": "Marke",
-    "model": "Modell",
-    "year": "Baujahr",
-    "newCustomer": "Neuer Kunde",
-    "firstName": "Vorname",
-    "lastName": "Nachname",
-    "email": "E-Mail",
-    "phone": "Telefon",
-    "required": "Pflichtfeld",
-    "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
-    "yearInvalid": "Gültiges Baujahr erforderlich",
-    "registering": "Wird registriert…",
-    "register": "Registrieren",
-    "success": "Fahrzeug erfolgreich registriert",
     "error": "Fahrzeug konnte nicht registriert werden",
-    "existingTitle": "Fahrzeug existiert bereits",
-    "existingHintLabel": "Hinweis zum Halterwechsel",
-    "existingHint": "Halter wechseln überschreibt Halter und Kennzeichen ab heute. Der bisherige Halter bleibt im Verlauf. Offene Vorgänge bleiben beim bisherigen Halter.",
-    "existingVehicle": "Fahrzeug",
-    "existingOwner": "Halter",
-    "existingOwnerLine": "Halter: {{name}}",
-    "useExisting": "Dieses Fahrzeug verwenden",
-    "changeOwner": "Halter wechseln",
     "match": {
-      "title": "Kunde mit dieser E-Mail vorhanden",
+      "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
-  },
-  "startService": {
-    "title": "Service starten",
-    "forVehicle": "Für {{vehicle}}",
-    "odometer": "Kilometerstand (km)",
-    "fuelLevel": "Tankfüllung (%)",
-    "notes": "Annahmenotizen",
-    "notesPlaceholder": "Kundenbeschreibung des Problems",
-    "required": "Pflichtfeld",
-    "fuelRange": "0–100 erforderlich",
-    "creating": "Auftrag wird erstellt…",
-    "submit": "Service starten",
-    "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden",
-    "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
-    "lastKnownNoDate": "Zuletzt: {{km}} km",
-    "odometerInvalid": "Ungültiger Kilometerstand",
-    "odometerLower": "Niedriger als zuletzt – bitte prüfen.",
-    "odometerJump": "Ungewöhnlich großer Sprung – bitte prüfen.",
-    "odometerConfirmed": "Bestätigt.",
-    "confirmSubmit": "Trotzdem starten"
   },
   "inspection": {
     "catalogueRef": {
@@ -1086,7 +1097,14 @@
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
-      "inactiveBay": "inaktiv"
+      "total": "Gesamt",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} frei · {{percent}}",
+      "totalHigh": "Hohe Auslastung",
+      "inactiveBay": "inaktiv",
+      "mechanic": "Mechaniker",
+      "unassignedMechanic": "Ohne Mechaniker",
+      "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
     },
     "dayView": {
       "days": "Tage der Woche"
@@ -1100,7 +1118,16 @@
       "free": "{{hours}} frei",
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
-      "meterValue": "{{booked}} von {{capacity}}"
+      "meterValue": "{{booked}} von {{capacity}}",
+      "plan": "Planen",
+      "planAria": "{{bay}}, {{date}} im Planer planen",
+      "spaceHint": "Platz am selben Tag: {{bays}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Arbeitsfrei",
+      "absence": {
+        "LEAVE": "Urlaub"
+      },
+      "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {
       "day": "Tag {{index}}/{{count}}",
@@ -1108,22 +1135,28 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
-      "occupiedSince": "Belegt seit {{date}}"
+      "occupiedSince": "Belegt seit {{date}}",
+      "hoursAppointment": "lt. Termin",
+      "noLaborTime": "Keine Vorgabezeit"
     },
     "page": {
       "title": "Werkstattkapazität",
       "description": "Geplante Arbeitszeit pro Hebebühne und Tag sowie freie Stunden pro Arbeitstag.",
-      "switchSite": "Standort wechseln",
+      "switchSite": "Standort anzeigen",
+      "viewingOtherSite": "Ansicht {{site}} · aktiv bleibt {{active}}",
       "selectSite": "Standort wählen",
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "weekTotal": "Woche gesamt",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
-      "openBaySettings": "Hebebühnen-Einstellungen öffnen"
+      "openBaySettings": "Hebebühnen-Einstellungen öffnen",
+      "noMechanics": "Keine Mechaniker oder Aufträge in dieser Woche."
     },
     "slots": {
       "title": "Freien Termin suchen",
@@ -1135,6 +1168,15 @@
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
       "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
+    },
+    "move": {
+      "trigger": "{{number}} verschieben",
+      "toBay": "Auf Bühne verschieben",
+      "toDay": "Auf Tag verschieben",
+      "noTargets": "Kein freier Platz",
+      "done": "Auftrag verschoben",
+      "failed": "Verschieben fehlgeschlagen",
+      "occupied": "Bühne zu dieser Zeit belegt"
     }
   },
   "catalog": {
@@ -1203,7 +1245,25 @@
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
     "noResults": "Keine Treffer.",
-    "registerNew": "Neues Fahrzeug anlegen"
+    "registerNew": "Neues Fahrzeug anlegen",
+    "addVehicle": "+ Fahrzeug",
+    "orderScheduled": "Termin {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
+    "openOrder": "Auftrag öffnen",
+    "acceptAppointment": "Termin annehmen",
+    "today": {
+      "expectedTitle": "Heute erwartet",
+      "acceptedTitle": "Heute angenommen",
+      "expectedEmpty": "Keine offenen Termine.",
+      "acceptedEmpty": "Noch nichts angenommen.",
+      "loading": "Termine laden…",
+      "loadError": "Termine konnten nicht geladen werden.",
+      "state": {
+        "expected": "Erwartet",
+        "overdue": "Überfällig",
+        "accepted": "Angenommen"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
@@ -1385,6 +1445,10 @@
       "SUPPRESSED": "Die E-Mail mit {{dative}} wurde nicht gesendet",
       "default": "{{nominative}} per E-Mail"
     },
+    "handover": {
+      "plain": "{{nominative}} wurde ohne E-Mail übergeben",
+      "by": "{{nominative}} wurde ohne E-Mail übergeben (von {{actor}})"
+    },
     "approval": {
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
@@ -1412,15 +1476,40 @@
     "addVehicle": "Ersatzfahrzeug",
     "searchPlaceholder": "Ersatzfahrzeuge suchen…",
     "rowAria": "Ersatzfahrzeug {{name}}",
+    "manage": {
+      "showInactive": "Außer Dienst anzeigen",
+      "editTitle": "Ersatzfahrzeug bearbeiten",
+      "name": "Name",
+      "insuranceNote": "Versicherungshinweis",
+      "maintenanceTitle": "In Werkstatt: {{name}}",
+      "maintenanceHint": "Der Wagen ist nicht buchbar, bis er wieder verfügbar ist.",
+      "retireTitle": "Außer Dienst: {{name}}",
+      "retireHint": "Der Wagen wird ausgeblendet und ist nicht buchbar.",
+      "removeTitle": "Entfernen: {{name}}",
+      "removeHint": "Nur ohne Buchungen möglich. Mit Buchungen stattdessen „Außer Dienst“.",
+      "removeHasHistory": "Hat Buchungen. Stattdessen „Außer Dienst“ wählen.",
+      "affectedTitle": "Betroffene Reservierungen",
+      "affectedNone": "Keine offenen Reservierungen.",
+      "confirmMaintenance": "In Werkstatt setzen",
+      "confirmRetire": "Außer Dienst setzen",
+      "confirmRemove": "Entfernen"
+    },
     "columns": {
       "name": "Name",
       "vehicle": "Fahrzeug",
-      "status": "Status"
+      "status": "Status",
+      "atCustomer": "Bei Kunde",
+      "returnDue": "Zurück am",
+      "nextReservation": "Nächste Reservierung"
     },
+    "overdueSince_one": "überfällig seit {{count}} Tag",
+    "overdueSince_other": "überfällig seit {{count}} Tagen",
+    "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
     "noBookings": "Keine Buchungen für dieses Fahrzeug.",
-    "workshopOrder": "Werkstattauftrag: {{id}}",
+    "workshopOrderLabel": "Werkstattauftrag:",
+    "workshopOrderOpen": "Auftrag öffnen",
     "handOver": "Übergabe",
     "return": "Rückgabe",
     "protocol": "Protokoll",
@@ -1434,6 +1523,20 @@
     "searchVehicle": "Fahrzeug suchen",
     "searchVehiclePlaceholder": "Kennzeichen, FIN, Modell…",
     "selected": "Ausgewählt: {{label}}",
+    "customerVehiclesHidden_one": "{{count}} Kundenfahrzeug ausgeblendet",
+    "customerVehiclesHidden_other": "{{count}} Kundenfahrzeuge ausgeblendet",
+    "noHouseVehicleFound": "Kein Hausfahrzeug gefunden.",
+    "newVehicle": {
+      "open": "Neues Hausfahrzeug anlegen",
+      "backToSearch": "Zurück zur Suche",
+      "plate": "Kennzeichen",
+      "vin": "FIN",
+      "make": "Marke",
+      "model": "Modell",
+      "year": "Baujahr",
+      "required": "Pflichtfeld",
+      "yearInvalid": "Jahr zwischen 1900 und 2100"
+    },
     "displayName": "Anzeigename",
     "displayNamePlaceholder": "z. B. Golf Ersatzwagen",
     "newBookingTitle": "Neue Buchung",
@@ -1473,6 +1576,12 @@
       "noShowFailed": "Erfassen fehlgeschlagen",
       "rateSaved": "Tagessatz gespeichert",
       "rateInvalid": "Ungültiger Tagessatz",
+      "vehicleAvailable": "Wagen wieder buchbar",
+      "vehicleSaved": "Ersatzfahrzeug gespeichert",
+      "vehicleMaintenance": "Wagen in Werkstatt, nicht buchbar",
+      "vehicleRetired": "Wagen außer Dienst",
+      "vehicleRemoved": "Ersatzfahrzeug entfernt",
+      "nameRequired": "Name fehlt",
       "cost": {
         "amountInvalid": "Ungültiger Kostenbetrag",
         "reasonRequired": "Grund für abweichende Kosten angeben"
@@ -1505,7 +1614,16 @@
       "invalidDate": "Rückgabe muss nach dem Start liegen",
       "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
     },
+    "handoverSummary": {
+      "title": "Bei Ausgabe",
+      "values": "{{km}} · {{fuel}} % · {{damage}}",
+      "noDamage": "keine Schäden",
+      "driven": "Gefahren",
+      "fuelLess": "Tank {{diff}} % weniger",
+      "newDamage": "Neuer Schaden: Text weicht von der Ausgabe ab"
+    },
     "fieldError": {
+      "odometerBelowOut": "Kleiner als der Stand bei Ausgabe",
       "odometerRequired": "Kilometerstand fehlt",
       "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",
@@ -1616,8 +1734,13 @@
     "loadErrorFallback": "Kostenvoranschlag konnte nicht geladen werden.",
     "emptyEditable": "Noch kein Kostenvoranschlag für diesen Auftrag.",
     "emptyReadonly": "Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.",
+    "emptyClosed": {
+      "invoiced": "Auftrag abgerechnet – kein neuer KVA möglich",
+      "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
+    },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
+    "overrunPendingLine": "Version {{version}} ({{amount}}) gesendet am {{date}}, Antwort des Kunden ausstehend",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
@@ -1634,6 +1757,11 @@
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",
     "pdfDownload": "PDF herunterladen",
+    "previewAction": "Vorschau",
+    "previewTitle": "Vorschau · Version {{version}}",
+    "previewLoading": "Vorschau wird erstellt…",
+    "previewError": "Vorschau nicht verfügbar.",
+    "previewFrameTitle": "Vorschau Kostenvoranschlag Version {{version}}",
     "versionLabel": "Version {{version}}",
     "approvalNote": " · Notiz: {{note}}",
     "recordDecision": "Bestätigung erfassen",
@@ -1665,6 +1793,11 @@
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "nextSteps": {
+      "label": "Nächste Schritte",
+      "planAppointment": "Termin planen",
+      "toBilling": "Zur Abrechnung"
+    },
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
@@ -1696,6 +1829,18 @@
     }
   },
   "orderIntake": {
+    "loaner": {
+      "needed": "Ersatzwagen benötigt",
+      "loading": "Ersatzwagen werden geladen…",
+      "loadError": "Ersatzwagen konnten nicht geladen werden",
+      "empty": "Keine Ersatzwagen vorhanden",
+      "listAria": "Ersatzwagen heute",
+      "today": "Heute",
+      "free": "Frei",
+      "occupied": "Belegt",
+      "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
+      "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
+    },
     "title": "Werkstattauftrag anlegen",
     "description": "Bestehendes Fahrzeug suchen oder neues Fahrzeug registrieren, dann den Auftrag anlegen.",
     "descriptionPickerl": "§57a-Werkstattauftrag für das gewählte Fahrzeug anlegen.",
@@ -1717,6 +1862,7 @@
     "makePlaceholder": "Marke",
     "modelPlaceholder": "Modell",
     "yearPlaceholder": "Baujahr",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
     "customerSection": "Kunde",
     "selectExisting": "Bestand wählen",
     "createNew": "Neu anlegen",
@@ -1731,23 +1877,45 @@
     "registrationHint": "Österreichischen Zulassungsschein hochladen (Vorderseite, optional Rückseite). Felder prüfen, Kunde und Fahrzeug bestätigen, dann Auftrag am Standort anlegen.",
     "orderIntakeSection": "Auftragsannahme",
     "odometerPlaceholder": "Kilometerstand (km)",
+    "lastKnown": "Zuletzt: {{km}} km am {{date}} ({{source}})",
+    "lastKnownNoDate": "Zuletzt: {{km}} km",
+    "odometerInvalid": "Ungültiger Kilometerstand",
+    "odometerLower": "Niedriger als zuletzt – bitte prüfen.",
+    "odometerJump": "Ungewöhnlich großer Sprung – bitte prüfen.",
+    "odometerConfirmed": "Bestätigt.",
+    "confirmSubmit": "Trotzdem starten",
     "fuelPlaceholder": "Tankfüllung (%)",
     "notesPlaceholder": "Hinweise zum Problem…",
+    "internalNote": "Interne Notiz (optional)",
+    "internalNotePlaceholder": "Nur intern sichtbar",
     "openExistingOrder": "Bestehenden Auftrag öffnen",
     "openOrderNumber": "{{orderNumber}} öffnen",
     "cancel": "Abbrechen",
     "createPickerl": "§57a-Auftrag anlegen",
     "pickerlNotesDefault": "§57a Begutachtung",
     "createOrder": "Auftrag anlegen",
+    "checkInLater": "Check-in später",
+    "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Check-in später am Tablet.",
+    "successCheckInLaterNoNumber": "Auftrag angelegt. Check-in später am Tablet.",
+    "openOrder": "Öffnen",
     "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
     "toastOrderCreated": "Werkstattauftrag erstellt",
+    "toastOrderTaken": "Termin {{orderNumber}} angenommen",
+    "scheduled": {
+      "title": "Geplant: {{orderNumber}}, {{when}}",
+      "take": "Termin annehmen",
+      "separate": "Neuen Auftrag anlegen",
+      "required": "Bitte wählen"
+    },
     "toastSelectCustomer": "Bestehenden Kunden wählen.",
     "toastNoCustomerLinked": "Fahrzeug erstellt, aber kein Kunde verknüpft.",
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
     "activeOrderConflict": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
-    "na": "k. A."
+    "na": "k. A.",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
+    "pickerlOtherSiteConfirm": "Trotzdem anlegen"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -1814,15 +1982,15 @@
     "back": "Zurück",
     "print": "Drucken",
     "title": "Ersatzfahrzeug Protokoll",
-    "bookingMeta": "Buchung {{id}}",
     "loanerSection": "Ersatzfahrzeug",
     "customerSection": "Kunde",
-    "workshopOrder": "Werkstattauftrag: {{id}}",
+    "workshopOrderLabel": "Werkstattauftrag:",
+    "workshopOrderOpen": "Auftrag öffnen",
     "handover": "Übergabe",
     "return": "Rückgabe",
     "time": "Zeitpunkt",
     "odometer": "Kilometerstand",
-    "fuel": "Tank (%)",
+    "fuel": "Tank",
     "licenceChecked": "Führerschein geprüft",
     "damageNotes": "Schäden / Notizen",
     "signatureHandover": "Unterschrift Kunde (Übergabe)",
@@ -1830,7 +1998,17 @@
     "bookingNotes": "Buchungsnotizen",
     "yes": "Ja",
     "no": "Nein",
-    "emDash": "—"
+    "emDash": "—",
+    "plate": "Kennzeichen",
+    "vin": "FIN",
+    "address": "Anschrift",
+    "phone": "Telefon",
+    "termsSection": "Konditionen",
+    "dailyRate": "Tagessatz",
+    "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
+    "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
+    "signatureDatePlace": "Datum, Ort",
+    "licenceCheckedBy": "Ja, geprüft von {{name}}"
   },
   "checkIn": {
     "flowLabel": "Fahrzeugannahme",
@@ -2014,7 +2192,11 @@
       "404": "Dieser Link ist nicht gültig.",
       "409": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
       "410": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",
-      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
+      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+      }
     },
     "workshop": "Werkstatt",
     "customer": "Kunde",
@@ -2047,7 +2229,9 @@
     "declined": "Abgelehnt",
     "approvedAt": "Elektronisch bestätigt am {{date}} Uhr",
     "decidedAt": "Entschieden am {{date}} Uhr",
-    "uid": "UID {{vatId}}"
+    "uid": "UID {{vatId}}",
+    "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
+    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
     "title": "Kostenvoranschläge",
@@ -2058,10 +2242,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2081,7 +2267,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2089,7 +2276,14 @@
     "loadMore": "Weitere laden",
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
-    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden."
+    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    },
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {
     "label": "Werkstattauftrag",
@@ -2112,6 +2306,11 @@
     "warrantyUseLinesTotal": "Summe der Positionen als Antragsbetrag übernehmen",
     "warrantyNoLinesSelected": "Zuerst die beantragten Positionen auswählen.",
     "loanerAddVehicle": "Neues Ersatzfahrzeug",
+    "loanerEditVehicle": "Bearbeiten",
+    "loanerMaintenance": "In Werkstatt",
+    "loanerAvailable": "Wieder verfügbar",
+    "loanerRetire": "Außer Dienst",
+    "loanerRemove": "Entfernen",
     "loanerBook": "Neue Ersatzfahrzeug-Buchung",
     "loanerHandOver": "Ersatzfahrzeug übergeben",
     "loanerReturn": "Ersatzfahrzeug zurücknehmen",
@@ -2246,7 +2445,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl. Hat das Fahrzeug schon einen offenen Auftrag, hängt „Zum Auftrag hinzufügen“ den Wunsch als Notiz an, schließt die Anfrage und gibt die Reservierung frei.",
     "type": "Terminart",
     "slot": "Termin",
     "bay": "Hebebühne",
@@ -2266,13 +2465,11 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesTitle": "Kunde auswählen",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
     "candidateBlocked": "Gesperrt",
-    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
-    "openOrder": "Auftrag öffnen",
+    "openOrder": "Auftrag {{number}} öffnen",
     "order": "Auftrag",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
@@ -2287,9 +2484,47 @@
       "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
+    "openSearchLabel": "Anfragen durchsuchen",
+    "openSearchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
+    "noMatch": "Keine Anfrage passt zur Suche",
+    "openHint": "Offene Online-Anfrage für {{date}}",
+    "openHintLabel": "Offene Online-Anfrage",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",
+    "existingOrder": "Offener Auftrag {{orderNumber}}",
+    "existingOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
+    "attach": "Zum Auftrag hinzufügen",
+    "attachTitle": "Zum Auftrag hinzufügen?",
+    "attachConfirm": "Hinzufügen",
+    "attached": "Zu Auftrag {{orderNumber}} hinzugefügt",
+    "openOrderAction": "Auftrag öffnen",
+    "customerSection": "Kunde",
+    "vehicleSection": "Fahrzeug",
+    "createNew": "Neu anlegen",
+    "open": "Öffnen",
+    "customerSearch": "Anderen Kunden suchen",
+    "customerSearchPlaceholder": "Name, E-Mail, Telefon",
+    "vehicleSearch": "Anderes Fahrzeug suchen",
+    "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
+    "searchLoading": "Lädt …",
+    "searchEmpty": "Keine Treffer",
+    "ownerOther": "Anderer Halter",
+    "matchLoading": "Zuordnung wird geprüft",
+    "matchFailed": "Zuordnung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "match": {
+      "customer": {
+        "MATCHED": "Stammkunde",
+        "CANDIDATES": "Kunde prüfen",
+        "NEW": "Neukunde"
+      },
+      "vehicle": {
+        "KNOWN": "Fahrzeug bekannt",
+        "OTHER_OWNER": "Anderer Halter",
+        "NEW": "Neues Fahrzeug"
+      }
+    },
     "tabOpen": "Offen",
     "tabDone": "Erledigt",
     "searchLabel": "Erledigte Anfragen durchsuchen",
@@ -2300,11 +2535,12 @@
       "EXPIRED": "Abgelaufen"
     },
     "decidedAt": "Entschieden",
-    "openOrder": "Auftrag {{number}} öffnen",
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",
-    "historyNoMatch": "Keine Treffer"
+    "historyNoMatch": "Keine Treffer",
+    "dashboardTitle": "Online-Anfragen",
+    "dashboardNextExpiry": "Läuft ab: {{time}}"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",
@@ -2337,5 +2573,21 @@
       "workshopByStatus": "Aufträge nach Status",
       "purchaseBillsOpen": "Offene Eingangsrechnungen"
     }
+  },
+  "estimateQuote": {
+    "title": "Neuer Kostenvoranschlag",
+    "customer": "Kunde",
+    "customerPick": "Kunde wählen",
+    "vehicle": "Fahrzeug",
+    "vehiclePick": "Fahrzeug wählen",
+    "vehicleNeedsCustomer": "Zuerst Kunde wählen",
+    "vehicleNone": "Keine Fahrzeuge",
+    "submit": "Anlegen",
+    "submitting": "Wird angelegt…",
+    "cancel": "Abbrechen",
+    "defaultTaskTitle": "Kostenvoranschlag",
+    "created": "Kostenvoranschlag angelegt",
+    "reused": "Offener Auftrag geöffnet",
+    "failed": "Kostenvoranschlag konnte nicht angelegt werden."
   }
 }
