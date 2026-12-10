@@ -19,11 +19,11 @@ describe('canManageWorkshopEstimates', () => {
 })
 
 describe('isWorkshopEstimateOrderOpen', () => {
-  it.each(['INTAKE', 'IN_PROGRESS'])('treats %s as open for estimates', (status) => {
+  it.each(['SCHEDULED', 'INTAKE', 'IN_PROGRESS'])('treats %s as open for estimates', (status) => {
     expect(isWorkshopEstimateOrderOpen(status)).toBe(true)
   })
 
-  it.each(['SCHEDULED', 'COMPLETED', 'INVOICED'])('treats %s as closed for estimates', (status) => {
+  it.each(['COMPLETED', 'INVOICED'])('treats %s as closed for estimates', (status) => {
     expect(isWorkshopEstimateOrderOpen(status)).toBe(false)
   })
 })

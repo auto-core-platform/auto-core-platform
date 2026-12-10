@@ -198,6 +198,71 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(/Maria Müller/i)).toBeVisible()
   })
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 800 },
+  ]) {
+    test(`AUT-1861 Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await page.setViewportSize(viewport)
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ...mockBoardActiveResponse,
+            completed: [
+              {
+                id: 'ws-done-005',
+                orderNumber: 'WO-2026-0005',
+                customer: { id: 'cust-5', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+                vehicle: { id: 'veh-5', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+                completedAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        })
+      })
+      await corePage.navigate('/workshop/board')
+
+      const section = page.getByTestId('board-column-completed')
+      await section.scrollIntoViewIfNeeded()
+      await expect(section.getByText(DE_WORKSHOP.board.completed.title)).toBeVisible()
+      await expect(section.getByText('MD-818UA')).toBeVisible()
+      await expect(section.getByText(/fertig seit \d{2}:\d{2}/)).toBeVisible()
+      await expect(section.getByRole('link', { name: /WO-2026-0005/ })).toHaveAttribute('href', '/workshop/orders/ws-done-005')
+      await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0005')
+
+      await testInfo.attach(`board-completed-section-de-${viewport.width}`, {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors, 'no console or network errors').toEqual([])
+    })
+  }
+
+  test('AUT-1861 Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+    await setupBoardRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await corePage.navigate('/workshop/board')
+
+    const section = page.getByTestId('board-column-completed')
+    await section.scrollIntoViewIfNeeded()
+    await expect(section.getByText(DE_WORKSHOP.board.completed.emptyTitle)).toBeVisible()
+    await testInfo.attach('board-completed-section-empty-de-1280', {
+      body: await section.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors, 'no console or network errors').toEqual([])
+  })
+
   test('Board renders bay swimlane columns when switching to Bay view', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
@@ -891,7 +956,7 @@ test.describe('Blueprint: Workshop Board', () => {
     test('WHEN Tab reaches the order number THEN it is a link to the order and Enter opens it', async ({ page }, testInfo) => {
       const link = page.getByRole('link', { name: 'WO-2026-0001' })
       await expect(link).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
-      for (let i = 0; i < 60 && !(await link.evaluate((el) => el === document.activeElement)); i += 1) {
+      for (let i = 0; i < 100 && !(await link.evaluate((el) => el === document.activeElement)); i += 1) {
         await page.keyboard.press('Tab')
       }
       await expect(link).toBeFocused()
@@ -1118,7 +1183,7 @@ test.describe('Blueprint: Workshop Board', () => {
 
     await corePage.navigate('/workshop/board')
 
-    // Columns run Alex Novak, Grok Bot, Unassigned, so the card moves left until it is over Alex Novak.
+    // Columns run Unassigned, Alex Novak, Grok Bot, so the card moves right until it is over Alex Novak.
     const handle = page
       .getByTestId('workshop-order-card-ws-board-002')
       .getByRole('button', { name: workshopOrderMoveAria('WO-2026-0002') })
@@ -1129,7 +1194,7 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(liveRegion).toContainText('WO-2026-0002')
 
     for (let step = 0; step < 80; step += 1) {
-      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowRight')
       if ((await liveRegion.textContent())?.includes('Mechaniker Alex Novak')) break
     }
 
@@ -1576,10 +1641,14 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
 
   async function setupTouchBoard(
     page: import('@playwright/test').Page,
-    options?: { extraMechanicsCount?: number },
+    options?: { extraMechanicsCount?: number; orderOneMechanicId?: string },
   ) {
     const { mechanics, orders } = createTouchBoardData(options?.extraMechanicsCount ?? 0)
-    let boardOrders = structuredClone(orders)
+    let boardOrders = structuredClone(orders).map((order) =>
+      options?.orderOneMechanicId && order.id === ORDER_1_ID
+        ? { ...order, mechanicId: options.orderOneMechanicId }
+        : order,
+    )
     let assignCalls = 0
     let lastAssignPayload: Record<string, unknown> | null = null
 
@@ -1634,7 +1703,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
   test('WHEN a user on a touch device long-presses an order card (~250 ms) and moves it to another column THEN the order moves to that column and the toast appears', async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
+    await page.setViewportSize({ width: 375, height: 1400 })
     const tracker = await setupTouchBoard(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
@@ -1689,9 +1758,9 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
     const card = page
-      .getByTestId(`board-column-${MECHANIC_1_ID}`)
-      .getByTestId(`workshop-order-card-${ORDER_1_ID}`)
-    const targetColumn = page.getByTestId('board-column-unassigned')
+      .getByTestId('board-column-unassigned')
+      .getByTestId(`workshop-order-card-${ORDER_2_ID}`)
+    const targetColumn = page.getByTestId('board-column-emp-mech-extra-4')
     await expect(card).toBeVisible()
 
     const scrollRegion = page.getByTestId('horizontal-scroll-area').getByRole('region')
@@ -1700,7 +1769,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     const startPoint = { x: cardBox.x + cardBox.width / 3, y: cardBox.y + cardBox.height / 2 }
     const rightEdgePoint = { x: scrollBox.x + scrollBox.width - 12, y: scrollBox.y + 120 }
 
-    // Target column starts scrolled out of view to the right.
+    // Unassigned stays pinned left; the last mechanic column starts scrolled out of view to the right.
     const initialTargetBox = await targetColumn.boundingBox()
     expect(initialTargetBox && initialTargetBox.x >= scrollBox.x + scrollBox.width).toBe(true)
 
@@ -1738,11 +1807,67 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
 
     expect(tracker.getAssignCalls()).toBe(1)
     expect(tracker.getLastAssignPayload()).toMatchObject({
-      orderId: ORDER_1_ID,
-      mechanicId: null,
+      orderId: ORDER_2_ID,
+      mechanicId: 'emp-mech-extra-4',
     })
-    await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
+    await expect(targetColumn.getByTestId(`workshop-order-card-${ORDER_2_ID}`)).toBeVisible()
     await testInfo.attach('aut-1035-board-touch-autoscroll-1024', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1865: WHEN a card from the last mechanic is dropped on the pinned unassigned lane after scrolling right THEN it is unassigned', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    const lastMechanicId = 'emp-mech-extra-4'
+    const tracker = await setupTouchBoard(page, {
+      extraMechanicsCount: 4,
+      orderOneMechanicId: lastMechanicId,
+    })
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+    const scrollRegion = page.getByTestId('horizontal-scroll-area').getByRole('region')
+    await scrollRegion.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth
+    })
+    // The scroller uses smooth scrolling: wait until it has settled at the far right.
+    await expect
+      .poll(() => scrollRegion.evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft < 2))
+      .toBe(true)
+    const card = page
+      .getByTestId(`board-column-${lastMechanicId}`)
+      .getByTestId(`workshop-order-card-${ORDER_1_ID}`)
+    const pinned = page.getByTestId('board-column-unassigned')
+    await expect(card).toBeInViewport()
+    await expect(pinned).toBeInViewport({ ratio: 1 })
+
+    const cardBox = (await card.boundingBox())!
+    const pinnedBox = (await pinned.boundingBox())!
+    const startPoint = { x: cardBox.x + cardBox.width / 3, y: cardBox.y + cardBox.height / 2 }
+    const dropPoint = { x: pinnedBox.x + pinnedBox.width / 2, y: pinnedBox.y + 80 }
+
+    const touch = await TouchGestureClient.create(page)
+    try {
+      await touch.start(startPoint)
+      await expect(card).toHaveClass(/invisible/, { timeout: 2000 })
+      const assignPromise = page.waitForResponse(
+        (response) =>
+          response.url().includes('/api/workshop/board/assign') &&
+          response.request().method() === 'PATCH',
+      )
+      await touch.move(startPoint, dropPoint, 12)
+      await touch.end()
+      await assignPromise
+    } finally {
+      await touch.dispose()
+    }
+
+    expect(tracker.getAssignCalls()).toBe(1)
+    expect(tracker.getLastAssignPayload()).toMatchObject({ orderId: ORDER_1_ID, mechanicId: null })
+    await expect(pinned.getByTestId(`workshop-order-card-${ORDER_1_ID}`)).toBeVisible()
+    await testInfo.attach('aut-1865-board-drop-on-pinned-unassigned-de-1024', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -1758,6 +1883,8 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     const sourceColumn = page.getByTestId(`board-column-${MECHANIC_1_ID}`)
     const card = sourceColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)
     await expect(card).toBeVisible()
+    // The toolbar and the leading unassigned lane push the mechanic lane down; start the swipe with the card on screen.
+    await card.scrollIntoViewIfNeeded()
 
     const cardBox = (await card.boundingBox())!
     const scrollBefore = await page.evaluate(() => window.scrollY)
@@ -1789,7 +1916,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
   test('WHEN a user touches the grip button THEN the drag starts without the long-press delay', async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
+    await page.setViewportSize({ width: 375, height: 1400 })
     const tracker = await setupTouchBoard(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
