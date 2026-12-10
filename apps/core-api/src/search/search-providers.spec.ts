@@ -888,6 +888,23 @@ describe('customer provider and the TECH restriction', () => {
     expect(result.subtitle).toBe('max@example.com');
   });
 
+  it('shows the vendor phone in the subtitle (AUT-1830)', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'v1',
+        name: 'Bosch Parts Direct',
+        email: 'a@bosch.example',
+        account_number: 'K1',
+        phone: '+43 1 234',
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('Bosch'));
+    expect(result.subtitle).toBe('K1 · +43 1 234 · a@bosch.example');
+  });
+
   it('looks an email up exact and as prefix, never as contains', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(

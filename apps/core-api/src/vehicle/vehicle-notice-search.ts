@@ -16,13 +16,11 @@ export function vehicleNoticeSearchWhere(
 
 /** `vehicle` clause of the open-actions list: make and search combine with AND; nothing set adds no clause. */
 export function openNoticeVehicleFilter(query: {
-  make?: string;
+  make?: Prisma.VehicleWhereInput;
   search?: string;
 }): { vehicle?: Prisma.VehicleWhereInput } {
   const and: Prisma.VehicleWhereInput[] = [];
-  if (query.make) {
-    and.push({ make: { equals: query.make, mode: 'insensitive' } });
-  }
+  if (query.make) and.push(query.make);
   if (query.search?.trim()) and.push(vehicleNoticeSearchWhere(query.search));
   if (!and.length) return {};
   return { vehicle: and.length === 1 ? and[0] : { AND: and } };
