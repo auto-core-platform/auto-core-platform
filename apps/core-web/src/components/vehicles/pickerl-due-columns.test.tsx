@@ -23,6 +23,8 @@ function renderGraceCell(row: PickerlDueRow) {
     onRecordPickerl: () => {},
     onOpenOrder: () => {},
     onCreateOrder: () => {},
+    onHide: () => {},
+    onUnhide: () => {},
   })
   const column = columns.find((c) => 'accessorKey' in c && c.accessorKey === 'latestValidUntil')!
   const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement
