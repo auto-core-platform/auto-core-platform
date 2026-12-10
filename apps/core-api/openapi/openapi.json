@@ -4157,6 +4157,62 @@
         ]
       }
     },
+    "/api/vendors/{id}/open-orders": {
+      "get": {
+        "operationId": "VendorController_getOpenOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorOpenOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/vendors/{id}/bank-history": {
       "get": {
         "operationId": "VendorController_getBankHistory",
@@ -31148,6 +31204,63 @@
           "COMPLETED"
         ]
       },
+      "PartsReservationStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "ORDERED",
+          "STAGED",
+          "FULFILLED",
+          "CANCELLED"
+        ]
+      },
+      "PurchaseOrderJobReservationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsReservationStatus"
+              }
+            ]
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshopOrderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "toteId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Staging tote of the job; received goods are booked there."
+          },
+          "toteCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "plate",
+          "scheduledStartAt",
+          "toteId",
+          "toteCode"
+        ]
+      },
       "PurchaseOrderItemResponseDto": {
         "type": "object",
         "properties": {
@@ -31177,6 +31290,16 @@
           "unit_cost": {
             "type": "string",
             "example": "12.50"
+          },
+          "job_reservation": {
+            "nullable": true,
+            "description": "Workshop job this item is reserved for; null for plain stock orders.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderJobReservationDto"
+              }
+            ]
           }
         },
         "required": [
@@ -31592,6 +31715,15 @@
           }
         }
       },
+      "PurchaseTaxCode": {
+        "type": "string",
+        "enum": [
+          "DOMESTIC",
+          "INTRA_COMMUNITY",
+          "REVERSE_CHARGE",
+          "THIRD_COUNTRY"
+        ]
+      },
       "CreatePurchaseInvoiceLineDto": {
         "type": "object",
         "properties": {
@@ -31610,6 +31742,13 @@
           },
           "taxRate": {
             "type": "number"
+          },
+          "taxCode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTaxCode"
+              }
+            ]
           }
         },
         "required": [
@@ -31746,6 +31885,13 @@
           "tax_rate": {
             "type": "number"
           },
+          "tax_code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTaxCode"
+              }
+            ]
+          },
           "line_total": {
             "type": "string",
             "example": "10.00"
@@ -31758,6 +31904,7 @@
           "quantity",
           "unit_price",
           "tax_rate",
+          "tax_code",
           "line_total"
         ]
       },
@@ -32312,6 +32459,29 @@
             "type": "number",
             "nullable": true,
             "description": "Vehicle-make Brand id used to group the requisition sheet."
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Licence plate of the workshop order vehicle."
+          },
+          "scheduledStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Scheduled start of the workshop order."
+          },
+          "catalogItemId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Catalog item of the line; a line without one cannot be ordered."
+          },
+          "suggestedUnitCost": {
+            "type": "string",
+            "nullable": true,
+            "example": "12.50",
+            "description": "Catalog cost price, offered as a default unit cost."
           }
         },
         "required": [
@@ -32326,7 +32496,11 @@
           "activeCommitment",
           "shortageQuantity",
           "siteId",
-          "vehicleMake"
+          "vehicleMake",
+          "plate",
+          "scheduledStartAt",
+          "catalogItemId",
+          "suggestedUnitCost"
         ]
       },
       "PartsRequisitionItemDto": {
@@ -33579,6 +33753,134 @@
           "vendor_article_no",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "VendorOpenOrderSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "VendorOpenOrderItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Decimal as string"
+          },
+          "unit_cost": {
+            "type": "string",
+            "description": "Decimal as string"
+          }
+        },
+        "required": [
+          "id",
+          "quantity",
+          "unit_cost"
+        ]
+      },
+      "VendorOpenOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "PARTIAL",
+              "COMPLETED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "site": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorOpenOrderSiteDto"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorOpenOrderItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "createdAt",
+          "site",
+          "items"
+        ]
+      },
+      "VendorOpenOrdersMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
+      "VendorOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorOpenOrderResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VendorOpenOrdersMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "VendorBankChangeResponseDto": {
@@ -42614,6 +42916,17 @@
           "meta"
         ]
       },
+      "BoardPresenceStatus": {
+        "type": "string",
+        "enum": [
+          "PRESENT",
+          "PAUSED",
+          "AT_DOCTOR",
+          "ON_LEAVE",
+          "NOT_PRESENT",
+          "UNKNOWN"
+        ]
+      },
       "WorkshopMechanicDto": {
         "type": "object",
         "properties": {
@@ -42643,6 +42956,23 @@
           "sortOrder": {
             "type": "number"
           },
+          "presenceStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardPresenceStatus"
+              }
+            ]
+          },
+          "presentSince": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "leaveUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "YYYY-MM-DD"
+          },
           "targetHoursOnDay": {
             "type": "number",
             "nullable": true,
@@ -42655,7 +42985,10 @@
           "name",
           "role",
           "isActive",
-          "sortOrder"
+          "sortOrder",
+          "presenceStatus",
+          "presentSince",
+          "leaveUntil"
         ]
       },
       "WorkshopBayDto": {
@@ -44795,6 +45128,9 @@
           "days_since_last_issue": {
             "type": "number",
             "nullable": true
+          },
+          "last_receipt_date": {
+            "type": "string"
           }
         },
         "required": [
@@ -44803,7 +45139,8 @@
           "name",
           "quantity_on_hand",
           "stock_value",
-          "days_since_last_issue"
+          "days_since_last_issue",
+          "last_receipt_date"
         ]
       },
       "WorkshopKpiPartsTurnoverDto": {
@@ -47459,6 +47796,22 @@
           "siteId"
         ]
       },
+      "LoanerBookingWorkshopOrderSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Human-readable order number, e.g. WO-2026-0006."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
       "LoanerBookingResponseDto": {
         "type": "object",
         "properties": {
@@ -47561,6 +47914,9 @@
           },
           "loanerVehicle": {
             "$ref": "#/components/schemas/LoanerBookingVehicleSummaryDto"
+          },
+          "workshopOrder": {
+            "$ref": "#/components/schemas/LoanerBookingWorkshopOrderSummaryDto"
           }
         },
         "required": [

@@ -54,6 +54,7 @@ async function mockVendorApi(page: Page, rows: MockVendor[]) {
   })
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/(articles|unbilled-receipts)$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/bank-history$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/open-orders(\?.*)?$/, (route) => route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })))
 }
 
 /** Errors of a flow without the one the test provokes on purpose (the refused delete). */

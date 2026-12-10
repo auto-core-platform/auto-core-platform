@@ -7,10 +7,12 @@ import {
   ValidateNested,
   IsNumber,
   IsOptional,
+  IsEnum,
   IsBoolean,
   Min,
   Max,
 } from 'class-validator';
+import { PurchaseTaxCode } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { TrimText } from '../../common/validation/trimmed-text.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -43,6 +45,11 @@ export class CreatePurchaseInvoiceLineDto {
   @Min(0)
   @Max(100)
   taxRate?: number;
+
+  @ApiPropertyOptional({ enum: PurchaseTaxCode, enumName: 'PurchaseTaxCode' })
+  @IsEnum(PurchaseTaxCode)
+  @IsOptional()
+  taxCode?: PurchaseTaxCode;
 }
 
 export class CreatePurchaseInvoiceDto {

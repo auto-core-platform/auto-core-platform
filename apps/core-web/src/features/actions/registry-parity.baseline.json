@@ -54,8 +54,6 @@
   "pages/sales-orders/SalesOrderCreate.tsx::Button::handleDone",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::navigate('/sales-orders')",
   "pages/sales-orders/SalesOrderCreate.tsx::Button::remove(index)",
-  "pages/workshop/IntakeDashboard.tsx::Button::setIsRegisterOpen(true)",
-  "pages/workshop/IntakeDashboard.tsx::Button::setIsRegisterOpen(true)",
   "pages/workshop/WorkshopCapacityPage.tsx::Button::capacity.refetch()",
   "pages/workshop/WorkshopOrderList.tsx::Button::navigate('/workshop/pick-list')",
   "pages/workshop/WorkshopOrderList.tsx::Button::setCreateOpen(true)",

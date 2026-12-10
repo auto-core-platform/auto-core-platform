@@ -188,6 +188,14 @@
     "statusWaitingHintAria": "Waiting hint",
     "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
     "unassigned": "Unassigned",
+    "presence": {
+      "present": "in since {{time}}",
+      "paused": "On break",
+      "atDoctor": "At doctor",
+      "onLeave": "On leave until {{date}}",
+      "notPresent": "not in yet",
+      "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
+    },
     "loadError": {
       "title": "Could not load board"
     },
@@ -1041,7 +1049,12 @@
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
-    }
+    },
+    "existingCustomer": "Existing customer",
+    "searchCustomer": "Search customer (name, phone)",
+    "noCustomers": "No customers found.",
+    "changeCustomer": "Change",
+    "customerRequired": "Select a customer"
   },
   "startService": {
     "title": "Start service",
@@ -1255,6 +1268,7 @@
     "service": "Service",
     "noResults": "No results found.",
     "registerNew": "Register new vehicle",
+    "addVehicle": "+ Vehicle",
     "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
     "openOrder": "Open order",
@@ -1479,7 +1493,8 @@
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
-    "workshopOrder": "Workshop order: {{id}}",
+    "workshopOrderLabel": "Workshop order:",
+    "workshopOrderOpen": "Open order",
     "handOver": "Hand over",
     "return": "Return",
     "protocol": "Protocol",
@@ -1888,10 +1903,10 @@
     "back": "Back",
     "print": "Print",
     "title": "Loaner vehicle protocol",
-    "bookingMeta": "Booking {{id}}",
     "loanerSection": "Loaner vehicle",
     "customerSection": "Customer",
-    "workshopOrder": "Workshop order: {{id}}",
+    "workshopOrderLabel": "Workshop order:",
+    "workshopOrderOpen": "Open order",
     "handover": "Handover",
     "return": "Return",
     "time": "Time",

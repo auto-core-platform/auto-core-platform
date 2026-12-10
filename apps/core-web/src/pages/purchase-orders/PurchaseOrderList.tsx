@@ -8,7 +8,8 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
+import { PackageSearch, Plus } from 'lucide-react'
+import { canAny } from '@/access/access'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { purchaseOrderTotal } from './purchase-order-total'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -73,6 +74,7 @@ export default function PurchaseOrderList() {
     const list = usePurchaseOrderListState(queryParams)
     const statusCounts = usePurchaseOrderStatusCounts()
     const deleteMutation = useDeletePurchaseOrder()
+    const canShortages = access.ready && canAny(access, ['parts.requisition.purchase'])
 
     const data = list.orders
     const pending = usePurchaseOrderPendingCreate(data, list.dataUpdatedAt)
@@ -140,6 +142,14 @@ export default function PurchaseOrderList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseOrders.list.title')}</h1>
                 </div>
+                <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+                {canShortages ? (
+                    <Button asChild variant="outline" className="max-sm:min-h-11">
+                        <Link to="/purchase-orders/shortages">
+                            <PackageSearch className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.shortages')}
+                        </Link>
+                    </Button>
+                ) : null}
                 {canCreatePurchaseOrder(access) && (
                     <Button asChild className="max-sm:min-h-11">
                         <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
@@ -147,6 +157,7 @@ export default function PurchaseOrderList() {
                         </Link>
                     </Button>
                 )}
+                </div>
             </div>
 
             <DataTable
