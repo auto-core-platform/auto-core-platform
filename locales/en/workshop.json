@@ -1307,7 +1307,20 @@
     "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
     "openOrder": "Open order",
-    "acceptAppointment": "Accept appointment"
+    "acceptAppointment": "Accept appointment",
+    "today": {
+      "expectedTitle": "Expected today",
+      "acceptedTitle": "Accepted today",
+      "expectedEmpty": "No open appointments.",
+      "acceptedEmpty": "Nothing accepted yet.",
+      "loading": "Loading appointments…",
+      "loadError": "Could not load appointments.",
+      "state": {
+        "expected": "Expected",
+        "overdue": "Overdue",
+        "accepted": "Accepted"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",

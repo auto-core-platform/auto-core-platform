@@ -25,6 +25,8 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
     let registered = false
     await mockJson(page, '/api/me/sites', [])
     await mockJson(page, '/api/saved-views', [])
+    await mockJson(page, '/api/workshop/settings', { timezone: 'Europe/Vienna' })
+    await mockJson(page, '/api/workshop/planner', { timezone: 'Europe/Vienna', bookings: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => {
       searchTerms.push(new URL(route.request().url()).searchParams.get('q') ?? '')
       const vehicles = registered ? [VEHICLE] : []

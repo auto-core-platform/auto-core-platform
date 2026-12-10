@@ -1307,7 +1307,20 @@
     "orderScheduled": "Termin {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
     "openOrder": "Auftrag öffnen",
-    "acceptAppointment": "Termin annehmen"
+    "acceptAppointment": "Termin annehmen",
+    "today": {
+      "expectedTitle": "Heute erwartet",
+      "acceptedTitle": "Heute angenommen",
+      "expectedEmpty": "Keine offenen Termine.",
+      "acceptedEmpty": "Noch nichts angenommen.",
+      "loading": "Termine laden…",
+      "loadError": "Termine konnten nicht geladen werden.",
+      "state": {
+        "expected": "Erwartet",
+        "overdue": "Überfällig",
+        "accepted": "Angenommen"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
