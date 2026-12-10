@@ -175,8 +175,18 @@
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
-      "byBay": "Nach Hebebühne"
+      "byBay": "Nach Hebebühne",
+      "byStatus": "Nach Status"
     },
+    "statusColumns": {
+      "scheduled": "Geplant",
+      "intake": "Annahme",
+      "inProgress": "In Arbeit",
+      "waiting": "Wartet",
+      "done": "Fertig"
+    },
+    "statusWaitingHintAria": "Hinweis zu Wartet",
+    "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
     "loadError": {
       "title": "Board konnte nicht geladen werden"
@@ -543,6 +553,11 @@
       "count_other": "{{count}} Überbuchungen",
       "show": "Anzeigen",
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
+    },
+    "onlineRequest": {
+      "region": "Online-Anfragen",
+      "label": "Online-Anfrage ({{name}})",
+      "open": "Anfrage öffnen"
     },
     "grid": {
       "closed": "Geschlossen",
@@ -911,18 +926,17 @@
     }
   },
   "estimateSend": {
-    "title": "Version {{version}} an Kunden senden?",
+    "title": "Version {{version}} übergeben?",
     "description": "Mit dem Versand wird der Stand des Auftrags als Momentaufnahme festgeschrieben. Spätere Änderungen am Auftrag wirken erst nach einer neuen Version.",
     "recipient": "Empfänger:",
     "validity": "Gültigkeit:",
     "validityValue": "gültig 14 Tage ab Versand",
-    "notifyEmail": "Per E-Mail an den Kunden senden",
     "emailMissing": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
-    "recordOnly": "Der Versand wird nur im Auftrag erfasst. Es wird keine E-Mail gesendet.",
     "emailConfirmed": "Der Kunde hat mir diese E-Mail-Adresse für die Auftragskommunikation mitgeteilt.",
     "cancel": "Abbrechen",
+    "sendEmail": "Per E-Mail senden",
+    "printHandOver": "Drucken und aushändigen",
     "sending": "Wird gesendet…",
-    "send": "Senden",
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -1097,6 +1111,7 @@
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
@@ -1601,6 +1616,11 @@
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
     "versionDraftSubline": "Entwurf · noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
+    "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
+    "sentChannel": {
+      "EMAIL": "per E-Mail",
+      "IN_PERSON": "persönlich"
+    },
     "gross": "Brutto {{amount}}",
     "preview": "(Vorschau)",
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
@@ -1632,7 +1652,7 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
-      "sent": "Version {{version}} gesendet",
+      "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },
@@ -2246,7 +2266,9 @@
     "candidateBlocked": "Gesperrt",
     "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
-    "accepted": "Anfrage angenommen",
+    "acceptedAt": "{{number}} für {{when}} angelegt",
+    "openOrder": "Auftrag öffnen",
+    "order": "Auftrag",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",
@@ -2255,12 +2277,29 @@
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
       "CONTACT_US": "Bitte anrufen",
-      "OTHER": "Sonstiges"
+      "OTHER": "Sonstiges",
+      "EXPIRED": "Keine Entscheidung rechtzeitig",
+      "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
-    "rejectFailed": "Ablehnen fehlgeschlagen"
+    "rejectFailed": "Ablehnen fehlgeschlagen",
+    "tabOpen": "Offen",
+    "tabDone": "Erledigt",
+    "searchLabel": "Erledigte Anfragen durchsuchen",
+    "searchPlaceholder": "Name, Kennzeichen oder E-Mail",
+    "status": {
+      "ACCEPTED": "Angenommen",
+      "REJECTED": "Abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    },
+    "decidedAt": "Entschieden",
+    "openOrder": "Auftrag {{number}} öffnen",
+    "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
+    "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
+    "historyEmpty": "Noch keine erledigten Anfragen",
+    "historyNoMatch": "Keine Treffer"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

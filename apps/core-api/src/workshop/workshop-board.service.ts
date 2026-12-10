@@ -36,6 +36,11 @@ import {
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
 
+const DONE_ORDER_STATUSES: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.COMPLETED,
+  WorkshopOrderStatus.INVOICED,
+];
+
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
@@ -121,9 +126,10 @@ export class WorkshopBoardService {
 
   /**
    * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
-   * floor and unplanned orders. Later appointments are left out.
+   * floor and unplanned orders. Later appointments are left out. `includeDone` (status view) also returns orders
+   * completed or invoiced on that day, never the history.
    */
-  async getBoardActive(date?: string) {
+  async getBoardActive(date?: string, includeDone = false) {
     const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
     if (!isValidIsoDate(day)) {
       throw new BadRequestException('date must be a valid YYYY-MM-DD date');
@@ -134,17 +140,35 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
+    const activeScope = {
+      status: { in: ACTIVE_ORDER_STATUSES },
+      OR: [
+        { status: { not: WorkshopOrderStatus.SCHEDULED } },
+        { scheduled_start_at: null },
+        { scheduled_start_at: { lt: dayEnd } },
+      ],
+    };
+    const scope = includeDone
+      ? {
+          OR: [
+            activeScope,
+            {
+              status: { in: DONE_ORDER_STATUSES },
+              updatedAt: {
+                gte: endOfBoardDayUtc(addIsoDays(day, -1)),
+                lt: dayEnd,
+              },
+            },
+          ],
+        }
+      : activeScope;
+
     // Query 1: all active workshop orders with their tasks and line items
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        status: { in: ACTIVE_ORDER_STATUSES },
-        OR: [
-          { status: { not: WorkshopOrderStatus.SCHEDULED } },
-          { scheduled_start_at: null },
-          { scheduled_start_at: { lt: dayEnd } },
-        ],
+        ...scope,
       },
       include: {
         customer: true,
