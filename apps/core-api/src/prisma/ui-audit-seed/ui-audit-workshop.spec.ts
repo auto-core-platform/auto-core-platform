@@ -6,7 +6,13 @@ import type {
 } from './ui-audit-master-data.js';
 import { seedUiAuditWorkshop } from './ui-audit-workshop.js';
 
-const VEHICLE_KEYS: UiAuditVehicleKey[] = ['transporter', 'passat', 'yaris'];
+const VEHICLE_KEYS: UiAuditVehicleKey[] = [
+  'transporter',
+  'passat',
+  'yaris',
+  'golf',
+  'octavia',
+];
 
 function buildMaster(): UiAuditMasterData {
   const vehicles = Object.fromEntries(
@@ -68,13 +74,19 @@ function buildContext() {
     app,
     prisma: {
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      // No catalog article: the pickable part line is skipped.
+      catalogItem: { findFirst: jest.fn().mockResolvedValue(null) },
+      // The requested part line of UIA-WO-11.
+      $transaction: jest.fn().mockResolvedValue([]),
+      workshopTaskLineItem: { create: jest.fn() },
+      workshopTask: { updateMany: jest.fn() },
     },
     tenantId: 'tenant-1',
     sites: { main: 'site-main', graz: 'site-graz' },
     admin: { firebaseUid: 'admin', email: 'admin@x', role: 'ADMIN' },
     log: jest.fn(),
   } as unknown as UiAuditSeedContext;
-  return { ctx, tasks, approval };
+  return { ctx, intake, tasks, approval };
 }
 
 describe('seedUiAuditWorkshop: finishing tasks (AUT-2273)', () => {
@@ -127,5 +139,33 @@ describe('seedUiAuditWorkshop: finishing tasks (AUT-2273)', () => {
         (order) => order > declinedAt,
       ),
     ).toBe(true);
+  });
+});
+
+describe('seedUiAuditWorkshop: intake next to a scheduled order (AUT-1955)', () => {
+  it('creates UIA-WO-10 and UIA-WO-11 as separate orders, so the appointments stay scheduled', async () => {
+    const { ctx, intake } = buildContext();
+
+    await seedUiAuditWorkshop(ctx, buildMaster(), ['UIA-WO-10', 'UIA-WO-11']);
+
+    expect(intake.create.mock.calls.map(([dto]) => dto)).toEqual([
+      expect.objectContaining({
+        vehicleId: 'vehicle-golf',
+        createSeparate: true,
+      }),
+      expect.objectContaining({
+        vehicleId: 'vehicle-octavia',
+        createSeparate: true,
+      }),
+    ]);
+  });
+
+  it('leaves the decision open for orders without a scheduled sibling', async () => {
+    const { ctx, intake } = buildContext();
+
+    await seedUiAuditWorkshop(ctx, buildMaster(), ['UIA-WO-05']);
+
+    expect(intake.create).toHaveBeenCalledTimes(1);
+    expect(intake.create.mock.calls[0][0].createSeparate).toBeUndefined();
   });
 });

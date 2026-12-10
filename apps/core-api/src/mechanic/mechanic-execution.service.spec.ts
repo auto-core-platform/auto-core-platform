@@ -1,3 +1,4 @@
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -42,6 +43,10 @@ describe('MechanicExecutionService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     (mockPrisma.partsReservation.findMany as jest.Mock).mockResolvedValue([]);
+    (mockPrisma.workshopOrder.findFirst as jest.Mock).mockResolvedValue({
+      status: 'INTAKE',
+      site_id: 'site-1',
+    });
     // Clocked in by default (AUT-1492); the attendance tests below override it.
     (mockPrisma.attendanceEvent.findFirst as jest.Mock).mockResolvedValue({
       type: 'CLOCK_IN',
@@ -71,6 +76,9 @@ describe('MechanicExecutionService', () => {
       }),
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
+      asFake<DomainEventStoreService>({
+        appendInTx: jest.fn().mockResolvedValue(null),
+      }),
     );
     (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
       userId: 'user-1',

@@ -459,6 +459,9 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
         'workshop_order.scheduled.v1',
         'workshop_estimate.decided.v1',
         'workshop_order.ready.v1',
+        'workshop_order.status_changed.v1',
+        'workshop_order.rescheduled.v1',
+        'workshop_order.cancelled.v1',
       ]);
     });
 

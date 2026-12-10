@@ -1,3 +1,4 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
@@ -28,6 +29,7 @@ export type InvoicesServiceDeps = {
   snapshotCommitService: InvoiceSnapshotCommitService;
   auditService: AuditService;
   prisma: PrismaService;
+  domainEventStore: DomainEventStoreService;
 };
 
 export async function createWorkshopDraftInvoice(
@@ -66,6 +68,7 @@ export async function issueTenantInvoice(
         userRole: authUser?.role,
         userId: authUser?.userId,
         auditService: deps.auditService,
+        domainEventStore: deps.domainEventStore,
       }),
   );
 }
@@ -133,6 +136,7 @@ export class InvoicesService {
     private readonly financeService: FinanceService,
     private readonly auditService: AuditService,
     private readonly prisma: PrismaService,
+    private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
   createDraftInvoice(orderId: string, estimateOverrideReason?: string) {
@@ -167,6 +171,7 @@ export class InvoicesService {
       financeService: this.financeService,
       auditService: this.auditService,
       prisma: this.prisma,
+      domainEventStore: this.domainEventStore,
     };
   }
 }

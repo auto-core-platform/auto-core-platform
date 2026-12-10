@@ -24,7 +24,10 @@ import {
 } from './workshop-intake-scheduled.helpers.js';
 import { createPickerlTaskAndInspection } from './workshop-pickerl.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { appendWorkshopOrderScheduledDomainEvent } from './workshop-domain-event.helpers.js';
+import {
+  appendWorkshopOrderScheduledDomainEvent,
+  appendWorkshopOrderStatusChangedDomainEvent,
+} from './workshop-domain-event.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { randomUUID } from 'node:crypto';
 
@@ -82,6 +85,7 @@ export async function tryPromoteScheduledOrder(
   tenantId: string,
   siteId: string,
   dto: CreateWorkshopOrderDto,
+  domainEventStore: DomainEventStoreService,
 ): Promise<WorkshopOrderWithRelations | null> {
   const target = await resolveScheduledOrderTarget(tx, tenantId, siteId, dto);
   if (!target) {
@@ -115,6 +119,14 @@ export async function tryPromoteScheduledOrder(
     }
     return null;
   }
+
+  await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+    tenantId,
+    siteId,
+    orderId: target.id,
+    fromStatus: WorkshopOrderStatus.SCHEDULED,
+    toStatus: WorkshopOrderStatus.INTAKE,
+  });
 
   const order = await tx.workshopOrder.findFirst({
     where: { id: target.id, tenant_id: tenantId, site_id: siteId },
@@ -286,7 +298,13 @@ export async function executeCreateOrder(
       mechanicId: dto.mechanicId,
       bayId: dto.bayId,
     });
-    const promoted = await tryPromoteScheduledOrder(tx, tenantId, siteId, dto);
+    const promoted = await tryPromoteScheduledOrder(
+      tx,
+      tenantId,
+      siteId,
+      dto,
+      domainEventStore,
+    );
     if (promoted) {
       await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);
       if (afterPromoteScheduledOrder) {

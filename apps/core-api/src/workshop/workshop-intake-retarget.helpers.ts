@@ -15,6 +15,8 @@ import {
   assertActiveTargetSiteMembership,
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 
 export interface AssertOrderRetargetingPrerequisitesParams {
@@ -31,10 +33,12 @@ export interface ExecuteUpdateOrderRetargetingParams {
   prisma: PrismaService;
   tenantContext: TenantContextService;
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
+  domainEventStore: DomainEventStoreService;
   tenantId: string;
   id: string;
   existing: {
     site_id: string | null;
+    bay_id: string | null;
     status: WorkshopOrderStatus;
     staging_location_id: string | null;
     reported_issue: string | null;
@@ -47,7 +51,7 @@ export interface ExecuteUpdateOrderRetargetingParams {
   dto: UpdateWorkshopOrderDto;
 }
 
-export interface ReleaseOrderReservationsForRetargetParams {
+export interface ReleaseActiveOrderReservationsParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
   orderId: string;
@@ -55,8 +59,9 @@ export interface ReleaseOrderReservationsForRetargetParams {
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
 }
 
-export async function releaseOrderReservationsForRetarget(
-  params: ReleaseOrderReservationsForRetargetParams,
+/** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
+export async function releaseActiveOrderReservations(
+  params: ReleaseActiveOrderReservationsParams,
 ): Promise<void> {
   const { tx, tenantId, orderId, returnLocationId, partsRequisitionService } =
     params;
@@ -169,6 +174,7 @@ export async function executeUpdateOrderRetargeting(
     prisma,
     tenantContext,
     partsRequisitionService,
+    domainEventStore,
     tenantId,
     id,
     existing,
@@ -190,7 +196,7 @@ export async function executeUpdateOrderRetargeting(
       dto.siteId!,
     ]);
 
-    await releaseOrderReservationsForRetarget({
+    await releaseActiveOrderReservations({
       tx,
       tenantId,
       orderId: id,
@@ -216,6 +222,28 @@ export async function executeUpdateOrderRetargeting(
         'Workshop order state or site changed concurrently. Please refresh.',
       );
     }
+
+    await appendWorkshopOrderRescheduledIfMoved(tx, domainEventStore, {
+      tenantId,
+      siteId: dto.siteId!,
+      orderId: id,
+      previous: {
+        bayId: existing.bay_id,
+        startAt: existing.scheduled_start_at,
+        endAt: existing.scheduled_end_at,
+      },
+      current: {
+        bayId: dto.bayId !== undefined ? dto.bayId : existing.bay_id,
+        startAt: resolveNullableDate(
+          dto.scheduledStartAt,
+          existing.scheduled_start_at,
+        ),
+        endAt: resolveNullableDate(
+          dto.scheduledEndAt,
+          existing.scheduled_end_at,
+        ),
+      },
+    });
 
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: dto.siteId },
