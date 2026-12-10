@@ -111,6 +111,36 @@ describe('WorkshopBoard integration', () => {
     cleanup()
   })
 
+  it('sends mechanicId null to /board/assign when removing the mechanic from the Assign menu', async () => {
+    const board = vi.mocked(fetchWithAuth).getMockImplementation()!
+    vi.mocked(fetchWithAuth).mockImplementation(async (input, init) => {
+      const res = await board(input, init)
+      if (!String(input).startsWith('/api/workshop/board/active')) return res
+      const body = (await res.json()) as { data: Array<Record<string, unknown>> }
+      return jsonResponse({ data: body.data.map((order) => ({ ...order, mechanicId: 'mech-1' })) })
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const assignTrigger = await screen.findByRole('button', {
+      name: deWorkshop.orderCard.assignAria.replace('{{orderNumber}}', 'WO-2026-0001'),
+    })
+    fireEvent.keyDown(assignTrigger, { key: 'Enter' })
+    expect(screen.queryByTestId('unassign-bay')).toBeNull()
+    fireEvent.click(await screen.findByTestId('unassign-mechanic'))
+
+    await waitFor(() => {
+      const call = vi
+        .mocked(fetchWithAuth)
+        .mock.calls.find(([input, init]) => input === '/api/workshop/board/assign' && init?.method === 'PATCH')
+      expect(call).toBeDefined()
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderId: 'order-1', mechanicId: null })
+    })
+  })
+
   // AUT-1864: the order number is a real link to the order detail.
   it('renders the order number as a link to the order detail', async () => {
     render(

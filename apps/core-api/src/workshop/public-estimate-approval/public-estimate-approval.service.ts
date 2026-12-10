@@ -39,7 +39,10 @@ import {
   PublicEstimateDecision,
   type PublicEstimateDecisionDto,
 } from './public-estimate-approval.dto.js';
-import { PublicEstimateApprovalLookup } from './public-estimate-approval.lookup.js';
+import {
+  PublicEstimateApprovalLookup,
+  type PublicEstimateApprovalTokenRow,
+} from './public-estimate-approval.lookup.js';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 import {
   projectPublicEstimate,
@@ -62,6 +65,19 @@ type ResolvedApproval = {
   tokenId: string;
   tenantId: string;
   versionId: string;
+  /** The customer already answered: the link only reads, and a decision is refused. */
+  decided: boolean;
+};
+
+/** The recorded answer, shown on a link that was already used. */
+export type PublicEstimateRecordedDecision = {
+  decision: 'APPROVED' | 'DECLINED';
+  decided_at: string;
+};
+
+export type PublicEstimateReadResult = PublicEstimateView & {
+  /** Null while the estimate can still be decided. */
+  decision: PublicEstimateRecordedDecision | null;
 };
 
 const MAX_IP_LENGTH = 64;
@@ -90,7 +106,10 @@ export class PublicEstimateApprovalService {
     private readonly mediaStorage: MechanicMediaStorage,
   ) {}
 
-  async read(rawToken: string, now = new Date()): Promise<PublicEstimateView> {
+  async read(
+    rawToken: string,
+    now = new Date(),
+  ): Promise<PublicEstimateReadResult> {
     this.assertWellFormed(rawToken);
     this.consumeTokenRate(
       rawToken,
@@ -98,18 +117,12 @@ export class PublicEstimateApprovalService {
       ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
       now,
     );
-    const approval = await this.resolve(rawToken, now);
-    const version = await this.prisma.workshopEstimateVersion.findFirst({
-      where: { tenant_id: approval.tenantId, id: approval.versionId },
-      select: { status: true, snapshot: true },
-    });
-    if (!version || version.status !== WorkshopEstimateStatus.SENT) {
-      throw this.notDecidable();
-    }
-    if (!version.snapshot) {
-      throw this.notDecidable();
-    }
-    return projectPublicEstimate(version.snapshot as WorkshopEstimateSnapshot);
+    const approval = await this.resolve(rawToken, now, true);
+    const snapshot = await this.loadReadableSnapshot(approval);
+    return {
+      ...projectPublicEstimate(snapshot),
+      decision: approval.decided ? await this.loadDecision(approval) : null,
+    };
   }
 
   async readTyrePhotoUrl(
@@ -127,19 +140,8 @@ export class PublicEstimateApprovalService {
       ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
       now,
     );
-    const approval = await this.resolve(rawToken, now);
-    const version = await this.prisma.workshopEstimateVersion.findFirst({
-      where: { tenant_id: approval.tenantId, id: approval.versionId },
-      select: { status: true, snapshot: true },
-    });
-    if (
-      !version ||
-      version.status !== WorkshopEstimateStatus.SENT ||
-      !version.snapshot
-    ) {
-      throw this.notDecidable();
-    }
-    const snapshot = version.snapshot as WorkshopEstimateSnapshot;
+    const approval = await this.resolve(rawToken, now, true);
+    const snapshot = await this.loadReadableSnapshot(approval);
     const wheel = snapshot.tyre_report?.wheels.find(
       (entry) => entry.position === position,
     );
@@ -152,6 +154,49 @@ export class PublicEstimateApprovalService {
       wheel.photo.mime_type,
       PUBLIC_TYRE_PHOTO_SIGNED_URL_TTL_SECONDS,
     );
+  }
+
+  /** The frozen snapshot of a version that is sent, or was decided through this link. */
+  private async loadReadableSnapshot(
+    approval: ResolvedApproval,
+  ): Promise<WorkshopEstimateSnapshot> {
+    const version = await this.prisma.workshopEstimateVersion.findFirst({
+      where: { tenant_id: approval.tenantId, id: approval.versionId },
+      select: { status: true, snapshot: true },
+    });
+    if (
+      !version ||
+      !version.snapshot ||
+      (version.status !== WorkshopEstimateStatus.SENT && !approval.decided)
+    ) {
+      throw this.notDecidable();
+    }
+    return version.snapshot as WorkshopEstimateSnapshot;
+  }
+
+  private async loadDecision(
+    approval: ResolvedApproval,
+  ): Promise<PublicEstimateRecordedDecision> {
+    const evidence = await this.prisma.workshopEstimateApproval.findFirst({
+      where: {
+        tenant_id: approval.tenantId,
+        workshop_estimate_version_id: approval.versionId,
+        approval_token_id: approval.tokenId,
+      },
+      orderBy: { decided_at: 'desc' },
+      select: { decision: true, decided_at: true },
+    });
+    if (
+      !evidence ||
+      (evidence.decision !== EstimateApprovalDecision.APPROVED &&
+        evidence.decision !== EstimateApprovalDecision.DECLINED)
+    ) {
+      throw this.notDecidable();
+    }
+    return {
+      decision: evidence.decision,
+      decided_at: evidence.decided_at.toISOString(),
+    };
   }
 
   async decide(
@@ -375,21 +420,21 @@ export class PublicEstimateApprovalService {
 
   /**
    * Finds the token, sets the tenant for the rest of the request, and checks that the link can still be used.
-   * Unknown tokens, expired or used links, and superseded or expired versions answer generically. A version
-   * that is no longer SENT for another reason answers 409. A version past valid_until is marked EXPIRED here.
+   * Unknown tokens answer 404. An expired version or token, a superseded version and a used or invalidated token
+   * each answer their own 410 code. A version that is no longer SENT for another reason answers 409. A version
+   * past valid_until is marked EXPIRED here. With `allowDecided` (reads only), a version that the customer
+   * approved or declined stays readable although its token is used; a decision always needs a SENT version.
    */
   private async resolve(
     rawToken: string,
     now: Date,
+    allowDecided = false,
   ): Promise<ResolvedApproval> {
     const row = await this.lookup.findByTokenHash(hashApprovalToken(rawToken));
     if (!row) {
       throw this.notFound();
     }
     this.tenantContext.setPublicEstimateApprovalTenant(row.tenant_id);
-    if (row.consumed_at !== null || row.invalidated_at !== null) {
-      throw this.unavailable();
-    }
 
     const version = await this.prisma.workshopEstimateVersion.findFirst({
       where: {
@@ -401,8 +446,42 @@ export class PublicEstimateApprovalService {
     if (!version) {
       throw this.notFound();
     }
-    // The token expires at the same instant as the version's validity, so a sent version past valid_until is
-    // marked EXPIRED here, before the token's own expiry answers.
+    await this.rejectEndedVersion(row, version, now);
+    const resolved = {
+      tokenId: row.id,
+      tenantId: row.tenant_id,
+      versionId: row.workshop_estimate_version_id,
+    };
+    // A decided link ends with the token, at the version's valid_until (ADR-0025 §7).
+    if (row.expires_at.getTime() <= now.getTime()) {
+      throw this.expired();
+    }
+    if (
+      allowDecided &&
+      (version.status === WorkshopEstimateStatus.APPROVED ||
+        version.status === WorkshopEstimateStatus.DECLINED)
+    ) {
+      return { ...resolved, decided: true };
+    }
+    if (row.consumed_at !== null || row.invalidated_at !== null) {
+      throw this.unavailable();
+    }
+    if (version.status !== WorkshopEstimateStatus.SENT) {
+      throw this.notDecidable();
+    }
+
+    return { ...resolved, decided: false };
+  }
+
+  /**
+   * A version that ended answers 410 with its own code. The token expires at the same instant as the version's
+   * validity, so a sent version past valid_until is marked EXPIRED here, before the token's own expiry answers.
+   */
+  private async rejectEndedVersion(
+    row: PublicEstimateApprovalTokenRow,
+    version: { status: WorkshopEstimateStatus; valid_until: Date | null },
+    now: Date,
+  ): Promise<void> {
     if (
       version.status === WorkshopEstimateStatus.SENT &&
       version.valid_until !== null &&
@@ -416,26 +495,14 @@ export class PublicEstimateApprovalService {
         },
         data: { status: WorkshopEstimateStatus.EXPIRED },
       });
-      throw this.unavailable();
+      throw this.expired();
     }
-    if (
-      version.status === WorkshopEstimateStatus.SUPERSEDED ||
-      version.status === WorkshopEstimateStatus.EXPIRED
-    ) {
-      throw this.unavailable();
+    if (version.status === WorkshopEstimateStatus.SUPERSEDED) {
+      throw this.superseded();
     }
-    if (row.expires_at.getTime() <= now.getTime()) {
-      throw this.unavailable();
+    if (version.status === WorkshopEstimateStatus.EXPIRED) {
+      throw this.expired();
     }
-    if (version.status !== WorkshopEstimateStatus.SENT) {
-      throw this.notDecidable();
-    }
-
-    return {
-      tokenId: row.id,
-      tenantId: row.tenant_id,
-      versionId: row.workshop_estimate_version_id,
-    };
   }
 
   /** A raw token has a fixed shape. Anything else is not found, and it is not counted against a link. */
@@ -469,6 +536,14 @@ export class PublicEstimateApprovalService {
 
   private notFound(): NotFoundException {
     return new NotFoundException(ESTIMATE_APPROVAL_ERRORS.notFound);
+  }
+
+  private expired(): GoneException {
+    return new GoneException(ESTIMATE_APPROVAL_ERRORS.expired);
+  }
+
+  private superseded(): GoneException {
+    return new GoneException(ESTIMATE_APPROVAL_ERRORS.superseded);
   }
 
   private unavailable(): GoneException {

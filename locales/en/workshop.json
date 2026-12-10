@@ -230,6 +230,16 @@
       "openOnly": "Open tasks only",
       "all": "Hand over all"
     },
+    "completed": {
+      "title": "Done – ready for pickup",
+      "emptyTitle": "No finished cars",
+      "readyAt": "done since {{time}}",
+      "readyOn": "done since {{date}}, {{time}}",
+      "openOrder": "Open order {{orderNumber}}",
+      "hintAria": "About “Done – ready for pickup”",
+      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "open": "Open"
+    },
     "search": {
       "label": "Search board",
       "placeholder": "Plate, customer, order",
@@ -514,6 +524,8 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "removeMechanic": "Remove mechanic",
+    "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
     "taskMechanics": "Tasks with: {{names}}",
     "unknownMechanic": "Unknown",
@@ -979,7 +991,9 @@
     "phone": "Phone",
     "required": "Required",
     "emailInvalid": "Valid email address required",
-    "yearInvalid": "Valid year required",
+    "yearPlaceholder": "e.g. 2018",
+    "yearRequired": "Enter the year",
+    "yearRange": "Enter a year between {{min}} and {{max}}",
     "registering": "Registering...",
     "register": "Register",
     "success": "Vehicle registered successfully",
@@ -1003,8 +1017,10 @@
     "forVehicle": "For {{vehicle}}",
     "odometer": "Odometer (km)",
     "fuelLevel": "Fuel level (%)",
-    "notes": "Intake notes",
-    "notesPlaceholder": "Customer description of issue",
+    "reportedIssue": "Reported issue / customer request",
+    "reportedIssuePlaceholder": "E.g. front brakes squeak",
+    "notes": "Internal note (optional)",
+    "notesPlaceholder": "Internal only",
     "required": "Required",
     "fuelRange": "0–100 required",
     "creating": "Creating order...",
@@ -1106,7 +1122,8 @@
     "page": {
       "title": "Workshop Capacity",
       "description": "Planned labour per bay and day, and the free hours left in each working day.",
-      "switchSite": "Switch site",
+      "switchSite": "View site",
+      "viewingOtherSite": "Viewing {{site}} · active stays {{active}}",
       "selectSite": "Select site",
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
@@ -1378,6 +1395,10 @@
       "SUPPRESSED": "The email with {{dative}} was not sent",
       "default": "{{nominative}} by email"
     },
+    "handover": {
+      "plain": "{{nominative}} was handed over without email",
+      "by": "{{nominative}} was handed over without email (by {{actor}})"
+    },
     "approval": {
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
@@ -1615,6 +1636,7 @@
     },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
+    "overrunPendingLine": "Version {{version}} ({{amount}}) sent on {{date}}, customer reply pending",
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
@@ -2011,7 +2033,11 @@
       "404": "This link is not valid.",
       "409": "This estimate can no longer be approved or declined.",
       "410": "This link has expired or was already used.",
-      "429": "Too many requests. Please try again later."
+      "429": "Too many requests. Please try again later.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+      }
     },
     "workshop": "Workshop",
     "customer": "Customer",
@@ -2044,7 +2070,9 @@
     "declined": "Declined",
     "approvedAt": "Electronically confirmed on {{date}}",
     "decidedAt": "Decided on {{date}}",
-    "uid": "VAT ID {{vatId}}"
+    "uid": "VAT ID {{vatId}}",
+    "decidedApproved": "You approved this estimate on {{date}}.",
+    "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
     "title": "Estimates",
@@ -2244,7 +2272,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are preselected and can be changed in the dialog; creating a new record is an explicit choice.",
     "type": "Type",
     "slot": "Slot",
     "bay": "Bay",
@@ -2264,10 +2292,8 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
-    "candidatesTitle": "Select customer",
     "candidatesHint": "Same phone number, or same name and plate:",
     "candidateBlocked": "Blocked",
-    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
     "openOrder": "Open order",
@@ -2284,10 +2310,41 @@
       "EXPIRED": "No decision in time",
       "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
+    "openSearchLabel": "Search requests",
+    "openSearchPlaceholder": "Name, plate, email, phone",
+    "noMatch": "No request matches the search",
+    "openHint": "Open online request for {{date}}",
+    "openHintLabel": "Open online request",
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
+    "customerSection": "Customer",
+    "vehicleSection": "Vehicle",
+    "createNew": "Create new",
+    "open": "Open",
+    "customerSearch": "Search other customer",
+    "customerSearchPlaceholder": "Name, email, phone",
+    "vehicleSearch": "Search other vehicle",
+    "vehicleSearchPlaceholder": "Plate, make, model",
+    "searchLoading": "Loading …",
+    "searchEmpty": "No results",
+    "ownerOther": "Other owner",
+    "matchLoading": "Checking match",
+    "matchFailed": "Could not load the match",
+    "retry": "Retry",
+    "match": {
+      "customer": {
+        "MATCHED": "Existing customer",
+        "CANDIDATES": "Check customer",
+        "NEW": "New customer"
+      },
+      "vehicle": {
+        "KNOWN": "Vehicle known",
+        "OTHER_OWNER": "Other owner",
+        "NEW": "New vehicle"
+      }
+    },
     "tabOpen": "Open",
     "tabDone": "Done",
     "searchLabel": "Search done requests",
