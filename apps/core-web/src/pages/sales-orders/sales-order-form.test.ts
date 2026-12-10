@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { getLineErrors, hasInvalidLines, orderItemsToForm } from './sales-order-form'
+import {
+  calculateOrderDiscount,
+  calculateOrderSubtotal,
+  calculateOrderTotal,
+  getLineErrors,
+  hasInvalidLines,
+  lineDiscountPayload,
+  orderItemsToForm,
+} from './sales-order-form'
 
 const ok = { description: 'Filter', quantity: 1, unit_price: 0, tax_rate: 20 }
 
@@ -32,5 +40,56 @@ describe('order lines of a stored order (AUT-1620)', () => {
       { order_item_id: 'l1', catalog_item_id: 'c1', description: 'Öl', quantity: 2, unit_price: 9.5, tax_rate: 20 },
       { order_item_id: 'l2', description: 'Arbeit', quantity: 1, unit_price: 5 },
     ])
+  })
+})
+
+describe('line discount', () => {
+  const line = { ...ok, quantity: 2, unit_price: 50 }
+
+  it('applies 10 percent per line and sums list value, discount and total', () => {
+    const items = [{ ...line, line_discount_type: 'PERCENTAGE' as const, line_discount_value: 10 }, line]
+    expect(calculateOrderSubtotal(items)).toBe(200)
+    expect(calculateOrderDiscount(items)).toBe(10)
+    expect(calculateOrderTotal(items)).toBe(190)
+  })
+
+  it('applies a flat amount, parsed from an input string', () => {
+    const items = [{ ...line, line_discount_type: 'FLAT_AMOUNT' as const, line_discount_value: '15.50' }]
+    expect(calculateOrderDiscount(items)).toBe(15.5)
+    expect(calculateOrderTotal(items)).toBe(84.5)
+  })
+
+  it('sends both fields only when a value is entered', () => {
+    expect(lineDiscountPayload({ ...line, line_discount_type: 'PERCENTAGE', line_discount_value: '' })).toEqual({})
+    expect(lineDiscountPayload(line)).toEqual({})
+    expect(lineDiscountPayload({ ...line, line_discount_type: 'PERCENTAGE', line_discount_value: '10' })).toEqual({
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: 10,
+    })
+  })
+
+  it.each([
+    ['PERCENTAGE', 100.5],
+    ['PERCENTAGE', 0],
+    ['PERCENTAGE', -5],
+    ['FLAT_AMOUNT', 100.01],
+  ] as const)('flags %s %s as invalid', (type, value) => {
+    expect(getLineErrors({ ...line, line_discount_type: type, line_discount_value: value })).toEqual({
+      discount: 'discountInvalid',
+    })
+  })
+
+  it('accepts 100 percent, a flat amount equal to the line and an empty value', () => {
+    expect(getLineErrors({ ...line, line_discount_type: 'PERCENTAGE', line_discount_value: 100 })).toEqual({})
+    expect(getLineErrors({ ...line, line_discount_type: 'FLAT_AMOUNT', line_discount_value: 100 })).toEqual({})
+    expect(getLineErrors({ ...line, line_discount_type: 'PERCENTAGE', line_discount_value: '' })).toEqual({})
+  })
+
+  it('flags more than two decimals and ignores an invalid discount in the totals', () => {
+    const bad = { ...line, line_discount_type: 'PERCENTAGE' as const, line_discount_value: '10.555' }
+    expect(getLineErrors(bad)).toEqual({ discount: 'discountInvalid' })
+    const over = { ...line, line_discount_type: 'PERCENTAGE' as const, line_discount_value: 150 }
+    expect(calculateOrderDiscount([over])).toBe(0)
+    expect(calculateOrderTotal([over])).toBe(100)
   })
 })

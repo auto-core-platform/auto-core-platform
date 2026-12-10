@@ -21,6 +21,7 @@ type MockRequest = {
   holdExpiresAt: string
   customerStatus?: MockMatch['customerStatus']
   vehicleStatus?: MockMatch['vehicleStatus']
+  openOrder?: { id: string; orderNumber: string; scheduledStartAt: string | null } | null
 }
 
 const REQUEST: MockRequest = {
@@ -39,6 +40,11 @@ const REQUEST: MockRequest = {
 }
 
 const ORDER_NUMBER = 'WO-2026-0010'
+
+const WITH_OPEN_ORDER: MockRequest = {
+  ...REQUEST,
+  openOrder: { id: 'order-9', orderNumber: ORDER_NUMBER, scheduledStartAt: '2026-12-07T09:00:00.000Z' },
+}
 
 type MockMatch = {
   customerStatus: 'MATCHED' | 'CANDIDATES' | 'NEW'
@@ -98,6 +104,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
     list.map((item) => ({
       customerStatus: (options.match ?? EXACT_MATCH).customerStatus,
       vehicleStatus: (options.match ?? EXACT_MATCH).vehicleStatus,
+      openOrder: null,
       ...item,
     }))
   let items = withStatus(options.items ?? [REQUEST])
@@ -106,6 +113,14 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
     listCalls += 1
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
+    const next = items.map((item) => item.holdExpiresAt).sort()[0] ?? null
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ count: items.length, nextExpiresAt: next }),
+    })
   })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/[^/]+\/match$/), async (route) => {
     const status = options.matchStatus ?? 200
@@ -195,6 +210,8 @@ function collectErrors(page: Page) {
   })
   return { consoleErrors, failedResponses }
 }
+
+const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
 
 const de = deWorkshop.bookingRequests
 const en = enWorkshop.bookingRequests
@@ -476,6 +493,83 @@ test.describe('Booking requests (AUT-1153)', () => {
       if (width === 375) await expectTapTarget(dialog.getByRole('button', { name: en.retry }))
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-match-failed-en-${width}`)
+    }
+  })
+
+  test('WHEN the vehicle has an open order THEN the card links it and attach closes the request with attachToOrderId', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { items: [WITH_OPEN_ORDER] })
+    const consoleErrors: string[] = []
+    // Resource-load console lines (unmocked background calls) are judged below by URL and status instead.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    const failedBookingCalls: number[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
+        failedBookingCalls.push(response.status())
+      }
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      const notice = card.getByTestId('booking-request-open-order')
+      await expect(notice).toContainText('WO-2026-0010')
+      await expect(notice).toHaveAttribute('href', '/workshop/orders/order-9')
+      await expect(card.getByRole('button', { name: de.accept, exact: true })).toHaveCount(0)
+      const attachButton = card.getByRole('button', { name: de.attach })
+      await expectNoOverflow(page)
+      if (width === 375) {
+        await expectTapTarget(attachButton)
+        await expectTapTarget(notice)
+      }
+      await attach(page, testInfo, `booking-requests-open-order-de-${width}`)
+
+      await attachButton.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText(de.attachTitle)
+      await expect(dialog.getByTestId('booking-request-open-order')).toBeVisible()
+      await attach(page, testInfo, `booking-requests-attach-dialog-de-${width}`)
+      await dialog.getByRole('button', { name: de.attachConfirm }).click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      await expect(page.locator('[data-sonner-toast]').first()).toContainText('WO-2026-0010')
+      await attach(page, testInfo, `booking-requests-attached-de-${width}`)
+      expect(decisions[0]?.body).toEqual({ attachToOrderId: 'order-9' })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedBookingCalls).toEqual([])
+  })
+
+  test('WHEN accept answers VEHICLE_HAS_ACTIVE_ORDER THEN the toast offers "open order" and opens it', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      decision: {
+        status: 409,
+        body: { statusCode: 409, code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'order-9', orderNumber: 'WO-2026-0010' },
+      },
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: de.accept }).click()
+      await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+      const toast = page.locator('[data-sonner-toast]').first()
+      await expect(toast).toContainText('WO-2026-0010')
+      const open = toast.getByRole('button', { name: de.openOrderAction })
+      await expect(open).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-active-order-toast-de-${width}`)
+      await open.click()
+      await expect(page).toHaveURL(/\/workshop\/orders\/order-9/)
     }
   })
 
@@ -914,5 +1008,105 @@ test.describe('Booking requests (AUT-1153)', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await expect(page.getByTestId('open-booking-requests-hint')).toHaveCount(0)
     await attach(page, testInfo, 'booking-requests-customer-hint-no-right-de-1280')
+  })
+
+  test('AUT-1885: WHEN requests are open THEN the menu counter and the dashboard card show count and next expiry', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      items: [
+        { ...REQUEST, id: 'req-a', holdExpiresAt: inHours(10) },
+        { ...REQUEST, id: 'req-b', holdExpiresAt: inHours(20) },
+      ],
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/dashboard')
+      const card = page.getByRole('link', { name: de.dashboardTitle })
+      await expect(card).toHaveAttribute('href', '/workshop/booking-requests')
+      await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveText('2')
+      await expectNoOverflow(page)
+      if (width === 1280) {
+        const badge = page.getByTestId('booking-requests-open-count')
+        await expect(badge).toHaveText('2')
+        await expect(badge).toHaveAttribute('data-expiring', 'false')
+      } else {
+        await expectTapTarget(card)
+        // Centre it: the fixed phone bottom bar would otherwise cover a card that is only partly in view.
+        await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await expect(card).toBeInViewport({ ratio: 1 })
+      }
+      await attach(page, testInfo, `booking-requests-counter-dashboard-de-${width}`)
+      if (width === 375) {
+        await page.getByRole('navigation', { name: deNav.phoneNav.aria }).getByRole('button', { name: deNav.phoneNav.more }).click()
+        const menu = page.getByRole('dialog')
+        const entry = menu.getByRole('link', { name: deNav.modules.workshopBookingRequests })
+        await expect(entry).toBeVisible()
+        await expectTapTarget(entry)
+        await entry.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await expect(menu.getByTestId('booking-requests-open-count')).toHaveText('2')
+        await expect(menu.getByTestId('booking-requests-open-count')).toBeInViewport({ ratio: 1 })
+        await attach(page, testInfo, 'booking-requests-counter-menu-de-375')
+      }
+    }
+  })
+
+  test('AUT-1885: WHEN one request expires within two hours THEN the menu counter and the card are red', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: inHours(1) }] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/dashboard')
+    const badge = page.getByTestId('booking-requests-open-count')
+    await expect(badge).toHaveAttribute('data-expiring', 'true')
+    await expect(badge).toHaveAccessibleName(deNav.aria.bookingRequestsOpenExpiring_one.replace('{{count}}', '1'))
+    await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveText('1')
+    await attach(page, testInfo, 'booking-requests-counter-expiring-de-1280')
+  })
+
+  test('AUT-1885: WHEN the last request is decided THEN the counter disappears without a reload and the card shows the empty state', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: inHours(10) }] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/workshop/booking-requests')
+    const badge = page.getByTestId('booking-requests-open-count')
+    await expect(badge).toHaveText('1')
+    const card = page.getByTestId('booking-request-card')
+    await card.getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    await expect(page.getByText(de.empty)).toBeVisible()
+    await expect(badge).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-counter-cleared-de-1280')
+    await page.goto('/dashboard')
+    await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveText('0')
+    await expect(page.getByText(/Läuft ab/)).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-dashboard-empty-de-1280')
+  })
+
+  test('AUT-1885: WHEN a mechanic or a disabled tenant opens the dashboard THEN neither counter nor card is offered', async ({ page }, testInfo) => {
+    const summaryCalls: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/online-booking/requests/summary')) summaryCalls.push(request.url())
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const flags of [{ enabled: true, role: 'TECH' }, { enabled: false, role: 'SALES' }]) {
+      await setFlags(page, flags)
+      await mockRequests(page)
+      await page.goto('/dashboard')
+      await page.waitForLoadState('networkidle')
+      await expect(page.getByTestId('booking-requests-open-count')).toHaveCount(0)
+      await expect(page.getByRole('link', { name: de.dashboardTitle })).toHaveCount(0)
+      await attach(page, testInfo, `booking-requests-counter-hidden-${flags.role.toLowerCase()}-de-1280`)
+    }
+    expect(summaryCalls).toEqual([])
+  })
+
+  test('AUT-1885: WHEN the UI language is English THEN counter label and card are translated', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: inHours(10) }] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/dashboard')
+    await expect(page.getByRole('link', { name: en.dashboardTitle })).toBeVisible()
+    await expect(page.getByTestId('booking-requests-open-count')).toHaveAccessibleName('1 open booking request')
+    await attach(page, testInfo, 'booking-requests-counter-dashboard-en-1280')
   })
 })

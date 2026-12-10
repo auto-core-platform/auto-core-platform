@@ -2309,6 +2309,9 @@ model Vendor {
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
   iban              String?
   bic               String?
+  /// AUT-1830 switchboard phone and contact persons: [{ name, role?, phone?, email? }].
+  phone             String?
+  contacts          Json     @default("[]")
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
   payment_term_days Int?
   skonto_days       Int?
@@ -4236,10 +4239,13 @@ model SalesOrderItem {
   description String
   quantity    Decimal @db.Decimal(10, 3)
   unit_price  Decimal @db.Decimal(10, 2)
-  total       Decimal @db.Decimal(10, 2) // quantity * unit_price
+  total       Decimal @db.Decimal(10, 2) // net of the line discount: quantity * unit_price minus discount
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position    Int     @default(0)
+
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?      @db.Decimal(10, 2)
 
   picks SalesOrderItemPick[]
 

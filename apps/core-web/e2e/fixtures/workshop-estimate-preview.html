@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<style>
+
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 12px;
+    color: #111827;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .section { margin-bottom: 18px; }
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #374151;
+    border-bottom: 1px solid #e5e7eb;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+  }
+  
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { text-align: left; border-bottom: 1px solid #d1d5db; }
+  td { border-bottom: 1px solid #f3f4f6; }
+
+
+
+  body { font-family: 'ACP Sans', sans-serif; color: #111827; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: 0.2px; color: #1f2937; }
+  .header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  .header .muted { color: #6b7280; font-size: 12px; }
+
+  .meta { width: 100%; margin: 0 0 16px; }
+  .meta td { padding: 3px 0; font-size: 11px; border: 0; }
+  .meta td:first-child { color: #6b7280; width: 32%; }
+
+  .parties { display: flex; gap: 20px; margin-bottom: 16px; }
+  .party { flex: 1; font-size: 11px; line-height: 1.45; break-inside: avoid; }
+  .party-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #1f2937; margin-bottom: 4px; }
+
+  table.items { margin: 12px 0; table-layout: fixed; }
+  table.items th { padding: 8px 6px; font-size: 10px; font-weight: 700; color: #374151; background: #f9fafb; text-align: left; }
+  table.items td { padding: 8px 6px; font-size: 11px; vertical-align: top; word-break: break-word; }
+  .num { text-align: right; white-space: nowrap; }
+  .kind { display: block; font-size: 9px; color: #6b7280; }
+
+  .totals { margin-left: auto; width: 260px; break-inside: avoid; }
+  .total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 11px; }
+  .total-row.grand { font-weight: 800; font-size: 13px; border-top: 1px solid #d1d5db; margin-top: 6px; padding-top: 8px; }
+
+  table.tax-breakdown { margin: 12px 0 0 auto; width: 380px; break-inside: avoid; table-layout: fixed; }
+  table.tax-breakdown th { padding: 4px 6px; font-size: 10px; color: #374151; background: #f9fafb; text-align: right; }
+  table.tax-breakdown td { padding: 4px 6px; font-size: 10px; text-align: right; }
+
+  .legal { margin-top: 22px; font-size: 10px; color: #374151; break-inside: avoid; }
+  .legal p { margin: 0 0 6px; }
+
+.draft-watermark{position:fixed;top:45%;left:0;right:0;text-align:center;transform:rotate(-30deg);font-size:96pt;font-weight:700;letter-spacing:8pt;color:rgba(160,160,160,.28);pointer-events:none;z-index:1000}
+</style>
+<style>html,body{background:#fff}.preview-page{padding:0 16mm}</style></head>
+<body>
+<style></style><div style="width:100%;height:32mm;padding:3mm 16mm 0;box-sizing:border-box;font-family:'ACP Sans',sans-serif;">
+    <div style="height:3mm;background:transparent;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0 -16mm 2mm"></div>
+    <div style="height:18mm;display:flex;align-items:center;justify-content:space-between;gap:8mm;">
+      <span></span>
+      <span style="display:block;max-width:80mm;max-height:16mm;overflow:hidden;text-align:right;color:#1f2937;font-size:9pt;line-height:1.2"><span style="display:block;white-space:nowrap">#111827</span></span>
+    </div>
+  </div>
+<main class="preview-page">
+<div class="draft-watermark" aria-hidden="true">ENTWURF</div>
+
+  <div class="header">
+    <h1>Kostenvoranschlag</h1>
+    <div class="muted">KV-2026-0001 · Version 1</div>
+  </div>
+
+  <table class="meta">
+    <tr><td>Datum</td><td>10.10.2026</td></tr>
+    <tr><td>Gültig bis</td><td>24.10.2026, 10:00 Uhr</td></tr>
+    <tr><td>Auftrag</td><td>WO-2026-0007</td></tr>
+    <tr><td>Kilometerstand</td><td>98 450 km</td></tr>
+  </table>
+
+  <div class="parties">
+    <div class="party">
+      <div class="party-title">Anbieter</div>
+      <div>Musterwerkstatt GmbH</div><div>Werkstraße 1</div><div>1010 Wien</div>
+    </div>
+    <div class="party">
+      <div class="party-title">Kunde</div>
+      <div>Anna Beispiel</div><div>Hauptstraße 2</div><div>8010 Graz</div><div>AT</div><div>anna@example.test</div>
+    </div>
+    <div class="party">
+      <div class="party-title">Fahrzeug</div>
+      <div>Skoda Octavia</div><div>Baujahr 2019</div><div>Kennzeichen: W 123 AB</div>
+    </div>
+  </div>
+
+  <table class="items">
+    <thead><tr><th>Nr.</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">USt</th><th class="num">Betrag brutto</th></tr></thead>
+    <tbody><tr><td>LAB-OIL</td><td><span class="kind">Arbeitsleistung</span>Ölwechsel</td><td class="num">2</td><td class="num">20 %</td><td class="num">216,00 €</td></tr></tbody>
+  </table>
+
+  <div class="totals">
+    <div class="total-row"><span>Nettobetrag</span><span>180,00 €</span></div>
+    <div class="total-row"><span>Umsatzsteuer</span><span>36,00 €</span></div>
+    <div class="total-row grand"><span>Gesamtbetrag brutto</span><span>216,00 €</span></div>
+  </div>
+
+  <table class="tax-breakdown">
+    <thead><tr><th>USt-Satz</th><th>Netto</th><th>USt</th><th>Brutto</th></tr></thead>
+    <tbody><tr>
+      <td>20 %</td>
+      <td>180,00 €</td>
+      <td>36,00 €</td>
+      <td>216,00 €</td>
+    </tr></tbody>
+  </table>
+
+<div class="legal"><p>Dieser Kostenvoranschlag ist unverbindlich. Er beruht auf der Einschätzung der Arbeiten und Teile zum Zeitpunkt der Erstellung und verpflichtet Sie nicht zur Beauftragung.</p><p>Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.</p><p>Gültig bis 24.10.2026, 10:00 Uhr.</p><p>Hinweise zur Verarbeitung Ihrer personenbezogenen Daten finden Sie in der Datenschutzerklärung unseres Betriebs.</p></div>
+</main>
+<style></style><div style="width:100%;height:28mm;padding:0 16mm 4mm;box-sizing:border-box;font-family:'ACP Sans',sans-serif;font-size:8pt;color:#6b7280;">
+    <div style="height:3mm;background:transparent;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0 -16mm 2mm"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8mm;max-height:16mm;overflow:hidden">
+      <span style="max-width:100mm;overflow:hidden;white-space:nowrap;font-size:9pt">#111827</span>
+      <span>Kostenvoranschlag KV-2026-0001 · Version 1</span>
+    </div>
+  </div>
+</body>
+</html>

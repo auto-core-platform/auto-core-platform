@@ -50,7 +50,18 @@ const baseOrder = {
     address_city: 'Wien',
     address_country: 'AT',
   },
-  items: [{ id: 'line-1' }],
+  // The detail page edits the lines until the invoice exists, so the order needs a complete line.
+  items: [
+    {
+      id: 'line-1',
+      description: 'Ölfilter',
+      quantity: '1',
+      unit_price: '18.00',
+      total: '18.00',
+      tax_rate: 20,
+      picked_quantity: '0',
+    },
+  ],
   invoice: null,
 }
 

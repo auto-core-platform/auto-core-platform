@@ -73,7 +73,9 @@ test.describe('AUT-1941: Schnellanlage ohne E-Mail', () => {
     })
     await dialog.getByRole('button', { name: qr.register }).click()
 
-    await expect(dialog.getByText(qr.required)).toHaveCount(6)
+    // AUT-1948: plate and VIN share one message, the four remaining text fields show "Pflichtfeld".
+    await expect(dialog.getByText(qr.required)).toHaveCount(4)
+    await expect(dialog.getByText(qr.plateOrVinRequired)).toBeVisible()
     expect(posted).toBe(false)
     expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('quick-register-blank-required-de-375', {

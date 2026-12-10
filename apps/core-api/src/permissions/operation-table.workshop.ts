@@ -322,6 +322,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.getPreview': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopWaitingTasksController.resumeWaitingTasks': op(
     'workshop.waiting_tasks.resume',
     BACK_OFFICE,

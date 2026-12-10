@@ -164,6 +164,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
+  'SALES_ORDER_LINE_DISCOUNT_INVALID',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -386,6 +387,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
   'ESTIMATE_CUSTOMER_INCOMPLETE',

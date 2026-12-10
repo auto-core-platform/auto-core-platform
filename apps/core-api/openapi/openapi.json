@@ -11412,6 +11412,36 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/preview": {
+      "get": {
+        "operationId": "WorkshopEstimateController_getPreview",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimatePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks/resume-waiting": {
       "post": {
         "operationId": "WorkshopWaitingTasksController_resumeWaitingTasks",
@@ -19086,6 +19116,31 @@
         ]
       }
     },
+    "/api/vehicle-notices/open/makes": {
+      "get": {
+        "operationId": "VehicleNoticeController_listOpenMakes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenVehicleNoticeMakesResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not plan open campaigns"
+          }
+        },
+        "summary": "List makes that occur in open campaigns/recalls",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/vehicle-notices/open": {
       "get": {
         "operationId": "VehicleNoticeController_listOpen",
@@ -19123,7 +19178,7 @@
             "name": "make",
             "required": false,
             "in": "query",
-            "description": "Vehicle make, case-insensitive.",
+            "description": "Make key from the open-makes list; accent-insensitive.",
             "schema": {
               "type": "string"
             }
@@ -26345,6 +26400,28 @@
         ]
       }
     },
+    "/api/online-booking/requests/summary": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count and soonest expiry of the open booking requests",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/online-booking/requests/{id}/match": {
       "get": {
         "operationId": "OnlineBookingRequestsController_match",
@@ -30864,6 +30941,29 @@
           "items"
         ]
       },
+      "VendorContactResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -30915,6 +31015,16 @@
           },
           "account_number": {
             "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactResponseDto"
+            }
           },
           "iban": {
             "type": "string",
@@ -33259,9 +33369,20 @@
           "activeSiteId"
         ]
       },
-      "CreateVendorDto": {
+      "VendorContactDto": {
         "type": "object",
         "properties": {}
+      },
+      "CreateVendorDto": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactDto"
+            }
+          }
+        }
       },
       "VendorPaginatedResponseDto": {
         "type": "object",
@@ -33331,7 +33452,14 @@
       },
       "UpdateVendorDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactDto"
+            }
+          }
+        }
       },
       "VendorArticleCatalogItemDto": {
         "type": "object",
@@ -39908,6 +40036,20 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "description": "Line discount type. Requires line_discount_value; null clears the discount.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Line discount: percent (0-100) or flat amount up to the line value."
           }
         },
         "required": [
@@ -39988,6 +40130,19 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "string",
+            "nullable": true,
+            "example": "10.00"
           },
           "picked_quantity": {
             "type": "string",
@@ -40172,6 +40327,20 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "description": "Line discount type. Requires line_discount_value; null clears the discount.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Line discount: percent (0-100) or flat amount up to the line value."
           },
           "id": {
             "type": "string",
@@ -41316,10 +41485,12 @@
         "type": "object",
         "properties": {
           "vin": {
-            "type": "string"
+            "type": "string",
+            "description": "Required when plate is missing"
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "description": "Required when vin is missing"
           },
           "make": {
             "type": "string"
@@ -41353,8 +41524,6 @@
           }
         },
         "required": [
-          "vin",
-          "plate",
           "make",
           "model",
           "year"
@@ -44105,6 +44274,21 @@
           "open_labor_entry_count"
         ]
       },
+      "WorkshopKpiUnassignedOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
+        ]
+      },
       "WorkshopKpiReportMetaDto": {
         "type": "object",
         "properties": {
@@ -44134,6 +44318,13 @@
           },
           "unassigned_mechanic_count": {
             "type": "number"
+          },
+          "unassigned_orders": {
+            "description": "Invoiced orders without a mechanic (mechanic grouping): shown as the \"unassigned\" row.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiUnassignedOrderDto"
+            }
           }
         },
         "required": [
@@ -44142,7 +44333,8 @@
           "effective_to",
           "timezone",
           "groupBy",
-          "unassigned_mechanic_count"
+          "unassigned_mechanic_count",
+          "unassigned_orders"
         ]
       },
       "WorkshopKpiSlowMoverDto": {
@@ -45577,6 +45769,18 @@
           "amount_quoted_gross",
           "customer_reaction",
           "note"
+        ]
+      },
+      "WorkshopEstimatePreviewDto": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame."
+          }
+        },
+        "required": [
+          "html"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {
@@ -53825,6 +54029,41 @@
             "description": "Exclusive end day. Defaults to today."
           }
         }
+      },
+      "OpenVehicleNoticeMakeDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Accent-insensitive make key (filter value)."
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number",
+            "description": "Open campaigns/recalls for this make."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ]
+      },
+      "OpenVehicleNoticeMakesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeMakeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "VehicleActionNoticeType": {
         "type": "string",
@@ -63116,6 +63355,26 @@
           }
         }
       },
+      "BookingRequestOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "scheduledStartAt"
+        ]
+      },
       "BookingRequestListItemDto": {
         "type": "object",
         "properties": {
@@ -63174,6 +63433,16 @@
               "OTHER_OWNER",
               "NEW"
             ]
+          },
+          "openOrder": {
+            "nullable": true,
+            "description": "Live workshop order of the requested plate at this site, if any.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRequestOpenOrderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -63190,7 +63459,8 @@
           "slotEndAt",
           "holdExpiresAt",
           "customerStatus",
-          "vehicleStatus"
+          "vehicleStatus",
+          "openOrder"
         ]
       },
       "BookingRequestListResponseDto": {
@@ -63205,6 +63475,24 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "BookingRequestSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Open requests of the active site."
+          },
+          "nextExpiresAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Soonest hold expiry among the open requests."
+          }
+        },
+        "required": [
+          "count",
+          "nextExpiresAt"
         ]
       },
       "BookingMatchCustomerDto": {
@@ -63426,6 +63714,10 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "attachToOrderId": {
+            "type": "string",
+            "description": "Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released."
           },
           "createCustomer": {
             "type": "boolean",
