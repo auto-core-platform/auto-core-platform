@@ -75,6 +75,18 @@ describe('vendor actions per role (AUT-1827)', () => {
   })
 })
 
+describe('vendor delete action (AUT-1836)', () => {
+  const remove = createVendorListActions(passthroughT as TFunction<'finance'>).remove
+
+  it.each([
+    [0, true],
+    [3, false],
+  ])('with %i linked records, delete offered: %s', (count, offered) => {
+    const vendor = { id: 'v-1', name: 'Hella', linked_records_count: count }
+    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual(offered ? [remove] : [])
+  })
+})
+
 describe('purchase order actions per role (AUT-1554)', () => {
   const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
   const list = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)

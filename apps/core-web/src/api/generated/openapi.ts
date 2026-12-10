@@ -9563,6 +9563,8 @@ export interface components {
             address_city?: string | null;
             address_country?: string | null;
             vat_id?: string | null;
+            /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor */
+            linked_records_count?: number;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;

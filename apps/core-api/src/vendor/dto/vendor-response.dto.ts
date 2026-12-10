@@ -74,6 +74,14 @@ export class VendorResponseDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   vat_id?: string | null;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Orders, bills, vehicle purchases and article mappings that block deleting the vendor',
+  })
+  linked_records_count?: number;
+
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
 
