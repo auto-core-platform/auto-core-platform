@@ -1082,11 +1082,11 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         id: 'order-u',
         order_number: 'WO-U',
         mechanic_id: null,
-        tasks: [{ mechanic_id: null, line_items: [line('LABOR', 'Brake job', '2.00')] }],
+        tasks: [{ mechanic_id: null, line_items: [line('LABOR', 'Brake job', '2.00'), line('PART', 'Pads', '1.00', 'part-1')] }],
       },
       items: [
-        invoiceItem('Brake job', '2.00', '50.00', '100.00'),
-        invoiceItem('Pads', '1.00', '60.00', '60.00', null, 'part-1'),
+        invoiceItem('2.00', '50.00', '100.00', lineId('LABOR', 'Brake job')),
+        invoiceItem('1.00', '60.00', '60.00', lineId('PART', 'Pads', 'part-1')),
       ],
     };
     const query = { siteId: 'site-1', from: '2026-03-02', to: '2026-03-02', groupBy: 'mechanic' as const };
