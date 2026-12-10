@@ -50,8 +50,13 @@ export async function seedReadySellerAndAccountingProfile(
   const countryIso = options.countryIso ?? 'AT';
   const taxRate = options.taxRate ?? '20.00';
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+  // The tenant's oldest entity, i.e. the one createTestTenant seeds. Without an
+  // order Postgres returns whichever row comes first physically, so a suite that
+  // adds its own entity first (accounting-export-readiness adds a DE one) could
+  // get that entity back and overwrite its address and mapping rules.
   const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
     where: { tenant_id: tenantId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
 
   await tenantPrisma.legalEntity.update({

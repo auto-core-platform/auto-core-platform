@@ -54,6 +54,31 @@ export class UpdateVendorDto {
   skontoPercent?: number | null;
 
   @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  addressStreet?: string | null;
+
+  @IsString()
+  @MaxLength(20)
+  @IsOptional()
+  addressZip?: string | null;
+
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  addressCity?: string | null;
+
+  @IsString()
+  @MaxLength(64)
+  @IsOptional()
+  addressCountry?: string | null;
+
+  @IsString()
+  @MaxLength(32)
+  @IsOptional()
+  vatId?: string | null;
+
+  @IsString()
   @MaxLength(42)
   @IsOptional()
   iban?: string | null;

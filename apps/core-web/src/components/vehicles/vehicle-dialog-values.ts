@@ -4,7 +4,8 @@ import type { VehicleNovaClass, VehicleRegulatoryValues } from '@/components/veh
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
 
-export type VehicleFormValues = Omit<CreateVehicleDto, 'customer_id'>
+/** The year is typed text: it starts empty, so nothing is pre-filled as a new car. */
+export type VehicleFormValues = Omit<CreateVehicleDto, 'customer_id' | 'year'> & { year: string }
 
 /** What a refused create held, so the dialog can open again with every entry. */
 export type VehicleCreateDraft = {
@@ -27,7 +28,7 @@ export const EMPTY_REGULATORY: VehicleRegulatoryValues = {
 export const DEFAULT_VEHICLE: VehicleFormValues = {
   make: '',
   model: '',
-  year: new Date().getFullYear(),
+  year: '',
   engine_code: '',
   vin: '',
   plate: '',
@@ -39,7 +40,7 @@ export function createFormValues(initial?: CreateVehicleDto): VehicleFormValues 
   return {
     make: initial.make,
     model: initial.model,
-    year: initial.year,
+    year: String(initial.year),
     engine_code: initial.engine_code ?? '',
     vin: initial.vin ?? '',
     plate: initial.plate ?? '',

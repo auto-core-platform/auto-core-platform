@@ -104,4 +104,22 @@ describe('VehicleNoticeBanner', () => {
     expect(screen.getByText('Synthetic airbag campaign')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
+
+  it('offers the task checkbox before the order exists and reports toggles (AUT-1793)', () => {
+    mockNotices([notice({ id: 'n-1', type: 'RECALL' }), notice({ id: 'n-2', title: 'Other' })])
+    const onToggle = vi.fn()
+
+    render(
+      <VehicleNoticeBanner
+        vehicleId='v-1'
+        taskSelection={{ candidateIds: new Set(['n-1']), isChecked: (id) => id === 'n-1', onToggle }}
+      />,
+    )
+    const boxes = screen.getAllByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
+
+    expect(boxes).toHaveLength(1)
+    expect(boxes[0]?.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(boxes[0] as HTMLElement)
+    expect(onToggle).toHaveBeenCalledWith('n-1')
+  })
 })
