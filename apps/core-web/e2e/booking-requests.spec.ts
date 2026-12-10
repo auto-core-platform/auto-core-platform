@@ -19,6 +19,8 @@ type MockRequest = {
   slotStartAt: string
   slotEndAt: string
   holdExpiresAt: string
+  customerStatus?: MockMatch['customerStatus']
+  vehicleStatus?: MockMatch['vehicleStatus']
 }
 
 const REQUEST: MockRequest = {
@@ -38,6 +40,35 @@ const REQUEST: MockRequest = {
 
 const ORDER_NUMBER = 'WO-2026-0010'
 
+type MockMatch = {
+  customerStatus: 'MATCHED' | 'CANDIDATES' | 'NEW'
+  customer: MockCustomer | null
+  candidates: MockCustomer[]
+  vehicleStatus: 'KNOWN' | 'OTHER_OWNER' | 'NEW'
+  vehicle: { id: string; plate: string | null; label: string | null; customerId: string | null } | null
+}
+type MockCustomer = { id: string; firstName: string; lastName: string; email: string | null; phone: string | null; blockLevel: string }
+
+const ERIKA: MockCustomer = { id: 'cust-1', firstName: 'Erika', lastName: 'Muster', email: 'erika@example.com', phone: null, blockLevel: 'NONE' }
+const EXACT_MATCH: MockMatch = {
+  customerStatus: 'MATCHED',
+  customer: ERIKA,
+  candidates: [],
+  vehicleStatus: 'KNOWN',
+  vehicle: { id: 'veh-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'cust-1' },
+}
+const NEW_MATCH: MockMatch = { customerStatus: 'NEW', customer: null, candidates: [], vehicleStatus: 'NEW', vehicle: null }
+const CANDIDATE_MATCH: MockMatch = {
+  customerStatus: 'CANDIDATES',
+  customer: null,
+  candidates: [
+    { id: 'cust-2', firstName: 'Susi', lastName: 'Sorglos', email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
+    { id: 'cust-3', firstName: 'Susi', lastName: 'Sorglos', email: null, phone: '+43 676 9876543', blockLevel: 'ALL' },
+  ],
+  vehicleStatus: 'OTHER_OWNER',
+  vehicle: { id: 'veh-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'cust-9' },
+}
+
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
@@ -56,10 +87,20 @@ type MockOptions = {
   decision?: { status: number; body: unknown }
   /** Answers per decision call in order; the last one repeats. Wins over `decision`. */
   decisionSequence?: Array<{ status: number; body: unknown }>
+  match?: MockMatch
+  /** Answers the match preview with this status and no body when it is an error. */
+  matchStatus?: number
 }
 
 async function mockRequests(page: Page, options: MockOptions = {}) {
-  let items = [...(options.items ?? [REQUEST])]
+  // The list carries the same statuses as the match preview (one batch query on the server).
+  const withStatus = (list: MockRequest[]) =>
+    list.map((item) => ({
+      customerStatus: (options.match ?? EXACT_MATCH).customerStatus,
+      vehicleStatus: (options.match ?? EXACT_MATCH).vehicleStatus,
+      ...item,
+    }))
+  let items = withStatus(options.items ?? [REQUEST])
   const decisions: Array<{ url: string; body: unknown }> = []
   let listCalls = 0
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
@@ -72,6 +113,14 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ count: items.length, nextExpiresAt: next }),
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/[^/]+\/match$/), async (route) => {
+    const status = options.matchStatus ?? 200
+    await route.fulfill({
+      status,
+      contentType: 'application/json',
+      body: JSON.stringify(status < 300 ? (options.match ?? EXACT_MATCH) : { statusCode: status, message: 'Internal error' }),
     })
   })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/[^/]+\/(accept|reject)$/), async (route) => {
@@ -91,7 +140,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
   return Object.assign(decisions, {
     listCalls: () => listCalls,
     reset: () => {
-      items = [...(options.items ?? [REQUEST])]
+      items = withStatus(options.items ?? [REQUEST])
     },
   })
 }
@@ -196,10 +245,18 @@ test.describe('Booking requests (AUT-1153)', () => {
         await expectTapTarget(card.getByRole('button', { name: de.accept }))
         await expectTapTarget(card.getByRole('button', { name: de.reject }))
       }
+      await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.customer.MATCHED)
+      await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.vehicle.KNOWN)
       await attach(page, testInfo, `booking-requests-list-de-${width}`)
 
       await card.getByRole('button', { name: de.accept }).click()
-      await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('booking-request-candidates')).toContainText('Erika Muster')
+      await expect(dialog.getByRole('link', { name: `${de.open}: Erika Muster` })).toHaveAttribute('href', '/customers/cust-1')
+      await expect(dialog.getByRole('link', { name: `${de.open}: W 123 AB` })).toHaveAttribute('href', '/vehicles/veh-1')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-accept-preselected-de-${width}`)
+      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
       await expect(page.getByText(new RegExp(`^${ORDER_NUMBER} für .+ angelegt$`))).toBeVisible()
       await settledToast(page)
@@ -208,6 +265,7 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
     expect(decisions.length).toBe(2)
     expect(decisions[0]?.url).toContain('/requests/req-1/accept')
+    expect(decisions[0]?.body).toEqual({ customerId: 'cust-1', vehicleId: 'veh-1' })
   })
 
   test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
@@ -308,26 +366,90 @@ test.describe('Booking requests (AUT-1153)', () => {
     await attach(page, testInfo, 'booking-requests-no-phone-en-375')
   })
 
-  test('WHEN the phone matches an existing customer THEN the advisor picks the customer and accept sends customerId without console errors', async ({ page }, testInfo) => {
+  test('WHEN the phone matches an existing customer THEN the advisor picks customer and vehicle and accept sends both ids without console errors', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
-    const decisions = await mockRequests(page, {
-      decisionSequence: [
-        {
-          status: 409,
-          body: {
-            statusCode: 409,
-            code: 'ONLINE_BOOKING_CUSTOMER_CANDIDATES',
-            message: 'Matching customers already exist.',
-            candidates: [
-              { id: 'cust-1', firstName: 'Susi', lastName: 'Sorglos', email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
-              { id: 'cust-2', firstName: 'Susi', lastName: 'Sorglos', email: null, phone: '+43 676 9876543', blockLevel: 'ALL' },
-            ],
-          },
-        },
-        { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1', orderNumber: ORDER_NUMBER } },
-      ],
+    const decisions = await mockRequests(page, { match: CANDIDATE_MATCH })
+    const { consoleErrors, failedResponses: failedBookingCalls } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.customer.CANDIDATES)
+      await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.vehicle.OTHER_OWNER)
+      await card.getByRole('button', { name: de.accept }).click()
+      const dialog = page.getByRole('dialog')
+      const picker = dialog.getByTestId('booking-request-candidates')
+      await expect(picker).toContainText('Susi Sorglos')
+      await expect(picker).toContainText(de.candidateBlocked)
+      await expect(dialog.getByTestId('booking-request-vehicle')).toContainText(de.ownerOther)
+      const confirm = dialog.getByRole('button', { name: de.acceptConfirm })
+      await expect(confirm).toBeDisabled()
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(confirm)
+      await attach(page, testInfo, `booking-requests-candidates-de-${width}`)
+
+      await picker.getByRole('radio').first().check()
+      await expect(confirm).toBeDisabled()
+      await dialog.getByTestId('booking-request-vehicle').getByRole('radio').first().check()
+      await expect(confirm).toBeEnabled()
+      await attach(page, testInfo, `booking-requests-candidate-chosen-de-${width}`)
+      await confirm.click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      expect(decisions[0]?.body).toEqual({ customerId: 'cust-2', vehicleId: 'veh-2' })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedBookingCalls).toEqual([])
+  })
+
+  test('WHEN nothing matches THEN creating a new customer is the explicit, preselected choice and accept sends createCustomer', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.customer.NEW)
+      await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.vehicle.NEW)
+      await attach(page, testInfo, `booking-requests-new-badges-de-${width}`)
+      await card.getByRole('button', { name: de.accept }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('booking-request-candidates').getByRole('radio', { name: de.createNew })).toBeChecked()
+      await expect(dialog.getByTestId('booking-request-vehicle').getByRole('radio', { name: de.createNew })).toBeChecked()
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-accept-new-de-${width}`)
+      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      expect(decisions[0]?.body).toEqual({ createCustomer: true })
+    }
+  })
+
+  test('WHEN the advisor searches another customer and vehicle THEN accept sends the searched ids', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH })
+    const meta = { total: 1, page: 1, pageSize: 10, pageCount: 1 }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ id: 'cust-7', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', email: null, phone: null }],
+          meta,
+        }),
+      })
     })
-    const { consoleErrors, failedResponses: failedDecisions } = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [{ id: 'veh-7', plate: 'W 777 XY', make: 'Skoda', model: 'Octavia' }], meta }),
+      })
+    })
 
     for (const { width, height } of SIZES) {
       await page.setViewportSize({ width, height })
@@ -336,26 +458,35 @@ test.describe('Booking requests (AUT-1153)', () => {
       await page.goto('/workshop/booking-requests')
       await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
       const dialog = page.getByRole('dialog')
-      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
-      const picker = dialog.getByTestId('booking-request-candidates')
-      await expect(picker).toContainText('Susi Sorglos')
-      await expect(picker).toContainText(de.candidateBlocked)
-      const confirm = dialog.getByRole('button', { name: de.candidateConfirm })
-      await expect(confirm).toBeDisabled()
+      await dialog.getByRole('combobox', { name: de.customerSearch }).click()
+      await page.getByRole('option', { name: 'Max Mustermann' }).click()
+      await dialog.getByRole('combobox', { name: de.vehicleSearch }).click()
+      await page.getByRole('option', { name: /W 777 XY/ }).click()
+      await expect(dialog.getByTestId('booking-request-candidates').getByRole('radio', { name: /Max Mustermann/ })).toBeChecked()
+      await expect(dialog.getByTestId('booking-request-vehicle').getByRole('radio', { name: /W 777 XY/ })).toBeChecked()
       await expectNoOverflow(page)
-      if (width === 375) await expectTapTarget(confirm)
-      await attach(page, testInfo, `booking-requests-candidates-de-${width}`)
-
-      await picker.getByRole('radio').first().check()
-      await confirm.click()
+      await attach(page, testInfo, `booking-requests-searched-de-${width}`)
+      await dialog.getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
-      await attach(page, testInfo, `booking-requests-candidate-accepted-de-${width}`)
-      expect(decisions[0]?.body).toEqual({})
-      expect(decisions[1]?.body).toEqual({ customerId: 'cust-1' })
+      expect(decisions[0]?.body).toEqual({ customerId: 'cust-7', vehicleId: 'veh-7' })
     }
-    expect(consoleErrors).toEqual([])
-    // Only the expected candidates answer fails, once per viewport.
-    expect(failedDecisions).toEqual([409, 409])
+  })
+
+  test('WHEN the match preview fails THEN the dialog shows an error with retry and offers no accept', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockRequests(page, { matchStatus: 500 })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByTestId('booking-request-card').getByRole('button', { name: en.accept }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('alert')).toContainText(en.matchFailed)
+      await expect(dialog.getByRole('button', { name: en.acceptConfirm })).toHaveCount(0)
+      if (width === 375) await expectTapTarget(dialog.getByRole('button', { name: en.retry }))
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-match-failed-en-${width}`)
+    }
   })
 
   test('WHEN an advisor rejects with a reason THEN the reason is sent', async ({ page }, testInfo) => {
@@ -532,6 +663,8 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-rescheduled-de-${width}`)
     }
     expect(decisions[0]?.body).toEqual({
+      customerId: 'cust-1',
+      vehicleId: 'veh-1',
       bayId: FREE_SLOT.bayId,
       scheduledStartAt: FREE_SLOT.startAt,
       scheduledEndAt: FREE_SLOT.endAt,
