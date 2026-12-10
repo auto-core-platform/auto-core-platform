@@ -308,6 +308,25 @@ function RejectDialog({
   )
 }
 
+async function runAccept(
+  target: RequestItem | undefined,
+  customerId: string | null,
+  mutate: (payload: { id: string; data?: { customerId: string } }) => Promise<unknown>,
+  messages: { ok: string; failed: string; done: () => void; pick: (found: BookingCustomerCandidate[]) => void },
+) {
+  if (!target) return
+  try {
+    await mutate(customerId ? { id: target.id, data: { customerId } } : { id: target.id })
+    toast.success(messages.ok)
+    messages.done()
+  } catch (error: unknown) {
+    const found = getCustomerCandidates(error)
+    if (found.length > 0) return messages.pick(found)
+    toast.error(getErrorMessage(error, messages.failed))
+    messages.done()
+  }
+}
+
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -322,7 +341,7 @@ export default function BookingRequestsPage() {
   const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
 
   const items = useMemo(() => requests.data ?? [], [requests.data])
-  const { query, setQuery, visibleItems } = useBookingRequestSearch(items)
+  const { query, setQuery, visibleItems, searching } = useBookingRequestSearch(items)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
@@ -355,25 +374,16 @@ export default function BookingRequestsPage() {
     setCustomerId(null)
   }
   // A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
-  const confirmAccept = async () => {
-    if (!acceptTarget) return
-    try {
-      await accept.mutateAsync(
-        customerId ? { id: acceptTarget.id, data: { customerId } } : { id: acceptTarget.id },
-      )
-      toast.success(t('bookingRequests.accepted'))
-      closeAccept()
-    } catch (error: unknown) {
-      const found = getCustomerCandidates(error)
-      if (found.length > 0) {
+  const confirmAccept = () =>
+    runAccept(acceptTarget, customerId, (payload) => accept.mutateAsync(payload), {
+      ok: t('bookingRequests.accepted'),
+      failed: t('bookingRequests.acceptFailed'),
+      done: closeAccept,
+      pick: (found) => {
         setCandidates(found)
         setCustomerId(null)
-        return
-      }
-      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')))
-      closeAccept()
-    }
-  }
+      },
+    })
   const confirmReject = () =>
     runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
       ok: t('bookingRequests.rejected'),
@@ -403,7 +413,7 @@ export default function BookingRequestsPage() {
 
       <BookingRequestSearchField value={query} onChange={setQuery} />
 
-      <RequestList requests={requests} items={visibleItems} searching={query.trim() !== ''} buttonProps={buttonProps} />
+      <RequestList requests={requests} items={visibleItems} searching={searching} buttonProps={buttonProps} />
 
       <AcceptDialog
         target={acceptTarget}

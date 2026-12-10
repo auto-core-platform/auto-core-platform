@@ -807,6 +807,10 @@ describe('Global search (e2e)', () => {
     });
     umlautIds.appointment = umlautAppointment.id;
 
+    umlautIds.booking_request = (
+      await bookingRequest(`Müller${SUFFIX} Anna`, 'HELD', 86_400_000)
+    ).id;
+
     const umlautEstimate = await prismaA.workshopEstimate.create({
       data: {
         tenant_id: tenantA.tenantId,

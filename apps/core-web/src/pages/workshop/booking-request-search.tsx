@@ -22,7 +22,7 @@ export function useBookingRequestSearch(items: BookingRequestItem[]) {
       },
       { replace: true },
     )
-  return { query, setQuery, visibleItems }
+  return { query, setQuery, visibleItems, searching: query.trim() !== '' }
 }
 
 export function BookingRequestSearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
