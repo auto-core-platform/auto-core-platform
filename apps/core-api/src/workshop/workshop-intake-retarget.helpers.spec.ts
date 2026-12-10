@@ -1,10 +1,10 @@
 import { PartsReservationStatus } from '@prisma/client';
 import {
   buildWorkshopOrderRetargetData,
-  releaseOrderReservationsForRetarget,
+  releaseActiveOrderReservations,
 } from './workshop-intake-retarget.helpers.js';
 
-describe('releaseOrderReservationsForRetarget', () => {
+describe('releaseActiveOrderReservations', () => {
   function buildTx(reservations: Array<{ id: string }>) {
     return {
       partsReservation: {
@@ -19,7 +19,7 @@ describe('releaseOrderReservationsForRetarget', () => {
       releaseReservation: jest.fn().mockResolvedValue(undefined),
     };
 
-    await releaseOrderReservationsForRetarget({
+    await releaseActiveOrderReservations({
       tx,
       tenantId: 'tenant-1',
       orderId: 'wo-1',
@@ -61,7 +61,7 @@ describe('releaseOrderReservationsForRetarget', () => {
     const tx = buildTx([{ id: 'r-1' }]);
     const partsRequisitionService = { releaseReservation: jest.fn() };
 
-    await releaseOrderReservationsForRetarget({
+    await releaseActiveOrderReservations({
       tx,
       tenantId: 'tenant-1',
       orderId: 'wo-1',
@@ -80,7 +80,7 @@ describe('releaseOrderReservationsForRetarget', () => {
     const tx = buildTx([]);
     const partsRequisitionService = { releaseReservation: jest.fn() };
 
-    await releaseOrderReservationsForRetarget({
+    await releaseActiveOrderReservations({
       tx,
       tenantId: 'tenant-1',
       orderId: 'wo-1',

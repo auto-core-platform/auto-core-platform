@@ -1854,6 +1854,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/domain-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List committed domain events (OWNER/ADMIN)
+         * @description Read-only, resumable feed ordered by monotonic sequence. Only sites the caller is authorized for are returned.
+         */
+        get: operations["DomainEventFeedController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -3019,6 +3039,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a scheduled or checked-in order before work starts (AUT-1159) */
+        post: operations["WorkshopController_cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/create-invoice": {
         parameters: {
             query?: never;
@@ -3891,26 +3928,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["LoanerBookingsController_returnBooking"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agent/domain-events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List committed domain events (OWNER/ADMIN)
-         * @description Read-only, resumable feed ordered by monotonic sequence. Only sites the caller is authorized for are returned.
-         */
-        get: operations["DomainEventFeedController_list"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11244,6 +11261,29 @@ export interface components {
             expiresAt: string | null;
             failureCode: string | null;
         };
+        DomainEventEnvelopeResponseDto: {
+            event_id: string;
+            event_type: string;
+            schema_version: number;
+            tenant_id: string;
+            site_id: string;
+            entity_id: string;
+            occurred_at: string;
+            trace_id: string;
+            /** @description Monotonic position in the tenant feed */
+            sequence: string;
+            estimate_version_id?: string;
+            /** @enum {string} */
+            decision?: "APPROVED" | "DECLINED";
+        };
+        DomainEventFeedMetaDto: {
+            /** @description Opaque cursor for the next page, or null when exhausted */
+            next_cursor: string | null;
+        };
+        DomainEventFeedListResponseDto: {
+            data: components["schemas"]["DomainEventEnvelopeResponseDto"][];
+            meta: components["schemas"]["DomainEventFeedMetaDto"];
+        };
         CreateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
             company_name?: string;
@@ -11353,7 +11393,7 @@ export interface components {
         WorkshopOrderSummaryDto: {
             id: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             createdAt: string;
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleSummaryDto"];
@@ -12619,7 +12659,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             bayId: string;
@@ -12906,7 +12946,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        WorkshopOrderStatus: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+        WorkshopOrderStatus: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
         WorkshopSearchActiveOrderDto: {
             id: string;
             order_number: string;
@@ -13195,7 +13235,7 @@ export interface components {
             id: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
             mechanicId?: string | null;
@@ -13442,7 +13482,7 @@ export interface components {
             id: string;
             order_number: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
@@ -14615,29 +14655,6 @@ export interface components {
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
-        };
-        DomainEventEnvelopeResponseDto: {
-            event_id: string;
-            event_type: string;
-            schema_version: number;
-            tenant_id: string;
-            site_id: string;
-            entity_id: string;
-            occurred_at: string;
-            trace_id: string;
-            /** @description Monotonic position in the tenant feed */
-            sequence: string;
-            estimate_version_id?: string;
-            /** @enum {string} */
-            decision?: "APPROVED" | "DECLINED";
-        };
-        DomainEventFeedMetaDto: {
-            /** @description Opaque cursor for the next page, or null when exhausted */
-            next_cursor: string | null;
-        };
-        DomainEventFeedListResponseDto: {
-            data: components["schemas"]["DomainEventEnvelopeResponseDto"][];
-            meta: components["schemas"]["DomainEventFeedMetaDto"];
         };
         CreateVehiclePurchaseDto: {
             /** @enum {string} */
@@ -24106,6 +24123,31 @@ export interface operations {
             };
         };
     };
+    DomainEventFeedController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.next_cursor */
+                cursor?: string;
+                /** @description Filter by event_type, e.g. workshop_order.scheduled.v1 */
+                eventType?: string;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainEventFeedListResponseDto"];
+                };
+            };
+        };
+    };
     CustomerController_findAll: {
         parameters: {
             query?: {
@@ -26372,7 +26414,7 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
-                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). */
                 statuses?: string;
                 /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
                 vehicleId?: string;
@@ -26440,7 +26482,7 @@ export interface operations {
                 scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
-                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED). */
+                /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). */
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses only). */
                 vehicleId?: string;
@@ -26523,6 +26565,33 @@ export interface operations {
                 "application/json": components["schemas"]["UndoWorkshopOrderNotesDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_cancelOrder: {
+        parameters: {
+            query?: {
+                /** @description Simulate the state changes of this operation within a rolled-back transaction without persisting data. */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description Present and set to true when dry_run was active. */
+                "X-Dry-Run"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -28256,31 +28325,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerBookingResponseDto"];
-                };
-            };
-        };
-    };
-    DomainEventFeedController_list: {
-        parameters: {
-            query?: {
-                /** @description Opaque cursor from meta.next_cursor */
-                cursor?: string;
-                /** @description Filter by event_type, e.g. workshop_order.scheduled.v1 */
-                eventType?: string;
-                pageSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DomainEventFeedListResponseDto"];
                 };
             };
         };

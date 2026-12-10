@@ -137,7 +137,8 @@ export class WorkshopEstimateDecisionTriageService {
       const orderState = orderStatus.get(orderId);
       if (
         orderState === WorkshopOrderStatus.COMPLETED ||
-        orderState === WorkshopOrderStatus.INVOICED
+        orderState === WorkshopOrderStatus.INVOICED ||
+        orderState === WorkshopOrderStatus.CANCELLED
       ) {
         continue;
       }

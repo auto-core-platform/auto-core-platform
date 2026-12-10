@@ -1,3 +1,5 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import {
   Inject,
   BadRequestException,
@@ -90,6 +92,7 @@ export class WorkshopBoardService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    private readonly domainEventStore: DomainEventStoreService,
     @Inject(WorkshopSettingsService)
     private readonly settingsService: WorkshopSettingsService,
   ) {}
@@ -487,7 +490,14 @@ export class WorkshopBoardService {
 
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true, mechanic_id: true },
+      select: {
+        id: true,
+        status: true,
+        mechanic_id: true,
+        bay_id: true,
+        scheduled_start_at: true,
+        scheduled_end_at: true,
+      },
     });
 
     if (!order) {
@@ -514,8 +524,8 @@ export class WorkshopBoardService {
 
     const mechanicChanges =
       dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
-    // The running-work lookup and the update share one transaction, so labor time started in between is not missed.
-    const updateResult = await this.prisma.$transaction(async (tx) => {
+    // The running-work lookup, the update and the event share one transaction, so labor time started in between is not missed and the event commits with the write.
+    await this.prisma.$transaction(async (tx) => {
       const running = mechanicChanges
         ? await findRunningBoardWork(tx, tenantId, order.id)
         : NO_RUNNING_BOARD_WORK;
@@ -529,21 +539,37 @@ export class WorkshopBoardService {
         });
       }
       // Single-row update — last-write-wins (per ADR-0013)
-      return tx.workshopOrder.updateMany({
+      const updateResult = await tx.workshopOrder.updateMany({
         where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
         data: {
           ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
           ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
         },
       });
-    });
 
-    if (updateResult.count === 0) {
-      throw new NotFoundException({
-        code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
-        message: `Workshop order ${dto.orderId} not found`,
+      if (updateResult.count === 0) {
+        throw new NotFoundException({
+          code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
+          message: `Workshop order ${dto.orderId} not found`,
+        });
+      }
+
+      await appendWorkshopOrderRescheduledIfMoved(tx, this.domainEventStore, {
+        tenantId,
+        siteId,
+        orderId: dto.orderId,
+        previous: {
+          bayId: order.bay_id,
+          startAt: order.scheduled_start_at,
+          endAt: order.scheduled_end_at,
+        },
+        current: {
+          bayId: dto.bayId !== undefined ? dto.bayId : order.bay_id,
+          startAt: order.scheduled_start_at,
+          endAt: order.scheduled_end_at,
+        },
       });
-    }
+    });
 
     const updated = await this.prisma.workshopOrder.findFirstOrThrow({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
