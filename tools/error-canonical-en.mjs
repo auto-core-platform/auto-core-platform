@@ -578,6 +578,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
+  VEHICLE_YEAR_OUT_OF_RANGE:
+    'Build year must be between 1900 and next year.',
   LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
   LEGAL_ENTITY_HAS_ACTIVE_SITES:
     'This legal entity still has active sites. Move or deactivate them first.',
@@ -588,6 +590,7 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
+  WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
   WORKSHOP_NOTICE_TASK_ALREADY_PLANNED: 'A task is already planned for this notice.',
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',

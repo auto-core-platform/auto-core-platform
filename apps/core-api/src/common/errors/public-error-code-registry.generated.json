@@ -3462,6 +3462,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_YEAR_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_BIC_INVALID": {
       "public": true,
       "params": []
@@ -3556,6 +3560,10 @@
       "params": []
     },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
       "public": true,
       "params": []
     },

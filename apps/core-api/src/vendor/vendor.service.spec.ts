@@ -408,6 +408,32 @@ describe('VendorService', () => {
     await expect(service.remove('missing')).rejects.toThrow(NotFoundException);
   });
 
+  describe('findOne (AUT-1838)', () => {
+    it('throws not found for an unknown vendor id', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      await expect(
+        service.findOne('00000000-0000-0000-0000-000000000000'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('scopes the lookup to the tenant, so a foreign tenant vendor is not found', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      await expect(service.findOne('v-other-tenant')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'v-other-tenant', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('returns the vendor when it exists', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      await expect(service.findOne('v-1')).resolves.toEqual({ id: 'v-1' });
+    });
+  });
+
   describe('getArticles', () => {
     it('returns vendor articles with tenant and vendor scoping', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({
