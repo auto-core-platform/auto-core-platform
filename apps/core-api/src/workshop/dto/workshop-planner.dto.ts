@@ -85,6 +85,24 @@ export class PlannerEmployeeAwayDto {
   leaveId!: string;
 }
 
+/** AUT-1895: a verified online request that holds a bay for a time window. */
+export class PlannerOnlineRequestDto {
+  @ApiProperty({ format: 'uuid' })
+  requestId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  bayId!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  start!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  end!: string;
+}
+
 export class PlannerTyreSetDto {
   @ApiProperty()
   id!: string;
@@ -194,6 +212,9 @@ export class PlannerGridResponseDto {
 
   @ApiProperty({ type: [PlannerBookingDto] })
   bookings!: PlannerBookingDto[];
+
+  @ApiProperty({ type: [PlannerOnlineRequestDto] })
+  onlineRequests!: PlannerOnlineRequestDto[];
 }
 
 export class PlannerQueryDto {

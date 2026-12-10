@@ -3594,6 +3594,22 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+      "public": true,
+      "params": [
+        "bookingRequestId",
+        "customerName",
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
+      "public": true,
+      "params": [
+        "startAt",
+        "endAt"
+      ]
+    },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
       "params": []
