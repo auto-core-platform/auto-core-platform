@@ -18,6 +18,9 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     valid_until: '2026-10-15T08:00:00.000Z',
     decided_at: null,
     total_gross: '120.00',
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
     ...overrides,
   }
 }

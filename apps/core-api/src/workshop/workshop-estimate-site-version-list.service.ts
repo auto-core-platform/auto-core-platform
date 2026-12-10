@@ -7,6 +7,10 @@ import {
   listSiteEstimateVersionsPage,
   type ListSiteEstimateVersionsFilters,
 } from './workshop-estimate-version-site-list.read.js';
+import {
+  loadEstimateDeviations,
+  readOverrunThresholdPct,
+} from './workshop-estimate-list-deviation.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 @Injectable()
@@ -37,5 +41,24 @@ export class WorkshopEstimateSiteVersionListService {
       ...filters,
       timeZone: settings.timezone,
     });
+  }
+
+  /** The page of {@link listPage} with the deviation of each approved row (AUT-1928). */
+  async listPageWithDeviations(
+    filters: Parameters<WorkshopEstimateSiteVersionListService['listPage']>[0],
+  ) {
+    const page = await this.listPage(filters);
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const deviations = await loadEstimateDeviations(
+      this.prisma.workshopOrder,
+      scope,
+      page.rows,
+      await readOverrunThresholdPct(this.prisma, scope.tenantId),
+    );
+    return { ...page, deviations };
   }
 }

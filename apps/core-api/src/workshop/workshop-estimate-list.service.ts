@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedWorkshopEstimateListCount,
@@ -18,6 +19,11 @@ import {
   ESTIMATE_VERSION_SITE_LIST_SELECT,
   mapEstimateVersionListRow,
 } from './workshop-estimate-version-site-list.read.query.js';
+import {
+  loadEstimateDeviations,
+  readOverrunThresholdPct,
+  type EstimateListDeviation,
+} from './workshop-estimate-list-deviation.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 /**
@@ -29,6 +35,7 @@ export class WorkshopEstimateListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
     private readonly workshopSettings: WorkshopSettingsService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
   ) {}
 
   async listWithCursor(
@@ -55,6 +62,11 @@ export class WorkshopEstimateListService {
           settings.timezone,
           now,
         );
+        const thresholdPct = await readOverrunThresholdPct(
+          this.prisma,
+          tenantId,
+        );
+        const deviations = new Map<string, EstimateListDeviation>();
         return fetchKeysetListPage(
           {
             endpoint: WORKSHOP_ESTIMATE_CURSOR_ENDPOINT,
@@ -70,8 +82,8 @@ export class WorkshopEstimateListService {
             baseWhere,
           },
           {
-            findMany: (where, orderBy, take) =>
-              tx.workshopEstimateVersion.findMany({
+            findMany: async (where, orderBy, take) => {
+              const found = await tx.workshopEstimateVersion.findMany({
                 where: {
                   AND: [
                     where,
@@ -81,9 +93,23 @@ export class WorkshopEstimateListService {
                 orderBy,
                 take,
                 select: ESTIMATE_VERSION_SITE_LIST_SELECT,
-              }),
+              });
+              const pageDeviations = await loadEstimateDeviations(
+                tx.workshopOrder,
+                { tenantId, siteId },
+                found.map((row) => mapEstimateVersionListRow(row, now)),
+                thresholdPct,
+              );
+              for (const [id, deviation] of pageDeviations) {
+                deviations.set(id, deviation);
+              }
+              return found;
+            },
             mapRow: (row) =>
-              toEstimateListRowDto(mapEstimateVersionListRow(row, now)),
+              toEstimateListRowDto(
+                mapEstimateVersionListRow(row, now),
+                deviations.get(row.id),
+              ),
             readSortValue: (row, prismaField) =>
               row[prismaField as keyof typeof row],
           },
@@ -96,7 +122,13 @@ export class WorkshopEstimateListService {
   async cappedListCount(
     query: Pick<
       WorkshopEstimateCursorQuery,
-      'search' | 'customerId' | 'orderId' | 'status' | 'sentFrom' | 'sentTo'
+      | 'search'
+      | 'customerId'
+      | 'orderId'
+      | 'status'
+      | 'sentFrom'
+      | 'sentTo'
+      | 'deviating'
     >,
     scopeContextHeader: string | undefined,
     now: Date = new Date(),

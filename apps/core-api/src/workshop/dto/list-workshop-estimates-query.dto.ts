@@ -1,7 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -17,6 +18,15 @@ import {
   type ValidationArguments,
   type ValidatorConstraintInterface,
 } from 'class-validator';
+
+function parseQueryBoolean(value: unknown): unknown {
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}
+
+const DEVIATING_DESCRIPTION =
+  'Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).';
 
 export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 25;
 export const WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE = 100;
@@ -88,6 +98,12 @@ export class ListWorkshopEstimatesQueryDto {
   @Matches(ISO_DATE, { message: 'sentTo must be a date as YYYY-MM-DD' })
   @Validate(SentRangeConstraint)
   sentTo?: string;
+
+  @ApiPropertyOptional({ type: Boolean, description: DEVIATING_DESCRIPTION })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => parseQueryBoolean(value))
+  @IsBoolean()
+  deviating?: boolean;
 
   @ApiPropertyOptional({
     minimum: 1,
@@ -199,4 +215,10 @@ export class WorkshopEstimatesCappedCountQueryDto {
   @Matches(ISO_DATE, { message: 'sentTo must be a date as YYYY-MM-DD' })
   @Validate(SentRangeConstraint)
   sentTo?: string;
+
+  @ApiPropertyOptional({ type: Boolean, description: DEVIATING_DESCRIPTION })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => parseQueryBoolean(value))
+  @IsBoolean()
+  deviating?: boolean;
 }

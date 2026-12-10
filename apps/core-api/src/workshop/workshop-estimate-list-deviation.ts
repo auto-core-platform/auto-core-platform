@@ -1,0 +1,129 @@
+import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import {
+  buildWorkshopEstimateLines,
+  collectEstimateSourceLines,
+} from './workshop-estimate-lines.helpers.js';
+import { ORDER_LINES_SELECT } from './workshop-estimate-overrun-sync.js';
+import { needsCustomerNotice } from './workshop-estimate-overrun-tracking.helpers.js';
+import type { EstimateScope } from './workshop-estimate-scope.js';
+import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.types.js';
+import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
+
+const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
+
+/** What the estimates list shows next to an approved estimate (AUT-1928). */
+export type EstimateListDeviation = {
+  current_total_gross: string | null;
+  deviation_pct: string | null;
+  deviates: boolean;
+};
+
+export const NO_ESTIMATE_DEVIATION: EstimateListDeviation = {
+  current_total_gross: null,
+  deviation_pct: null,
+  deviates: false,
+};
+
+type OrderReader = Pick<Prisma.TransactionClient['workshopOrder'], 'findMany'>;
+
+/**
+ * Current order total against the approved total. `deviates` follows the overrun rule: the total is above
+ * approved × (1 + threshold) and the customer was not told the current total.
+ */
+export function computeEstimateDeviation(params: {
+  approvedGross: Prisma.Decimal;
+  currentGross: Prisma.Decimal;
+  thresholdPct: Prisma.Decimal.Value;
+  overrun: SiteEstimateVersionListRow['overrun'];
+}): EstimateListDeviation {
+  const { approvedGross, currentGross, overrun } = params;
+  const current = currentGross.toFixed(2);
+  if (approvedGross.lessThanOrEqualTo(0)) {
+    return {
+      current_total_gross: current,
+      deviation_pct: null,
+      deviates: false,
+    };
+  }
+  const limit = approvedGross.mul(
+    new Prisma.Decimal(1).add(toMoney(params.thresholdPct).div(100)),
+  );
+  const overThreshold = currentGross.greaterThan(limit);
+  const notified = overrun ?? {
+    notified_at: null,
+    notified_amount_gross: null,
+  };
+  return {
+    current_total_gross: current,
+    deviation_pct: currentGross
+      .sub(approvedGross)
+      .div(approvedGross)
+      .mul(100)
+      .toDecimalPlaces(1)
+      .toFixed(1),
+    deviates: overThreshold && needsCustomerNotice(current, notified),
+  };
+}
+
+export async function readOverrunThresholdPct(
+  prisma: Pick<PrismaService, 'financeSettings'>,
+  tenantId: string,
+): Promise<string> {
+  const settings = await prisma.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { estimate_overrun_threshold_pct: true },
+  });
+  return (
+    settings?.estimate_overrun_threshold_pct.toFixed(2) ??
+    DEFAULT_OVERRUN_THRESHOLD_PCT
+  );
+}
+
+/**
+ * Deviation per approved row of one page: one order read for the page, in the tenant and site of the list.
+ * Rows that are not approved get no entry.
+ */
+export async function loadEstimateDeviations(
+  orders: OrderReader,
+  scope: EstimateScope,
+  rows: SiteEstimateVersionListRow[],
+  thresholdPct: string,
+): Promise<Map<string, EstimateListDeviation>> {
+  const approved = rows.filter(
+    (row) => row.status === WorkshopEstimateStatus.APPROVED && row.total_gross,
+  );
+  const result = new Map<string, EstimateListDeviation>();
+  if (approved.length === 0) {
+    return result;
+  }
+  const orderRows = await orders.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      id: { in: approved.map((row) => row.estimate.workshop_order_id) },
+    },
+    select: { id: true, ...ORDER_LINES_SELECT },
+  });
+  const byId = new Map(orderRows.map((order) => [order.id, order]));
+  for (const row of approved) {
+    const order = byId.get(row.estimate.workshop_order_id);
+    if (!order || !row.total_gross) continue;
+    const currentGross = buildWorkshopEstimateLines(
+      collectEstimateSourceLines(order.tasks),
+    ).reduce(
+      (sum, line) => sum.add(toMoney(line.gross)),
+      new Prisma.Decimal(0),
+    );
+    result.set(
+      row.id,
+      computeEstimateDeviation({
+        approvedGross: row.total_gross,
+        currentGross,
+        thresholdPct,
+        overrun: row.overrun,
+      }),
+    );
+  }
+  return result;
+}

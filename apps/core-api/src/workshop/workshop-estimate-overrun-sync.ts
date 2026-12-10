@@ -18,7 +18,7 @@ import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 const logger = new Logger('WorkshopEstimateOverrunSync');
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
-const ORDER_LINES_SELECT = {
+export const ORDER_LINES_SELECT = {
   tasks: {
     orderBy: { sequence: 'asc' },
     select: {

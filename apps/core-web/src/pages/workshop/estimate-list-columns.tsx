@@ -7,6 +7,7 @@ import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel, formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { EstimateDeviationCell } from './EstimateDeviationCell'
 
 const EMPTY_CELL = '—'
 
@@ -73,6 +74,14 @@ export function createEstimateListColumns(
       meta: { mobile: 'trailing', numeric: true, label: t('estimateList.columns.total') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.total')} />,
       cell: ({ row }) => formatEstimateMoney(row.original.total_gross),
+    },
+    {
+      id: 'current_total_gross',
+      accessorFn: (row) => row.current_total_gross ?? '',
+      enableSorting: false,
+      meta: { mobile: 'additional', numeric: true, label: t('estimateList.columns.deviation') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
+      cell: ({ row }) => <EstimateDeviationCell row={row.original} />,
     },
   ]
   return options?.hideStatusColumn

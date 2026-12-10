@@ -13484,6 +13484,9 @@ export interface components {
             /** Format: date-time */
             decided_at: string | null;
             total_gross: string | null;
+            current_total_gross: string | null;
+            deviation_pct: string | null;
+            deviates: boolean;
         };
         WorkshopEstimateListPageMetaDto: {
             page_size: number;
@@ -26169,6 +26172,8 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
+                /** @description Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928). */
+                deviating?: boolean;
                 orderId?: string;
                 search?: string;
                 sentFrom?: string;
@@ -26198,6 +26203,8 @@ export interface operations {
             query?: {
                 cursor?: string;
                 customerId?: string;
+                /** @description Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928). */
+                deviating?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 orderId?: string;

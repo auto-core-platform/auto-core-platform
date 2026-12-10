@@ -19,6 +19,8 @@ export type WorkshopEstimateListFilters = {
   /** Site-local days as YYYY-MM-DD; the API needs both or none. */
   sentFrom?: string
   sentTo?: string
+  /** Only approved estimates over the overrun threshold whose customer was not informed. */
+  deviating?: 'true'
 }
 
 const ESTIMATE_LIST_PAGE_SIZE = 25

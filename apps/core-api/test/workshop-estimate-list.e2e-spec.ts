@@ -189,6 +189,7 @@ describe('Workshop estimates list (e2e)', () => {
     await prisma.workshopEstimateBrandAssetReference.deleteMany();
     await prisma.notificationOutbox.deleteMany();
     await prisma.workshopEstimateApprovalToken.deleteMany();
+    await prisma.workshopEstimateOverrun.deleteMany();
     await prisma.workshopEstimateVersion.deleteMany();
     await prisma.workshopEstimate.deleteMany();
     await prisma.workshopEstimateSequence.deleteMany();
@@ -225,6 +226,39 @@ describe('Workshop estimates list (e2e)', () => {
     });
     expect(response.body.data[0].sent_at).toEqual(expect.any(String));
     expect(response.body.data[0].valid_until).toEqual(expect.any(String));
+  });
+
+  it('filters the approved estimates that deviate and whose customer was not informed (AUT-1928)', async () => {
+    expect(ids((await list({ deviating: 'true' }).expect(200)).body)).toEqual(
+      [],
+    );
+
+    const overrun = await prisma.workshopEstimateOverrun.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_estimate_version_id: versionIds.C,
+        detected_at: new Date(),
+        approved_total_gross: '192.00',
+        detected_total_gross: '264.00',
+        total_over_threshold: true,
+      },
+    });
+    const deviating = await list({ deviating: 'true' }).expect(200);
+    expect(ids(deviating.body)).toEqual([versionIds.C]);
+    expect(deviating.body.data[0]).toMatchObject({
+      status: 'APPROVED',
+      current_total_gross: expect.any(String),
+      deviation_pct: expect.any(String),
+    });
+
+    await prisma.workshopEstimateOverrun.update({
+      where: { id: overrun.id },
+      data: { notified_at: new Date(), notified_amount_gross: '264.00' },
+    });
+    expect(ids((await list({ deviating: 'true' }).expect(200)).body)).toEqual(
+      [],
+    );
+    await list({ deviating: 'maybe' }).expect(400);
   });
 
   it('filters by status, with a sent version past its validity counting as EXPIRED', async () => {

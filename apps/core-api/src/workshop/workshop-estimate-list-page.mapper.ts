@@ -1,5 +1,9 @@
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.js';
 import type { WorkshopEstimateListRowDto } from './dto/workshop-estimate-list-page.dto.js';
+import {
+  NO_ESTIMATE_DEVIATION,
+  type EstimateListDeviation,
+} from './workshop-estimate-list-deviation.js';
 
 function customerName(
   customer: SiteEstimateVersionListRow['estimate']['workshop_order']['customer'],
@@ -21,6 +25,7 @@ function customerName(
 /** One row of the estimates list page, from the same read model the MCP tool `list_estimates` maps from. */
 export function toEstimateListRowDto(
   row: SiteEstimateVersionListRow,
+  deviation: EstimateListDeviation = NO_ESTIMATE_DEVIATION,
 ): WorkshopEstimateListRowDto {
   const order = row.estimate.workshop_order;
   return {
@@ -37,5 +42,6 @@ export function toEstimateListRowDto(
     valid_until: row.valid_until ? row.valid_until.toISOString() : null,
     decided_at: row.decided_at ? row.decided_at.toISOString() : null,
     total_gross: row.total_gross ? row.total_gross.toFixed(2) : null,
+    ...deviation,
   };
 }

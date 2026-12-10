@@ -32,7 +32,7 @@ export default function WorkshopEstimateList() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const list = useWorkshopEstimateListState(view, queryParams)
   const rowBehaviour = useEstimateListRowBehaviour(list.rows)
-  const hideStatusColumn = view.showOlder || view.status !== 'ALL'
+  const hideStatusColumn = view.showOlder || view.deviating || view.status !== 'ALL'
   const columns = useMemo(() => createEstimateListColumns(t, { hideStatusColumn }), [hideStatusColumn, t])
 
   return (

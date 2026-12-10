@@ -47,6 +47,18 @@ export class WorkshopEstimateListRowDto {
   /** Decimal as a string with two places. */
   @ApiProperty({ type: String, nullable: true })
   total_gross!: string | null;
+
+  /** Gross total of the order now; only for an approved estimate, else null (AUT-1928). */
+  @ApiProperty({ type: String, nullable: true })
+  current_total_gross!: string | null;
+
+  /** Order total against the approved total in percent, one decimal; only for an approved estimate. */
+  @ApiProperty({ type: String, nullable: true })
+  deviation_pct!: string | null;
+
+  /** True when the order is over the overrun threshold and the customer was not told the current total. */
+  @ApiProperty()
+  deviates!: boolean;
 }
 
 export class WorkshopEstimateListPageMetaDto {

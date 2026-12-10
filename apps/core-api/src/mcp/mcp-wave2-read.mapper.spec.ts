@@ -32,6 +32,7 @@ describe('mcp-wave2-read.mapper', () => {
       channel: null,
       total_net: null,
       total_gross: null,
+      overrun: null,
       estimate: {
         estimate_number: 'EST-2',
         workshop_order_id: '00000000-0000-4000-8000-000000000041',

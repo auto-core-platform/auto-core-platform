@@ -31,6 +31,7 @@ export type WorkshopEstimateCursorQuery = {
   status?: WorkshopEstimateStatus;
   sentFrom?: string;
   sentTo?: string;
+  deviating?: boolean;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -86,6 +87,7 @@ export function workshopEstimateListFilterContext(
     status: query.status ?? '',
     sentFrom: query.sentFrom ?? '',
     sentTo: query.sentTo ?? '',
+    deviating: query.deviating === true,
   };
 }
 
@@ -147,7 +149,13 @@ export function buildWorkshopEstimateCursorWhere(
   scope: EstimateScope,
   query: Pick<
     WorkshopEstimateCursorQuery,
-    'search' | 'customerId' | 'orderId' | 'status' | 'sentFrom' | 'sentTo'
+    | 'search'
+    | 'customerId'
+    | 'orderId'
+    | 'status'
+    | 'sentFrom'
+    | 'sentTo'
+    | 'deviating'
   >,
   timeZone: string,
   now: Date = new Date(),
@@ -160,6 +168,7 @@ export function buildWorkshopEstimateCursorWhere(
       status: query.status,
       sentFrom: query.sentFrom,
       sentTo: query.sentTo,
+      deviating: query.deviating,
       excludeSuperseded: true,
       pageSize: WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT,
       timeZone,

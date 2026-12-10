@@ -2035,10 +2035,12 @@
       "status": "Status",
       "sentAt": "Sent at",
       "validUntil": "Valid until",
-      "total": "Gross"
+      "total": "Gross",
+      "deviation": "Current / deviation"
     },
     "filters": {
       "statusAria": "Status",
+      "deviating": "Deviates",
       "all": "All",
       "customer": "Customer",
       "customerAll": "All customers",

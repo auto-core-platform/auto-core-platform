@@ -2035,10 +2035,12 @@
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
-      "total": "Brutto"
+      "total": "Brutto",
+      "deviation": "Aktuell / Abweichung"
     },
     "filters": {
       "statusAria": "Status",
+      "deviating": "Weicht ab",
       "all": "Alle",
       "customer": "Kunde",
       "customerAll": "Alle Kunden",

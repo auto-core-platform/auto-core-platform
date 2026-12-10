@@ -10,6 +10,10 @@ export type SiteEstimateVersionListRow = {
   channel: string | null;
   total_net: Prisma.Decimal | null;
   total_gross: Prisma.Decimal | null;
+  overrun: {
+    notified_at: Date | null;
+    notified_amount_gross: Prisma.Decimal | null;
+  } | null;
   estimate: {
     estimate_number: string;
     workshop_order_id: string;
@@ -33,6 +37,8 @@ export type ListSiteEstimateVersionsFilters = {
   status?: WorkshopEstimateStatus;
   sentFrom?: string;
   sentTo?: string;
+  /** Only approved versions whose order is over the overrun threshold and whose customer was not informed (AUT-1928). */
+  deviating?: boolean;
   /**
    * Leaves out versions that a newer version has replaced, so each estimate shows only its current version. It
    * only applies when no `status` is given; an explicit status (including SUPERSEDED) is always honoured.

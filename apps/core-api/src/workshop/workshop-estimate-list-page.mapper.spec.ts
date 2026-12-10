@@ -17,6 +17,7 @@ function row(
     channel: null,
     total_net: new Prisma.Decimal('1000'),
     total_gross: new Prisma.Decimal('1200'),
+    overrun: null,
     estimate: {
       estimate_number: 'KV-2026-0007',
       workshop_order_id: '00000000-0000-4000-8000-000000000002',
@@ -37,6 +38,21 @@ function row(
 }
 
 describe('toEstimateListRowDto', () => {
+  it('adds the deviation of an approved estimate to the row', () => {
+    expect(
+      toEstimateListRowDto(row(), {
+        current_total_gross: '456.00',
+        deviation_pct: '37.7',
+        deviates: true,
+      }),
+    ).toMatchObject({
+      total_gross: '1200.00',
+      current_total_gross: '456.00',
+      deviation_pct: '37.7',
+      deviates: true,
+    });
+  });
+
   it('flattens the read model row into the columns of the list page', () => {
     expect(toEstimateListRowDto(row())).toEqual({
       version_id: '00000000-0000-4000-8000-000000000001',
@@ -52,6 +68,9 @@ describe('toEstimateListRowDto', () => {
       valid_until: '2026-11-10T00:00:00.000Z',
       decided_at: null,
       total_gross: '1200.00',
+      current_total_gross: null,
+      deviation_pct: null,
+      deviates: false,
     });
   });
 
@@ -79,6 +98,9 @@ describe('toEstimateListRowDto', () => {
       customer_name: null,
       vehicle_plate: null,
       total_gross: null,
+      current_total_gross: null,
+      deviation_pct: null,
+      deviates: false,
       sent_at: null,
       valid_until: null,
     });

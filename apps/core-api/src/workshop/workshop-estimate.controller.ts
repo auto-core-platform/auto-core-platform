@@ -151,18 +151,22 @@ export class WorkshopEstimateController {
       return this.estimateList.listWithCursor(query, scopeContext);
     }
     const pageSize = query.pageSize ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
-    const { rows, nextCursor } = await this.siteVersionList.listPage({
-      customerId: query.customerId,
-      orderId: query.orderId,
-      status: query.status,
-      sentFrom: query.sentFrom,
-      sentTo: query.sentTo,
-      excludeSuperseded: true,
-      pageSize,
-      cursor: query.cursor,
-    });
+    const { rows, nextCursor, deviations } =
+      await this.siteVersionList.listPageWithDeviations({
+        customerId: query.customerId,
+        orderId: query.orderId,
+        status: query.status,
+        sentFrom: query.sentFrom,
+        sentTo: query.sentTo,
+        deviating: query.deviating,
+        excludeSuperseded: true,
+        pageSize,
+        cursor: query.cursor,
+      });
     return {
-      data: rows.map(toEstimateListRowDto),
+      data: rows.map((row) =>
+        toEstimateListRowDto(row, deviations.get(row.id)),
+      ),
       meta: { page_size: pageSize, next_cursor: nextCursor },
     };
   }
