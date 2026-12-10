@@ -109,7 +109,7 @@ export class OnlineBookingNotificationService {
       tenantId: string;
       siteId: string;
       requestId: string;
-      /** Attached to an existing order: its appointment replaces the requested slot in the mail. */
+      /** Attached to an existing order: its appointment replaces the requested slot in the mail; `null` names no time. */
       startAt?: Date | null;
     },
   ): Promise<OnlineBookingEmailResult> {
@@ -117,9 +117,10 @@ export class OnlineBookingNotificationService {
       eventType: NotificationEventType.ONLINE_BOOKING_ACCEPTED,
       statuses: [WorkshopBookingRequestStatus.ACCEPTED],
       render: (row, locale, recipient) => {
+        // `undefined`: the request's own slot. `null`: attached to an order without a future appointment.
         const startAt =
           input.startAt === undefined ? row.scheduled_start_at : input.startAt;
-        if (!startAt) return null;
+        if (input.startAt === undefined && !startAt) return null;
         return renderOnlineBookingAcceptedEmail({
           recipientEmail: recipient,
           locale,

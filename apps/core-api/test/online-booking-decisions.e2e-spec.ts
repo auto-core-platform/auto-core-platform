@@ -777,6 +777,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   async function liveOrderFor(
     plateNormalized: string,
     status: WorkshopOrderStatus = 'SCHEDULED',
+    withStart = true,
   ) {
     const customer = await prisma.customer.create({
       data: { tenant_id: tenantId, first_name: 'Max', last_name: 'Mustermann' },
@@ -805,8 +806,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         odometer: 0,
         fuel_level: 0,
         notes: 'Existing note',
-        scheduled_start_at: start,
-        scheduled_end_at: new Date(start.getTime() + HOUR_MS),
+        scheduled_start_at: withStart ? start : null,
+        scheduled_end_at: withStart
+          ? new Date(start.getTime() + HOUR_MS)
+          : null,
       },
     });
   }
@@ -884,6 +887,23 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(outbox.body).toContain(when(order.scheduled_start_at));
     expect(outbox.body).not.toContain(when(window.start));
     expect(outbox.subject).toContain(when(order.scheduled_start_at));
+  });
+
+  it('AUT-1890: WHEN the live order has no appointment (INTAKE) THEN attach still confirms by mail, without a time', async () => {
+    const plate = `F${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate, 'INTAKE', false);
+    const { id } = await heldRequest({ plateNormalized: plate });
+
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(200);
+    await expectStatus(id, 'ACCEPTED');
+    const outbox = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    expect(outbox.body).toContain('bestehenden Auftrag');
+    expect(outbox.body).not.toMatch(/\d{2}:\d{2}/);
+    expect(outbox.subject).not.toMatch(/\d{2}:\d{2}/);
   });
 
   it('AUT-1890: WHEN the target order belongs to another plate, is not live or does not exist THEN attach answers 404 and the request stays HELD', async () => {

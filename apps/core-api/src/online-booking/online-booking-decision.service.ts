@@ -243,6 +243,7 @@ export class OnlineBookingDecisionService {
           siteId,
           request,
           dto.attachToOrderId,
+          now,
         );
       }
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
@@ -318,6 +319,7 @@ export class OnlineBookingDecisionService {
     siteId: string,
     request: HeldRequest,
     orderId: string,
+    now: Date,
   ): Promise<{ orderId: string; mail: OnlineBookingEmailResult }> {
     const order = await tx.workshopOrder.findFirst({
       where: {
@@ -351,7 +353,11 @@ export class OnlineBookingDecisionService {
       tenantId,
       siteId,
       requestId: request.id,
-      startAt: order.scheduled_start_at,
+      // An appointment that has passed is not announced; the mail then names no time.
+      startAt:
+        order.scheduled_start_at && order.scheduled_start_at > now
+          ? order.scheduled_start_at
+          : null,
     });
     return { orderId: order.id, mail };
   }
