@@ -1,4 +1,5 @@
 import {
+  Prisma,
   WorkshopBookingRequestReason,
   WorkshopBookingRequestStatus,
 } from '@prisma/client';
@@ -143,26 +144,64 @@ export function missingBookingSpecs(
   );
 }
 
-/**
- * AUT-1897: switches online booking on for MAIN (flag, appointment types, fixed slug) and adds
- * verified requests, so the "Buchungsanfragen" module can be tested without a delivered OTP code.
- * Idempotent: requests are matched by the `UIA-BR-nn` marker at the start of the message.
- */
-export async function seedUiAuditBooking(
-  ctx: UiAuditSeedContext,
-  master: UiAuditMasterData,
-): Promise<void> {
+type SeedAppointmentType = { id: string; default_duration_minutes: number };
+
+/** The `reason` a closed request carries; `null` for a request that is still held. */
+export function bookingReason(
+  status: UiAuditBookingSpec['status'],
+): WorkshopBookingRequestReason | null {
+  if (status === 'REJECTED') return WorkshopBookingRequestReason.NO_CAPACITY;
+  if (status === 'EXPIRED') return WorkshopBookingRequestReason.EXPIRED;
+  return null;
+}
+
+/** The row for one request; every time is relative to `now` (pure, so it is unit-tested). */
+export function buildBookingRow(
+  spec: UiAuditBookingSpec,
+  type: SeedAppointmentType,
+  place: { tenantId: string; siteId: string; bayId: string | null },
+  now: Date,
+): Prisma.WorkshopBookingRequestUncheckedCreateInput {
+  const held = spec.status === 'HELD';
+  const start = viennaDateTime(spec.slot.day, spec.slot.hour, 0, now);
+  return {
+    tenant_id: place.tenantId,
+    site_id: place.siteId,
+    status: WorkshopBookingRequestStatus[spec.status],
+    appointment_type_id: type.id,
+    customer_name: spec.customerName,
+    email: spec.email,
+    email_normalized: spec.email.toLowerCase(),
+    plate: spec.plate,
+    plate_normalized: normalizeSeedPlate(spec.plate),
+    vehicle_label: spec.vehicleLabel ?? null,
+    message: `${UI_AUDIT_BOOKING_PREFIX}${spec.key} · ${spec.message}`,
+    locale: 'de',
+    verified_at: new Date(now.getTime() - HOUR_MS),
+    bay_id: held ? place.bayId : null,
+    scheduled_start_at: start,
+    scheduled_end_at: new Date(
+      start.getTime() + type.default_duration_minutes * 60_000,
+    ),
+    hold_expires_at: held
+      ? new Date(now.getTime() + (spec.holdHours ?? 24) * HOUR_MS)
+      : null,
+    pending_expires_at: new Date(now.getTime() + 14 * 60_000),
+    reason: bookingReason(spec.status),
+    decided_at: held ? null : new Date(now.getTime() - 24 * HOUR_MS),
+  };
+}
+
+async function enableOnlineBooking(ctx: UiAuditSeedContext): Promise<void> {
   const tenantId = ctx.tenantId;
-  const siteId = ctx.sites.main;
   await ctx.prisma.tenant.update({
     where: { id: tenantId },
     data: { online_booking_enabled: true },
   });
-  if (
-    (await ctx.prisma.workshopAppointmentType.count({
-      where: { tenant_id: tenantId },
-    })) === 0
-  ) {
+  const typeCount = await ctx.prisma.workshopAppointmentType.count({
+    where: { tenant_id: tenantId },
+  });
+  if (typeCount === 0) {
     await ctx.prisma.workshopAppointmentType.createMany({
       data: APPOINTMENT_TYPE_SEEDS.map((seed, index) => ({
         tenant_id: tenantId,
@@ -174,83 +213,60 @@ export async function seedUiAuditBooking(
       })),
     });
   }
-  const settings = await ctx.prisma.workshopOnlineBookingSettings.findFirst({
-    where: { tenant_id: tenantId, site_id: siteId },
-    select: { id: true },
-  });
-  if (settings) {
-    await ctx.prisma.workshopOnlineBookingSettings.update({
-      where: { id: settings.id },
-      data: { public_slug: UI_AUDIT_BOOKING_SLUG },
-    });
-  } else {
-    await ctx.prisma.workshopOnlineBookingSettings.create({
-      data: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        public_slug: UI_AUDIT_BOOKING_SLUG,
-      },
-    });
-  }
-
-  const types = await ctx.prisma.workshopAppointmentType.findMany({
-    where: { tenant_id: tenantId, seed_key: { not: null } },
-    select: { id: true, seed_key: true, default_duration_minutes: true },
-  });
-  const existing = await ctx.prisma.workshopBookingRequest.findMany({
+  await ctx.prisma.workshopOnlineBookingSettings.upsert({
     where: {
+      tenant_id_site_id: { tenant_id: tenantId, site_id: ctx.sites.main },
+    },
+    update: { public_slug: UI_AUDIT_BOOKING_SLUG },
+    create: {
       tenant_id: tenantId,
-      site_id: siteId,
+      site_id: ctx.sites.main,
+      public_slug: UI_AUDIT_BOOKING_SLUG,
+    },
+  });
+}
+
+async function seededMarkers(ctx: UiAuditSeedContext): Promise<Set<string>> {
+  const rows = await ctx.prisma.workshopBookingRequest.findMany({
+    where: {
+      tenant_id: ctx.tenantId,
+      site_id: ctx.sites.main,
       message: { startsWith: UI_AUDIT_BOOKING_PREFIX },
     },
     select: { message: true },
   });
-  const markers = new Set(
-    existing.map((row) => (row.message ?? '').slice(0, 9)),
-  );
+  return new Set(rows.map((row) => (row.message ?? '').slice(0, 9)));
+}
+
+/**
+ * AUT-1897: switches online booking on for MAIN (flag, appointment types, fixed slug) and adds
+ * verified requests, so the "Buchungsanfragen" module can be tested without a delivered OTP code.
+ * Idempotent: requests are matched by the `UIA-BR-nn` marker at the start of the message.
+ */
+export async function seedUiAuditBooking(
+  ctx: UiAuditSeedContext,
+  master: UiAuditMasterData,
+): Promise<void> {
+  await enableOnlineBooking(ctx);
+  const types = await ctx.prisma.workshopAppointmentType.findMany({
+    where: { tenant_id: ctx.tenantId, seed_key: { not: null } },
+    select: { id: true, seed_key: true, default_duration_minutes: true },
+  });
   const now = new Date();
-  let created = 0;
-  for (const spec of missingBookingSpecs(markers)) {
+  const todo = missingBookingSpecs(await seededMarkers(ctx));
+  for (const spec of todo) {
     const type = types.find((row) => row.seed_key === spec.appointmentTypeKey);
     if (!type) continue;
-    const start = viennaDateTime(spec.slot.day, spec.slot.hour, 0, now);
-    const held = spec.status === 'HELD';
-    const decided = !held;
+    const place = {
+      tenantId: ctx.tenantId,
+      siteId: ctx.sites.main,
+      bayId: master.bays.main[spec.bay ?? 0] ?? null,
+    };
     await ctx.prisma.workshopBookingRequest.create({
-      data: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        status: WorkshopBookingRequestStatus[spec.status],
-        appointment_type_id: type.id,
-        customer_name: spec.customerName,
-        email: spec.email,
-        email_normalized: spec.email.toLowerCase(),
-        plate: spec.plate,
-        plate_normalized: normalizeSeedPlate(spec.plate),
-        vehicle_label: spec.vehicleLabel ?? null,
-        message: `${UI_AUDIT_BOOKING_PREFIX}${spec.key} · ${spec.message}`,
-        locale: 'de',
-        verified_at: new Date(now.getTime() - HOUR_MS),
-        bay_id: held ? master.bays.main[spec.bay ?? 0] : null,
-        scheduled_start_at: start,
-        scheduled_end_at: new Date(
-          start.getTime() + type.default_duration_minutes * 60_000,
-        ),
-        hold_expires_at: held
-          ? new Date(now.getTime() + (spec.holdHours ?? 24) * HOUR_MS)
-          : null,
-        pending_expires_at: new Date(now.getTime() + 14 * 60_000),
-        reason: decided
-          ? spec.status === 'REJECTED'
-            ? WorkshopBookingRequestReason.NO_CAPACITY
-            : WorkshopBookingRequestReason.EXPIRED
-          : null,
-        decided_at: decided ? new Date(now.getTime() - 24 * HOUR_MS) : null,
-      },
+      data: buildBookingRow(spec, type, place, now),
     });
-    created += 1;
   }
   ctx.log(
-    `booking: online booking on, slug ${UI_AUDIT_BOOKING_SLUG}, ${created} requests created, ${UI_AUDIT_BOOKING_SPECS.length - created} already present`,
+    `booking: online booking on, slug ${UI_AUDIT_BOOKING_SLUG}, ${todo.length} requests created, ${UI_AUDIT_BOOKING_SPECS.length - todo.length} already present`,
   );
 }
