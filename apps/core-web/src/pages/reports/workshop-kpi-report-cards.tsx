@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DateField } from '@/components/ui/date-field'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -111,6 +112,8 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
       <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
+      <TableCell>{money(row.effective_hourly_rate, missing)}</TableCell>
+      <TableCell>{money(row.revenue_per_clocked_hour, missing)}</TableCell>
       <TableCell>{row.open_labor_entry_count}</TableCell>
     </>
   )
@@ -119,9 +122,9 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
 function LaborBody({ report, isLoading, missing }: { report: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
   const { t } = useTranslation(['reports', 'common'])
 
-  if (isLoading) return <TableSkeleton cols={12} />
+  if (isLoading) return <TableSkeleton cols={14} />
   const rows = report ? [...report.data, report.totals] : []
-  if (!report?.data.length) return <EmptyRow colSpan={12}>{t('workshopKpi.laborPerformance.empty')}</EmptyRow>
+  if (!report?.data.length) return <EmptyRow colSpan={14}>{t('workshopKpi.laborPerformance.empty')}</EmptyRow>
 
   return rows.map((row) => (
     <TableRow key={row.key}>
@@ -153,6 +156,8 @@ export function LaborPerformanceCard({
       t('workshopKpi.laborPerformance.columns.productivity'),
       t('workshopKpi.laborPerformance.columns.orders'),
       t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
+      t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
+      t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
       t('workshopKpi.laborPerformance.columns.openTimes'),
     ],
     [t],
@@ -161,7 +166,12 @@ export function LaborPerformanceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
+        <div className="flex items-center gap-1">
+          <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
+          <InfoHint label={t('workshopKpi.laborPerformance.rateHintLabel')} data-testid="kpi-rate-hint">
+            {t('workshopKpi.laborPerformance.rateHint')}
+          </InfoHint>
+        </div>
       </CardHeader>
       <CardContent className="[contain:inline-size]">
         <Table className="max-sm:min-w-max max-sm:whitespace-nowrap">

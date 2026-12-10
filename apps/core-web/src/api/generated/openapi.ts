@@ -13254,6 +13254,10 @@ export interface components {
             productivity_percent: string | null;
             closed_orders: number;
             average_net_revenue_per_order: string | null;
+            /** @description Labour net revenue / sold (invoiced) hours; null at 0 hours. */
+            effective_hourly_rate: string | null;
+            /** @description Labour net revenue / clocked hours; null at 0 hours. */
+            revenue_per_clocked_hour: string | null;
             open_labor_entry_count: number;
         };
         WorkshopKpiReportMetaDto: {

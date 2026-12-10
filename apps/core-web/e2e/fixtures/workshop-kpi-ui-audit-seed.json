@@ -16,6 +16,8 @@
         "productivity_percent": "116.81",
         "closed_orders": 9,
         "average_net_revenue_per_order": "2342.40",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "149.51",
         "open_labor_entry_count": 0
       },
       {
@@ -32,6 +34,8 @@
         "productivity_percent": "86.34",
         "closed_orders": 9,
         "average_net_revenue_per_order": "1685.33",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "110.51",
         "open_labor_entry_count": 0
       },
       {
@@ -48,6 +52,8 @@
         "productivity_percent": "103.94",
         "closed_orders": 9,
         "average_net_revenue_per_order": "2136.18",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "133.05",
         "open_labor_entry_count": 0
       }
     ],
@@ -72,6 +78,8 @@
       "productivity_percent": "103.58",
       "closed_orders": 29,
       "average_net_revenue_per_order": "1943.83",
+      "effective_hourly_rate": "128.00",
+      "revenue_per_clocked_hour": "132.59",
       "open_labor_entry_count": 0
     },
     "parts_turnover": {
@@ -179,6 +187,8 @@
         "productivity_percent": "117.26",
         "closed_orders": 2,
         "average_net_revenue_per_order": "2188.80",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "150.07",
         "open_labor_entry_count": 0
       },
       {
@@ -195,6 +205,8 @@
         "productivity_percent": "84.86",
         "closed_orders": 2,
         "average_net_revenue_per_order": "1452.80",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "108.62",
         "open_labor_entry_count": 0
       },
       {
@@ -211,6 +223,8 @@
         "productivity_percent": "106.21",
         "closed_orders": 2,
         "average_net_revenue_per_order": "1971.20",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "135.94",
         "open_labor_entry_count": 0
       }
     ],
@@ -235,6 +249,8 @@
       "productivity_percent": "108.58",
       "closed_orders": 8,
       "average_net_revenue_per_order": "1515.20",
+      "effective_hourly_rate": "128.00",
+      "revenue_per_clocked_hour": "138.97",
       "open_labor_entry_count": 0
     },
     "parts_turnover": {
@@ -342,6 +358,8 @@
         "productivity_percent": "117.03",
         "closed_orders": 9,
         "average_net_revenue_per_order": "2466.13",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "149.80",
         "open_labor_entry_count": 0
       },
       {
@@ -358,6 +376,8 @@
         "productivity_percent": "86.15",
         "closed_orders": 9,
         "average_net_revenue_per_order": "1773.51",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "110.27",
         "open_labor_entry_count": 0
       },
       {
@@ -374,6 +394,8 @@
         "productivity_percent": "103.75",
         "closed_orders": 9,
         "average_net_revenue_per_order": "2242.84",
+        "effective_hourly_rate": "128.00",
+        "revenue_per_clocked_hour": "132.80",
         "open_labor_entry_count": 0
       }
     ],
@@ -398,6 +420,8 @@
       "productivity_percent": "102.45",
       "closed_orders": 27,
       "average_net_revenue_per_order": "2160.83",
+      "effective_hourly_rate": "128.00",
+      "revenue_per_clocked_hour": "131.13",
       "open_labor_entry_count": 0
     },
     "parts_turnover": {
