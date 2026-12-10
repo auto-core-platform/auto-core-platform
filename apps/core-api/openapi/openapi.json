@@ -8860,7 +8860,7 @@
     },
     "/api/public/estimate-approvals/{token}": {
       "get": {
-        "description": "Repeatable and read-only. It never consumes the token. Answers only while the estimate can still be decided.",
+        "description": "Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.",
         "operationId": "PublicEstimateApprovalController_read",
         "parameters": [
           {
@@ -8883,7 +8883,7 @@
             "description": "The estimate can no longer be decided."
           },
           "410": {
-            "description": "The link has expired or was used."
+            "description": "The link or estimate expired, or a new version replaced the estimate."
           },
           "429": {
             "description": "Too many requests."

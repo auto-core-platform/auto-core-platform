@@ -27,6 +27,12 @@ function loadErrorFallback() {
   return i18n.t('workshop:publicEstimateApproval.loadFailed')
 }
 
+function errorMessageForError(error: PublicEstimateApprovalError): string {
+  return i18n.t(`workshop:publicEstimateApproval.errors.codes.${error.code ?? ''}`, {
+    defaultValue: errorMessageForStatus(error.status),
+  })
+}
+
 function errorMessageForStatus(status: number): string {
   return i18n.t(`workshop:publicEstimateApproval.errors.${status}`, {
     defaultValue: loadErrorFallback(),
@@ -40,7 +46,7 @@ const formatQuantity = (value: string) => formatNumber(Number(value), { maximumF
 
 function describeError(error: unknown): string {
   if (error instanceof PublicEstimateApprovalError) {
-    return errorMessageForStatus(error.status)
+    return errorMessageForError(error)
   }
   return loadErrorFallback()
 }
@@ -175,6 +181,22 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
         </div>
       </dl>
     </>
+  )
+}
+
+/** The answer this link already recorded. The estimate below stays readable; no form follows. */
+function RecordedDecision({ decision }: { decision: PublicEstimateDecisionResult }) {
+  const { t } = useTranslation('workshop')
+  const date = formatDateTime(decision.decided_at)
+  return (
+    <section className='space-y-1 rounded-md border bg-slate-50 p-3 text-sm' role='status' data-testid='recorded-decision'>
+      <p className='font-medium'>
+        {decision.decision === 'APPROVED'
+          ? t('publicEstimateApproval.decidedApproved', { date })
+          : t('publicEstimateApproval.decidedDeclined', { date })}
+      </p>
+      <p className='text-slate-600'>{t('publicEstimateApproval.decidedReadOnly')}</p>
+    </section>
   )
 }
 
@@ -395,18 +417,23 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
             </CardHeader>
             <CardContent className='space-y-5'>
+              {state.view.decision && <RecordedDecision decision={state.view.decision} />}
               <EstimateSummary token={token} view={state.view} />
-              <p className='text-sm font-medium'>
-                {t('publicEstimateApproval.validUntil', {
-                  date: formatDateTime(state.view.document.valid_until),
-                })}
-              </p>
-              <DecisionForm
-                token={token}
-                paragraphs={state.view.legal.paragraphs}
-                onDecided={(result) => setState({ kind: 'decided', result })}
-                onTerminalError={(message) => setState({ kind: 'error', message })}
-              />
+              {!state.view.decision && (
+                <>
+                  <p className='text-sm font-medium'>
+                    {t('publicEstimateApproval.validUntil', {
+                      date: formatDateTime(state.view.document.valid_until),
+                    })}
+                  </p>
+                  <DecisionForm
+                    token={token}
+                    paragraphs={state.view.legal.paragraphs}
+                    onDecided={(result) => setState({ kind: 'decided', result })}
+                    onTerminalError={(message) => setState({ kind: 'error', message })}
+                  />
+                </>
+              )}
             </CardContent>
           </Card>
         )}
