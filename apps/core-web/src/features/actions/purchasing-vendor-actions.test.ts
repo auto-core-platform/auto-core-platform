@@ -69,7 +69,9 @@ describe('vendor actions per role (AUT-1827)', () => {
   it('keeps every vendor action for a role holding the permissions', () => {
     expect(filterEntityActions([list.create], accessForRole('SALES'), {}).map((a) => a.id)).toEqual(['vendor.create'])
     expect(filterEntityActions([list.remove], accessForRole('SALES'), vendor).map((a) => a.id)).toEqual(['vendor.delete'])
-    expect(filterEntityActions(detailActions, accessForRole('SALES'), vendor)).toHaveLength(3)
+    // The price list import follows the admin-only data import (AUT-1844).
+    expect(filterEntityActions(detailActions, accessForRole('SALES'), vendor).map((a) => a.id)).not.toContain('vendor.importPriceList')
+    expect(filterEntityActions(detailActions, accessForRole('ADMIN'), vendor)).toHaveLength(3)
   })
 })
 
@@ -212,6 +214,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         po,
       ),
     ).toEqual([])
+    expect(filterEntityActions([vendorDetail.importPriceList], accessForRole('SALES'), vendor)).toEqual([])
+    expect(filterEntityActions([vendorDetail.importPriceList], accessForRole('ADMIN'), vendor)).toHaveLength(1)
     expect(filterEntityActions([vendorList.create], accessForRole('TECH'), {})).toEqual([])
     expect(filterEntityActions([vendorList.remove], accessForRole('TECH'), vendor)).toEqual([])
     expect(
