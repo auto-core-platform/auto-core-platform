@@ -1,41 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { DataTable } from '@/components/data-table/DataTable'
-import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
-import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
-import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { useAccess } from '@/access/use-access'
+import { canAll } from '@/access/access'
+import type { GewaehrleistungFollowUpStand } from '@/api/vehicle-stock'
+import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
+import { useDueColumns } from './gewaehrleistung-due-columns'
+import { dueEmptyKey, FollowUpRowDialog, WindowSelect, type DueWindow } from './gewaehrleistung-due-controls'
+import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
-const WINDOWS = [30, 60, 90] as const
-
-function formatDueDate(value: string) {
-  return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
-}
-
-function customerName(row: VehicleGewaehrleistungDueRow) {
-  return (
-    row.customer.company_name ||
-    [row.customer.first_name, row.customer.last_name].filter(Boolean).join(' ')
-  )
-}
-
-type DueRow = {
-  id: string
-  vehicleId: string
-  vehicle: string
-  customer: string
-  handedOver: string
-  handedOverLabel: string
-  warrantyEnds: string
-  warrantyEndsLabel: string
-  presumptionEnds: string
-  presumptionEndsLabel: string
-}
+// The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
+const DEFAULT_SORTING = [{ id: 'warrantyEnds', desc: false }]
 
 export default function GewaehrleistungDueList() {
   const { t } = useTranslation('vehicles')
@@ -43,151 +23,40 @@ export default function GewaehrleistungDueList() {
     void ensureNamespaceLoaded('vehicles')
   }, [])
   const navigate = useNavigate()
-  const [windowDays, setWindowDays] = useState<(typeof WINDOWS)[number]>(30)
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
+  const [windowDays, setWindowDays] = useState<DueWindow>(30)
+  const [stand, setStand] = useState<GewaehrleistungFollowUpStand>('ACTIVE')
+  const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
+  const canFollowUp = canAll(useAccess(), ['vehicle.update'])
+  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
   const { search } = queryParams
-  const listState = useGewaehrleistungDueListState(windowDays, queryParams)
-  const previousFilters = useRef({ windowDays, search })
-  useEffect(() => {
-    if (
-      previousFilters.current.windowDays === windowDays &&
-      previousFilters.current.search === search
-    ) {
-      return
-    }
-    previousFilters.current = { windowDays, search }
-    setPagination((current) => ({ ...current, pageIndex: 0 }))
-  }, [windowDays, search, setPagination])
+  const listState = useGewaehrleistungDueListState(windowDays, stand, queryParams)
+  useResetPageOnChange([windowDays, stand, search], setPagination)
 
-  const emDash = t('shared.emDash')
+  const { filteredRows, pageRows } = useDueTableRows(listState, queryParams, tableState.pagination)
 
-  const rows = useMemo<DueRow[]>(
-    () =>
-      listState.rows.map((row) => ({
-        id: row.id,
-        vehicleId: row.vehicle.id,
-        vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
-        customer: customerName(row) || emDash,
-        handedOver: row.handed_over_at?.slice(0, 10) ?? '',
-        handedOverLabel: row.handed_over_at ? formatDueDate(row.handed_over_at) : emDash,
-        warrantyEnds: row.gewaehrleistung_ends_on.slice(0, 10),
-        warrantyEndsLabel: formatDueDate(row.gewaehrleistung_ends_on),
-        presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
-        presumptionEndsLabel: row.presumption_ends_on
-          ? formatDueDate(row.presumption_ends_on)
-          : emDash,
-      })),
-    [listState.rows, emDash],
-  )
-
-  const { sortField, sortDirection } = queryParams
-  const filteredRows = useMemo(() => {
-    const term = search?.trim() ? normalizeForSearch(search.trim()) : ''
-    const matchingRows = term
-      ? rows.filter((row) =>
-          [row.vehicle, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
-            (value) => normalizeForSearch(value).includes(term),
-          ),
-        )
-      : rows
-    if (!sortField || !sortDirection) return matchingRows
-    return [...matchingRows].sort((left, right) => {
-      const a = String(left[sortField as keyof DueRow] ?? '')
-      const b = String(right[sortField as keyof DueRow] ?? '')
-      return localeCompareDisplay(a, b) * (sortDirection === 'desc' ? -1 : 1)
-    })
-  }, [search, sortField, sortDirection, rows])
-
-  // Infinite mode shows every loaded block; the unpaged list is searched, sorted and paged here.
-  const pageRows = listState.infinite
-    ? rows
-    : filteredRows.slice(
-        tableState.pagination.pageIndex * tableState.pagination.pageSize,
-        (tableState.pagination.pageIndex + 1) * tableState.pagination.pageSize,
-      )
-
-  const columns = useMemo<ColumnDef<DueRow>[]>(
-    () => [
-      {
-        accessorKey: 'vehicle',
-        meta: { rowLink: true },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.vehicle')} />
-        ),
-      },
-      {
-        accessorKey: 'customer',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />
-        ),
-      },
-      {
-        accessorKey: 'handedOver',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.handover')} />
-        ),
-        cell: ({ row }) => row.original.handedOverLabel,
-      },
-      {
-        accessorKey: 'warrantyEnds',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('gewaehrleistungDue.columns.warrantyEnds')}
-          />
-        ),
-        cell: ({ row }) => row.original.warrantyEndsLabel,
-      },
-      {
-        accessorKey: 'presumptionEnds',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('gewaehrleistungDue.columns.presumptionEnds')}
-          />
-        ),
-        cell: ({ row }) => row.original.presumptionEndsLabel,
-      },
-    ],
-    [t],
-  )
+  const columns = useDueColumns(canFollowUp, setFollowUpRow)
 
   return (
     <div className="space-y-6">
       <PageHeader className="mb-0" title={t('gewaehrleistungDue.title')} description={t('gewaehrleistungDue.description')} />
-      <label className="block max-w-xs space-y-1 text-sm">
-        <span>{t('gewaehrleistungDue.windowLabel')}</span>
-        <select
-          aria-label={t('gewaehrleistungDue.windowAria')}
-          className="h-10 w-full rounded-md border bg-background px-3 text-base md:text-sm"
-          value={windowDays}
-          onChange={(event) => setWindowDays(Number(event.target.value) as (typeof WINDOWS)[number])}
-        >
-          {WINDOWS.map((days) => (
-            <option key={days} value={days}>
-              {t('gewaehrleistungDue.windowDays', { count: days })}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!listState.infinite && listState.isError ? (
-        <p role="alert">{t('gewaehrleistungDue.loadError')}</p>
-      ) : null}
+      <WindowSelect value={windowDays} onChange={setWindowDays} />
+      <FollowUpStandFilter value={stand} onChange={setStand} />
       <DataTable
         columns={columns}
         data={pageRows}
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
-        emptyStateMessage={t('gewaehrleistungDue.empty')}
+        emptyStateMessage={t(dueEmptyKey(windowDays))}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,
-          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: row.vehicle }),
+          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: `${row.vehicle} ${row.vehicleDetail}` }),
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
         }}
         {...tableState}
-        {...(listState.infinite ? listState.tableProps : { isLoading: listState.isLoading })}
+        {...dueTableProps(listState)}
       />
+      <FollowUpRowDialog row={followUpRow} onClose={() => setFollowUpRow(null)} />
     </div>
   )
 }

@@ -17,6 +17,8 @@ export interface SalesOrderItemForm {
 
 export interface SalesOrderForm {
   customer_id: string
+  /** Optional vehicle of the customer; empty string means none. */
+  vehicle_id: string
   notes: string
   items: SalesOrderItemForm[]
 }
@@ -24,6 +26,7 @@ export interface SalesOrderForm {
 /** Request body of a sales order draft: the form with numeric fields normalized. */
 export type SalesOrderPayload = {
   customer_id: string
+  vehicle_id: string | null
   notes: string
   items: Array<{
     id?: string
@@ -110,4 +113,13 @@ export function getLineErrors(item: SalesOrderItemForm): SalesOrderLineErrors {
 
 export function hasInvalidLines(items: SalesOrderItemForm[]): boolean {
   return items.some((item) => Object.keys(getLineErrors(item)).length > 0)
+}
+
+/** Plate first, then make and model; empty parts are left out. */
+type VehicleOption = { id: string; make?: string | null; model?: string | null; plate?: string | null }
+
+export function vehicleOptionLabel(vehicle: VehicleOption): string {
+  const makeModel = [vehicle.make, vehicle.model].filter((part) => part?.trim()).join(' ')
+  const plate = vehicle.plate?.trim()
+  return plate ? `${plate} · ${makeModel}` : makeModel
 }

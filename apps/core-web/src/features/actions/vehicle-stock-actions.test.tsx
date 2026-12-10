@@ -60,7 +60,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       tyreSet: {} as never,
       creditNote: {} as never,
       salesOrder: {} as never,
-      vehicleStock: { navigate: vi.fn(), startPrep: vi.fn() },
+      vehicleStock: { navigate: vi.fn(), startPrep: vi.fn(), openCostDialog: vi.fn() },
     }
 
     const inStockSection = buildPaletteContextSection(
@@ -76,6 +76,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       { id: 'vehicleStock.listing', disabled: false },
       { id: 'vehicleStock.stockPrep', disabled: false },
       { id: 'vehicleStock.sell', disabled: false },
+      { id: 'vehicleStock.costAdd', disabled: false },
     ])
 
     const reservedSection = buildPaletteContextSection(
@@ -91,6 +92,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       'vehicleStock.listing',
       'vehicleStock.stockPrep',
       'vehicleStock.sell',
+      'vehicleStock.costAdd',
     ])
 
     const soldSection = buildPaletteContextSection(
@@ -107,6 +109,39 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       { id: 'vehicleStock.stockPrep', disabled: true },
       { id: 'vehicleStock.sell', disabled: true },
     ])
+  })
+
+  it.each([
+    { status: 'IN_STOCK', role: 'ADMIN', offered: true },
+    { status: 'RESERVED', role: 'SALES', offered: true },
+    { status: 'IN_PREP', role: 'ADMIN', offered: true },
+    { status: 'ON_ORDER', role: 'ADMIN', offered: false },
+    { status: 'SOLD', role: 'ADMIN', offered: false },
+    { status: 'IN_STOCK', role: 'TECH', offered: false },
+    { status: 'IN_STOCK', role: 'ACCOUNTING', offered: false },
+  ] as const)('offers "Kosten erfassen" in Cmd+K for $role on $status: $offered', ({ status, role, offered }) => {
+    const openCostDialog = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'vehicle_stock', id: 'veh-1' },
+      accessForRole(role),
+      '',
+      { vehicleStock: { id: 'veh-1', year: 2021, make: 'Audi', model: 'A4', stock_status: status } as never },
+      {
+        nav: passthroughT, workshop: passthroughT, customers: passthroughT, vehicles: passthroughT,
+        finance: passthroughT, sales: passthroughT, hr: passthroughT, vehicleStock: vehicleStockT,
+      },
+      {
+        workshop: {} as never, customer: {} as never, vehicle: {} as never, estimate: {} as never,
+        tyreSet: {} as never, creditNote: {} as never, salesOrder: {} as never,
+        vehicleStock: { navigate: vi.fn(), startPrep: vi.fn(), openCostDialog },
+      },
+    )
+    const item = section?.items.find((entry) => entry.id === 'vehicleStock.costAdd')
+    expect(Boolean(item)).toBe(offered)
+    if (item) {
+      item.onSelect()
+      expect(openCostDialog).toHaveBeenCalledTimes(1)
+    }
   })
 
   it('keeps received purchase and unfinished sale actions visible but disabled in Cmd+K', () => {

@@ -1,5 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { WorkshopLineItemType, WorkshopOrderStatus } from '@prisma/client';
+import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,6 +26,7 @@ import {
   isoMondayOnOrBefore,
   isValidIsoDate,
   parseLocalDate,
+  upcomingIsoMonday,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -51,6 +57,23 @@ export class WorkshopCapacityService {
   async getCapacityWeek(
     query: WorkshopCapacityQueryDto,
   ): Promise<WorkshopCapacityWeekDto> {
+    const { siteId: requestedSiteId, ...weekQuery } = query;
+    if (!requestedSiteId) {
+      return this.buildCapacityWeek(weekQuery);
+    }
+    // View filter only (AUT-1910): the explicit site is scoped to this call
+    // chain and never written to the user's active site.
+    return runWithExplicitSite(requestedSiteId, async () => {
+      if (!(await this.siteContext.findSiteId())) {
+        throw new ForbiddenException('No access to the requested site');
+      }
+      return this.buildCapacityWeek(weekQuery);
+    });
+  }
+
+  private async buildCapacityWeek(
+    query: Omit<WorkshopCapacityQueryDto, 'siteId'>,
+  ): Promise<WorkshopCapacityWeekDto> {
     if (query.weekStart !== undefined && !isValidIsoDate(query.weekStart)) {
       throw new BadRequestException('weekStart must be a real calendar date');
     }
@@ -65,7 +88,10 @@ export class WorkshopCapacityService {
     );
     const timezone = settings.timezone;
     const today = formatLocalDate(new Date(), timezone);
-    const weekStart = isoMondayOnOrBefore(query.weekStart ?? today);
+    const weekStart =
+      query.weekStart === undefined
+        ? upcomingIsoMonday(today)
+        : isoMondayOnOrBefore(query.weekStart);
     const dates = Array.from({ length: CAPACITY_DAY_COUNT }, (_, index) =>
       addIsoDays(weekStart, index),
     );

@@ -34,6 +34,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseController.listReceipts': op(
+    'purchase.order.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseController.findOne': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,
@@ -170,9 +175,15 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'VendorController.create': op('vendor.create', BACK_OFFICE, 'tenant'),
   'VendorController.findAll': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.cappedCount': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.findDuplicates': op('vendor.create', BACK_OFFICE, 'tenant'),
   'VendorController.findOne': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.update': op('vendor.update', BACK_OFFICE, 'tenant'),
   'VendorController.getArticles': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.getBankHistory': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VendorController.remove': op('vendor.delete', BACK_OFFICE, 'tenant', [
     'business_state',
   ]),

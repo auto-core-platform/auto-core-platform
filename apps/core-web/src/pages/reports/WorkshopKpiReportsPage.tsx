@@ -11,7 +11,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
-import { dateDaysAgo, localIsoDate } from './workshop-kpi-format'
+import { dateDaysAgo, localIsoDate, splitKpiRows } from './workshop-kpi-format'
 import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { PageHeader } from '@/components/layout/PageHeader'
 
@@ -64,9 +64,10 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
   const emptyTurnoverMetrics = ['', '', '', '']
   const emptySlowMoverDetails = ['', '', '', '', '']
   const dateRange = `${report.meta.from}–${report.meta.to}`
-  const workRows = [...report.data, report.totals].map((row) => [
+  const { rows: laborRows, totals: laborTotals } = splitKpiRows(report)
+  const workRows = [...laborRows, ...(laborTotals ? [laborTotals] : [])].map((row) => [
     t('workshopKpi.csv.rowTypes.workPerformance'),
-    row.mechanic_name ?? t('workshopKpi.total'),
+    row === laborTotals ? t('workshopKpi.totalPeriod') : (row.mechanic_name ?? ''),
     row.period,
     row.available_hours,
     row.clocked_hours,

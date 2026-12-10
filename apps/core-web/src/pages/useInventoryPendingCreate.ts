@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -18,6 +19,7 @@ function buildPendingItem(localId: string, payload: CreateInventoryItemInput): I
     price: Number.NaN,
     status: 'IN_STOCK',
     quantity_available: 0,
+    unit: payload.unit ?? 'pcs',
     warehouse_location: '',
     revision: 0,
   }
@@ -31,6 +33,7 @@ export function useInventoryPendingCreate(
   refreshList: () => Promise<void>,
 ) {
   const { t } = useTranslation('inventory')
+  const navigate = useNavigate()
   const createItem = useCreateInventoryItem()
   const [draft, setDraft] = useState<AddItemDraft | null>(null)
   const pending = useListPendingCreate<CreateInventoryItemInput, InventoryItem>({
@@ -45,8 +48,13 @@ export function useInventoryPendingCreate(
           unconfirmed: t('addItemDialog.createUnconfirmed'),
           failed: t('addItemDialog.createFailed'),
         }),
-    onCreated: () => {
-      toast.success(t('addItemDialog.created'))
+    onCreated: (created, payload) => {
+      toast.success(t('addItemDialog.created'), {
+        action: {
+          label: t('addItemDialog.open'),
+          onClick: () => navigate(`/inventory/${created.id}/ledger?sku=${encodeURIComponent(payload.sku)}`),
+        },
+      })
       void refreshList().catch(() => undefined)
     },
   })

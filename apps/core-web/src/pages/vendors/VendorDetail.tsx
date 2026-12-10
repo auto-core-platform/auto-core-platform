@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, FileUp, Package, ReceiptText } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
-import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
+import { canUpdateVendor } from '@/features/actions/action-role-predicates'
 import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -12,7 +12,11 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { VendorAddressCard } from './VendorAddressCard'
+import { VendorDetailActions } from './VendorDetailActions'
+import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorInactiveBadge } from './VendorStatusControls'
 import {
   VendorArticlesTab,
   VendorBrandsTab,
@@ -23,10 +27,15 @@ import {
 } from './vendor-detail-tabs'
 import { useVendorDetailActions } from './useVendorDetailActions'
 
-function VendorMessage({ children }: { children: string }) {
+function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
   return (
     <Empty>
       <EmptyDescription>{children}</EmptyDescription>
+      {backLabel ? (
+        <Button variant='outline' className='max-sm:min-h-11' asChild>
+          <Link to='/vendors'>{backLabel}</Link>
+        </Button>
+      ) : null}
     </Empty>
   )
 }
@@ -41,18 +50,24 @@ export default function VendorDetail() {
   const { id } = useParams<{ id: string }>()
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
-  const { brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const canEdit = canUpdateVendor(access)
+  const { setActive, brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
   }
   if (error) {
-    return <VendorMessage>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
+    return <VendorMessage backLabel={t('vendors.detail.backToList', { ns: 'finance' })}>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
   }
   if (!vendor) {
-    return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>
+    return (
+      <VendorMessage backLabel={t('vendors.detail.backToList', { ns: 'finance' })}>
+        {t('vendors.detail.notFound', { ns: 'finance' })}
+      </VendorMessage>
+    )
   }
 
+  const isInactive = vendor.is_active === false
   const activeOrders = (vendor.purchase_orders ?? [])
     .filter((order) => order.status !== 'COMPLETED')
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -68,36 +83,19 @@ export default function VendorDetail() {
           </Button>
         }
         title={vendor.name}
-        description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+        description={
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            {t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+            <VendorInactiveBadge isInactive={isInactive} />
+          </span>
+        }
         actions={
-          <>
-          <Button variant='outline' className='max-sm:min-h-11' asChild>
-            <Link
-              to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`}
-              data-action-id='vendor.importPriceList'
-            >
-              <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
-            </Link>
-          </Button>
-          {canCreatePurchaseOrder(access) && (
-            <Button className='max-sm:min-h-11' asChild>
-              <Link
-                to={`/purchase-orders/new?vendorId=${vendor.id}`}
-                data-action-id='vendor.newPurchaseOrder'
-              >
-                <Package className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseOrder', { ns: 'finance' })}
-              </Link>
-            </Button>
-          )}
-          <Button variant='outline' className='max-sm:min-h-11' asChild>
-            <Link
-              to={`/purchase-bills/new?vendorId=${vendor.id}`}
-              data-action-id='vendor.newPurchaseBill'
-            >
-              <ReceiptText className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseBill', { ns: 'finance' })}
-            </Link>
-          </Button>
-          </>
+          <VendorDetailActions
+            vendorId={vendor.id}
+            isInactive={isInactive}
+            isUpdating={isUpdating}
+            onSetActive={(isActive) => void setActive(isActive)}
+          />
         }
       />
 
@@ -105,18 +103,26 @@ export default function VendorDetail() {
         <div className='space-y-6 lg:col-span-1'>
           <VendorContactCard
             vendor={vendor}
+            canEdit={canEdit}
             onSaveField={saveField}
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}
           />
+          <VendorAddressCard
+            key={`${vendor.id}:${vendor.address_street}:${vendor.address_zip}:${vendor.address_city}:${vendor.address_country}:${vendor.vat_id}`}
+            vendor={vendor}
+            canEdit={canEdit}
+          />
+          <VendorBankCard key={`${vendor.id}:${vendor.iban}:${vendor.bic}`} vendor={vendor} canEdit={canEdit} />
           <VendorPaymentTermsCard
             key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
             vendor={vendor}
+            canEdit={canEdit}
           />
         </div>
 
-        <div className='lg:col-span-2'>
+        <div className='min-w-0 lg:col-span-2'>
           <Tabs defaultValue='orders'>
             <TabsList>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
@@ -132,7 +138,7 @@ export default function VendorDetail() {
               <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />
             </TabsContent>
             <TabsContent value='brands' className='mt-4'>
-              <VendorBrandsTab vendor={vendor} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />
+              <VendorBrandsTab vendor={vendor} canEdit={canEdit} brandIds={brandIds} isUpdating={isUpdating} onChange={changeBrands} />
             </TabsContent>
             <TabsContent value='articles' className='mt-4'>
               <VendorArticlesTab articles={articles} isLoading={isLoadingArticles} />

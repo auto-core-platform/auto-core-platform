@@ -2900,8 +2900,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "enum": [
               "OK",
               "DUE_SOON",
+              "IN_GRACE",
               "OVERDUE",
               "UNKNOWN"
+            ]
+          },
+          "latest_valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rule_id": {
@@ -2940,6 +2964,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "required": [
           "due_month",
           "status",
+          "latest_valid_until",
+          "days_remaining",
           "rule_id",
           "warnings",
           "last_inspected_on"
@@ -3713,8 +3739,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "enum": [
                           "OK",
                           "DUE_SOON",
+                          "IN_GRACE",
                           "OVERDUE",
                           "UNKNOWN"
+                        ]
+                      },
+                      "latest_valid_until": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "days_remaining": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "rule_id": {
@@ -3753,6 +3803,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                     "required": [
                       "due_month",
                       "status",
+                      "latest_valid_until",
+                      "days_remaining",
                       "rule_id",
                       "warnings",
                       "last_inspected_on"
@@ -3882,8 +3934,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                         "enum": [
                           "OK",
                           "DUE_SOON",
+                          "IN_GRACE",
                           "OVERDUE",
                           "UNKNOWN"
+                        ]
+                      },
+                      "latest_valid_until": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "days_remaining": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "rule_id": {
@@ -3922,6 +3998,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                     "required": [
                       "due_month",
                       "status",
+                      "latest_valid_until",
+                      "days_remaining",
                       "rule_id",
                       "warnings",
                       "last_inspected_on"
@@ -4971,8 +5049,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "enum": [
               "OK",
               "DUE_SOON",
+              "IN_GRACE",
               "OVERDUE",
               "UNKNOWN"
+            ]
+          },
+          "latest_valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rule_id": {
@@ -5011,6 +5113,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "required": [
           "due_month",
           "status",
+          "latest_valid_until",
+          "days_remaining",
           "rule_id",
           "warnings",
           "last_inspected_on"
@@ -6232,14 +6336,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         ]
       },
       "odometer": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "fuel_level": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "reported_issue": {
         "type": [
@@ -7760,6 +7878,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "enum": [
                 "OK",
                 "DUE_SOON",
+                "IN_GRACE",
                 "OVERDUE",
                 "UNKNOWN"
               ]
@@ -8311,14 +8430,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               ]
             },
             "odometer": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "fuel_level": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "reported_issue": {
               "type": [
@@ -13087,8 +13220,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "enum": [
               "OK",
               "DUE_SOON",
+              "IN_GRACE",
               "OVERDUE",
               "UNKNOWN"
+            ]
+          },
+          "latest_valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rule_id": {
@@ -13127,6 +13284,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "required": [
           "due_month",
           "status",
+          "latest_valid_until",
+          "days_remaining",
           "rule_id",
           "warnings",
           "last_inspected_on"
@@ -13900,8 +14059,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "enum": [
                           "OK",
                           "DUE_SOON",
+                          "IN_GRACE",
                           "OVERDUE",
                           "UNKNOWN"
+                        ]
+                      },
+                      "latest_valid_until": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "days_remaining": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "rule_id": {
@@ -13940,6 +14123,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                     "required": [
                       "due_month",
                       "status",
+                      "latest_valid_until",
+                      "days_remaining",
                       "rule_id",
                       "warnings",
                       "last_inspected_on"
@@ -14069,8 +14254,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                         "enum": [
                           "OK",
                           "DUE_SOON",
+                          "IN_GRACE",
                           "OVERDUE",
                           "UNKNOWN"
+                        ]
+                      },
+                      "latest_valid_until": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "days_remaining": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "rule_id": {
@@ -14109,6 +14318,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                     "required": [
                       "due_month",
                       "status",
+                      "latest_valid_until",
+                      "days_remaining",
                       "rule_id",
                       "warnings",
                       "last_inspected_on"
@@ -15158,8 +15369,32 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "enum": [
               "OK",
               "DUE_SOON",
+              "IN_GRACE",
               "OVERDUE",
               "UNKNOWN"
+            ]
+          },
+          "latest_valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days_remaining": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rule_id": {
@@ -15198,6 +15433,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "required": [
           "due_month",
           "status",
+          "latest_valid_until",
+          "days_remaining",
           "rule_id",
           "warnings",
           "last_inspected_on"
@@ -16419,14 +16656,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         ]
       },
       "odometer": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "fuel_level": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "reported_issue": {
         "type": [
@@ -18583,6 +18834,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "enum": [
                 "OK",
                 "DUE_SOON",
+                "IN_GRACE",
                 "OVERDUE",
                 "UNKNOWN"
               ]
@@ -19532,14 +19784,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               ]
             },
             "odometer": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "fuel_level": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "reported_issue": {
               "type": [

@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { QuickRegisterDialog, toRegisterPayload } from './QuickRegisterDialog'
 import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
 import * as workshopApi from '@/api/workshop'
-import { expectFieldErrorLinked, expectFieldValid } from '@/test/form-a11y'
+import { expectFieldErrorLinked } from '@/test/form-a11y'
 import { toast } from 'sonner'
 import { createHttpError } from '@/lib/error-utils'
 import { deWorkshop } from '@/test/de-workshop'
@@ -36,7 +36,7 @@ describe('QuickRegisterDialog', () => {
     for (const label of [qr.vin, qr.plate, qr.make, qr.model, qr.firstName, qr.lastName]) {
       expectFieldErrorLinked(screen.getByLabelText(label), qr.required)
     }
-    expectFieldValid(screen.getByLabelText(qr.year))
+    expectFieldErrorLinked(screen.getByLabelText(qr.year), qr.yearRequired)
   })
 
   it('is full screen on a phone with the primary action outside the scroll region', () => {
@@ -56,6 +56,7 @@ describe('QuickRegisterDialog', () => {
       [qr.plate]: 'W-778NEU',
       [qr.make]: 'Opel',
       [qr.model]: 'Astra',
+      [qr.year]: '2015',
       [qr.firstName]: 'Erika',
       [qr.lastName]: 'Neukundin',
     }
@@ -174,6 +175,29 @@ describe('QuickRegisterDialog', () => {
       expect(parseExistingVehicle(new Error('x'))).toBeNull()
     })
   })
+
+  describe('prefill from the search term (AUT-1949)', () => {
+    it.each([
+      ['WVWZZZ1KZAW000777', qr.vin, qr.plate],
+      ['W-777NEU', qr.plate, qr.vin],
+      ['Neukundin', qr.lastName, qr.vin],
+    ])('prefills "%s" into the matching field when opened after an empty render', (term, field, other) => {
+      const { rerender } = render(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="" />)
+      rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm={term} />)
+      expect(screen.getByLabelText(field)).toHaveValue(term)
+      expect(screen.getByLabelText(other)).toHaveValue('')
+    })
+
+    it('shows the new term on reopening after another search, without the old form state', () => {
+      const { rerender } = render(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="WVWZZZ1KZAW000777" />)
+      fireEvent.change(screen.getByLabelText(qr.make), { target: { value: 'Opel' } })
+      rerender(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+      rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+      expect(screen.getByLabelText(qr.vin)).toHaveValue('')
+      expect(screen.getByLabelText(qr.plate)).toHaveValue('W-777NEU')
+      expect(screen.getByLabelText(qr.make)).toHaveValue('')
+    })
+  })
 })
 
 describe('toRegisterPayload', () => {
@@ -183,5 +207,27 @@ describe('toRegisterPayload', () => {
       email: '', phone: '  ',
     })
     expect(out).toEqual({ vin: 'v', plate: 'p', make: 'm', model: 'x', year: 2015 })
+  })
+})
+
+describe('QuickRegisterDialog build year (AUT-1947)', () => {
+  it('starts with an empty year and refuses saving without it', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+
+    expect(screen.getByLabelText(qr.year)).toHaveValue(null)
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await screen.findByText(qr.yearRequired)
+    expect(mutate).not.toHaveBeenCalled()
+  })
+
+  it('refuses a year above next year', async () => {
+    render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText(qr.year), { target: { value: '2099' } })
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await screen.findByText(new RegExp(`^${qr.yearRange.split('{{')[0]}`))
   })
 })

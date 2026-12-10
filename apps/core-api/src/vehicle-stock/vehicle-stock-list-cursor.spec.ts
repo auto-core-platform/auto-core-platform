@@ -15,6 +15,22 @@ describe('resolveVehicleStockCursorSort', () => {
     });
   });
 
+  it('sorts Standtage by the receipt date in the reverse direction', () => {
+    expect(resolveVehicleStockCursorSort('stock_days', 'desc')).toEqual({
+      field: 'stock_days',
+      direction: 'asc',
+      config: {
+        prismaField: 'stock_received_at',
+        valueKind: 'date',
+        nullable: true,
+        invertDirection: true,
+      },
+    });
+    expect(resolveVehicleStockCursorSort('stock_days', 'asc').direction).toBe(
+      'desc',
+    );
+  });
+
   it.each(['constructor', '__proto__', 'toString'])(
     'rejects inherited property name %s',
     (sortField) => {

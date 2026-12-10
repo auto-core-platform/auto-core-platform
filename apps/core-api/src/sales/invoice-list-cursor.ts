@@ -12,6 +12,7 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
+import { vehicleSearchConditions } from '../customer/customer-search-where.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
 
@@ -215,7 +216,7 @@ function customerNameMatch(
   };
 }
 
-/** Same fields the list page searched client-side: number, customer name and status. */
+/** Searches number, customer name, status, vehicle plate/VIN, origin order number and gross amount. */
 export function buildInvoiceListWhere(
   tenantId: string,
   query: InvoiceListQuery,
@@ -232,6 +233,70 @@ export function buildInvoiceListWhere(
     tenant_id: tenantId,
     AND: [searchWhere, statusWhere(statusFilter, now, balanceIds)],
   };
+}
+
+/**
+ * Exact gross amount from a typed search: `1068`, `1068.00`, `1068,00` and `1.068,00` all give `1068.00`.
+ * Dots only as grouping (`1.068`, `1.068.000`) are thousands separators, as in the German UI.
+ */
+export function parseInvoiceSearchAmount(search: string): string | null {
+  const raw = search.replace(/\s|€/g, '');
+  if (!/^\d[\d.,]*$/.test(raw)) {
+    return null;
+  }
+  const lastComma = raw.lastIndexOf(',');
+  const lastDot = raw.lastIndexOf('.');
+  let integer = raw;
+  let fraction = '';
+  const groupedThousands = lastComma < 0 && /^\d{1,3}(\.\d{3})+$/.test(raw);
+  if (!groupedThousands && (lastComma >= 0 || lastDot >= 0)) {
+    const decimalAt = Math.max(lastComma, lastDot);
+    integer = raw.slice(0, decimalAt);
+    if (integer.includes(raw[decimalAt])) {
+      return null;
+    }
+    fraction = raw.slice(decimalAt + 1);
+  }
+  integer = integer.replace(/[.,]/g, '');
+  if (!/^\d+$/.test(integer) || !/^\d{0,2}$/.test(fraction)) {
+    return null;
+  }
+  return `${integer}.${fraction.padEnd(2, '0')}`;
+}
+
+/** Plate or VIN of the invoice vehicle, order number of the origin order and exact gross amount. */
+function invoiceReferenceMatches(
+  tenantId: string,
+  search: string,
+): Prisma.InvoiceWhereInput[] {
+  const matches: Prisma.InvoiceWhereInput[] = [];
+  const vehicleOr = vehicleSearchConditions(search);
+  if (vehicleOr.length > 0) {
+    matches.push({ vehicle: { is: { tenant_id: tenantId, OR: vehicleOr } } });
+  }
+  matches.push(
+    {
+      sales_order: {
+        is: {
+          tenant_id: tenantId,
+          order_number: { contains: search, mode: 'insensitive' },
+        },
+      },
+    },
+    {
+      workshop_order: {
+        is: {
+          tenant_id: tenantId,
+          order_number: { contains: search, mode: 'insensitive' },
+        },
+      },
+    },
+  );
+  const amount = parseInvoiceSearchAmount(search);
+  if (amount) {
+    matches.push({ total_gross: amount });
+  }
+  return matches;
 }
 
 function buildInvoiceSearchWhere(
@@ -252,6 +317,7 @@ function buildInvoiceSearchWhere(
       { invoice_number: { contains: search, mode: 'insensitive' } },
       customerNameMatch(tenantId, search.split(/\s+/)),
       { draft_number: { contains: search, mode: 'insensitive' } },
+      ...invoiceReferenceMatches(tenantId, search),
       ...(statuses.length > 0 ? [{ status: { in: statuses } }] : []),
     ],
   };

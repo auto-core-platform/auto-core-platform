@@ -44,6 +44,9 @@ export async function mockPurchaseOrder(
     if (route.request().method() !== "GET") writes.push(route.request().method());
     return route.fulfill({ json: order });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/receipts`), (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/items/item-1`), async (route) => {
     const body = JSON.parse(route.request().postData() || "{}") as { unitCost?: number };
     writes.push(body);

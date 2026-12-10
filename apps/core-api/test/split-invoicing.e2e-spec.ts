@@ -257,4 +257,74 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('COST_BEARER_PAYER_MISSING');
   });
+
+  it('AUT-2422: a customer draft is not issued or regenerated while a moved line has no draft of its own', async () => {
+    await setFlag(true);
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'WARRANTY', payer_customer_id: importerId })
+      .expect(200);
+    const orderId = await completedOrder([
+      { unitPrice: 100 },
+      { unitPrice: 60 },
+    ]);
+    const draft = await createDraft(orderId).expect(201);
+    const secondTask = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: orderId, title: 'Task 2' },
+    });
+    await asAdmin(
+      api().patch(`/api/workshop/orders/${orderId}/tasks/${secondTask.id}`),
+    )
+      .send({ costBearer: 'WARRANTY' })
+      .expect(200);
+
+    const issue = await asAdmin(
+      api().patch(`/api/invoices/${draft.body.id}/issue`),
+    );
+    expect(issue.status).toBe(409);
+    expect(issue.body.code).toBe('INVOICE_DRAFT_STALE');
+    expect(issue.body.changes.removed).toEqual(['Labor 2']);
+    const regenerate = await asAdmin(
+      api().patch(`/api/invoices/${draft.body.id}/regenerate`),
+    );
+    expect(regenerate.status).toBe(409);
+    expect(regenerate.body.code).toBe('INVOICE_DRAFT_COST_BEARER_MISSING');
+    expect(regenerate.body.missingCostBearers).toEqual(['WARRANTY']);
+
+    const stored = await prisma.invoice.findFirstOrThrow({
+      where: { id: draft.body.id },
+      include: { items: true },
+    });
+    expect(stored.status).toBe('DRAFT');
+    expect(stored.invoice_number).toBeNull();
+    expect(stored.items).toHaveLength(2);
+  });
+
+  it('AUT-2422 role matrix: regenerate and discard are closed to roles without invoice.draft.create', async () => {
+    const auth = app.get(AuthService);
+    const tenant = {
+      tenantId,
+      firebaseUid: 'unused',
+      email: 'unused@example.com',
+      role: 'ADMIN',
+    } as const;
+    const accounting = await createMemberBearer(
+      basePrisma,
+      auth,
+      tenant,
+      'ACCOUNTING',
+    );
+    const draft = await createDraft(await completedOrder([{ unitPrice: 20 }]));
+    const anyId = draft.body.id as string;
+    for (const bearer of [accounting]) {
+      await api()
+        .patch(`/api/invoices/${anyId}/regenerate`)
+        .set('Authorization', bearer)
+        .expect(403);
+      await api()
+        .delete(`/api/invoices/${anyId}`)
+        .set('Authorization', bearer)
+        .expect(403);
+    }
+    expect(await prisma.invoice.count({ where: { id: anyId } })).toBe(1);
+  });
 });

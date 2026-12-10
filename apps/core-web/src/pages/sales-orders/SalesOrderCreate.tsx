@@ -19,19 +19,22 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import {
   calculateOrderDiscount,
   calculateOrderSubtotal,
-  calculateOrderTotal,
   getLineErrors,
   lineDiscountPayload,
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
+import { SalesOrderVehicleField } from './SalesOrderVehicleField'
+import { allowedRatesFor, summarizeTax } from './sales-order-tax'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
-const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_7rem_2.75rem]'
+const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
@@ -39,11 +42,13 @@ function LineRow({
   form,
   index,
   remove,
+  allowedRates,
   available,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
+  allowedRates: readonly number[]
   /** Available stock of the picked part at the active site; unset for free-text lines. */
   available?: number
 }) {
@@ -101,6 +106,37 @@ function LineRow({
               <CardLabel htmlFor={`${id}-price`}>{t('orders.create.columns.price')}</CardLabel>
               <Input type="number" step="0.01" min="0" {...field} id={`${id}-price`} className="min-h-11" aria-invalid={Boolean(errors.unit_price)} />
               {fieldError('unit_price')}
+            </>
+          )}
+        />
+      </div>
+      <div role="cell" className="min-w-0">
+        <FormField
+          control={form.control}
+          name={`items.${index}.tax_rate`}
+          render={({ field }) => (
+            <>
+              <CardLabel>{t('orders.create.columns.tax')}</CardLabel>
+              <Select
+                value={field.value === undefined ? '' : String(field.value)}
+                onValueChange={(value) => field.onChange(Number(value))}
+                disabled={allowedRates.length === 0}
+              >
+                <SelectTrigger
+                  className="min-h-11 min-w-[5.5rem]"
+                  aria-label={t('orders.create.taxRateAria', { index: index + 1 })}
+                  data-testid={`sales-order-tax-rate-${index}`}
+                >
+                  <SelectValue placeholder="–" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowedRates.map((rate) => (
+                    <SelectItem key={rate} value={String(rate)}>
+                      {rate} %
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </>
           )}
         />
@@ -168,9 +204,17 @@ function LineRow({
 export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<SalesOrderForm>; lines: Lines }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
-  const watchedItems = form.watch('items')
-  const currentTotal = calculateOrderTotal(watchedItems)
-  const discountTotal = calculateOrderDiscount(watchedItems)
+  const items = form.watch('items')
+  // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
+  const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
+  const [kept, setKept] = useState<readonly number[]>([])
+  useEffect(() => {
+    if (inferred.length > 0) setKept(inferred)
+  }, [inferred])
+  const allowedRates = inferred.length > 0 ? inferred : kept
+  // Net of every line after its discount, so the footer matches the totals the API stores.
+  const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
+  const discountTotal = calculateOrderDiscount(items)
 
   const [stock, setStock] = useState<Record<string, number>>({})
 
@@ -205,6 +249,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
             <span role="columnheader">{t('orders.create.columns.description')}</span>
             <span role="columnheader">{t('orders.create.columns.qty')}</span>
             <span role="columnheader">{t('orders.create.columns.price')}</span>
+            <span role="columnheader">{t('orders.create.columns.tax')}</span>
             <span role="columnheader">{t('orders.create.columns.total')}</span>
             <span role="columnheader" aria-hidden="true" />
           </LineHeaderRow>
@@ -221,6 +266,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
                 form={form}
                 index={index}
                 remove={remove}
+                allowedRates={allowedRates}
                 available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
               />
             ))
@@ -230,7 +276,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
           <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
             <div className="flex justify-end gap-4">
               <dt>{t('orders.create.subtotal')}</dt>
-              <dd>{formatCurrency(calculateOrderSubtotal(watchedItems))}</dd>
+              <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
             </div>
             <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
               <dt>{t('orders.create.discountTotal')}</dt>
@@ -238,10 +284,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
             </div>
           </dl>
         )}
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.create.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(currentTotal)}</span>
-        </div>
+        <OrderTotalsFooter summary={summary} />
       </CardContent>
     </Card>
   )
@@ -250,6 +293,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
 export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
+    vehicle_id: data.vehicle_id || null,
     notes: data.notes,
     items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
@@ -276,6 +320,7 @@ export default function SalesOrderCreate() {
   const form = useForm<SalesOrderForm>({
     defaultValues: {
       customer_id: '',
+      vehicle_id: '',
       notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
     },
@@ -334,6 +379,7 @@ export default function SalesOrderCreate() {
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
                             field.onChange(customer?.id ?? '')
+                            form.setValue('vehicle_id', '', { shouldDirty: true })
                             form.clearErrors('customer_id')
                           }}
                         />
@@ -343,6 +389,7 @@ export default function SalesOrderCreate() {
                   </FormItem>
                 )}
               />
+              <SalesOrderVehicleField form={form} />
               <div className="mt-4">
                 <FormField
                   control={form.control}

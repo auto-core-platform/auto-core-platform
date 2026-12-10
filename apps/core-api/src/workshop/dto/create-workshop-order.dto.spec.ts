@@ -1,6 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { WorkshopOrderStatus } from '@prisma/client';
+import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import { CreateWorkshopOrderDto } from './create-workshop-order.dto.js';
 
 const vehicleId = '550e8400-e29b-41d4-a716-446655440000';
@@ -32,5 +32,50 @@ describe('CreateWorkshopOrderDto', () => {
     const errors = await validate(dto);
 
     expect(errors.some((error) => error.property === 'status')).toBe(true);
+  });
+
+  it('accepts a §57a order without odometer and fuel level', async () => {
+    const dto = plainToInstance(CreateWorkshopOrderDto, {
+      vehicleId,
+      customerId,
+      createPickerlTask: true,
+    });
+
+    await expect(validate(dto)).resolves.toEqual([]);
+  });
+
+  it('still rejects an invalid odometer on a §57a order', async () => {
+    const dto = plainToInstance(CreateWorkshopOrderDto, {
+      vehicleId,
+      customerId,
+      createPickerlTask: true,
+      odometer: -5,
+    });
+
+    const errors = await validate(dto);
+
+    expect(errors.some((error) => error.property === 'odometer')).toBe(true);
+  });
+
+  it('accepts a stock prep without a fuel level', async () => {
+    const dto = plainToInstance(CreateWorkshopOrderDto, {
+      vehicleId,
+      purpose: WorkshopOrderPurpose.STOCK_PREP,
+      odometer: 21800,
+    });
+
+    await expect(validate(dto)).resolves.toEqual([]);
+  });
+
+  it('still requires a fuel level for a customer repair', async () => {
+    const dto = plainToInstance(CreateWorkshopOrderDto, {
+      vehicleId,
+      customerId,
+      odometer: 1,
+    });
+
+    const errors = await validate(dto);
+
+    expect(errors.some((error) => error.property === 'fuelLevel')).toBe(true);
   });
 });

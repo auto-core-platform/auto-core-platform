@@ -3,6 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import {
   AlertTriangle,
   ClipboardCheck,
+  CalendarPlus,
   Download,
   PlayCircle,
   Plus,
@@ -18,6 +19,7 @@ import { isWorkshopEstimateOrderOpen } from '@/features/workshop/workshop-estima
 import { canOpenEstimate } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
+import { buildPlannerCreateHref } from '@/features/workshop/planner/free-slots'
 import { workOrderDetailPath } from './work-order-detail-actions'
 
 export type WorkOrderEstimateActionRecord = {
@@ -26,6 +28,8 @@ export type WorkOrderEstimateActionRecord = {
   isLocked: boolean
   estimate: WorkshopEstimate | null
   waitingCustomerTaskCount: number
+  /** The order's vehicle; "Termin planen" opens the planner for this order and vehicle. */
+  vehicleId?: string | null
 }
 
 export type WorkOrderEstimatePageHandlers = {
@@ -83,6 +87,19 @@ function hasOverrunBanner(overrun: WorkshopEstimateOverrunWarning | null): boole
   return overrun !== null && (overrun.total_over_threshold || overrun.new_work_lines)
 }
 
+/**
+ * The open version that already covers the current order total: the newest version is sent, awaits the customer's
+ * answer, and carries the amount of the overrun. Then no further revision or customer notice is offered (AUT-1923).
+ */
+export function pendingVersionCoveringOverrun(
+  estimate: WorkshopEstimate | null,
+): WorkshopEstimateVersionSummary | null {
+  const overrun = estimate?.overrun_warning ?? null
+  const latest = latestEstimateVersion(estimate)
+  if (!overrun || latest?.status !== 'SENT' || latest.total_gross === null) return null
+  return Number(latest.total_gross) === Number(overrun.current_total_gross) ? latest : null
+}
+
 function canReviseEstimate(record: WorkOrderEstimateActionRecord): boolean {
   const latest = latestEstimateVersion(record.estimate)
   return canEditEstimate(record) && latest !== null && latest.status !== 'DRAFT'
@@ -92,6 +109,7 @@ function canNotifyEstimateOverrun(record: WorkOrderEstimateActionRecord): boolea
   const overrun = record.estimate?.overrun_warning ?? null
   return (
     hasOverrunBanner(overrun) &&
+    pendingVersionCoveringOverrun(record.estimate) === null &&
     !record.isLocked &&
     record.orderStatus !== 'INVOICED' &&
     overrun?.requires_customer_notice === true
@@ -173,6 +191,7 @@ export function createWorkOrderEstimateActions(
       isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         hasOverrunBanner(record.estimate?.overrun_warning ?? null) &&
+        pendingVersionCoveringOverrun(record.estimate) === null &&
         canReviseEstimate(record) &&
         isEstimateSendEnabled(record.estimate),
       run: pageOrLink(
@@ -208,6 +227,23 @@ export function createWorkOrderEstimateActions(
         ENTITY_ACTION_IDS.workOrderRecordEstimateDecision,
         (page) => page.recordEstimateDecision,
       ),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderPlanAppointment,
+      kind: 'navigate',
+      label: t('estimateCard.nextSteps.planAppointment'),
+      icon: CalendarPlus,
+      isAllowed: canOpenEstimate,
+      isEnabled: (record) =>
+        canEditEstimate(record) &&
+        record.orderStatus === 'INTAKE' &&
+        Boolean(record.vehicleId) &&
+        latestEstimateVersion(record.estimate)?.status === 'APPROVED',
+      run: (record, context) => {
+        if (record.vehicleId) {
+          context.navigate(buildPlannerCreateHref({ vehicleId: record.vehicleId, orderId: record.orderId }))
+        }
+      },
     },
     {
       id: ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,

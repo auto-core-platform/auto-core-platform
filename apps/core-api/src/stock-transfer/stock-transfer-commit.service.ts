@@ -2,12 +2,17 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   calendarYearInTimeZone,
   resolvePrefixYear,
 } from '../sales/helpers/invoice-number.helpers.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
+import {
+  buildStockTransferNotification,
+  type StockTransferNoticeKind,
+} from './stock-transfer.notification.js';
 import {
   serializeStockTransfer,
   SerializedStockTransfer,
@@ -23,6 +28,7 @@ export class StockTransferCommitService {
     @Inject(TenantContextService)
     private readonly tenantContext: TenantContextService,
     private readonly realtimeService: DashboardRealtimeService,
+    private readonly notificationOutbox: NotificationOutboxService,
   ) {}
 
   async generateTransferNumber(tx: Prisma.TransactionClient) {
@@ -108,8 +114,19 @@ export class StockTransferCommitService {
     mutation: (
       tx: Prisma.TransactionClient,
     ) => Promise<StockTransferWithSitesAndLines>,
+    notice?: StockTransferNoticeKind,
   ): Promise<SerializedStockTransfer> {
-    const transfer = await this.prisma.$transaction(mutation);
+    const transfer = await this.prisma.$transaction(async (tx) => {
+      const changed = await mutation(tx);
+      if (notice) {
+        // Same transaction as the state change: no step without its notice (AUT-1682).
+        await this.notificationOutbox.enqueueInTx(
+          tx,
+          buildStockTransferNotification(access.tenantId, notice, changed),
+        );
+      }
+      return changed;
+    });
     try {
       await this.emitTransferUpdated(access.tenantId, action, transfer);
     } catch (error) {
@@ -120,6 +137,7 @@ export class StockTransferCommitService {
     }
     return serializeStockTransfer(transfer, {
       includeSourceBin: access.accessBySite.has(transfer.from_site_id),
+      viewerUserId: access.userId,
     });
   }
 

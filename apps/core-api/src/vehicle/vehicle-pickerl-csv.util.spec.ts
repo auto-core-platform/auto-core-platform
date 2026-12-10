@@ -17,8 +17,9 @@ const companyRow: PickerlDueCsvRow = {
   },
   pickerl_due: {
     due_month: '2026-11',
-    status: 'DUE_SOON',
+    status: 'IN_GRACE',
     last_inspected_on: '2025-11-02',
+    latest_valid_until: '2027-03-31',
   },
 };
 
@@ -31,7 +32,7 @@ describe('buildPickerlDueCsv', () => {
     expect(buildPickerlDueCsv([companyRow])).toBe(
       [
         PICKERL_DUE_CSV_HEADER,
-        'W-123AB,Volkswagen Golf,Demo Autohaus GmbH,2026-11,DUE_SOON,2025-11-02,0043 1 000 000,office@example.test',
+        'W-123AB,Volkswagen Golf,Demo Autohaus GmbH,2026-11,IN_GRACE,2025-11-02,0043 1 000 000,office@example.test,2027-03-31',
       ].join('\n'),
     );
   });
@@ -54,7 +55,7 @@ describe('buildPickerlDueCsv', () => {
       },
     ]).split('\n');
 
-    expect(line).toBe('W-2,Audi A4,Max Mustermann,,UNKNOWN,,,');
+    expect(line).toBe('W-2,Audi A4,Max Mustermann,,UNKNOWN,,,,');
   });
 
   it('leaves customer columns empty when the vehicle has no customer', () => {
@@ -62,7 +63,7 @@ describe('buildPickerlDueCsv', () => {
       { ...companyRow, customer: null, plate: 'P-9' },
     ]).split('\n');
 
-    expect(line).toBe('P-9,Volkswagen Golf,,2026-11,DUE_SOON,2025-11-02,,');
+    expect(line).toBe('P-9,Volkswagen Golf,,2026-11,IN_GRACE,2025-11-02,,,2027-03-31');
   });
 
   it('quotes values that contain commas or quotes', () => {

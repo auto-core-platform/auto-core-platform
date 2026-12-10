@@ -50,6 +50,8 @@ import {
   type OverDeliveryDecision,
 } from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
+import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
@@ -164,6 +166,9 @@ export default function PurchaseOrderDetail() {
             editAccess={editAccess}
           />
         </div>
+        <div className="lg:col-span-3">
+          <PurchaseOrderReceipts po={po} />
+        </div>
       </div>
 
       <ReceiveGoodsDialog
@@ -229,6 +234,7 @@ function ReceiveGoodsDialog({
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
+  const receiveDocument = useReceiveDocument();
 
 
   const handleQuantityChange = (itemId: string, qty: number) => {
@@ -255,6 +261,7 @@ function ReceiveGoodsDialog({
       {
         orderId: po.id,
         items: itemsToReceive,
+        ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
       {
@@ -268,6 +275,7 @@ function ReceiveGoodsDialog({
           });
           onOpenChange(false);
           setReceiveQuantities({});
+          receiveDocument.reset();
           setDecisions({});
         },
         onError: (error) => {
@@ -368,6 +376,11 @@ function ReceiveGoodsDialog({
         </div>
 
         {hasExcess && <OverDeliveryHint undecided={undecided} />}
+
+        <ReceiveDocumentFields
+          values={receiveDocument.values}
+          onChange={receiveDocument.setValues}
+        />
 
         <DialogFooter>
           {!hasQuantity ? (

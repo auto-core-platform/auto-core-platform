@@ -3,6 +3,7 @@ import {
   buildSlotCreateHref,
   formatSlotParts,
   hoursToMinutes,
+  buildPlannerCreateHref,
   parseCreatePrefillParams,
 } from './free-slots'
 
@@ -53,5 +54,28 @@ describe('slot create link', () => {
         new URLSearchParams(`bayId=b&start=${slot.endAt}&end=${slot.startAt}`),
       ),
     ).toBeNull()
+  })
+})
+
+describe('buildPlannerCreateHref', () => {
+  it('builds the create link with vehicle and trimmed reason', () => {
+    const href = buildPlannerCreateHref({ vehicleId: 'veh-1', reason: '  Check  ' })
+    const url = new URL(href, 'http://x')
+    expect(url.searchParams.get('action')).toBe('create')
+    expect(url.searchParams.get('vehicleId')).toBe('veh-1')
+    expect(url.searchParams.get('reason')).toBe('Check')
+  })
+
+  it('omits an empty reason and round-trips through the parser', () => {
+    const url = new URL(buildPlannerCreateHref({ vehicleId: 'veh-1', reason: ' ' }), 'http://x')
+    expect(url.searchParams.has('reason')).toBe(false)
+    expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1' })
+  })
+
+  it('carries the order to schedule, only together with a vehicle', () => {
+    const href = buildPlannerCreateHref({ vehicleId: 'veh-1', orderId: 'order-9' })
+    const url = new URL(href, 'http://x')
+    expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1', orderId: 'order-9' })
+    expect(parseCreatePrefillParams(new URLSearchParams('orderId=order-9'))).toBeNull()
   })
 })

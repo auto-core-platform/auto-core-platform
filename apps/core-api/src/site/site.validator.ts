@@ -12,6 +12,7 @@ import {
 } from './dto/site.dto.js';
 import { findCountryPack } from '../common/country-pack/country-pack.registry.js';
 import { SYSTEM_LOCATION_TYPE } from './site.constants.js';
+import { LEGAL_ENTITY_ERROR_CODES } from './legal-entity.errors.js';
 
 export type ResolvedSiteCreateDefaults = {
   timezone: string;
@@ -37,9 +38,10 @@ export function validateLegalEntityCreateInput(
   }
 
   if (existing) {
-    throw new ConflictException(
-      'A legal entity with that name already exists in this tenant.',
-    );
+    throw new ConflictException({
+      code: LEGAL_ENTITY_ERROR_CODES.NAME_TAKEN,
+      message: 'A legal entity with that name already exists in this tenant.',
+    });
   }
 }
 

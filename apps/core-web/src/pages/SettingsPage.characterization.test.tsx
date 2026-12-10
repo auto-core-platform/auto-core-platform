@@ -18,7 +18,7 @@ import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
 const defaultFinanceData = { lock_date: null as string | null, invoice_prefix: 'RE', next_invoice_number: 1 }
@@ -235,6 +235,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
       })
       expect(screen.queryByText(content)).not.toBeInTheDocument()
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
+      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted, { id: 'settings-section-restricted' })
     },
   )
 
@@ -397,18 +398,14 @@ describe('SettingsPage characterization: finance tab', () => {
     })
   })
 
-  it('omits an unedited lock date and coerces an unparsable invoice number to 0', async () => {
+  it('blocks saving an empty invoice number and shows the field error (AUT-1652)', async () => {
     renderSettings('/finance')
 
     fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.nextNumber), { target: { value: '' } })
     submitFinanceForm()
 
-    await waitFor(() => {
-      expect(updateFinanceSettingsResult.mutateAsync).toHaveBeenCalledWith({
-        invoice_prefix: 'RE',
-        next_invoice_number: 0,
-      })
-    })
+    expect(await screen.findByText(deSettings.finance.invoicing.nextNumberInvalid)).toBeInTheDocument()
+    expect(updateFinanceSettingsResult.mutateAsync).not.toHaveBeenCalled()
   })
 
   it('shows an error toast when saving fails', async () => {

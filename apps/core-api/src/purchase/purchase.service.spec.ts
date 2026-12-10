@@ -100,6 +100,13 @@ describe('PurchaseService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    purchaseReceiptLine: {
+      createMany: jest.fn(),
+    },
+    purchaseReceipt: {
+      create: jest.fn().mockResolvedValue({ id: 'receipt-1' }),
+      findMany: jest.fn(),
+    },
     user: {
       findUnique: jest.fn(),
     },
@@ -252,6 +259,61 @@ describe('PurchaseService', () => {
     });
   });
 
+  describe('listReceipts', () => {
+    it('maps receipts of the order with delivery note, date and user', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'order1',
+      });
+      mockPrismaService.purchaseReceipt.findMany.mockResolvedValue([
+        {
+          id: 'r1',
+          delivery_note_number: 'LS-4711',
+          received_on: new Date('2026-12-01T00:00:00.000Z'),
+          note: null,
+          createdAt: new Date('2026-12-01T09:00:00.000Z'),
+          received_by_user: {
+            id: 'u1',
+            firstName: 'Anna',
+            lastName: 'Teile',
+            email: 'a@example.test',
+          },
+          lines: [
+            {
+              id: 'l1',
+              purchase_order_item_id: 'poi1',
+              quantity: new Decimal(6),
+            },
+          ],
+        },
+      ]);
+
+      const result = await service.listReceipts('order1');
+
+      expect(mockPrismaService.purchaseReceipt.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', purchase_order_id: 'order1' },
+        }),
+      );
+      expect(result).toEqual([
+        expect.objectContaining({
+          delivery_note_number: 'LS-4711',
+          received_on: '2026-12-01',
+          received_by: { id: 'u1', name: 'Anna Teile' },
+          lines: [{ purchase_order_item_id: 'poi1', quantity: 6 }],
+        }),
+      ]);
+    });
+
+    it('returns 404 for an order outside the active site', async () => {
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(null);
+
+      await expect(service.listReceipts('other')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrismaService.purchaseReceipt.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('receiveItems', () => {
     it('should receive items and record ledger transaction', async () => {
       const mockPO = {
@@ -384,7 +446,7 @@ describe('PurchaseService', () => {
           site_id: 'site-1',
           status: PurchaseOrderStatus.DRAFT,
         },
-        data: { status: PurchaseOrderStatus.SENT },
+        data: { status: PurchaseOrderStatus.SENT, sent_at: expect.any(Date) },
       });
     });
 
@@ -1011,6 +1073,89 @@ describe('PurchaseService', () => {
       expect(
         mockPrismaService.purchaseOrderItem.deleteMany,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updatePurchaseOrder (expected delivery date)', () => {
+    const open = (status: PurchaseOrderStatus) =>
+      mockPrismaService.purchaseOrder.findFirst.mockResolvedValue({
+        id: 'po-1',
+        site_id: 'site-1',
+        status,
+        items: [],
+      });
+
+    it('WHEN a delivery day is set on a sent order THEN it is stored as a calendar date', async () => {
+      open(PurchaseOrderStatus.SENT);
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 1,
+      });
+
+      await service.updatePurchaseOrder('po-1', {
+        expectedDeliveryDate: '2026-12-24',
+      });
+
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'po-1',
+          tenant_id: 'tenant-1',
+          status: { not: PurchaseOrderStatus.COMPLETED },
+        },
+        data: { expected_delivery_date: new Date('2026-12-24T00:00:00.000Z') },
+      });
+    });
+
+    it('WHEN the delivery day is null THEN it is cleared', async () => {
+      open(PurchaseOrderStatus.DRAFT);
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 1,
+      });
+
+      await service.updatePurchaseOrder('po-1', { expectedDeliveryDate: null });
+
+      expect(mockPrismaService.purchaseOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { expected_delivery_date: null } }),
+      );
+    });
+
+    it('WHEN the order is completed THEN the delivery day is rejected with 409', async () => {
+      open(PurchaseOrderStatus.COMPLETED);
+      await expect(
+        service.updatePurchaseOrder('po-1', {
+          expectedDeliveryDate: '2026-12-24',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it.each(['0002-12-16', '2101-01-01'])(
+      'WHEN the year of %s is implausible THEN it is rejected with 400',
+      async (value) => {
+        open(PurchaseOrderStatus.SENT);
+        await expect(
+          service.updatePurchaseOrder('po-1', { expectedDeliveryDate: value }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      },
+    );
+
+    it('WHEN the order completes concurrently THEN the update answers 409 instead of a silent no-op', async () => {
+      open(PurchaseOrderStatus.SENT);
+      mockPrismaService.purchaseOrder.updateMany.mockResolvedValue({
+        count: 0,
+      });
+      await expect(
+        service.updatePurchaseOrder('po-1', {
+          expectedDeliveryDate: '2026-12-24',
+        }),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('WHEN the date does not exist THEN it is rejected with 400', async () => {
+      open(PurchaseOrderStatus.SENT);
+      await expect(
+        service.updatePurchaseOrder('po-1', {
+          expectedDeliveryDate: '2026-02-31',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 

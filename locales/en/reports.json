@@ -14,7 +14,7 @@
       "week": "Week",
       "month": "Month"
     },
-    "total": "Total",
+    "totalPeriod": "Period total",
     "inactive": "inactive",
     "never": "Never",
     "laborPerformance": {

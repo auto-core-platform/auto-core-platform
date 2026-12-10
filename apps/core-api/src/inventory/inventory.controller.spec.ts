@@ -19,6 +19,7 @@ describe('InventoryController', () => {
     findAll: jest.fn(),
     findAllWithCursor: jest.fn(),
     findOne: jest.fn(),
+    createItem: jest.fn(),
   };
   const mockLedgerService = {
     getTransactionHistoryPage: jest.fn(),
@@ -28,6 +29,7 @@ describe('InventoryController', () => {
     receiveStock: jest.fn(),
     adjustStock: jest.fn(),
     updateItem: jest.fn(),
+    createItemWithInitialStock: jest.fn(),
   };
   const mockGuardedPrice = {
     patchGuardedPrice: jest.fn(),
@@ -103,7 +105,16 @@ describe('InventoryController', () => {
     });
 
     it('should forward the vendor brand filters to inventoryService.findAll', async () => {
-      await controller.findAll('1', '10', undefined, undefined, undefined, undefined, 'v-1', 'v-2');
+      await controller.findAll(
+        '1',
+        '10',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'v-1',
+        'v-2',
+      );
 
       expect(service.findAll).toHaveBeenCalledWith(
         expect.objectContaining({ vendorId: 'v-1', notVendorId: 'v-2' }),
@@ -205,6 +216,23 @@ describe('InventoryController', () => {
           )
         ).data,
       ).toHaveLength(20);
+    });
+  });
+
+  describe('createItem', () => {
+    const base = { sku: 'A-1', name: 'Teil', cost_price: 1, retail_price: 2 };
+
+    it('uses the plain create path without opening stock', async () => {
+      mockInventoryService.createItem.mockResolvedValue({ id: 'i1' });
+      await expect(controller.createItem(base)).resolves.toEqual({ id: 'i1' });
+      expect(mockMutationsService.createItemWithInitialStock).not.toHaveBeenCalled();
+    });
+
+    it('books opening stock through the mutations service in one step', async () => {
+      const initial_stock = { locationId: 'loc-1', quantity: 2 };
+      mockMutationsService.createItemWithInitialStock.mockResolvedValue({ id: 'i2' });
+      await expect(controller.createItem({ ...base, initial_stock })).resolves.toEqual({ id: 'i2' });
+      expect(mockMutationsService.createItemWithInitialStock).toHaveBeenCalledWith({ ...base, initial_stock });
     });
   });
 });

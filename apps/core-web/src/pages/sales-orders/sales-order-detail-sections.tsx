@@ -5,13 +5,42 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { formatInvoiceNumber } from '@/lib/format/display'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { cn, formatCurrency } from '@/lib/utils'
+import { vehicleOptionLabel } from './sales-order-form'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 
-const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_5rem_7rem_7rem_7rem]'
+const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
+
+export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
+  const { t } = useTranslation('sales')
+
+  return (
+    <Card data-testid="sales-order-invoice-card">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
+          <StatusBadge status={invoice.status} />
+        </div>
+        <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
+          <Link to={salesOrderInvoiceHref(invoice)}>
+            {t(openInvoiceLabelKey(invoice))}
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')
@@ -75,9 +104,9 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
         <CardTitle className="text-base font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="font-medium">
-          {vehicle.make} {vehicle.model}
-        </div>
+        <Button variant="link" className="h-auto px-0 font-medium" asChild>
+          <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
+        </Button>
         <div className="text-sm text-muted-foreground">{vehicle.year}</div>
         <div className="mt-2 text-sm">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>
@@ -179,6 +208,10 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
           </div>
         )}
       </div>
+      <div role="cell">
+        <CardLabel>{t('orders.detail.columns.tax')}</CardLabel>
+        {Number(item.tax_rate)} %
+      </div>
       <div role="cell" className="@xl:text-right">
         <CardLabel>{t('orders.detail.columns.total')}</CardLabel>
         {formatCurrency(Number(item.total))}
@@ -222,15 +255,17 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
             <span role="columnheader">{t('orders.detail.columns.qty')}</span>
             <span role="columnheader">{t('orders.detail.columns.picked')}</span>
             <span role="columnheader">{t('orders.detail.columns.price')}</span>
+            <span role="columnheader">{t('orders.detail.columns.tax')}</span>
             <span role="columnheader" className="text-right">{t('orders.detail.columns.total')}</span>
           </LineHeaderRow>
           <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
         </div>
         <SalesOrderDiscountSummary items={order.items} />
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.detail.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(Number(order.total_amount))}</span>
-        </div>
+        <OrderTotalsFooter
+          summary={summarizeTax(
+            order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
+          )}
+        />
       </CardContent>
     </Card>
   )

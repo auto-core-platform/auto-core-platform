@@ -19,7 +19,9 @@
   },
   "aria": {
     "mainNavigation": "Main navigation",
-    "navigatedTo": "Navigated to {{title}}"
+    "navigatedTo": "Navigated to {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} open step",
+    "stockTransfersOpenSteps_other": "{{count}} open steps"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -131,6 +133,7 @@
     "emptyMechanicHint": "Try a task title, plate or order number.",
     "unavailable": "Search is temporarily unavailable.",
     "groupUnavailable": "These results are temporarily unavailable.",
+    "didYouMean": "Did you mean …",
     "part": {
       "quantity": "{{quantity}} pcs",
       "noBin": "No bin",
@@ -151,6 +154,7 @@
       "workshopOrder": "Workshop orders",
       "mechanicTask": "My tasks",
       "appointment": "Appointments",
+      "bookingRequest": "Online requests",
       "estimate": "Estimates",
       "salesOrder": "Sales orders",
       "vehicleSale": "Vehicle sales",
@@ -162,6 +166,7 @@
       "vendor": "Vendors",
       "purchaseOrder": "Purchase orders",
       "purchaseInvoice": "Purchase bills",
+      "stockTransfer": "Stock transfers",
       "employee": "Employees",
       "user": "Users",
       "legalEntity": "Legal entities",
@@ -217,6 +222,10 @@
         "label": "Create item",
         "description": "Add a new stock item."
       },
+      "createStockTransfer": {
+        "label": "New stock transfer",
+        "description": "Move parts between sites."
+      },
       "createTyreSet": {
         "label": "Store tyre set",
         "description": "Set, measurement and storage in one step"
@@ -229,6 +238,10 @@
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
+      },
+      "createEstimate": {
+        "label": "New estimate",
+        "description": "Pick customer and vehicle, then add items."
       }
     }
   },

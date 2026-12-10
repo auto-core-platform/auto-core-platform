@@ -2,10 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
-import { usePlatformTenants } from '@/api/platform-tenants'
+import { type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
 import deErrors from '../../../../../locales/de/errors.json'
 import dePlatform from '../../../../../locales/de/platform.json'
 import PlatformTenantsPage from './PlatformTenantsPage'
+import { pageOpenSetupTenants } from './useTenantList'
+import { isOnboardingOpen } from './PlatformTenantOnboarding'
 
 const createMutateAsync = vi.fn()
 const updateMutateAsync = vi.fn()
@@ -20,6 +22,12 @@ const platformTenantsResult = {
         slug: 'north-branch',
         isActive: true,
         memberCount: 7,
+        onboarding: {
+          steps: { adminInvited: true, legalEntity: true, site: false, financeSettings: false, firstData: false },
+          doneCount: 2,
+          totalCount: 5,
+          nextStep: 'site',
+        },
         createdAt: '2026-04-23T10:00:00.000Z',
         updatedAt: '2026-04-23T10:00:00.000Z',
       },
@@ -46,6 +54,12 @@ vi.mock('@/api/platform-tenants', () => ({
     isError: false,
   })),
   useInvitePlatformTenantAdmin: vi.fn(() => ({ mutateAsync: inviteMutateAsync, isPending: false })),
+  usePlatformTenantHistory: vi.fn(() => ({
+    data: { data: [] },
+    error: null,
+    isLoading: false,
+    refetch: vi.fn(),
+  })),
 }))
 
 beforeEach(() => {
@@ -135,6 +149,7 @@ describe('PlatformTenantsPage', () => {
     expect(screen.getByRole('button', { name: dePlatform.tenants.createButton })).toBeInTheDocument()
     expect(screen.getByText('North Branch')).toBeInTheDocument()
     expect(screen.queryByText('Tarif')).not.toBeInTheDocument()
+    expect(screen.getByText(dePlatform.tenants.columns.updatedAt)).toBeInTheDocument()
     expect(vi.mocked(usePlatformTenants)).toHaveBeenCalledWith({
       includeInactive: true,
       search: undefined,
@@ -397,5 +412,63 @@ describe('PlatformTenantsPage', () => {
     const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
     if (locked) expect(deactivate).toBeDisabled()
     else expect(deactivate).toBeEnabled()
+  })
+})
+
+describe('isOnboardingOpen', () => {
+  const base = platformTenantsResult.data.data[0]
+  const withDone = (doneCount: number): PlatformTenant => ({
+    ...base,
+    customFieldsEnabled: false,
+    publicApiWriteEnabled: false,
+    onboarding: { ...base.onboarding, doneCount, nextStep: null },
+  })
+
+  it.each([
+    [0, true],
+    [4, true],
+    [5, false],
+  ])('treats %i of 5 steps done as open=%s, so the filter keeps only open tenants', (doneCount, open) => {
+    expect(isOnboardingOpen(withDone(doneCount))).toBe(open)
+    expect([withDone(doneCount)].filter(isOnboardingOpen)).toHaveLength(open ? 1 : 0)
+  })
+})
+
+describe('pageOpenSetupTenants', () => {
+  const base = platformTenantsResult.data.data[0]
+  const tenant = (id: string, doneCount: number): PlatformTenant => ({
+    ...base,
+    id,
+    customFieldsEnabled: false,
+    publicApiWriteEnabled: false,
+    onboarding: { ...base.onboarding, doneCount, nextStep: null },
+  })
+  const loaded = [tenant('a', 5), tenant('b', 0), tenant('c', 3), tenant('d', 5), tenant('e', 4)]
+
+  it.each([
+    [1, ['b', 'c'], 2],
+    [2, ['e'], 2],
+    [9, ['e'], 2],
+  ])('page %i of the open tenants lists %j of %i pages and never a finished tenant', (page, ids, pageCount) => {
+    const result = pageOpenSetupTenants(loaded, page, 2)
+    expect(result.rows.map((row) => row.id)).toEqual(ids)
+    expect(result.pageCount).toBe(pageCount)
+  })
+
+  it('applies the sort of the URL to the loaded open tenants, newest first without a sort', () => {
+    const named = [{ ...tenant('b', 0), name: 'Zeta' }, { ...tenant('c', 3), name: 'Alpha' }]
+    expect(pageOpenSetupTenants(named, 1, 10).rows.map((row) => row.name)).toEqual(['Zeta', 'Alpha'])
+    expect(pageOpenSetupTenants(named, 1, 10, { sortField: 'name', sortDirection: 'asc' }).rows.map((row) => row.name)).toEqual([
+      'Alpha',
+      'Zeta',
+    ])
+    expect(pageOpenSetupTenants(named, 1, 10, { sortField: 'name', sortDirection: 'desc' }).rows.map((row) => row.name)).toEqual([
+      'Zeta',
+      'Alpha',
+    ])
+  })
+
+  it('has one empty page when every tenant is set up', () => {
+    expect(pageOpenSetupTenants([tenant('a', 5)], 1, 10)).toEqual({ rows: [], pageCount: 1 })
   })
 })

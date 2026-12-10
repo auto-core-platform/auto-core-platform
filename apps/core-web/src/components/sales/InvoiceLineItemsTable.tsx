@@ -3,11 +3,16 @@ import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
 
 import { invoiceEditorLineDiscount, type InvoiceEditorItem } from "@/hooks/useInvoiceEditor"
-import { formatCurrency } from "@/lib/utils"
-import { invoiceLineErrors, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
+import {
+  invoiceLineErrors,
+  invoiceTaxRateInvalid,
+  invoiceTaxRateOptions,
+  invoiceTotalIsNegative,
+} from "@/lib/invoice-line-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { cn } from "@/lib/utils"
+import { mobileNativeSelectClass } from "@/lib/mobile-field-text"
+import { cn, formatCurrency } from "@/lib/utils"
 
 /** Three columns on a narrow container (card per line), one row of seven at 42rem and up. */
 const ROW_GRID =
@@ -24,6 +29,7 @@ function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.Re
 
 interface InvoiceLineItemsTableProps {
   items: InvoiceEditorItem[]
+  allowedTaxRates: readonly number[]
   onUpdateItem: (index: number, changes: Partial<InvoiceEditorItem>) => void
   onRemoveItem: (index: number) => void
   onOpenPartSearch: (index: number) => void
@@ -32,6 +38,7 @@ interface InvoiceLineItemsTableProps {
 
 export function InvoiceLineItemsTable({
   items,
+  allowedTaxRates,
   onUpdateItem,
   onRemoveItem,
   onOpenPartSearch,
@@ -123,15 +130,25 @@ export function InvoiceLineItemsTable({
               </div>
               <div role="cell" className="min-w-0">
                 <FieldLabel htmlFor={`${id}-tax`}>{t('invoiceEditor.lineItemsTable.tax')}</FieldLabel>
-                <Input
+                <select
                   id={`${id}-tax`}
-                  className="min-h-11"
-                  type="number"
-                  min="0"
-                  max="100"
+                  className={`${mobileNativeSelectClass} min-h-11 min-w-[6rem]`}
                   value={item.tax_rate}
-                  onChange={(e) => onUpdateItem(index, { tax_rate: parseFloat(e.target.value) || 0 })}
-                />
+                  onChange={(e) => onUpdateItem(index, { tax_rate: Number(e.target.value) })}
+                  aria-invalid={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) || undefined}
+                  aria-describedby={invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) ? `${id}-tax-error` : undefined}
+                >
+                  {invoiceTaxRateOptions(item.tax_rate, allowedTaxRates).map((rate) => (
+                    <option key={rate} value={rate} disabled={invoiceTaxRateInvalid(rate, allowedTaxRates)}>
+                      {rate} %
+                    </option>
+                  ))}
+                </select>
+                {invoiceTaxRateInvalid(item.tax_rate, allowedTaxRates) && (
+                  <p id={`${id}-tax-error`} role="alert" className="mt-1 text-xs text-destructive">
+                    {t('invoiceEditor.lineItemsTable.errors.taxRate')}
+                  </p>
+                )}
               </div>
               <div role="cell" className="col-span-3 text-right font-medium @2xl:col-span-1">
                 <span className="mr-2 text-sm font-normal text-muted-foreground @2xl:hidden">

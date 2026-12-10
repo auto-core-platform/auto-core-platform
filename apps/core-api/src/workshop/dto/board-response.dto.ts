@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   CustomerType,
   EmployeeRole,
+  LaborPauseReason,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -106,6 +107,32 @@ export class BoardTaskDto {
   })
   mechanicId!: string | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    required: false,
+    description:
+      'Start of the open labor entry; null when nobody is clocked in.',
+  })
+  runningSince?: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Name of the mechanic with the open labor entry.',
+  })
+  runningMechanicName?: string | null;
+
+  @ApiProperty({
+    enum: LaborPauseReason,
+    nullable: true,
+    required: false,
+    description:
+      'Reason of the latest pause while the task is paused or waiting.',
+  })
+  pauseReason?: LaborPauseReason | null;
+
   @ApiProperty({ type: [BoardLineItemDto] })
   lineItems!: BoardLineItemDto[];
 }
@@ -192,7 +219,38 @@ export class BoardOrderDto {
   updatedAt!: Date;
 }
 
+export class BoardCompletedOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({
+    type: () => BoardCustomerDto,
+    required: false,
+    nullable: true,
+  })
+  customer?: BoardCustomerDto | null;
+
+  @ApiProperty({ type: () => BoardVehicleDto })
+  vehicle!: BoardVehicleDto;
+
+  @ApiProperty({
+    type: Date,
+    description: 'Last order update, used as the completion time.',
+  })
+  completedAt!: Date;
+}
+
 export class BoardActiveResponseDto {
   @ApiProperty({ type: [BoardOrderDto] })
   data!: BoardOrderDto[];
+
+  @ApiProperty({
+    type: [BoardCompletedOrderDto],
+    description:
+      'Completed orders without a live invoice (ready for pickup); not assignable.',
+  })
+  completed!: BoardCompletedOrderDto[];
 }

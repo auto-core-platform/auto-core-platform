@@ -4,7 +4,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { DiscountType, Prisma, SalesOrderStatus } from '@prisma/client';
+import { SALES_ORDER_INVOICE_SELECT } from '../helpers/sales-order-query.helpers.js';
+import { DiscountType, InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -361,6 +362,36 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('loads the linked invoice with number and status (AUT-1627)', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [],
+      vehicle: null,
+      invoice: {
+        id: 'inv-1',
+        invoice_number: null,
+        draft_number: 'RE-D-14',
+        status: 'DRAFT',
+      },
+    });
+
+    const result = await service.findOne('so-1');
+
+    expect(mockPrisma.salesOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          invoice: SALES_ORDER_INVOICE_SELECT,
+        }),
+      }),
+    );
+    expect(result.invoice).toEqual({
+      id: 'inv-1',
+      invoice_number: null,
+      draft_number: 'RE-D-14',
+      status: 'DRAFT',
+    });
+  });
+
   it('reports the open picked quantity per line', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -401,11 +432,16 @@ describe('SalesOrderService', () => {
   });
 
   it('rejects item changes on an order with a linked invoice', async () => {
-    jest
-      .spyOn(service, 'findOne')
-      .mockResolvedValue(
-        foundSalesOrder({ invoice: { id: 'inv-1', invoice_number: 'RE-1' } }),
-      );
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        invoice: {
+          id: 'inv-1',
+          invoice_number: 'RE-1',
+          draft_number: 'RE-D-1',
+          status: InvoiceStatus.DRAFT,
+        },
+      }),
+    );
     await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -484,7 +520,12 @@ describe('SalesOrderService', () => {
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
-        invoice: { id: 'inv-existing', invoice_number: null },
+        invoice: {
+          id: 'inv-existing',
+          invoice_number: null,
+          draft_number: 'RE-D-2',
+          status: InvoiceStatus.DRAFT,
+        },
       }),
     );
 

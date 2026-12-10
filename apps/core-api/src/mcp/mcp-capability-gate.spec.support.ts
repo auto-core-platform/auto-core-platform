@@ -38,7 +38,9 @@ export function buildHarness(effectiveCapabilities: Capabilities) {
     sessions as unknown as AuthSessionService,
     tenantContext as unknown as TenantContextService,
   );
-  const vehicles = { getPickerlDueData: jest.fn().mockResolvedValue([]) };
+  const vehicles = {
+    getPickerlDuePage: jest.fn().mockResolvedValue({ rows: [], total: 0 }),
+  };
   const nova = {
     calculate: jest.fn().mockResolvedValue({
       novaAmountEuro: 900,

@@ -11,6 +11,7 @@ import {
   WorkshopOrderPurpose,
   WorkshopPartLineExecutionStatus,
   TransactionType,
+  VehicleCostCategory,
   VehicleInventoryRole,
   type VehicleLedgerEntry,
 } from '@prisma/client';
@@ -33,6 +34,10 @@ export type VehicleLedgerAppendInput = {
   vehicleSaleId?: string;
   workshopOrderId?: string;
   notes?: string;
+  costCategory?: VehicleCostCategory;
+  supplier?: string;
+  documentReference?: string;
+  reversalOfId?: string;
 };
 
 @Injectable()
@@ -82,6 +87,10 @@ export class VehicleLedgerService {
         vehicle_sale_id: input.vehicleSaleId,
         workshop_order_id: input.workshopOrderId,
         notes: input.notes,
+        cost_category: input.costCategory,
+        supplier: input.supplier,
+        document_reference: input.documentReference,
+        reversal_of_id: input.reversalOfId,
       },
     });
     if (
