@@ -7,7 +7,7 @@ import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enInventory from '../../../locales/en/inventory.json' with { type: 'json' }
 import { DE_STATUS } from './helpers/de-enums'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
-import { trackFlowErrors } from './helpers/flow-errors'
+import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { watchForErrors } from './utils/hr-employee-mocks'
 import { trackErrors } from './utils/track-errors'
@@ -1067,7 +1067,10 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
     await routeBinDetail(page)
 
     await expect(page.locator('[data-table-list="true"]')).toHaveCount(0)
-    const columns = DE_INVENTORY.stockTransfers.detail.columns
+    // The availability column only appears while the API sends source-site stock (AUT-1671).
+    const columns = Object.values(DE_INVENTORY.stockTransfers.detail.columns).filter(
+      (label) => label !== DE_INVENTORY.stockTransfers.detail.columns.available,
+    )
     const headers = page.getByRole('columnheader')
     await expect(headers).toHaveCount(9)
 
@@ -1082,7 +1085,7 @@ test.describe('Stock Transfer detail at desktop width (AUT-909)', () => {
       expect(box.right, box.text).toBeLessThanOrEqual(1400)
     }
     const labels = boxes.map((box) => box.text)
-    for (const label of Object.values(columns)) {
+    for (const label of columns) {
       expect(labels.some((text) => text.includes(label))).toBe(true)
     }
 
@@ -1878,6 +1881,107 @@ test.describe('Stock Transfer list site columns (AUT-1282)', () => {
     expect(consoleErrors).toEqual([])
     expect(failedResponses).toEqual([])
   })
+})
+
+/** AUT-1671: a requested position the source site cannot cover (100 requested, 5 available). */
+function shortStockRequest() {
+  return createMockStockTransfer({
+    id: BIN_DETAIL_ID,
+    transferNumber: 'TR-2026-0001',
+    fromSiteId: MAIN_SITE_ID,
+    fromSiteName: 'Vienna Workshop',
+    toSiteId: GRZ_SITE_ID,
+    toSiteName: 'Graz Workshop',
+    status: 'REQUESTED',
+    version: 1,
+    requestedByUserId: 'e2e-test-user',
+    lines: [
+      {
+        id: 'line-1',
+        catalogItemId: CATALOG_ITEM_ID,
+        requestedQty: '100.000',
+        approvedQty: '0.000',
+        shippedQty: '0.000',
+        receivedQty: '0.000',
+        returnedQty: '0.000',
+        sourceLocationId: null,
+        destLocationId: null,
+        availableQty: '5.000',
+        availableByBin: [
+          { locationId: SOURCE_BIN_UUID, code: SOURCE_BIN.code, name: SOURCE_BIN.name, qty: '5.000' },
+        ],
+      },
+    ],
+  })
+}
+
+test.describe('Stock Transfer approval checks the source stock (AUT-1671)', () => {
+  const approveCopy = detailCopy.approveShortfall
+
+  for (const { width, height } of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`shows the shortfall and asks before approving at ${width}px`, async ({ page }, testInfo) => {
+      const flowErrors = collectFlowErrors(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      })
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}/stock-by-location`),
+        async (route) => {
+          await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+        },
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${CATALOG_ITEM_ID}`), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(createMockInventoryItem({ id: CATALOG_ITEM_ID, sku: 'FILTER-01', name: 'Oil Filter' })),
+        })
+      })
+      await page.setViewportSize({ width, height })
+      await routeTransferDetail(page, shortStockRequest(), { activeSiteId: MAIN_SITE_ID })
+
+      const availability = page.getByTestId('line-availability')
+      await expect(availability).toContainText('Nur 5 von 100 verfügbar')
+      await expect(availability).toContainText(`${SOURCE_BIN.code}: 5`)
+      await expectNoPageScroll(page)
+      // Capture the positions card itself so the availability block is in the image at phone width too.
+      await availability.evaluate((node) => node.scrollIntoView({ block: 'center' }))
+      const positionsCard = page
+        .getByRole('heading', { name: detailCopy.linesTitle })
+        .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]')
+      await testInfo.attach(`transfer-request-availability-short-de-${width}`, {
+        body: await positionsCard.screenshot(),
+        contentType: 'image/png',
+      })
+
+      let approveBody: Record<string, unknown> | null = null
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/approve`), async (route) => {
+        approveBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(shortStockRequest()) })
+      })
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText(approveCopy.title)
+      await expect(dialog).toContainText('5 von 100 verfügbar')
+      expect(approveBody).toBeNull()
+      if (width < 768) expect(await controlsShorterThan44(dialog)).toEqual([])
+      await testInfo.attach(`transfer-approve-shortfall-dialog-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await dialog.getByRole('button', { name: approveCopy.partial }).click()
+      await expect.poll(() => approveBody).toMatchObject({
+        expectedVersion: 1,
+        lines: [{ id: 'line-1', approvedQty: 5 }],
+      })
+      expect(flowErrors).toEqual([])
+    })
+  }
 })
 
 test.describe('Stock transfer partial approval (AUT-1672)', () => {

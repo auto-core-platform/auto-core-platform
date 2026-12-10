@@ -5,6 +5,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopEstimateStatus } from '@prisma/client';
+import { DEFAULT_DOCUMENT_BRAND_THEME } from '../document-branding/theme-v1.js';
+import {
+  HARNESS_ORDER_ID,
+  createHarnessTx,
+  laborLineOrder,
+  readyAtLegalEntity,
+} from './workshop-estimate.service.spec.support.js';
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { hashWorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import {
@@ -77,8 +84,26 @@ function archivedRow(overrides: Record<string, unknown> = {}) {
   });
 }
 
+function draftRow(overrides: Record<string, unknown> = {}) {
+  return sentRow({
+    version: 2,
+    status: WorkshopEstimateStatus.DRAFT,
+    snapshot: null,
+    snapshot_sha256: null,
+    estimate: {
+      estimate_number: 'KV-2026-0005',
+      workshop_order_id: HARNESS_ORDER_ID,
+    },
+    ...overrides,
+  });
+}
+
 function buildService() {
+  const tx = createHarnessTx();
+  tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
+  tx.site.findFirst.mockResolvedValue({ legal_entity: readyAtLegalEntity() });
   const prisma = {
+    $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
     workshopEstimateVersion: {
       findFirst: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -128,7 +153,7 @@ function buildService() {
     tenantContext as never,
     brandingStorage as never,
   );
-  return { service, prisma, renderer, storage, cloudTasks, brandingStorage };
+  return { service, prisma, tx, renderer, storage, cloudTasks, brandingStorage };
 }
 
 describe('WorkshopEstimatePdfService', () => {
@@ -558,6 +583,130 @@ describe('WorkshopEstimatePdfService', () => {
         'Estimate archive reference is inconsistent.',
       );
       expect(storage.readImmutableObjectGeneration).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('renderDraftPreview', () => {
+    const LOGO_ASSET_ID = '3f1c2c9e-3a56-4c7e-9a0e-7d2f6d1b8a11';
+
+    function withLogo(tx: ReturnType<typeof createHarnessTx>) {
+      tx.documentBrandProfile.findFirst.mockResolvedValue({
+        id: 'profile-1',
+        active_revision: 1,
+        active_theme: {
+          ...DEFAULT_DOCUMENT_BRAND_THEME,
+          logoAssetId: LOGO_ASSET_ID,
+        },
+        active_logo_asset_id: LOGO_ASSET_ID,
+      });
+      (tx as unknown as Record<string, unknown>).documentBrandAsset = {
+        findFirst: jest.fn().mockResolvedValue({
+          id: LOGO_ASSET_ID,
+          bucket: LOGO_FIXTURE.bucket,
+          object_key: LOGO_FIXTURE.key,
+          object_generation: LOGO_FIXTURE.generation,
+          sha256: LOGO_FIXTURE.sha256,
+          detected_mime_type: 'image/png',
+          pixel_width: LOGO_FIXTURE.width,
+          pixel_height: LOGO_FIXTURE.height,
+        }),
+      };
+    }
+
+    it('returns the watermarked customer view as HTML without Chromium, and stores nothing', async () => {
+      const { service, prisma, tx, renderer, storage } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
+
+      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+
+      // The API image has no browser: the preview must never go through the PDF renderer.
+      expect(renderer.render).not.toHaveBeenCalled();
+      expect(html).toContain('class="draft-watermark"');
+      expect(html).toContain('ENTWURF');
+      expect(html).toContain('KV-2026-0005 · Version 2');
+      expect(prisma.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+      expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+      expect(tx.workshopEstimateBrandAssetReference.create).not.toHaveBeenCalled();
+      expect(tx.workshopEstimateSequence.upsert).not.toHaveBeenCalled();
+      expect(tx.$queryRaw).not.toHaveBeenCalled();
+      expect(storage.publishImmutableObject).not.toHaveBeenCalled();
+    });
+
+    it('looks the version and the order up inside the tenant and site scope', async () => {
+      const { service, prisma, tx } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
+
+      await service.renderDraftPreview(SCOPE, VERSION_ID);
+
+      expect(prisma.workshopEstimateVersion.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: VERSION_ID,
+            tenant_id: TENANT_ID,
+            estimate: { site_id: SITE_ID },
+          },
+        }),
+      );
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: HARNESS_ORDER_ID, tenant_id: TENANT_ID, site_id: SITE_ID },
+        }),
+      );
+    });
+
+    it('answers 404 for a version outside the scope', async () => {
+      const { service, prisma } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.renderDraftPreview(SCOPE, 'other-tenant-version'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('refuses a sent version: its PDF is the frozen archive', async () => {
+      const { service, prisma } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(sentRow());
+
+      const error = await service
+        .renderDraftPreview(SCOPE, VERSION_ID)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'ESTIMATE_PREVIEW_NOT_DRAFT',
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('inlines the pinned logo after the hash check', async () => {
+      const { service, prisma, tx, brandingStorage } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
+      withLogo(tx);
+      brandingStorage.readGeneration.mockResolvedValue(LOGO_BYTES);
+
+      const { html } = await service.renderDraftPreview(SCOPE, VERSION_ID);
+
+      expect(html).toContain(
+        `data:image/png;base64,${LOGO_BYTES.toString('base64')}`,
+      );
+      expect(tx.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    it('refuses a logo whose bytes no longer match the frozen hash', async () => {
+      const { service, prisma, tx, brandingStorage } = buildService();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
+      withLogo(tx);
+      brandingStorage.readGeneration.mockResolvedValue(Buffer.from('tampered'));
+
+      const error = await service
+        .renderDraftPreview(SCOPE, VERSION_ID)
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
+        code: 'BRAND_RENDER_INPUT_UNAVAILABLE',
+      });
     });
   });
 });

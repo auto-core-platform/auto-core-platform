@@ -381,6 +381,53 @@ describe('Global search (e2e)', () => {
     });
     ids.appointment = appointment.id;
 
+    await prismaA.tenant.update({
+      where: { id: tenantA.tenantId },
+      data: { online_booking_enabled: true },
+    });
+    const bookingType = await prismaA.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        name: `Online ${SUFFIX}`,
+        default_duration_minutes: 60,
+        is_online_bookable: true,
+      },
+    });
+    const bookingRequest = (
+      name: string,
+      status: 'HELD' | 'ACCEPTED',
+      holdOffsetMs: number,
+      siteId: string = mainSiteId,
+    ) =>
+      prismaA.workshopBookingRequest.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          site_id: siteId,
+          status,
+          appointment_type_id: bookingType.id,
+          customer_name: name,
+          email: `${name.replace(/\s+/g, '.')}@online.example.test`,
+          email_normalized: `${name.replace(/\s+/g, '.').toLowerCase()}@online.example.test`,
+          plate: 'IL-4WD1',
+          plate_normalized: 'IL4WD1',
+          scheduled_start_at: new Date(Date.now() + 2 * 86_400_000),
+          scheduled_end_at: new Date(Date.now() + 2 * 86_400_000 + 3_600_000),
+          hold_expires_at: new Date(Date.now() + holdOffsetMs),
+          pending_expires_at: new Date(Date.now() + 86_400_000),
+        },
+      });
+    ids.booking_request = (
+      await bookingRequest(`Onlineheld${SUFFIX} Anna`, 'HELD', 86_400_000)
+    ).id;
+    await bookingRequest(`Onlineexpired${SUFFIX} Anna`, 'HELD', -60_000);
+    await bookingRequest(`Onlinedone${SUFFIX} Anna`, 'ACCEPTED', 86_400_000);
+    await bookingRequest(
+      `Onlineother${SUFFIX} Anna`,
+      'HELD',
+      86_400_000,
+      branchSiteId,
+    );
+
     const estimate = await prismaA.workshopEstimate.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -767,6 +814,10 @@ describe('Global search (e2e)', () => {
     });
     umlautIds.appointment = umlautAppointment.id;
 
+    umlautIds.booking_request = (
+      await bookingRequest(`Müller${SUFFIX} Anna`, 'HELD', 86_400_000)
+    ).id;
+
     const umlautEstimate = await prismaA.workshopEstimate.create({
       data: {
         tenant_id: tenantA.tenantId,
@@ -953,6 +1004,12 @@ describe('Global search (e2e)', () => {
         `/workshop/orders/`,
       ],
       ['appointment', `WO-APP-${SUFFIX}`, 'appointment', `/workshop/orders/`],
+      [
+        'booking_request',
+        `Onlineheld${SUFFIX}`,
+        'booking_request',
+        `/workshop/booking-requests?q=`,
+      ],
       ['estimate', `KV-SRCH-${SUFFIX}`, 'estimate', `/workshop/orders/`],
       ['sales_order', `SO-SRCH-${SUFFIX}`, 'sales_order', `/sales-orders/`],
       [
@@ -1022,6 +1079,28 @@ describe('Global search (e2e)', () => {
       expect(hit).toMatchObject({ type });
       expect(hit!.href.startsWith(hrefPrefix)).toBe(true);
       expect(hit!.score).toBeGreaterThan(0);
+    });
+
+    it('finds an open online request by plate, email and name but not an expired or accepted one', async () => {
+      for (const q of ['IL-4WD1', 'il4wd1', `onlineheld${SUFFIX}`]) {
+        const groups = await groupsFor(adminToken, q, {
+          types: 'booking_request',
+        });
+        const titles = groups[0].results.map((r) => r.title);
+        expect(titles).toContain(`Onlineheld${SUFFIX} Anna`);
+        expect(titles).not.toContain(`Onlineexpired${SUFFIX} Anna`);
+        expect(titles).not.toContain(`Onlinedone${SUFFIX} Anna`);
+        // The page lists the active site only: a request of another site is no hit.
+        expect(titles).not.toContain(`Onlineother${SUFFIX} Anna`);
+      }
+      const byEmail = await groupsFor(
+        adminToken,
+        `Onlineheld${SUFFIX}.Anna@online.example.test`,
+        { types: 'booking_request' },
+      );
+      expect(byEmail[0].results.map((r) => r.id)).toEqual([
+        ids.booking_request,
+      ]);
     });
 
     it('finds a legacy open item by prefix, not by substring, and skips items of a run that is not applied', async () => {
@@ -1227,6 +1306,7 @@ describe('Global search (e2e)', () => {
         workshop_order: `WO-SRCH-${SUFFIX}-1`,
         mechanic_task: `Ölservice ${SUFFIX}`,
         appointment: `WO-APP-${SUFFIX}`,
+        booking_request: `Onlineheld${SUFFIX}`,
         estimate: `KV-SRCH-${SUFFIX}`,
         sales_order: `SO-SRCH-${SUFFIX}`,
         vehicle_sale: `VS-SRCH-${SUFFIX}`,

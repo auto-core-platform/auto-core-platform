@@ -174,6 +174,8 @@ export function useUpdateVendor() {
                     name: data.name,
                     email: data.email,
                     accountNumber: data.account_number,
+                    phone: data.phone,
+                    contacts: data.contacts,
                     iban: data.iban,
                     bic: data.bic,
                     brandIds: data.brandIds,

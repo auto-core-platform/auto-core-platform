@@ -13,7 +13,7 @@ import {
 import {
   assertNoLiveOrderForVehicle,
   assertOrderRetargetingPrerequisites,
-  buildCustomerSearchWhere,
+  buildWorkshopCustomerSearchWhere,
   buildVehicleSearchWhere,
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderOrderBy,
@@ -155,6 +155,7 @@ describe('workshop-intake.helpers', () => {
         OR: [
           { vin: { contains: 'ABC', mode: 'insensitive' } },
           { plate: { contains: 'ABC', mode: 'insensitive' } },
+          { plate_normalized: { contains: 'ABC' } },
           { make: { contains: 'ABC', mode: 'insensitive' } },
           { model: { contains: 'ABC', mode: 'insensitive' } },
         ],
@@ -162,9 +163,29 @@ describe('workshop-intake.helpers', () => {
     });
   });
 
-  describe('buildCustomerSearchWhere', () => {
+  describe('buildVehicleSearchWhere plate normalization', () => {
+    it.each(['W 12345 AB', 'W12345AB', 'w12345ab', 'w-12345ab', '12345'])(
+      'searches plate_normalized for "%s", tenant-scoped',
+      (query) => {
+        const where = buildVehicleSearchWhere('tenant-1', query);
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.OR).toContainEqual({
+          plate_normalized: {
+            contains: query.replace(/[ -]/g, '').toUpperCase(),
+          },
+        });
+      },
+    );
+
+    it('skips the normalized plate condition for separator-only input', () => {
+      const where = buildVehicleSearchWhere('tenant-1', ' - ');
+      expect(JSON.stringify(where.OR)).not.toContain('plate_normalized');
+    });
+  });
+
+  describe('buildWorkshopCustomerSearchWhere', () => {
     it('builds tenant-isolated customer filter for non-uuid', () => {
-      const where = buildCustomerSearchWhere('tenant-1', 'Doe');
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', 'Doe');
       expect(where).toEqual({
         tenant_id: 'tenant-1',
         OR: [
@@ -172,13 +193,36 @@ describe('workshop-intake.helpers', () => {
           { last_name: { contains: 'Doe', mode: 'insensitive' } },
           { company_name: { contains: 'Doe', mode: 'insensitive' } },
           { phone: { contains: 'Doe', mode: 'insensitive' } },
+          { email: { contains: 'Doe', mode: 'insensitive' } },
         ],
       });
     });
 
+    it.each(['0664 1234567', '06641234567', '+43 664 1234567', '664 1234567'])(
+      'matches phone_digits for %s',
+      (query) => {
+        const where = buildWorkshopCustomerSearchWhere('tenant-1', query);
+        const digits = query.startsWith('664') ? '6641234567' : '06641234567';
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.OR).toEqual(
+          expect.arrayContaining([{ phone_digits: { contains: digits } }]),
+        );
+      },
+    );
+
+    it('searches the email, also partially', () => {
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', 'max@ex');
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          { email: { contains: 'max@ex', mode: 'insensitive' } },
+        ]),
+      );
+      expect(where.tenant_id).toBe('tenant-1');
+    });
+
     it('includes id match if query is a uuid', () => {
       const uuid = '12345678-1234-1234-1234-123456789abc';
-      const where = buildCustomerSearchWhere('tenant-1', uuid);
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', uuid);
       expect(where.OR).toEqual(
         expect.arrayContaining([{ id: { equals: uuid } }]),
       );
@@ -859,6 +903,7 @@ describe('workshop-intake.helpers', () => {
       const prisma = {
         customer: {
           findFirst: jest.fn().mockResolvedValue(emailOwner),
+          findMany: jest.fn().mockResolvedValue([]),
           create: jest.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
@@ -885,6 +930,7 @@ describe('workshop-intake.helpers', () => {
       const prisma = {
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest.fn().mockResolvedValue([]),
           create: jest.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
@@ -904,10 +950,123 @@ describe('workshop-intake.helpers', () => {
       );
     });
 
+    const phoneOwner = {
+      id: 'c-phone',
+      first_name: 'Max',
+      last_name: 'Mustermann',
+      phone: '+43 664 1234567',
+    };
+
+    it('409 with candidate when the phone matches in another spelling (AUT-1945)', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest.fn().mockResolvedValue([phoneOwner]),
+          create: jest.fn(),
+        },
+      } as any;
+
+      const error = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          email: 'max.m@example.at',
+          firstName: 'Max',
+          lastName: 'Mustermann',
+          phone: '0664 1234567',
+        }),
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+        candidateCustomerId: 'c-phone',
+        candidateName: 'Max Mustermann',
+        candidatePhone: '+43 664 1234567',
+      });
+      expect(prisma.customer.findMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-1',
+      });
+      expect(prisma.customer.create).not.toHaveBeenCalled();
+    });
+
+    it('409 with candidate when only the name matches (AUT-1945)', async () => {
+      const nameOwner = { ...phoneOwner, id: 'c-name', phone: '0699 9999999' };
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest.fn().mockResolvedValue([nameOwner]),
+          create: jest.fn(),
+        },
+      } as any;
+
+      const error = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          firstName: 'max',
+          lastName: 'MUSTERMANN',
+        }),
+      ).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        candidateCustomerId: 'c-name',
+      });
+      expect(prisma.customer.findMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-1',
+      });
+    });
+
+    it('ignores a phone candidate whose number only shares the tail', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ ...phoneOwner, phone: '+43 664 9991234567' }]),
+          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+        },
+      } as any;
+
+      const id = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          firstName: 'Anna',
+          lastName: 'Neu',
+          phone: '0664 1234567',
+        }),
+      );
+      expect(id).toBe('c-new');
+    });
+
+    it('createNewCustomer skips the phone and name probe (AUT-1945)', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest.fn().mockResolvedValue([phoneOwner]),
+          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+        },
+      } as any;
+
+      const id = await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          firstName: 'Max',
+          lastName: 'Mustermann',
+          phone: '+43 664 1234567',
+          createNewCustomer: true,
+        }),
+      );
+      expect(id).toBe('c-new');
+      expect(prisma.customer.findMany).not.toHaveBeenCalled();
+    });
+
     it('creates private customer when not found', async () => {
       const prisma = {
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
+          findMany: jest.fn().mockResolvedValue([]),
           create: jest.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
@@ -1202,6 +1361,7 @@ describe('workshop-intake.helpers', () => {
         const prisma = {
           customer: {
             findFirst: jest.fn().mockResolvedValue({ id: 'c-same' }),
+            findMany: jest.fn().mockResolvedValue([]),
             create: jest.fn().mockResolvedValue({ id: 'c-new' }),
           },
           vehicle: { findFirst: jest.fn().mockResolvedValue(existing) },

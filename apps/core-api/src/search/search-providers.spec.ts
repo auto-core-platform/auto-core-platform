@@ -168,6 +168,17 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
     },
   },
+  booking_request: {
+    model: 'workshopBookingRequest',
+    q: 'IL-4WD1',
+    row: {
+      id: 'br1',
+      site_id: 'site-a',
+      customer_name: 'Anna Alpin',
+      plate: 'IL-4WD1',
+      scheduled_start_at: new Date('2026-12-10T09:00:00.000Z'),
+    },
+  },
   estimate: {
     model: 'workshopEstimate',
     q: 'KV-2026-1',
@@ -875,6 +886,23 @@ describe('customer provider and the TECH restriction', () => {
       'customer',
     ).search(ctx('max@example.com'));
     expect(result.subtitle).toBe('max@example.com');
+  });
+
+  it('shows the vendor phone in the subtitle (AUT-1830)', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'v1',
+        name: 'Bosch Parts Direct',
+        email: 'a@bosch.example',
+        account_number: 'K1',
+        phone: '+43 1 234',
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('Bosch'));
+    expect(result.subtitle).toBe('K1 · +43 1 234 · a@bosch.example');
   });
 
   it('looks an email up exact and as prefix, never as contains', async () => {

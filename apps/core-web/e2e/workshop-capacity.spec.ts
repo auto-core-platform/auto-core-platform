@@ -15,6 +15,7 @@ type DemoOrder = {
   dayIndex?: number
   dayCount?: number
   carriedOverFrom?: string
+  hoursSource?: 'POSITIONS' | 'APPOINTMENT'
 }
 
 const WEEK_DAYS = [
@@ -43,7 +44,7 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
       { id: 'demo-202', number: 'WO-DEMO-202', status: 'SCHEDULED', plate: 'K 222 JK', hours: 3.5, start: '2026-10-13T07:00:00.000Z' },
     ],
     '2026-10-14': [
-      { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z' },
+      { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z', hoursSource: 'APPOINTMENT' },
       { id: 'demo-205', number: 'WO-DEMO-MULTI', status: 'IN_PROGRESS', plate: 'M 777 XY', hours: 4.7, start: '2026-10-14T05:30:00.000Z', dayIndex: 1, dayCount: 3 },
     ],
     '2026-10-15': [
@@ -87,6 +88,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate =
       occupancyKind: 'BOOKING',
       plate: order.plate,
       plannedLaborHours: order.hours,
+      plannedHoursSource: order.hoursSource ?? 'POSITIONS',
       dayIndex: order.dayIndex ?? 1,
       dayCount: order.dayCount ?? 1,
       scheduledStartAt: order.start,
@@ -115,7 +117,7 @@ function dayBookedHours(weekDate: string): number {
   )
 }
 
-function buildWeek(weekStart: string, withUnassigned = true) {
+function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12') {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
     date: addDays(weekStart, index),
@@ -124,7 +126,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
   }))
   return {
     timezone: 'Europe/Vienna',
-    today: '2026-10-14',
+    today,
     weekStart,
     days: days.map(({ date, isClosed, openTime, closeTime, capacityHours, holidayName }, dayIndex) => ({
       date,
@@ -150,6 +152,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
           occupancyKind: 'BOOKING',
           plate: order.plate,
           plannedLaborHours: order.hours,
+          plannedHoursSource: order.hoursSource ?? 'POSITIONS',
           scheduledStartAt: order.start,
           carriedOverFrom: null,
           dayIndex: 1,
@@ -209,6 +212,7 @@ async function setupCapacityRoutes(
   requestedUrls: string[],
   withUnassigned = true,
   holidays: unknown[] = [NATIONAL_DAY],
+  today?: string,
 ) {
   await mockHolidays(page, holidays)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
@@ -218,7 +222,7 @@ async function setupCapacityRoutes(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildWeek(weekStart, withUnassigned)),
+      body: JSON.stringify(buildWeek(weekStart, withUnassigned, today)),
     })
   })
 }
@@ -324,6 +328,44 @@ test.describe('Workshop capacity week board', () => {
         contentType: 'image/png',
       })
     })
+
+    test(`AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted at ${width}px`, async ({ page }, testInfo) => {
+      const consoleErrors: string[] = []
+      const failedResponses: string[] = []
+      page.on('console', (msg) => {
+        // Resource-load errors of unmocked endpoints are not part of this flow.
+        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
+          consoleErrors.push(msg.text())
+        }
+      })
+      page.on('response', (res) => {
+        if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
+      const corePage = new AutoCorePage(page, C.page.title)
+      await corePage.navigate('/workshop/capacity')
+
+      // mock today is Wed 14.10.: Mon and Tue are past. The phone shows one day: open Monday.
+      const isDayView = width < 768
+      if (isDayView) await page.getByTestId('capacity-day-view').getByRole('button').first().click()
+      const pastCells = page.locator('[data-past="true"]')
+      await expect(pastCells).toHaveCount(isDayView ? 3 : 6)
+      for (const text of await pastCells.allTextContents()) {
+        expect(text).not.toContain(' frei')
+      }
+      await expect(page.getByText('Vergangen', { exact: true })).toHaveCount(0)
+      const todayMarker = page.locator('[data-today="true"]')
+      await expect(todayMarker).toHaveCount(1)
+      if (!isDayView) await expect(todayMarker).toContainText(C.weekGrid.today)
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+
+      await testInfo.attach(`workshop-capacity-past-days-muted-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
   }
 
   for (const device of [
@@ -339,7 +381,7 @@ test.describe('Workshop capacity week board', () => {
         page.on('console', (message) => {
           if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
         })
-        await setupCapacityRoutes(page, [])
+        await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
         await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
         const dayView = page.getByTestId('capacity-day-view')
@@ -438,7 +480,7 @@ test.describe('Workshop capacity week board', () => {
 
   test('shows carried-over orders on today with an overdue or occupied marker', async ({ page }, testInfo) => {
     const requested: string[] = []
-    await setupCapacityRoutes(page, requested)
+    await setupCapacityRoutes(page, requested, true, [NATIONAL_DAY], '2026-10-14')
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
@@ -456,7 +498,7 @@ test.describe('Workshop capacity week board', () => {
 
   test('shows carried-over orders at 375px width', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await setupCapacityRoutes(page, [])
+    await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
@@ -482,6 +524,105 @@ test.describe('Workshop capacity week board', () => {
 
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
   })
+
+  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+    test(`WHEN an order has no positions THEN the chip marks the appointment hours and keeps the plate (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
+      const corePage = new AutoCorePage(page, C.page.title)
+      await corePage.navigate('/workshop/capacity')
+
+      const appointmentChip = page.getByRole('link', { name: /WO-DEMO-203/ })
+      await expect(appointmentChip.getByTestId('capacity-chip-appointment-hours')).toHaveText(C.chip.hoursAppointment)
+      await expect(appointmentChip.getByText('L 333 LM')).toBeVisible()
+      // The phone shows only today (14.10.), so use an order of that day there.
+      const [positionsOrder, positionsPlate] = width === 375 ? [/WO-DEMO-205/, 'S 666 RT'] : [/WO-DEMO-101/, 'W 123 AB']
+      const positionsChip = page.getByRole('link', { name: positionsOrder }).first()
+      await expect(positionsChip.getByTestId('capacity-chip-appointment-hours')).toHaveCount(0)
+      await expect(positionsChip.getByText(positionsPlate)).toBeVisible()
+
+      await testInfo.attach(`capacity-chip-appointment-hours-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1910: WHEN another site is chosen THEN only the view changes: week kept, active site untouched at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-site-id', 'site-wien'))
+      const patches: string[] = []
+      const errors: string[] = []
+      page.on('console', (message) => {
+        // Resource-load errors of unmocked endpoints are not part of this flow.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          errors.push(message.text())
+        }
+      })
+      page.on('response', (res) => {
+        const url = res.url()
+        if (url.includes('/api/workshop/') && res.status() >= 400) {
+          errors.push(`${res.request().method()} ${url} ${res.status()}`)
+        }
+        if (url.includes('/api/me/') && res.status() >= 400) {
+          errors.push(`${res.request().method()} ${url} ${res.status()}`)
+        }
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            { id: 'site-wien', code: 'WIEN', name: 'Wien Workshop' },
+            { id: 'site-graz', code: 'GRZ', name: 'Graz Workshop' },
+          ]),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
+        patches.push(route.request().method())
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+      })
+      const requested: string[] = []
+      await setupCapacityRoutes(page, requested)
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      await page.getByRole('button', { name: C.page.nextWeek }).click()
+      await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
+
+      await expect(page.getByRole('combobox', { name: C.page.switchSite })).toContainText('Wien Workshop')
+      await expect(page.getByTestId('capacity-view-site-note')).toHaveCount(0)
+      await testInfo.attach(`capacity-site-wien-active-week-next-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('combobox', { name: C.page.switchSite }).click()
+      await page.getByRole('option', { name: 'Graz Workshop' }).click()
+
+      await expect
+        .poll(() =>
+          requested.some((search) => search.includes('siteId=site-graz') && search.includes('weekStart=2026-10-19')),
+        )
+        .toBe(true)
+      await expect(page).toHaveURL(/siteId=site-graz/)
+      await expect(page.getByRole('combobox', { name: C.page.switchSite })).toContainText('Graz Workshop')
+      // Week grid on desktop, day view below 1024px.
+      await expect(page.getByTestId('capacity-day-view').or(page.getByRole('rowheader').first())).toBeVisible()
+      await expect(page.getByRole('link', { name: /WO-DEMO-101/ })).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: C.slots.title })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: C.page.nextWeek })).toBeEnabled()
+      await expect(page.getByTestId('capacity-view-site-note')).toHaveText(
+        C.page.viewingOtherSite.replace('{{site}}', 'Graz Workshop').replace('{{active}}', 'Wien Workshop'),
+      )
+      expect(patches).toEqual([])
+      expect(errors).toEqual([])
+      await testInfo.attach(`capacity-view-site-graz-week-kept-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 
   test('AUT-1908: WHEN next week is opened, an order chip visited and back/reload used THEN the week stays in the URL', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = collectFlowErrors(page)

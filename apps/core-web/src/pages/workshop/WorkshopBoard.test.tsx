@@ -1,7 +1,7 @@
-import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkshopBoard from './WorkshopBoard'
 import * as workshopApi from '@/api/workshop'
@@ -73,6 +73,9 @@ vi.mock('@dnd-kit/core', () => {
   return {
     DndContext,
     DragOverlay,
+    MeasuringStrategy: { Always: 'always' },
+    pointerWithin: () => [],
+    rectIntersection: () => [],
     MouseSensor: function MouseSensor() {},
     TouchSensor: function TouchSensor() {},
     KeyboardSensor: function KeyboardSensor() {},
@@ -182,6 +185,45 @@ describe('WorkshopBoard', () => {
 
   afterEach(() => {
     cleanup()
+  })
+
+  it('lists completed uninvoiced orders in a separate, non-draggable section with the completion time (AUT-1861)', () => {
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        data: [],
+        completed: [
+          {
+            id: 'order-done',
+            orderNumber: 'WO-2026-0005',
+            customer: { id: 'c', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+            vehicle: { id: 'v', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+            completedAt: new Date().toISOString(),
+          },
+        ],
+      },
+      isLoading: false,
+    })
+    renderBoard()
+
+    const section = screen.getByTestId('board-column-completed')
+    expect(within(section).getByText(deWorkshop.board.completed.title)).toBeInTheDocument()
+    expect(within(section).getByText('MD-818UA')).toBeInTheDocument()
+    expect(within(section).getByText(/fertig seit \d{2}:\d{2}/)).toBeInTheDocument()
+    expect(within(section).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-done')
+    expect(within(section).queryByRole('button', { name: /verschieben/ })).toBeNull()
+    expect(screen.getByTestId('board-column-unassigned')).not.toHaveTextContent('WO-2026-0005')
+  })
+
+  it('shows the empty state of the completed section when nothing is waiting for pickup', () => {
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { data: [], completed: [] },
+      isLoading: false,
+    })
+    renderBoard()
+
+    expect(
+      within(screen.getByTestId('board-column-completed')).getByText(deWorkshop.board.completed.emptyTitle),
+    ).toBeInTheDocument()
   })
 
   it('shows orders on an inactive mechanic in the Neu zuweisen column with a quick-assign path', () => {
@@ -616,5 +658,54 @@ describe('WorkshopBoard', () => {
     expect(screen.getAllByText(orderCard.assign).length).toBeGreaterThan(0)
     expect(document.querySelector('[data-dnd-grip-handle]')).not.toBeNull()
   })
-})
+  describe('column workload (AUT-1867)', () => {
+    const loadOrder = (id: string, mechanicId: string | null, plannedLaborHoursOnDay: number) => ({
+      id,
+      orderNumber: `WO-${id}`,
+      status: 'INTAKE',
+      customer: null,
+      vehicle: { id: `v-${id}`, make: 'Skoda', model: 'Octavia', year: 2020, plate: null },
+      mechanicId,
+      bayId: null,
+      stagingLocationId: null,
+      partsStatus: 'NO_PARTS',
+      plannedLaborHours: plannedLaborHoursOnDay,
+      plannedLaborHoursOnDay,
+      tasks: [],
+      createdAt: '2026-04-27T00:00:00.000Z',
+      updatedAt: '2026-04-27T00:00:00.000Z',
+    })
+    const fill = (template: string, values: Record<string, string>) =>
+      Object.entries(values).reduce((text, [key, value]) => text.replace(`{{${key}}}`, value), template)
+    const loadText = deWorkshop.board.load
 
+    it.each([
+      ['empty column shows 0 of the target', 7.7, [], 'm1', fill(loadText.ratio, { planned: '0', target: '7,7' }), false],
+      ['unknown target shows only the planned hours', null, [4], 'm1', fill(loadText.plannedOnly, { planned: '4' }), false],
+      ['work on a day off is overload', 0, [1], 'm1', fill(loadText.ratio, { planned: '1', target: '0' }), true],
+    ])('%s', (_name, targetHoursOnDay, hours, columnId, text, overloaded) => {
+      ;(workshopApi.useWorkshopResources as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: { mechanics: [{ id: 'm1', name: 'Lukas', targetHoursOnDay }], bays: [] },
+        isLoading: false,
+      })
+      ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: { data: (hours as number[]).map((h, i) => loadOrder(`o${i}`, 'm1', h)) },
+        isLoading: false,
+      })
+      renderBoard()
+
+      expect(within(screen.getByTestId(`workload-meter-${columnId}`)).getByText(text)).toBeInTheDocument()
+      expect(screen.queryByTestId(`workload-overload-${columnId}`) !== null).toBe(overloaded)
+    })
+
+    it('shows no workload meter in the unassigned column', () => {
+      ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: { data: [loadOrder('a', null, 2)] },
+        isLoading: false,
+      })
+      renderBoard()
+
+      expect(screen.queryByTestId('workload-meter-unassigned')).not.toBeInTheDocument()
+    })
+  })
+})
