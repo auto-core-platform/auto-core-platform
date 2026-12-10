@@ -173,12 +173,16 @@ describe('findDeviatingVersionIds', () => {
       },
     };
     await expect(
-      findDeviatingVersionIds(prisma as never, 'tenant-1'),
+      findDeviatingVersionIds(prisma as never, SCOPE),
     ).resolves.toEqual(['v1', 'v2']);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           tenant_id: 'tenant-1',
+          version: {
+            status: WorkshopEstimateStatus.APPROVED,
+            estimate: { site_id: 'site-1' },
+          },
           total_over_threshold: true,
           OR: [
             { notified_at: null },

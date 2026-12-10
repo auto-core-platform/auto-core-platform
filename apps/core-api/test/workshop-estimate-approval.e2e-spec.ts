@@ -756,6 +756,29 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       expect(await deviatingIds()).toContain(versionId);
     });
 
+    it('lists an order whose line was written by a path that does not run the overrun sync', async () => {
+      const { orderId } = await createOrderWithLabor(2, 80);
+      const versionId = await sentVersion(orderId);
+      await decide(versionId, validDecision).expect(201);
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { workshop_order_id: orderId },
+        select: { id: true },
+      });
+      await prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: task.id,
+          type: 'LABOR',
+          item_no: 'LAB-DIRECT',
+          description: 'Direkt geschrieben',
+          quantity: 1,
+          unit_price: 100,
+        },
+      });
+
+      expect(await deviatingIds()).toContain(versionId);
+    });
+
     it('drops the order when the extra lines are removed again and the total is back under the threshold', async () => {
       const { orderId } = await createOrderWithLabor(2, 80);
       const versionId = await sentVersion(orderId);

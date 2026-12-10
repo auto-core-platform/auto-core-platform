@@ -30,12 +30,16 @@ export const NO_ESTIMATE_DEVIATION: EstimateListDeviation = {
  */
 export async function findDeviatingVersionIds(
   prisma: Pick<PrismaService, 'workshopEstimateOverrun'>,
-  tenantId: string,
+  scope: EstimateScope,
 ): Promise<string[]> {
   const overruns = prisma.workshopEstimateOverrun;
   const rows = await overruns.findMany({
     where: {
-      tenant_id: tenantId,
+      tenant_id: scope.tenantId,
+      version: {
+        status: WorkshopEstimateStatus.APPROVED,
+        estimate: { site_id: scope.siteId },
+      },
       total_over_threshold: true,
       OR: [
         { notified_at: null },

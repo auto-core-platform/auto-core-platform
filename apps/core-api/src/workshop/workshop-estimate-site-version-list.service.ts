@@ -11,6 +11,7 @@ import {
   findDeviatingVersionIds,
   loadEstimateDeviations,
 } from './workshop-estimate-list-deviation.js';
+import { refreshSiteOverrunState } from './workshop-estimate-deviation-refresh.js';
 import { readOverrunThresholdPct } from './workshop-estimate-overrun-sync.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -45,7 +46,7 @@ export class WorkshopEstimateSiteVersionListService {
     const page = await this.listForScope(scope, {
       ...rest,
       deviatingVersionIds: deviating
-        ? await findDeviatingVersionIds(this.prisma, scope.tenantId)
+        ? await this.deviatingIds(scope)
         : undefined,
     });
     const deviations = await loadEstimateDeviations(
@@ -55,6 +56,13 @@ export class WorkshopEstimateSiteVersionListService {
       await readOverrunThresholdPct(this.prisma, scope.tenantId),
     );
     return { ...page, deviations };
+  }
+
+  private async deviatingIds(
+    scope: Awaited<ReturnType<WorkshopEstimateSiteVersionListService['scope']>>,
+  ) {
+    await refreshSiteOverrunState(this.prisma, scope);
+    return findDeviatingVersionIds(this.prisma, scope);
   }
 
   private scope() {
