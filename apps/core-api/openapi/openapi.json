@@ -11173,6 +11173,74 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/follow-ups": {
+      "get": {
+        "operationId": "WorkshopEstimateController_followUpHistory",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopEstimateController_recordFollowUp",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordEstimateFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/send": {
       "post": {
         "operationId": "WorkshopEstimateController_send",
@@ -14605,6 +14673,77 @@
         ],
         "tags": [
           "workshop"
+        ]
+      }
+    },
+    "/api/follow-ups": {
+      "get": {
+        "operationId": "FollowUpController_history",
+        "parameters": [
+          {
+            "name": "subject_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject_type",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GEWAEHRLEISTUNG_SALE",
+                "ESTIMATE_VERSION"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      },
+      "post": {
+        "operationId": "FollowUpController_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
         ]
       }
     },
@@ -19604,76 +19743,6 @@
         "summary": "Set or release the legal hold (audited)",
         "tags": [
           "LegacyDocument"
-        ]
-      }
-    },
-    "/api/follow-ups": {
-      "get": {
-        "operationId": "FollowUpController_history",
-        "parameters": [
-          {
-            "name": "subject_id",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "subject_type",
-            "required": true,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "GEWAEHRLEISTUNG_SALE"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "FollowUp"
-        ]
-      },
-      "post": {
-        "operationId": "FollowUpController_record",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordFollowUpDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpEntryResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "FollowUp"
         ]
       }
     },
@@ -41087,6 +41156,15 @@
             "example": 2.5,
             "description": "This day's share of the order's LABOR hours."
           },
+          "plannedHoursSource": {
+            "type": "string",
+            "enum": [
+              "POSITIONS",
+              "APPOINTMENT"
+            ],
+            "example": "POSITIONS",
+            "description": "POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts."
+          },
           "dayIndex": {
             "type": "number",
             "example": 2,
@@ -41115,6 +41193,7 @@
           "status",
           "occupancyKind",
           "plannedLaborHours",
+          "plannedHoursSource",
           "dayIndex",
           "dayCount",
           "carriedOverFrom"
@@ -45125,6 +45204,59 @@
           "SUPERSEDED"
         ]
       },
+      "FollowUpEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "DONE"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "is_current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "status",
+          "note",
+          "follow_up_on",
+          "actor_name",
+          "created_at",
+          "is_current"
+        ]
+      },
       "WorkshopEstimateListRowDto": {
         "type": "object",
         "properties": {
@@ -45183,6 +45315,22 @@
           "total_gross": {
             "type": "string",
             "nullable": true
+          },
+          "customer_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone_consent_allowed": {
+            "type": "boolean"
+          },
+          "follow_up": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -45198,7 +45346,10 @@
           "sent_at",
           "valid_until",
           "decided_at",
-          "total_gross"
+          "total_gross",
+          "customer_phone",
+          "phone_consent_allowed",
+          "follow_up"
         ]
       },
       "WorkshopEstimateListPageMetaDto": {
@@ -45233,6 +45384,48 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "FollowUpHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RecordEstimateFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "SendWorkshopEstimateVersionDto": {
@@ -47609,59 +47802,6 @@
           "phone"
         ]
       },
-      "FollowUpEntryResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "REACHED",
-              "NO_ANSWER",
-              "APPOINTMENT_BOOKED",
-              "DECLINED"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "IN_PROGRESS",
-              "DONE"
-            ]
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "follow_up_on": {
-            "type": "string",
-            "format": "date",
-            "nullable": true
-          },
-          "actor_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "created_at": {
-            "type": "string"
-          },
-          "is_current": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "outcome",
-          "status",
-          "note",
-          "follow_up_on",
-          "actor_name",
-          "created_at",
-          "is_current"
-        ]
-      },
       "GewaehrleistungDueWorkOrderDto": {
         "type": "object",
         "properties": {
@@ -48637,6 +48777,47 @@
             "type": "string"
           }
         }
+      },
+      "RecordFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "GEWAEHRLEISTUNG_SALE",
+              "ESTIMATE_VERSION"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "description": "Id of the subject, e.g. the vehicle sale."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          }
+        },
+        "required": [
+          "subject_type",
+          "subject_id",
+          "outcome"
+        ]
       },
       "WarrantyClaimLineResponseDto": {
         "type": "object",
@@ -54798,60 +54979,6 @@
         },
         "required": [
           "legal_hold"
-        ]
-      },
-      "FollowUpHistoryResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FollowUpEntryResponseDto"
-            }
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "RecordFollowUpDto": {
-        "type": "object",
-        "properties": {
-          "subject_type": {
-            "type": "string",
-            "enum": [
-              "GEWAEHRLEISTUNG_SALE"
-            ]
-          },
-          "subject_id": {
-            "type": "string",
-            "description": "Id of the subject, e.g. the vehicle sale."
-          },
-          "outcome": {
-            "type": "string",
-            "enum": [
-              "REACHED",
-              "NO_ANSWER",
-              "APPOINTMENT_BOOKED",
-              "DECLINED"
-            ]
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "maxLength": 500
-          },
-          "follow_up_on": {
-            "type": "string",
-            "format": "date",
-            "nullable": true,
-            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
-          }
-        },
-        "required": [
-          "subject_type",
-          "subject_id",
-          "outcome"
         ]
       },
       "VehicleEquipmentOptionDto": {

@@ -607,6 +607,9 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "scheduleTitle": "Termin planen",
+      "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
+      "scheduleButton": "Termin speichern",
       "createButton": "+ Werkstattauftrag",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
@@ -1007,7 +1010,7 @@
     "useExisting": "Dieses Fahrzeug verwenden",
     "changeOwner": "Halter wechseln",
     "match": {
-      "title": "Kunde mit dieser E-Mail vorhanden",
+      "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
@@ -1117,7 +1120,9 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
-      "occupiedSince": "Belegt seit {{date}}"
+      "occupiedSince": "Belegt seit {{date}}",
+      "hoursAppointment": "lt. Termin",
+      "noLaborTime": "Keine Vorgabezeit"
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -1684,6 +1689,11 @@
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "nextSteps": {
+      "label": "Nächste Schritte",
+      "planAppointment": "Termin planen",
+      "toBilling": "Zur Abrechnung"
+    },
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
@@ -2083,10 +2093,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2106,7 +2118,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2115,6 +2128,12 @@
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
     "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    },
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {

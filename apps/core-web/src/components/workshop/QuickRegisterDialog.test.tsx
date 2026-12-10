@@ -221,6 +221,29 @@ describe('QuickRegisterDialog', () => {
       expect(parseExistingVehicle(new Error('x'))).toBeNull()
     })
   })
+
+  describe('prefill from the search term (AUT-1949)', () => {
+    it.each([
+      ['WVWZZZ1KZAW000777', qr.vin, qr.plate],
+      ['W-777NEU', qr.plate, qr.vin],
+      ['Neukundin', qr.lastName, qr.vin],
+    ])('prefills "%s" into the matching field when opened after an empty render', (term, field, other) => {
+      const { rerender } = render(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="" />)
+      rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm={term} />)
+      expect(screen.getByLabelText(field)).toHaveValue(term)
+      expect(screen.getByLabelText(other)).toHaveValue('')
+    })
+
+    it('shows the new term on reopening after another search, without the old form state', () => {
+      const { rerender } = render(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="WVWZZZ1KZAW000777" />)
+      fireEvent.change(screen.getByLabelText(qr.make), { target: { value: 'Opel' } })
+      rerender(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+      rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+      expect(screen.getByLabelText(qr.vin)).toHaveValue('')
+      expect(screen.getByLabelText(qr.plate)).toHaveValue('W-777NEU')
+      expect(screen.getByLabelText(qr.make)).toHaveValue('')
+    })
+  })
 })
 
 describe('toRegisterPayload', () => {
