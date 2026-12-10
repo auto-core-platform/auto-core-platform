@@ -17,7 +17,15 @@ const SEARCH_RESULT = {
   },
 }
 
-async function startService(page: Page, viewport: { width: number; height: number }) {
+const COPY = {
+  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Service starten', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', toast: 'Auftrag WO-2026-0010 angelegt', open: 'Öffnen', old: 'Service gestartet' },
+  en: { search: 'VIN, plate, customer', start: 'Start service', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', toast: 'Order WO-2026-0010 created', open: 'Open', old: 'Service started' },
+} as const
+type Locale = keyof typeof COPY
+
+async function startService(page: Page, viewport: { width: number; height: number }, locale: Locale) {
+  const copy = COPY[locale]
+  await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), locale)
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0010' })
   await page.setViewportSize(viewport)
   await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), [
@@ -36,23 +44,27 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
   await page.goto('/workshop/intake')
-  await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('W-12345AB')
-  await page.getByRole('button', { name: 'Service starten' }).click()
-  await page.getByLabel('Kilometerstand (km)').fill('87450')
-  await page.getByLabel('Tankfüllung (%)').fill('25')
-  await page.getByRole('dialog').getByRole('button', { name: 'Service starten' }).click()
+  await page.getByPlaceholder(copy.search).fill('W-12345AB')
+  await page.getByRole('button', { name: copy.start }).first().click()
+  await page.getByLabel(copy.odometer).fill('87450')
+  await page.getByLabel(copy.fuel).fill('25')
+  await page.getByRole('dialog').getByRole('button', { name: copy.start }).click()
 }
 
 test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
-  for (const [width, height] of [[1280, 800], [375, 800]]) {
-    test(`WHEN the advisor starts a service THEN the order opens with a toast naming the number (${width})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await startService(page, { width, height })
-      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
-      await expect(page.getByText('Auftrag WO-2026-0010 angelegt')).toBeVisible()
-      await expect(page.getByText('Service gestartet')).toHaveCount(0)
-      expect(errors).toEqual([])
-      await testInfo.attach(`aut-1951-start-service-order-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
+  for (const locale of ['de', 'en'] as const) {
+    for (const [width, height] of [[1280, 800], [375, 800]]) {
+      test(`WHEN the advisor starts a service THEN the order opens with a toast naming the number (${locale}-${width})`, async ({ page }, testInfo) => {
+        const copy = COPY[locale]
+        const errors = trackErrors(page)
+        await startService(page, { width, height }, locale)
+        await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+        await expect(page.getByText(copy.toast)).toBeVisible()
+        await expect(page.getByRole('button', { name: copy.open, exact: true })).toBeVisible()
+        await expect(page.getByText(copy.old)).toHaveCount(0)
+        expect(errors).toEqual([])
+        await testInfo.attach(`aut-1951-start-service-order-opened-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
   }
 })
