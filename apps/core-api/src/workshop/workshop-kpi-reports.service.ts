@@ -27,6 +27,10 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import {
+  openEntrySelect,
+  toOpenLaborEntryDto,
+} from './workshop-kpi-open-entries.js';
 import type {
   WorkshopKpiOpenLaborEntryDto,
   WorkshopKpiReportQueryDto,
@@ -598,16 +602,7 @@ function addOpenEntries(
     const accumulator = bucketFor(buckets, entry.employee_id, period);
     if (!accumulator) continue;
     accumulator.openEntries += 1;
-    listed.push({
-      id: entry.id,
-      period,
-      mechanic_id: entry.employee_id,
-      mechanic_name: mechanic.mechanicName,
-      started_at: entry.started_at.toISOString(),
-      task_title: entry.workshop_task.title,
-      workshop_order_id: entry.workshop_task.workshop_order.id,
-      order_number: entry.workshop_task.workshop_order.order_number,
-    });
+    listed.push(toOpenLaborEntryDto(entry, period, mechanic.mechanicName));
   }
   return listed;
 }
@@ -1228,17 +1223,7 @@ export class WorkshopKpiReportsService {
           },
         },
         orderBy: { started_at: 'asc' },
-        select: {
-          id: true,
-          employee_id: true,
-          started_at: true,
-          workshop_task: {
-            select: {
-              title: true,
-              workshop_order: { select: { id: true, order_number: true } },
-            },
-          },
-        },
+        select: openEntrySelect,
       }),
       this.prisma.invoice.findMany({
         where: {
