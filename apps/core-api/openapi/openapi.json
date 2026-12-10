@@ -30941,6 +30941,29 @@
           "items"
         ]
       },
+      "VendorContactResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -30992,6 +31015,16 @@
           },
           "account_number": {
             "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactResponseDto"
+            }
           },
           "iban": {
             "type": "string",
@@ -33336,9 +33369,20 @@
           "activeSiteId"
         ]
       },
-      "CreateVendorDto": {
+      "VendorContactDto": {
         "type": "object",
         "properties": {}
+      },
+      "CreateVendorDto": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactDto"
+            }
+          }
+        }
       },
       "VendorPaginatedResponseDto": {
         "type": "object",
@@ -33408,7 +33452,14 @@
       },
       "UpdateVendorDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorContactDto"
+            }
+          }
+        }
       },
       "VendorArticleCatalogItemDto": {
         "type": "object",
