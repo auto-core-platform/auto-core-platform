@@ -1,3 +1,4 @@
+import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { BookingRequestItem } from '@/api/online-booking'
@@ -220,7 +221,8 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
           id: loaner.loanerVehicleId,
           bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
         },
-        input.runContexts.workshop,
+        // The return dialog opens on the order itself; without an open order the action opens the loaner page.
+        { ...input.runContexts.workshop, page: { return: requestLoanerReturn } },
         describeOrder,
       )
     : []

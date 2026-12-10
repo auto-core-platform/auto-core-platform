@@ -36,6 +36,11 @@ export const DE_WORKSHOP = {
     orderInfo: deWorkshop.orderHeader.orderInfo,
     mileage: deWorkshop.orderHeader.mileage,
     fuel: deWorkshop.orderHeader.fuel,
+    loanerOpenTitle: deWorkshop.orderHeader.loanerOpenTitle,
+    loanerOpenReturn: deWorkshop.orderHeader.loanerOpenReturn,
+    loanerReservedTitle: deWorkshop.orderHeader.loanerReservedTitle,
+    loanerOpenNoShow: deWorkshop.orderHeader.loanerOpenNoShow,
+    loanerOpenCancel: deWorkshop.orderHeader.loanerOpenCancel,
   },
   orders: {
     list: {
