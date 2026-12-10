@@ -103,6 +103,8 @@ export type WorkshopOrderRowActionContext = {
   onPdfPendingChange?: (pending: boolean) => void
   /** The order's loaner booking can be cancelled from Cmd+K (same mutation as the loaner page). */
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
+  /** Marks the order's reserved loaner as no-show (same mutation as the loaner page). */
+  markLoanerNoShow?: (bookingId: string) => void | Promise<void>
 }
 
 function workshopOrderDetailPath(orderId: string) {

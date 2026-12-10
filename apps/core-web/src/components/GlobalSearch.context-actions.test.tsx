@@ -1,3 +1,4 @@
+import { onLoanerReturnRequest } from '@/features/actions/loaner-return-request'
 import type { FixtureRole } from '@/access/role-permissions'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
@@ -346,6 +347,37 @@ describe('GlobalSearch context actions', () => {
     expect(mockCancelLoanerBooking).not.toHaveBeenCalled()
     fireEvent.click(within(alert).getByRole('button', { name: 'Cancel booking' }))
     expect(mockCancelLoanerBooking).toHaveBeenCalledWith('booking-1')
+  })
+
+  it('asks the open order to show the loaner return dialog in place instead of navigating', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: {
+        ...workshopOrder,
+        loanerBooking: {
+          id: 'booking-1',
+          status: 'HANDED_OVER',
+          plannedFrom: '2026-12-01T07:00:00.000Z',
+          plannedTo: '2026-12-02T16:00:00.000Z',
+          loanerVehicleId: 'loaner-1',
+          displayName: 'Golf',
+          vehicleMake: 'VW',
+          vehicleModel: 'Golf',
+          vehiclePlate: null,
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
+    const onReturnRequest = vi.fn()
+    const unsubscribe = onLoanerReturnRequest(onReturnRequest)
+    mockNavigate.mockClear()
+
+    renderOnRoute('/workshop/orders/order-1')
+    fireEvent.click(screen.getByText('Take back loaner vehicle'))
+    fireEvent.click(screen.getByText(/Erika Example/))
+
+    expect(onReturnRequest).toHaveBeenCalledWith('booking-1')
+    expect(mockNavigate).not.toHaveBeenCalled()
+    unsubscribe()
   })
 
   it('sales order delete via Cmd+K', async () => {

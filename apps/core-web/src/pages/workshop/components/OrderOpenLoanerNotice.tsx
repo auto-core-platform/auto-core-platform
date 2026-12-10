@@ -1,18 +1,27 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useAccess } from '@/access/use-access'
-import { can } from '@/access/access'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { workshopKeys } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { Alert } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import {
+  createLoanerBookingActions,
+  loanerBookingActionId,
+  toLoanerBookingActionBooking,
+} from '@/features/actions/loaner-actions'
+import { onLoanerReturnRequest, requestLoanerReturn } from '@/features/actions/loaner-return-request'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { useWorkOrderActionRunContext } from '@/features/actions/use-work-order-action-run-context'
+import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { formatDateShort } from '@/lib/format'
 import { LoanerReturnDialog } from '../LoanerReturnDialog'
 
-/** Closing phases of an order in which a loaner still out should block the hand-back of the car. */
+type LoanerStatus = 'RESERVED' | 'HANDED_OVER'
+
+/** Closing phases of an order in which a loaner not back yet is worth a warning. */
 export function hasOpenLoanerAtClosing(order: Pick<WorkshopOrder, 'status' | 'loanerBooking'>): boolean {
   const loaner = order.loanerBooking
   if (!loaner) return false
@@ -20,15 +29,46 @@ export function hasOpenLoanerAtClosing(order: Pick<WorkshopOrder, 'status' | 'lo
   return loanerOpen && (order.status === 'COMPLETED' || order.status === 'INVOICED')
 }
 
-/** Warning for a finished or invoiced order whose loaner is not back yet, with the return dialog in place. */
+/** Text keys and registry action ids offered per open loaner status. */
+const OPEN_LOANER_NOTICE = {
+  HANDED_OVER: {
+    title: 'orderHeader.loanerOpenTitle',
+    body: 'orderHeader.loanerOpenBody',
+    actions: [{ id: ENTITY_ACTION_IDS.loanerBookingReturn, labelKey: 'orderHeader.loanerOpenReturn' }],
+  },
+  RESERVED: {
+    title: 'orderHeader.loanerReservedTitle',
+    body: 'orderHeader.loanerReservedBody',
+    actions: [
+      { id: ENTITY_ACTION_IDS.loanerBookingNoShow, labelKey: 'orderHeader.loanerOpenNoShow' },
+      { id: ENTITY_ACTION_IDS.loanerBookingCancel, labelKey: 'orderHeader.loanerOpenCancel' },
+    ],
+  },
+} as const
+
+/** Warning for a finished or invoiced order whose loaner is not back yet, with the registry actions in place. */
 export function OrderOpenLoanerNotice({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
-  const access = useAccess()
+  const access = useActionAccess()
   const queryClient = useQueryClient()
+  const runContext = useWorkOrderActionRunContext()
   const [returnOpen, setReturnOpen] = useState(false)
   const loaner = order.loanerBooking
+  const loanerId = loaner?.id
+
+  useEffect(
+    () => onLoanerReturnRequest((bookingId) => bookingId === loanerId && setReturnOpen(true)),
+    [loanerId],
+  )
+
   if (!loaner || !hasOpenLoanerAtClosing(order)) return null
-  const canReturn = loaner.status === 'HANDED_OVER' && can(access, 'loaner.booking.return')
+  const copy = OPEN_LOANER_NOTICE[loaner.status as LoanerStatus]
+  const definitions = createLoanerBookingActions(t)
+  const record = {
+    id: loaner.loanerVehicleId,
+    bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
+  }
+  const label = loaner.vehiclePlate ?? loaner.displayName
 
   function closeDialog() {
     setReturnOpen(false)
@@ -40,25 +80,25 @@ export function OrderOpenLoanerNotice({ order }: { order: WorkshopOrder }) {
       <div className='flex min-w-0 items-start gap-2'>
         <TriangleAlert className='mt-0.5 h-4 w-4 shrink-0 text-foreground' aria-hidden />
         <div className='min-w-0'>
-          <p className='font-medium'>{t('orderHeader.loanerOpenTitle')}</p>
-          <p className='text-muted-foreground'>
-            {t('orderHeader.loanerOpenBody', {
-              label: loaner.vehiclePlate ?? loaner.displayName,
-              date: formatDateShort(loaner.plannedTo),
-            })}
-          </p>
+          <p className='font-medium'>{t(copy.title)}</p>
+          <p className='text-muted-foreground'>{t(copy.body, { label, date: formatDateShort(loaner.plannedTo) })}</p>
         </div>
       </div>
-      {canReturn ? (
-        <Button
-          type='button'
-          className='min-h-11'
-          data-action-id={ENTITY_ACTION_IDS.loanerBookingReturn}
-          onClick={() => setReturnOpen(true)}
-        >
-          {t('orderHeader.loanerOpenReturn')}
-        </Button>
-      ) : null}
+      <div className='flex flex-wrap gap-2'>
+        {copy.actions.map((action) => (
+          <RegistryActionByIdButton
+            key={action.id}
+            definitions={definitions}
+            actionId={loanerBookingActionId(action.id, loaner.id)}
+            record={record}
+            runContext={{ ...runContext, page: { return: requestLoanerReturn } }}
+            access={access}
+            label={t(action.labelKey)}
+            showIcon={false}
+            className='min-h-11'
+          />
+        ))}
+      </div>
       <LoanerReturnDialog booking={returnOpen ? { id: loaner.id } : null} onClose={closeDialog} />
     </Alert>
   )

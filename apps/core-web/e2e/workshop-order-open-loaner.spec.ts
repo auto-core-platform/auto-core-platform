@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-aut2002'
@@ -30,12 +31,17 @@ const loanerSummary = {
   vehiclePlate: 'W-ERS1UA',
 }
 
+/** Console errors (failed resource loads included), page errors, failed requests and HTTP >= 400 responses. */
 function collectBrowserErrors(page: Page) {
   const errors: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
   return errors
 }
 
@@ -45,6 +51,29 @@ async function openOrder(
 ) {
   const state = { returned: false }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  // App shell and side panels of the order page: empty answers, so an unmocked 5xx cannot hide in the error check.
+  const emptyPaths = [
+    '/api/saved-views',
+    '/api/finance/settings',
+    '/api/settings/catalog-providers',
+    '/api/workshop-orders/inspection-device-sources',
+    `/api/workshop-orders/${ORDER_ID}/measurements`,
+    `/api/workshop-orders/${ORDER_ID}/tyre-measurements`,
+    `/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`,
+    '/api/vehicles/veh-123/inspection-records',
+    '/api/vehicles/veh-123/notices',
+  ]
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  for (const path of emptyPaths) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [] })))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) =>
+    route.fulfill(json(createMockWorkshopOrder().vehicle)),
+  )
+  await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => {
     const order = {
       ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0006' }),
@@ -97,12 +126,18 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
     await testInfo.attach('order-open-loaner-returned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('completed order with reserved loaner shows the notice at 375px with a 44px action target', async ({ page }, testInfo) => {
+  test('completed order with reserved loaner shows its own text with no-show and cancel actions at 375px', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
     await page.setViewportSize({ width: 375, height: 800 })
     await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
     const notice = page.getByTestId('order-open-loaner-notice')
     await expect(notice).toBeVisible()
-    await expect(notice.getByRole('button')).toHaveCount(0)
+    await expect(notice).toContainText(DE_WORKSHOP.orderHeader.loanerReservedTitle)
+    await expect(notice).not.toContainText(DE_WORKSHOP.orderHeader.loanerOpenTitle)
+    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenNoShow })).toBeVisible()
+    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenCancel })).toBeVisible()
+    await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })).toHaveCount(0)
+    expect(errors).toEqual([])
     await testInfo.attach('order-open-loaner-reserved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
