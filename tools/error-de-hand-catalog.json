@@ -752,6 +752,7 @@
   "VEHICLE_ALREADY_EXISTS": "Fahrzeug existiert bereits: {{make}} {{model}}, {{plate}}, Halter {{ownerName}}.",
   "VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER": "Das Fahrzeug ist für {{customerName}} reserviert. Wählen Sie diesen Kunden als Käufer oder heben Sie zuerst die Reservierung auf.",
   "VEHICLE_HAS_ACTIVE_ORDER": "Für dieses Fahrzeug besteht bereits ein offener Werkstattauftrag ({{orderNumber}}).",
+  "SCHEDULED_ORDER_DECISION_REQUIRED": "Für dieses Fahrzeug ist {{orderNumber}} an einem anderen Tag geplant. Termin annehmen oder neuen Auftrag anlegen.",
   "VEHICLE_IDENTITY_MISMATCH": "Fahrzeugidentität stimmt nicht überein.",
   "VEHICLE_INVALID_VIN": "Die Fahrzeug-Identifizierungsnummer (FIN) muss genau 17 gültige Zeichen ohne I, O oder Q enthalten.",
   "VEHICLE_LISTING_CHANNEL_NOT_FOUND": "Für diesen Bestandszyklus existiert kein Marktplatz-Inserat.",

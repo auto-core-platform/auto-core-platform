@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { mockJson, mockVehicleDetailRoutes } from './utils/start-service-mocks'
+
+/** AUT-1955: Service starten never takes over an appointment of another day silently. */
+const ss = deWorkshop.startService
+const DAY_MS = 24 * 60 * 60 * 1000
+
+const vehicle = {
+  ...createMockVehicleListItem({ id: 'veh-scheduled', year: 2021, make: 'VW', model: 'Golf', plate: 'W-123UA' }),
+  sales_orders: [],
+  workshop_orders: [],
+  invoices: [],
+  customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
+}
+
+function scheduledOrder(offsetMs: number) {
+  const start = new Date(Date.now() + offsetMs)
+  return createMockWorkshopOrder({
+    id: 'order-0001',
+    order_number: 'WO-2026-0001',
+    status: 'SCHEDULED',
+    scheduled_start_at: start.toISOString(),
+    scheduled_end_at: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+  } as never)
+}
+
+/** Opens the dialog with the given appointments; resolves with the bodies posted to the create endpoint. */
+async function openDialog(page: Page, orders: unknown[], create: { status: number; body: unknown }) {
+  const posted: Record<string, unknown>[] = []
+  await mockVehicleDetailRoutes(page, vehicle)
+  await mockJson(page, '/api/workshop/orders', { data: orders, meta: { total: orders.length, page: 1, limit: 50, pageCount: 1 } })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    posted.push(route.request().postDataJSON())
+    return route.fulfill({ status: create.status, contentType: 'application/json', body: JSON.stringify(create.body) })
+  })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(`/vehicles/${vehicle.id}`)
+  await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
+  const dialog = page.getByRole('dialog', { name: ss.title })
+  await dialog.getByLabel(ss.odometer).fill('45000')
+  await dialog.getByLabel(ss.fuelLevel).fill('50')
+  return { dialog, posted }
+}
+
+const created = { ...createMockWorkshopOrder({ id: 'order-0001', order_number: 'WO-2026-0001', status: 'INTAKE' }) }
+
+test.describe('Service starten with an appointment (AUT-1955)', () => {
+  test('an appointment of another day needs an explicit choice, then is taken over', async ({ page }, testInfo) => {
+    const { dialog, posted } = await openDialog(page, [scheduledOrder(2 * DAY_MS)], { status: 201, body: created })
+    const choice = dialog.getByRole('group', { name: /WO-2026-0001/ })
+    await expect(choice).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: ss.scheduled.take })).not.toBeChecked()
+    await expect(dialog.getByRole('radio', { name: ss.scheduled.separate })).not.toBeChecked()
+
+    await dialog.getByRole('button', { name: ss.submit }).click()
+    await expect(dialog.getByText(ss.scheduled.required)).toBeVisible()
+    expect(posted).toEqual([])
+    await testInfo.attach('aut1955-scheduled-other-day-choice-required-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('radio', { name: ss.scheduled.take }).check()
+    await dialog.getByRole('button', { name: ss.submit }).click()
+    await expect(page.getByText(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001', odometer: 45000 })
+    expect(posted[0]).not.toHaveProperty('createSeparate')
+    await testInfo.attach('aut1955-scheduled-taken-toast-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('"Neuen Auftrag anlegen" keeps the appointment and sends createSeparate', async ({ page }, testInfo) => {
+    const { dialog, posted } = await openDialog(page, [scheduledOrder(2 * DAY_MS)], { status: 201, body: created })
+    await dialog.getByRole('radio', { name: ss.scheduled.separate }).check()
+    await expect(dialog.getByRole('radio', { name: ss.scheduled.separate })).toBeChecked()
+    await testInfo.attach('aut1955-scheduled-separate-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: ss.submit }).click()
+    await expect(page.getByText(ss.success, { exact: true })).toBeVisible()
+    expect(posted[0]).toMatchObject({ createSeparate: true })
+    expect(posted[0]).not.toHaveProperty('scheduledOrderId')
+  })
+
+  test('an appointment of today is pre-selected', async ({ page }, testInfo) => {
+    const { dialog, posted } = await openDialog(page, [scheduledOrder(0)], { status: 201, body: created })
+    await expect(dialog.getByRole('radio', { name: ss.scheduled.take })).toBeChecked()
+    await testInfo.attach('aut1955-scheduled-today-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: ss.submit }).click()
+    await expect(page.getByText(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
+    expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001' })
+  })
+
+  test('without an appointment there is no choice and the order is created as before', async ({ page }, testInfo) => {
+    const { dialog, posted } = await openDialog(page, [], { status: 201, body: created })
+    await expect(dialog.getByRole('radio')).toHaveCount(0)
+    await testInfo.attach('aut1955-no-appointment-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: ss.submit }).click()
+    await expect(page.getByText(ss.success, { exact: true })).toBeVisible()
+    expect(posted[0]).not.toHaveProperty('scheduledOrderId')
+    expect(posted[0]).not.toHaveProperty('createSeparate')
+  })
+
+  test('409 SCHEDULED_ORDER_DECISION_REQUIRED shows the localized error and keeps the dialog', async ({ page }, testInfo) => {
+    const { dialog } = await openDialog(page, [scheduledOrder(0)], {
+      status: 409,
+      body: {
+        statusCode: 409,
+        message: 'Vehicle has scheduled order WO-2026-0001 on another day',
+        code: 'SCHEDULED_ORDER_DECISION_REQUIRED',
+        orderId: 'order-0001',
+        orderNumber: 'WO-2026-0001',
+        scheduledStartAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+      },
+    })
+    await dialog.getByRole('button', { name: ss.submit }).click()
+    const message = deErrors.codes.SCHEDULED_ORDER_DECISION_REQUIRED.replace('{{orderNumber}}', 'WO-2026-0001')
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await testInfo.attach('aut1955-scheduled-409-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

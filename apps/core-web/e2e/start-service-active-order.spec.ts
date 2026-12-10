@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { mockJson, mockVehicleDetailRoutes } from './utils/start-service-mocks'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
 
 /** Console errors, page errors and failed requests of the flow (the mocked 4xx/5xx create response is expected). */
@@ -33,25 +33,9 @@ const vehicle = {
   customer: createMockCustomer({ first_name: 'Jane', last_name: 'Smith' }),
 }
 
-async function mockJson(page: Page, path: string, body: unknown) {
-  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
-    if (route.request().method() !== 'GET') return route.fallback()
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-  })
-}
-
 async function openStartService(page: Page, createStatus: number, createBody: unknown) {
-  await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
-  await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
-  await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
-  await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
-  await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
-  await mockScopeContextHandshake(page)
-  await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, [])
-  await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
-  await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
-  await mockJson(page, '/api/me/sites', [])
-  await mockJson(page, '/api/saved-views', { data: [] })
+  await mockVehicleDetailRoutes(page, vehicle)
+  await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     return route.fulfill({ status: createStatus, contentType: 'application/json', body: JSON.stringify(createBody) })

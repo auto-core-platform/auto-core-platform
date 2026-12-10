@@ -12794,6 +12794,13 @@ export interface components {
             notes?: string;
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /**
+             * Format: uuid
+             * @description Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED.
+             */
+            scheduledOrderId?: string;
+            /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
+            createSeparate?: boolean;
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };

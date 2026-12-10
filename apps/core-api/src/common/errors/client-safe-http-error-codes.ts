@@ -313,6 +313,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  'SCHEDULED_ORDER_DECISION_REQUIRED',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
   'PICK_STOCK_SHORTAGE',
   // Site settings form (AUT-1641): shown as a field message / deactivation dialog error.
@@ -841,6 +842,11 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  SCHEDULED_ORDER_DECISION_REQUIRED: [
+    'orderId',
+    'orderNumber',
+    'scheduledStartAt',
+  ],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.

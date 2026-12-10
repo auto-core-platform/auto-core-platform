@@ -113,6 +113,7 @@ describe('Workshop intake promote (e2e)', () => {
         odometer: 54321,
         fuelLevel: 55,
         reportedIssue: 'Customer arrived for booking',
+        scheduledOrderId: scheduled.body.id,
       })
       .expect(201);
 
@@ -177,6 +178,7 @@ describe('Workshop intake promote (e2e)', () => {
         vehicleId: vehicle.id,
         odometer: 10000,
         fuelLevel: 50,
+        scheduledOrderId: scheduled.body.id,
       })
       .expect(201);
 
@@ -201,7 +203,7 @@ describe('Workshop intake promote (e2e)', () => {
       },
     });
 
-    await request(app.getHttpServer())
+    const scheduled = await request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${authToken}`)
       .send({
@@ -224,6 +226,7 @@ describe('Workshop intake promote (e2e)', () => {
           vehicleId: vehicle.id,
           odometer: 20000,
           fuelLevel: 40,
+          scheduledOrderId: scheduled.body.id,
         }),
       request(app.getHttpServer())
         .post('/api/workshop/orders')
@@ -233,6 +236,7 @@ describe('Workshop intake promote (e2e)', () => {
           vehicleId: vehicle.id,
           odometer: 20001,
           fuelLevel: 41,
+          scheduledOrderId: scheduled.body.id,
         }),
     ]);
 
@@ -247,6 +251,118 @@ describe('Workshop intake promote (e2e)', () => {
       code: 'VEHICLE_HAS_ACTIVE_ORDER',
       orderId: success.body.id,
       orderNumber: expect.any(String),
+    });
+  });
+
+  describe('appointment decision (AUT-1955)', () => {
+    async function scheduleFor(offsetDays: number) {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Golf',
+          year: 2021,
+          vin: `VIN-DECISION-${offsetDays}-${Date.now()}`,
+        },
+      });
+      const start = new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000);
+      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      const scheduled = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId: vehicle.id,
+          status: 'SCHEDULED',
+          bayId,
+          scheduledStartAt: start.toISOString(),
+          scheduledEndAt: end.toISOString(),
+          allowPastStart: true,
+        })
+        .expect(201);
+      return { vehicle, scheduled };
+    }
+
+    const intakeBody = (vehicleId: string) => ({
+      customerId,
+      vehicleId,
+      odometer: 45000,
+      fuelLevel: 50,
+    });
+
+    it('takes over an appointment of today without a decision', async () => {
+      const { vehicle, scheduled } = await scheduleFor(0);
+      const intake = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(intakeBody(vehicle.id))
+        .expect(201);
+      expect(intake.body.id).toBe(scheduled.body.id);
+      expect(intake.body.status).toBe('INTAKE');
+    });
+
+    it('answers 409 for an appointment on another day and leaves it untouched', async () => {
+      const { vehicle, scheduled } = await scheduleFor(3);
+      const res = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(intakeBody(vehicle.id))
+        .expect(409);
+      expect(res.body).toMatchObject({
+        code: 'SCHEDULED_ORDER_DECISION_REQUIRED',
+        orderId: scheduled.body.id,
+        orderNumber: scheduled.body.order_number,
+        scheduledStartAt: expect.any(String),
+      });
+      const stored = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: scheduled.body.id, tenant_id: tenantId },
+        select: { status: true },
+      });
+      expect(stored.status).toBe('SCHEDULED');
+    });
+
+    it('takes over an appointment on another day after the explicit choice', async () => {
+      const { vehicle, scheduled } = await scheduleFor(3);
+      const intake = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...intakeBody(vehicle.id),
+          scheduledOrderId: scheduled.body.id,
+        })
+        .expect(201);
+      expect(intake.body.id).toBe(scheduled.body.id);
+      expect(intake.body.status).toBe('INTAKE');
+    });
+
+    it('createSeparate creates a new order and keeps the appointment', async () => {
+      const { vehicle, scheduled } = await scheduleFor(3);
+      const intake = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...intakeBody(vehicle.id), createSeparate: true })
+        .expect(201);
+      expect(intake.body.id).not.toBe(scheduled.body.id);
+      expect(intake.body.status).toBe('INTAKE');
+      const stored = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: scheduled.body.id, tenant_id: tenantId },
+        select: { status: true },
+      });
+      expect(stored.status).toBe('SCHEDULED');
+    });
+
+    it('rejects a scheduledOrderId of another vehicle (404)', async () => {
+      const { vehicle } = await scheduleFor(0);
+      const other = await scheduleFor(3);
+      await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...intakeBody(vehicle.id),
+          scheduledOrderId: other.scheduled.body.id,
+        })
+        .expect(404);
     });
   });
 
@@ -320,7 +436,9 @@ describe('Workshop intake promote (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
       expect(list.body.data).not.toEqual(
-        expect.arrayContaining([expect.objectContaining({ id: order.body.id })]),
+        expect.arrayContaining([
+          expect.objectContaining({ id: order.body.id }),
+        ]),
       );
 
       await request(app.getHttpServer())

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { toast } from 'sonner'
@@ -27,6 +27,29 @@ function render(ui: ReactElement) {
 function mockFailingCreate(error: unknown) {
   const mutate = vi.fn((_data: unknown, opts: { onError: (e: unknown) => void }) => opts.onError(error))
   ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+}
+
+function mockScheduledOrders(orders: unknown[]) {
+  ;(workshopApi.useWorkshopOrders as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+    data: { data: orders },
+    isLoading: false,
+    refetch: vi.fn(),
+  })
+}
+
+function scheduledOrder(offsetMs: number) {
+  return {
+    id: 'wo-1',
+    order_number: 'WO-2026-0001',
+    status: 'SCHEDULED',
+    scheduled_start_at: new Date(Date.now() + offsetMs).toISOString(),
+  }
+}
+
+async function fillAndSubmit() {
+  fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '45000' } })
+  fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+  fireEvent.click(screen.getByRole('button', { name: ss.submit }))
 }
 
 async function submitWithOdometer() {
@@ -67,6 +90,7 @@ describe('StartServiceDialog', () => {
       mutate: vi.fn(),
       isPending: false,
     })
+    mockScheduledOrders([])
   })
 
   it('links the required odometer error to its input', async () => {
@@ -189,5 +213,61 @@ describe('StartServiceDialog', () => {
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.HTTP_500))
     expect(toast.error).not.toHaveBeenCalledWith(ss.error)
     expect(screen.queryByRole('button', { name: /WO-/ })).not.toBeInTheDocument()
+  })
+
+  describe('scheduled appointment (AUT-1955)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const renderDialog = () =>
+      render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+
+    it('blocks the submit for an appointment of another day until a choice is made', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutate = vi.fn()
+      ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      renderDialog()
+      await fillAndSubmit()
+      expect(await screen.findByText(ss.scheduled.required)).toBeInTheDocument()
+      expect(mutate).not.toHaveBeenCalled()
+      expect(screen.getByRole('radio', { name: ss.scheduled.take })).not.toBeChecked()
+    })
+
+    it('sends scheduledOrderId and names the accepted order in the toast', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutate = vi.fn((_data: unknown, opts: { onSuccess: (o: unknown) => Promise<void> }) =>
+        opts.onSuccess({ id: 'wo-1', order_number: 'WO-2026-0001' }),
+      )
+      ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      renderDialog()
+      fireEvent.click(await screen.findByRole('radio', { name: ss.scheduled.take }))
+      await fillAndSubmit()
+      await waitFor(() => expect(mutate).toHaveBeenCalled())
+      expect(mutate.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
+      expect(toast.success).toHaveBeenCalledWith(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'))
+    })
+
+    it('sends createSeparate for a new order', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutate = vi.fn()
+      ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      renderDialog()
+      fireEvent.click(await screen.findByRole('radio', { name: ss.scheduled.separate }))
+      await fillAndSubmit()
+      await waitFor(() => expect(mutate).toHaveBeenCalled())
+      const payload = mutate.mock.calls[0][0] as Record<string, unknown>
+      expect(payload.createSeparate).toBe(true)
+      expect(payload).not.toHaveProperty('scheduledOrderId')
+    })
+
+    it('pre-selects the appointment of today', async () => {
+      mockScheduledOrders([scheduledOrder(0)])
+      renderDialog()
+      expect(await screen.findByRole('radio', { name: ss.scheduled.take })).toBeChecked()
+    })
+
+    it('shows no choice without an appointment', async () => {
+      renderDialog()
+      await screen.findByLabelText(ss.odometer)
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    })
   })
 })

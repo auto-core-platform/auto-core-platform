@@ -1010,7 +1010,14 @@
     "creating": "Creating order...",
     "submit": "Start service",
     "success": "Service started",
-    "error": "Failed to start service"
+    "error": "Failed to start service",
+    "successTaken": "Service started, appointment {{orderNumber}} accepted",
+    "scheduled": {
+      "title": "Scheduled: {{orderNumber}}, {{when}}",
+      "take": "Take appointment",
+      "separate": "Create new order",
+      "required": "Please choose"
+    }
   },
   "inspection": {
     "catalogueRef": {

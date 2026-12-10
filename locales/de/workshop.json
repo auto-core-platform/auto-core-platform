@@ -1010,7 +1010,14 @@
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
     "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden"
+    "error": "Service konnte nicht gestartet werden",
+    "successTaken": "Service gestartet, Termin {{orderNumber}} angenommen",
+    "scheduled": {
+      "title": "Geplant: {{orderNumber}}, {{when}}",
+      "take": "Termin annehmen",
+      "separate": "Neuen Auftrag anlegen",
+      "required": "Bitte wählen"
+    }
   },
   "inspection": {
     "catalogueRef": {

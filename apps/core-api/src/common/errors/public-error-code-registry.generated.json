@@ -2793,6 +2793,14 @@
       "public": true,
       "params": []
     },
+    "SCHEDULED_ORDER_DECISION_REQUIRED": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber",
+        "scheduledStartAt"
+      ]
+    },
     "SCHEDULE_START_IN_PAST": {
       "public": true,
       "params": []

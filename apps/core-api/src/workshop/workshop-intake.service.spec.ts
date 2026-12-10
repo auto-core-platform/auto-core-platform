@@ -519,6 +519,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
         id: 'wo-scheduled',
+        order_number: 'WO-2026-0042',
         scheduled_start_at: new Date('2026-08-21T10:00:00.000Z'),
       },
     ]);
@@ -540,6 +541,7 @@ describe('WorkshopIntakeService', () => {
       odometer: 12000,
       fuelLevel: 60,
       reportedIssue: 'Brake noise',
+      scheduledOrderId: 'wo-scheduled',
     });
 
     expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith({
@@ -640,6 +642,7 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
         id: 'wo-scheduled',
+        order_number: 'WO-2026-0042',
         scheduled_start_at: new Date('2026-08-21T10:00:00.000Z'),
       },
     ]);
@@ -655,6 +658,7 @@ describe('WorkshopIntakeService', () => {
         vehicleId: 'v-1',
         odometer: 12000,
         fuelLevel: 60,
+        scheduledOrderId: 'wo-scheduled',
       })
       .catch((caught: unknown) => caught);
 

@@ -135,6 +135,23 @@ export class CreateWorkshopOrderDto {
   @IsString()
   blockOverrideReason?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Intake only: the scheduled order of this vehicle to take over. Without it, only an appointment of today is taken over; any other day answers 409 SCHEDULED_ORDER_DECISION_REQUIRED.',
+  })
+  @IsOptional()
+  @IsUUID()
+  scheduledOrderId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Intake only: create a new order and leave the scheduled appointments of the vehicle untouched.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  createSeparate?: boolean;
+
   @AllowPastStartField()
   allowPastStart?: boolean;
 }
