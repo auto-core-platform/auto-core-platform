@@ -10,32 +10,12 @@ import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { buildDataTableUrl } from './data-table-query'
 import type { Vendor, VendorArticle, VendorBankChange, VendorOpenOrders } from './types'
-import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
+import { vendorKeys } from './vendor-keys'
 
 const VENDORS_API = '/api/vendors'
 
-export const vendorKeys = {
-    all: ['vendors'] as const,
-    lists: () => [...vendorKeys.all, 'list'] as const,
-    list: (queryParams?: DataTableQueryParams, includeInactive = false) =>
-        [...vendorKeys.lists(), queryParams, { includeInactive }] as const,
-    /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
-    cursorLists: () => [...vendorKeys.all, 'cursor'] as const,
-    cursorList: (params: CursorListQueryParams) => [...vendorKeys.cursorLists(), params] as const,
-    cappedCount: (filters: CursorListQueryParams) => [...vendorKeys.all, 'capped-count', filters] as const,
-    detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
-    payables: (vendorId: string) => [...vendorKeys.all, 'payables', vendorId] as const,
-    payablesByVendor: () => [...vendorKeys.all, 'payables-by-vendor'] as const,
-    invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
-        [...vendorKeys.all, 'invoices', vendorId, params] as const,
-    duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
-    articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
-    openOrders: (vendorId: string, page: number, siteId: string | null) =>
-        [...vendorKeys.all, 'open-orders', vendorId, page, siteId] as const,
-    bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
-}
 
 type VendorListResponse = {
     data: Vendor[]

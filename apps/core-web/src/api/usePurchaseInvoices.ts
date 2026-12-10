@@ -9,7 +9,6 @@ import type {
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
-import { invalidateVendorPayables } from './vendor-payables'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -139,7 +138,6 @@ function invoiceMutationOptions<TVariables>(
         mutationFn: run,
         onSuccess: (data: PurchaseInvoice) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     }
@@ -160,7 +158,6 @@ export function useCreatePurchaseInvoice() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
         },
     })
 }
@@ -181,7 +178,6 @@ export function useUpdatePurchaseInvoice() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     })
@@ -247,7 +243,6 @@ export function useCancelPurchaseInvoice() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     })
@@ -264,7 +259,6 @@ export function useCopyPurchaseInvoiceAsDraft() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
         },
     })
 }
@@ -284,7 +278,6 @@ export function useDeletePurchaseInvoice() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
         },
     })
 }

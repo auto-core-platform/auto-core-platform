@@ -1,25 +1,16 @@
-import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import { invalidateVendorPayables } from './vendor-payables'
-import { vendorKeys } from './vendors'
+import { purchaseInvoiceKeys } from './usePurchaseInvoices'
+import { vendorKeys } from './vendor-keys'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
 
-describe('invalidateVendorPayables (AUT-1841)', () => {
-  it('marks balance, bill history and list columns stale, but not the vendor detail', () => {
-    const queryClient = new QueryClient()
+describe('vendor payables query keys (AUT-1841)', () => {
+  it('sit under the purchase-bill prefix so every bill mutation refetches them, but not the vendor detail', () => {
     const page = { page: 1, pageSize: 10, openOnly: false }
-    queryClient.setQueryData(vendorKeys.payables('v-1'), {})
-    queryClient.setQueryData(vendorKeys.invoices('v-1', page), {})
-    queryClient.setQueryData(vendorKeys.payablesByVendor(), [])
-    queryClient.setQueryData(vendorKeys.detail('v-1'), {})
-
-    invalidateVendorPayables(queryClient)
-
-    const stale = (key: readonly unknown[]) => queryClient.getQueryState(key)?.isInvalidated
-    expect(stale(vendorKeys.payables('v-1'))).toBe(true)
-    expect(stale(vendorKeys.invoices('v-1', page))).toBe(true)
-    expect(stale(vendorKeys.payablesByVendor())).toBe(true)
-    expect(stale(vendorKeys.detail('v-1'))).toBe(false)
+    for (const key of [vendorKeys.payables('v-1'), vendorKeys.invoices('v-1', page), vendorKeys.payablesByVendor()]) {
+      expect(key.slice(0, purchaseInvoiceKeys.all.length)).toEqual(purchaseInvoiceKeys.all)
+    }
+    expect(vendorKeys.detail('v-1').slice(0, 1)).toEqual(vendorKeys.all)
+    expect(vendorKeys.detail('v-1')[0]).not.toBe(purchaseInvoiceKeys.all[0])
   })
 })
