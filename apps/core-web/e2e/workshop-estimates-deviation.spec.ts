@@ -1,4 +1,4 @@
-import { test, expect, type TestInfo } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -41,9 +41,6 @@ async function mockEstimates(page: import('@playwright/test').Page, requests: UR
   })
 }
 
-const attach = async (page: import('@playwright/test').Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 test.describe('Estimates list deviation (AUT-1928)', () => {
   for (const width of [1280, 375]) {
     test(`approved estimates show current total, deviation and the badge at ${width}px`, async ({ page }, testInfo) => {
@@ -58,7 +55,7 @@ test.describe('Estimates list deviation (AUT-1928)', () => {
       await expect(cells.first().getByText('Weicht ab')).toBeVisible()
       await expect(cells.nth(1).getByText('Weicht ab')).toHaveCount(0)
       if (width === 375) await expectNoPageScroll(page)
-      await attach(page, testInfo, `estimate-list-deviation-column-de-${width}`)
+      await testInfo.attach(`estimate-list-deviation-column-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -78,7 +75,7 @@ test.describe('Estimates list deviation (AUT-1928)', () => {
     expect(requests.at(-1)!.searchParams.get('deviating')).toBe('true')
     expect(requests.at(-1)!.searchParams.get('status')).toBeNull()
     await expectNoPageScroll(page)
-    await attach(page, testInfo, 'estimate-list-deviating-filter-de-375')
+    await testInfo.attach('estimate-list-deviating-filter-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('the Weicht-ab filter shows the empty state when nothing deviates at 375px', async ({ page }, testInfo) => {
@@ -93,6 +90,6 @@ test.describe('Estimates list deviation (AUT-1928)', () => {
 
     await expect(page.getByTestId('estimate-deviating-chip')).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByText('Keine Kostenvoranschläge für diese Auswahl.')).toBeVisible()
-    await attach(page, testInfo, 'estimate-list-deviating-filter-empty-de-375')
+    await testInfo.attach('estimate-list-deviating-filter-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
