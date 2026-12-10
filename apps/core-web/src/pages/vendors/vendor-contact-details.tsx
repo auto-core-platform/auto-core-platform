@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Vendor } from '@/api/types'
+import { getErrorStatus } from '@/lib/error-utils'
+import { vendorEmailSchema } from './vendor-email-field'
 
 type VendorContact = NonNullable<Vendor['contacts']>[number]
 
@@ -85,28 +87,37 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
   const [phone, setPhone] = useState(vendor.phone ?? '')
   const [rows, setRows] = useState<VendorContact[]>(vendor.contacts ?? [])
   const [saving, setSaving] = useState(false)
+  const [emailError, setEmailError] = useState<string | null>(null)
 
   const setRow = (index: number, patch: Partial<VendorContact>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
 
+  const invalid = t('vendors.detail.emailInvalid')
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    if (email.trim() === '' || !vendorEmailSchema(invalid).safeParse(email).success) {
+      setEmailError(invalid)
+      return
+    }
+    setEmailError(null)
     setSaving(true)
     try {
       await onSave(buildContactsPayload(email, phone, rows))
       onOpenChange(false)
-    } catch {
-      // The caller shows the error toast; the dialog stays open with the entries.
+    } catch (error: unknown) {
+      // The caller shows the error toast; the dialog stays open with the entries. A 400 is named at the e-mail field.
+      if (getErrorStatus(error) === 400) setEmailError(invalid)
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <form onSubmit={submit} className='grid gap-4 py-2'>
+    <form onSubmit={submit} noValidate className='grid gap-4 py-2'>
       <div className='grid gap-2'>
         <Label htmlFor='vendor-contact-email'>{t('vendors.detail.contacts.email')}</Label>
-        <Input id='vendor-contact-email' type='email' required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input id='vendor-contact-email' type='email' required aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? 'vendor-contact-email-error' : undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
+        {emailError && <p id='vendor-contact-email-error' role='alert' className='text-xs text-destructive'>{emailError}</p>}
       </div>
       <div className='grid gap-2'>
         <Label htmlFor='vendor-contact-phone'>{t('vendors.detail.contacts.phone')}</Label>
