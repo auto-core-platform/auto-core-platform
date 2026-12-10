@@ -1,3 +1,4 @@
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
@@ -10,14 +11,19 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { usePickerlDueList } from '@/api/vehicles'
+import { PickerlOtherSiteOrderDialog, useOpenPickerlOrder } from '@/components/vehicles/PickerlOtherSiteOrderDialog'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from '@/api/client'
 import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
+import { pickerlRowContextActions } from '@/components/vehicles/pickerl-row-context-actions'
+import { HidePickerlDialog, useUnhidePickerlAction } from '@/components/vehicles/HidePickerlDialog'
 import { RecordPickerlContactDialog } from '@/components/vehicles/RecordPickerlContactDialog'
+import { PickerlDueUnknownHint } from '@/components/vehicles/PickerlDueUnknownHint'
 import { PickerlDueFilters } from '@/components/vehicles/PickerlDueFilters'
 import {
   buildPickerlDueColumns,
   buildPickerlDueQueryParams,
+  PICKERL_DEFAULT_FILTERS,
   mapPickerlDueRow,
   type PickerlDueRow,
 } from '@/components/vehicles/pickerl-due-columns'
@@ -41,7 +47,9 @@ function PickerlExportButton({
     const searchParams = new URLSearchParams()
     if (queryParams.window) searchParams.set('window', queryParams.window.toString())
     if (queryParams.status) searchParams.set('status', queryParams.status)
+    if (queryParams.exclude_unknown) searchParams.set('exclude_unknown', queryParams.exclude_unknown)
     if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
+    if (queryParams.followUp) searchParams.set('followUp', queryParams.followUp)
     if (queryParams.search) searchParams.set('search', queryParams.search)
     if (queryParams.contactedDays) {
       searchParams.set('contactedDays', queryParams.contactedDays.toString())
@@ -75,6 +83,127 @@ function PickerlExportButton({
   )
 }
 
+type PickerlDueDialogsProps = {
+  recordPickerlVehicleId: string | null
+  setRecordPickerlVehicleId: (id: string | null) => void
+  intakeVehicleId: string | null
+  setIntakeVehicleId: (id: string | null) => void
+  hideVehicle: PickerlDueRow | null
+  setHideVehicle: (row: PickerlDueRow | null) => void
+  contactVehicle: PickerlDueRow | null
+  setContactVehicle: (row: PickerlDueRow | null) => void
+}
+
+function PickerlDueDialogs({
+  recordPickerlVehicleId,
+  setRecordPickerlVehicleId,
+  intakeVehicleId,
+  setIntakeVehicleId,
+  hideVehicle,
+  setHideVehicle,
+  contactVehicle,
+  setContactVehicle,
+}: PickerlDueDialogsProps) {
+  return (
+    <>
+      {recordPickerlVehicleId && (
+        <RecordPickerlDialog
+          vehicleId={recordPickerlVehicleId}
+          open={!!recordPickerlVehicleId}
+          onOpenChange={(open) => !open && setRecordPickerlVehicleId(null)}
+        />
+      )}
+
+      {intakeVehicleId && (
+        <WorkshopOrderIntakeDialog
+          open={!!intakeVehicleId}
+          onOpenChange={(open) => !open && setIntakeVehicleId(null)}
+          initialVehicleId={intakeVehicleId}
+          pickerlMode
+        />
+      )}
+
+      {hideVehicle && (
+        <HidePickerlDialog
+          vehicleId={hideVehicle.id}
+          plate={hideVehicle.plate}
+          open={!!hideVehicle}
+          onOpenChange={(open) => !open && setHideVehicle(null)}
+        />
+      )}
+
+      {contactVehicle && (
+        <RecordPickerlContactDialog
+          vehicleId={contactVehicle.id}
+          plate={contactVehicle.plate}
+          phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
+          open={!!contactVehicle}
+          onOpenChange={(open) => !open && setContactVehicle(null)}
+        />
+      )}
+    </>
+  )
+}
+
+type UrlColumnFiltersSetter = React.Dispatch<React.SetStateAction<ColumnFiltersState>>
+
+/**
+ * The 30-day default applies only while the URL carries no filter. Edits start from that effective state, so a
+ * second filter does not silently drop the visible window. Also loads the count for the "no Pickerl data" hint.
+ */
+function usePickerlDueDefaults(
+  tableQueryParams: Parameters<typeof buildPickerlDueQueryParams>[0],
+  columnFilters: ColumnFiltersState,
+  setUrlColumnFilters: UrlColumnFiltersSetter,
+) {
+  const effectiveFilters = columnFilters.length === 0 ? PICKERL_DEFAULT_FILTERS : columnFilters
+  const setColumnFilters: UrlColumnFiltersSetter = (updater) => {
+    setUrlColumnFilters((current) => {
+      const base = current.length === 0 ? PICKERL_DEFAULT_FILTERS : current
+      return typeof updater === 'function' ? updater(base) : updater
+    })
+  }
+  const queryParams = buildPickerlDueQueryParams(tableQueryParams, effectiveFilters)
+  const pickerlQuery = usePickerlDueList(queryParams)
+  const unknownQuery = usePickerlDueList({ status: 'UNKNOWN', page: 1, pageSize: 1 })
+  const unknownCount = queryParams.status === 'UNKNOWN' || queryParams.hidden === 'only' ? 0 : (unknownQuery.data?.meta.total ?? 0)
+  return { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount }
+}
+
+type PickerlDueColumnsArgs = {
+  hiddenView: boolean
+  canManagePickerl: boolean
+  emDash: string
+  t: Parameters<typeof buildPickerlDueColumns>[0]['t']
+  unhide: Parameters<typeof buildPickerlDueColumns>[0]['onUnhide']
+  setHideVehicle: (row: PickerlDueRow | null) => void
+  setContactVehicle: (row: PickerlDueRow | null) => void
+  setRecordPickerlVehicleId: (id: string | null) => void
+  setIntakeVehicleId: (id: string | null) => void
+}
+
+function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
+  const { hiddenView, canManagePickerl, emDash, t, unhide } = args
+  const { setHideVehicle, setContactVehicle, setRecordPickerlVehicleId, setIntakeVehicleId } = args
+  const openOrder = useOpenPickerlOrder()
+  const columns = useMemo(
+    () =>
+      buildPickerlDueColumns({
+        onHide: setHideVehicle,
+        onUnhide: unhide,
+        t,
+        emDash,
+        canManagePickerl,
+        onRecordContact: setContactVehicle,
+        onRecordPickerl: setRecordPickerlVehicleId,
+        onOpenOrder: openOrder.request,
+        onCreateOrder: setIntakeVehicleId,
+      }).filter((column) => hiddenView || column.id !== 'hidden'),
+    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicleId, t, unhide],
+  )
+  return { columns, openOrder }
+}
+
 export default function PickerlDueList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -87,7 +216,7 @@ export default function PickerlDueList() {
   const {
     queryParams: tableQueryParams,
     columnFilters,
-    setColumnFilters,
+    setColumnFilters: setUrlColumnFilters,
     setPagination,
     globalFilter,
     setGlobalFilter,
@@ -104,13 +233,19 @@ export default function PickerlDueList() {
     setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }))
   }
 
-  const queryParams = buildPickerlDueQueryParams(tableQueryParams, columnFilters)
-  const pickerlQuery = usePickerlDueList(queryParams)
+  const { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount } = usePickerlDueDefaults(
+    tableQueryParams,
+    columnFilters,
+    setUrlColumnFilters,
+  )
   const { data: responseData, isLoading } = pickerlQuery
 
   const [recordPickerlVehicleId, setRecordPickerlVehicleId] = useState<string | null>(null)
   const [intakeVehicleId, setIntakeVehicleId] = useState<string | null>(null)
   const [contactVehicle, setContactVehicle] = useState<PickerlDueRow | null>(null)
+  const [hideVehicle, setHideVehicle] = useState<PickerlDueRow | null>(null)
+  const unhide = useUnhidePickerlAction()
+  const hiddenView = queryParams.hidden === 'only'
 
   const rows = useMemo<PickerlDueRow[]>(
     () => (responseData?.data ?? []).map((vehicle) => mapPickerlDueRow(vehicle, emDash)),
@@ -118,19 +253,20 @@ export default function PickerlDueList() {
   )
 
 
-  const columns = useMemo(
-    () =>
-      buildPickerlDueColumns({
-        t,
-        emDash,
-        canManagePickerl,
-        onRecordContact: setContactVehicle,
-        onRecordPickerl: setRecordPickerlVehicleId,
-        onOpenOrder: (orderId) => navigate(`/workshop/orders/${orderId}`),
-        onCreateOrder: setIntakeVehicleId,
-      }),
-    [canManagePickerl, emDash, navigate, t],
-  )
+  const getRowContextActions = (row: PickerlDueRow) =>
+    pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide })
+
+  const { columns, openOrder } = usePickerlDueColumns({
+    hiddenView,
+    canManagePickerl,
+    emDash,
+    t,
+    unhide,
+    setHideVehicle,
+    setContactVehicle,
+    setRecordPickerlVehicleId,
+    setIntakeVehicleId,
+  })
 
   return (
     <div className="space-y-6">
@@ -145,6 +281,14 @@ export default function PickerlDueList() {
         status={queryParams.status}
         contacted={queryParams.contacted}
         contactedDays={queryParams.contactedDays}
+        followUp={queryParams.followUp}
+        hidden={hiddenView}
+        setColumnFilters={setColumnFilters}
+        resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}
+      />
+
+      <PickerlDueUnknownHint
+        count={unknownCount}
         setColumnFilters={setColumnFilters}
         resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}
       />
@@ -164,17 +308,9 @@ export default function PickerlDueList() {
         rowBehaviour={{
           getRowAccessibleName: (row) => t('pickerlDue.vehicleRowAria', { plate: row.plate }),
           onRowClick: (row) => navigate(`/vehicles/${row.id}`),
-          getRowContextActions: canManagePickerl
-            ? () => [
-                {
-                  id: ENTITY_ACTION_IDS.vehiclePickerlContact,
-                  label: t('pickerlDue.recordContact'),
-                  onClick: (target) => setContactVehicle(target),
-                },
-              ]
-            : undefined,
+          getRowContextActions: canManagePickerl ? getRowContextActions : undefined,
         }}
-        columnFilters={columnFilters}
+        columnFilters={effectiveFilters}
         setColumnFilters={setColumnFilters}
         setPagination={setPagination}
         globalFilter={globalFilter}
@@ -183,32 +319,23 @@ export default function PickerlDueList() {
         {...tableState}
       />
 
-      {recordPickerlVehicleId && (
-        <RecordPickerlDialog
-          vehicleId={recordPickerlVehicleId}
-          open={!!recordPickerlVehicleId}
-          onOpenChange={(open) => !open && setRecordPickerlVehicleId(null)}
-        />
-      )}
+      <PickerlDueDialogs
+        recordPickerlVehicleId={recordPickerlVehicleId}
+        setRecordPickerlVehicleId={setRecordPickerlVehicleId}
+        intakeVehicleId={intakeVehicleId}
+        setIntakeVehicleId={setIntakeVehicleId}
+        hideVehicle={hideVehicle}
+        setHideVehicle={setHideVehicle}
+        contactVehicle={contactVehicle}
+        setContactVehicle={setContactVehicle}
+      />
 
-      {intakeVehicleId && (
-        <WorkshopOrderIntakeDialog
-          open={!!intakeVehicleId}
-          onOpenChange={(open) => !open && setIntakeVehicleId(null)}
-          initialVehicleId={intakeVehicleId}
-          pickerlMode
-        />
-      )}
-
-      {contactVehicle && (
-        <RecordPickerlContactDialog
-          vehicleId={contactVehicle.id}
-          plate={contactVehicle.plate}
-          phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
-          open={!!contactVehicle}
-          onOpenChange={(open) => !open && setContactVehicle(null)}
-        />
-      )}
+      <PickerlOtherSiteOrderDialog
+        order={openOrder.switchOrder}
+        pending={openOrder.pending}
+        onCancel={openOrder.cancel}
+        onConfirm={openOrder.confirm}
+      />
     </div>
   )
 }

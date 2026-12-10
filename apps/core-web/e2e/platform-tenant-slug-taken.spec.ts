@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockOnboarding } from "./helpers/platform-onboarding";
 import dePlatform from "../../../locales/de/platform.json" with { type: "json" };
 import enPlatform from "../../../locales/en/platform.json" with { type: "json" };
 
@@ -15,6 +16,7 @@ const tenants = [
     slug: "default-workshop",
     isActive: true,
     memberCount: 3,
+    onboarding: mockOnboarding(['adminInvited']),
     createdAt: "2026-04-23T10:00:00.000Z",
     updatedAt: "2026-04-23T10:00:00.000Z",
   },
@@ -95,7 +97,7 @@ for (const viewport of [
 
       await page.getByRole("button", { name: T.createButton }).click();
       const dialog = page.getByRole("dialog", { name: T.createDialog.title });
-      await dialog.getByLabel(T.form.name).fill("Second Workshop");
+      await dialog.getByLabel(T.form.name, { exact: true }).fill("Second Workshop");
       await dialog.getByLabel(T.form.slug).fill("Default-Workshop");
       await dialog.getByRole("button", { name: T.createDialog.submit }).click();
 
@@ -146,7 +148,7 @@ test("create: taken slug error is shown in English", async ({ page }, testInfo) 
   await openTenants(page);
   await page.getByRole("button", { name: enPlatform.tenants.createButton }).click();
   const dialog = page.getByRole("dialog", { name: enPlatform.tenants.createDialog.title });
-  await dialog.getByLabel(enPlatform.tenants.form.name).fill("Second Workshop");
+  await dialog.getByLabel(enPlatform.tenants.form.name, { exact: true }).fill("Second Workshop");
   await dialog.getByLabel(enPlatform.tenants.form.slug).fill("default-workshop");
   await dialog.getByRole("button", { name: enPlatform.tenants.createDialog.submit }).click();
   await expect(dialog.getByRole("alert")).toContainText('This short name is already taken (tenant "Default Workshop").');

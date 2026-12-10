@@ -1,0 +1,46 @@
+/** Same rules as the API (AUT-1692): trimmed text, 17-character VIN without I/O/Q, year <= next year. */
+const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/
+
+export type PurchaseIdentityForm = { vin: string; make: string; model: string; year: string }
+export type PurchaseIdentityErrors = Partial<
+  Record<'vin' | 'make' | 'model' | 'year', 'vinInvalid' | 'makeRequired' | 'modelRequired' | 'yearTooLate'>
+>
+
+export function normalizePurchaseVin(value: string): string {
+  return value.replace(/[\s-]+/g, '').toUpperCase()
+}
+
+export function maxPurchaseYear(now: Date = new Date()): number {
+  return now.getUTCFullYear() + 1
+}
+
+/** Only fields the user typed into are flagged; an untouched empty field keeps the existing required hint. */
+export function validatePurchaseIdentity(
+  form: PurchaseIdentityForm,
+  now: Date = new Date(),
+): PurchaseIdentityErrors {
+  const errors: PurchaseIdentityErrors = {}
+  if (form.vin !== '' && !VIN_PATTERN.test(normalizePurchaseVin(form.vin))) errors.vin = 'vinInvalid'
+  if (form.make !== '' && form.make.trim() === '') errors.make = 'makeRequired'
+  if (form.model !== '' && form.model.trim() === '') errors.model = 'modelRequired'
+  const year = Number(form.year)
+  if (form.year.trim() !== '' && year > maxPurchaseYear(now)) errors.year = 'yearTooLate'
+  return errors
+}
+
+/** aria props that tie an input to its inline error (see PurchaseFieldError). */
+export function purchaseFieldA11y(errors: PurchaseIdentityErrors, field: keyof PurchaseIdentityErrors) {
+  return {
+    'aria-invalid': Boolean(errors[field]),
+    'aria-describedby': errors[field] ? `purchase-${field}-invalid` : undefined,
+  }
+}
+
+/** Canonical identity values for the payload, or null while one is blank or invalid. */
+export function toPurchaseIdentity(form: PurchaseIdentityForm) {
+  const vin = normalizePurchaseVin(form.vin)
+  const make = form.make.trim()
+  const model = form.model.trim()
+  const valid = vin && make && model && Object.keys(validatePurchaseIdentity(form)).length === 0
+  return valid ? { vin, make, model } : null
+}

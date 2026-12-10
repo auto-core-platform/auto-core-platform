@@ -1,11 +1,16 @@
 import { VehicleOpenNoticeDto } from './vehicle-notice.dto.js';
 import { ApiProperty } from '@nestjs/swagger';
-import { PickerlContactChannel, PickerlContactOutcome } from '@prisma/client';
+import {
+  PickerlContactChannel,
+  PickerlContactOutcome,
+  VehicleInventoryRole,
+} from '@prisma/client';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { PickerlDueDto } from './pickerl-due.dto.js';
+import { PickerlHiddenDto } from './pickerl-hide.dto.js';
 import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
@@ -17,6 +22,23 @@ export class OpenPickerlOrderDto {
 
   @ApiProperty()
   order_number!: string;
+
+  @ApiProperty({ format: 'uuid', nullable: true, type: String })
+  site_id!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  site_name!: string | null;
+
+  @ApiProperty({
+    description: "True when the order belongs to the caller's active site.",
+  })
+  is_active_site!: boolean;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickerl_task_id?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickerl_task_status?: string | null;
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {
@@ -28,7 +50,7 @@ export class VehicleResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
   })
-  open_pickerl_order?: { id: string; order_number: string } | null;
+  open_pickerl_order?: OpenPickerlOrderDto | null;
 
   @ApiProperty()
   id!: string;
@@ -97,6 +119,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   first_registration_date?: string | Date | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
+  mileage?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  color?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
   co2_wltp_g_km?: number | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
@@ -117,6 +145,15 @@ export class VehicleResponseDto extends DryRunMetaDto {
     nullable: true,
   })
   customer?: CustomerResponseDto | null;
+
+  @ApiProperty({
+    enum: VehicleInventoryRole,
+    required: false,
+    nullable: true,
+    description:
+      'CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.',
+  })
+  inventory_role?: VehicleInventoryRole | null;
 
   @ApiProperty({ type: () => PickerlDueDto, required: false })
   pickerl_due?: PickerlDueDto;
@@ -162,8 +199,27 @@ export class VehicleResponseDto extends DryRunMetaDto {
   @ApiProperty({ enum: PickerlContactOutcome, required: false, nullable: true })
   last_contact_outcome?: PickerlContactOutcome | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  last_contact_note?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Follow-up day (YYYY-MM-DD) of the latest contact.',
+  })
+  follow_up_on?: string | null;
+
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
+
+  @ApiProperty({
+    type: () => PickerlHiddenDto,
+    required: false,
+    nullable: true,
+    description: 'Set when the vehicle is hidden from the Pickerl due list.',
+  })
+  pickerl_hidden?: PickerlHiddenDto | null;
 
   @ApiProperty({
     type: Object,

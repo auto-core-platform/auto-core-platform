@@ -133,6 +133,13 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
     ['update', 'patch', () => `${BILLS}/${invoiceId}`, true],
     ['post', 'patch', () => `${BILLS}/${invoiceId}/post`, false],
     ['pay', 'patch', () => `${BILLS}/${invoiceId}/pay`, false],
+    ['cancel', 'patch', () => `${BILLS}/${invoiceId}/cancel`, true],
+    [
+      'copy as draft',
+      'post',
+      () => `${BILLS}/${invoiceId}/copy-as-draft`,
+      false,
+    ],
     ['remove line', 'delete', () => `${BILLS}/${invoiceId}/lines/none`, false],
     ['delete', 'delete', () => `${BILLS}/${invoiceId}`, false],
     [
@@ -191,6 +198,29 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
       const id = created.body.id as string;
       await call('patch', `${BILLS}/${id}/post`, auth).expect(200);
       await call('patch', `${BILLS}/${id}/pay`, auth).expect(200);
+    });
+
+    it('cancels a posted bill and copies it as a draft (AUT-1539)', async () => {
+      const auth = bearers[role];
+      const created = await call(
+        'post',
+        BILLS,
+        auth,
+        body(`cancel-${role}`),
+      ).expect(201);
+      const id = created.body.id as string;
+      await call('patch', `${BILLS}/${id}/post`, auth).expect(200);
+      const cancelled = await call('patch', `${BILLS}/${id}/cancel`, auth, {
+        reason: 'Zahlendreher',
+      }).expect(200);
+      expect(cancelled.body.status).toBe('CANCELLED');
+      expect(cancelled.body.cancel_reason).toBe('Zahlendreher');
+      const copy = await call(
+        'post',
+        `${BILLS}/${id}/copy-as-draft`,
+        auth,
+      ).expect(201);
+      expect(copy.body.status).toBe('DRAFT');
     });
 
     it('updates an invoice', async () => {

@@ -17,6 +17,7 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+  useLeavePreview: vi.fn(),
   useUpdateLeave: vi.fn(),
 }))
 
@@ -34,6 +35,7 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
+  useLeavePreview: apiMocks.useLeavePreview,
   useUpdateLeave: apiMocks.useUpdateLeave,
 }))
 
@@ -67,8 +69,8 @@ const foreignBooking = {
 }
 
 const employees = [
-  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const },
-  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const },
+  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const, averageWorkdayMinutes: 480 },
+  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const, averageWorkdayMinutes: 500 },
 ]
 
 function setupMutations() {
@@ -112,6 +114,7 @@ describe('LeaveBookingSheet', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T08:00:00.000Z') })
     holidayMocks.useWorkshopHolidays.mockReturnValue(holidaysResult([{ id: 'h-1' }]))
     plannerMocks.useWorkshopPlannerBookings.mockReturnValue(null)
+    apiMocks.useLeavePreview.mockReturnValue({ data: undefined, isError: false })
   })
 
   it('defaults the date range to the tenant-local date', () => {
@@ -307,6 +310,127 @@ describe('LeaveBookingSheet', () => {
     expect(screen.queryByTestId('leave-holidays-missing')).not.toBeInTheDocument()
   })
 
+  describe('preview', () => {
+    const okPart = { year: 2026, workdays: 8, minutesCharged: 4320, remainingBeforeMinutes: 13500, remainingAfterMinutes: 9180, bookable: true }
+    const okPreview = { workdays: 8, minutesCharged: 4320, bookable: true, parts: [okPart] }
+
+    it('shows workdays and remaining days before and after, and requests it for the selected employee', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({ data: okPreview, isError: false })
+
+      session.role = 'ADMIN'
+      renderSheet({ initialEmployeeId: 'employee-2' })
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · Rest 2026: 25 → 17 Tage')
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(
+        { employeeId: 'employee-2', startOn: '2026-12-21', endOn: '2026-12-31' },
+        true,
+      )
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+    })
+
+    it('requests and shows the preview of a range over New Year with one rest per year', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 8,
+          minutesCharged: 4320,
+          bookable: true,
+          parts: [
+            { ...okPart, workdays: 2, minutesCharged: 1080, remainingAfterMinutes: 12420 },
+            { ...okPart, year: 2027, workdays: 6, minutesCharged: 3240, remainingAfterMinutes: 10260 },
+          ],
+        },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet({ initialStartOn: '2026-12-28', initialEndOn: '2027-01-08' })
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.objectContaining({ startOn: '2026-12-28', endOn: '2027-01-08' }), true)
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · Rest 2026: 25 → 23 Tage · Rest 2027: 25 → 19 Tage')
+    })
+
+    it('previews for the own employee without an employee id for non-managers', () => {
+      setupMutations()
+
+      session.role = 'SALES'
+      renderSheet()
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(
+        { employeeId: undefined, startOn: '2026-12-21', endOn: '2026-12-31' },
+        true,
+      )
+    })
+
+    it('warns and blocks the booking button when the remaining leave is too small', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 2,
+          minutesCharged: 1080,
+          bookable: false,
+          parts: [{ ...okPart, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 0, remainingAfterMinutes: -1080, bookable: false }],
+        },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet()
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('Nicht genug Resturlaub')
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeDisabled()
+    })
+
+    it('says so and blocks the booking button when the range has no workday', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: { ...okPreview, workdays: 0, minutesCharged: 0, bookable: false },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet()
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('Keine Arbeitstage im Zeitraum')
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeDisabled()
+    })
+
+    it('keeps booking possible and shows a short note when the preview fails', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({ data: undefined, isError: true })
+
+      session.role = 'ADMIN'
+      renderSheet()
+
+      expect(screen.getByTestId('leave-preview-error')).toHaveTextContent('Vorschau nicht verfügbar')
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+    })
+
+    it.each([
+      ['an unfinished date', '', '2026-12-08'],
+    ])('does not request a preview for %s', (_name, startOn, endOn) => {
+      setupMutations()
+
+      session.role = 'ADMIN'
+      renderSheet({ initialStartOn: startOn, initialEndOn: endOn })
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.anything(), false)
+      expect(screen.queryByTestId('leave-preview')).not.toBeInTheDocument()
+    })
+
+    it('does not request a preview when the end is edited before the start', () => {
+      setupMutations()
+
+      session.role = 'ADMIN'
+      renderSheet({ initialStartOn: '2026-12-10', initialEndOn: '2026-12-10' })
+      fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-08' } })
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.anything(), false)
+      expect(screen.queryByTestId('leave-preview')).not.toBeInTheDocument()
+    })
+  })
+
   it('shows the booking detail without actions when no cancel action is given', () => {
     setupMutations()
     session.role = 'SALES'
@@ -318,6 +442,26 @@ describe('LeaveBookingSheet', () => {
 
     expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
+  })
+
+  it('shows the charged leave of a booking in days with the minutes as tooltip', () => {
+    setupMutations()
+    session.role = 'SALES'
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} /></MemoryRouter>)
+
+    const details = screen.getByTestId('leave-booking-details')
+    expect(within(details).getByText(deHr.leave.bookingSheet.chargedDays)).toBeInTheDocument()
+    expect(within(details).getByText('10 Tage')).toHaveAttribute('title', '5000 Min.')
+    expect(details).not.toHaveTextContent(/5000(?! Min)/)
+  })
+
+  it('shows minutes when the workday of the booking employee is unknown', () => {
+    setupMutations()
+    session.role = 'ACCOUNTING'
+    const unknown = employees.map(({ averageWorkdayMinutes: _ignored, ...rest }) => rest)
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={unknown[0]} employees={unknown} booking={foreignBooking} /></MemoryRouter>)
+
+    expect(within(screen.getByTestId('leave-booking-details')).getByText('5000 Min.')).toBeInTheDocument()
   })
 
   it('cancels a booking of another employee through the registry action after the confirm', () => {

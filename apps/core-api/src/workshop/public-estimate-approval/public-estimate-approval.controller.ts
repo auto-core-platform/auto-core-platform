@@ -29,8 +29,8 @@ import {
   PublicEstimateApprovalService,
   type PublicApprovalRequestMeta,
   type PublicEstimateDecisionResult,
+  type PublicEstimateReadResult,
 } from './public-estimate-approval.service.js';
-import type { PublicEstimateView } from './public-estimate-approval.projection.js';
 
 function requestMetaOf(request: Request): PublicApprovalRequestMeta {
   return {
@@ -62,16 +62,19 @@ export class PublicEstimateApprovalController {
   @ApiOperation({
     summary: 'Read a sent estimate by its approval link',
     description:
-      'Repeatable and read-only. It never consumes the token. Answers only while the estimate can still be decided.',
+      'Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.',
   })
   @ApiOkResponse({ description: 'The estimate document fields to show.' })
   @ApiNotFoundResponse({ description: 'The link is not valid.' })
-  @ApiGoneResponse({ description: 'The link has expired or was used.' })
+  @ApiGoneResponse({
+    description:
+      'The link or estimate expired, or a new version replaced the estimate.',
+  })
   @ApiConflictResponse({
     description: 'The estimate can no longer be decided.',
   })
   @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
-  read(@Param('token') token: string): Promise<PublicEstimateView> {
+  read(@Param('token') token: string): Promise<PublicEstimateReadResult> {
     return this.approvals.read(token);
   }
 

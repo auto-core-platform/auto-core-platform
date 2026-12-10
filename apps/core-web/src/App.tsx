@@ -185,7 +185,7 @@ function AppShell({
   return (
     <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
       <DashboardWidgetsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
-        <RealtimeDashboardSyncProvider>
+        <RealtimeDashboardSyncProvider activeSiteId={activeSiteId}>
           <>
             <NewVersionAvailableBanner />
             <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>

@@ -26,7 +26,7 @@ describe('VehicleStockReportsService MCP scope', () => {
       count: jest.fn(),
       aggregate: jest.fn(),
     },
-    invoice: { aggregate: jest.fn() },
+    invoice: { aggregate: jest.fn(), findMany: jest.fn() },
   };
   const tenantContext = { getTenantId: jest.fn().mockResolvedValue(TENANT_A) };
   const siteContext = {
@@ -48,6 +48,7 @@ describe('VehicleStockReportsService MCP scope', () => {
     prisma.vehicleSale.count.mockResolvedValue(0);
     prisma.vehicleSale.aggregate.mockResolvedValue({ _sum: {}, _avg: {} });
     prisma.invoice.aggregate.mockResolvedValue({ _sum: {}, _avg: {} });
+    prisma.invoice.findMany.mockResolvedValue([]);
     service = new VehicleStockReportsService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,
@@ -93,6 +94,56 @@ describe('VehicleStockReportsService MCP scope', () => {
     expect(prisma.invoice.aggregate.mock.calls[0][0].where).toEqual(
       expect.objectContaining({ tenant_id: TENANT_A, site_id: SITE_OTHER }),
     );
+  });
+
+  it('reports stock age and margin for all authorized sites, never for others', async () => {
+    await service.stockAge({ siteId: 'ALL', limit: 25 });
+    await service.margin({
+      from: '2026-10-01',
+      to: '2026-10-31',
+      siteId: 'ALL',
+    });
+
+    const authorized = { in: [SITE_ACTIVE, SITE_OTHER] };
+    expect(siteContext.getSiteId).not.toHaveBeenCalled();
+    expect(prisma.vehicle.findMany.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenant_id: TENANT_A, site_id: authorized }),
+    );
+    expect(prisma.vehicle.aggregate.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenant_id: TENANT_A, site_id: authorized }),
+    );
+    expect(prisma.vehicleSale.findMany.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenant_id: TENANT_A, site_id: authorized }),
+    );
+    expect(prisma.invoice.aggregate.mock.calls[0][0].where).toEqual(
+      expect.objectContaining({ tenant_id: TENANT_A, site_id: authorized }),
+    );
+  });
+
+  it('returns the site id on every row so the page can show the site per row', async () => {
+    prisma.vehicle.findMany.mockResolvedValue([
+      {
+        id: 'v1',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        vin: null,
+        plate: null,
+        inventory_role: 'USED',
+        stock_status: 'IN_STOCK',
+        stock_received_at: null,
+        stock_cost_basis: null,
+        site_id: SITE_OTHER,
+        location: null,
+        sales: [],
+        purchases: [],
+        tax_scheme: null,
+      },
+    ]);
+
+    const report = await service.stockAge({ siteId: 'ALL' });
+
+    expect(report.data[0].site_id).toBe(SITE_OTHER);
   });
 
   it('pages stock age by offset, so the page after a cursor starts at that row', async () => {

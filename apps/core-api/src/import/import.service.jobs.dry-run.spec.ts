@@ -189,7 +189,6 @@ describe('ImportService job lifecycle — createDryRunFromUpload request guards'
       }
     });
   });
-
 });
 
 describe('ImportService job lifecycle — createDryRunFromUpload decision hooks', () => {
@@ -288,7 +287,6 @@ describe('ImportService job lifecycle — createDryRunFromUpload decision hooks'
       ).not.toHaveBeenCalled();
     });
   });
-
 });
 
 describe('ImportService job lifecycle — createDryRunFromUpload persisted job', () => {

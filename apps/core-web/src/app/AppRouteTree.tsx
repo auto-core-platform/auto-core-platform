@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Navigate, Route, useLocation } from 'react-router-dom'
+import { SalesInvoiceNewRedirect } from '@/pages/sales/invoice-order-picker-state'
 import { APP_ROUTE_PATHS, INVENTORY_ITEM_ALIAS_PATH, MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
 import { PageLoader } from '@/components/ui/PageLoader'
@@ -156,16 +157,17 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.salesOrderDetail} element={<Lazy.SalesOrderDetail />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['sales', 'finance']} />}>
-                <Route path={APP_ROUTE_PATHS.salesInvoiceNew} element={<Lazy.SalesInvoiceNewPage />} />
+                <Route path={APP_ROUTE_PATHS.salesInvoiceNew} element={<SalesInvoiceNewRedirect />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoiceEdit} element={<Lazy.InvoiceDraftEditPage />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoiceDetail} element={<Lazy.InvoiceDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoices} element={<Lazy.InvoiceListPage />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['finance']} />}>
-                <Route path={APP_ROUTE_PATHS.vendors} element={<Lazy.VendorList />} />
-                <Route path={APP_ROUTE_PATHS.vendorDetail} element={<Lazy.VendorDetail />} />
+                <Route path={APP_ROUTE_PATHS.vendors} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vendorDetail} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrders} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<RequirePermission anyOf={['purchase.order.create']}><Lazy.PurchaseOrderCreate /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseOrderShortages} element={<RequirePermission anyOf={['parts.requisition.purchase']}><Lazy.PartsShortageQueue /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDetail} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseBills} element={<Lazy.PurchaseBillsPage />} />
                 <Route path={APP_ROUTE_PATHS.purchaseBillNew} element={<Lazy.PurchaseBillCreatePage />} />
@@ -190,6 +192,7 @@ export function AppRoutes() {
               <Route element={<LazyNamespaceLayout namespaces={['settings']} />}>
                 <Route path={APP_ROUTE_PATHS.settings} element={<Lazy.SettingsPage />} />
                 <Route path={APP_ROUTE_PATHS.settingsSection} element={<Lazy.SettingsPage />} />
+                <Route path={APP_ROUTE_PATHS.settingsLegalEntitySection} element={<Lazy.SettingsPage />} />
               </Route>
               <Route path={APP_ROUTE_PATHS.hr} element={<Lazy.HrLayout />}>
                 <Route index element={<Navigate to="employees" replace />} />
@@ -211,7 +214,9 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopPickList} element={<Lazy.WorkshopPickList />} />
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
-                <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
+                <Route element={<LazyNamespaceLayout namespaces={['hr']} />}>
+                  <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
+                </Route>
                 <Route
                   path={APP_ROUTE_PATHS.workshopBookingRequests}
                   element={

@@ -8,10 +8,10 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useVehicle } from '@/api/vehicles'
-import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
+import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { Badge } from '@/components/ui/badge'
 import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -21,16 +21,16 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
 import { VehicleInfoCard } from './VehicleInfoCard'
+import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
 import { useChangeCustomer } from './useVehicleDetailMutations'
-import { getVehicleDescription, getVehicleTitle, type VehicleDetailResponse } from './vehicle-detail-model'
+import { getVehicleTitle, type VehicleDetailResponse } from './vehicle-detail-model'
 
 function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
-  const navigate = useNavigate()
   const actions = createVehiclePageActions(t)
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
@@ -58,7 +58,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
-      <div className={PAGE_HEADER_ROW}>
+      <div className={cn(PAGE_HEADER_ROW, 'sm:gap-4')}>
         <div className='flex min-w-0 items-center gap-4 max-sm:w-full'>
           <RegistryActionButton
             variant='ghost'
@@ -83,9 +83,12 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         </div>
         <div className='flex gap-2 max-sm:w-full max-sm:flex-wrap'>
           <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
+          <RegistryActionButton className='max-sm:flex-1' variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
           <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
         </div>
       </div>
+
+      <OpenBookingRequestsHint matcher={{ plate: vehicle.plate }} />
 
       <VehicleDialog
         vehicle={vehicle}
@@ -109,16 +112,11 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
 
       <ChangeCustomerDialog {...customerDialogProps} />
 
-      {vehicle.customer && (
-        <StartServiceDialog
-          open={startServiceOpen}
-          onOpenChange={setStartServiceOpen}
-          customerId={vehicle.customer.id}
-          vehicleId={vehicle.id}
-          vehicleDescription={getVehicleDescription(vehicle)}
-          onCreated={(order) => navigate(`/workshop/orders/${order.id}`)}
-        />
-      )}
+      <WorkshopOrderIntakeDialog
+        open={startServiceOpen}
+        onOpenChange={setStartServiceOpen}
+        initialVehicleId={vehicle.id}
+      />
     </div>
   )
 }

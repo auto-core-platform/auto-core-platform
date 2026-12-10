@@ -121,7 +121,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
         showIcon={showIcon}
         loading={loading}
       />
-      {label ?? action.label}
+      {label ?? action.labelFor?.(record) ?? action.label}
     </Button>
   )
 }

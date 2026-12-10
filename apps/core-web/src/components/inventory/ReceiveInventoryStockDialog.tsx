@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { formatStockAdjustmentValueSource } from '@/lib/i18n/enum-labels'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -138,11 +138,13 @@ function useReceiveSubmit({
   locationId,
   parsedUnitCost,
   onDone,
+  onQuantityError,
 }: {
   itemId: string
   locationId: string
   parsedUnitCost: number | null | undefined
   onDone: () => void
+  onQuantityError: (message: string | null) => void
 }) {
   const { t } = useTranslation('inventory')
   const receiveMutation = useReceiveInventoryStock(itemId)
@@ -160,12 +162,15 @@ function useReceiveSubmit({
       return
     }
     const reference = String(formData.get('reference') ?? '').trim()
+    onQuantityError(null)
     try {
       await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference))
       toast.success(t('dialogs.receiveStock.success'))
       onDone()
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('dialogs.receiveStock.failed')))
+      const message = getErrorMessage(error, t('dialogs.receiveStock.failed'))
+      if (getErrorCode(error) === 'STOCK_QUANTITY_NOT_WHOLE') onQuantityError(message)
+      else toast.error(message)
     }
   }
 
@@ -250,6 +255,10 @@ export function ReceiveInventoryStockDialog({
   }, [])
 
   const form = useReceiveFormState(itemId, open, defaultQuantity)
+  const [quantityError, setQuantityError] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    if (!open) setQuantityError(null)
+  }, [open])
   const { locationId, parsedUnitCost, averageCost, valuation } = form
 
   const handleSubmit = useReceiveSubmit({
@@ -257,6 +266,7 @@ export function ReceiveInventoryStockDialog({
     locationId,
     parsedUnitCost,
     onDone: () => onOpenChange(false),
+    onQuantityError: setQuantityError,
   })
 
   return (
@@ -279,12 +289,22 @@ export function ReceiveInventoryStockDialog({
                 id="receive-quantity"
                 name="quantity"
                 value={form.quantityText}
-                onChange={(event) => form.setQuantityText(event.target.value)}
+                onChange={(event) => {
+                  form.setQuantityText(event.target.value)
+                  setQuantityError(null)
+                }}
                 type="number"
                 min="0.001"
                 step="0.001"
                 required
+                aria-invalid={quantityError ? true : undefined}
+                aria-describedby={quantityError ? 'receive-quantity-error' : undefined}
               />
+              {quantityError ? (
+                <p id="receive-quantity-error" role="alert" className="text-xs text-destructive">
+                  {quantityError}
+                </p>
+              ) : null}
             </div>
             <ReceiveCostFields
               unitCostText={form.unitCostText}

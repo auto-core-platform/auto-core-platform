@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Header,
   Param,
   ParseUUIDPipe,
@@ -11,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -19,6 +22,10 @@ import {
   PickerlContactLogResponseDto,
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
+import {
+  HidePickerlVehicleDto,
+  PickerlHiddenDto,
+} from './dto/pickerl-hide.dto.js';
 import {
   PickerlDueListExportQueryDto,
   PickerlDueListQueryDto,
@@ -82,5 +89,29 @@ export class VehiclePickerlDueController {
     @Body() body: RecordPickerlContactDto,
   ) {
     return this.vehicleService.recordPickerlContact(id, body);
+  }
+
+  @Post(':id/pickerl-hide')
+  @ApiOperation({
+    operationId: 'VehicleController_hidePickerlVehicle',
+    summary: undefined,
+  })
+  @ApiCreatedResponse({ type: PickerlHiddenDto })
+  hidePickerlVehicle(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: HidePickerlVehicleDto,
+  ) {
+    return this.vehicleService.hidePickerlVehicle(id, body);
+  }
+
+  @Delete(':id/pickerl-hide')
+  @HttpCode(204)
+  @ApiOperation({
+    operationId: 'VehicleController_unhidePickerlVehicle',
+    summary: undefined,
+  })
+  @ApiNoContentResponse()
+  unhidePickerlVehicle(@Param('id', ParseUUIDPipe) id: string) {
+    return this.vehicleService.unhidePickerlVehicle(id);
   }
 }

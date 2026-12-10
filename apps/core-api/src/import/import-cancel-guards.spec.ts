@@ -3,9 +3,7 @@ import { ImportJobStore } from './import-job.store.js';
 
 describe('ImportJobStore cancel and worker guards', () => {
   it('cancels only a background dry-run job', async () => {
-    const updateMany = jest
-      .fn()
-      .mockResolvedValue({ count: 1 });
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       importJob: {
         findFirst: async () => ({

@@ -4,10 +4,12 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { z, type ZodType } from 'zod'
 import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
+import { ContactValue } from '@/components/contact/ContactValue'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
@@ -15,6 +17,7 @@ import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
+import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
 import {
@@ -25,6 +28,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
 
@@ -41,7 +45,10 @@ type EditableFieldConfig = {
   emptyText?: string
   wide?: boolean
   schema?: ZodType<string>
+  onSave: (nextValue: string) => Promise<void> | void
 }
+
+const noopSave = () => undefined
 
 function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
@@ -62,7 +69,7 @@ function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
       </div>
       {vehicle.customer ? (
         <Link
-          className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+          className='inline-flex min-h-6 items-center font-medium hover:underline max-sm:min-h-11'
           to={`/customers/${vehicle.customer.id}`}
           data-testid='vehicle-customer-link'
         >
@@ -71,20 +78,33 @@ function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
       ) : (
         <span className='font-medium'>{t('shared.unassigned')}</span>
       )}
+      {vehicle.customer?.email ? (
+        <div className='text-sm'>
+          <ContactValue kind='email' value={vehicle.customer.email} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
+        </div>
+      ) : null}
+      {vehicle.customer?.phone ? (
+        <div className='text-sm'>
+          <ContactValue kind='phone' value={vehicle.customer.phone} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
+        </div>
+      ) : null}
     </div>
   )
 }
 
-export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
-  const { t } = useTranslation('vehicles')
-  const updateVehicle = useUpdateVehicle()
-  const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
-  const firstRegistrationDate = getFirstRegistrationDate(vehicle)
-  const requiredText = z.string().trim().min(1, t('detail.requiredText'))
+type FieldsInput = {
+  t: TFunction<'vehicles'>
+  vehicle: VehicleDetailResponse
+  saveField: (field: EditableVehicleField, nextValue: string) => Promise<void> | void
+  savePlate: (nextValue: string) => Promise<void> | void
+}
 
-  const editableFields: EditableFieldConfig[] = [
+function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput): EditableFieldConfig[] {
+  const requiredText = z.string().trim().min(1, t('detail.requiredText'))
+  return [
     {
       field: 'year',
+      onSave: (nextValue) => saveField('year', nextValue),
       label: t('detail.year'),
       value: vehicle.year > 0 ? String(vehicle.year) : '',
       placeholder: t('detail.placeholders.year'),
@@ -92,6 +112,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'engine_code',
+      onSave: (nextValue) => saveField('engine_code', nextValue),
       label: t('detail.engine'),
       value: vehicle.engine_code,
       placeholder: t('detail.placeholders.engineCode'),
@@ -100,6 +121,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'make',
+      onSave: (nextValue) => saveField('make', nextValue),
       label: t('detail.make'),
       value: vehicle.make,
       placeholder: t('detail.placeholders.make'),
@@ -108,6 +130,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'model',
+      onSave: (nextValue) => saveField('model', nextValue),
       label: t('detail.model'),
       value: vehicle.model,
       placeholder: t('detail.placeholders.model'),
@@ -116,6 +139,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'vin',
+      onSave: (nextValue) => saveField('vin', nextValue),
       label: t('detail.vin'),
       value: vehicle.vin,
       placeholder: t('detail.placeholders.vin'),
@@ -125,6 +149,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
     },
     {
       field: 'plate',
+      onSave: savePlate,
       label: t('detail.plate'),
       value: vehicle.plate,
       placeholder: t('detail.placeholders.plate'),
@@ -133,6 +158,24 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
       wide: true,
     },
   ]
+}
+
+export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
+  const { t } = useTranslation('vehicles')
+  const updateVehicle = useUpdateVehicle()
+  const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
+  const plateSave = useVehiclePlateInlineSave({
+    vehicleId: vehicle.id,
+    currentPlate: vehicle.plate,
+    save: (nextValue) => saveVehicleField('plate', nextValue),
+  })
+  const firstRegistrationDate = getFirstRegistrationDate(vehicle)
+  const editableFields = buildEditableFields({
+    t,
+    vehicle,
+    saveField: saveVehicleField,
+    savePlate: plateSave.savePlate,
+  })
 
   return (
     <Card className='lg:col-span-1'>
@@ -162,20 +205,22 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           </LazyNamespaceContentGate>
         ) : null}
         <div className='grid grid-cols-2 gap-3'>
-          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema }) => (
+          {editableFields.map(({ field, label, value, placeholder, emptyText, ariaLabel, wide, schema, onSave }) => (
             <div key={field} className={wide ? 'col-span-2' : undefined}>
               <div className='text-muted-foreground'>{label}</div>
               <InlineEdit
                 value={value}
-                onSave={(nextValue) => saveVehicleField(field, nextValue)}
+                onSave={onSave}
                 placeholder={placeholder}
                 emptyText={emptyText}
                 ariaLabel={ariaLabel}
                 schema={schema}
+                describeSaveError={field === 'vin' ? describeVinSaveError : undefined}
               />
             </div>
           ))}
         </div>
+        {plateSave.notice}
 
         <CapabilityGate capability="pickerl57a">
           <VehiclePickerlSection vehicleId={vehicle.id} pickerlDue={vehicle.pickerl_due} />

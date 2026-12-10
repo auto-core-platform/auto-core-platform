@@ -108,9 +108,9 @@ describe('validateMigrationManifestReconciliationV11', () => {
       manifest,
       files: { 'customers.csv': customers },
     });
-    expect(
-      issues.some((issue) => issue.message.includes('tyre_sets')),
-    ).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('tyre_sets'))).toBe(
+      true,
+    );
   });
 
   it('blocks partial dry-run when stock_value is set but stock_opening.csv is absent', () => {

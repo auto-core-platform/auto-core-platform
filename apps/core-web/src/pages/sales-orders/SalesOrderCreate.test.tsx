@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -109,7 +109,11 @@ describe('SalesOrderCreate autosave', () => {
     expect(screen.queryByText('Loading...')).not.toBeInTheDocument()
   })
 
-  it('auto-saves a draft after a customer is selected', async () => {
+  it('auto-saves a draft once a customer and a line exist, not for the customer alone', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
     const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', order_number: 'SO-2026-0001' })
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({
       mutateAsync: createMutation,
@@ -119,6 +123,11 @@ describe('SalesOrderCreate autosave', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    expect(createMutation).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
 
     await waitFor(
       () => {
@@ -135,6 +144,10 @@ describe('SalesOrderCreate autosave', () => {
   })
 
   it('flushes a pending autosave before navigating on Done', async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
     vi.useFakeTimers()
     const createMutation = vi.fn().mockResolvedValue({
       id: 'so-1',
@@ -147,6 +160,8 @@ describe('SalesOrderCreate autosave', () => {
 
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100)
@@ -227,7 +242,8 @@ describe('SalesOrderCreate autosave', () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     await addLine()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
-    const options = await screen.findAllByRole('option')
+    // Scoped to the search list: the discount type select of the existing line has options too.
+    const options = await within(await screen.findByRole('listbox')).findAllByRole('option')
     expect(options).toHaveLength(2)
     expect(options[0]).toHaveTextContent('OIL-1')
     expect(options[1]).toHaveTextContent(deSales.orders.create.freeLine)
@@ -239,7 +255,7 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     fireEvent.click(await screen.findByText(deSales.orders.create.freeLine))
 
-    expect(await screen.findAllByRole('spinbutton')).toHaveLength(2)
+    expect(await screen.findAllByRole('spinbutton')).toHaveLength(3)
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.orders.create.errors.descriptionRequired)
   })
 
@@ -294,17 +310,17 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
-  it('leaves without a prompt when nothing was entered', () => {
+  it('leaves without a prompt when nothing was entered', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 
   it('keeps the user on the page when Done is pressed with an invalid line', async () => {

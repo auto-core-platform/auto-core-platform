@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PurchaseInvoiceStatus } from '@prisma/client';
+import { PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
@@ -54,6 +54,9 @@ export class PurchaseInvoiceLineResponseDto {
 
   @ApiProperty()
   tax_rate!: number;
+
+  @ApiProperty({ enum: PurchaseTaxCode, enumName: 'PurchaseTaxCode' })
+  tax_code!: PurchaseTaxCode;
 
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
@@ -161,6 +164,17 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   due_date!: Date;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  skonto_deadline?: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    example: '2.00',
+  })
+  skonto_percent?: string | null;
+
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
 
@@ -181,6 +195,19 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+  })
+  cancelled_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_reason?: string | null;
 
   @ApiProperty({
     type: [PurchaseInvoicePaymentResponseDto],

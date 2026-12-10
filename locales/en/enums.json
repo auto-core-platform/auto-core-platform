@@ -1,5 +1,11 @@
 {
   "status": {
+    "KVA_DRAFT": "Estimate draft",
+    "KVA_PENDING": "Estimate pending",
+    "KVA_APPROVED": "Estimate approved",
+    "KVA_DECLINED": "Estimate declined",
+    "KVA_EXPIRED": "Estimate expired",
+    "KVA_DEVIATES": "Estimate deviates",
     "DRAFT": "Draft",
     "RESTRICTED": "Restricted",
     "SUBMITTED_EXTERNALLY": "Submitted Externally",
@@ -83,6 +89,7 @@
     "NO_SHOW": "No Show",
     "OK": "Ok",
     "DUE_SOON": "Due Soon",
+    "IN_GRACE": "In grace period",
     "OVERDUE": "Overdue",
     "START_MISSED": "Start missed",
     "UNKNOWN": "Unknown",
@@ -133,7 +140,9 @@
     "NOT_FOUND": "Not found",
     "INVALID": "Invalid",
     "OPEN": "Open",
-    "COUNTING": "Counting"
+    "COUNTING": "Counting",
+    "ALL": "All",
+    "PURCHASE_DRAFT": "Purchase draft"
   },
   "tyreSetStatus": {
     "NEW": "Not stored"
@@ -541,10 +550,24 @@
     "WARNING": "Warning",
     "SERVICE_DUE": "Service due"
   },
+  "vehicleNoticeResolutionReason": {
+    "OTHER_DEALER": "Done at another dealer",
+    "VEHICLE_SOLD": "Vehicle sold/exported",
+    "NOT_AFFECTED": "Not affected per manufacturer",
+    "CUSTOMER_DECLINED": "Customer declines",
+    "OTHER": "Other"
+  },
   "vehicleNoticeStatus": {
     "OPEN": "Open",
     "DONE": "Done",
     "DISMISSED": "Dismissed"
+  },
+  "pickerlStatus": {
+    "OK": "OK",
+    "DUE_SOON": "Due soon",
+    "IN_GRACE": "In grace period",
+    "OVERDUE": "Expired",
+    "UNKNOWN": "Unknown"
   },
   "customerType": {
     "PRIVATE": "Private",

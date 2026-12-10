@@ -37,11 +37,11 @@ export async function fetchVehicleListing(
   return response.json() as Promise<VehicleListingDto>
 }
 
-export function useVehicleListing(vehicleId: string) {
+export function useVehicleListing(vehicleId: string, enabled = true) {
   return useQuery({
     queryKey: vehicleListingKeys.detail(vehicleId),
     queryFn: () => fetchVehicleListing(vehicleId),
-    enabled: Boolean(vehicleId),
+    enabled: Boolean(vehicleId) && enabled,
   })
 }
 

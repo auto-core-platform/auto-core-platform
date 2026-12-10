@@ -1,3 +1,4 @@
+vi.mock('@/components/online-booking/OpenBookingRequestsHint', () => ({ OpenBookingRequestsHint: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
@@ -99,28 +100,9 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
     </div>
   ),
 }))
-vi.mock('@/components/workshop/StartServiceDialog', () => ({
-  StartServiceDialog: ({
-    open,
-    customerId,
-    vehicleId,
-    vehicleDescription,
-    onCreated,
-  }: {
-    open: boolean
-    customerId: string
-    vehicleId: string
-    vehicleDescription: string
-    onCreated: (order: { id: string }) => void
-  }) =>
-    open ? (
-      <div data-testid='start-service'>
-        <span>{`${customerId}|${vehicleId}|${vehicleDescription}`}</span>
-        <button type='button' onClick={() => onCreated({ id: 'wo-created' })}>
-          service-created
-        </button>
-      </div>
-    ) : null,
+vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
+  WorkshopOrderIntakeDialog: ({ open, initialVehicleId }: { open: boolean; initialVehicleId?: string }) =>
+    open ? <div data-testid='start-service'>{initialVehicleId}</div> : null,
 }))
 
 const d = deVehicles.detail
@@ -154,6 +136,7 @@ function makeVehicle(overrides: Record<string, unknown> = {}) {
 }
 
 const mutateAsync = vi.fn()
+const ISO_DAY = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
 
 function mockVehicleQuery(state: Record<string, unknown>) {
   vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
@@ -191,6 +174,9 @@ describe('VehicleDetail', () => {
     vi.mocked(vehiclesApi.useUpdateVehicle).mockReturnValue({
       mutateAsync,
     } as unknown as ReturnType<typeof vehiclesApi.useUpdateVehicle>)
+    vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+      data: { data: [], suggested_bill_to: null },
+    } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
   })
 
   afterEach(() => cleanup())
@@ -514,6 +500,33 @@ describe('VehicleDetail', () => {
       expect(screen.getByTestId('customer-search-value')).toHaveTextContent('cust-1')
     })
 
+    it('names open orders of the previous holder with links once another customer is picked', () => {
+      renderVehicle({
+        workshop_orders: [
+          { id: 'wo-open', order_number: 'WO-2026-0003', status: 'IN_PROGRESS', createdAt: '2026-02-01T10:00:00.000Z', customer_id: 'cust-1' },
+          { id: 'wo-done', order_number: 'WO-2026-0001', status: 'INVOICED', createdAt: '2026-01-01T10:00:00.000Z', customer_id: 'cust-1' },
+          { id: 'wo-new', order_number: 'WO-2026-0004', status: 'IN_PROGRESS', createdAt: '2026-02-02T10:00:00.000Z', customer_id: 'cust-new' },
+          { id: 'wo-other', order_number: 'WO-2026-0005', status: 'IN_PROGRESS', createdAt: '2026-02-03T10:00:00.000Z', customer_id: 'cust-other' },
+        ],
+      })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      const notice = screen.getByRole('status')
+      expect(notice).toHaveTextContent('1 offener Vorgang bleibt beim bisherigen Halter')
+      expect(within(notice).getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-open')
+      expect(within(notice).queryByRole('link', { name: 'WO-2026-0001' })).not.toBeInTheDocument()
+      expect(within(notice).queryByRole('link', { name: 'WO-2026-0004' })).not.toBeInTheDocument()
+      expect(within(notice).queryByRole('link', { name: 'WO-2026-0005' })).not.toBeInTheDocument()
+    })
+
+    it('shows no extra notice without open orders', () => {
+      renderVehicle({ workshop_orders: [], sales_orders: [] })
+      fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
+      fireEvent.click(screen.getByRole('button', { name: 'pick-customer' }))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
     it('closes without saving when the customer did not change', async () => {
       renderVehicle()
       fireEvent.click(screen.getByRole('button', { name: d.changeCustomer }))
@@ -532,7 +545,7 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'veh-12345678-abcd',
-          data: { customer_id: 'cust-new' },
+          data: { customer_id: 'cust-new', owner_valid_from: ISO_DAY },
         }),
       )
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.customerUpdated))
@@ -550,7 +563,7 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'veh-12345678-abcd',
-          data: { customer_id: null },
+          data: { customer_id: null, owner_valid_from: ISO_DAY },
         }),
       )
     })
@@ -596,29 +609,11 @@ describe('VehicleDetail', () => {
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
     })
 
-    it('opens the start-service dialog with the vehicle description incl. plate', () => {
+    it('opens the shared intake dialog for the vehicle', () => {
       renderVehicle()
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: d.serviceOrder }))
-      expect(screen.getByTestId('start-service')).toHaveTextContent(
-        'cust-1|veh-12345678-abcd|2019 Audi A4 (W-12345X)',
-      )
-    })
-
-    it('describes a vehicle without plate without brackets', () => {
-      renderVehicle({ plate: null })
-      fireEvent.click(screen.getByRole('button', { name: d.serviceOrder }))
-      expect(screen.getByTestId('start-service')).toHaveTextContent(
-        'cust-1|veh-12345678-abcd|2019 Audi A4',
-      )
-      expect(screen.getByTestId('start-service')).not.toHaveTextContent('(')
-    })
-
-    it('navigates to the created workshop order', () => {
-      renderVehicle()
-      fireEvent.click(screen.getByRole('button', { name: d.serviceOrder }))
-      fireEvent.click(screen.getByRole('button', { name: 'service-created' }))
-      expect(navigateMock).toHaveBeenCalledWith('/workshop/orders/wo-created')
+      expect(screen.getByTestId('start-service')).toHaveTextContent('veh-12345678-abcd')
     })
   })
 

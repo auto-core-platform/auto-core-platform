@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
-import { canManagePurchaseOrders, canManageVendors } from './action-role-predicates'
+import { canManagePurchaseOrders } from './action-role-predicates'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { filterEntityActions, isRegisteredEntityActionId } from './entity-action'
 import {
@@ -30,6 +30,8 @@ function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): Pur
         catalog_item_id: 'cat-1',
         quantity: 2,
         quantity_received: 0,
+        quantity_over_accepted: 0,
+        quantity_rejected: 0,
         unit_cost: '10',
       },
     ],
@@ -38,19 +40,50 @@ function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): Pur
   }
 }
 
-describe('purchasing and vendor permission predicates', () => {
+describe('purchasing permission predicates', () => {
   it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING', 'DEMO'] as const)(
-    'allows role %s for purchase orders and vendors',
+    'allows role %s for purchase orders',
     (role) => {
       expect(canManagePurchaseOrders(accessForRole(role))).toBe(true)
-      expect(canManageVendors(accessForRole(role))).toBe(true)
     },
   )
 
   // Unchanged from before AUT-866: every signed-in role except the mechanic profile.
-  it.each(['TECH', null] as const)('denies role %j for purchase orders and vendors', (role) => {
+  it.each(['TECH', null] as const)('denies role %j for purchase orders', (role) => {
     expect(canManagePurchaseOrders(accessForRole(role))).toBe(false)
-    expect(canManageVendors(accessForRole(role))).toBe(false)
+  })
+})
+
+describe('vendor actions per role (AUT-1827)', () => {
+  const list = createVendorListActions(passthroughT as TFunction<'finance'>)
+  const detail = createVendorDetailActions(passthroughT as TFunction<'finance'>)
+  const vendor = { id: 'vendor-1', name: 'Nordteile' }
+  const detailActions = [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill]
+
+  it.each(['ACCOUNTING', 'DEMO', 'TECH'] as const)('offers %s no vendor create, delete or detail action', (role) => {
+    expect(filterEntityActions([list.create], accessForRole(role), {})).toEqual([])
+    expect(filterEntityActions([list.remove], accessForRole(role), vendor)).toEqual([])
+    expect(filterEntityActions(detailActions, accessForRole(role), vendor)).toEqual([])
+  })
+
+  it('keeps every vendor action for a role holding the permissions', () => {
+    expect(filterEntityActions([list.create], accessForRole('SALES'), {}).map((a) => a.id)).toEqual(['vendor.create'])
+    expect(filterEntityActions([list.remove], accessForRole('SALES'), vendor).map((a) => a.id)).toEqual(['vendor.delete'])
+    // The price list import follows the admin-only data import (AUT-1844).
+    expect(filterEntityActions(detailActions, accessForRole('SALES'), vendor).map((a) => a.id)).not.toContain('vendor.importPriceList')
+    expect(filterEntityActions(detailActions, accessForRole('ADMIN'), vendor)).toHaveLength(3)
+  })
+})
+
+describe('vendor delete action (AUT-1836)', () => {
+  const remove = createVendorListActions(passthroughT as TFunction<'finance'>).remove
+
+  it.each([
+    [0, true],
+    [3, false],
+  ])('with %i linked records, delete offered: %s', (count, offered) => {
+    const vendor = { id: 'v-1', name: 'Hella', linked_records_count: count }
+    expect(filterEntityActions([remove], accessForRole('OWNER'), vendor)).toEqual(offered ? [remove] : [])
   })
 })
 
@@ -96,6 +129,25 @@ describe('purchase order lock actions (AUT-1555)', () => {
     expect(ids('COMPLETED')).toEqual([])
   })
 
+  it('offers send by e-mail (Cmd+K) only on drafts and only to back office roles (AUT-1568)', () => {
+    const sendIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED', role: 'ADMIN' | 'TECH' = 'ADMIN') =>
+      filterEntityActions([detail.send], accessForRole(role), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
+    expect(isRegisteredEntityActionId('purchaseOrder.send')).toBe(true)
+    expect(sendIds('DRAFT')).toEqual(['purchaseOrder.send'])
+    expect(sendIds('SENT')).toEqual([])
+    expect(sendIds('COMPLETED')).toEqual([])
+    expect(sendIds('DRAFT', 'TECH')).toEqual([])
+  })
+
+  it('does not enable send by e-mail for a draft without items (AUT-1568)', () => {
+    const empty = poRecord({ status: 'DRAFT', items: [] })
+    expect(detail.send.isEnabled(empty)).toBe(false)
+    const mode = typeof detail.send.whenUnavailable === 'function' ? detail.send.whenUnavailable(empty) : detail.send.whenUnavailable
+    expect(mode).toBe('disable')
+    expect(detail.send.isEnabled(poRecord())).toBe(true)
+    expect(filterEntityActions([detail.send], accessForRole('ADMIN'), empty)).toEqual([])
+  })
+
   it('offers delete item via Cmd+K only on drafts', () => {
     const deleteIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
       filterEntityActions([detail.deleteItem], accessForRole('ADMIN'), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
@@ -138,6 +190,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       {
         navigate: vi.fn(),
         onMarkAsSent: vi.fn(),
+        onSend: vi.fn(),
         onReceive: vi.fn(),
         onQuickAdd: vi.fn(),
         onEdit: vi.fn(),
@@ -193,6 +246,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         po,
       ),
     ).toEqual([])
+    expect(filterEntityActions([vendorDetail.importPriceList], accessForRole('SALES'), vendor)).toEqual([])
+    expect(filterEntityActions([vendorDetail.importPriceList], accessForRole('ADMIN'), vendor)).toHaveLength(1)
     expect(filterEntityActions([vendorList.create], accessForRole('TECH'), {})).toEqual([])
     expect(filterEntityActions([vendorList.remove], accessForRole('TECH'), vendor)).toEqual([])
     expect(
@@ -213,6 +268,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           catalog_item_id: 'c1',
           quantity: 2,
           quantity_received: 0,
+          quantity_over_accepted: 0,
+          quantity_rejected: 0,
           unit_cost: '5',
           catalog_item: { id: 'c1', sku: 'SKU-1', name: 'Filter', retail_price: '10', unit: 'pcs', revision: 1 },
         },
@@ -221,6 +278,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           catalog_item_id: 'c2',
           quantity: 2,
           quantity_received: 1,
+          quantity_over_accepted: 0,
+          quantity_rejected: 0,
           unit_cost: '5',
           catalog_item: { id: 'c2', sku: 'SKU-2', name: 'Plug', retail_price: '10', unit: 'pcs', revision: 1 },
         },
@@ -230,6 +289,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       ? detail.deleteItem.children(po, {
           navigate: vi.fn(),
           onMarkAsSent: vi.fn(),
+        onSend: vi.fn(),
           onReceive: vi.fn(),
           onQuickAdd: vi.fn(),
           onEdit: vi.fn(),

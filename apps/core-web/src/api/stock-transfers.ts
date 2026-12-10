@@ -1,18 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { i18n } from "@/lib/i18n";
 import { fetchWithAuth } from "./client";
-import { getErrorMessageFromResponse as getErrorMessage } from "@/lib/error-utils";
+import { throwHttpError } from "@/lib/error-utils";
 import type { components } from "./generated/openapi";
 
 export const stockTransferKeys = {
   all: ["stock-transfers"] as const,
   list: (params: { page?: number; limit?: number; status?: string } = {}) =>
     [...stockTransferKeys.all, "list", params] as const,
+  openSteps: (siteId: string) => [...stockTransferKeys.all, "open-steps", siteId] as const,
   detail: (transferId: string) =>
     [...stockTransferKeys.all, "detail", transferId] as const,
+  history: (transferId: string) =>
+    [...stockTransferKeys.all, "history", transferId] as const,
 } as const;
 
 export type StockTransfer = components["schemas"]["StockTransferResponseDto"];
+export type StockTransferHistoryEvent =
+  components["schemas"]["StockTransferHistoryEventDto"];
 export type CreateStockTransferPayload =
   components["schemas"]["CreateStockTransferDto"];
 export type ApproveStockTransferPayload =
@@ -33,9 +38,8 @@ const STOCK_TRANSFER_API = "/api/stock-transfers";
 
 async function parseStockTransferResponse(response: Response, fallbackMessage: string) {
   if (!response.ok) {
-    throw Object.assign(new Error(await getErrorMessage(response, fallbackMessage)), {
-      status: response.status,
-    });
+    // Keeps the body (`code`, `lineId`, params) so the page can name the failing position.
+    await throwHttpError(response, fallbackMessage);
   }
   return (await response.json()) as StockTransfer;
 }
@@ -68,6 +72,21 @@ export function useStockTransfers(
   });
 }
 
+/** Transfer steps waiting at one site, counted by the server (AUT-1682). */
+export function useStockTransferOpenSteps(siteId: string) {
+  return useQuery<number>({
+    queryKey: stockTransferKeys.openSteps(siteId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `${STOCK_TRANSFER_API}/open-steps?siteId=${encodeURIComponent(siteId)}`,
+      );
+      if (!response.ok) throw new Error(i18n.t("inventory:stockTransfers.errors.listLoadFailed"));
+      const body = (await response.json()) as components["schemas"]["StockTransferOpenStepsResponseDto"];
+      return body.count;
+    },
+  });
+}
+
 export function useStockTransfer(transferId: string) {
   return useQuery<StockTransfer>({
     queryKey: stockTransferKeys.detail(transferId),
@@ -78,6 +97,20 @@ export function useStockTransfer(transferId: string) {
       );
       if (!response.ok) throw new Error(i18n.t("inventory:stockTransfers.errors.detailLoadFailed"));
       return (await response.json()) as StockTransfer;
+    },
+  });
+}
+
+export function useStockTransferHistory(transferId: string) {
+  return useQuery<StockTransferHistoryEvent[]>({
+    queryKey: stockTransferKeys.history(transferId),
+    enabled: Boolean(transferId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `${STOCK_TRANSFER_API}/${transferId}/history`,
+      );
+      if (!response.ok) throw new Error(i18n.t("inventory:stockTransfers.errors.historyLoadFailed"));
+      return (await response.json()) as StockTransferHistoryEvent[];
     },
   });
 }

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional } from 'class-validator';
 import { LaborPauseReason } from '@prisma/client';
 
 /**
@@ -26,6 +26,18 @@ const SWITCH_PAUSE_REASONS = [
 export type MechanicSwitchPreviousPauseReason =
   (typeof SWITCH_PAUSE_REASONS)[number];
 
+/** Shared flag: also clock in when the mechanic is not clocked in (AUT-1492). */
+export class StartTaskDto {
+  @ApiProperty({
+    required: false,
+    description:
+      'Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  clockIn?: boolean;
+}
+
 export class PauseTaskDto {
   @ApiProperty({
     enum: PAUSE_REASONS,
@@ -36,7 +48,7 @@ export class PauseTaskDto {
   pauseReason!: MechanicPauseReason;
 }
 
-export class SwitchTaskDto {
+export class SwitchTaskDto extends StartTaskDto {
   @ApiProperty({
     enum: SWITCH_PAUSE_REASONS,
     description:

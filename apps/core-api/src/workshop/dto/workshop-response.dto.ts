@@ -2,6 +2,10 @@ export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+  type WorkshopOrderEstimateState,
+} from '../workshop-order-estimate-state.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { WorkshopReadyEmailNoticeDto } from './workshop-ready-email-notice.dto.js';
 import {
@@ -13,6 +17,20 @@ import {
   WorkshopTaskResponseDto,
   WorkshopVehicleSummaryDto,
 } from './workshop-order-nested-response.dto.js';
+
+export class WorkshopOrderOnlineBookingRequestDto {
+  @ApiProperty({ type: String, format: 'date-time' })
+  receivedAt!: Date;
+
+  @ApiProperty()
+  appointmentTypeName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  message!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vehicleLabel!: string | null;
+}
 
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
@@ -27,6 +45,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ enum: WorkshopOrderPurpose })
   purpose!: WorkshopOrderPurpose;
 
+  @ApiProperty({
+    enum: WORKSHOP_ORDER_ESTIMATE_STATES,
+    required: false,
+    nullable: true,
+    description:
+      'KVA state of the newest estimate version; only set on list rows (AUT-1927).',
+  })
+  estimateState?: WorkshopOrderEstimateState | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;
 
@@ -36,11 +63,11 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   vehicle_id!: string;
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
-  @ApiProperty()
-  fuel_level!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  fuel_level!: number | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reported_issue?: string | null;
@@ -77,6 +104,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: [WorkshopTaskResponseDto] })
   tasks!: WorkshopTaskResponseDto[];
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: () => WorkshopOrderOnlineBookingRequestDto,
+    description:
+      'AUT-1884: set when the order came from an accepted online booking request.',
+  })
+  onlineBookingRequest?: WorkshopOrderOnlineBookingRequestDto | null;
 
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;

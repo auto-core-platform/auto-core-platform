@@ -1,25 +1,19 @@
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Mail, Tags } from 'lucide-react'
+import { Tags } from 'lucide-react'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
+import { VendorContactDetails, type VendorContactsSave } from './vendor-contact-details'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
-import type { PurchaseInvoiceStatus, PurchaseOrderStatus, Vendor } from '@/api/types'
+import type { PurchaseInvoiceStatus, Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
-
-export type VendorPurchaseOrderSummary = {
-  id: string
-  order_number: string
-  status: PurchaseOrderStatus
-  createdAt: string
-  items?: Array<{ quantity: string | number; unit_cost: string | number }>
-}
+import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
 export type VendorPurchaseInvoiceSummary = {
   id: string
@@ -31,7 +25,6 @@ export type VendorPurchaseInvoiceSummary = {
 }
 
 export type VendorDetailResponse = Vendor & {
-  purchase_orders?: VendorPurchaseOrderSummary[]
   purchase_invoices?: VendorPurchaseInvoiceSummary[]
 }
 
@@ -42,11 +35,7 @@ export function toNumber(value: string | number | null | undefined) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function getPurchaseOrderTotal(order: VendorPurchaseOrderSummary) {
-  return (order.items ?? []).reduce((sum, item) => sum + toNumber(item.quantity) * toNumber(item.unit_cost), 0)
-}
-
-function useDateLabel() {
+export function useDateLabel() {
   const { t } = useTranslation(['finance', 'common'])
   return (value: string) => {
     const date = parseLocalDate(value)
@@ -54,12 +43,12 @@ function useDateLabel() {
   }
 }
 
-function MissingValue() {
+export function MissingValue() {
   const { t } = useTranslation(['finance', 'common'])
   return <>{t('placeholders.missing', { ns: 'common' })}</>
 }
 
-function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) {
+export function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) {
   return (
     <TableRow>
       <TableCell colSpan={colSpan} className='text-center py-4 text-muted-foreground'>
@@ -69,22 +58,34 @@ function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) 
   )
 }
 
-type VendorField = 'name' | 'email' | 'account_number'
+type VendorField = 'name' | 'account_number'
 
 export function VendorContactCard({
   vendor,
   onSaveField,
+  onSaveContacts,
   failures,
   onRetryField,
   onDismissField,
+  canEdit,
 }: {
   vendor: Vendor
+  canEdit: boolean
   onSaveField: (field: VendorField, value: string) => Promise<void> | void
+  onSaveContacts: (payload: VendorContactsSave) => Promise<void>
   failures: Array<{ field: VendorField; value: string }>
   onRetryField: (failure: { field: VendorField; value: string }) => void
   onDismissField: (field: VendorField) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
+  const nameSchema = vendorTextSchema(VENDOR_NAME_MAX_LENGTH, {
+    required: t('vendors.dialog.errors.nameRequired', { ns: 'finance' }),
+    tooLong: t('vendors.dialog.errors.nameTooLong', { ns: 'finance', max: VENDOR_NAME_MAX_LENGTH }),
+  })
+  const accountNumberSchema = vendorTextSchema(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, {
+    required: t('vendors.dialog.errors.accountNumberRequired', { ns: 'finance' }),
+    tooLong: t('vendors.dialog.errors.accountNumberTooLong', { ns: 'finance', max: VENDOR_ACCOUNT_NUMBER_MAX_LENGTH }),
+  })
 
   return (
     <Card className='lg:col-span-1'>
@@ -109,30 +110,27 @@ export function VendorContactCard({
           <InlineEdit
             value={vendor.name}
             onSave={(nextValue) => onSaveField('name', nextValue)}
+            schema={nameSchema}
+            maxLength={VENDOR_NAME_MAX_LENGTH}
             placeholder={t('vendors.detail.vendorNamePlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addVendorName', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorNameAria', { ns: 'finance' })}
+            readOnly={!canEdit}
           />
         </div>
-        <div className='flex items-center gap-2'>
-          <Mail className='h-4 w-4 text-muted-foreground' />
-          <InlineEdit
-            value={vendor.email}
-            onSave={(nextValue) => onSaveField('email', nextValue)}
-            placeholder={t('vendors.detail.emailPlaceholder', { ns: 'finance' })}
-            emptyText={t('vendors.detail.addEmail', { ns: 'finance' })}
-            ariaLabel={t('vendors.detail.vendorEmailAria', { ns: 'finance' })}
-          />
-        </div>
+        <VendorContactDetails vendor={vendor} canEdit={canEdit} onSave={onSaveContacts} />
         <div className='pt-2 border-t'>
           <span className='text-sm font-medium'>{t('vendors.detail.accountNumberLabel', { ns: 'finance' })}</span>
           <div className='mt-1'>
             <InlineEdit
               value={vendor.account_number}
               onSave={(nextValue) => onSaveField('account_number', nextValue)}
+              schema={accountNumberSchema}
+              maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
               placeholder={t('vendors.detail.accountNumberPlaceholder', { ns: 'finance' })}
               emptyText={t('vendors.detail.addAccountNumber', { ns: 'finance' })}
               ariaLabel={t('vendors.detail.accountNumberAria', { ns: 'finance' })}
+              readOnly={!canEdit}
             />
           </div>
         </div>
@@ -141,60 +139,8 @@ export function VendorContactCard({
   )
 }
 
-function OrderRow({ order }: { order: VendorPurchaseOrderSummary }) {
-  const { t } = useTranslation(['finance', 'common'])
-  const navigate = useNavigate()
-  const dateLabel = useDateLabel()
-  const open = () => navigate(`/purchase-orders/${order.id}`)
-
-  return (
-    <TableRow
-      className='cursor-pointer hover:bg-accent/50'
-      onClick={open}
-      tabIndex={0}
-      role='button'
-      aria-label={t('vendors.detail.openOrderAria', { ns: 'finance', number: order.order_number })}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          open()
-        }
-      }}
-    >
-      <TableCell className='font-medium'>{order.order_number}</TableCell>
-      <TableCell>{dateLabel(order.createdAt)}</TableCell>
-      <TableCell><StatusBadge status={order.status} /></TableCell>
-      <TableCell className='text-right'>{formatCurrency(getPurchaseOrderTotal(order))}</TableCell>
-    </TableRow>
-  )
-}
-
-export function VendorOrdersTab({ orders }: { orders: VendorPurchaseOrderSummary[] }) {
-  const { t } = useTranslation(['finance', 'common'])
-
-  return (
-    <Card>
-      <CardContent className='p-0'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.orderNumber', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.date', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.status', { ns: 'finance' })}</TableHead>
-              <TableHead className='text-right'>{t('columns.total', { ns: 'finance' })}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {orders.map((order) => (
-              <OrderRow key={order.id} order={order} />
-            ))}
-            {orders.length === 0 && <EmptyRow colSpan={4}>{t('vendors.detail.noActiveOrders', { ns: 'finance' })}</EmptyRow>}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  )
-}
+// Stretched link: the ::after layer covers the whole (relative) row, so the full row is clickable.
+export const LINK_CLASS = 'min-h-11 min-w-11 after:absolute after:inset-0 after:content-[""]'
 
 export function VendorInvoicesTab({ invoices }: { invoices: VendorPurchaseInvoiceSummary[] }) {
   const { t } = useTranslation(['finance', 'common'])
@@ -213,16 +159,25 @@ export function VendorInvoicesTab({ invoices }: { invoices: VendorPurchaseInvoic
             </TableRow>
           </TableHeader>
           <TableBody>
-            {invoices.map((invoice) => (
-              <TableRow key={invoice.id}>
-                <TableCell className='font-medium'>
-                  {invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })}
-                </TableCell>
-                <TableCell>{dateLabel(invoice.invoice_date)}</TableCell>
-                <TableCell><StatusBadge status={invoice.status} /></TableCell>
-                <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_amount))}</TableCell>
-              </TableRow>
-            ))}
+            {invoices.map((invoice) => {
+              const number = invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })
+              return (
+                <TableRow key={invoice.id} className='relative hover:bg-accent/50'>
+                  <TableCell className='font-medium'>
+                    <DataTableRowDetailLink
+                      href={`/purchase-bills/${invoice.id}`}
+                      accessibleName={t('vendors.detail.openInvoiceAria', { ns: 'finance', number })}
+                      className={LINK_CLASS}
+                    >
+                      {number}
+                    </DataTableRowDetailLink>
+                  </TableCell>
+                  <TableCell>{dateLabel(invoice.invoice_date)}</TableCell>
+                  <TableCell><StatusBadge status={invoice.status} /></TableCell>
+                  <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_amount))}</TableCell>
+                </TableRow>
+              )
+            })}
             {invoices.length === 0 && <EmptyRow colSpan={4}>{t('vendors.detail.noPurchaseInvoices', { ns: 'finance' })}</EmptyRow>}
           </TableBody>
         </Table>
@@ -236,8 +191,10 @@ export function VendorBrandsTab({
   brandIds,
   isUpdating,
   onChange,
+  canEdit,
 }: {
   vendor: Vendor
+  canEdit: boolean
   brandIds: number[]
   isUpdating: boolean
   onChange: (brandIds: number[]) => Promise<void>
@@ -257,6 +214,7 @@ export function VendorBrandsTab({
           value={brandIds}
           onChange={onChange}
           isUpdating={isUpdating}
+          disabled={!canEdit}
           ariaLabel={t('vendors.detail.brandsAria', { ns: 'finance', name: vendor.name })}
         />
         <p className='text-xs text-muted-foreground mt-3'>{t('vendors.detail.brandsHint', { ns: 'finance' })}</p>

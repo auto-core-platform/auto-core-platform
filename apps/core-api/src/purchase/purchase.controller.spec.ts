@@ -9,6 +9,7 @@ const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PurchaseController } from './purchase.controller.js';
 import { PurchaseOrderListService } from './purchase-order-list.service.js';
+import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
 import { PurchaseOrderHistoryService } from './purchase-order-history.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
@@ -41,6 +42,8 @@ describe('PurchaseController', () => {
     vendor_id: 'vendor-1',
     status: 'DRAFT',
     order_number: 'PO-2026-0001',
+    expected_delivery_date: null,
+    sent_at: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     vendor: {
@@ -48,6 +51,19 @@ describe('PurchaseController', () => {
       tenant_id: 'tenant-1',
       name: 'Vendor',
       email: 'vendor@example.com',
+      iban: null,
+      bic: null,
+      payment_term_days: null,
+      skonto_days: null,
+      skonto_percent: null,
+      phone: null,
+      contacts: [],
+      is_active: true,
+      address_street: null,
+      address_zip: null,
+      address_city: null,
+      address_country: null,
+      vat_id: null,
       account_number: '1000',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       updatedAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -83,6 +99,7 @@ describe('PurchaseController', () => {
       providers: [
         { provide: PurchaseService, useValue: service },
         { provide: PurchaseOrderListService, useValue: {} },
+        { provide: PurchaseOrderDispatchService, useValue: {} },
         { provide: PurchaseOrderHistoryService, useValue: history },
       ],
     })
@@ -155,8 +172,35 @@ describe('PurchaseController', () => {
         'po-1',
         dto.items,
         undefined,
+        {
+          deliveryNoteNumber: undefined,
+          receivedOn: undefined,
+          note: undefined,
+        },
       );
     });
+  });
+
+  it('passes delivery note, date and note of the receipt to the service', async () => {
+    const dto = {
+      items: [{ itemId: 'item-1', quantity: 1 }],
+      deliveryNoteNumber: 'LS-4711',
+      receivedOn: '2026-12-01',
+      note: 'Karton beschädigt',
+    };
+
+    await controller.receiveItems('po-1', dto);
+
+    expect(service.receiveItems).toHaveBeenCalledWith(
+      'po-1',
+      dto.items,
+      undefined,
+      {
+        deliveryNoteNumber: 'LS-4711',
+        receivedOn: '2026-12-01',
+        note: 'Karton beschädigt',
+      },
+    );
   });
 
   describe('markAsSent', () => {

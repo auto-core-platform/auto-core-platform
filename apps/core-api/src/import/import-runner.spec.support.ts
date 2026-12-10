@@ -90,7 +90,9 @@ export function makeAppliedRowRunner(prisma: unknown): RowByRowApplyRunner {
   );
 }
 
-export function makeSupplierRunner(prisma: unknown): SupplierChunkedApplyRunner {
+export function makeSupplierRunner(
+  prisma: unknown,
+): SupplierChunkedApplyRunner {
   return new SupplierChunkedApplyRunner(
     prisma as never,
     { writeImportJobAudit: jest.fn() } as never,

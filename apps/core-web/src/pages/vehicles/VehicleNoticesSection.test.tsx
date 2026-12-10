@@ -7,23 +7,33 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
+import deEnums from '../../../../../locales/de/enums.json' with { type: 'json' }
 import { deVehicles } from '@/test/de-vehicles'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
 
 vi.mock('@/api/vehicle-notices')
 vi.mock('@/access/use-access')
-vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
 vi.mock('./NoticeResolveDialog', () => ({
   NoticeResolveDialog: ({
+    status,
     plannedOrderId,
     onConfirm,
   }: {
+    status: string
     plannedOrderId: string | null
-    onConfirm: (orderId: string | null) => void
+    onConfirm: (result: { orderId: string | null; reason?: string; note?: string }) => void
   }) => (
-    <button data-testid='resolve-dialog' onClick={() => onConfirm(plannedOrderId)}>
-      resolve:{plannedOrderId ?? 'none'}
+    <button
+      data-testid='resolve-dialog'
+      onClick={() =>
+        onConfirm(
+          status === 'DISMISSED' || !plannedOrderId
+            ? { orderId: null, reason: 'OTHER_DEALER', note: 'Händler X' }
+            : { orderId: plannedOrderId },
+        )
+      }
+    >
+      {status}:{plannedOrderId ?? 'none'}
     </button>
   ),
 }))
@@ -52,7 +62,11 @@ const resolveMutation = vi.fn()
 
 function setup(role: FixtureRole, state: Record<string, unknown>) {
   vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole(role))
-  vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({ isError: false, isSuccess: false, ...state } as never)
+  vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({
+    isError: false,
+    isSuccess: false,
+    ...state,
+  } as never)
   vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({
     mutateAsync: resolveMutation,
     isPending: false,
@@ -73,21 +87,37 @@ describe('VehicleNoticesSection', () => {
 
   it('lists the notices and lets a manager mark a campaign done', async () => {
     resolveMutation.mockResolvedValue({})
-    setup('OWNER', { isSuccess: true, data: { data: [notice()], open_count: 1 } })
+    setup('OWNER', {
+      isSuccess: true,
+      data: { data: [notice()], open_count: 1 },
+    })
 
     expect(screen.getByText('Synthetic campaign')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
-    expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:none')
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DONE:none')
     fireEvent.click(screen.getByTestId('resolve-dialog'))
 
-    await waitFor(() => expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DONE', workshop_order_id: null } }))
+    await waitFor(() =>
+      expect(resolveMutation).toHaveBeenCalledWith({
+        id: 'n-1',
+        data: {
+          status: 'DONE',
+          workshop_order_id: null,
+          resolution_reason: 'OTHER_DEALER',
+          resolution_note: 'Händler X',
+        },
+      }),
+    )
     expect(toast.success).toHaveBeenCalledWith(deVehicles.notices.resolved)
   })
 
   it('offers edit only for open remarks and warnings and opens the dialog', () => {
     setup('ADMIN', {
       isSuccess: true,
-      data: { data: [notice({ id: 'n-2', type: 'REMARK', title: 'Remark' })], open_count: 1 },
+      data: {
+        data: [notice({ id: 'n-2', type: 'REMARK', title: 'Remark' })],
+        open_count: 1,
+      },
     })
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.edit }))
@@ -105,7 +135,10 @@ describe('VehicleNoticesSection', () => {
   })
 
   it('hides every write action from roles that cannot manage notices', () => {
-    setup('TECH', { isSuccess: true, data: { data: [notice()], open_count: 1 } })
+    setup('TECH', {
+      isSuccess: true,
+      data: { data: [notice()], open_count: 1 },
+    })
 
     expect(screen.queryByRole('button')).toBeNull()
   })
@@ -124,24 +157,83 @@ describe('VehicleNoticesSection', () => {
 
   it('shows a toast when resolving fails', async () => {
     resolveMutation.mockRejectedValue(new Error('boom'))
-    setup('OWNER', { isSuccess: true, data: { data: [notice()], open_count: 1 } })
+    setup('OWNER', {
+      isSuccess: true,
+      data: { data: [notice()], open_count: 1 },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
-    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deVehicles.notices.resolveFailed))
   })
 
-  it('asks for confirmation before dismissing and sends no order', async () => {
+  it('opens the reason dialog for dismissing and sends reason and note without an order', async () => {
     resolveMutation.mockResolvedValue({})
-    setup('OWNER', { isSuccess: true, data: { data: [notice()], open_count: 1 } })
+    setup('OWNER', {
+      isSuccess: true,
+      data: { data: [notice()], open_count: 1 },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
     expect(resolveMutation).not.toHaveBeenCalled()
-    expect(vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].title).toBe(deVehicles.notices.dismissConfirmTitle)
-    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DISMISSED:none')
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
-    await waitFor(() => expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DISMISSED' } }))
+    await waitFor(() =>
+      expect(resolveMutation).toHaveBeenCalledWith({
+        id: 'n-1',
+        data: {
+          status: 'DISMISSED',
+          resolution_reason: 'OTHER_DEALER',
+          resolution_note: 'Händler X',
+        },
+      }),
+    )
+  })
+
+  it('sends the reason when marking done without an order', async () => {
+    resolveMutation.mockResolvedValue({})
+    setup('OWNER', {
+      isSuccess: true,
+      data: { data: [notice()], open_count: 1 },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
+
+    await waitFor(() =>
+      expect(resolveMutation).toHaveBeenCalledWith({
+        id: 'n-1',
+        data: {
+          status: 'DONE',
+          workshop_order_id: null,
+          resolution_reason: 'OTHER_DEALER',
+          resolution_note: 'Händler X',
+        },
+      }),
+    )
+  })
+
+  it('shows reason and note of a closed notice', () => {
+    setup('OWNER', {
+      isSuccess: true,
+      data: {
+        data: [
+          notice({
+            status: 'DISMISSED',
+            resolution_reason: 'VEHICLE_SOLD',
+            resolution_note: 'Export nach DE',
+          }),
+        ],
+        open_count: 0,
+      },
+    })
+
+    expect(screen.getByText(deEnums.vehicleNoticeResolutionReason.VEHICLE_SOLD).textContent).toBe(
+      deEnums.vehicleNoticeResolutionReason.VEHICLE_SOLD,
+    )
+    expect(screen.getByText('Export nach DE').textContent).toBe('Export nach DE')
   })
 
   it('pre-selects the planned order and sends it when the campaign is marked done', async () => {
@@ -152,11 +244,14 @@ describe('VehicleNoticesSection', () => {
     })
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
-    expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:order-7')
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DONE:order-7')
     fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() =>
-      expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DONE', workshop_order_id: 'order-7' } }),
+      expect(resolveMutation).toHaveBeenCalledWith({
+        id: 'n-1',
+        data: { status: 'DONE', workshop_order_id: 'order-7' },
+      }),
     )
   })
 
@@ -168,9 +263,15 @@ describe('VehicleNoticesSection', () => {
     vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({
       isError: false,
       isSuccess: true,
-      data: { data: [notice({ id: 'n-2', type: 'REMARK', title: 'Remark' })], open_count: 1 },
+      data: {
+        data: [notice({ id: 'n-2', type: 'REMARK', title: 'Remark' })],
+        open_count: 1,
+      },
     } as never)
-    vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({ mutateAsync: resolveMutation, isPending: false } as never)
+    vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({
+      mutateAsync: resolveMutation,
+      isPending: false,
+    } as never)
     render(
       <MemoryRouter initialEntries={[`/vehicles/v-1?action=${actionId}`]}>
         <VehicleNoticesSection vehicleId='v-1' />
@@ -178,5 +279,25 @@ describe('VehicleNoticesSection', () => {
     )
 
     expect(screen.getByTestId('notice-dialog').textContent).toBe(expected)
+  })
+
+  it('opens the reason dialog for the Cmd+K dismiss link', () => {
+    vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole('OWNER'))
+    vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({
+      isError: false,
+      isSuccess: true,
+      data: { data: [notice({ id: 'n-2' })], open_count: 1 },
+    } as never)
+    vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({
+      mutateAsync: resolveMutation,
+      isPending: false,
+    } as never)
+    render(
+      <MemoryRouter initialEntries={['/vehicles/v-1?action=vehicle.noticeDismiss.n2']}>
+        <VehicleNoticesSection vehicleId='v-1' />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('DISMISSED:none')
   })
 })

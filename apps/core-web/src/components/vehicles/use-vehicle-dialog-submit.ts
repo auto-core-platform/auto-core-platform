@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 
 import { useCreateVehicle, useUpdateVehicle } from '@/api/vehicles'
 import type { components } from '@/api/generated/openapi'
-import type { Vehicle } from '@/api/types'
+import type { Customer, Vehicle } from '@/api/types'
 import { useSubmitOnce } from '@/features/interaction/use-submit-once'
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
@@ -12,7 +12,7 @@ type Options = {
     vehicleId?: string
     isOpen: boolean
     /** List create: hands the payload over (once per opening) and the caller shows a pending row. */
-    onCreate?: (payload: CreateVehicleDto) => void
+    onCreate?: (payload: CreateVehicleDto, customer: Customer | null) => void
     /** Create that waits for the server: receives the saved vehicle before the dialog closes. */
     onSaved?: (vehicle: Vehicle) => void
     /** Closes the dialog and clears the form. */
@@ -37,10 +37,10 @@ export function useVehicleDialogSubmit({ vehicleId, isOpen, onCreate, onSaved, f
         onSaved?.(created as Vehicle)
     }
 
-    const submit = async (payload: CreateVehicleDto) => {
+    const submit = async (payload: CreateVehicleDto, customer: Customer | null = null) => {
         if (!vehicleId && onCreate) {
             if (claimSubmit()) {
-                onCreate(payload)
+                onCreate(payload, customer)
                 finish()
             }
             return

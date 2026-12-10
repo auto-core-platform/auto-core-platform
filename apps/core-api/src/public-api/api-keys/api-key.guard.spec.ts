@@ -64,6 +64,12 @@ function createContext(
   return { context, request, response };
 }
 
+const INTERNAL_TARGET = {
+  controller: SampleController as object,
+  handler: SampleController.prototype.unmapped as object,
+  path: '/api/customers',
+};
+
 describe('ApiKeyAuthGuard', () => {
   let authenticator: {
     verifyToken: jest.Mock;
@@ -147,14 +153,59 @@ describe('ApiKeyAuthGuard', () => {
   });
 
   it('ignores requests without a Bearer token so the session guard can decide', async () => {
-    const { context } = createContext('scoped', {});
+    const { context } = createContext('scoped', {}, INTERNAL_TARGET);
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(authenticator.verifyToken).not.toHaveBeenCalled();
   });
 
   it('ignores Firebase-style bearer tokens', async () => {
+    const { context } = createContext('scoped', { authorization: 'Bearer eyJhbGciOi.jwt.token' }, INTERNAL_TARGET);
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(authenticator.verifyToken).not.toHaveBeenCalled();
+  });
+
+  it('refuses a Firebase session token on /public/v1 with PUBLIC_API_KEY_REQUIRED (AUT-2421)', async () => {
     const { context } = createContext('scoped', { authorization: 'Bearer eyJhbGciOi.jwt.token' });
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+      response: expect.objectContaining({ code: 'PUBLIC_API_KEY_REQUIRED' }),
+    });
+    expect(authenticator.verifyToken).not.toHaveBeenCalled();
+  });
+
+  it('refuses a session token on a scoped route whatever the URL case (AUT-2421)', async () => {
+    const { context } = createContext(
+      'scoped',
+      { authorization: 'Bearer eyJhbGciOi.jwt.token' },
+      {
+        controller: SampleController,
+        handler: SampleController.prototype.scoped,
+        path: '/api/PUBLIC/V1/customers',
+      },
+    );
+
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('refuses a session token on a scoped handler even when the path is not recognisable', async () => {
+    const { context } = createContext(
+      'scoped',
+      { authorization: 'Bearer eyJhbGciOi.jwt.token' },
+      {
+        controller: SampleController,
+        handler: SampleController.prototype.scoped,
+        path: '/api/x',
+      },
+    );
+
+    await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('lets an anonymous request on /public/v1 through so the session guard answers 401', async () => {
+    const { context } = createContext('scoped', {});
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(authenticator.verifyToken).not.toHaveBeenCalled();

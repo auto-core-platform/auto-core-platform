@@ -1,7 +1,8 @@
 import { i18n } from '@/lib/i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { getErrorMessage, isAbortError } from '@/lib/error-utils'
+import { isAbortError } from '@/lib/error-utils'
+import { getSaveErrorMessage } from '@/lib/save-error-message'
 
 export const DOCUMENT_AUTOSAVE_DEBOUNCE_MS = 750
 
@@ -69,7 +70,7 @@ export function useDebouncedAutoSave<TSnapshot>({
           return
         }
         toast.error(i18n.t('common:documentSave.error'), {
-          description: getErrorMessage(error, i18n.t('common:documentSave.checkConnection')),
+          description: getSaveErrorMessage(error),
         })
       }
     },

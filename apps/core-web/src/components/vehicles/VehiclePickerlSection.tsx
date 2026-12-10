@@ -7,21 +7,14 @@ import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
+import { PickerlRecordsTable } from './PickerlRecordsTable'
+import { PickerlOpenOrderOtherSiteNote } from './PickerlOpenOrderOtherSiteNote'
 import { useOpenPickerlWorkshopOrder } from '@/api/vehicles'
 import { useAccess } from '@/access/use-access'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
-import { StatusBadge } from '@/components/status/StatusBadge'
+import { PickerlStatusBadge } from '@/components/vehicles/PickerlStatusBadge'
 import { Button } from '@/components/ui/button'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { RecordPickerlDialog } from './RecordPickerlDialog'
 import { InspectionImportDialog } from './InspectionImportDialog'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
@@ -31,18 +24,6 @@ type PickerlDue = components['schemas']['PickerlDueDto']
 
 function shouldShowPickerlStatus(status: PickerlDue['status'] | undefined): status is Exclude<PickerlDue['status'], 'OK'> {
   return Boolean(status && status !== 'OK')
-}
-
-/** Imported records are evidence: the record table offers no edit or delete for them. */
-function PickerlSourceLabel({ source }: { source: string }) {
-  const { t } = useTranslation('vehicles')
-  if (source === 'EBV_IMPORTED') {
-    return <>{t('pickerlSection.sourceEbv')}</>
-  }
-  if (source === 'LEGACY_IMPORT') {
-    return <>{t('pickerlSection.sourceLegacy')}</>
-  }
-  return <>{t('pickerlSection.sourceManual')}</>
 }
 
 type VehiclePickerlSectionProps = {
@@ -152,11 +133,13 @@ export function VehiclePickerlSection({
         </div>
       </div>
 
+      <PickerlOpenOrderOtherSiteNote order={openOrderQuery.data} />
+
       <div className='flex flex-wrap items-center gap-2 text-sm'>
         <span className='text-muted-foreground'>{t('pickerlSection.dueLabel')}</span>
         <span className='font-medium' data-testid='pickerl-due-month'>{formatDueMonth(pickerlDue?.due_month)}</span>
         {shouldShowPickerlStatus(pickerlDue?.status) ? (
-          <StatusBadge status={pickerlDue.status} />
+          <PickerlStatusBadge status={pickerlDue.status} />
         ) : null}
       </div>
 
@@ -168,39 +151,7 @@ export function VehiclePickerlSection({
         </p>
       ) : null}
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('pickerlSection.columns.inspected')}</TableHead>
-            <TableHead>{t('pickerlSection.columns.sticker')}</TableHead>
-            <TableHead>{t('pickerlSection.columns.source')}</TableHead>
-            <TableHead>{t('pickerlSection.columns.station')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <TableSkeleton cols={4} rows={3} />
-          ) : records.length === 0 ? null : (
-            records.map((record) => (
-              <TableRow key={record.id}>
-                <TableCell>
-                  {typeof record.inspected_on === 'string'
-                    ? record.inspected_on.slice(0, 10)
-                    : record.inspected_on}
-                </TableCell>
-                <TableCell>
-                  {String(record.plaketten_valid_until_month).padStart(2, '0')}/
-                  {record.plaketten_valid_until_year}
-                </TableCell>
-                <TableCell>
-                  <PickerlSourceLabel source={record.source} />
-                </TableCell>
-                <TableCell>{record.station_name ?? emDash}</TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+      <PickerlRecordsTable records={records} isLoading={isLoading} emDash={emDash} />
 
       <RecordPickerlDialog
         vehicleId={vehicleId}

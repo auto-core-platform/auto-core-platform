@@ -5,7 +5,10 @@ export class SearchResultDto {
   @ApiProperty({ enum: SEARCH_RESULT_TYPES })
   type!: SearchResultType;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    description:
+      'Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77).',
+  })
   id!: string;
 
   @ApiProperty()
@@ -23,6 +26,13 @@ export class SearchResultDto {
     maximum: 1,
   })
   score!: number;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'True for a similarity hit (probable typo), ranked after all exact hits.',
+  })
+  fuzzy?: true;
 
   @ApiPropertyOptional({
     format: 'uuid',

@@ -1,5 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 
 const MAX_PAGES = 5;
 const TARGET_DPI = 150;
@@ -44,7 +45,7 @@ process.once('message', (request: ParseRequest) => {
 });
 
 async function parseDocument(bytes: Buffer): Promise<WorkerResult> {
-  const serializedPdf = bytes.toString('latin1');
+  const serializedPdf = pdfStructureText(bytes);
   if (hasEmbeddedFileTokens(serializedPdf)) {
     throw createWorkerError(
       'BRAND_PDF_EMBEDDED_FILE',

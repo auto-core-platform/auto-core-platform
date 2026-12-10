@@ -10,6 +10,8 @@ export type InventoryItem = OpenApiSchemas['InventoryItemResponseDto'] & {
 
 export type InventoryStockByLocation = OpenApiSchemas['InventoryStockByLocationDto']
 
+export type InventorySiteItemStock = OpenApiSchemas['InventorySiteItemStockDto']
+
 export type InventoryOtherSiteStock = OpenApiSchemas['InventoryOtherSiteStockDto']
 
 export type InventoryTransaction = OpenApiSchemas['InventoryTransactionResponseDto']
@@ -26,6 +28,9 @@ export interface InventoryResponse {
 }
 
 export type Vendor = OpenApiSchemas['VendorResponseDto']
+export type VendorOpenOrders = OpenApiSchemas['VendorOpenOrdersResponseDto']
+export type VendorOpenOrder = OpenApiSchemas['VendorOpenOrderResponseDto']
+export type VendorBankChange = OpenApiSchemas['VendorBankChangeResponseDto']
 export type Brand = OpenApiSchemas['BrandResponseDto']
 export type Customer = OpenApiSchemas['CustomerResponseDto']
 export type Vehicle = OpenApiSchemas['VehicleResponseDto']
@@ -42,6 +47,10 @@ export type DiscountType = NonNullable<Invoice['global_discount_type']>
 export type PurchaseOrder = OpenApiSchemas['PurchaseOrderResponseDto']
 export type PurchaseOrderStatus = PurchaseOrder['status']
 export type PurchaseOrderItem = PurchaseOrder['items'][number]
+export type PurchaseOrderJobReservation = NonNullable<PurchaseOrderItem['job_reservation']>
+export type PartsShortage = OpenApiSchemas['PartsShortageResponseDto']
+export type PartsRequisition = OpenApiSchemas['PartsRequisitionResponseDto']
+export type PurchaseReceipt = OpenApiSchemas['PurchaseReceiptResponseDto']
 
 export type PurchaseInvoice = OpenApiSchemas['PurchaseInvoiceResponseDto']
 export type PurchaseInvoiceStatus = PurchaseInvoice['status']

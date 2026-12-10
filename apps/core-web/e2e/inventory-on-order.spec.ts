@@ -113,6 +113,7 @@ test('WHEN a part with an open order is staged in the purchase-order quick add T
   const vendor = createMockVendor({ id: 'vendor-1576', name: 'Mahle', supportedBrands: [{ id: 1, name: 'Mahle' }] });
   const order = createMockPurchaseOrder({ id: 'po-1576', order_number: 'PO-2026-0009', status: 'DRAFT', vendor_id: vendor.id, vendor, items: [] });
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-1576'), (route) => route.fulfill({ json: order }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-1576/receipts'), (route) => route.fulfill({ json: [] }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill({ json: createMockListResponse([vendor]) }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([{ ...item, ...{ quantity_on_order: 4, on_order_sources: [PO_SOURCE] } }]) }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) => route.fulfill({ json: [] }));

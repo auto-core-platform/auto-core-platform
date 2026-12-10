@@ -18,9 +18,12 @@ import {
   assertCanDeletePurchase,
   assertDraftUpdatePreconditions,
   assertSeller,
+  assertVinNotInStock,
+  findStockVehicleIdByVin,
   assertValidCreateLocation,
   buildLotStockPayload,
   buildVehiclePurchaseCreateData,
+  createNewStockVehicleHelper,
   formatPurchaseNumber,
   linkPurchaseToVehicleHelper,
   prepareDraftUpdateData,
@@ -188,6 +191,33 @@ describe('vehicle-purchase.helpers', () => {
       expect(stockData).not.toHaveProperty('identity_resolution_generation');
     });
 
+    it('hands first registration, fuel and power to the vehicle on receipt', () => {
+      const firstRegistration = new Date('2019-03-15T00:00:00.000Z');
+      const stockData = buildLotStockPayload(
+        {
+          ...basePurchase,
+          first_registration_date: firstRegistration,
+          fuel_type: 'Diesel',
+          power_kw: 110,
+        },
+        null,
+      );
+
+      expect(stockData).toMatchObject({
+        first_registration_date: firstRegistration,
+        fuel_type: 'Diesel',
+        power_kw: 110,
+      });
+    });
+
+    it('never clears the vehicle registration data when the purchase has none', () => {
+      const stockData = buildLotStockPayload(basePurchase, null);
+
+      expect(stockData).not.toHaveProperty('first_registration_date');
+      expect(stockData).not.toHaveProperty('fuel_type');
+      expect(stockData).not.toHaveProperty('power_kw');
+    });
+
     it('re-derives plate_normalized for a reused vehicle with another plate', () => {
       const stockData = buildLotStockPayload(
         { ...basePurchase, plate: 'x 9.9' },
@@ -195,7 +225,7 @@ describe('vehicle-purchase.helpers', () => {
       );
 
       expect(stockData).toMatchObject({
-        plate: 'x 9.9',
+        plate: 'X 9.9',
         plate_normalized: 'X99',
       });
     });
@@ -483,13 +513,97 @@ describe('vehicle-purchase.helpers', () => {
           vin: 'VIN123',
           confirmStockDataOverwrite: true,
         }),
-      ).rejects.toThrow('VIN is already in dealer stock');
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+          vehicleId: existing.id,
+        },
+      });
       expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ tenant_id: 't1' }),
           data: expect.objectContaining({ year: 2026 }),
         }),
       );
+    });
+  });
+
+  describe('createNewStockVehicleHelper', () => {
+    it('maps a P2002 race to the VIN-in-stock code without querying the aborted transaction', async () => {
+      const tx = {
+        vehicle: {
+          create: jest.fn().mockRejectedValue(
+            new Prisma.PrismaClientKnownRequestError('duplicate', {
+              code: 'P2002',
+              clientVersion: '7.0.0',
+            }),
+          ),
+          findFirst: jest.fn(),
+        },
+      } as any;
+
+      await expect(
+        createNewStockVehicleHelper(tx, 't1', {} as any, 'VIN123'),
+      ).rejects.toMatchObject({
+        response: { code: 'VEHICLE_PURCHASE_VIN_IN_STOCK' },
+      });
+      expect(tx.vehicle.findFirst).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findStockVehicleIdByVin / assertVinNotInStock', () => {
+    const clientWith = (found: { id: string } | null) =>
+      ({
+        vehicle: { findFirst: jest.fn().mockResolvedValue(found) },
+      }) as unknown as Parameters<typeof findStockVehicleIdByVin>[0];
+
+    it('looks up the normalized (upper-cased) VIN, scoped by tenant_id and active stock', async () => {
+      const client = clientWith({ id: 'veh-1' });
+
+      await expect(
+        findStockVehicleIdByVin(client, 't1', ' zfa31200000ua0203 '),
+      ).resolves.toBe('veh-1');
+      expect(client.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 't1',
+            vin: 'ZFA31200000UA0203',
+            stock_status: { in: ACTIVE_STOCK_STATUSES },
+          }),
+        }),
+      );
+    });
+
+    it('returns null without a query for an empty VIN', async () => {
+      const client = clientWith(null);
+
+      await expect(findStockVehicleIdByVin(client, 't1', '  ')).resolves.toBe(
+        null,
+      );
+      expect(client.vehicle.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('returns null when the VIN is not in active stock', async () => {
+      await expect(
+        findStockVehicleIdByVin(clientWith(null), 't1', 'VIN123'),
+      ).resolves.toBe(null);
+    });
+
+    it('throws VEHICLE_PURCHASE_VIN_IN_STOCK with the vehicle id', async () => {
+      await expect(
+        assertVinNotInStock(clientWith({ id: 'veh-1' }), 't1', 'VIN123'),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VEHICLE_PURCHASE_VIN_IN_STOCK',
+          vehicleId: 'veh-1',
+        },
+      });
+    });
+
+    it('passes when the VIN is free', async () => {
+      await expect(
+        assertVinNotInStock(clientWith(null), 't1', 'VIN123'),
+      ).resolves.toBeUndefined();
     });
   });
 
@@ -510,6 +624,26 @@ describe('vehicle-purchase.helpers', () => {
       expect(data.vendor_id).toBe('v1');
       expect(data.customer_id).toBeNull();
       expect(data.make).toBe('VW');
+    });
+
+    it('stores first registration, fuel and power from the purchase form', () => {
+      const data = buildVehiclePurchaseCreateData('t1', 's1', 'VP-2026-0003', {
+        seller_type: VehiclePurchaseSellerType.VENDOR,
+        vendor_id: 'v1',
+        vin: '12345678901234567',
+        make: 'VW',
+        model: 'Golf',
+        year: 2019,
+        purchase_price: 15000,
+        first_registration_date: '2019-03-15',
+        fuel_type: 'Diesel',
+        power_kw: 110,
+      });
+      expect(data.first_registration_date).toEqual(
+        new Date('2019-03-15T00:00:00.000Z'),
+      );
+      expect(data.fuel_type).toBe('Diesel');
+      expect(data.power_kw).toBe(110);
     });
 
     it('constructs prisma create input for customer seller', () => {

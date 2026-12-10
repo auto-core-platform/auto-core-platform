@@ -5,7 +5,13 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { LegalEntityCountry, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  DiscountType,
+  LegalEntityCountry,
+  Prisma,
+  SalesOrderStatus,
+} from '@prisma/client';
+import { lineNetBeforeGlobalDiscount } from '../../invoices/invoice-snapshot-v2.js';
 import { assertPersistedSiteId } from '../../site/document-retarget.helpers.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -41,7 +47,11 @@ export type SalesOrderItemCreateData = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
+  /** Net of the line discount. */
   total: Prisma.Decimal;
+  position?: number;
 };
 
 export function assertSalesOrderStatusTransition(
@@ -162,6 +172,48 @@ export function resolveSalesOrderTaxRate(
   return new Prisma.Decimal(rate);
 }
 
+function invalidLineDiscount(message: string): BadRequestException {
+  return new BadRequestException({
+    code: 'SALES_ORDER_LINE_DISCOUNT_INVALID',
+    message,
+  });
+}
+
+/** Both fields or neither; percent 0-100, flat amount not above the line value. */
+export function resolveSalesOrderLineDiscount(
+  item: Pick<
+    CreateSalesOrderItemDto,
+    'line_discount_type' | 'line_discount_value'
+  >,
+  lineGross: Prisma.Decimal,
+): {
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
+} {
+  const type = item.line_discount_type ?? null;
+  const rawValue = item.line_discount_value ?? null;
+  if (type === null && rawValue === null) {
+    return { line_discount_type: null, line_discount_value: null };
+  }
+  if (type === null || rawValue === null) {
+    throw invalidLineDiscount('Line discount requires both type and value');
+  }
+  const value = new Prisma.Decimal(rawValue).toDecimalPlaces(
+    2,
+    Prisma.Decimal.ROUND_HALF_UP,
+  );
+  if (value.lte(0)) {
+    throw invalidLineDiscount('Line discount must be greater than 0');
+  }
+  if (type === DiscountType.PERCENTAGE && value.gt(100)) {
+    throw invalidLineDiscount('Line discount cannot exceed 100 percent');
+  }
+  if (type === DiscountType.FLAT_AMOUNT && value.gt(lineGross)) {
+    throw invalidLineDiscount('Line discount cannot exceed the line value');
+  }
+  return { line_discount_type: type, line_discount_value: value };
+}
+
 export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,
@@ -170,7 +222,13 @@ export function formatSalesOrderItem(
 ): SalesOrderItemCreateData {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price);
-  const total = quantity.mul(unitPrice);
+  const discount = resolveSalesOrderLineDiscount(item, quantity.mul(unitPrice));
+  const total = lineNetBeforeGlobalDiscount({
+    quantity,
+    unitPrice,
+    lineDiscountType: discount.line_discount_type,
+    lineDiscountValue: discount.line_discount_value,
+  });
   return {
     tenant_id: tenantId,
     catalog_item_id: item.catalog_item_id ?? null,
@@ -178,6 +236,7 @@ export function formatSalesOrderItem(
     quantity,
     unit_price: unitPrice,
     tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy, storedRate),
+    ...discount,
     total,
   };
 }
@@ -242,6 +301,8 @@ function isUnchangedLine(
     quantity: Prisma.Decimal;
     unit_price: Prisma.Decimal;
     tax_rate: Prisma.Decimal;
+    line_discount_type: DiscountType | null;
+    line_discount_value: Prisma.Decimal | null;
   },
   next: SalesOrderItemCreateData,
 ): boolean {
@@ -250,7 +311,12 @@ function isUnchangedLine(
     stored.description === next.description &&
     stored.quantity.equals(next.quantity) &&
     stored.unit_price.equals(next.unit_price) &&
-    stored.tax_rate.equals(next.tax_rate)
+    stored.tax_rate.equals(next.tax_rate) &&
+    stored.line_discount_type === next.line_discount_type &&
+    (stored.line_discount_value === null
+      ? next.line_discount_value === null
+      : next.line_discount_value !== null &&
+        stored.line_discount_value.equals(next.line_discount_value))
   );
 }
 
@@ -264,6 +330,40 @@ export function assertNoDuplicateItemIds(items: Array<{ id?: string }>): void {
       );
     }
     seen.add(item.id);
+  }
+}
+
+type StoredLine = Parameters<typeof isUnchangedLine>[0] & {
+  position: number;
+};
+
+/** Writes changed fields; an unchanged line only gets a position write when it moved. */
+async function updateReconciledLines(
+  tx: Prisma.TransactionClient,
+  where: { sales_order_id: string; tenant_id: string },
+  lines: SalesOrderItemCreateData[],
+  storedById: Map<string, StoredLine>,
+): Promise<void> {
+  for (const item of lines) {
+    const stored = storedById.get(item.id as string)!;
+    const unchanged = isUnchangedLine(stored, item);
+    if (unchanged && stored.position === item.position) continue;
+    await tx.salesOrderItem.updateMany({
+      where: { ...where, id: item.id as string },
+      data: unchanged
+        ? { position: item.position }
+        : {
+            catalog_item_id: item.catalog_item_id,
+            description: item.description,
+            quantity: item.quantity,
+            unit_price: item.unit_price,
+            tax_rate: item.tax_rate,
+            line_discount_type: item.line_discount_type,
+            line_discount_value: item.line_discount_value,
+            total: item.total,
+            position: item.position,
+          },
+    });
   }
 }
 
@@ -289,11 +389,14 @@ export async function reconcileSalesOrderItems(
     where,
     select: {
       id: true,
+      position: true,
       catalog_item_id: true,
       description: true,
       quantity: true,
       unit_price: true,
       tax_rate: true,
+      line_discount_type: true,
+      line_discount_value: true,
     },
   });
   const existingById = new Map(existing.map((row) => [row.id, row]));
@@ -301,7 +404,8 @@ export async function reconcileSalesOrderItems(
   const toInsert: SalesOrderItemCreateData[] = [];
   const toUpdate: SalesOrderItemCreateData[] = [];
 
-  for (const item of params.items) {
+  for (const [index, requested] of params.items.entries()) {
+    const item = { ...requested, position: index };
     const stored = item.id ? existingById.get(item.id) : undefined;
     if (stored) {
       requestedIds.add(stored.id);
@@ -352,20 +456,7 @@ export async function reconcileSalesOrderItems(
       where: { ...where, id: { in: deleteIds } },
     });
   }
-  for (const item of toUpdate) {
-    if (isUnchangedLine(existingById.get(item.id as string)!, item)) continue;
-    await tx.salesOrderItem.updateMany({
-      where: { ...where, id: item.id as string },
-      data: {
-        catalog_item_id: item.catalog_item_id,
-        description: item.description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        tax_rate: item.tax_rate,
-        total: item.total,
-      },
-    });
-  }
+  await updateReconciledLines(tx, where, toUpdate, existingById);
   if (toInsert.length > 0) {
     await tx.salesOrderItem.createMany({
       data: toInsert.map((item) => ({
@@ -376,7 +467,10 @@ export async function reconcileSalesOrderItems(
         quantity: item.quantity,
         unit_price: item.unit_price,
         tax_rate: item.tax_rate,
+        line_discount_type: item.line_discount_type,
+        line_discount_value: item.line_discount_value,
         total: item.total,
+        position: item.position,
         sales_order_id: params.salesOrderId,
       })),
     });

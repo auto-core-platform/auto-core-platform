@@ -2,6 +2,7 @@ import { PurchaseOrderStatus } from '@prisma/client';
 import {
   assertNoPurchaseOrderOffsetParams,
   buildPurchaseOrderCursorWhere,
+  purchaseOrderOverdueWhere,
   purchaseOrderListFilterContext,
   resolvePurchaseOrderCursorLimit,
   resolvePurchaseOrderCursorSort,
@@ -68,6 +69,11 @@ describe('purchase order list cursor helpers', () => {
       site_id: 's',
     });
     expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'in_transit' }).status,
+    ).toEqual({
+      in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL],
+    });
+    expect(
       buildPurchaseOrderCursorWhere('t', 's', { status: 'open' }).status,
     ).toEqual({
       in: [
@@ -82,6 +88,22 @@ describe('purchase order list cursor helpers', () => {
     expect(purchaseOrderListFilterContext({ search: 'x' })).toEqual({
       search: 'x',
       status: '',
+    });
+  });
+
+  it('WHEN the overdue filter is applied THEN only sent or partial orders with a delivery day before today match', () => {
+    const where = purchaseOrderOverdueWhere(new Date('2026-12-09T23:30:00Z'));
+    expect(where).toEqual({
+      status: { in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL] },
+      expected_delivery_date: { lt: new Date('2026-12-09T00:00:00.000Z') },
+    });
+    expect(
+      buildPurchaseOrderCursorWhere('t', 's', { status: 'OVERDUE' }),
+    ).toMatchObject({
+      tenant_id: 't',
+      site_id: 's',
+      status: { in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL] },
+      expected_delivery_date: { lt: expect.any(Date) },
     });
   });
 });
