@@ -77,8 +77,10 @@ export function VendorContactCard({
   failures,
   onRetryField,
   onDismissField,
+  canEdit,
 }: {
   vendor: Vendor
+  canEdit: boolean
   onSaveField: (field: VendorField, value: string) => Promise<void> | void
   failures: Array<{ field: VendorField; value: string }>
   onRetryField: (failure: { field: VendorField; value: string }) => void
@@ -112,6 +114,7 @@ export function VendorContactCard({
             placeholder={t('vendors.detail.vendorNamePlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addVendorName', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorNameAria', { ns: 'finance' })}
+            readOnly={!canEdit}
           />
         </div>
         <div className='flex items-center gap-2'>
@@ -122,6 +125,7 @@ export function VendorContactCard({
             placeholder={t('vendors.detail.emailPlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addEmail', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorEmailAria', { ns: 'finance' })}
+            readOnly={!canEdit}
           />
         </div>
         <div className='pt-2 border-t'>
@@ -133,6 +137,7 @@ export function VendorContactCard({
               placeholder={t('vendors.detail.accountNumberPlaceholder', { ns: 'finance' })}
               emptyText={t('vendors.detail.addAccountNumber', { ns: 'finance' })}
               ariaLabel={t('vendors.detail.accountNumberAria', { ns: 'finance' })}
+              readOnly={!canEdit}
             />
           </div>
         </div>
@@ -201,8 +206,10 @@ export function VendorBrandsTab({
   brandIds,
   isUpdating,
   onChange,
+  canEdit,
 }: {
   vendor: Vendor
+  canEdit: boolean
   brandIds: number[]
   isUpdating: boolean
   onChange: (brandIds: number[]) => Promise<void>
@@ -222,6 +229,7 @@ export function VendorBrandsTab({
           value={brandIds}
           onChange={onChange}
           isUpdating={isUpdating}
+          disabled={!canEdit}
           ariaLabel={t('vendors.detail.brandsAria', { ns: 'finance', name: vendor.name })}
         />
         <p className='text-xs text-muted-foreground mt-3'>{t('vendors.detail.brandsHint', { ns: 'finance' })}</p>
