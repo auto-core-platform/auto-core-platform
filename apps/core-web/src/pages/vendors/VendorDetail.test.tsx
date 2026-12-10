@@ -196,6 +196,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     renderComponent()
     expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
     expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
   })

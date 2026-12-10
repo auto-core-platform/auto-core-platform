@@ -184,6 +184,10 @@ for (const width of [1280, 375]) {
       const picker = page.locator('select').filter({ hasText: deVehicleStock.purchase.selectVendor })
       await expect(picker.locator('option', { hasText: 'Aktiv Teile GmbH' })).toHaveCount(1)
       await expect(picker.locator('option', { hasText: 'Ehemals Parts Direct' })).toHaveCount(0)
+      // Render the native option list inline so the screenshot shows which suppliers are offered.
+      await picker.evaluate((el: HTMLSelectElement) => {
+        el.size = el.options.length
+      })
       await attach(page, testInfo, `vehicle-purchase-vendor-picker-without-inactive-de-${width}`)
       expect(errors).toEqual([])
     })

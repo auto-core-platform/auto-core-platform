@@ -301,7 +301,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     label: t('vendors.detail.purchaseBill'),
     icon: ReceiptText,
     isAllowed: canCreateBillFromPurchaseOrder,
-    isEnabled: () => true,
+    isEnabled: (vendor) => vendor.is_active !== false,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-bills/new?vendorId=${vendor.id}`)
     },

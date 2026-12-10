@@ -43,7 +43,7 @@ export function VendorDetailActions({ vendorId, isInactive, isUpdating, onSetAct
           </Link>
         </Button>
       )}
-      {canCreateBillFromPurchaseOrder(access) && (
+      {canCreateBillFromPurchaseOrder(access) && !isInactive && (
         <Button variant='outline' className='max-sm:min-h-11' asChild>
           <Link to={`/purchase-bills/new?vendorId=${vendorId}`} data-action-id='vendor.newPurchaseBill'>
             <ReceiptText className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseBill')}

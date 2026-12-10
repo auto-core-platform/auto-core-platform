@@ -958,6 +958,7 @@ describe('vendor palette context (AUT-1835)', () => {
   it('offers reactivation and no new purchase order for an inactive vendor', () => {
     const { section, onSetActive } = vendorSection(false)
     expect(section!.items.map((item) => item.id)).not.toContain('vendor.newPurchaseOrder')
+    expect(section!.items.map((item) => item.id)).not.toContain('vendor.newPurchaseBill')
     const toggle = section!.items.find((item) => item.id === 'vendor.toggleActive')
     expect(toggle?.label).toBe('Aktivieren')
     toggle!.onSelect()
