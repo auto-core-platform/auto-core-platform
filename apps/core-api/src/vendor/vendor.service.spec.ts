@@ -200,6 +200,7 @@ describe('VendorService', () => {
     beforeEach(() => {
       mockPrisma.vendor.findFirst.mockReset();
       mockPrisma.vendor.findMany.mockReset();
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
     });
 
     it('answers 409 VENDOR_ACCOUNT_NUMBER_TAKEN naming the existing vendor and does not create', async () => {
@@ -220,16 +221,37 @@ describe('VendorService', () => {
         existingVendorName: 'Bosch Parts Direct',
       });
       expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
-      const where = mockPrisma.vendor.findMany.mock.calls[0][0].where;
-      expect(where).toMatchObject({
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toMatchObject({
         tenant_id: 'tenant-1',
-        account_number: { equals: 'VEND-BOS', mode: 'insensitive' },
+        account_number: { contains: 'VEND-BOS', mode: 'insensitive' },
       });
     });
 
-    it('ignores database matches that only match through LIKE wildcards', async () => {
+    it('finds a legacy value with surrounding spaces (existing "VEND-BOS ", new "VEND-BOS")', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-legacy',
+          name: 'Bosch Parts Direct',
+          account_number: 'VEND-BOS ',
+        },
+      ]);
+
+      await expect(
+        service.create({ ...base, accountNumber: 'VEND-BOS' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+          existingVendorId: 'v-legacy',
+          existingVendorName: 'Bosch Parts Direct',
+        },
+      });
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('ignores database matches that only overlap (wildcards, longer numbers)', async () => {
       mockPrisma.vendor.findMany.mockResolvedValue([
         { id: 'v-x', name: 'Other', account_number: 'VEND-01' },
+        { id: 'v-y', name: 'Other', account_number: 'VEND_01-B' },
       ]);
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
 
@@ -238,8 +260,28 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps looking on the next page when the first page holds no exact match', async () => {
+      const filler = Array.from({ length: 100 }, (_, i) => ({
+        id: `f-${i}`,
+        name: 'Filler',
+        account_number: `VEND-BOS-${i}`,
+      }));
+      mockPrisma.vendor.findMany
+        .mockResolvedValueOnce(filler)
+        .mockResolvedValueOnce([
+          { id: 'v-late', name: 'Late', account_number: 'VEND-BOS' },
+        ]);
+
+      await expect(service.create(base)).rejects.toMatchObject({
+        response: { existingVendorId: 'v-late' },
+      });
+      expect(mockPrisma.vendor.findMany.mock.calls[1][0]).toMatchObject({
+        cursor: { id: 'f-99' },
+        skip: 1,
+      });
+    });
+
     it('stores the trimmed account number when it is free', async () => {
-      mockPrisma.vendor.findMany.mockResolvedValue([]);
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
 
       await service.create(base);
@@ -270,7 +312,6 @@ describe('VendorService', () => {
     });
 
     it('rethrows other create errors unchanged', async () => {
-      mockPrisma.vendor.findMany.mockResolvedValue([]);
       const boom = new Error('db down');
       mockPrisma.vendor.create.mockRejectedValue(boom);
 
@@ -359,6 +400,21 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.findMany.mock.calls[0][0].where.tenant_id).toBe(
         'tenant-1',
       );
+    });
+
+    it('drops candidates that only match through LIKE wildcards', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-1',
+          name: '100X Teile',
+          email: 'a@x.at',
+          account_number: 'A-1',
+        },
+      ]);
+
+      await expect(
+        service.findDuplicateCandidates({ name: '100% Teile' }),
+      ).resolves.toEqual([]);
     });
 
     it('returns no hints and does not query for empty input', async () => {
@@ -474,8 +530,16 @@ describe('VendorService', () => {
 
     it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
-      await service.create({ ...base, addressCountry: 'FR', vatId: 'FR12345678901' });
-      await service.create({ ...base, addressCountry: 'GR', vatId: 'EL123456789' });
+      await service.create({
+        ...base,
+        addressCountry: 'FR',
+        vatId: 'FR12345678901',
+      });
+      await service.create({
+        ...base,
+        addressCountry: 'GR',
+        vatId: 'EL123456789',
+      });
       expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(2);
     });
 

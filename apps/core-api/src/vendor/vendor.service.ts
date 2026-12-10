@@ -50,6 +50,7 @@ import {
 } from './vendor-bank.js';
 
 const DUPLICATE_CANDIDATE_LIMIT = 5;
+const HOLDER_LOOKUP_PAGE_SIZE = 100;
 
 export type VendorDuplicateCandidate = {
   id: string;
@@ -172,36 +173,39 @@ export class VendorService {
   }
 
   /**
-   * Compared like the unique index: upper(btrim(...)). The insensitive `equals` is only the database
-   * pre-filter (it may treat `_` and `%` as wildcards), the exact comparison happens here.
+   * The vendor holding the number, compared like the unique index: upper(btrim(account_number)).
+   * The database pre-filter is a case-insensitive `contains`, a superset of every stored value whose
+   * trimmed form equals the number (also values with surrounding spaces, and LIKE wildcard overreach).
+   * The exact comparison happens here, page by page, so no holder is lost to a result cap.
    */
   private async findAccountNumberHolder(
     tenantId: string,
     accountNumber: string,
     excludeId?: string,
-  ) {
+  ): Promise<{ id: string; name: string } | null> {
     const wanted = normalizeVendorAccountNumber(accountNumber).toUpperCase();
-    const candidates = await this.prisma.vendor.findMany({
-      where: {
-        tenant_id: tenantId,
-        account_number: {
-          equals: normalizeVendorAccountNumber(accountNumber),
-          mode: 'insensitive',
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.prisma.vendor.findMany({
+        where: {
+          tenant_id: tenantId,
+          account_number: { contains: wanted, mode: 'insensitive' },
+          ...(excludeId ? { id: { not: excludeId } } : {}),
         },
-        ...(excludeId ? { id: { not: excludeId } } : {}),
-      },
-      select: { id: true, name: true, account_number: true },
-      orderBy: { createdAt: 'asc' },
-      take: 50,
-    });
-    return (
-      candidates.find(
-        (candidate) =>
-          normalizeVendorAccountNumber(
-            candidate.account_number,
-          ).toUpperCase() === wanted,
-      ) ?? null
-    );
+        select: { id: true, name: true, account_number: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: HOLDER_LOOKUP_PAGE_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      const holder = page.find(
+        (row) =>
+          normalizeVendorAccountNumber(row.account_number).toUpperCase() ===
+          wanted,
+      );
+      if (holder) return { id: holder.id, name: holder.name };
+      if (page.length < HOLDER_LOOKUP_PAGE_SIZE) return null;
+      cursor = page[page.length - 1].id;
+    }
   }
 
   /** A concurrent create loses the race at the unique index: answer with the same business error. */
@@ -259,19 +263,23 @@ export class VendorService {
       },
       select: { id: true, name: true, email: true, account_number: true },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: DUPLICATE_CANDIDATE_LIMIT,
+      // The insensitive `equals` may treat `_` and `%` as wildcards: read more, keep the exact matches.
+      take: DUPLICATE_CANDIDATE_LIMIT * 10,
     });
     const same = (a: string, b?: string) =>
       b !== undefined && a.trim().toLowerCase() === b.toLowerCase();
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      accountNumber: row.account_number,
-      matchedOn: [
-        ...(same(row.name, name) ? (['name'] as const) : []),
-        ...(same(row.email, email) ? (['email'] as const) : []),
-      ],
-    }));
+    return rows
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        accountNumber: row.account_number,
+        matchedOn: [
+          ...(same(row.name, name) ? (['name'] as const) : []),
+          ...(same(row.email, email) ? (['email'] as const) : []),
+        ],
+      }))
+      .filter((candidate) => candidate.matchedOn.length > 0)
+      .slice(0, DUPLICATE_CANDIDATE_LIMIT);
   }
 
   async findAll(params?: Prisma.VendorFindManyArgs): Promise<{
