@@ -150,6 +150,7 @@ export function useUpdateLoanerVehicle() {
 export function useDeleteLoanerVehicle() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['loaner', 'vehicle', 'delete'],
     mutationFn: (id: string) =>
       fetchJsonWithAuth<{ id: string; deleted: boolean }>(
         `${LOANER_VEHICLES_API}/${id}`,

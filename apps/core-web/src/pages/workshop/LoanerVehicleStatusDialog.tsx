@@ -9,7 +9,7 @@ import {
 } from '@/api/loaner-vehicles'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
@@ -77,8 +77,8 @@ export function LoanerVehicleStatusDialog({ vehicle, mode, bookings, onClose }: 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{blockedRemove ? t('loaner.manage.removeHasHistory') : copy.hint}</DialogDescription>
         </DialogHeader>
+        <p className='text-sm text-muted-foreground'>{blockedRemove ? t('loaner.manage.removeHasHistory') : copy.hint}</p>
         {mode !== 'remove' ? (
           <div className='space-y-2'>
             <h3 className='text-sm font-medium'>{t('loaner.manage.affectedTitle')}</h3>
