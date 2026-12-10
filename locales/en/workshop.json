@@ -1028,6 +1028,9 @@
       "dayBooked": "{{hours}} booked",
       "inactiveBay": "inactive"
     },
+    "dayView": {
+      "days": "Days of the week"
+    },
     "cell": {
       "closed": "Closed",
       "closedWithOrdersOne": "Closed, {{count}} order scheduled",
