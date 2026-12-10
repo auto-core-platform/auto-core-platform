@@ -692,6 +692,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_APPROVAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -701,6 +705,10 @@
       "params": []
     },
     "ESTIMATE_APPROVAL_RATE_LIMITED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_APPROVAL_SUPERSEDED": {
       "public": true,
       "params": []
     },
