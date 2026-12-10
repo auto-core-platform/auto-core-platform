@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildCapacityTotals,
   buildUnassignedCells,
   openWindowHours,
   toCapacityOrderRows,
@@ -45,6 +46,7 @@ function row(
     status: 'SCHEDULED',
     occupancyKind: 'BOOKING',
     plate: 'W-123AB',
+    plannedHoursSource: 'POSITIONS',
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
@@ -79,18 +81,22 @@ describe('workshop-capacity.helpers', () => {
   describe('buildCapacityDays', () => {
     it('reports open hours and the holiday name for each date', () => {
       expect(
-        buildCapacityDays([
-          monday,
-          {
-            date: '2026-10-26',
-            hours: {
-              isClosed: true,
-              openTime: null,
-              closeTime: null,
-              holidayName: 'Nationalfeiertag',
+        buildCapacityDays(
+          [
+            monday,
+            {
+              date: '2026-10-26',
+              hours: {
+                isClosed: true,
+                openTime: null,
+                closeTime: null,
+                holidayName: 'Nationalfeiertag',
+              },
             },
-          },
-        ]),
+          ],
+          [],
+          3,
+        ),
       ).toEqual([
         {
           date: '2026-10-12',
@@ -99,6 +105,9 @@ describe('workshop-capacity.helpers', () => {
           closeTime: '17:00',
           capacityHours: 9.5,
           bookedHours: 0,
+          availableHours: 28.5,
+          freeHours: 28.5,
+          utilizationPercent: 0,
           holidayName: null,
         },
         {
@@ -108,9 +117,84 @@ describe('workshop-capacity.helpers', () => {
           closeTime: null,
           capacityHours: 0,
           bookedHours: 0,
+          availableHours: 0,
+          freeHours: 0,
+          utilizationPercent: null,
           holidayName: 'Nationalfeiertag',
         },
       ]);
+    });
+  });
+
+  describe('site totals (AUT-1905)', () => {
+    const booked = (hours: string, bayId: string | null = 'bay-1') =>
+      row({
+        orderId: `o-${hours}`,
+        bayId,
+        localDate: '2026-10-12',
+        plannedLaborHours: new Prisma.Decimal(hours),
+      });
+
+    it('pools booked, available, free and percent per day across bays', () => {
+      const [day] = buildCapacityDays(
+        [monday],
+        [booked('12'), booked('3', null)],
+        3,
+      );
+      expect(day).toMatchObject({
+        bookedHours: 15,
+        availableHours: 28.5,
+        freeHours: 13.5,
+        utilizationPercent: 52.6,
+      });
+    });
+
+    it('keeps free at 0 and percent above 100 when overbooked', () => {
+      const [day] = buildCapacityDays([monday], [booked('20')], 1);
+      expect(day).toMatchObject({ freeHours: 0, utilizationPercent: 210.5 });
+    });
+
+    it('reports null percent on a closed day or without active bays', () => {
+      const closed = { date: '2026-10-12', hours: closedHours };
+      expect(
+        buildCapacityDays([closed], [], 3)[0].utilizationPercent,
+      ).toBeNull();
+      expect(
+        buildCapacityDays([monday], [], 0)[0].utilizationPercent,
+      ).toBeNull();
+    });
+
+    it('sums the week from unrounded figures ', () => {
+      const days = [monday, saturday];
+      const orders = [booked('12'), booked('1', null)];
+      const totals = buildCapacityTotals(days, orders, 3, '2026-10-12');
+      expect(totals).toEqual({
+        availableHours: 40.5,
+        bookedHours: 13,
+        freeHours: 27.5,
+        utilizationPercent: 32.1,
+      });
+    });
+
+    it('counts free hours only from today on while booked and percent cover the week', () => {
+      const days = [monday, saturday];
+      const orders = [booked('12'), booked('1', null)];
+      const totals = buildCapacityTotals(days, orders, 3, '2026-10-17');
+      expect(totals).toEqual({
+        availableHours: 40.5,
+        bookedHours: 13,
+        freeHours: 12,
+        utilizationPercent: 32.1,
+      });
+    });
+
+    it('returns an empty week as zero hours and null percent', () => {
+      expect(buildCapacityTotals([], [], 3, '2026-10-12')).toEqual({
+        availableHours: 0,
+        bookedHours: 0,
+        freeHours: 0,
+        utilizationPercent: null,
+      });
     });
   });
 
@@ -356,7 +440,7 @@ describe('workshop-capacity.helpers', () => {
     });
 
     it('counts them in the day total but not in any bay cell', () => {
-      const days = buildCapacityDays([monday], [unassigned]);
+      const days = buildCapacityDays([monday], [unassigned], 2);
       const [bay1] = buildCapacityBays({
         bays,
         days: [monday],
@@ -407,6 +491,85 @@ describe('workshop-capacity.helpers', () => {
 
     const hoursOf = (rows: CapacityOrderRow[]) =>
       rows.map((r) => [r.localDate, r.plannedLaborHours.toNumber()]);
+
+    it('AUT-1901: counts the appointment window when the order has no LABOR positions', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          tasks: [],
+          scheduled_end_at: new Date('2026-10-12T08:00:00.000Z'),
+        }),
+        week,
+      );
+      expect(hoursOf(rows)).toEqual([['2026-10-14', 2]]);
+      expect(rows[0].plannedHoursSource).toBe('APPOINTMENT');
+    });
+
+    it.each([
+      {
+        name: 'overnight appointment',
+        start: '2026-10-14T13:00:00.000Z',
+        end: '2026-10-15T08:00:00.000Z',
+        closedThursday: false,
+        expected: [
+          ['2026-10-14', 2],
+          ['2026-10-15', 2.5],
+        ],
+      },
+      {
+        name: 'appointment spanning a closed day',
+        start: '2026-10-14T13:00:00.000Z',
+        end: '2026-10-16T08:00:00.000Z',
+        closedThursday: true,
+        expected: [
+          ['2026-10-14', 2],
+          ['2026-10-16', 2.5],
+        ],
+      },
+      {
+        name: 'single-day appointment clipped to opening hours',
+        start: '2026-10-14T03:00:00.000Z',
+        end: '2026-10-14T18:00:00.000Z',
+        closedThursday: false,
+        expected: [['2026-10-14', 9.5]],
+      },
+    ])(
+      'AUT-1901: counts only the open part of the window per day: $name',
+      ({ start, end, closedThursday, expected }) => {
+        const rows = toCapacityOrderRows(
+          source({
+            tasks: [],
+            scheduled_start_at: new Date(start),
+            scheduled_end_at: new Date(end),
+          }),
+          {
+            ...week,
+            hoursFor: (date: string) =>
+              closedThursday && date === '2026-10-15'
+                ? closedHours
+                : week.hoursFor(date),
+          },
+        );
+        expect(hoursOf(rows)).toEqual(expected);
+        expect(rows.every((r) => r.plannedHoursSource === 'APPOINTMENT')).toBe(
+          true,
+        );
+      },
+    );
+
+    it('AUT-1901: keeps the positions sum when positions exist, even with an appointment window', () => {
+      const rows = toCapacityOrderRows(
+        source({ scheduled_end_at: new Date('2026-10-12T08:00:00.000Z') }),
+        week,
+      );
+      expect(hoursOf(rows)).toEqual([['2026-10-14', 4]]);
+      expect(rows[0].plannedHoursSource).toBe('POSITIONS');
+    });
+
+    it('AUT-1901: counts 0 h from positions when there is neither a position nor an end', () => {
+      const rows = toCapacityOrderRows(source({ tasks: [] }), week);
+      expect(hoursOf(rows)).toEqual([['2026-10-14', 0]]);
+      expect(rows[0].plannedHoursSource).toBe('POSITIONS');
+    });
 
     it('keeps a Sunday order in the week and counts every order of the week once', () => {
       const sunday = toCapacityOrderRows(

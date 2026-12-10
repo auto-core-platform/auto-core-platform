@@ -63,7 +63,7 @@ type VehicleMatch = { vehicle: ExistingVehicle; payload: RegisterIntakePayload }
 
 /** Submits the quick registration and holds the prompt a 409 raises: email match (AUT-1943) or existing VIN (AUT-1942). */
 export function useQuickRegisterSubmit(callbacks: {
-    onRegistered: () => void
+    onRegistered: (result: unknown) => void
     onOtherError: (error: unknown) => void
     watch: UseFormWatch<RegisterIntakePayload>
 }) {
@@ -82,11 +82,11 @@ export function useQuickRegisterSubmit(callbacks: {
     }, [watch])
     const submit = (payload: RegisterIntakePayload) => {
         mutation.mutate(payload, {
-            onSuccess: () => {
+            onSuccess: (result) => {
                 toast.success(t('quickRegister.success'))
                 setMatch(null)
                 setVehicleMatch(null)
-                callbacks.onRegistered()
+                callbacks.onRegistered(result)
             },
             onError: (error) => {
                 const candidate = customerMatchFromError(error)

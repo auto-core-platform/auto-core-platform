@@ -16,6 +16,14 @@ const WITH_CUSTOMER = {
   ],
 }
 
+const activeOrder = (status: string, id = 'wo-1') => ({
+  id, order_number: 'WO-2026-0001', status, scheduled_start_at: null, updated_at: '2026-12-10T06:12:00.000Z',
+})
+const withOrder = (order: unknown) => ({
+  vehicles: [{ ...WITH_CUSTOMER.vehicles[0], active_order: order }],
+  customers: [{ ...WITH_CUSTOMER.customers[0], vehicles: [{ ...WITH_CUSTOMER.customers[0].vehicles[0], active_order: order }] }],
+})
+
 const mocks = vi.hoisted(() => ({ role: 'SALES' as string, result: null as unknown }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
@@ -87,5 +95,42 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Service starten/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'mock-created' }))
     expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-10')
+  })
+
+  describe('active order actions (AUT-1954)', () => {
+    const renderWithRouter = () => render(<IntakeDashboard />)
+
+    it.each([
+      ['SCHEDULED', 'button', 'Termin annehmen'],
+      ['INTAKE', 'link', 'Auftrag öffnen'],
+      ['IN_PROGRESS', 'link', 'Auftrag öffnen'],
+    ] as const)('shows the main action for a %s order on both cards', (status, role, name) => {
+      mocks.result = withOrder(activeOrder(status, 'wo-7'))
+      renderWithRouter()
+      const actions = screen.getAllByRole(role, { name })
+      expect(actions).toHaveLength(2)
+      if (role === 'link') expect(actions[0]).toHaveAttribute('href', '/workshop/orders/wo-7')
+      expect(screen.queryByRole('button', { name: /Service starten/ })).toBeNull()
+      expect(screen.getAllByTestId('intake-active-order')).toHaveLength(2)
+    })
+
+    it('keeps the plain service actions and no order line without an order', () => {
+      mocks.result = withOrder(null)
+      renderWithRouter()
+      expect(screen.queryByTestId('intake-active-order')).toBeNull()
+      expect(screen.getByRole('button', { name: /Service starten/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Service' })).toBeInTheDocument()
+    })
+
+    it('lets a read-only role open the order but not accept an appointment', () => {
+      mocks.role = 'ACCOUNTING'
+      mocks.result = withOrder(activeOrder('INTAKE'))
+      const { unmount } = renderWithRouter()
+      expect(screen.getAllByRole('link', { name: 'Auftrag öffnen' })).toHaveLength(2)
+      unmount()
+      mocks.result = withOrder(activeOrder('SCHEDULED'))
+      renderWithRouter()
+      expect(screen.queryByRole('button', { name: 'Termin annehmen' })).toBeNull()
+    })
   })
 })

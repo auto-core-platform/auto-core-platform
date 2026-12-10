@@ -12,6 +12,8 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
+import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
@@ -130,6 +132,8 @@ export interface WorkshopEstimateCardProps {
   orderRevision?: string
   /** The order's customer. The send dialog shows its email and checks the contact confirmation. */
   customer?: EstimateSendCustomer | null
+  /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
+  vehicleId?: string | null
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
@@ -469,6 +473,39 @@ function SendVersionButton({
   )
 }
 
+function PreviewVersionButton({
+  isDraft,
+  isLatest,
+  busy,
+  actions,
+  actionRecord,
+  runContext,
+  access,
+}: {
+  isDraft: boolean
+  isLatest: boolean
+  busy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  access: Access
+}) {
+  if (!isDraft || !isLatest) return null
+  return (
+    <RegistryActionByIdButton
+      definitions={actions}
+      actionId={ENTITY_ACTION_IDS.workOrderPreviewEstimate}
+      record={actionRecord}
+      runContext={runContext}
+      access={access}
+      size='sm'
+      variant='outline'
+      disabled={busy}
+      className={estimatePhoneButton}
+    />
+  )
+}
+
 function DownloadVersionButton({
   isDownloading,
   isDownloadBusy,
@@ -613,6 +650,15 @@ function VersionRow({
           runContext={runContext}
           access={access}
           onSend={onSend}
+        />
+        <PreviewVersionButton
+          isDraft={isDraft}
+          isLatest={isLatest}
+          busy={busy}
+          actions={actions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
         />
         {isLatest && (
           <RegistryActionByIdButton
@@ -770,6 +816,7 @@ function EstimateVersions({
 
 function useEstimateCardActionBinding({
   orderId,
+  vehicleId,
   orderStatus,
   isLocked,
   estimate,
@@ -782,9 +829,11 @@ function useEstimateCardActionBinding({
   onReviseAndSend,
   onOpenSend,
   onOpenDecision,
+  onPreview,
   onDownload,
 }: {
   orderId: string
+  vehicleId: string | null
   orderStatus: string
   isLocked: boolean
   estimate: WorkshopEstimate | null
@@ -797,6 +846,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend: () => void
   onOpenSend: (version: WorkshopEstimateVersionSummary) => void
   onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
+  onPreview: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }) {
   const access = useAccess()
@@ -806,8 +856,8 @@ function useEstimateCardActionBinding({
     [t],
   )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
-    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0 }),
-    [estimate, isLocked, orderId, orderStatus],
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId }),
+    [estimate, isLocked, orderId, orderStatus, vehicleId],
   )
   const runContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
@@ -823,13 +873,16 @@ function useEstimateCardActionBinding({
         recordEstimateDecision: () => {
           if (latest?.status === 'SENT') onOpenDecision(latest)
         },
+        previewEstimate: () => {
+          if (latest?.status === 'DRAFT') onPreview(latest)
+        },
         downloadEstimatePdf: () => {
           const downloadable = latestDownloadableEstimateVersion(estimate)
           if (downloadable) onDownload(downloadable)
         },
       },
     }),
-    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onRevise, onReviseAndSend],
+    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
   useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
@@ -937,6 +990,7 @@ function useEstimateCardHandlers({
   const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
   const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [previewTarget, setPreviewTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const recordDecision = useRecordWorkshopEstimateDecision()
   const recordNotice = useRecordWorkshopOverrunNotice()
@@ -987,6 +1041,8 @@ function useEstimateCardHandlers({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    previewTarget,
+    setPreviewTarget,
     noticeOpen,
     setNoticeOpen,
     isSending: sendVersion.isPending,
@@ -1016,6 +1072,7 @@ export function WorkshopEstimateCard({
   isLocked,
   orderRevision,
   customer = null,
+  vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
@@ -1048,6 +1105,8 @@ export function WorkshopEstimateCard({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    previewTarget,
+    setPreviewTarget,
     noticeOpen,
     setNoticeOpen,
     isSending,
@@ -1067,6 +1126,7 @@ export function WorkshopEstimateCard({
 
   const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
+    vehicleId,
     orderStatus,
     isLocked,
     estimate,
@@ -1079,6 +1139,7 @@ export function WorkshopEstimateCard({
     onReviseAndSend: onReviseAndSendSync,
     onOpenSend: setSendTarget,
     onOpenDecision: setDecisionTarget,
+    onPreview: setPreviewTarget,
     onDownload: onDownloadSync,
   })
 
@@ -1146,6 +1207,14 @@ export function WorkshopEstimateCard({
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
+        <EstimateNextSteps
+          status={latest?.status}
+          canEdit={canEdit}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
+        />
       </CardContent>
 
       <RecordEstimateDecisionDialog
@@ -1153,6 +1222,8 @@ export function WorkshopEstimateCard({
         onSubmit={handleRecordDecision}
         onClose={() => setDecisionTarget(null)}
       />
+
+      <EstimatePreviewDialog version={previewTarget} onClose={() => setPreviewTarget(null)} />
 
       <RecordOverrunNoticeDialog
         warning={noticeOpen ? overrun : null}

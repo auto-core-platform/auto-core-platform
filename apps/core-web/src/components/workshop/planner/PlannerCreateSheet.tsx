@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -13,6 +13,12 @@ import {
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
 import { PlannerSearchResultList } from '@/components/workshop/planner/PlannerSearchResultList'
 import { type PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import { canSubmitPlannerSheet, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
+import {
+  usePlannerScheduledOrder,
+  usePlannerSheetLabels,
+  useScheduleExistingOrder,
+} from '@/features/workshop/planner/usePlannerScheduledOrder'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
@@ -35,12 +41,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import {
-  getEffectiveHours,
-  intervalsOverlap,
-  isOutsideEffectiveHours,
-} from '@/features/workshop/planner/planner-hours'
-import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { formatIsoDateTimeInZone, zonedWallClockToUtc } from '@/lib/format'
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
@@ -57,6 +57,8 @@ export type PlannerCreatePrefill = {
   vehicleId?: string
   /** Prefills "Gemeldetes Problem". */
   reportedProblem?: string
+  /** An existing order without a slot: the sheet schedules it (bay, times, mechanic) instead of creating a new one. */
+  orderId?: string
 }
 
 type PlannerCreateSheetProps = {
@@ -86,6 +88,7 @@ export function PlannerCreateSheet({
   const navigate = useNavigate()
   const createOrder = useCreateWorkshopOrder()
   const { data: resources } = useWorkshopResources()
+  const scheduledOrderId = open ? prefill?.orderId : undefined
 
   const [search, setSearch] = useState('')
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
@@ -107,6 +110,14 @@ export function PlannerCreateSheet({
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill])
 
+  const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
+    setMechanicId,
+    setBayId,
+    setStartAt,
+    setEndAt,
+  })
+
+  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number)
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {
@@ -126,80 +137,38 @@ export function PlannerCreateSheet({
     onOpenChange(nextOpen)
   }
 
+  const { schedule, isPending: isScheduling } = useScheduleExistingOrder(orderMechanicId, () => handleOpenChange(false))
+
   const { searchResults, showResults, searchLoading } = usePlannerSearch(debouncedSearch, setSelectedVehicle)
 
-  const startDate = startAt ? formatLocalDate(new Date(startAt), timezone) : null
-  const effectiveHours = startDate
-    ? getEffectiveHours(startDate, openings, holidays)
-    : null
+  const { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours } = usePlannerSlotChecks({
+    bookings,
+    employeesAway,
+    openings,
+    holidays,
+    timezone,
+    bayId,
+    mechanicId,
+    startAt,
+    endAt,
+    ignoreOrderId: scheduledOrderId,
+  })
 
-  const selectedMechanicAway = useMemo(() => {
-    if (!mechanicId || !startDate) return null
-    return employeesAway.find(
-      (away) =>
-        away.employeeId === mechanicId &&
-        away.startOn <= startDate &&
-        away.endOn >= startDate,
-    )
-  }, [employeesAway, mechanicId, startDate])
-
-  const bayCollision = useMemo(() => {
-    if (!bayId || !startAt || !endAt) return null
-    const start = new Date(startAt)
-    const end = new Date(endAt)
-    const hit = bookings.find(
-      (booking) =>
-        booking.bayId === bayId &&
-        intervalsOverlap(
-          start,
-          end,
-          new Date(booking.scheduledStartAt),
-          new Date(booking.scheduledEndAt),
-        ),
-    )
-    return hit?.orderNumber ?? null
-  }, [bayId, startAt, endAt, bookings])
-
-  const mechanicOverlap = useMemo(() => {
-    if (!mechanicId || !startAt || !endAt) return null
-    const start = new Date(startAt)
-    const end = new Date(endAt)
-    const hit = bookings.find(
-      (booking) =>
-        booking.mechanicId === mechanicId &&
-        intervalsOverlap(
-          start,
-          end,
-          new Date(booking.scheduledStartAt),
-          new Date(booking.scheduledEndAt),
-        ),
-    )
-    return hit?.orderNumber ?? null
-  }, [mechanicId, startAt, endAt, bookings])
-
-  const outsideHours =
-    startAt &&
-    endAt &&
-    startDate &&
-    effectiveHours &&
-    isOutsideEffectiveHours(
-      new Date(startAt),
-      new Date(endAt),
-      effectiveHours,
-      timezone,
-      startDate,
-    )
-
-  const canSubmit =
-    !!selectedVehicle?.customer?.id &&
-    !!bayId &&
-    !!startAt &&
-    !!endAt &&
-    new Date(endAt) > new Date(startAt) &&
-    !bayCollision &&
-    !createOrder.isPending
+  const canSubmit = canSubmitPlannerSheet({
+    orderId: scheduledOrderId,
+    customerId: selectedVehicle?.customer?.id,
+    bayId,
+    startAt,
+    endAt,
+    bayCollision,
+    pending: createOrder.isPending || isScheduling,
+  })
 
   async function handleCreate() {
+    if (scheduledOrderId) {
+      await schedule(scheduledOrderId, { bayId, mechanicId, startAt, endAt })
+      return
+    }
     if (!selectedVehicle?.customer?.id) {
       toast.error(t('planner.createSheet.toastSelectVehicle'))
       return
@@ -235,15 +204,16 @@ export function PlannerCreateSheet({
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>button:first-of-type]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
         <SheetHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
           <div>
-            <SheetTitle>{t('planner.createSheet.title')}</SheetTitle>
-            <SheetDescription>{t('planner.createSheet.description')}</SheetDescription>
+            <SheetTitle>{labels.title}</SheetTitle>
+            <SheetDescription>{labels.description}</SheetDescription>
           </div>
           <Button className="max-sm:hidden" onClick={handleCreate} disabled={!canSubmit}>
-            {t('planner.createSheet.createButton')}
+            {labels.submit}
           </Button>
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
+          {!scheduledOrderId && (
           <div className="space-y-2">
             <Label htmlFor="planner-search">{t('planner.createSheet.searchLabel')}</Label>
             <Input
@@ -262,6 +232,7 @@ export function PlannerCreateSheet({
               />
             )}
           </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
@@ -323,6 +294,7 @@ export function PlannerCreateSheet({
             </div>
           </div>
 
+          {!scheduledOrderId && (
           <div className="space-y-2">
             <Label htmlFor="planner-issue">{t('planner.createSheet.reportedIssue')}</Label>
             <Input
@@ -332,6 +304,7 @@ export function PlannerCreateSheet({
               placeholder={t('planner.createSheet.optional')}
             />
           </div>
+          )}
 
           {outsideHours && (
             <Alert className="border-warning/30 bg-warning/10 text-warning">
@@ -371,7 +344,7 @@ export function PlannerCreateSheet({
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
           <Button className="min-h-11" onClick={handleCreate} disabled={!canSubmit}>
-            {t('planner.createSheet.createButton')}
+            {labels.submit}
           </Button>
         </SheetFooter>
       </SheetContent>

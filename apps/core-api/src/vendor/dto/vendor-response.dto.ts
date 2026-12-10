@@ -3,6 +3,20 @@ import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { BrandResponseDto } from '../../brand/dto/brand-response.dto.js';
 
+export class VendorContactResponseDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  role?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  phone?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  email?: string | null;
+}
+
 export class VendorResponseDto {
   @ApiProperty()
   id!: string;
@@ -15,6 +29,12 @@ export class VendorResponseDto {
 
   @ApiProperty()
   account_number!: string;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  phone?: string | null;
+
+  @ApiProperty({ type: [VendorContactResponseDto], required: false })
+  contacts?: VendorContactResponseDto[];
 
   @ApiProperty({ type: String, nullable: true, required: false })
   iban?: string | null;

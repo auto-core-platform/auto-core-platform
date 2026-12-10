@@ -71,4 +71,11 @@ describe('buildPlannerCreateHref', () => {
     expect(url.searchParams.has('reason')).toBe(false)
     expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1' })
   })
+
+  it('carries the order to schedule, only together with a vehicle', () => {
+    const href = buildPlannerCreateHref({ vehicleId: 'veh-1', orderId: 'order-9' })
+    const url = new URL(href, 'http://x')
+    expect(parseCreatePrefillParams(url.searchParams)).toEqual({ vehicleId: 'veh-1', orderId: 'order-9' })
+    expect(parseCreatePrefillParams(new URLSearchParams('orderId=order-9'))).toBeNull()
+  })
 })
