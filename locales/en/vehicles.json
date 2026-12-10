@@ -175,7 +175,8 @@
       "lastInspection": "Last inspection",
       "lastContact": "Contacted on / via",
       "phone": "Phone",
-      "email": "Email"
+      "email": "Email",
+      "hidden": "Hidden"
     },
     "contactDialog": {
       "title": "Log contact",
@@ -210,7 +211,32 @@
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
       }
-    }
+    },
+    "hideAction": "Stop reminders",
+    "unhideAction": "Show again",
+    "viewAria": "View",
+    "viewActive": "Active",
+    "viewHidden": "Hidden",
+    "hideDialog": {
+      "title": "Stop reminders",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonHint": "The vehicle comes back with a new plaque or a keeper change.",
+      "reasonHintAria": "Hint on the reason",
+      "reasons": {
+        "DEREGISTERED": "Deregistered",
+        "SOLD_OR_OTHER_KEEPER": "Sold / other keeper",
+        "OTHER_WORKSHOP": "Inspection at another workshop",
+        "CUSTOMER_DECLINED": "Customer declines"
+      },
+      "note": "Note (optional)",
+      "submit": "Hide",
+      "saveSuccess": "Vehicle hidden.",
+      "saveError": "The vehicle could not be hidden. Please try again."
+    },
+    "unhideSuccess": "Vehicle shown again.",
+    "unhideError": "The vehicle could not be shown again. Please try again.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
