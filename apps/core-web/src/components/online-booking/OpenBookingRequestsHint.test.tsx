@@ -60,7 +60,7 @@ describe('OpenBookingRequestsHint', () => {
     const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(links[0]).toBe('/workshop/booking-requests?q=IL-4WD1')
     expect(links[1]).toContain('action=')
-    expect(links[1]).toContain('q=il+4wd1')
+    expect(links[1]).toContain('q=IL-4WD1')
     expect(screen.getByRole('link', { name: copy.accept })).toBeTruthy()
     expect(screen.getByRole('link', { name: copy.reject })).toBeTruthy()
   })

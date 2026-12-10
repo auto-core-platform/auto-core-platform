@@ -397,11 +397,12 @@ describe('Global search (e2e)', () => {
       name: string,
       status: 'HELD' | 'ACCEPTED',
       holdOffsetMs: number,
+      siteId: string = mainSiteId,
     ) =>
       prismaA.workshopBookingRequest.create({
         data: {
           tenant_id: tenantA.tenantId,
-          site_id: mainSiteId,
+          site_id: siteId,
           status,
           appointment_type_id: bookingType.id,
           customer_name: name,
@@ -420,6 +421,12 @@ describe('Global search (e2e)', () => {
     ).id;
     await bookingRequest(`Onlineexpired${SUFFIX} Anna`, 'HELD', -60_000);
     await bookingRequest(`Onlinedone${SUFFIX} Anna`, 'ACCEPTED', 86_400_000);
+    await bookingRequest(
+      `Onlineother${SUFFIX} Anna`,
+      'HELD',
+      86_400_000,
+      branchSiteId,
+    );
 
     const estimate = await prismaA.workshopEstimate.create({
       data: {
@@ -1083,6 +1090,8 @@ describe('Global search (e2e)', () => {
         expect(titles).toContain(`Onlineheld${SUFFIX} Anna`);
         expect(titles).not.toContain(`Onlineexpired${SUFFIX} Anna`);
         expect(titles).not.toContain(`Onlinedone${SUFFIX} Anna`);
+        // The page lists the active site only: a request of another site is no hit.
+        expect(titles).not.toContain(`Onlineother${SUFFIX} Anna`);
       }
       const byEmail = await groupsFor(
         adminToken,

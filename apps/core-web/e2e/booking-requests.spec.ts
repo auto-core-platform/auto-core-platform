@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomerDetailResponse } from './utils/mock-factories'
+import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
@@ -99,6 +99,23 @@ async function expectTapTarget(locator: ReturnType<Page['getByRole']>) {
   const box = await locator.boundingBox()
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
 }
+
+/**
+ * Console errors, page errors and failed or >= 400 API calls of the flow. Resource-load console lines are judged by
+ * the network checks instead; those cover the endpoints of the flow (`flowApi`), not unrelated background widgets.
+ */
+function collectFlowErrors(page: Page, flowApi: RegExp): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => flowApi.test(request.url()) && errors.push(`failed: ${request.method()} ${request.url()}`))
+  page.on('response', (response) => flowApi.test(response.url()) && response.status() >= 400 && errors.push(`${response.status()} ${response.url()}`))
+  return errors
+}
+
+const BOOKING_FLOW_API = /\/api\/(online-booking|search|customers\/cust-erika(?!\/(activity|notes))|vehicles\/veh-booking(?!\/))/
 
 const de = deWorkshop.bookingRequests
 const en = enWorkshop.bookingRequests
@@ -327,6 +344,7 @@ test.describe('Booking requests (AUT-1153)', () => {
 
   test('WHEN Cmd+K finds an open request by plate THEN the hit opens the filtered page', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
+    const errors = collectFlowErrors(page, BOOKING_FLOW_API)
     await mockRequests(page, { items: [{ ...REQUEST, id: 'req-2', customerName: 'Anna Alpin', plate: 'IL-4WD1' }] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
       route.fulfill({
@@ -353,15 +371,16 @@ test.describe('Booking requests (AUT-1153)', () => {
       await option.click()
       await expect(page).toHaveURL(/\/workshop\/booking-requests\?q=IL-4WD1/)
       await expect(page.getByTestId('booking-request-card')).toContainText('Anna Alpin')
+      await expect(page.getByRole('searchbox', { name: de.searchLabel })).toHaveValue('IL-4WD1')
+      await attach(page, testInfo, `booking-requests-cmdk-opened-de-${width}`)
     }
+    expect(errors).toEqual([])
   })
 
   test('WHEN a customer has an open request THEN the customer detail links it with accept and reject, without console errors', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     await mockRequests(page)
-    const errors: string[] = []
-    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
-    page.on('pageerror', (error) => errors.push(error.message))
+    const errors = collectFlowErrors(page, BOOKING_FLOW_API)
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-erika'), (route) =>
       route.fulfill({
         status: 200,
@@ -382,6 +401,39 @@ test.describe('Booking requests (AUT-1153)', () => {
 
       await hint.getByRole('link', { name: de.accept }).click()
       await expect(page).toHaveURL(/\/workshop\/booking-requests/)
+      await expect(page.getByRole('dialog')).toBeVisible()
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a vehicle has an open request THEN the vehicle detail links it with accept and reject', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, id: 'req-3', customerName: 'Anna Alpin', plate: 'IL-4WD1' }] })
+    const errors = collectFlowErrors(page, BOOKING_FLOW_API)
+    const vehicle = {
+      ...createMockVehicleListItem({ id: 'veh-booking', make: 'Subaru', model: 'Forester', year: 2021, plate: 'IL 4WD1' }),
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+      customer: createMockCustomer({ first_name: 'Anna', last_name: 'Alpin' }),
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-booking'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(vehicle) }),
+    )
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/vehicles/veh-booking')
+      const hint = page.getByTestId('open-booking-requests-hint')
+      await expect(hint).toBeVisible()
+      await expect(hint).toContainText(de.openHint.split('{{')[0])
+      await expect(hint.getByRole('link', { name: de.reject })).toBeVisible()
+      if (width === 375) await expectTapTarget(hint.getByRole('link', { name: de.accept }))
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-vehicle-hint-de-${width}`)
+
+      await hint.getByRole('link', { name: de.reject }).click()
+      await expect(page).toHaveURL(/\/workshop\/booking-requests\?.*q=IL-4WD1/)
       await expect(page.getByRole('dialog')).toBeVisible()
     }
     expect(errors).toEqual([])

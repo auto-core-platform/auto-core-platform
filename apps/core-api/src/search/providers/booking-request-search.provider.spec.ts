@@ -81,6 +81,22 @@ describe('BookingRequestSearchProvider', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 
+  it('searches the active site only, not the other sites of the caller', async () => {
+    const { provider, findMany, ctx } = setup();
+    await provider.search({
+      ...ctx('IL-4WD1'),
+      getSiteScope: () =>
+        Promise.resolve({
+          activeSiteId: 'site-a',
+          siteIds: ['site-a', 'site-b'],
+        }),
+    });
+    expect(findMany.mock.calls.length).toBeGreaterThan(0);
+    for (const [args] of findMany.mock.calls) {
+      expect(args.where.site_id).toEqual({ in: ['site-a'] });
+    }
+  });
+
   it('never searches a site outside the caller scope', async () => {
     const { provider, findMany, ctx } = setup([]);
     const scoped = {

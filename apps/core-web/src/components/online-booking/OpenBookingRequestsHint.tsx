@@ -27,7 +27,6 @@ export function OpenBookingRequestsHint({ matcher }: { matcher: BookingRequestMa
   const open = (requests.data ?? []).filter((request) => matchesBookingRequest(request, matcher))
   if (open.length === 0) return null
   const canDecide = can(access, 'online_booking.request.decide')
-  const search = new URLSearchParams({ q: matcher.plate || matcher.email || matcher.phone || '' }).toString()
 
   return (
     <section
@@ -50,7 +49,7 @@ export function OpenBookingRequestsHint({ matcher }: { matcher: BookingRequestMa
                   to={buildActionDialogHref(
                     APP_ROUTE_PATHS.workshopBookingRequests,
                     bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestAccept, request.id),
-                    search,
+                    new URLSearchParams({ q: request.plate }).toString(),
                   )}
                 >
                   {t('bookingRequests.accept')}
@@ -61,7 +60,7 @@ export function OpenBookingRequestsHint({ matcher }: { matcher: BookingRequestMa
                   to={buildActionDialogHref(
                     APP_ROUTE_PATHS.workshopBookingRequests,
                     bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReject, request.id),
-                    search,
+                    new URLSearchParams({ q: request.plate }).toString(),
                   )}
                 >
                   {t('bookingRequests.reject')}

@@ -110,7 +110,7 @@ function toResult({ row, score }: ScoredRow<BookingRequestRow>): SearchResult {
 }
 
 /**
- * Open online booking requests (held, hold not expired) of the caller's sites, found by name, plate, email or phone.
+ * Open online booking requests (held, hold not expired) of the active site, found by name, plate, email or phone.
  * Roles mirror `online_booking.request.read`; the tenant flag `online_booking` must be on.
  */
 export class BookingRequestSearchProvider implements SearchProvider {
@@ -121,9 +121,14 @@ export class BookingRequestSearchProvider implements SearchProvider {
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
     const now = new Date();
+    // The page lists the active site only, so a hit of another site would open an empty list.
+    const { activeSiteId, siteIds } = await ctx.getSiteScope();
     const rows = await collectSiteRanked<BookingRequestRow>(
       ctx.limit,
-      await ctx.getSiteScope(),
+      {
+        activeSiteId,
+        siteIds: siteIds.filter((id) => id === activeSiteId),
+      },
       async (tier, siteIds) => {
         const match = matchWhere(ctx.query, tier);
         if (!match) return [];
