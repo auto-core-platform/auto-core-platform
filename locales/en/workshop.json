@@ -1538,8 +1538,6 @@
       "values": "{{km}} · {{fuel}} % · {{damage}}",
       "noDamage": "no damage",
       "driven": "Driven",
-      "late": "Late",
-      "lateValue": "{{count}} day(s)",
       "fuelLess": "Fuel {{diff}} % lower",
       "newDamage": "New damage: text differs from hand-over"
     },

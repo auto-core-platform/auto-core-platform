@@ -256,6 +256,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('return dialog shows hand-over values, differences and rejects lower km (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
     let returnBody: Record<string, unknown> | undefined
     await setupReturnRoutes(page, costPreview, (body) => {
       returnBody = body
@@ -277,10 +278,12 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
     await expect(page.getByText('Kleiner als der Stand bei Ausgabe')).toBeVisible()
     expect(returnBody).toBeUndefined()
+    await page.getByLabel('Kilometerstand').scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-return-km-below-out-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(problems).toEqual([])
   })
 
   test('return cost 0 needs a reason and goodwill is sent (de, 375px)', async ({ page }, testInfo) => {

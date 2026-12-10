@@ -1538,8 +1538,6 @@
       "values": "{{km}} · {{fuel}} % · {{damage}}",
       "noDamage": "keine Schäden",
       "driven": "Gefahren",
-      "late": "Verspätung",
-      "lateValue": "{{count}} Tag(e)",
       "fuelLess": "Tank {{diff}} % weniger",
       "newDamage": "Neuer Schaden: Text weicht von der Ausgabe ab"
     },

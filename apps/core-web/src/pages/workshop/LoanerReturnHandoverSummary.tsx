@@ -34,7 +34,7 @@ export function LoanerReturnHandoverSummary({ booking, preview, diff }: Props) {
           ) : null}
           {lateDays > 0 ? (
             <li>
-              {t('loaner.handoverSummary.late')}: {t('loaner.handoverSummary.lateValue', { count: lateDays })}
+              {t('loaner.cost.late')}: {t('loaner.cost.lateValue', { count: lateDays })}
             </li>
           ) : null}
         </ul>
