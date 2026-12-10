@@ -61,6 +61,7 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
   const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
   await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
+  await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
   await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
   return dialog
 }

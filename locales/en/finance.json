@@ -768,7 +768,11 @@
       "saveVendor": "Save vendor",
       "created": "Vendor created",
       "createFailed": "Failed to create vendor",
-      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again."
+      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
+      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateMatchName": "same name",
+      "duplicateMatchEmail": "same email",
+      "openExisting": "Open"
     }
   },
   "purchaseInvoices": {

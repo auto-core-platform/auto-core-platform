@@ -378,7 +378,7 @@
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
       "calcProfit": "Kalk. Rohertrag",
-      "location": "Standort"
+      "location": "Stellplatz"
     },
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
@@ -410,7 +410,7 @@
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
       "calcProfitEur": "Kalk. Rohertrag (EUR)",
-      "location": "Standort"
+      "location": "Stellplatz"
     },
     "csvMargin": {
       "invoiceDate": "Rechnungsdatum",
@@ -426,6 +426,10 @@
       "daysToSell": "Standzeit bis Verkauf (Tage)",
       "marginTaxation": "Margenbesteuerung"
     },
+    "site": "Standort",
+    "siteAll": "Alle meine Standorte",
+    "scopeAll": "Alle Standorte",
+    "scopeSite": "Standort: {{name}}",
     "sortBy": "Sortieren nach {{column}}",
     "searchLabel": "Fahrzeug suchen",
     "searchPlaceholder": "Kennzeichen, FIN, Marke",

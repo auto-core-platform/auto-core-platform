@@ -15,6 +15,14 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 
+/** A phone-booked §57a order may omit km/fuel (the real intake records them); a sent value is still validated. */
+function isPhoneBookedPickerlWithout(
+  dto: CreateWorkshopOrderDto,
+  value: number | undefined,
+): boolean {
+  return dto.createPickerlTask === true && value === undefined;
+}
+
 export class CreateWorkshopOrderDto {
   @ApiPropertyOptional({
     description:
@@ -88,7 +96,8 @@ export class CreateWorkshopOrderDto {
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
-      dto.status !== WorkshopOrderStatus.SCHEDULED,
+      dto.status !== WorkshopOrderStatus.SCHEDULED &&
+      !isPhoneBookedPickerlWithout(dto, dto.odometer),
   )
   @IsInt()
   @Min(0)
@@ -98,7 +107,8 @@ export class CreateWorkshopOrderDto {
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
       dto.status !== WorkshopOrderStatus.SCHEDULED &&
-      dto.purpose !== WorkshopOrderPurpose.STOCK_PREP,
+      dto.purpose !== WorkshopOrderPurpose.STOCK_PREP &&
+      !isPhoneBookedPickerlWithout(dto, dto.fuelLevel),
   )
   @IsInt()
   @Min(0)

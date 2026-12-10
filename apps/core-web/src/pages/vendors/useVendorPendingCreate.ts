@@ -3,6 +3,8 @@ import { toast } from 'sonner'
 
 import { useCreateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
+import { getErrorMessage } from '@/lib/error-utils'
+import { parseAccountNumberTaken } from './vendor-duplicate'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 
 export type VendorCreateRequest = {
@@ -35,10 +37,12 @@ export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: numb
     serverRows,
     dataUpdatedAt,
     describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('vendors.dialog.createUnconfirmed'),
-        failed: t('vendors.dialog.createFailed'),
-      }),
+      parseAccountNumberTaken(error)
+        ? getErrorMessage(error, t('vendors.dialog.createFailed'))
+        : describePendingCreateError(error, {
+            unconfirmed: t('vendors.dialog.createUnconfirmed'),
+            failed: t('vendors.dialog.createFailed'),
+          }),
     onCreated: () => toast.success(t('vendors.dialog.created')),
   })
 }

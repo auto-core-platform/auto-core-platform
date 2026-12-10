@@ -77,6 +77,20 @@ export class VendorCursorPageResponseDto {
   meta!: ListCursorPageMetaDto;
 }
 
+export class VendorDuplicateCandidateDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  accountNumber!: string;
+
+  @ApiProperty({ enum: ['name', 'email'], isArray: true })
+  matchedOn!: Array<'name' | 'email'>;
+}
+
 export class VendorBankChangeResponseDto {
   @ApiProperty({ enum: ['iban', 'bic'] })
   field!: 'iban' | 'bic';

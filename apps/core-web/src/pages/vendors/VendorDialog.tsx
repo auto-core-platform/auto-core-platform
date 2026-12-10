@@ -14,6 +14,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { VendorDuplicateHint } from './vendor-duplicate'
 
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
 const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
@@ -87,6 +88,7 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                             onChange={(e) => setEmail(e.target.value)}
                         />
                     </div>
+                    <VendorDuplicateHint name={name} email={email} />
                     <div className="grid gap-2">
                         <div className="flex items-center gap-1">
                             <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
