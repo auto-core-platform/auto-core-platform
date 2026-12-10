@@ -11,6 +11,9 @@ import { getErrorBody } from '../../lib/error-utils'
 import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
 import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
 
+/** A required text field counts as filled only with non-blank content. */
+const isFilled = (value: string | undefined) => Boolean(value?.trim())
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface QuickRegisterDialogProps {
@@ -126,7 +129,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                 id="vin"
                                 aria-invalid={Boolean(errors.vin)}
                                 aria-describedby={errors.vin ? 'vin-error' : undefined}
-                                {...register('vin', { required: true })}
+                                {...register('vin', { validate: isFilled })}
                             />
                             {errors.vin && <span id="vin-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                         </div>
@@ -136,7 +139,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                 id="plate"
                                 aria-invalid={Boolean(errors.plate)}
                                 aria-describedby={errors.plate ? 'plate-error' : undefined}
-                                {...register('plate', { required: true })}
+                                {...register('plate', { validate: isFilled })}
                             />
                             {errors.plate && <span id="plate-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                         </div>
@@ -148,7 +151,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                 id="make"
                                 aria-invalid={Boolean(errors.make)}
                                 aria-describedby={errors.make ? 'make-error' : undefined}
-                                {...register('make', { required: true })}
+                                {...register('make', { validate: isFilled })}
                             />
                             {errors.make && <span id="make-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                         </div>
@@ -158,7 +161,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                 id="model"
                                 aria-invalid={Boolean(errors.model)}
                                 aria-describedby={errors.model ? 'model-error' : undefined}
-                                {...register('model', { required: true })}
+                                {...register('model', { validate: isFilled })}
                             />
                             {errors.model && <span id="model-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                         </div>
@@ -184,7 +187,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                     id="firstName"
                                     aria-invalid={Boolean(errors.firstName)}
                                     aria-describedby={errors.firstName ? 'firstName-error' : undefined}
-                                    {...register('firstName', { required: true })}
+                                    {...register('firstName', { validate: isFilled })}
                                 />
                                 {errors.firstName && <span id="firstName-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                             </div>
@@ -194,7 +197,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                     id="lastName"
                                     aria-invalid={Boolean(errors.lastName)}
                                     aria-describedby={errors.lastName ? 'lastName-error' : undefined}
-                                    {...register('lastName', { required: true })}
+                                    {...register('lastName', { validate: isFilled })}
                                 />
                                 {errors.lastName && <span id="lastName-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                             </div>

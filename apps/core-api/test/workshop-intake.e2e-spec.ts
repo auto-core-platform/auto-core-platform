@@ -526,6 +526,30 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(res.body.vin).toBe('NEWVIN123');
   });
 
+  it('/api/workshop/register (POST) - AUT-1946 rejects whitespace-only required fields and creates nothing', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/workshop/register')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vin: '   ',
+        plate: ' ',
+        make: ' ',
+        model: ' ',
+        year: 2026,
+        firstName: ' ',
+        lastName: ' ',
+        email: 'blank-aut1946@test.com',
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('WORKSHOP_REGISTER_VALIDATION_FAILED');
+    expect(res.body.field_issues).toHaveLength(6);
+    const created = await prisma.customer.count({
+      where: { email: 'blank-aut1946@test.com' },
+    });
+    expect(created).toBe(0);
+  });
+
   describe('/api/workshop/register (POST) - existing VIN (AUT-1942)', () => {
     const body = (extra: Record<string, unknown> = {}) => ({
       vin: 'VWZZZ19420000001',

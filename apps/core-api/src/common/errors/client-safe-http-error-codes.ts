@@ -128,6 +128,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
   'VENDOR_FIELD_BLANK',
   'VENDOR_FIELD_TOO_LONG',
+  // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
+  'WORKSHOP_REGISTER_VALIDATION_FAILED',
+  'WORKSHOP_REGISTER_FIELD_BLANK',
+  'WORKSHOP_REGISTER_FIELD_TOO_LONG',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
