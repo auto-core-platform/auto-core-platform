@@ -776,3 +776,70 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 });
+
+test.describe('AUT-1798: campaign codes and synonyms in the palette', () => {
+  const CODE_GROUP = {
+    type: 'vehicle_notice',
+    results: [
+      {
+        type: 'vehicle_notice',
+        id: 'UIA-RC-77',
+        title: 'UIA-RC-77',
+        subtitle: 'RECALL · Airbag',
+        href: '/vehicles/open-campaigns?code=UIA-RC-77',
+        score: 1,
+      },
+    ],
+  };
+
+  async function mockOpenCampaigns(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], total: 0, page: 1, limit: 25 }),
+      }),
+    );
+  }
+
+  test('WHEN "uia-rc-77" is typed THEN the code is a hit and opens the list filtered on it', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await mockSearch(page, [], async () => [CODE_GROUP]);
+    await mockOpenCampaigns(page);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('uia-rc-77');
+    const hit = page.getByRole('option', { name: /UIA-RC-77.*Rückruf · Airbag/ });
+    await expect(hit).toBeVisible();
+    await testInfo.attach('palette-campaign-code-hit-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await hit.click();
+    await expect(page).toHaveURL(/\/vehicles\/open-campaigns\?code=UIA-RC-77$/);
+    await expect(page.getByLabel('Aktionscode')).toHaveValue('UIA-RC-77');
+    await testInfo.attach('open-campaigns-code-filtered-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  for (const term of ['Rückruf', 'Kampagne']) {
+    test(`WHEN "${term}" is typed THEN the menu entry "Offene Aktionen" is offered and opens`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page);
+      await mockSearch(page, [], async () => []);
+      await mockOpenCampaigns(page);
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill(term);
+      const entry = page.getByRole('option', { name: /Offene Aktionen/ });
+      await expect(entry).toBeVisible();
+      await testInfo.attach(`palette-synonym-${term.toLowerCase().replace('ü', 'ue')}-de-1280`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await entry.click();
+      await expect(page).toHaveURL(/\/vehicles\/open-campaigns$/);
+      expect(errors).toEqual([]);
+    });
+  }
+});
