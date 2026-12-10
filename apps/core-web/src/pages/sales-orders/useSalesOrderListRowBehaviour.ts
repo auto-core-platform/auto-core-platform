@@ -14,6 +14,7 @@ import {
 } from '@/features/actions/sales-order-row-actions'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
+import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 
 export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
@@ -22,6 +23,7 @@ export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
   const queryClient = useQueryClient()
   const access = useActionAccess()
   const handleDelete = useSalesOrderDeleteHandler()
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
 
   const definitions = useMemo(() => createSalesOrderRowActions(t), [t])
 
@@ -37,8 +39,8 @@ export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
   )
 
   const runContext = useMemo(
-    () => ({ navigate, onDelete: handleDelete, t }),
-    [handleDelete, navigate, t],
+    () => ({ navigate, onDelete: handleDelete, onAdvanceStatus, t }),
+    [handleDelete, navigate, onAdvanceStatus, t],
   )
 
   useRegistryRowShortcuts({ access, definitions, runContext, records })

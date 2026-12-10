@@ -30,3 +30,19 @@ export function trackFlowErrors(page: Page, options: { allowStatuses?: number[] 
   });
   return { consoleErrors, failedResponses };
 }
+
+/** Collects console errors, page errors and failed API responses of the flow. */
+export function collectFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) {
+      errors.push(`http ${response.status()}: ${response.url()}`)
+    }
+  })
+  return errors
+}
+

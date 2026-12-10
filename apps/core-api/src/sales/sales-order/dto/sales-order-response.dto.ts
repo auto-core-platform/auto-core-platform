@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SalesOrderStatus } from '@prisma/client';
+import { DiscountType, InvoiceStatus, SalesOrderStatus } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
 import { CatalogItemResponseDto } from '../../../inventory/dto/inventory-response.dto.js';
@@ -11,6 +11,15 @@ export class SalesOrderInvoiceSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   invoice_number?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'Draft number, shown until an invoice number is assigned.',
+  })
+  draft_number?: string;
+
+  @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
+  status!: InvoiceStatus;
 }
 
 export class SalesOrderItemResponseDto {
@@ -41,6 +50,22 @@ export class SalesOrderItemResponseDto {
 
   @ApiProperty()
   tax_rate!: number;
+
+  @ApiProperty({
+    enum: DiscountType,
+    enumName: 'DiscountType',
+    required: false,
+    nullable: true,
+  })
+  line_discount_type?: DiscountType | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    example: '10.00',
+  })
+  line_discount_value?: string | null;
 
   @ApiProperty({
     type: String,

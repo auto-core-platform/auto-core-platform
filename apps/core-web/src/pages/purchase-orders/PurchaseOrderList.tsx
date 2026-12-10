@@ -1,7 +1,10 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseOrder } from '@/api/purchase-orders'
-import { usePurchaseOrderListState } from '@/api/purchase-order-list'
+import { usePurchaseOrderListState, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
+import { PURCHASE_ORDER_STATUS_FILTERS, purchaseOrderStatusFilter } from '@/api/purchase-order-status-filter'
+import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +28,12 @@ import { useFinanceRemovableList } from '@/features/actions/use-finance-removabl
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { usePurchaseOrderPendingCreate } from './usePurchaseOrderPendingCreate'
+import { PurchaseOrderDeliveryCell, PurchaseOrderDeliveryHeader } from './PurchaseOrderDeliveryDate'
+
+function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
+    const rest = previous.filter((filter) => filter.id !== 'status')
+    return status ? [...rest, { id: 'status', value: status }] : rest
+}
 
 function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
     const { t } = useTranslation('common')
@@ -62,6 +71,7 @@ export default function PurchaseOrderList() {
     const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
+    const statusCounts = usePurchaseOrderStatusCounts()
     const deleteMutation = useDeletePurchaseOrder()
 
     const data = list.orders
@@ -103,6 +113,13 @@ export default function PurchaseOrderList() {
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatDate(row.original.createdAt)),
         },
         {
+            accessorKey: 'expected_delivery_date',
+            id: 'expected_delivery_date',
+            meta: { mobile: 'details' },
+            header: ({ column }) => <PurchaseOrderDeliveryHeader column={column} />,
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <PurchaseOrderDeliveryCell po={row.original} />),
+        },
+        {
             accessorKey: 'items',
             header: t('columns.items'),
             enableSorting: false,
@@ -138,6 +155,14 @@ export default function PurchaseOrderList() {
                 saveViewTitle={t('purchaseOrders.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS}
                 {...list.tableProps}
+                toolbarFilters={
+                    <DataTableStatusQuickFilter
+                        statuses={PURCHASE_ORDER_STATUS_FILTERS}
+                        active={purchaseOrderStatusFilter(queryParams)}
+                        counts={statusCounts}
+                        onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}
+                    />
+                }
                 isLoading={tableLoading.isLoading}
                 hasUsableData={tableLoading.hasUsableData}
                 bypassSkeleton={tableLoading.bypassSkeleton}

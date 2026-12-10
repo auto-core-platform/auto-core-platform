@@ -275,6 +275,7 @@ function buildAdjustmentPayload(params: {
 const QUANTITY_FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_ADJUST_COUNT_CONFLICT',
 ])
 

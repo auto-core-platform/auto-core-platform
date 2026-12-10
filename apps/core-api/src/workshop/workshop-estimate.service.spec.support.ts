@@ -174,6 +174,7 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     notificationOutbox: tx.notificationOutbox,
     workshopEstimateApproval: tx.workshopEstimateApproval,
     workshopEstimateOverrun: tx.workshopEstimateOverrun,
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
   };
   const tenantContext = {
     getAuthenticatedUser: jest

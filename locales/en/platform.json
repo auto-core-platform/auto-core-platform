@@ -9,11 +9,14 @@
     "columns": {
       "name": "Name",
       "members": "Members",
-      "status": "Status"
+      "status": "Status",
+      "onboarding": "Setup",
+      "createdAt": "Created",
+      "updatedAt": "Last changed"
     },
     "createDialog": {
       "title": "Create tenant",
-      "slugPlaceholder": "north-branch",
+      "slugPlaceholder": "autohaus-gruber",
       "submit": "Create tenant",
       "adminEmail": "First admin (email, optional)"
     },
@@ -31,8 +34,11 @@
     },
     "form": {
       "name": "Name",
+      "slug": "Short name (URL)",
+      "slugHintLabel": "Short name hint",
+      "slugHint": "Lowercase letters, digits and hyphens only (e.g. autohaus-gruber).",
+      "slugInvalid": "Only lowercase a–z, digits and hyphens allowed.",
       "useSuggestedSlug": "Use {{slug}}",
-      "slug": "Slug",
       "status": "Status",
       "statusActive": "Active",
       "ownTenantHintLabel": "Own tenant: cannot be deactivated",
@@ -48,7 +54,8 @@
       "inviteFailed": "Could not invite admin.",
       "createdInviteFailed": "Tenant created, invitation failed.",
       "activated": "Tenant activated",
-      "deactivated": "Tenant deactivated"
+      "deactivated": "Tenant deactivated",
+      "featuresUpdated": "Features updated"
     },
     "invite": {
       "title": "Invite admin",
@@ -77,6 +84,61 @@
     "statusDialog": {
       "cancel": "Cancel",
       "srDescription": "Confirmation for activating or deactivating the tenant."
+    },
+    "onboarding": {
+      "progressLabel": "{{done}} of {{total}} steps done",
+      "title": "Setup",
+      "hintLabel": "Setup hint",
+      "hintText": "A tenant is ready when an admin, legal entity, site, finance settings and first customer data exist.",
+      "done": "done",
+      "open": "open",
+      "filterOpen": "Setup open",
+      "filterCapped": "Only the newest {{count}} tenants checked.",
+      "steps": {
+        "adminInvited": "Admin invited",
+        "legalEntity": "Legal entity created",
+        "site": "Site created",
+        "financeSettings": "Finance settings in use",
+        "firstData": "First customer created"
+      },
+      "upNext": "Up next"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading…",
+      "loadFailed": "Failed to load history.",
+      "emptyState": "No changes yet.",
+      "created": "Tenant created",
+      "updated": "Tenant changed",
+      "unknownActor": "Unknown",
+      "empty": "empty",
+      "on": "On",
+      "off": "Off",
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "isActive": "Status",
+        "customFieldsEnabled": "Custom fields",
+        "publicApiWriteEnabled": "Public API (write)"
+      }
+    },
+    "features": {
+      "title": "Features",
+      "hintLabel": "About features",
+      "customFieldsEnabled": {
+        "label": "Custom fields",
+        "description": "Own fields on customers and vehicles."
+      },
+      "publicApiWriteEnabled": {
+        "label": "API write access",
+        "description": "Public API may change data."
+      },
+      "enableTitle": "Enable {{feature}}?",
+      "disableTitle": "Disable {{feature}}?",
+      "confirmDescription": "Applies to {{name}} only.",
+      "confirm": "Confirm",
+      "scopeInfo": "Applies to this tenant only and takes effect immediately for all its users.",
+      "srDescription": "Confirmation for changing the tenant feature."
     },
     "members": {
       "title": "Members",

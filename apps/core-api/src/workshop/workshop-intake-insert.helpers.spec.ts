@@ -201,7 +201,7 @@ describe('insertWorkshopOrder', () => {
     ).toBeNull();
   });
 
-  it('defaults odometer and fuel level to zero when they are omitted', async () => {
+  it('stores odometer and fuel level as not captured (null) when they are omitted', async () => {
     const tx = buildCreateTx();
 
     await insertWorkshopOrder({
@@ -215,7 +215,7 @@ describe('insertWorkshopOrder', () => {
     });
 
     expect(tx.workshopOrder.create.mock.calls[0][0].data).toEqual(
-      expect.objectContaining({ odometer: 0, fuel_level: 0 }),
+      expect.objectContaining({ odometer: null, fuel_level: null }),
     );
   });
 });

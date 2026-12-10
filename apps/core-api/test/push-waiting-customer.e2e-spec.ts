@@ -108,6 +108,16 @@ describe('Push for WAITING_CUSTOMER (e2e)', () => {
       role: 'MECHANIC',
       userId: mechanicUser.id,
     });
+    // AUT-1492: starting a task needs an attendance (clocked in).
+    await db().attendanceEvent.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: mechanic.id,
+        type: 'CLOCK_IN',
+        source: 'SELF',
+        occurred_at: new Date(Date.now() - 60_000),
+      },
+    });
 
     optedInAdvisorUserId = await addAdvisor('opted-in', true, siteId);
     await addAdvisor('not-opted-in', false, siteId);

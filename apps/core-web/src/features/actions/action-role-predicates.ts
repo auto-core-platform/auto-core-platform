@@ -99,6 +99,11 @@ export function canEditInventoryItems(access: Access | null | undefined): boolea
   return can(access, 'stock.item.update')
 }
 
+/** Mirrors the backend `stock.receive` permission (opening stock on create; the server still decides per request). */
+export function canReceiveInventoryStock(access: Access | null | undefined): boolean {
+  return can(access, 'stock.receive')
+}
+
 /** Mirrors the backend `stock.move` permission (OWNER, ADMIN, SALES; the server still decides per request). */
 export function canMoveStock(access: Access | null | undefined): boolean {
   return can(access, 'stock.move')
@@ -122,6 +127,11 @@ export function canEditVehicle(access: Access | null | undefined): boolean {
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
 export function canOpenEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.read')
+}
+
+/** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */
+export function canFollowUpEstimate(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.estimate.send')
 }
 
 export function canOpenWorkshopOrder(access: Access | null | undefined): boolean {
@@ -240,6 +250,10 @@ export function canCreatePurchaseOrder(access: Access | null | undefined): boole
   return can(access, 'purchase.order.create')
 }
 
+export function canReadPurchaseOrder(access: Access | null | undefined): boolean {
+  return can(access, 'purchase.order.read')
+}
+
 export function canUpdatePurchaseOrder(access: Access | null | undefined): boolean {
   return can(access, 'purchase.order.update')
 }
@@ -261,8 +275,24 @@ export function canCreateBillFromPurchaseOrder(access: Access | null | undefined
   return can(access, 'purchase.invoice.create')
 }
 
-export function canManageVendors(access: Access | null | undefined): boolean {
-  return isSignedInMember(access) && !isMechanicProfile(access)
+/** Mirrors backend `vendor.create` (AUT-1827): reading vendors alone offers no "new vendor" entry. */
+export function canCreateVendor(access: Access | null | undefined): boolean {
+  return can(access, 'vendor.create')
+}
+
+/** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
+export function canUpdateVendor(access: Access | null | undefined): boolean {
+  return can(access, 'vendor.update')
+}
+
+/** Mirrors backend `vendor.delete`. */
+export function canDeleteVendor(access: Access | null | undefined): boolean {
+  return can(access, 'vendor.delete')
+}
+
+/** The data import lives in the admin-only settings tab; offer its entry points only to members who can open it (AUT-1844). */
+export function canOpenDataImport(access: Access | null | undefined): boolean {
+  return can(access, 'member.update')
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */

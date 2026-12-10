@@ -67,6 +67,7 @@ describe('PurchaseInvoiceService', () => {
       post: jest.fn().mockResolvedValue({ success: true }),
       remove: jest.fn().mockResolvedValue({ success: true }),
       removeLine: jest.fn().mockResolvedValue({ success: true }),
+      cancel: jest.fn().mockResolvedValue(undefined),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -134,6 +135,40 @@ describe('PurchaseInvoiceService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('stores the Skonto snapshot sent with the bill and clears it without one (AUT-1537)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-2',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+      const base = {
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-101',
+        invoiceDate: '2026-09-01',
+        dueDate: '2026-09-30',
+        items: [],
+      };
+
+      await service.create({
+        ...base,
+        skontoDeadline: '2026-09-15',
+        skontoPercent: 2,
+      });
+      await service.create({ ...base, skontoDeadline: null, skontoPercent: null });
+
+      const [withSkonto, without] =
+        mockPrisma.purchaseInvoice.create.mock.calls.map(
+          (call: [{ data: Record<string, unknown> }]) => call[0].data,
+        );
+      expect(withSkonto.skonto_deadline).toEqual(
+        new Date('2026-09-15T00:00:00.000Z'),
+      );
+      expect(withSkonto.skonto_percent).toBe(2);
+      expect(without.skonto_deadline).toBeNull();
+      expect(without.skonto_percent).toBeNull();
+    });
+
     it('should create an invoice, increment PO items, and emit realtime event', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
       mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([
@@ -166,7 +201,7 @@ describe('PurchaseInvoiceService', () => {
         ],
       });
 
-      expect(result).toBe(createdInvoice);
+      expect(result).toEqual(createdInvoice);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 5 } },
@@ -281,6 +316,7 @@ describe('PurchaseInvoiceService', () => {
             tenant_id: 'tenant-1',
             vendor_id: 'vendor-1',
             vendor_invoice_number_normalized: 'uia-er03',
+            status: { not: PurchaseInvoiceStatus.CANCELLED },
           },
         }),
       );
@@ -326,6 +362,7 @@ describe('PurchaseInvoiceService', () => {
             tenant_id: 'tenant-1',
             vendor_id: 'vendor-1',
             vendor_invoice_number_normalized: 'uia-er03',
+            status: { not: PurchaseInvoiceStatus.CANCELLED },
             id: { not: 'inv-1' },
           },
         }),
@@ -605,6 +642,86 @@ describe('PurchaseInvoiceService', () => {
         entityId: 'inv-1',
       });
       expect(result.id).toBe('inv-1');
+    });
+
+    it('cancel should delegate with user and reason and emit realtime (AUT-1539)', async () => {
+      jest.spyOn(service, 'findOne').mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.CANCELLED } as any);
+
+      const result = await service.cancel('inv-1', 'Zahlendreher');
+      expect(mockLifecycle.cancel).toHaveBeenCalledWith('tenant-1', 'user-1', 'inv-1', 'Zahlendreher');
+      expect(mockRealtime.emitEntityUpdated).toHaveBeenCalledWith('tenant-1', {
+        type: 'PURCHASE_INVOICE',
+        action: 'UPDATED',
+        entityId: 'inv-1',
+      });
+      expect(result.status).toBe(PurchaseInvoiceStatus.CANCELLED);
+    });
+
+    it('copyAsDraft creates a draft with head and lines of a cancelled bill (AUT-1539)', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-1',
+        vendor_id: 'vendor-1',
+        vendor_invoice_number: 'ER-17',
+        status: PurchaseInvoiceStatus.CANCELLED,
+        invoice_date: new Date('2026-10-01T00:00:00.000Z'),
+        due_date: new Date('2026-10-31T00:00:00.000Z'),
+        document_total: '120.00',
+        lines: [
+          { purchase_order_item_id: 'poi-1', description: 'Bremsbelag', quantity: '2.00', unit_price: '50.00', tax_rate: '20.00' },
+          { purchase_order_item_id: null, description: 'Fracht', quantity: '1.00', unit_price: '9.90', tax_rate: '20.00' },
+        ],
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([
+        { id: 'poi-1', quantity_received: 5, quantity_invoiced: 0, purchase_order: { vendor_id: 'vendor-1' } },
+      ]);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({ id: 'inv-2', status: PurchaseInvoiceStatus.DRAFT, lines: [] });
+
+      const result = await service.copyAsDraft('inv-1');
+
+      expect(result.id).toBe('inv-2');
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ where: { id: 'inv-1', tenant_id: 'tenant-1' } }),
+      );
+      const data = mockPrisma.purchaseInvoice.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({
+        tenant_id: 'tenant-1',
+        vendor_id: 'vendor-1',
+        vendor_invoice_number: 'ER-17',
+        status: PurchaseInvoiceStatus.DRAFT,
+        document_total: 120,
+      });
+      expect(data.lines.create).toHaveLength(2);
+      expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'poi-1', tenant_id: 'tenant-1' },
+        data: { quantity_invoiced: { increment: 2 } },
+      });
+    });
+
+    it('copyAsDraft rejects a bill that is not cancelled', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({ id: 'inv-1', status: PurchaseInvoiceStatus.POSTED, lines: [] });
+
+      await expect(service.copyAsDraft('inv-1')).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_NOT_COPYABLE' },
+      });
+      expect(mockPrisma.purchaseInvoice.create).not.toHaveBeenCalled();
+    });
+
+    it('copyAsDraft is tenant-scoped: foreign bill is a 404', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      await expect(service.copyAsDraft('foreign')).rejects.toThrow(NotFoundException);
+    });
+
+    it('duplicate check ignores cancelled bills so the corrected number can be entered again', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      await service.checkDuplicate('vendor-1', 'ER-17');
+      expect(mockPrisma.purchaseInvoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ status: { not: PurchaseInvoiceStatus.CANCELLED } }),
+        }),
+      );
     });
 
     it('remove should delegate to lifecycle service and emit realtime', async () => {

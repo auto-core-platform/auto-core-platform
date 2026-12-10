@@ -1,0 +1,63 @@
+import type { ReactElement } from 'react'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { mapPickerlDueRow, buildPickerlDueColumns, type PickerlDueRow } from './pickerl-due-columns'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { i18n } from '@/lib/i18n/init-i18n'
+import type { components } from '@/api/generated/openapi'
+
+registerGermanUiForTests()
+
+const baseVehicle = { id: 'v1', make: 'VW', model: 'Golf', plate: 'W-PK05' } as components['schemas']['VehicleResponseDto']
+
+function rowWith(pickerl: Record<string, unknown>): PickerlDueRow {
+  return mapPickerlDueRow({ ...baseVehicle, pickerl_due: pickerl } as components['schemas']['VehicleResponseDto'], '—')
+}
+
+function renderGraceCell(row: PickerlDueRow) {
+  const columns = buildPickerlDueColumns({
+    t: i18n.getFixedT('de', 'vehicles'),
+    emDash: '—',
+    canManagePickerl: false,
+    onRecordContact: () => {},
+    onRecordPickerl: () => {},
+    onOpenOrder: () => {},
+    onCreateOrder: () => {},
+    onHide: () => {},
+    onUnhide: () => {},
+  })
+  const column = columns.find((c) => 'accessorKey' in c && c.accessorKey === 'latestValidUntil')!
+  const Cell = column.cell as (ctx: { row: { original: PickerlDueRow } }) => ReactElement
+  render(<Cell row={{ original: row }} />)
+}
+
+afterEach(cleanup)
+
+describe('Pickerl grace column (AUT-1809)', () => {
+  it('maps grace end and remaining days from the API', () => {
+    const row = rowWith({ status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 })
+    expect(row).toMatchObject({ status: 'IN_GRACE', latestValidUntil: '2026-12-31', daysRemaining: 25 })
+  })
+
+  it('shows "Spätestens bis" with the remaining days', () => {
+    renderGraceCell(rowWith({ status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 }))
+    expect(screen.getByTestId('pickerl-grace-end').textContent).toContain('31.12.2026')
+    expect(screen.getByTestId('pickerl-grace-end').textContent).toBe('31.12.2026noch 25 Tage')
+  })
+
+  it('uses the singular for one day and a last-day text for zero', () => {
+    renderGraceCell(rowWith({ status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 1 }))
+    expect(screen.getByTestId('pickerl-grace-end').textContent).toBe('31.12.2026noch 1 Tag')
+    cleanup()
+    renderGraceCell(rowWith({ status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 0 }))
+    expect(screen.getByTestId('pickerl-grace-end').textContent).toBe('31.12.2026nur noch heute')
+  })
+
+  it('shows the date without remaining days when expired, and a dash when unknown', () => {
+    renderGraceCell(rowWith({ status: 'OVERDUE', due_month: '2026-07', latest_valid_until: '2026-11-30', days_remaining: null }))
+    expect(screen.getByTestId('pickerl-grace-end').textContent).toBe('30.11.2026')
+    cleanup()
+    renderGraceCell(rowWith({ status: 'UNKNOWN', due_month: null }))
+    expect(document.body.textContent).toBe('—')
+  })
+})

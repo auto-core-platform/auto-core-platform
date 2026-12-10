@@ -20,6 +20,11 @@ import {
 } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
+import {
+  createReceiptDocument,
+  type ReceiptDocumentInput,
+} from './purchase-receipt-document.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
@@ -163,6 +168,38 @@ function collectReceiptLocks(order: ReceiptPurchaseOrder) {
   };
 }
 
+/** Order-line bookkeeping of an over-delivery: ACCEPT raises the ordered quantity, REJECT notes the units returned. */
+function overDeliveryData(
+  item: ValidatedAggregatedReceiptItem,
+): Prisma.PurchaseOrderItemUpdateManyMutationInput {
+  if (item.excess.lte(0)) {
+    return {};
+  }
+  return item.overDelivery === 'ACCEPT'
+    ? {
+        quantity: { increment: item.excess },
+        quantity_over_accepted: { increment: item.excess },
+      }
+    : { quantity_rejected: { increment: item.excess } };
+}
+
+function assertOverDeliveryAcceptable(
+  item: ValidatedAggregatedReceiptItem,
+  poItem: ReceiptPoItem,
+): void {
+  if (
+    item.excess.gt(0) &&
+    item.overDelivery === 'ACCEPT' &&
+    poItem.parts_reservation
+  ) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_RECEIPT_ACCEPT_RESERVED,
+      message:
+        'Cannot raise the quantity of a purchase order item linked to a parts reservation. Return the excess instead.',
+    });
+  }
+}
+
 function requireJobTote(
   reservation: ReceiptReservation,
   poItemId: string,
@@ -302,13 +339,21 @@ export class PurchaseReceiptService {
     orderId: string,
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
+    document: ReceiptDocumentInput = {},
   ): Promise<PurchaseOrderWithItems> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const user = await resolveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const { order } = await this.prisma.$transaction((tx) =>
       this.receiveItemsInTransaction(
         tx,
         orderId,
         receivedItems,
         warehouseRootId,
+        { ...document, receivedByUserId: user?.id ?? null },
       ),
     );
     return order;
@@ -323,6 +368,7 @@ export class PurchaseReceiptService {
     orderId: string,
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
+    document?: ReceiptDocumentInput,
   ): Promise<ReceiptResult> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -368,6 +414,17 @@ export class PurchaseReceiptService {
       tx,
     );
     await this.incrementTaskVersions(tx, tenantId, affectedTaskIds);
+    if (document) {
+      await createReceiptDocument(tx, {
+        tenantId,
+        orderId,
+        document,
+        lines: validatedItems.map((item) => ({
+          poItemId: item.poItem.id,
+          quantity: item.quantity,
+        })),
+      });
+    }
 
     const order = await this.finalizePurchaseOrderStatus(
       tx,
@@ -428,6 +485,7 @@ export class PurchaseReceiptService {
         );
       }
 
+      assertOverDeliveryAcceptable(validatedItem, poItem);
       await this.incrementReceivedQuantity(
         tx,
         params.tenantId,
@@ -499,7 +557,10 @@ export class PurchaseReceiptService {
         tenant_id: tenantId,
         quantity_received: validatedItem.quantityReceived,
       },
-      data: { quantity_received: { increment: validatedItem.quantity } },
+      data: {
+        quantity_received: { increment: validatedItem.quantity },
+        ...overDeliveryData(validatedItem),
+      },
     });
 
     if (updateResult.count === 0) {

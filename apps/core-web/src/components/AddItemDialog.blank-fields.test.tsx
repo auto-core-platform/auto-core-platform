@@ -1,18 +1,22 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deInventory } from '@/test/de-inventory'
 import { AddItemDialog } from './AddItemDialog'
 
+vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => null }))
 
 const dialog = deInventory.addItemDialog
 
 function openAndFill(values: { sku: string; name: string }) {
   render(
-    <MemoryRouter>
-      <AddItemDialog onCreate={onCreate} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <AddItemDialog onCreate={onCreate} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: new RegExp(dialog.trigger) }))
   fireEvent.change(screen.getByLabelText(dialog.sku), { target: { value: values.sku } })

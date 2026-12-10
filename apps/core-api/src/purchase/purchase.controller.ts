@@ -35,6 +35,7 @@ import {
   PurchaseOrderPaginatedResponseDto,
   PurchaseOrderResponseDto,
   PurchaseOrderItemResponseDto,
+  PurchaseReceiptResponseDto,
 } from './dto/purchase-order-response.dto.js';
 import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
@@ -77,7 +78,18 @@ export class PurchaseController {
       orderId,
       receivePurchaseOrderDto.items,
       receivePurchaseOrderDto.warehouseRootId,
+      {
+        deliveryNoteNumber: receivePurchaseOrderDto.deliveryNoteNumber,
+        receivedOn: receivePurchaseOrderDto.receivedOn,
+        note: receivePurchaseOrderDto.note,
+      },
     );
+  }
+
+  @Get(':id/receipts')
+  @ApiOkResponse({ type: [PurchaseReceiptResponseDto] })
+  listReceipts(@Param('id') orderId: string) {
+    return this.purchaseService.listReceipts(orderId);
   }
 
   @Post(':id/mark-as-sent')

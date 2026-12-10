@@ -279,6 +279,13 @@ export class EmployeeResponseDto {
   @ApiProperty()
   remainingLeaveMinutes!: number;
 
+  @ApiProperty({
+    description:
+      'Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.',
+    example: 480,
+  })
+  averageWorkdayMinutes!: number;
+
   @ApiProperty()
   createdAt!: Date;
 

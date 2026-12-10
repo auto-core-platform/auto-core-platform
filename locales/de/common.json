@@ -449,6 +449,11 @@
     "search": "Suchen",
     "noMatches": "Keine Treffer"
   },
+  "contactValue": {
+    "editContact": "{{field}} ändern",
+    "callLabel": "Anrufen",
+    "mailLabel": "E-Mail schreiben"
+  },
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
@@ -456,6 +461,9 @@
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
+    "preparing": "PDF wird erstellt …",
+    "generating": "PDF wird im Hintergrund erstellt …",
+    "downloaded": "PDF erfolgreich heruntergeladen",
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
     "downloadFailed": "PDF-Download fehlgeschlagen"
   },
@@ -486,6 +494,8 @@
     },
     "invoices": {
       "createDraftFailed": "Rechnungsentwurf konnte nicht erstellt werden",
+      "regenerateDraftFailed": "Rechnungsentwurf konnte nicht neu erzeugt werden",
+      "discardDraftFailed": "Rechnungsentwurf konnte nicht verworfen werden",
       "updateDiscountsFailed": "Rechnungsrabatte konnten nicht aktualisiert werden",
       "issueFailed": "Rechnung konnte nicht ausgestellt werden"
     },
@@ -517,20 +527,25 @@
       "deleteItemFailed": "Bestellposition konnte nicht gelöscht werden",
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
       "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
-      "pdfFailed": "Bestell-PDF konnte nicht geladen werden"
+      "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
+      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
     },
     "sales": {
-      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden"
+      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
+      "fetchBillableOrdersFailed": "Abzurechnende Aufträge konnten nicht geladen werden"
     },
     "vehicles": {
       "createFailed": "Fahrzeug konnte nicht erstellt werden",
       "resolveIdentityFailed": "Fahrzeugidentität konnte nicht aufgelöst werden",
       "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
       "recordPickerlFailed": "Pickerl-Eintrag konnte nicht gespeichert werden",
-      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden"
+      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden",
+      "hidePickerlFailed": "Pickerl-Erinnerung konnte nicht ausgeblendet werden",
+      "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden"
     },
     "vendors": {
-      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden"
+      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
+      "bankHistoryLoadFailed": "Änderungsverlauf der Bankdaten konnte nicht geladen werden"
     },
     "workshop": {
       "deleteTaskFailed": "Aufgabe konnte nicht gelöscht werden",
@@ -586,6 +601,10 @@
       "exportDownloadFailed": "Export konnte nicht heruntergeladen werden",
       "checksumMismatch": "Die Datei ist beschädigt oder wurde verändert.",
       "readinessLoadFailed": "Export-Bereitschaft konnte nicht geladen werden"
+    },
+    "followUp": {
+      "loadFailed": "Nachfass-Verlauf konnte nicht geladen werden",
+      "recordFailed": "Nachfassen konnte nicht gespeichert werden"
     }
   },
   "customFields": {
@@ -664,5 +683,13 @@
       "currentQuarter": "Aktuelles Quartal",
       "fiscalYearToDate": "Geschäftsjahr bis heute"
     }
+  },
+  "remainingDays": {
+    "today": "heute",
+    "tomorrow": "morgen",
+    "inDays": "in {{count}} Tagen",
+    "overdueOne": "seit 1 Tag",
+    "overdue": "seit {{count}} Tagen",
+    "expired": "abgelaufen"
   }
 }

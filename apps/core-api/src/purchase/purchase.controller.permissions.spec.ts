@@ -11,6 +11,7 @@ type Handler = (...args: never[]) => unknown;
 const HANDLERS = {
   createPurchaseOrder: { method: 'POST', path: '/api/purchase-orders' },
   receiveItems: { method: 'POST', path: '/api/purchase-orders/p1/receive' },
+  listReceipts: { method: 'GET', path: '/api/purchase-orders/p1/receipts' },
   markAsSent: { method: 'POST', path: '/api/purchase-orders/p1/mark-as-sent' },
   send: { method: 'POST', path: '/api/purchase-orders/p1/send' },
   getPdf: { method: 'GET', path: '/api/purchase-orders/p1/pdf' },

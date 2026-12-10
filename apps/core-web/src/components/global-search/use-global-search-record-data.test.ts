@@ -10,7 +10,10 @@ vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ isLoading: false }), useCustomerNotes: () => ({}) }))
 vi.mock('@/api/vehicles', () => ({ useVehicle: () => ({ isLoading: false }), useVehicleParties: () => ({}), useOpenPickerlWorkshopOrder: () => ({}) }))
 vi.mock('@/api/vehicle-notices', () => ({ useVehicleNotices: () => ({}) }))
-vi.mock('@/api/workshop', () => ({ useWorkshopOrder: () => ({ isLoading: false }) }))
+vi.mock('@/api/workshop', () => ({
+  useWorkshopOrder: () => ({ isLoading: false }),
+  useWorkshopOrders: () => ({ isLoading: false, isError: false, data: { data: [] } }),
+}))
 vi.mock('@/api/workshop-estimates', () => ({
   useWorkshopEstimateVersion: () => ({ isLoading: false }),
   useWorkshopOrderEstimate: () => ({ isLoading: false }),

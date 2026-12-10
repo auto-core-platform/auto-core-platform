@@ -127,6 +127,17 @@ describe('Mechanic Execution Engine (e2e)', () => {
       });
       mechanicId = mechanic.id;
 
+      // AUT-1492: starting a task needs an attendance (clocked in).
+      await basePrisma.attendanceEvent.create({
+        data: {
+          tenant_id: tenantId,
+          employee_id: mechanic.id,
+          type: 'CLOCK_IN',
+          source: 'SELF',
+          occurred_at: new Date(Date.now() - 60_000),
+        },
+      });
+
       const customer = await basePrisma.customer.create({
         data: {
           tenant_id: tenantId,
@@ -1136,6 +1147,118 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .send({ mimeType: 'image/jpeg', sizeBytes: 1024 })
       .expect(422);
   });
+
+  // ─── AUT-1492: attendance on start ───────────────────────────────────────
+
+  describe('start while not clocked in (AUT-1492)', () => {
+    const clock = (type: 'CLOCK_OUT' | 'PAUSE', offsetMs: number) =>
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type,
+            source: 'SELF',
+            occurred_at: new Date(Date.now() + offsetMs),
+          },
+        }),
+      );
+    const lastAttendance = async () =>
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findFirst({
+          where: { tenant_id: tenantId, employee_id: mechanicId },
+          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+        }),
+      );
+
+    it('refuses the start with MECHANIC_ATTENDANCE_REQUIRED and keeps labor and attendance untouched', async () => {
+      await clock('CLOCK_OUT', 1_000);
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(409);
+
+      expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+      expect((await lastAttendance())?.type).toBe('CLOCK_OUT');
+      const entries = await runWithTenantContext(tenantId, () =>
+        basePrisma.laborEntry.count({
+          where: { tenant_id: tenantId, workshop_task_id: taskCId },
+        }),
+      );
+      expect(entries).toBe(0);
+    });
+
+    it('clocks in and starts in one request with clockIn: true', async () => {
+      await clock('CLOCK_OUT', 1_500);
+      const clockIns = () =>
+        runWithTenantContext(tenantId, () =>
+          basePrisma.attendanceEvent.count({
+            where: {
+              tenant_id: tenantId,
+              employee_id: mechanicId,
+              type: 'CLOCK_IN',
+            },
+          }),
+        );
+      const before = await clockIns();
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ clockIn: true })
+        .expect(200);
+
+      expect(res.body.taskStatus).toBe('IN_PROGRESS');
+      expect(res.body.hasOpenLaborEntry).toBe(true);
+      expect((await lastAttendance())?.type).toBe('CLOCK_IN');
+      expect(await clockIns()).toBe(before + 1);
+    });
+
+    it('also refuses the start after a PAUSE punch', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/pause`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ pauseReason: 'OTHER' })
+        .expect(200);
+      await clock('PAUSE', 2_000);
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(409);
+
+      expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+    });
+  });
+
+  it.each(['start', 'switch'])(
+    'POST /tasks/:taskId/%s with clockIn rejects non-TECH token with 403 and writes nothing (AUT-1492)',
+    async (action) => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      const count = () =>
+        runWithTenantContext(tenantId, async () => ({
+          attendance: await basePrisma.attendanceEvent.count({
+            where: { tenant_id: tenantId },
+          }),
+          labor: await basePrisma.laborEntry.count({
+            where: { tenant_id: tenantId },
+          }),
+        }));
+      const before = await count();
+
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/${action}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ clockIn: true, previousPauseReason: 'WAITING_PARTS' })
+        .expect(403);
+
+      expect(await count()).toEqual(before);
+    },
+  );
 
   // ─── Tenant isolation ─────────────────────────────────────────────────────
 

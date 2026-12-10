@@ -1329,6 +1329,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             timezone: 'Europe/Vienna',
             groupBy: 'mechanic',
             unassigned_mechanic_count: 0,
+            unassigned_orders: [],
           },
           parts_turnover: {
             issued_cost: '40.00',
@@ -2039,7 +2040,7 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder] })
         await page.goto('/sales-orders?filter_status=CONFIRMED')
         await expect(page.getByText('SO-2026-0001')).toBeVisible()
-        await expect(page.getByTestId('status-filter-chip-CONFIRMED')).toHaveText(enumsLocale.status.CONFIRMED)
+        await expect(page.getByTestId('sales-order-quick-filter-CONFIRMED')).toHaveAttribute('aria-pressed', 'true')
         await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(1)
         await testInfo.attach(`aut-1112-sales-orders-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
@@ -2049,8 +2050,9 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder, draftOrder] })
         await page.goto('/sales-orders')
         await expect(page.getByText('SO-2026-0002')).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toBeVisible()
+        // Quick filter button plus row badge each.
+        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(2)
+        await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toHaveCount(2)
         await testInfo.attach(`aut-1112-sales-orders-all-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',

@@ -17,7 +17,7 @@ export function createWorkshopBoardDragHandlers(
     },
     onDragEnd(event: DragEndEvent) {
       const { active, over } = event
-      if (!over || active.id === over.id) {
+      if (viewMode === 'status' || !over || active.id === over.id) {
         setActiveId(null)
         return
       }

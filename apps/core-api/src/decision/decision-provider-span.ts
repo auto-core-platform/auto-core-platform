@@ -1,5 +1,8 @@
 import { withSpan } from '../common/observability/trace.js';
-import type { DecisionProvider } from './decision-provider.js';
+import type {
+  DecisionProvider,
+  DecisionProviderOptions,
+} from './decision-provider.js';
 import type { DecisionChoiceInput, DecisionResult } from './decision.types.js';
 
 /**
@@ -9,6 +12,7 @@ import type { DecisionChoiceInput, DecisionResult } from './decision.types.js';
 export function traceDecisionProvider(
   provider: DecisionProvider,
   input: DecisionChoiceInput,
+  options?: DecisionProviderOptions,
 ): Promise<DecisionResult | null> {
   return withSpan(
     'Agent decision',
@@ -19,7 +23,9 @@ export function traceDecisionProvider(
       'agent.decision.choice_count': input.choices.length,
     },
     async (span) => {
-      const suggestion = await provider.decide(input);
+      const suggestion = await (options
+        ? provider.decide(input, options)
+        : provider.decide(input));
       span.setAttribute(
         'agent.decision.outcome',
         suggestion ? 'suggested' : 'none',

@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { useSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -16,21 +17,32 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   SalesOrderCustomerCard,
+  SalesOrderInvoiceCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import {
+  isSalesOrderEditable,
+  SalesOrderLinesEditor,
+  SalesOrderLockedNotice,
+} from './SalesOrderLinesEditor'
+import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
+  createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
+  isSalesOrderInvoiceBlockedByNoItems,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
+import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
+import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
@@ -57,9 +69,10 @@ export function SalesOrderHeaderActions({
   }
 
   return (
+    <div className="flex flex-col items-end gap-1">
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
-      label={order.invoice ? t('orders.detail.openInvoiceDraft') : undefined}
+      label={order.invoice ? t(openInvoiceLabelKey(order.invoice)) : undefined}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
       access={access}
@@ -69,6 +82,12 @@ export function SalesOrderHeaderActions({
       disabled={pending}
       aria-busy={pending}
     />
+    {isSalesOrderInvoiceBlockedByNoItems(order) ? (
+      <p className="text-xs text-muted-foreground" data-testid="create-invoice-no-items-hint">
+        {t('orders.detail.createInvoiceNoItems')}
+      </p>
+    ) : null}
+    </div>
   )
 }
 
@@ -99,15 +118,27 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-function SalesOrderItemsWithPicking({ order }: { order: SalesOrder }) {
+function SalesOrderItemsWithPicking({
+  order,
+  onBlockedChange,
+}: {
+  order: SalesOrder
+  onBlockedChange: (blocked: boolean) => void
+}) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+  if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
+    return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
+  }
   return (
-    <SalesOrderItemsCard
-      order={order}
-      onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
-    />
+    <div className="space-y-2">
+      {!isSalesOrderEditable(order) && <SalesOrderLockedNotice />}
+      <SalesOrderItemsCard
+        order={order}
+        onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
+      />
+    </div>
   )
 }
 
@@ -131,32 +162,35 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-export default function SalesOrderDetail() {
+function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  const salesLocaleReady = useSalesLocaleReady()
-  const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!)
-  useDocumentTitle(order?.order_number)
-  usePageBreadcrumbs({
-    listPath: APP_ROUTE_PATHS.salesOrders,
-    currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
-  })
+  const access = useAccess()
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
+  const pending = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
+  const action = useMemo(() => createSalesOrderAdvanceStatusAction(t), [t])
+  const runContext = useMemo(() => ({ onAdvanceStatus }), [onAdvanceStatus])
+
+  return (
+    <RegistryActionButton
+      action={action}
+      label={action.labelFor?.(order)}
+      loading={pending}
+      record={order}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+    />
+  )
+}
+
+function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
   const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
-
-  if (!salesLocaleReady) {
-    return <DetailSkeleton />
-  }
-  if (isLoading) {
-    return <DetailSkeleton label={t('orders.detail.loading')} />
-  }
-  if (!order) {
-    return (
-      <Empty>
-        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
-      </Empty>
-    )
-  }
+  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
+    useSalesOrderInvoiceAfterSave(createInvoice)
 
   return (
     <div className="space-y-6">
@@ -179,11 +213,12 @@ export default function SalesOrderDetail() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
+            <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
-              pending={handingOffInvoice}
-              onCreateInvoice={createInvoice}
+              pending={handingOffInvoice || editorBlocked}
+              onCreateInvoice={createInvoiceAfterSave}
             />
           </div>
         }
@@ -193,6 +228,7 @@ export default function SalesOrderDetail() {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}
@@ -202,9 +238,36 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsWithPicking order={order} />
+          <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
         </div>
       </div>
     </div>
   )
+}
+
+export default function SalesOrderDetail() {
+  const { t } = useTranslation('sales')
+  const salesLocaleReady = useSalesLocaleReady()
+  const { id } = useParams<{ id: string }>()
+  const { data: order, isLoading } = useSalesOrder(id!)
+  useDocumentTitle(order?.order_number)
+  usePageBreadcrumbs({
+    listPath: APP_ROUTE_PATHS.salesOrders,
+    currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
+  })
+
+  if (!salesLocaleReady) {
+    return <DetailSkeleton />
+  }
+  if (isLoading) {
+    return <DetailSkeleton label={t('orders.detail.loading')} />
+  }
+  if (!order) {
+    return (
+      <Empty>
+        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return <SalesOrderDetailBody order={order} />
 }
