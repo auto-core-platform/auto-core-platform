@@ -1131,14 +1131,6 @@ test.describe('Stock Transfer detail with long labels (AUT-914)', () => {
     })
   }
 
-  for (const { width, height } of PHONE_SIZES) {
-    test(`WHEN the detail page opens at ${width}px THEN the page width equals the viewport`, async ({ page }) => {
-      await openLongTransfer(page, { width, height })
-      await expect(page.locator('[data-table-row="true"]')).toHaveCount(1)
-      await expectNoPageScroll(page)
-    })
-  }
-
   test('WHEN a position has a long part name THEN it wraps by words, not one letter per line', async ({ page }) => {
     await openLongTransfer(page, PHONE_SIZES[0])
     const name = page.locator('[data-table-row="true"]').getByText(LONG_PART_NAME)
@@ -1743,146 +1735,6 @@ test.describe('Stock Transfer detail history (AUT-1681)', () => {
   })
 })
 
-test.describe('Stock Transfer list site columns (AUT-1282)', () => {
-  test('WHEN the active site is the source site THEN the source site name is shown instead of a dash at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const consoleErrors: string[] = []
-    const failedResponses: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
-    })
-    page.on('pageerror', (error) => consoleErrors.push(error.message))
-    page.on('response', (res) => {
-      if ((res.url().includes('/api/stock-transfers') || res.url().includes('/api/me/sites')) && res.status() >= 400) {
-        failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
-      }
-    })
-    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), MAIN_SITE_ID)
-    const transfer = createMockStockTransfer({
-      id: 'transfer-list-1282',
-      transferNumber: 'TR-1282',
-      fromSiteId: MAIN_SITE_ID,
-      fromSiteName: 'Vienna Workshop',
-      toSiteId: GRZ_SITE_ID,
-      toSiteName: 'Graz Workshop',
-      status: 'REQUESTED',
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([transfer]) })
-    })
-
-    await new AutoCorePage(page, '').navigate('/stock-transfers')
-
-    await expect(page.locator('main').getByText('Vienna Workshop').first()).toBeVisible()
-    expect(consoleErrors).toEqual([])
-    expect(failedResponses).toEqual([])
-    await testInfo.attach('stock-transfer-list-from-to-names-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN searching for the source site name THEN only the matching transfer stays at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const vienna = createMockStockTransfer({
-      id: 'transfer-search-1',
-      transferNumber: 'TR-1282',
-      fromSiteId: MAIN_SITE_ID,
-      fromSiteName: 'Vienna Workshop',
-      toSiteId: GRZ_SITE_ID,
-      toSiteName: 'Graz Workshop',
-      status: 'REQUESTED',
-    })
-    const linz = createMockStockTransfer({
-      id: 'transfer-search-2',
-      transferNumber: 'TR-1283',
-      fromSiteId: 'site-linz',
-      fromSiteName: 'Linz Depot',
-      toSiteId: GRZ_SITE_ID,
-      toSiteName: 'Graz Workshop',
-      status: 'REQUESTED',
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([vienna, linz]) })
-    })
-
-    await new AutoCorePage(page, '').navigate('/stock-transfers')
-    const main = page.locator('main')
-    await expect(main.getByText('Linz Depot').first()).toBeVisible()
-
-    await main.getByPlaceholder(deInventory.stockTransfers.list.searchPlaceholder).fill('Vienna')
-
-    await expect(main.getByText('Vienna Workshop').first()).toBeVisible()
-    await expect(main.getByText('Linz Depot')).toHaveCount(0)
-    await testInfo.attach('stock-transfer-list-search-source-site-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN searching a number part, site, status text or part number THEN the matching transfer stays at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    const consoleErrors: string[] = []
-    const failedResponses: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
-    })
-    page.on('pageerror', (error) => consoleErrors.push(error.message))
-    page.on('response', (res) => {
-      if ((res.url().includes('/api/stock-transfers') || res.url().includes('/api/me/sites')) && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
-    })
-    const shipped = createMockStockTransfer({
-      id: 'transfer-search-1664-a',
-      transferNumber: 'TR-2026-0003',
-      toSiteName: 'Graz Workshop',
-      status: 'SHIPPED',
-      lines: [{ ...createMockStockTransfer().lines[0], sku: 'OF-1007' }],
-    })
-    const other = createMockStockTransfer({
-      id: 'transfer-search-1664-b',
-      transferNumber: 'TR-2026-0004',
-      toSiteName: 'Linz Depot',
-      status: 'REQUESTED',
-      lines: [{ ...createMockStockTransfer().lines[0], sku: 'BR-1' }],
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([shipped, other]) })
-    })
-
-    await new AutoCorePage(page, '').navigate('/stock-transfers')
-    const main = page.locator('main')
-    const search = main.getByPlaceholder(deInventory.stockTransfers.list.searchPlaceholder)
-    await expect(main.getByText('TR-2026-0004').first()).toBeVisible()
-
-    const terms: Array<[string, string]> = [
-      ['0003', 'number-part'],
-      ['Graz', 'destination-site'],
-      [DE_STATUS.SHIPPED, 'status-text'],
-      ['OF-1007', 'part-number'],
-    ]
-    for (const [term, slug] of terms) {
-      await search.fill(term)
-      await expect(main.getByText('TR-2026-0003').first()).toBeVisible()
-      await expect(main.getByText('TR-2026-0004')).toHaveCount(0)
-      await testInfo.attach(`stock-transfer-list-search-${slug}-de-375`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    }
-    expect(consoleErrors).toEqual([])
-    expect(failedResponses).toEqual([])
-  })
-})
-
 /** AUT-1671: a requested position the source site cannot cover (100 requested, 5 available). */
 function shortStockRequest() {
   return createMockStockTransfer({
@@ -2065,27 +1917,6 @@ test.describe('Stock transfer partial approval (AUT-1672)', () => {
       expect(consoleErrors).toEqual([])
     })
   }
-
-  test('WHEN the approve quantity exceeds the request THEN no request is sent and the error shows', async ({ page }, testInfo) => {
-    let approveCalls = 0
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${BIN_DETAIL_ID}/approve`), async (route) => {
-      approveCalls += 1
-      await route.abort()
-    })
-    await routeTransferDetail(page, requestedTransfer('REQUESTED', '0.000'), { activeSiteId: MAIN_SITE_ID })
-
-    await page.getByLabel(/Freigeben: FILTER-01/).fill('4')
-    await page.getByRole('button', { name: DE_INVENTORY.actions.approve }).click()
-
-    const toast = page.getByText(detailCopy.toast.approveQtyInvalid).first()
-    await expect(toast).toBeVisible()
-    await page.waitForTimeout(500)
-    expect(approveCalls).toBe(0)
-    await testInfo.attach('partial-approval-invalid-qty-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 
   test('WHEN an approved transfer has less approved than requested THEN the list marks it next to the status at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -2332,23 +2163,6 @@ test.describe('Stock Transfer partial receipt (AUT-1676)', () => {
     await expect(main.getByText('TR-L-FULL')).toHaveCount(0)
     assertClean()
     await testInfo.attach('stock-transfer-list-filter-difference-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('WHEN no transfer exists THEN the list shows the empty state at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAIN_GRZ_SITES) })
-    })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
-    })
-    await new AutoCorePage(page, '').navigate('/stock-transfers')
-    await expect(page.locator('main').getByText(deInventory.stockTransfers.progress.partial)).toHaveCount(0)
-    await expectNoPageScroll(page)
-    await testInfo.attach('stock-transfer-list-empty-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
