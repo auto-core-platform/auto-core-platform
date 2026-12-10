@@ -12,6 +12,7 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
@@ -130,6 +131,8 @@ export interface WorkshopEstimateCardProps {
   orderRevision?: string
   /** The order's customer. The send dialog shows its email and checks the contact confirmation. */
   customer?: EstimateSendCustomer | null
+  /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
+  vehicleId?: string | null
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
@@ -770,6 +773,7 @@ function EstimateVersions({
 
 function useEstimateCardActionBinding({
   orderId,
+  vehicleId,
   orderStatus,
   isLocked,
   estimate,
@@ -785,6 +789,7 @@ function useEstimateCardActionBinding({
   onDownload,
 }: {
   orderId: string
+  vehicleId: string | null
   orderStatus: string
   isLocked: boolean
   estimate: WorkshopEstimate | null
@@ -806,8 +811,8 @@ function useEstimateCardActionBinding({
     [t],
   )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
-    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0 }),
-    [estimate, isLocked, orderId, orderStatus],
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId }),
+    [estimate, isLocked, orderId, orderStatus, vehicleId],
   )
   const runContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
@@ -1016,6 +1021,7 @@ export function WorkshopEstimateCard({
   isLocked,
   orderRevision,
   customer = null,
+  vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
@@ -1067,6 +1073,7 @@ export function WorkshopEstimateCard({
 
   const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
+    vehicleId,
     orderStatus,
     isLocked,
     estimate,
@@ -1145,6 +1152,14 @@ export function WorkshopEstimateCard({
           onRecordDecision={setDecisionTarget}
           onSend={setSendTarget}
           onDownload={onDownloadSync}
+        />
+        <EstimateNextSteps
+          status={latest?.status}
+          canEdit={canEdit}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
         />
       </CardContent>
 

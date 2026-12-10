@@ -16,6 +16,8 @@ const base: BookingRequestItem = {
   slotStartAt: '2026-12-10T09:00:00.000Z',
   slotEndAt: '2026-12-10T10:00:00.000Z',
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
+  customerStatus: 'NEW',
+  vehicleStatus: 'NEW',
 }
 
 describe('matchesBookingRequest', () => {

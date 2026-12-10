@@ -607,6 +607,9 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "scheduleTitle": "Termin planen",
+      "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
+      "scheduleButton": "Termin speichern",
       "createButton": "+ Werkstattauftrag",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
@@ -1007,7 +1010,7 @@
     "useExisting": "Dieses Fahrzeug verwenden",
     "changeOwner": "Halter wechseln",
     "match": {
-      "title": "Kunde mit dieser E-Mail vorhanden",
+      "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
@@ -1017,8 +1020,10 @@
     "forVehicle": "Für {{vehicle}}",
     "odometer": "Kilometerstand (km)",
     "fuelLevel": "Tankfüllung (%)",
-    "notes": "Annahmenotizen",
-    "notesPlaceholder": "Kundenbeschreibung des Problems",
+    "reportedIssue": "Gemeldetes Problem / Kundenwunsch",
+    "reportedIssuePlaceholder": "Z. B. Bremsen vorne quietschen",
+    "notes": "Interne Notiz (optional)",
+    "notesPlaceholder": "Nur intern sichtbar",
     "required": "Pflichtfeld",
     "fuelRange": "0–100 erforderlich",
     "creating": "Auftrag wird erstellt…",
@@ -1115,12 +1120,15 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
-      "occupiedSince": "Belegt seit {{date}}"
+      "occupiedSince": "Belegt seit {{date}}",
+      "hoursAppointment": "lt. Termin",
+      "noLaborTime": "Keine Vorgabezeit"
     },
     "page": {
       "title": "Werkstattkapazität",
       "description": "Geplante Arbeitszeit pro Hebebühne und Tag sowie freie Stunden pro Arbeitstag.",
-      "switchSite": "Standort wechseln",
+      "switchSite": "Standort anzeigen",
+      "viewingOtherSite": "Ansicht {{site}} · aktiv bleibt {{active}}",
       "selectSite": "Standort wählen",
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
@@ -1391,6 +1399,10 @@
       "FAILED": "Die E-Mail mit {{dative}} konnte nicht gesendet werden",
       "SUPPRESSED": "Die E-Mail mit {{dative}} wurde nicht gesendet",
       "default": "{{nominative}} per E-Mail"
+    },
+    "handover": {
+      "plain": "{{nominative}} wurde ohne E-Mail übergeben",
+      "by": "{{nominative}} wurde ohne E-Mail übergeben (von {{actor}})"
     },
     "approval": {
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
@@ -1677,6 +1689,11 @@
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "nextSteps": {
+      "label": "Nächste Schritte",
+      "planAppointment": "Termin planen",
+      "toBilling": "Zur Abrechnung"
+    },
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
@@ -2076,10 +2093,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2099,7 +2118,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2108,6 +2128,12 @@
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
     "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    },
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {
@@ -2265,7 +2291,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl.",
     "type": "Terminart",
     "slot": "Termin",
     "bay": "Hebebühne",
@@ -2285,10 +2311,8 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesTitle": "Kunde auswählen",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
     "candidateBlocked": "Gesperrt",
-    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
     "openOrder": "Auftrag öffnen",
@@ -2314,6 +2338,32 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",
+    "customerSection": "Kunde",
+    "vehicleSection": "Fahrzeug",
+    "createNew": "Neu anlegen",
+    "open": "Öffnen",
+    "customerSearch": "Anderen Kunden suchen",
+    "customerSearchPlaceholder": "Name, E-Mail, Telefon",
+    "vehicleSearch": "Anderes Fahrzeug suchen",
+    "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
+    "searchLoading": "Lädt …",
+    "searchEmpty": "Keine Treffer",
+    "ownerOther": "Anderer Halter",
+    "matchLoading": "Zuordnung wird geprüft",
+    "matchFailed": "Zuordnung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "match": {
+      "customer": {
+        "MATCHED": "Stammkunde",
+        "CANDIDATES": "Kunde prüfen",
+        "NEW": "Neukunde"
+      },
+      "vehicle": {
+        "KNOWN": "Fahrzeug bekannt",
+        "OTHER_OWNER": "Anderer Halter",
+        "NEW": "Neues Fahrzeug"
+      }
+    },
     "tabOpen": "Offen",
     "tabDone": "Erledigt",
     "searchLabel": "Erledigte Anfragen durchsuchen",

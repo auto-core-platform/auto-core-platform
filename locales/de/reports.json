@@ -14,7 +14,7 @@
       "week": "Woche",
       "month": "Monat"
     },
-    "total": "Gesamt",
+    "totalPeriod": "Summe Zeitraum",
     "inactive": "inaktiv",
     "unassignedRow": {
       "label": "Ohne Mechaniker",
