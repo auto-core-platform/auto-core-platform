@@ -104,6 +104,8 @@ export const ENTITY_ACTION_IDS = {
   bookingRequestReject: 'bookingRequest.reject',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
+  vehiclePickerlHide: 'vehicle.pickerl.hide',
+  vehiclePickerlUnhide: 'vehicle.pickerl.unhide',
   estimateOpen: 'estimate.open',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',
