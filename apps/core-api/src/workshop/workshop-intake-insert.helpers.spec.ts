@@ -218,6 +218,25 @@ describe('insertWorkshopOrder', () => {
       expect.objectContaining({ odometer: 0, fuel_level: 0 }),
     );
   });
+
+  it('stores no odometer and fuel level for an estimate-only order (AUT-1918)', async () => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: { vehicleId: 'v-1', customerId: 'c-1' },
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+      omitIntakeValues: true,
+    });
+
+    expect(tx.workshopOrder.create.mock.calls[0][0].data).toEqual(
+      expect.objectContaining({ odometer: null, fuel_level: null }),
+    );
+  });
 });
 
 describe('attachPickerlTaskIfRequested', () => {

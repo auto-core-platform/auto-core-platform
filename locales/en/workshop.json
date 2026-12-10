@@ -2019,7 +2019,8 @@
     "loadMore": "Load more",
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
-    "loadErrorFallback": "Estimates could not be loaded."
+    "loadErrorFallback": "Estimates could not be loaded.",
+    "newEstimate": "New estimate"
   },
   "orderPicker": {
     "label": "Workshop order",
@@ -2235,5 +2236,21 @@
       "workshopByStatus": "Orders by status",
       "purchaseBillsOpen": "Open vendor bills"
     }
+  },
+  "estimateQuote": {
+    "title": "New estimate",
+    "customer": "Customer",
+    "customerPick": "Select customer",
+    "vehicle": "Vehicle",
+    "vehiclePick": "Select vehicle",
+    "vehicleNeedsCustomer": "Select a customer first",
+    "vehicleNone": "No vehicles",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "cancel": "Cancel",
+    "defaultTaskTitle": "Estimate",
+    "created": "Estimate created",
+    "reused": "Open order opened",
+    "failed": "Could not create the estimate."
   }
 }

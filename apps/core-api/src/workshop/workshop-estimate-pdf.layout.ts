@@ -151,6 +151,19 @@ function buildTitleSection(
   </div>`;
 }
 
+/** No row without a reading: an estimate-only order has no odometer, and nothing is invented for it. */
+function buildOdometerRow(
+  odometer: number | null,
+  label: string,
+  escape: EscapeHtml,
+): string {
+  if (odometer === null) {
+    return '';
+  }
+  const value = `${new Intl.NumberFormat('de-AT').format(odometer)} km`;
+  return `<tr><td>${escape(label)}</td><td>${escape(value)}</td></tr>`;
+}
+
 function buildMetaSection(
   snapshot: WorkshopEstimateSnapshot,
   escape: EscapeHtml,
@@ -161,7 +174,6 @@ function buildMetaSection(
   );
   const validUntilSuffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
   const validUntil = `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until))}${validUntilSuffix}`;
-  const odometer = `${new Intl.NumberFormat('de-AT').format(snapshot.order.odometer)} km`;
   const dateLabel = t ? t('estimate.dateLabel') : 'Datum';
   const validUntilLabel = t ? t('estimate.validUntilLabel') : 'Gültig bis';
   const orderLabel = t ? t('estimate.orderLabel') : 'Auftrag';
@@ -171,7 +183,7 @@ function buildMetaSection(
     <tr><td>${escape(dateLabel)}</td><td>${escape(issued)}</td></tr>
     <tr><td>${escape(validUntilLabel)}</td><td>${escape(validUntil)}</td></tr>
     <tr><td>${escape(orderLabel)}</td><td>${escape(snapshot.order.order_number)}</td></tr>
-    <tr><td>${escape(odometerLabel)}</td><td>${escape(odometer)}</td></tr>
+    ${buildOdometerRow(snapshot.order.odometer, odometerLabel, escape)}
   </table>`;
 }
 

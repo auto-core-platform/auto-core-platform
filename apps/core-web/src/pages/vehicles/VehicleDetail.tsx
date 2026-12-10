@@ -83,6 +83,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         </div>
         <div className='flex gap-2 max-sm:w-full max-sm:flex-wrap'>
           <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
+          <RegistryActionButton className='max-sm:flex-1' variant='outline' action={actions.newEstimate} record={vehicle} runContext={actionNavigation} access={access} />
           <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
         </div>
       </div>

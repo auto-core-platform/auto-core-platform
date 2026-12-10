@@ -37,6 +37,8 @@ export interface ExecuteCreateOrderParams {
   domainEventStore: DomainEventStoreService;
   traceId?: string;
   billToCustomerId?: string | null;
+  /** AUT-1918: estimate-only order; odometer and fuel level stay unset instead of an invented 0. */
+  omitIntakeValues?: boolean;
   afterPromoteScheduledOrder?: (
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -52,6 +54,7 @@ export interface InsertWorkshopOrderParams {
   booked: Awaited<ReturnType<WorkshopScheduleService['assertCanBook']>> | null;
   orderNumber: string;
   billToCustomerId?: string | null;
+  omitIntakeValues?: boolean;
 }
 
 /**
@@ -244,8 +247,8 @@ export async function insertWorkshopOrder(
         ? { bill_to_customer_id: params.billToCustomerId }
         : {}),
       vehicle_id: dto.vehicleId,
-      odometer: dto.odometer ?? 0,
-      fuel_level: dto.fuelLevel ?? 0,
+      odometer: dto.odometer ?? (params.omitIntakeValues ? null : 0),
+      fuel_level: dto.fuelLevel ?? (params.omitIntakeValues ? null : 0),
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...resolveOrderScheduleFields(booked, dto),
@@ -291,6 +294,7 @@ export async function executeCreateOrder(
     domainEventStore,
     traceId,
     billToCustomerId,
+    omitIntakeValues,
     afterPromoteScheduledOrder,
   } = params;
 
@@ -338,6 +342,7 @@ export async function executeCreateOrder(
     booked,
     orderNumber,
     billToCustomerId,
+    omitIntakeValues,
   });
   if (isScheduled && booked) {
     const occurredAt = booked.start;

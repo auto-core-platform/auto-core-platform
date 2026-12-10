@@ -2,7 +2,7 @@ import { createCustomerPageActions, useLiftCustomerLegacyRestrictionAction } fro
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -62,7 +62,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
   const { t } = useTranslation('customers')
   const access = useAccess()
   const showNotes = canReadCustomerNotes(access)
-  const { salesOrder } = createCustomerPageActions(t)
+  const navigate = useNavigate()
+  const { salesOrder, newEstimate: estimateAction } = createCustomerPageActions(t)
   const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
   const newSalesOrder = salesOrder.isAllowed(access) && (
     <Button asChild>
@@ -108,6 +109,14 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                 />
               ) : null}
               {newSalesOrder}
+              <RegistryActionButton
+                variant='outline'
+                className='max-sm:min-h-11'
+                action={estimateAction}
+                record={customer}
+                runContext={{ navigate }}
+                access={access}
+              />
               <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
             </div>
           </div>

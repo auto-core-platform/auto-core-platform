@@ -1,0 +1,33 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsUUID } from 'class-validator';
+import { CustomerBlockOverrideDto } from '../../common/dto/customer-block-override.dto.js';
+
+/** AUT-1918: customer and vehicle of a new Kostenvoranschlag. No odometer or fuel level: nothing is measured yet. */
+export class CreateWorkshopEstimateQuoteDto extends CustomerBlockOverrideDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  @IsNotEmpty()
+  customerId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  @IsNotEmpty()
+  vehicleId!: string;
+}
+
+export class WorkshopEstimateQuoteResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  estimateId!: string;
+
+  @ApiProperty({
+    description:
+      'True when the vehicle already had an open order (and estimate) that was reused.',
+  })
+  reused!: boolean;
+}

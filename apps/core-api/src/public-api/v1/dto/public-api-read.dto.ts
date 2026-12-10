@@ -139,8 +139,8 @@ export class PublicWorkshopOrderDto {
   @ApiPropertyOptional({ nullable: true, type: String, format: 'uuid' })
   customerId!: string | null;
   @ApiProperty({ format: 'uuid' }) vehicleId!: string;
-  @ApiProperty() odometer!: number;
-  @ApiProperty() fuelLevel!: number;
+  @ApiProperty({ type: Number, nullable: true }) odometer!: number | null;
+  @ApiProperty({ type: Number, nullable: true }) fuelLevel!: number | null;
   @ApiPropertyOptional({ nullable: true, type: String }) reportedIssue!:
     string | null;
   @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' })

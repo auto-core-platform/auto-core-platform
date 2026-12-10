@@ -4958,8 +4958,8 @@ model WorkshopOrder {
   online_booking_request_id String?
   online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
-  odometer                        Int
-  fuel_level                      Int // 0-100
+  odometer                        Int?
+  fuel_level                      Int? // 0-100; null for an estimate-only order (AUT-1918)
   reported_issue                  String?
   notes                           String?
   scheduled_start_at              DateTime?

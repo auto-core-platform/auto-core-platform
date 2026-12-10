@@ -36,8 +36,9 @@ import {
 export function validateCreateOrderInput(
   dto: CreateWorkshopOrderDto,
   isScheduled: boolean,
+  omitIntakeValues = false,
 ): void {
-  if (isScheduled) {
+  if (isScheduled || omitIntakeValues) {
     return;
   }
   // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
@@ -242,6 +243,7 @@ export async function executeCreateWorkshopOrder(
   dto: CreateWorkshopOrderDto,
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
   expectedSiteId?: string,
+  omitIntakeValues = false,
 ): Promise<WorkshopOrderWithRelations> {
   const tenantId = await services.tenantContext.getTenantId();
   const siteId = await authorizeAndResolveCreateSite(
@@ -252,7 +254,7 @@ export async function executeCreateWorkshopOrder(
   const purpose = dto.purpose ?? WorkshopOrderPurpose.CUSTOMER_REPAIR;
   const isScheduled = dto.status === WorkshopOrderStatus.SCHEDULED;
 
-  validateCreateOrderInput(dto, isScheduled);
+  validateCreateOrderInput(dto, isScheduled, omitIntakeValues);
   const { vehicle, customer } = await validateCreatePrerequisites(
     services.prisma,
     tenantId,
@@ -324,6 +326,7 @@ export async function executeCreateWorkshopOrder(
         domainEventStore: services.domainEventStore,
         traceId,
         billToCustomerId,
+        omitIntakeValues,
         afterPromoteScheduledOrder: positionPlan
           ? async (client, orderId) => {
               await positionPlan.fulfillDeferredReservationsOnIntake(
