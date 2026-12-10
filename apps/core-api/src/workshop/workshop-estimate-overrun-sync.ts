@@ -8,6 +8,7 @@ import {
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
+import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
 import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
 import {
   buildWorkshopEstimateLines,
@@ -142,13 +143,7 @@ export async function applyOverrunState(
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);
   }
-  await refreshOverrunTracking(
-    prisma,
-    tenantId,
-    baseline.id,
-    warning,
-    currentGross,
-  );
+  await syncStoredState(prisma, tenantId, baseline.id, warning, currentGross);
 }
 
 /** The tenant's overrun threshold in percent, or the default of 15. */
@@ -174,11 +169,12 @@ function sumGross(lines: Array<{ gross: string }>): Prisma.Decimal {
 }
 
 /**
- * Keeps the stored overrun state of the baseline in step with the order after every line write: the flags and the
- * total of now. The estimates list filters on it, so it must say what the live warning says. Only a changed value is
- * written, so an unchanged order adds no audit row.
+ * Keeps the stored state of the baseline in step with the order after every line write, from one read of the record:
+ * the flags and the total of now (the estimates list filters on them, so they must say what the live warning says) and
+ * the open marker (open while a live overrun is not settled with the customer). Only a changed value is written, so
+ * an unchanged order adds no audit row.
  */
-async function refreshOverrunTracking(
+async function syncStoredState(
   prisma: PrismaService,
   tenantId: string,
   baselineVersionId: string,
@@ -195,27 +191,40 @@ async function refreshOverrunTracking(
       total_over_threshold: true,
       new_work_lines: true,
       detected_total_gross: true,
+      notified_at: true,
+      notified_amount_gross: true,
+      customer_reaction: true,
+      is_open: true,
     },
   });
-  if (!row) {
-    return;
-  }
+  if (!row) return;
   const totalOver = warning?.total_over_threshold ?? false;
   const newLines = warning?.new_work_lines ?? false;
   if (
-    row.total_over_threshold === totalOver &&
-    row.new_work_lines === newLines &&
-    row.detected_total_gross.equals(currentGross)
+    row.total_over_threshold !== totalOver ||
+    row.new_work_lines !== newLines ||
+    !row.detected_total_gross.equals(currentGross)
   ) {
-    return;
+    await prisma.workshopEstimateOverrun.updateMany({
+      where: { id: row.id, tenant_id: tenantId },
+      data: {
+        total_over_threshold: totalOver,
+        new_work_lines: newLines,
+        detected_total_gross: currentGross,
+      },
+    });
   }
+  const isOpen = isOverrunOpen(warning, row);
+  if (row.is_open === isOpen) return;
   await prisma.workshopEstimateOverrun.updateMany({
-    where: { id: row.id, tenant_id: tenantId },
-    data: {
-      total_over_threshold: totalOver,
-      new_work_lines: newLines,
-      detected_total_gross: currentGross,
+    where: {
+      tenant_id: tenantId,
+      workshop_estimate_version_id: baselineVersionId,
+      // Guarded by what was read, so a notice written meanwhile is not overwritten with a stale value.
+      is_open: row.is_open,
+      customer_reaction: row.customer_reaction,
     },
+    data: { is_open: isOpen },
   });
 }
 

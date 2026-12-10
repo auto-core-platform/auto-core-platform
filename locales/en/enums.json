@@ -1,5 +1,11 @@
 {
   "status": {
+    "KVA_DRAFT": "Estimate draft",
+    "KVA_PENDING": "Estimate pending",
+    "KVA_APPROVED": "Estimate approved",
+    "KVA_DECLINED": "Estimate declined",
+    "KVA_EXPIRED": "Estimate expired",
+    "KVA_DEVIATES": "Estimate deviates",
     "DRAFT": "Draft",
     "RESTRICTED": "Restricted",
     "SUBMITTED_EXTERNALLY": "Submitted Externally",

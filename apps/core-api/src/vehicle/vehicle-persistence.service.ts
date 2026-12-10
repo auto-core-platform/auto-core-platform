@@ -198,6 +198,7 @@ export class VehiclePersistenceService {
     data: Prisma.VehicleUncheckedUpdateManyInput;
     customerId: string | null;
     today: string;
+    ownerValidFrom?: string;
     resolveCustomFields?: ResolveCustomFields;
   }): Promise<number> {
     const { id, tenantId, existingVehicle, customerId, today } = input;
@@ -226,6 +227,7 @@ export class VehiclePersistenceService {
           id,
           customerId,
           VehicleRecordSource.MANUAL,
+          input.ownerValidFrom,
         );
       }
       return count;

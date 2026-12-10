@@ -20,6 +20,11 @@ function sidebarSettingsKeywords(href: string): string | undefined {
   return tab ? i18n.t(`settings:${SETTINGS_SECTION_META[tab].keywordsKey}`) : undefined
 }
 
+/** Synonyms users say for a sidebar page, matched by the palette but not shown. */
+function navItemKeywords(id: string): string | undefined {
+  return id === 'open-campaigns' ? i18n.t('nav:navKeywords.openCampaigns') : undefined
+}
+
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */
 export function getNavigationSection(context: NavAccessContext): QuickActionSection {
   return {
@@ -30,7 +35,7 @@ export function getNavigationSection(context: NavAccessContext): QuickActionSect
         icon: item.icon,
         label: i18n.t(`nav:${item.labelKey}`),
         description: i18n.t(`nav:${group.labelKey}`),
-        keywords: sidebarSettingsKeywords(item.to),
+        keywords: navItemKeywords(item.id) ?? sidebarSettingsKeywords(item.to),
       })),
     ),
   }

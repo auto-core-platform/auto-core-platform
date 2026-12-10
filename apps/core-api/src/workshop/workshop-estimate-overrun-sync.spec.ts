@@ -175,6 +175,10 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
       total_over_threshold: over,
       new_work_lines: lines,
       detected_total_gross: new Prisma.Decimal(gross),
+      notified_at: null,
+      notified_amount_gross: null,
+      customer_reaction: null,
+      is_open: true,
     });
     const withLine = (quantity = '1') => ({
       id: 'order-1',
@@ -264,6 +268,112 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
 
       expect(client.workshopEstimateOverrun.updateMany).not.toHaveBeenCalled();
     });
+  });
+
+  it('closes the open marker when the total is back in range (overrun resolved)', async () => {
+    const { prisma, client } = prismaStub();
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
+    client.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      tasks: [],
+    });
+    client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+      id: 'overrun-1',
+      total_over_threshold: false,
+      new_work_lines: false,
+      detected_total_gross: new Prisma.Decimal('0'),
+      notified_at: null,
+      notified_amount_gross: null,
+      customer_reaction: null,
+      is_open: true,
+    });
+
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
+
+    expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        workshop_estimate_version_id: 'version-1',
+        is_open: true,
+        customer_reaction: null,
+      },
+      data: { is_open: false },
+    });
+  });
+
+  it('re-opens the marker when the total moved after the customer agreed', async () => {
+    const { prisma, client } = prismaStub();
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
+    client.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      tasks: [{ id: 'task-1', line_items: [LABOR_LINE] }],
+    });
+    client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+      id: 'overrun-1',
+      total_over_threshold: false,
+      new_work_lines: true,
+      detected_total_gross: new Prisma.Decimal('120.00'),
+      notified_at: new Date('2026-06-01T08:00:00.000Z'),
+      notified_amount_gross: new Prisma.Decimal('200.00'),
+      customer_reaction: 'AGREED',
+      is_open: false,
+    });
+
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
+
+    expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        workshop_estimate_version_id: 'version-1',
+        is_open: false,
+        customer_reaction: 'AGREED',
+      },
+      data: { is_open: true },
+    });
+  });
+
+  it('keeps the marker closed while the agreed total is still the current total', async () => {
+    const { prisma, client } = prismaStub();
+    client.workshopEstimateVersion.findFirst.mockResolvedValue(
+      APPROVED_BASELINE,
+    );
+    client.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      tasks: [{ id: 'task-1', line_items: [LABOR_LINE] }],
+    });
+    client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+      id: 'overrun-1',
+      total_over_threshold: false,
+      new_work_lines: true,
+      detected_total_gross: new Prisma.Decimal('120.00'),
+      notified_at: new Date('2026-06-01T08:00:00.000Z'),
+      notified_amount_gross: new Prisma.Decimal('120.00'),
+      customer_reaction: 'AGREED',
+      is_open: false,
+    });
+
+    await syncWorkshopEstimateOverrunAfterWrite(
+      prisma,
+      activeSite(),
+      'tenant-1',
+      'order-1',
+    );
+
+    expect(client.workshopEstimateOverrun.updateMany).not.toHaveBeenCalled();
   });
 
   it('skips the check, without failing the write, when the request has no active site', async () => {

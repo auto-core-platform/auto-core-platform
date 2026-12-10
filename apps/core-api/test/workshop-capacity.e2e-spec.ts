@@ -26,7 +26,16 @@ type CapacityWeek = {
     isClosed: boolean;
     capacityHours: number;
     bookedHours: number;
+    availableHours: number;
+    freeHours: number;
+    utilizationPercent: number | null;
   }>;
+  totals: {
+    availableHours: number;
+    bookedHours: number;
+    freeHours: number;
+    utilizationPercent: number | null;
+  };
   unassigned: Array<{
     date: string;
     capacityHours: number;
@@ -469,6 +478,30 @@ describe('Workshop capacity week (e2e)', () => {
       freeHours: 2.5,
       isOverbooked: false,
     });
+  });
+
+  it('AUT-1905: returns pooled day and week totals from the API', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+    const activeBays = week.bays.filter((bay) => bay.isActive).length;
+
+    expect(week.days[0].availableHours).toBe(9.5 * activeBays);
+    expect(week.days[0].freeHours).toBe(
+      Math.max(0, week.days[0].availableHours - week.days[0].bookedHours),
+    );
+    expect(week.days[0].utilizationPercent).toBe(
+      Math.round(
+        (week.days[0].bookedHours / week.days[0].availableHours) * 1000,
+      ) / 10,
+    );
+    expect(week.days[6]).toMatchObject({
+      availableHours: 0,
+      utilizationPercent: null,
+    });
+    const sum = (pick: (day: CapacityWeek['days'][number]) => number) =>
+      Math.round(week.days.reduce((total, day) => total + pick(day), 0) * 100) /
+      100;
+    expect(week.totals.availableHours).toBe(sum((d) => d.availableHours));
+    expect(week.totals.bookedHours).toBe(sum((d) => d.bookedHours));
   });
 
   it('lists active orders without a bay in the unassigned row and counts them in the day total', async () => {

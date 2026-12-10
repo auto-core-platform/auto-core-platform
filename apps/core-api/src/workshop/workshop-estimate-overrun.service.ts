@@ -5,13 +5,14 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import {
-  type EstimateCustomerReaction,
+  EstimateCustomerReaction,
   type EstimateNotificationChannel,
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import {
+  isOverrunOpen,
   toOverrunView,
   type OverrunTrackingRow,
   type WorkshopEstimateOverrunView,
@@ -28,6 +29,7 @@ const OVERRUN_ROW_SELECT = {
   notified_amount_gross: true,
   customer_reaction: true,
   note: true,
+  is_open: true,
 } satisfies Prisma.WorkshopEstimateOverrunSelect;
 
 export type OverrunNoticeInput = {
@@ -58,10 +60,34 @@ export class WorkshopEstimateOverrunService {
     tenantId: string,
     baselineVersionId: string,
     warning: WorkshopEstimateOverrunWarning,
-  ): Promise<WorkshopEstimateOverrunView> {
+  ): Promise<WorkshopEstimateOverrunView>;
+  /** Without a live warning nothing is recorded, and a marker left open is closed (the overrun is resolved). */
+  async observe(
+    tenantId: string,
+    baselineVersionId: string,
+    warning: null,
+  ): Promise<null>;
+  async observe(
+    tenantId: string,
+    baselineVersionId: string,
+    warning: WorkshopEstimateOverrunWarning | null,
+  ): Promise<WorkshopEstimateOverrunView | null>;
+  async observe(
+    tenantId: string,
+    baselineVersionId: string,
+    warning: WorkshopEstimateOverrunWarning | null,
+  ): Promise<WorkshopEstimateOverrunView | null> {
+    if (!warning) {
+      await this.setOpen(tenantId, baselineVersionId, false);
+      return null;
+    }
     const row =
       (await this.findRow(tenantId, baselineVersionId)) ??
       (await this.detect(tenantId, baselineVersionId, warning));
+    const isOpen = isOverrunOpen(warning, row);
+    if (row.is_open !== isOpen) {
+      await this.setOpen(tenantId, baselineVersionId, isOpen);
+    }
     return toOverrunView(warning, row);
   }
 
@@ -97,6 +123,8 @@ export class WorkshopEstimateOverrunService {
         notified_amount_gross: amount,
         customer_reaction: input.reaction,
         note: input.note,
+        // The notice names the current total, so only a reaction other than AGREED keeps it open.
+        is_open: input.reaction !== EstimateCustomerReaction.AGREED,
       },
     });
     if (updated.count !== 1) {
@@ -112,6 +140,22 @@ export class WorkshopEstimateOverrunService {
       );
     }
     return row;
+  }
+
+  /** Keeps the open marker the KVA state of the order list reads (AUT-1927). */
+  async setOpen(
+    tenantId: string,
+    baselineVersionId: string,
+    isOpen: boolean,
+  ): Promise<void> {
+    await this.prisma.workshopEstimateOverrun.updateMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_estimate_version_id: baselineVersionId,
+        is_open: !isOpen,
+      },
+      data: { is_open: isOpen },
+    });
   }
 
   private async detect(

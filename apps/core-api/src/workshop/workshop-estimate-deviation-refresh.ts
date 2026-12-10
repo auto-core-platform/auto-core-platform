@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import {
   ORDER_LINES_SELECT,
@@ -59,6 +60,12 @@ type Detection = {
   audit: Prisma.InputJsonObject;
 };
 
+type Chunk = Awaited<ReturnType<typeof loadChunk>>;
+type StoredUpdate = {
+  id: string;
+  data: Prisma.WorkshopEstimateOverrunUpdateManyMutationInput;
+};
+
 /** Refreshes one chunk after the given id; returns the last id, or null when the chunk was the final one. */
 async function refreshChunk(
   prisma: PrismaService,
@@ -66,6 +73,34 @@ async function refreshChunk(
   thresholdPct: string,
   after: string | undefined,
 ): Promise<string | null> {
+  const chunk = await loadChunk(prisma, scope, after);
+  if (chunk.baselines.length === 0) return null;
+  const { created, updates } = planChunk(
+    chunk,
+    scope.tenantId,
+    thresholdPct,
+    new Date(),
+  );
+  if (created.length > 0) {
+    await recordFirstDetections(prisma, scope.tenantId, created);
+  }
+  for (const update of updates) {
+    await prisma.workshopEstimateOverrun.updateMany({
+      where: { id: update.id, tenant_id: scope.tenantId },
+      data: update.data,
+    });
+  }
+  return chunk.baselines.length < CHUNK_SIZE
+    ? null
+    : chunk.baselines[chunk.baselines.length - 1].id;
+}
+
+/** One chunk of baselines with their orders and stored rows: three reads, whatever the chunk holds. */
+async function loadChunk(
+  prisma: PrismaService,
+  scope: EstimateScope,
+  after: string | undefined,
+) {
   const { tenantId, siteId } = scope;
   const baselines = await prisma.workshopEstimateVersion.findMany({
     where: {
@@ -85,7 +120,9 @@ async function refreshChunk(
       estimate: { select: { workshop_order_id: true } },
     },
   });
-  if (baselines.length === 0) return null;
+  if (baselines.length === 0) {
+    return { baselines, orders: [], stored: [] };
+  }
   const [orders, stored] = await Promise.all([
     prisma.workshopOrder.findMany({
       where: {
@@ -109,17 +146,23 @@ async function refreshChunk(
       },
     }),
   ]);
-  const orderById = new Map(orders.map((order) => [order.id, order]));
+  return { baselines, orders, stored };
+}
+
+/** What the chunk needs written: records for first detections and updates of the rows whose value changed. */
+function planChunk(
+  chunk: Chunk,
+  tenantId: string,
+  thresholdPct: string,
+  detectedAt: Date,
+): { created: Detection[]; updates: StoredUpdate[] } {
+  const orderById = new Map(chunk.orders.map((order) => [order.id, order]));
   const storedByVersion = new Map(
-    stored.map((row) => [row.workshop_estimate_version_id, row]),
+    chunk.stored.map((row) => [row.workshop_estimate_version_id, row]),
   );
   const created: Detection[] = [];
-  const updates: Array<{
-    id: string;
-    data: Prisma.WorkshopEstimateOverrunUpdateManyMutationInput;
-  }> = [];
-  const detectedAt = new Date();
-  for (const baseline of baselines) {
+  const updates: StoredUpdate[] = [];
+  for (const baseline of chunk.baselines) {
     const order = orderById.get(baseline.estimate.workshop_order_id);
     if (!order || !baseline.snapshot) continue;
     const { warning, currentGross } = evaluateOverrun(
@@ -130,40 +173,19 @@ async function refreshChunk(
     const row = storedByVersion.get(baseline.id);
     if (!row) {
       if (warning) {
-        created.push({
-          row: {
-            id: randomUUID(),
-            tenant_id: tenantId,
-            workshop_estimate_version_id: baseline.id,
-            detected_at: detectedAt,
-            approved_total_gross: new Prisma.Decimal(
-              warning.approved_total_gross,
-            ),
-            detected_total_gross: new Prisma.Decimal(
-              warning.current_total_gross,
-            ),
-            total_over_threshold: warning.total_over_threshold,
-            new_work_lines: warning.new_work_lines,
-          },
-          audit: {
-            workshop_estimate_version_id: baseline.id,
-            detected_at: detectedAt.toISOString(),
-            approved_total_gross: warning.approved_total_gross,
-            detected_total_gross: warning.current_total_gross,
-            total_over_threshold: warning.total_over_threshold,
-            new_work_lines: warning.new_work_lines,
-          },
-        });
+        created.push(
+          firstDetection(tenantId, baseline.id, warning, detectedAt),
+        );
       }
       continue;
     }
     const totalOver = warning?.total_over_threshold ?? false;
     const newLines = warning?.new_work_lines ?? false;
-    if (
-      row.total_over_threshold !== totalOver ||
-      row.new_work_lines !== newLines ||
-      !row.detected_total_gross.equals(currentGross)
-    ) {
+    const unchanged =
+      row.total_over_threshold === totalOver &&
+      row.new_work_lines === newLines &&
+      row.detected_total_gross.equals(currentGross);
+    if (!unchanged) {
       updates.push({
         id: row.id,
         data: {
@@ -174,18 +196,35 @@ async function refreshChunk(
       });
     }
   }
-  if (created.length > 0) {
-    await recordFirstDetections(prisma, tenantId, created);
-  }
-  for (const update of updates) {
-    await prisma.workshopEstimateOverrun.updateMany({
-      where: { id: update.id, tenant_id: tenantId },
-      data: update.data,
-    });
-  }
-  return baselines.length < CHUNK_SIZE
-    ? null
-    : baselines[baselines.length - 1].id;
+  return { created, updates };
+}
+
+function firstDetection(
+  tenantId: string,
+  versionId: string,
+  warning: WorkshopEstimateOverrunWarning,
+  detectedAt: Date,
+): Detection {
+  return {
+    row: {
+      id: randomUUID(),
+      tenant_id: tenantId,
+      workshop_estimate_version_id: versionId,
+      detected_at: detectedAt,
+      approved_total_gross: new Prisma.Decimal(warning.approved_total_gross),
+      detected_total_gross: new Prisma.Decimal(warning.current_total_gross),
+      total_over_threshold: warning.total_over_threshold,
+      new_work_lines: warning.new_work_lines,
+    },
+    audit: {
+      workshop_estimate_version_id: versionId,
+      detected_at: detectedAt.toISOString(),
+      approved_total_gross: warning.approved_total_gross,
+      detected_total_gross: warning.current_total_gross,
+      total_over_threshold: warning.total_over_threshold,
+      new_work_lines: warning.new_work_lines,
+    },
+  };
 }
 
 /**

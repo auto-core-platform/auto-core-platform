@@ -8,6 +8,10 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import {
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+  type WorkshopOrderEstimateState,
+} from '../workshop-order-estimate-state.js';
 
 // ─── Resources Endpoint DTOs ─────────────────────────────────────────────────
 
@@ -212,6 +216,14 @@ export class BoardOrderDto {
 
   @ApiProperty({ enum: PartsStatus })
   partsStatus!: PartsStatus;
+
+  @ApiProperty({
+    enum: WORKSHOP_ORDER_ESTIMATE_STATES,
+    nullable: true,
+    required: false,
+    description: 'KVA state of the newest estimate version (AUT-1927).',
+  })
+  estimateState?: WorkshopOrderEstimateState | null;
 
   @ApiProperty({
     required: false,

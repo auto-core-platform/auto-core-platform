@@ -526,6 +526,23 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
+    "DRAFT": "Estimate draft",
+    "PENDING": "Estimate pending",
+    "APPROVED": "Estimate approved",
+    "DECLINED": "Estimate declined",
+    "EXPIRED": "Estimate expired",
+    "DEVIATES": "Estimate deviates",
+    "filterTitle": "Estimate status"
+  },
   "orderCard": {
     "move": "Move {{orderNumber}}",
     "assign": "Assign",
@@ -770,6 +787,7 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
+        "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
       }
@@ -864,6 +882,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
     "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
@@ -1037,6 +1056,8 @@
     "fuelRange": "0–100 required",
     "creating": "Creating order...",
     "submit": "Start service",
+    "checkInLater": "Check-in later",
+    "successCheckInLater": "Service started. Check-in later on tablet.",
     "success": "Service started",
     "error": "Failed to start service"
   },
@@ -1107,6 +1128,10 @@
       "today": "Today",
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
+      "total": "Total",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} free · {{percent}}",
+      "totalHigh": "High utilization",
       "inactiveBay": "inactive"
     },
     "dayView": {
@@ -1142,6 +1167,8 @@
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
+      "weekTotal": "Week total",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
       "loadError": "Could not load the capacity week.",
@@ -1227,7 +1254,11 @@
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
     "noResults": "No results found.",
-    "registerNew": "Register new vehicle"
+    "registerNew": "Register new vehicle",
+    "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
+    "openOrder": "Open order",
+    "acceptAppointment": "Accept appointment"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",

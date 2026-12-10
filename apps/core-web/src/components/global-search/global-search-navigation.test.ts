@@ -228,6 +228,17 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     expect(sections.flatMap(hrefs)).toContain(href)
   })
 
+  it.each(['Rückruf', 'Kampagne', 'Herstelleraktion', 'Recall'])(
+    'finds the open campaigns page by "%s" (AUT-1798)',
+    (query) => {
+      expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/vehicles/open-campaigns')
+    },
+  )
+
+  it('keeps the open campaigns page out of the palette for roles without vehicle.notice.plan (AUT-1798)', () => {
+    expect(getPaletteSections(context('TECH'), 'Rückruf').flatMap(hrefs)).not.toContain('/vehicles/open-campaigns')
+  })
+
   it('keeps admin-only settings pages out of the palette for other roles (AUT-1659)', () => {
     expect(getPaletteSections(context('SALES'), 'IBAN').flatMap(hrefs)).not.toContain('/settings/legal-entities')
   })

@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
@@ -25,8 +26,19 @@ function parseQueryBoolean(value: unknown): unknown {
   return value;
 }
 
-const DEVIATING_DESCRIPTION =
-  'Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).';
+/** The `deviating` filter: approved estimates over the overrun threshold whose customer was not informed (AUT-1928). */
+function DeviatingQueryParam(): PropertyDecorator {
+  return applyDecorators(
+    ApiPropertyOptional({
+      type: Boolean,
+      description:
+        'Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).',
+    }),
+    IsOptional(),
+    Transform(({ value }: { value: unknown }) => parseQueryBoolean(value)),
+    IsBoolean(),
+  );
+}
 
 export const WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE = 25;
 export const WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE = 100;
@@ -99,10 +111,7 @@ export class ListWorkshopEstimatesQueryDto {
   @Validate(SentRangeConstraint)
   sentTo?: string;
 
-  @ApiPropertyOptional({ type: Boolean, description: DEVIATING_DESCRIPTION })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) => parseQueryBoolean(value))
-  @IsBoolean()
+  @DeviatingQueryParam()
   deviating?: boolean;
 
   @ApiPropertyOptional({
@@ -216,9 +225,6 @@ export class WorkshopEstimatesCappedCountQueryDto {
   @Validate(SentRangeConstraint)
   sentTo?: string;
 
-  @ApiPropertyOptional({ type: Boolean, description: DEVIATING_DESCRIPTION })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }) => parseQueryBoolean(value))
-  @IsBoolean()
+  @DeviatingQueryParam()
   deviating?: boolean;
 }
