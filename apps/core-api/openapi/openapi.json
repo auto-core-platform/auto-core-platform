@@ -48176,13 +48176,113 @@
           "companyName": {
             "type": "string",
             "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "firstName",
           "lastName",
-          "companyName"
+          "companyName",
+          "phone",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry"
+        ]
+      },
+      "LoanerBookingFleetVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "plate",
+          "vin"
+        ]
+      },
+      "LoanerBookingLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressLine2": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "vatId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "addressStreet",
+          "addressLine2",
+          "addressZip",
+          "addressCity",
+          "phone",
+          "email",
+          "vatId"
         ]
       },
       "LoanerBookingVehicleSummaryDto": {
@@ -48196,12 +48296,42 @@
           },
           "siteId": {
             "type": "string"
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "insuranceNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingFleetVehicleDto"
+              }
+            ]
+          },
+          "legalEntity": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingLegalEntityDto"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "displayName",
-          "siteId"
+          "siteId",
+          "dailyRateCents",
+          "insuranceNote",
+          "vehicle",
+          "legalEntity"
         ]
       },
       "LoanerBookingWorkshopOrderSummaryDto": {
@@ -48295,6 +48425,10 @@
             "type": "string",
             "nullable": true
           },
+          "licenceCheckedByName": {
+            "type": "string",
+            "nullable": true
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -48345,6 +48479,7 @@
           "damageNotesIn",
           "driverLicenceChecked",
           "licenceCheckedById",
+          "licenceCheckedByName",
           "notes",
           "createdAt",
           "updatedAt"

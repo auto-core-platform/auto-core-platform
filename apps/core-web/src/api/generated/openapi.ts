@@ -14456,11 +14456,37 @@ export interface components {
             firstName: string;
             lastName: string;
             companyName: string | null;
+            phone: string | null;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            addressCountry: string | null;
+        };
+        LoanerBookingFleetVehicleDto: {
+            make: string;
+            model: string;
+            year: number;
+            plate: string | null;
+            vin: string | null;
+        };
+        LoanerBookingLegalEntityDto: {
+            name: string;
+            addressStreet: string | null;
+            addressLine2: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            phone: string | null;
+            email: string | null;
+            vatId: string | null;
         };
         LoanerBookingVehicleSummaryDto: {
             id: string;
             displayName: string;
             siteId: string;
+            dailyRateCents: number | null;
+            insuranceNote: string | null;
+            vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
+            legalEntity: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
         LoanerBookingWorkshopOrderSummaryDto: {
             id: string;
@@ -14490,6 +14516,7 @@ export interface components {
             damageNotesIn: string | null;
             driverLicenceChecked: boolean;
             licenceCheckedById: string | null;
+            licenceCheckedByName: string | null;
             notes: string | null;
             /** Format: date-time */
             createdAt: string;
