@@ -150,6 +150,8 @@ describe('article accepting responses conform to the WSDL types (AUT-1192)', () 
       resultOf(xml, 'UpdateAcceptedArticleQuantityForLineItem'),
       'UpdateAcceptedArticleQuantityForLineItemResponse',
     );
+    // autoscan treats any LotTracking as a lot-tracked article and asks for a batch on receipt (AUT-2433).
+    expect(xml).not.toContain('<LotTracking>');
   });
 
   it('FinishArticleAcceptingContainer carries the response base only', () => {

@@ -882,6 +882,7 @@
     "WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE": "Nur Kampagnen und Rückrufe können zur Aufgabe werden.",
     "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": "Der Hinweis gehört zu einem anderen Fahrzeug.",
     "WORKSHOP_ORDER_CLOSED": "Ein abgeschlossener Auftrag benötigt keine weitere Mitteilung.",
+    "WORKSHOP_ORDER_NOT_CANCELLABLE": "Dieser Auftrag kann nicht mehr storniert werden.",
     "WORKSHOP_ORDER_NOT_COMPLETED": "Die Abhol-E-Mail kann nur gesendet werden, wenn der Auftrag abgeschlossen ist.",
     "WORKSHOP_ORDER_NOT_ESTIMATABLE": "Dieser Auftrag ist nicht mehr offen. Kostenvoranschläge werden nur für offene Aufträge gesendet.",
     "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",

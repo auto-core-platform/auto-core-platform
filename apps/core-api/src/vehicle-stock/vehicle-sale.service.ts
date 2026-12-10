@@ -166,7 +166,11 @@ export class VehicleSaleService {
         vehicle_id: vehicleId,
         purpose: WorkshopOrderPurpose.STOCK_PREP,
         status: {
-          notIn: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+          notIn: [
+            WorkshopOrderStatus.COMPLETED,
+            WorkshopOrderStatus.INVOICED,
+            WorkshopOrderStatus.CANCELLED,
+          ],
         },
       },
     });

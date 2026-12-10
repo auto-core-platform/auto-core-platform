@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { LocationType, Prisma } from '@prisma/client';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { CatalogItemDefaultLocationService } from '../../../inventory/catalog-item-default-location.service.js';
@@ -100,7 +100,8 @@ export class ScannerAcceptingWriteService {
               locationId,
             },
           ],
-          target.warehouseLocationId ?? undefined,
+          target.warehouseLocationId ??
+            (await this.warehouseOf(tx, tenantId, target.siteId, locationId)),
         );
         const posted = rows.find((row) => row.poItemId === line.id);
         if (!posted) {
@@ -234,5 +235,37 @@ export class ScannerAcceptingWriteService {
       target.warehouseLocationId ?? undefined,
     );
     return generalBin.id;
+  }
+
+  /**
+   * The warehouse root above a bin. A mapping without a warehouse root covers the whole site; the receipt service
+   * refuses to guess between several warehouses, but the scanner already resolved the target bin (receiving bin or
+   * the article's configured default bin), so that bin's warehouse is the receipt's. Undefined when the bin's root
+   * is no warehouse (the receipt then decides as before).
+   */
+  private async warehouseOf(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    locationId: string,
+  ): Promise<string | undefined> {
+    const rootId = await this.defaultLocations.resolveWarehouseRootId(
+      tx,
+      tenantId,
+      siteId,
+      locationId,
+    );
+    if (!rootId) return undefined;
+    const warehouse = await tx.storageLocation.findFirst({
+      where: {
+        id: rootId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        type: LocationType.warehouse,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+    return warehouse?.id;
   }
 }

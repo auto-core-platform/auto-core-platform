@@ -265,6 +265,7 @@ export class WorkshopCatalogLineService {
   }): void {
     if (
       order.status === WorkshopOrderStatus.INVOICED ||
+      order.status === WorkshopOrderStatus.CANCELLED ||
       (order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
         order.status === WorkshopOrderStatus.COMPLETED)
     ) {
