@@ -353,6 +353,87 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
       expect(order.status).toBe('SCHEDULED');
     });
 
+    it('releases the part reservations of the cancelled order', async () => {
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(54));
+      const catalogItem = await tenantPrisma.catalogItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          sku: `CANCEL-PART-${Date.now()}`,
+          name: 'Brake pad',
+          cost_price: 15,
+          retail_price: 30,
+        },
+      });
+      const task = await tenantPrisma.workshopTask.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: orderId,
+          title: 'Brake service',
+        },
+      });
+      const line = await tenantPrisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_task_id: task.id,
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+          item_no: 'CANCEL-PART',
+          description: 'Brake pad',
+          quantity: 1,
+          unit_price: 30,
+          catalog_item_id: catalogItem.id,
+        },
+      });
+      const reservation = await tenantPrisma.partsReservation.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_task_line_item_id: line.id,
+          status: 'OPEN',
+          kind: 'ON_HAND',
+          quantity: 1,
+        },
+      });
+
+      await http()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .set('Authorization', staff)
+        .expect(200);
+
+      const released = await tenantPrisma.partsReservation.findFirstOrThrow({
+        where: { id: reservation.id },
+      });
+      expect(released.status).toBe('CANCELLED');
+    });
+
+    it('refuses to cancel a stock preparation order and leaves its vehicle in prep', async () => {
+      const vehicle = await newVehicle();
+      const orderId = await scheduleOrder(vehicle.id, dayAgo(55));
+      await tenantPrisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { purpose: 'STOCK_PREP' },
+      });
+      await tenantPrisma.vehicle.update({
+        where: { id: vehicle.id },
+        data: { stock_status: 'IN_PREP' },
+      });
+
+      const res = await http()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .set('Authorization', staff)
+        .expect(409);
+      expect(res.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
+
+      expect(await eventsOf(orderId, CANCELLED)).toHaveLength(0);
+      const order = await tenantPrisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('SCHEDULED');
+      const stored = await tenantPrisma.vehicle.findFirstOrThrow({
+        where: { id: vehicle.id },
+      });
+      expect(stored.stock_status).toBe('IN_PREP');
+    });
+
     it('creates no event, no delivery and no status change with dry_run', async () => {
       await createEndpoint();
       const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(53));

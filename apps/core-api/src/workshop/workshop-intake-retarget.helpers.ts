@@ -51,7 +51,7 @@ export interface ExecuteUpdateOrderRetargetingParams {
   dto: UpdateWorkshopOrderDto;
 }
 
-export interface ReleaseOrderReservationsForRetargetParams {
+export interface ReleaseActiveOrderReservationsParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
   orderId: string;
@@ -59,8 +59,9 @@ export interface ReleaseOrderReservationsForRetargetParams {
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
 }
 
-export async function releaseOrderReservationsForRetarget(
-  params: ReleaseOrderReservationsForRetargetParams,
+/** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
+export async function releaseActiveOrderReservations(
+  params: ReleaseActiveOrderReservationsParams,
 ): Promise<void> {
   const { tx, tenantId, orderId, returnLocationId, partsRequisitionService } =
     params;
@@ -195,7 +196,7 @@ export async function executeUpdateOrderRetargeting(
       dto.siteId!,
     ]);
 
-    await releaseOrderReservationsForRetarget({
+    await releaseActiveOrderReservations({
       tx,
       tenantId,
       orderId: id,

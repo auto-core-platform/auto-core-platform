@@ -10142,7 +10142,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
             "schema": {
               "type": "string"
             }
@@ -10258,7 +10258,7 @@
             "name": "statuses",
             "required": false,
             "in": "query",
-            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).",
+            "description": "Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).",
             "schema": {
               "type": "string"
             }
