@@ -406,6 +406,38 @@ async function setupSlotRoutes(page: Page, requestedUrls: string[], body: unknow
   })
 }
 
+async function setupPlannerRoutes(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: [] }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Europe/Vienna',
+          slotMinutes: 60,
+          range: { from: '2026-12-07T23:00:00.000Z', to: '2026-12-08T23:00:00.000Z' },
+          bays: [
+            { id: 'bay-demo-1', name: 'Bay 1', sortOrder: 1 },
+            { id: 'bay-demo-2', name: 'Bay 2', sortOrder: 2 },
+          ],
+          openings: [],
+          holidays: [],
+          employeesAway: [],
+          bookings: [],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
+    )
+}
+
 async function attach(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -427,32 +459,7 @@ test.describe('AUT-1906 free slot search', () => {
 
   test('WHEN a slot is clicked THEN the planner opens the create sheet with bay prefilled', async ({ page }, testInfo) => {
     await setupSlotRoutes(page, [])
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: [] }),
-      }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          timezone: 'Europe/Vienna',
-          slotMinutes: 60,
-          range: { from: '2026-12-07T23:00:00.000Z', to: '2026-12-08T23:00:00.000Z' },
-          bays: [{ id: 'bay-demo-2', name: 'Bay 2', sortOrder: 2 }],
-          openings: [],
-          holidays: [],
-          employeesAway: [],
-          bookings: [],
-        }),
-      }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
-    )
+    await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
     await page.getByRole('button', { name: S.search }).click()
     await page.getByRole('link', { name: /8\. Dez.*08:00–11:00/ }).click()
@@ -507,5 +514,114 @@ test.describe('AUT-1906 free slot search', () => {
       await expectNoPageScroll(page)
       await attach(page, testInfo, 'free-slots-results-de-375')
     })
+  })
+})
+
+const MOVE_ORDER = {
+  id: 'demo-202',
+  bayId: 'bay-demo-2',
+  scheduledStartAt: '2026-10-13T07:00:00.000Z',
+  scheduledEndAt: '2026-10-13T10:30:00.000Z',
+}
+
+async function setupMoveRoutes(page: Page, patches: Record<string, unknown>[], patchStatus = 200) {
+  await setupCapacityRoutes(page, [])
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/demo-202'), async (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches.push(route.request().postDataJSON())
+      await route.fulfill({
+        status: patchStatus,
+        contentType: 'application/json',
+        body: JSON.stringify(patchStatus === 200 ? { ...MOVE_ORDER, ...route.request().postDataJSON() } : { message: 'Bay is occupied' }),
+      })
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOVE_ORDER) })
+  })
+}
+
+test.describe('AUT-1907 capacity cells lead somewhere', () => {
+  test('WHEN a free cell is clicked THEN the planner opens on that day with the bay preselected', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [])
+    await setupPlannerRoutes(page)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    await page.getByRole('link', { name: /Bay 1, .*15\. Okt.* im Planer planen/ }).click()
+
+    await expect(page).toHaveURL(/\/workshop\/planner\?date=2026-10-15&bayId=bay-demo-1&action=create/)
+    const sheet = page.getByRole('dialog')
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()
+    await attach(page, testInfo, 'capacity-free-cell-planner-de-1280')
+  })
+
+  test('WHEN a cell is overbooked THEN it names the bays with room the same day', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    const hint = page.getByTestId('capacity-space-hint')
+    await expect(hint).toHaveCount(1)
+    await expect(hint).toHaveText(C.cell.spaceHint.replace('{{bays}}', 'Bay 3 (9,5 h), Bay 1 (3,5 h)'))
+    await attach(page, testInfo, 'capacity-overbooked-space-hint-de-1280')
+  })
+
+  test('WHEN a move target bay is chosen from the menu THEN the order is patched to that bay and the week reloads', async ({ page }, testInfo) => {
+    const patches: Record<string, unknown>[] = []
+    await setupMoveRoutes(page, patches)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Bay 3' })).toBeVisible()
+    await attach(page, testInfo, 'capacity-move-menu-open-de-1280')
+    await page.getByRole('menuitem', { name: 'Bay 3' }).click()
+
+    await expect(page.getByText(C.move.done)).toBeVisible()
+    expect(patches).toHaveLength(1)
+    expect(patches[0]).toMatchObject({
+      bayId: 'bay-demo-3',
+      scheduledStartAt: MOVE_ORDER.scheduledStartAt,
+      scheduledEndAt: MOVE_ORDER.scheduledEndAt,
+    })
+    await attach(page, testInfo, 'capacity-move-to-bay-done-de-1280')
+  })
+
+  test('WHEN a move target day is chosen THEN start and end shift by whole days', async ({ page }) => {
+    const patches: Record<string, unknown>[] = []
+    await setupMoveRoutes(page, patches)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
+    await page.getByRole('menuitem', { name: /Do\., 15\. Okt/ }).click()
+
+    await expect(page.getByText(C.move.done)).toBeVisible()
+    expect(patches[0]).toMatchObject({
+      bayId: 'bay-demo-2',
+      scheduledStartAt: '2026-10-15T07:00:00.000Z',
+      scheduledEndAt: '2026-10-15T10:30:00.000Z',
+    })
+  })
+
+  test('WHEN the move is refused THEN an error is shown', async ({ page }, testInfo) => {
+    await setupMoveRoutes(page, [], 409)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
+    await page.getByRole('menuitem', { name: 'Bay 3' }).click()
+
+    await expect(page.getByText('Bay is occupied').or(page.getByText(C.move.failed))).toBeVisible()
+    await attach(page, testInfo, 'capacity-move-failed-de-1280')
+  })
+
+  test('WHEN opened on a phone THEN the move menu and plan link have 44px targets', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await setupMoveRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    const trigger = page.getByRole('button', { name: 'WO-DEMO-202 verschieben' })
+    await trigger.scrollIntoViewIfNeeded()
+    expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await trigger.click()
+    await expect(page.getByRole('menuitem', { name: 'Bay 3' })).toBeVisible()
+    await attach(page, testInfo, 'capacity-move-menu-open-de-375')
   })
 })

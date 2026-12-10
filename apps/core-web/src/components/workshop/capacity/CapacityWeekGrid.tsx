@@ -7,6 +7,8 @@ import { CapacityCell } from './CapacityCell'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
+import { buildMoveOptions, listSpaceOnSameDay } from '@/features/workshop/capacity/capacity-move'
+import { useCapacityOrderMove } from './use-capacity-order-move'
 
 type CapacityWeekGridProps = {
   week: WorkshopCapacityWeek
@@ -14,6 +16,7 @@ type CapacityWeekGridProps = {
 
 export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const { move, movingId } = useCapacityOrderMove(week.timezone)
   const hasUnassigned = week.unassigned.some((cell) => cell.orders.length > 0)
 
   return (
@@ -91,7 +94,17 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
                   aria-label={`${bayLabel}, ${formatDateLabel(cell.date, week.timezone)}`}
                   className="border-b border-border p-1 align-top"
                 >
-                  <CapacityCell cell={cell} bayName={bay.name} timezone={week.timezone} inactive={bay.isActive === false} />
+                  <CapacityCell
+                    cell={cell}
+                    bayName={bay.name}
+                    timezone={week.timezone}
+                    inactive={bay.isActive === false}
+                    bayId={bay.id}
+                    space={cell.isOverbooked ? listSpaceOnSameDay(week, bay.id, cell.date) : []}
+                    moveOptions={bay.isActive === false ? undefined : buildMoveOptions(week, bay.id, cell.date)}
+                    movingId={movingId}
+                    onMove={move}
+                  />
                 </TableCell>
               ))}
             </TableRow>

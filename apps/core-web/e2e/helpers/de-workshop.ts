@@ -62,6 +62,7 @@ export const DE_WORKSHOP = {
     cell: deWorkshop.capacity.cell,
     weekGrid: deWorkshop.capacity.weekGrid,
     chip: deWorkshop.capacity.chip,
+    move: deWorkshop.capacity.move,
     slots: deWorkshop.capacity.slots,
   },
   orderIntake: {

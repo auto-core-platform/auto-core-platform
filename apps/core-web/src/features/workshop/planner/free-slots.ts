@@ -51,14 +51,15 @@ function parseSlotWindow(params: URLSearchParams): Pick<PlannerCreatePrefill, 'b
   const bayId = params.get('bayId')
   const start = params.get('start')
   const end = params.get('end')
-  if (!bayId || !start || !end) return {}
+  if (!bayId) return {}
+  if (!start || !end) return { bayId }
   const startMs = new Date(start).getTime()
   const endMs = new Date(end).getTime()
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return {}
   return { bayId, scheduledStartAt: new Date(startMs).toISOString(), scheduledEndAt: new Date(endMs).toISOString() }
 }
 
-/** Prefill from `?bayId&start&end` (valid window only) plus `?vehicleId&reason`; null (blank sheet) when nothing applies. */
+/** Prefill from `?bayId` (bay alone, e.g. a capacity cell link) or `?bayId&start&end` (valid window only) plus `?vehicleId&reason`; null (blank sheet) when nothing applies. */
 export function parseCreatePrefillParams(params: URLSearchParams): PlannerCreatePrefill | null {
   const vehicleId = params.get('vehicleId')?.trim()
   const reason = params.get('reason')?.trim().slice(0, MAX_REASON_LENGTH)

@@ -1037,7 +1037,10 @@
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
-      "meterValue": "{{booked}} of {{capacity}}"
+      "meterValue": "{{booked}} of {{capacity}}",
+      "plan": "Plan",
+      "planAria": "Plan {{bay}}, {{date}} in the planner",
+      "spaceHint": "Room the same day: {{bays}}"
     },
     "chip": {
       "day": "Day {{index}}/{{count}}",
@@ -1071,6 +1074,14 @@
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
       "invalidHours": "Enter {{min}} to {{max}} hours."
+    },
+    "move": {
+      "trigger": "Move {{number}}",
+      "toBay": "Move to bay",
+      "toDay": "Move to day",
+      "noTargets": "No free room",
+      "done": "Order moved",
+      "failed": "Move failed"
     }
   },
   "catalog": {

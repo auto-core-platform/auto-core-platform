@@ -47,13 +47,19 @@ describe('slot create link', () => {
   })
 
   it('ignores incomplete or inverted prefill params', () => {
-    expect(parseCreatePrefillParams(new URLSearchParams('bayId=b'))).toBeNull()
+    expect(parseCreatePrefillParams(new URLSearchParams('date=2026-10-15'))).toBeNull()
     expect(parseCreatePrefillParams(new URLSearchParams('bayId=b&start=x&end=y'))).toBeNull()
     expect(
       parseCreatePrefillParams(
         new URLSearchParams(`bayId=b&start=${slot.endAt}&end=${slot.startAt}`),
       ),
     ).toBeNull()
+  })
+})
+
+describe('bay-only prefill', () => {
+  it('prefills only the bay from a capacity cell link', () => {
+    expect(parseCreatePrefillParams(new URLSearchParams('date=2026-10-15&bayId=b&action=create'))).toEqual({ bayId: 'b' })
   })
 })
 
