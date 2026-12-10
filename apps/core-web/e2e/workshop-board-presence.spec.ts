@@ -80,7 +80,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await testInfo.attach('aut-1868-assign-absent-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN an order is assigned to a present mechanic THEN only the normal success toast shows', async ({ page }) => {
+  test('WHEN an order is assigned to a present mechanic THEN only the normal success toast shows', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await setup(page)
     await page.getByTestId('workshop-order-card-o1').getByRole('button', { name: workshopOrderAssignAria('WO-1') }).click()
@@ -88,6 +88,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await expect(page.getByTestId('board-column-m-in')).toContainText('WO-1')
     await expect(page.getByText('ist abwesend')).toHaveCount(0)
     expect(errors).toEqual([])
+    await testInfo.attach('aut-1868-assign-present-no-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the board is opened at 375px THEN the presence status fits without page scroll', async ({ page }, testInfo) => {
