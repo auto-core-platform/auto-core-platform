@@ -1181,15 +1181,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/vendors/payables": {
+    "/api/vendors/duplicates": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Open and overdue amount per supplier (AUT-1841) */
-        get: operations["VendorController_payablesByVendor"];
+        /** Vendors of the tenant with the same name or email (AUT-1833) */
+        get: operations["VendorController_findDuplicates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1209,40 +1209,6 @@ export interface paths {
         put: operations["VendorController_update"];
         post?: never;
         delete: operations["VendorController_remove"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vendors/{id}/payables": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open and overdue amount of one supplier (AUT-1841) */
-        get: operations["VendorController_getPayables"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/vendors/{id}/invoices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Paged bill history of one supplier (AUT-1841) */
-        get: operations["VendorController_getInvoices"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10152,44 +10118,13 @@ export interface components {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
-        VendorPayablesRowDto: {
-            /** @description Open amount of all posted bills */
-            open_amount: string;
-            /** @description Part of the open amount past its due date */
-            overdue_amount: string;
-            open_count: number;
-            overdue_count: number;
-            vendor_id: string;
+        VendorDuplicateCandidateDto: {
+            id: string;
+            name: string;
+            accountNumber: string;
+            matchedOn: ("name" | "email")[];
         };
         UpdateVendorDto: Record<string, never>;
-        VendorPayablesDto: {
-            /** @description Open amount of all posted bills */
-            open_amount: string;
-            /** @description Part of the open amount past its due date */
-            overdue_amount: string;
-            open_count: number;
-            overdue_count: number;
-        };
-        VendorInvoiceRowDto: {
-            id: string;
-            invoice_number: string | null;
-            vendor_invoice_number: string;
-            /** @enum {string} */
-            status: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
-            /** Format: date-time */
-            invoice_date: string;
-            /** Format: date-time */
-            due_date: string;
-            /** @description Decimal string */
-            total_amount: string;
-            /** @description Decimal string; 0.00 unless the bill is posted */
-            open_amount: string;
-            is_overdue: boolean;
-        };
-        VendorInvoicePageDto: {
-            data: components["schemas"]["VendorInvoiceRowDto"][];
-            meta: components["schemas"]["PaginationMetaDto"];
-        };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
             id: string;
@@ -12746,6 +12681,18 @@ export interface components {
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Own mechanic of the task; it takes precedence over the order mechanic. */
             mechanicId: string | null;
+            /**
+             * Format: date-time
+             * @description Start of the open labor entry; null when nobody is clocked in.
+             */
+            runningSince?: string | null;
+            /** @description Name of the mechanic with the open labor entry. */
+            runningMechanicName?: string | null;
+            /**
+             * @description Reason of the latest pause while the task is paused or waiting.
+             * @enum {string|null}
+             */
+            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
@@ -12894,6 +12841,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        WorkshopOrderOnlineBookingRequestDto: {
+            /** Format: date-time */
+            receivedAt: string;
+            appointmentTypeName: string;
+            message: string | null;
+            vehicleLabel: string | null;
+        };
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
@@ -12961,8 +12915,8 @@ export interface components {
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             reported_issue?: string | null;
             reportedIssue?: string | null;
             notes?: string | null;
@@ -12973,6 +12927,8 @@ export interface components {
             bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
+            /** @description AUT-1884: set when the order came from an accepted online booking request. */
+            onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
@@ -13612,8 +13568,8 @@ export interface components {
             items_left: string;
             key_count: number;
             warning_lights: string[];
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             /** Format: uuid */
             inspection_id?: string | null;
             content_sha256?: string | null;
@@ -14276,6 +14232,7 @@ export interface components {
             asking_price_source: "LISTING" | "SALE_DRAFT" | null;
             calculated_profit: string | null;
             location: string | null;
+            site_id: string | null;
         };
         VehicleStockReportPaginationMetaDto: {
             total: number;
@@ -14326,6 +14283,7 @@ export interface components {
             gross_margin_percent: string | null;
             days_to_sell: number | null;
             margin_taxed: boolean;
+            site_id: string | null;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -14673,7 +14631,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             reportedComplaint?: string | null;
-            odometer: number;
+            odometer: number | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
@@ -18979,6 +18937,21 @@ export interface components {
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
+            /**
+             * Format: uuid
+             * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
+             */
+            bayId?: string;
+            /**
+             * Format: date-time
+             * @description Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window.
+             */
+            scheduledStartAt?: string;
+            /**
+             * Format: date-time
+             * @description Other end than the reserved one; requires scheduledStartAt.
+             */
+            scheduledEndAt?: string;
         };
         BookingRequestDecisionResponseDto: {
             requestId: string;
@@ -19633,8 +19606,8 @@ export interface components {
             customerId?: string | null;
             /** Format: uuid */
             vehicleId: string;
-            odometer: number;
-            fuelLevel: number;
+            odometer: number | null;
+            fuelLevel: number | null;
             reportedIssue?: string | null;
             /** Format: date-time */
             scheduledStartAt?: string | null;
@@ -22280,9 +22253,13 @@ export interface operations {
             };
         };
     };
-    VendorController_payablesByVendor: {
+    VendorController_findDuplicates: {
         parameters: {
-            query?: never;
+            query?: {
+                email?: string;
+                excludeId?: string;
+                name?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -22294,7 +22271,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VendorPayablesRowDto"][];
+                    "application/json": components["schemas"]["VendorDuplicateCandidateDto"][];
                 };
             };
         };
@@ -22376,52 +22353,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    VendorController_getPayables: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VendorPayablesDto"];
-                };
-            };
-        };
-    };
-    VendorController_getInvoices: {
-        parameters: {
-            query?: {
-                openOnly?: boolean;
-                page?: number;
-                pageSize?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VendorInvoicePageDto"];
-                };
             };
         };
     };
@@ -27871,6 +27802,8 @@ export interface operations {
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
                 q?: string;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
                 /** @description Sort as field:direction, e.g. cost_basis:desc */
                 sort?: "cost_basis:asc" | "cost_basis:desc" | "days_in_stock:asc" | "days_in_stock:desc" | "asking_price:asc" | "asking_price:desc";
                 stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
@@ -27898,6 +27831,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
                 /** @description Sort as field:direction, e.g. cost_basis:desc */
                 sort?: "invoice_date:asc" | "invoice_date:desc" | "gross_margin_eur:asc" | "gross_margin_eur:desc" | "gross_margin_percent:asc" | "gross_margin_percent:desc";
                 to: string;

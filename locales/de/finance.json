@@ -782,7 +782,11 @@
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
       "createFailed": "Lieferant konnte nicht angelegt werden",
-      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen."
+      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "duplicateMatchName": "gleicher Name",
+      "duplicateMatchEmail": "gleiche E-Mail",
+      "openExisting": "Öffnen"
     }
   },
   "purchaseInvoices": {

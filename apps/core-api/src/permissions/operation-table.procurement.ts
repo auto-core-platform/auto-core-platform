@@ -175,6 +175,7 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'VendorController.create': op('vendor.create', BACK_OFFICE, 'tenant'),
   'VendorController.findAll': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.cappedCount': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.findDuplicates': op('vendor.create', BACK_OFFICE, 'tenant'),
   'VendorController.findOne': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.update': op('vendor.update', BACK_OFFICE, 'tenant'),
   'VendorController.payablesByVendor': op(

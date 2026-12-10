@@ -29,6 +29,7 @@ export const vendorKeys = {
     payablesByVendor: () => [...vendorKeys.all, 'payables-by-vendor'] as const,
     invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
         [...vendorKeys.all, 'invoices', vendorId, params] as const,
+    duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
     bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
 }
@@ -215,6 +216,32 @@ export function useVendorArticles(vendorId: string | null | undefined) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }
             return res.json() as Promise<VendorArticle[]>
+        },
+    })
+}
+
+export type VendorDuplicateCandidate = {
+    id: string
+    name: string
+    accountNumber: string
+    matchedOn: Array<'name' | 'email'>
+}
+
+/** Vendors of the tenant with the same name or email: a hint before saving, never a block (AUT-1833). */
+export function useVendorDuplicates(name: string, email: string) {
+    const trimmedName = name.trim()
+    const trimmedEmail = email.trim()
+    return useQuery<VendorDuplicateCandidate[]>({
+        queryKey: vendorKeys.duplicates(trimmedName, trimmedEmail),
+        enabled: trimmedName.length > 0 || trimmedEmail.length > 0,
+        staleTime: 0,
+        queryFn: async () => {
+            const params = new URLSearchParams()
+            if (trimmedName) params.set('name', trimmedName)
+            if (trimmedEmail) params.set('email', trimmedEmail)
+            const res = await fetchWithAuth(`${VENDORS_API}/duplicates?${params.toString()}`)
+            if (!res.ok) throw new Error('Failed to check vendor duplicates')
+            return res.json()
         },
     })
 }

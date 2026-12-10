@@ -3962,10 +3962,35 @@
         ]
       }
     },
-    "/api/vendors/payables": {
+    "/api/vendors/duplicates": {
       "get": {
-        "operationId": "VendorController_payablesByVendor",
-        "parameters": [],
+        "operationId": "VendorController_findDuplicates",
+        "parameters": [
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -3974,14 +3999,14 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VendorPayablesRowDto"
+                    "$ref": "#/components/schemas/VendorDuplicateCandidateDto"
                   }
                 }
               }
             }
           }
         },
-        "summary": "Open and overdue amount per supplier (AUT-1841)",
+        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
         "tags": [
           "Vendor"
         ]
@@ -4077,92 +4102,6 @@
             "description": "Vendor not found."
           }
         },
-        "tags": [
-          "Vendor"
-        ]
-      }
-    },
-    "/api/vendors/{id}/payables": {
-      "get": {
-        "operationId": "VendorController_getPayables",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VendorPayablesDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Open and overdue amount of one supplier (AUT-1841)",
-        "tags": [
-          "Vendor"
-        ]
-      }
-    },
-    "/api/vendors/{id}/invoices": {
-      "get": {
-        "operationId": "VendorController_getInvoices",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "openOnly",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VendorInvoicePageDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Paged bill history of one supplier (AUT-1841)",
         "tags": [
           "Vendor"
         ]
@@ -13571,6 +13510,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -13652,6 +13600,15 @@
               "maximum": 90071992547410,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -33081,135 +33038,39 @@
           "meta"
         ]
       },
-      "VendorPayablesRowDto": {
-        "type": "object",
-        "properties": {
-          "open_amount": {
-            "type": "string",
-            "description": "Open amount of all posted bills"
-          },
-          "overdue_amount": {
-            "type": "string",
-            "description": "Part of the open amount past its due date"
-          },
-          "open_count": {
-            "type": "number"
-          },
-          "overdue_count": {
-            "type": "number"
-          },
-          "vendor_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "open_amount",
-          "overdue_amount",
-          "open_count",
-          "overdue_count",
-          "vendor_id"
-        ]
-      },
-      "UpdateVendorDto": {
-        "type": "object",
-        "properties": {}
-      },
-      "VendorPayablesDto": {
-        "type": "object",
-        "properties": {
-          "open_amount": {
-            "type": "string",
-            "description": "Open amount of all posted bills"
-          },
-          "overdue_amount": {
-            "type": "string",
-            "description": "Part of the open amount past its due date"
-          },
-          "open_count": {
-            "type": "number"
-          },
-          "overdue_count": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "open_amount",
-          "overdue_amount",
-          "open_count",
-          "overdue_count"
-        ]
-      },
-      "VendorInvoiceRowDto": {
+      "VendorDuplicateCandidateDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string"
           },
-          "invoice_number": {
-            "type": "string",
-            "nullable": true
-          },
-          "vendor_invoice_number": {
+          "name": {
             "type": "string"
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "POSTED",
-              "PAID",
-              "CANCELLED"
-            ]
+          "accountNumber": {
+            "type": "string"
           },
-          "invoice_date": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "due_date": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "total_amount": {
-            "type": "string",
-            "description": "Decimal string"
-          },
-          "open_amount": {
-            "type": "string",
-            "description": "Decimal string; 0.00 unless the bill is posted"
-          },
-          "is_overdue": {
-            "type": "boolean"
+          "matchedOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "email"
+              ]
+            }
           }
         },
         "required": [
           "id",
-          "invoice_number",
-          "vendor_invoice_number",
-          "status",
-          "invoice_date",
-          "due_date",
-          "total_amount",
-          "open_amount",
-          "is_overdue"
+          "name",
+          "accountNumber",
+          "matchedOn"
         ]
       },
-      "VendorInvoicePageDto": {
+      "UpdateVendorDto": {
         "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/VendorInvoiceRowDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ]
+        "properties": {}
       },
       "VendorArticleCatalogItemDto": {
         "type": "object",
@@ -42070,6 +41931,29 @@
             "nullable": true,
             "description": "Own mechanic of the task; it takes precedence over the order mechanic."
           },
+          "runningSince": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Start of the open labor entry; null when nobody is clocked in."
+          },
+          "runningMechanicName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic with the open labor entry."
+          },
+          "pauseReason": {
+            "type": "string",
+            "enum": [
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "AUTO_SHIFT_CLOSE",
+              "SWITCHED_TO_HIGHER_PRIORITY",
+              "OTHER"
+            ],
+            "nullable": true,
+            "description": "Reason of the latest pause while the task is paused or waiting."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -42607,6 +42491,32 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderOnlineBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "receivedAt",
+          "appointmentTypeName",
+          "message",
+          "vehicleLabel"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -42864,10 +42774,12 @@
             "type": "string"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reported_issue": {
             "type": "string",
@@ -42916,6 +42828,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopTaskResponseDto"
             }
+          },
+          "onlineBookingRequest": {
+            "nullable": true,
+            "description": "AUT-1884: set when the order came from an accepted online booking request.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -45157,10 +45079,12 @@
             }
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "inspection_id": {
             "type": "string",
@@ -47589,6 +47513,10 @@
           "location": {
             "type": "string",
             "nullable": true
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47608,7 +47536,8 @@
           "asking_price",
           "asking_price_source",
           "calculated_profit",
-          "location"
+          "location",
+          "site_id"
         ]
       },
       "VehicleStockReportPaginationMetaDto": {
@@ -47790,6 +47719,10 @@
           },
           "margin_taxed": {
             "type": "boolean"
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47809,7 +47742,8 @@
           "gross_margin_eur",
           "gross_margin_percent",
           "days_to_sell",
-          "margin_taxed"
+          "margin_taxed",
+          "site_id"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -49005,7 +48939,8 @@
             "nullable": true
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicTaskVehicleDto"
@@ -62699,6 +62634,21 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "bayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site."
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window."
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other end than the reserved one; requires scheduledStartAt."
           }
         }
       },
@@ -64791,10 +64741,12 @@
             "format": "uuid"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuelLevel": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reportedIssue": {
             "type": "string",

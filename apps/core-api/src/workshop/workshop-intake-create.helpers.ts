@@ -37,7 +37,8 @@ export function validateCreateOrderInput(
   dto: CreateWorkshopOrderDto,
   isScheduled: boolean,
 ): void {
-  if (isScheduled) {
+  // A phone-booked §57a order is opened before the car is there: the real intake records km and fuel.
+  if (isScheduled || dto.createPickerlTask) {
     return;
   }
   // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
