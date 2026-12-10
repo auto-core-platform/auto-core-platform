@@ -50,7 +50,7 @@ const baseOrder = {
     address_city: 'Wien',
     address_country: 'AT',
   },
-  items: [],
+  items: [{ id: 'line-1' }],
   invoice: null,
 }
 
@@ -93,6 +93,26 @@ describe('SalesOrderDetail create invoice', () => {
 
     expect(screen.getByText(deSales.orders.detail.createInvoiceDraftConfirm)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+  })
+
+  it('disables create invoice with a reason for an order without items (AUT-1630)', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...baseOrder, items: [] },
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const button = screen.getByRole('button', { name: deSales.orders.detail.createInvoice })
+    expect(button).toBeDisabled()
+    expect(screen.getByText(deSales.orders.detail.createInvoiceNoItems)).toBeVisible()
   })
 
   it('hands the draft to the invoice list without posting from the order page', async () => {

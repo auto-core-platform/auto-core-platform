@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
-import type { PurchaseOrder } from "./types";
+import type { PurchaseOrder, PurchaseReceipt } from "./types";
 import { fetchWithAuth } from "./client";
 import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
@@ -25,7 +25,11 @@ export const purchaseOrderKeys = {
     [...purchaseOrderKeys.cursorLists(), params] as const,
   cappedCount: (filters: CursorListQueryParams) =>
     [...purchaseOrderKeys.all, "capped-count", filters] as const,
+  statusCount: (digest: string | undefined, chip: string) =>
+    [...purchaseOrderKeys.all, "status-count", digest, chip] as const,
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
+  /** Under `detail`, so a receipt booking that invalidates the order refreshes the list too. */
+  receipts: (id: string) => [...purchaseOrderKeys.detail(id), "receipts"] as const,
 };
 
 type PurchaseOrderListResponse = {
@@ -124,6 +128,41 @@ export function useMarkPOSent() {
   });
 }
 
+/** Sets or clears (`null`) the expected delivery day (`YYYY-MM-DD`) of an order. */
+export function useUpdatePODeliveryDate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: [...purchaseOrderKeys.all, "update-delivery-date"],
+    mutationFn: async ({ id, expectedDeliveryDate }: { id: string; expectedDeliveryDate: string | null }) => {
+      const res = await fetchWithAuth(`${PO_API}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expectedDeliveryDate }),
+      });
+      if (!res.ok) {
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.updateDeliveryFailed"));
+      }
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(variables.id) });
+      queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all });
+    },
+  });
+}
+
+export function usePurchaseOrderReceipts(orderId: string | undefined) {
+  return useQuery<PurchaseReceipt[]>({
+    queryKey: purchaseOrderKeys.receipts(orderId ?? ""),
+    enabled: Boolean(orderId),
+    queryFn: async () => {
+      const res = await fetchWithAuth(`${PO_API}/${orderId}/receipts`);
+      if (!res.ok) throw new Error("Failed to fetch purchase order receipts");
+      return res.json();
+    },
+  });
+}
+
 export function useReceiveGoods() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -132,6 +171,9 @@ export function useReceiveGoods() {
       orderId,
       items,
       warehouseRootId,
+      deliveryNoteNumber,
+      receivedOn,
+      note,
     }: {
       orderId: string;
       items: {
@@ -141,11 +183,14 @@ export function useReceiveGoods() {
         overDelivery?: "ACCEPT" | "REJECT";
       }[];
       warehouseRootId?: string;
+      deliveryNoteNumber?: string;
+      receivedOn?: string;
+      note?: string;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, warehouseRootId }),
+        body: JSON.stringify({ items, warehouseRootId, deliveryNoteNumber, receivedOn, note }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.receiveFailed"));
@@ -157,6 +202,8 @@ export function useReceiveGoods() {
         queryClient.invalidateQueries({
           queryKey: purchaseOrderKeys.detail(variables.orderId),
         }),
+        // A receipt moves the order between status chips: list and counts must refetch.
+        queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
         queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
       ]),

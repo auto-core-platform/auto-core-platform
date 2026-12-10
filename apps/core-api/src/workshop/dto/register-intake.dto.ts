@@ -1,15 +1,22 @@
 import {
   IsString,
-  IsNotEmpty,
   IsInt,
   IsOptional,
   ValidateIf,
-  Min,
   IsEmail,
   IsBoolean,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+
+export const REGISTER_INTAKE_ERROR_CODES = {
+  summary: 'WORKSHOP_REGISTER_VALIDATION_FAILED',
+  blank: 'WORKSHOP_REGISTER_FIELD_BLANK',
+  tooLong: 'WORKSHOP_REGISTER_FIELD_TOO_LONG',
+};
+
+const TEXT_MAX_LENGTH = 200;
 
 type RegisterIntakeContext = {
   customerId?: string;
@@ -17,28 +24,23 @@ type RegisterIntakeContext = {
 
 export class RegisterIntakeDto {
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   vin!: string;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   plate!: string;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   make!: string;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   model!: string;
 
   @ApiProperty()
   @IsInt()
-  @Min(1900)
   year!: number;
 
   @ApiPropertyOptional()
@@ -54,14 +56,12 @@ export class RegisterIntakeDto {
 
   @ApiPropertyOptional()
   @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   firstName?: string;
 
   @ApiPropertyOptional()
   @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   lastName?: string;
 
   // A form sends an empty field as ""; blank text means "not provided".

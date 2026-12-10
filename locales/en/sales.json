@@ -36,11 +36,12 @@
         "paid": "Paid"
       },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
-      "searchPlaceholder": "Search invoices...",
+      "searchPlaceholder": "No., customer, plate, order, total",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Invoice #",
         "date": "Date",
+        "dueDate": "Due date",
         "customer": "Customer",
         "status": "Status",
         "paid": "Paid",
@@ -49,6 +50,10 @@
       },
       "createUnconfirmed": "Draft not confirmed. Check the invoice list before creating it again.",
       "createFailed": "The invoice draft could not be created."
+    },
+    "overdue": {
+      "badge_one": "Overdue · {{count}} day",
+      "badge_other": "Overdue · {{count}} days"
     },
     "paymentState": {
       "partiallyPaid": "Partially paid",
@@ -175,7 +180,7 @@
         "customer": "Customer",
         "vehicle": "Vehicle",
         "status": "Status",
-        "total": "Total"
+        "total": "Net"
       }
     },
     "detail": {
@@ -187,8 +192,11 @@
       "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",
+      "createInvoiceNoItems": "Add items first",
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
+      "openInvoice": "Open invoice",
+      "invoiceCardTitle": "Invoice",
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
       "invoiceCreateFailed": "Failed to create invoice",
@@ -209,7 +217,14 @@
         "qty": "Qty",
         "price": "Price",
         "picked": "Picked",
-        "total": "Total"
+        "total": "Net",
+        "tax": "VAT"
+      },
+      "advance": {
+        "confirm": "Confirm",
+        "start": "Start work",
+        "complete": "Complete",
+        "done": "Status updated"
       },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
@@ -219,7 +234,6 @@
       "noItems": "No items on this order.",
       "tableAria": "Order line items",
       "orderTotal": "Order Total",
-      "totalAmount": "Total Amount:",
       "lockedTitle": "Already invoiced",
       "lockedAria": "Note on locked lines",
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note."
@@ -229,6 +243,8 @@
       "title": "New Sales Order",
       "description": "Create a draft order for a customer.",
       "customerDetails": "Customer Details",
+      "vehicleLabel": "Vehicle (optional)",
+      "vehicleNone": "No vehicle",
       "selectCustomer": "Select customer",
       "lineItems": "Line Items",
       "addLine": "Add line",
@@ -242,8 +258,8 @@
         "description": "Description",
         "qty": "Qty",
         "price": "Price",
-        "tax": "Tax",
-        "total": "Total"
+        "tax": "VAT",
+        "total": "Net"
       },
       "done": "Done",
       "descriptionPlaceholder": "Description",
@@ -255,7 +271,6 @@
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",
       "removeLineAria": "Remove {{label}}",
-      "totalAmount": "Total Amount:",
       "rowNumber": "#",
       "tableAria": "Line items",
       "errors": {
@@ -269,7 +284,13 @@
         "message": "The entered lines are not saved yet.",
         "stay": "Stay",
         "discard": "Discard"
-      }
+      },
+      "taxRateAria": "VAT rate line {{index}}"
+    },
+    "totals": {
+      "net": "Net",
+      "tax": "VAT {{rate}} %",
+      "gross": "Gross"
     }
   },
   "invoiceEditor": {
@@ -286,7 +307,8 @@
       "errors": {
         "description": "Description required",
         "quantity": "Quantity must be > 0",
-        "totalNegative": "Total below 0. Use a credit note."
+        "totalNegative": "Total below 0. Use a credit note.",
+        "taxRate": "Choose a VAT rate"
       },
       "addLine": "Add line item"
     },

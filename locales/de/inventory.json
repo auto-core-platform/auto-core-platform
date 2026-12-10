@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
-    "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -58,8 +57,12 @@
       "cost": "Kosten",
       "value": "Wert",
       "reason": "Grund",
+      "by": "Von",
+      "balanceAfter": "Bestand danach",
       "actions": "Aktionen"
     },
+    "balanceAfterShort": "Bestand {{qty}}",
+    "systemUser": "System",
     "loadingLedger": "Bestandsbuch wird geladen…",
     "loadLedgerFailed": "Bestandsbuch konnte nicht geladen werden.",
     "loadMore": "Weitere laden",
@@ -74,7 +77,22 @@
     "reverseConfirmDescription": "Es wird eine unveränderliche Gegenbuchung mit entgegengesetzter Menge und entgegengesetztem Wert erstellt.",
     "reverseSuccess": "Gegenbuchung gebucht",
     "reverseFailed": "Gegenbuchung konnte nicht gebucht werden",
-    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?)."
+    "movementNotFound": "Bewegung nicht in der Liste (anderer Standort?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manuell eingebucht",
+      "MANUAL_ADJUSTMENT": "Manuelle Korrektur",
+      "MANUAL_REVERSAL": "Gegenbuchung",
+      "REVALUATION": "Nachbewertung",
+      "OPENING_STOCK": "Anfangsbestand",
+      "TRANSFER": "Umlagerung",
+      "STOCK_TRANSFER": "Umlagerung {{number}}",
+      "PURCHASE_ORDER": "Bestellung {{number}}",
+      "INVENTORY_COUNT": "Inventur {{number}}",
+      "INVOICE": "Rechnung {{number}}",
+      "DELIVERY_NOTE": "Lieferschein {{number}}",
+      "WORK_ORDER": "Auftrag {{number}}",
+      "OTHER": "Sonstige Buchung"
+    }
   },
   "itemInfoCard": {
     "title": "Artikelinfo",
@@ -110,7 +128,6 @@
       "defaultLocation": "Standardplatz",
       "onOrder": "Bestellt"
     },
-    "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
@@ -236,6 +253,10 @@
     "createFailed": "Artikel konnte nicht angelegt werden",
     "createUnconfirmed": "Artikel nicht bestätigt. Bitte prüfen Sie die Artikelliste, bevor Sie ihn erneut anlegen.",
     "created": "Lagerartikel angelegt",
+    "initialStock": {
+      "heading": "Anfangsbestand (optional)"
+    },
+    "open": "Öffnen",
     "editAgain": "Erneut bearbeiten",
     "errors": {
       "required": "Pflichtfeld",
@@ -454,6 +475,12 @@
       "description": "Umlagerungen innerhalb derselben GmbH zwischen Standorten anfordern und verfolgen.",
       "newTransfer": "Neue Umlagerung",
       "saveViewTitle": "Umlagerungen",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "all": "Alle",
+        "todo": "Zu erledigen ({{count}})"
+      },
       "searchPlaceholder": "Umlagerungen suchen…",
       "columns": {
         "transferNumber": "Umlagerung #",
@@ -461,8 +488,14 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen"
-      }
+        "lines": "Positionen",
+        "receiptProgress": "Empfang"
+      },
+      "partialApproval": "Teilmenge"
+    },
+    "progress": {
+      "partial": "Teilweise empfangen",
+      "difference": "Abgeschlossen mit Differenz"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -482,26 +515,50 @@
         "shipped": "Versendet",
         "received": "Empfangen",
         "returned": "Zurückgebucht",
+        "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
-        "destBin": "Ziel-Lagerplatz"
+        "destBin": "Ziel-Lagerplatz",
+        "available": "Verfügbar"
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
+      "noSourceStock": "Kein Bestand an diesem Standort",
+      "sourceBinOption": "{{code}} — {{name}} · {{qty}} Stk.",
       "receiveQtyPlaceholder": "Empfangsmenge",
       "destinationBin": "Ziel-Lagerplatz",
+      "destinationFixed": "Ziel festgelegt",
+      "destinationFixedHint": "Rest geht auf denselben Platz; danach im Lager umlagern.",
+      "destinationFixedAria": "Hinweis zum festgelegten Ziel-Lagerplatz",
       "returnQtyPlaceholder": "Rückbuchungsmenge",
       "summary": {
         "approved": "Freigegeben {{qty}}",
-        "shippedOutstanding": "Versendet {{shipped}} · offen {{outstanding}}"
+        "shippedOutstanding": "Versendet {{shipped}} · offen {{outstanding}}",
+        "requested": "Angefragt {{qty}}"
       },
       "switchToSourceSite": "Wechseln Sie den aktiven Standort zu {{site}}, um Quell-Lagerplätze zu wählen und zu versenden.",
       "switchToSourceSiteFallback": "dem Quellstandort",
       "switchToDestSite": "Wechseln Sie den aktiven Standort zu {{site}}, um Ware zu empfangen.",
       "switchToDestSiteFallback": "dem Zielstandort",
+      "switchSiteAction": "Zu {{site}} wechseln",
+      "switchSiteActionFallback": "Standort wechseln",
       "rejectDialog": {
         "title": "Umlagerungsanfrage ablehnen?",
         "description": "Der Zielstandort wird informiert, dass diese Anfrage abgelehnt wurde.",
         "reasonOptional": "Grund (optional)"
       },
+      "returnDialog": {
+        "title": "Nicht empfangene Ware zurückbuchen?",
+        "effect": "Die Ware gilt danach als zurück im Quelllager.",
+        "hintLabel": "Hinweis zur Rückbuchung",
+        "reasonLegend": "Grund",
+        "confirm": "Zurückbuchen"
+      },
+      "returnReasons": {
+        "TRANSPORT_DAMAGE": "Transportschaden",
+        "NOT_ARRIVED": "Nicht angekommen",
+        "WRONG_DELIVERY": "Falsch geliefert"
+      },
+      "returnReasonLabel": "Rückbuchungsgrund",
+      "returnSection": "Differenz melden",
       "cancelDialog": {
         "title": "Umlagerung stornieren?",
         "description": "Die Umlagerung wird gestoppt, bevor Ware versendet wurde.",
@@ -519,8 +576,42 @@
         "selectSourceBins": "Wählen Sie für jede freigegebene Position einen Quell-Lagerplatz",
         "switchSiteBeforeReceive": "Wechseln Sie zum Zielstandort, bevor Sie empfangen",
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
-        "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein"
-      }
+        "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
+        "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
+      },
+      "availability": {
+        "binsLabel": "Verfügbar je Lagerplatz",
+        "none": "Kein Bestand",
+        "short": "Nur {{available}} von {{requested}} verfügbar"
+      },
+      "approveShortfall": {
+        "title": "Bestand reicht nicht aus",
+        "line": "{{sku}}: {{available}} von {{requested}} verfügbar",
+        "partial": "Nur Verfügbares freigeben",
+        "force": "Trotzdem freigeben",
+        "back": "Zurück",
+        "lead": "Weniger verfügbar als angefragt."
+      },
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch keine Schritte",
+        "timeUnknown": "Zeit nicht erfasst",
+        "actorUnknown": "Unbekannt",
+        "steps": {
+          "REQUESTED": "Angefragt",
+          "APPROVED": "Freigegeben",
+          "REJECTED": "Abgelehnt",
+          "CANCELLED": "Storniert",
+          "SHIPPED": "Versendet",
+          "RECEIVED": "Empfangen",
+          "RETURNED": "Zurückgebucht"
+        },
+        "by": "von {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
+      },
+      "approveSourceBin": "Quell-Lagerplatz (optional)",
+      "approveQtyLabel": "Freigeben: {{part}}",
+      "partialApproval": "Teilmenge"
     },
     "create": {
       "title": "Umlagerung anfordern",
@@ -532,6 +623,7 @@
       "searchPartsPlaceholder": "Nach SKU oder Bezeichnung suchen…",
       "noMatchingParts": "Keine passenden Teile.",
       "partAlreadyAdded": "Teil ist bereits in dieser Anfrage",
+      "swapSites": "Standorte tauschen",
       "selectBothSites": "Bitte wählen Sie Quell- und Zielstandort",
       "sitesMustDiffer": "Quell- und Zielstandort müssen unterschiedlich sein",
       "addAtLeastOneLine": "Fügen Sie mindestens eine Position hinzu",
@@ -541,7 +633,10 @@
       "createUnconfirmed": "Umlagerung nicht bestätigt. Bitte prüfen Sie die Umlagerungsliste, bevor Sie sie erneut anfordern.",
       "sourceBinOptional": "Quell-Lagerplatz (optional)",
       "requestedQtyAria": "Angefragte Menge für {{sku}}",
-      "sourceBinAria": "Quell-Lagerplatz für {{sku}}"
+      "sourceBinAria": "Quell-Lagerplatz für {{sku}}",
+      "availableAtSource": "Quelle: {{qty}} Stk.",
+      "availableAtDest": "Ziel: {{qty}} Stk.",
+      "qtyExceedsAvailable": "Nur {{qty}} Stk. verfügbar"
     },
     "errors": {
       "listLoadFailed": "Umlagerungen konnten nicht geladen werden",
@@ -552,7 +647,15 @@
       "cancelFailed": "Umlagerung konnte nicht storniert werden",
       "shipFailed": "Umlagerung konnte nicht versandt werden",
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
-      "returnFailed": "Umlagerung konnte nicht zurückgebucht werden"
+      "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
+      "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+    },
+    "notices": {
+      "requested": "Neue Anfrage {{number}} aus {{site}}",
+      "approved": "{{number}} freigegeben",
+      "rejected": "{{number}} abgelehnt: {{reason}}",
+      "shipped": "{{number}} versendet ({{count}} Pos.)",
+      "rejectedNoReason": "{{number}} abgelehnt"
     }
   },
   "tyreStorage": {
@@ -810,6 +913,24 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    }
+  },
+  "unit": {
+    "label": "Einheit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
+    "option": {
+      "pcs": "Stück (Stk.)",
+      "l": "Liter (l)",
+      "m": "Meter (m)",
+      "kg": "Kilogramm (kg)",
+      "set": "Satz"
     }
   }
 }

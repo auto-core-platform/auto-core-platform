@@ -18,15 +18,19 @@ import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
+import { getLineErrors, type SalesOrderForm } from './sales-order-form'
+import { SalesOrderVehicleField } from './SalesOrderVehicleField'
+import { allowedRatesFor, summarizeTax } from './sales-order-tax'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 
-const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_7rem_2.75rem]'
-const LINE_COLUMNS_WITH_PICKS = '@xl:grid-cols-[2rem_minmax(0,1fr)_6rem_8rem_7rem_7rem_2.75rem]'
+const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
+const LINE_COLUMNS_WITH_PICKS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_7rem_5.5rem_6rem_2.75rem]'
 
 /** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
 export type SalesOrderLinePicks = {
@@ -66,7 +70,6 @@ function PickedCell({ itemId, picks }: { itemId?: string; picks: SalesOrderLineP
   )
 }
 
-
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
 function LineRow({
@@ -74,12 +77,14 @@ function LineRow({
   index,
   remove,
   picks,
+  allowedRates,
   available,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
   picks?: SalesOrderLinePicks
+  allowedRates: readonly number[]
   /** Available stock of the picked part at the active site; unset for free-text lines. */
   available?: number
 }) {
@@ -145,6 +150,37 @@ function LineRow({
         />
       </div>
       {picks && <PickedCell itemId={form.watch(`items.${index}.order_item_id`)} picks={picks} />}
+      <div role="cell" className="min-w-0">
+        <FormField
+          control={form.control}
+          name={`items.${index}.tax_rate`}
+          render={({ field }) => (
+            <>
+              <CardLabel>{t('orders.create.columns.tax')}</CardLabel>
+              <Select
+                value={field.value === undefined ? '' : String(field.value)}
+                onValueChange={(value) => field.onChange(Number(value))}
+                disabled={allowedRates.length === 0}
+              >
+                <SelectTrigger
+                  className="min-h-11 min-w-[5.5rem]"
+                  aria-label={t('orders.create.taxRateAria', { index: index + 1 })}
+                  data-testid={`sales-order-tax-rate-${index}`}
+                >
+                  <SelectValue placeholder="–" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowedRates.map((rate) => (
+                    <SelectItem key={rate} value={String(rate)}>
+                      {rate} %
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        />
+      </div>
       <div role="cell" className="min-w-0 font-medium">
         <CardLabel>{t('orders.create.columns.total')}</CardLabel>
         <div className="flex min-h-11 items-center @xl:min-h-0">{formatCurrency(lineTotal)}</div>
@@ -176,7 +212,17 @@ export function SalesOrderLinesCard({
 }) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
-  const currentTotal = calculateOrderTotal(form.watch('items'))
+  const items = form.watch('items')
+  // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
+  const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
+  const [kept, setKept] = useState<readonly number[]>([])
+  useEffect(() => {
+    if (inferred.length > 0) setKept(inferred)
+  }, [inferred])
+  const allowedRates = inferred.length > 0 ? inferred : kept
+  const summary = summarizeTax(
+    items.map((item) => ({ net: Number(item.quantity) * Number(item.unit_price), rate: item.tax_rate })),
+  )
 
   const [stock, setStock] = useState<Record<string, number>>({})
 
@@ -210,6 +256,7 @@ export function SalesOrderLinesCard({
             <span role="columnheader">{t('orders.create.columns.qty')}</span>
             <span role="columnheader">{t('orders.create.columns.price')}</span>
             {picks && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
+            <span role="columnheader">{t('orders.create.columns.tax')}</span>
             <span role="columnheader">{t('orders.create.columns.total')}</span>
             <span role="columnheader" aria-hidden="true" />
           </LineHeaderRow>
@@ -227,15 +274,13 @@ export function SalesOrderLinesCard({
                 index={index}
                 remove={remove}
                 picks={picks}
+                allowedRates={allowedRates}
                 available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
               />
             ))
           )}
         </div>
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.create.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(currentTotal)}</span>
-        </div>
+        <OrderTotalsFooter summary={summary} />
       </CardContent>
     </Card>
   )
@@ -244,6 +289,7 @@ export function SalesOrderLinesCard({
 export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
+    vehicle_id: data.vehicle_id || null,
     notes: data.notes,
     items: data.items.map(({ order_item_id, ...item }) => ({
       ...item,
@@ -269,6 +315,7 @@ export default function SalesOrderCreate() {
   const form = useForm<SalesOrderForm>({
     defaultValues: {
       customer_id: '',
+      vehicle_id: '',
       notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
     },
@@ -327,6 +374,7 @@ export default function SalesOrderCreate() {
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
                             field.onChange(customer?.id ?? '')
+                            form.setValue('vehicle_id', '', { shouldDirty: true })
                             form.clearErrors('customer_id')
                           }}
                         />
@@ -336,6 +384,7 @@ export default function SalesOrderCreate() {
                   </FormItem>
                 )}
               />
+              <SalesOrderVehicleField form={form} />
               <div className="mt-4">
                 <FormField
                   control={form.control}

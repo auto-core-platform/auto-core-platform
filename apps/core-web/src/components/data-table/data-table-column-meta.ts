@@ -28,6 +28,11 @@ type DataTableColumnMeta = {
    * so a shared link or saved view means the same on every width. The column menu can still show the column.
    */
   hideOnTablet?: boolean
+  /**
+   * Hidden by CSS below 1536 px (2xl) so wide tables fit. Pure presentation: the column keeps its `?cols=` meaning,
+   * stays in the CSV, so links and saved views mean the same on every width. The column menu cannot show it below 2xl.
+   */
+  hideBelow2xl?: boolean
 }
 
 export function getDataTableColumnMeta(columnDef: { meta?: unknown }): DataTableColumnMeta {
@@ -40,11 +45,13 @@ export function splitFilterValue(value: unknown): string[] {
 }
 
 export function getDataTableHeadClassName(columnDef: { meta?: unknown }): string | undefined {
-  return getDataTableColumnMeta(columnDef).numeric ? 'text-right [&>div]:justify-end' : undefined
+  const meta = getDataTableColumnMeta(columnDef)
+  return cn(meta.numeric && 'text-right [&>div]:justify-end', meta.hideBelow2xl && 'max-2xl:hidden') || undefined
 }
 
 export function getDataTableCellClassName(columnDef: { meta?: unknown }, clickable: boolean): string | undefined {
-  return cn(clickable && 'cursor-pointer', getDataTableColumnMeta(columnDef).numeric && 'text-right tabular-nums') || undefined
+  const meta = getDataTableColumnMeta(columnDef)
+  return cn(clickable && 'cursor-pointer', meta.numeric && 'text-right tabular-nums', meta.hideBelow2xl && 'max-2xl:hidden') || undefined
 }
 
 /** Maps column ids to list-mode slots: the first column per `meta.mobile` role wins; without any role the first two data columns become title and subtitle. */

@@ -23,7 +23,15 @@
       "vin": "VIN",
       "plate": "Plate",
       "customer": "Customer"
-    }
+    },
+    "kind": {
+      "label": "Vehicle type",
+      "customer": "Customer vehicles",
+      "stock": "Stock",
+      "all": "All"
+    },
+    "stockBadge": "Stock",
+    "stockBadgeAria": "Open stock vehicle {{vehicle}}"
   },
   "peek": {
     "titleFallback": "Vehicle",
@@ -102,7 +110,9 @@
       "title": "Change vehicle customer",
       "save": "Save",
       "cancel": "Cancel",
-      "unassign": "Unassign"
+      "unassign": "Unassign",
+      "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
+      "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
     "idLabel": "ID: {{id}}",
     "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
@@ -113,7 +123,8 @@
       "engine_code": "Engine code",
       "vin": "VIN",
       "plate": "License plate"
-    }
+    },
+    "newEstimate": "New estimate"
   },
   "pickerlDue": {
     "title": "Pickerl due",
@@ -139,12 +150,20 @@
     "contactedYes": "Contacted: Yes",
     "contactedNo": "Contacted: No",
     "contactedOlderThan": "More than N days ago",
+    "contactedNoAnswer": "Not reached",
+    "contactedDeclined": "Declined",
     "contactedDaysAria": "Days since last contact",
     "noPhoneConsentHint": "No phone consent – do not call for marketing purposes",
     "obtainConsentHint": "Obtain consent at next contact",
     "statusOk": "OK",
     "statusDueSoon": "Due soon",
-    "statusOverdue": "Overdue",
+    "statusOverdue": "Expired",
+    "statusInGrace": "In grace period",
+    "statusInfo": "Due soon: due month running (from 1 month before). In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
+    "statusInfoAria": "Status explained",
+    "graceRemaining_one": "{{count}} day left",
+    "graceRemaining_other": "{{count}} days left",
+    "graceLastDay": "last day today",
     "statusUnknown": "Unknown",
     "vehicleRowAria": "Vehicle {{plate}}",
     "columns": {
@@ -152,11 +171,13 @@
       "vehicle": "Vehicle",
       "customer": "Customer",
       "dueMonth": "Due month",
+      "graceEnd": "Latest by",
       "status": "Status",
       "lastInspection": "Last inspection",
       "lastContact": "Contacted on / via",
       "phone": "Phone",
-      "email": "Email"
+      "email": "Email",
+      "hidden": "Hidden"
     },
     "contactDialog": {
       "title": "Log contact",
@@ -168,6 +189,9 @@
       "marketingWithoutConsentWarning": "Warning: A marketing call without consent is logged in the audit log for administrators.",
       "revokeConsent": "Customer revokes consent",
       "revokeConsentHint": "Phone consent will be deactivated immediately.",
+      "grantConsent": "Customer consents to phone reminders (inspection/service)",
+      "grantConsentInfoLabel": "Consent wording",
+      "grantConsentWording": "The customer agrees to be called by the workshop with reminders about inspection and service appointments. Consent can be withdrawn at any time.",
       "saveSuccess": "Contact logged.",
       "saveError": "Could not save the contact. Please try again.",
       "channels": {
@@ -187,8 +211,43 @@
         "CUSTOMER_CALLED": "Customer called / requested callback",
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
-      }
-    }
+      },
+      "note": "Note",
+      "notePlaceholder": "e.g. calls back after holiday",
+      "followUp": "Follow-up on",
+      "followUpTomorrow": "Tomorrow",
+      "followUpWeek": "In 1 week",
+      "followUpClear": "Clear"
+    },
+    "followUpAria": "Filter follow-up",
+    "followUpAll": "Follow-up: All",
+    "followUpDue": "Follow-up due",
+    "followUpLabel": "Follow-up {{date}}",
+    "hideAction": "Stop reminders",
+    "unhideAction": "Show again",
+    "viewAria": "View",
+    "viewActive": "Active",
+    "viewHidden": "Hidden",
+    "hideDialog": {
+      "title": "Stop reminders",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonHint": "The vehicle comes back with a new plaque or a keeper change.",
+      "reasonHintAria": "Hint on the reason",
+      "reasons": {
+        "DEREGISTERED": "Deregistered",
+        "SOLD_OR_OTHER_KEEPER": "Sold / other keeper",
+        "OTHER_WORKSHOP": "Inspection at another workshop",
+        "CUSTOMER_DECLINED": "Customer declines"
+      },
+      "note": "Note (optional)",
+      "submit": "Hide",
+      "saveSuccess": "Vehicle hidden.",
+      "saveError": "The vehicle could not be hidden. Please try again."
+    },
+    "unhideSuccess": "Vehicle shown again.",
+    "unhideError": "The vehicle could not be shown again. Please try again.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -196,15 +255,20 @@
     "windowLabel": "Period",
     "windowAria": "Period",
     "windowDays": "{{count}} days",
-    "loadError": "Could not load warranty due list.",
+    "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
-    "searchPlaceholder": "Vehicle, customer or deadline",
+    "emptyExpired": "No expired deadlines in the last 30 days.",
+    "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
+      "phone": "Phone",
+      "email": "Email",
+      "saleNumber": "Sale",
       "handover": "Handover",
       "warrantyEnds": "Warranty ends",
-      "presumptionEnds": "Presumption period ends"
+      "presumptionEnds": "Presumption period ends",
+      "remaining": "Time left"
     }
   },
   "novaPreview": {
@@ -248,11 +312,15 @@
     "year": "Year",
     "plate": "License plate",
     "vin": "VIN",
+    "openExisting": "Open vehicle",
+    "editEntries": "Edit",
     "vinInvalid": "The VIN must have 17 characters (no I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",
     "makeRequired": "Enter a make",
     "modelRequired": "Enter a model",
+    "yearRange": "Enter a year between {{min}} and {{max}}",
+    "yearHint": "Required. Taken from the first registration if entered.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Customer",
@@ -262,7 +330,11 @@
     "created": "Vehicle created",
     "updated": "Vehicle updated",
     "saveFailed": "Failed to save vehicle",
-    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again."
+    "createUnconfirmed": "Vehicle not confirmed. Check the vehicle list before creating it again.",
+    "moreDetails": "More details",
+    "requiredNote": "* Required",
+    "yearRequired": "Enter a year",
+    "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
   },
   "pickerlSection": {
     "warnings": {
@@ -307,6 +379,9 @@
     "notesOptional": "Note (optional)",
     "saved": "Pickerl recorded",
     "saveFailed": "Could not save Pickerl",
+    "openOrder": "Open §57a order:",
+    "markTaskDone": "Mark task in order {{order}} as done",
+    "taskCompleteFailed": "Could not complete the task",
     "reason": {
       "toleranceMonthKept": "Within tolerance: month stays {{month}}",
       "annualByAge": "Vehicle {{years}}+ years old: yearly",
@@ -338,12 +413,18 @@
     "b2b": "B2B — warranty per contract",
     "dataUnknown": "Warranty data unknown.",
     "noSale": "No completed vehicle sale warranty on file.",
+    "saleLink": "Sale {{number}}",
+    "invoiceLink": "Invoice",
+    "invoiceLinkNumber": "Invoice {{number}}",
     "repairsNote": "Extensions from repairs are not tracked.",
     "repairsNoteAria": "Show extension note"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Base period until {{date}}",
     "presumption": "Presumption period until {{date}}",
+    "shortened": "Shortened to 1 year (agreed)",
+    "warranty_one": "Warranty {{count}} month",
+    "warranty_other": "Warranty {{count}} months",
     "expired": "Expired"
   },
   "dashboardWidgets": {
@@ -417,26 +498,118 @@
       "save": "Save",
       "cancel": "Cancel"
     },
-    "dismissConfirmTitle": "Dismiss this notice?",
-    "dismissConfirmDescription": "The notice stops showing as open. It is not marked as done.",
     "resolveDialog": {
       "title": "Close notice",
       "order": "Order",
       "noOrder": "No order",
       "confirm": "Done",
+      "dismissTitle": "Dismiss notice",
+      "dismissConfirm": "Dismiss",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select reason",
+      "note": "Note (optional)",
       "cancel": "Cancel"
     }
   },
   "openCampaigns": {
     "title": "Open campaigns",
     "filters": {
+      "search": "Plate, VIN, customer",
       "code": "Campaign code",
-      "make": "Make"
+      "make": "Make",
+      "state": "Status"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
-    "pageOf": "Page {{page}} of {{pageCount}}"
+    "pageOf": "Page {{page}} of {{pageCount}}",
+    "openOrder": "Open order {{number}} ({{status}})",
+    "addToOrder": "Add to order",
+    "addSelected": "Add selected ({{count}})",
+    "selectRow": "Select {{title}}",
+    "selectAll": "Select all eligible",
+    "added": "Added to order.",
+    "addedCount_one": "{{count}} task added.",
+    "addedCount_other": "{{count}} tasks added.",
+    "addFailed": "Task could not be added.",
+    "addFailedCount": "{{count}} not added.",
+    "summaryTitle": "By campaign",
+    "total": "Results: {{count}}",
+    "noRef": "No code",
+    "summaryDue": "Due {{date}}",
+    "progress": "Done {{done}} of {{total}}",
+    "selectAction": "Show cases of campaign {{name}}",
+    "counts": {
+      "total": "Vehicles",
+      "open": "Open",
+      "planned": "Planned",
+      "done": "Done",
+      "dismissed": "Dismissed"
+    },
+    "states": {
+      "active": "Open + planned",
+      "OPEN": "Open",
+      "PLANNED": "Planned",
+      "DONE": "Done",
+      "DISMISSED": "Dismissed"
+    },
+    "emptyState": "No cases for these filters.",
+    "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
+    "due": {
+      "on": "Due {{date}}",
+      "mileage": "Due at {{mileage}}",
+      "overdue_one": "Overdue by {{count}} day",
+      "overdue_other": "Overdue by {{count}} days",
+      "today": "Due today",
+      "in_one": "In {{count}} day",
+      "in_other": "In {{count}} days"
+    }
+  },
+  "followUp": {
+    "title": "Follow up",
+    "action": "Follow up",
+    "outcome": "Result",
+    "outcomePlaceholder": "Select result",
+    "note": "Note",
+    "followUpOn": "Resubmit on",
+    "followUpOnPast": "The day must not be in the past.",
+    "saveSuccess": "Follow-up saved.",
+    "saveError": "Could not save the follow-up.",
+    "resubmission": "Resubmit {{date}}",
+    "workOrder": "Order {{number}}",
+    "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "filterLabel": "Status",
+    "filterAria": "Filter by status",
+    "columns": {
+      "stand": "Status"
+    },
+    "stand": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done"
+    },
+    "filter": {
+      "ACTIVE": "Open and in progress",
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done",
+      "ALL": "All"
+    },
+    "outcomes": {
+      "REACHED": "Reached",
+      "NO_ANSWER": "Not reached",
+      "APPOINTMENT_BOOKED": "Appointment booked",
+      "DECLINED": "Not interested"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading history.",
+      "error": "Could not load history.",
+      "empty": "No entry yet."
+    }
+  },
+  "customerContact": {
+    "noCall": "Do not call"
   }
 }

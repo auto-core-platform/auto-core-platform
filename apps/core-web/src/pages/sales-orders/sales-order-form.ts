@@ -11,6 +11,8 @@ export interface SalesOrderItemForm {
 
 export interface SalesOrderForm {
   customer_id: string
+  /** Optional vehicle of the customer; empty string means none. */
+  vehicle_id: string
   notes: string
   items: SalesOrderItemForm[]
 }
@@ -18,6 +20,7 @@ export interface SalesOrderForm {
 /** Request body of a sales order draft: the form with numeric fields normalized. */
 export type SalesOrderPayload = {
   customer_id?: string
+  vehicle_id?: string | null
   notes?: string
   items: Array<{
     id?: string
@@ -27,10 +30,6 @@ export type SalesOrderPayload = {
     unit_price: number
     tax_rate?: number
   }>
-}
-
-export function calculateOrderTotal(items: SalesOrderItemForm[]) {
-  return items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
 }
 
 export type SalesOrderLineErrorKey = 'descriptionRequired' | 'quantityPositive' | 'priceNegative'
@@ -75,4 +74,13 @@ export function orderItemsToForm(
     unit_price: Number(item.unit_price),
     ...(item.tax_rate == null ? {} : { tax_rate: Number(item.tax_rate) }),
   }))
+}
+
+/** Plate first, then make and model; empty parts are left out. */
+type VehicleOption = { id: string; make?: string | null; model?: string | null; plate?: string | null }
+
+export function vehicleOptionLabel(vehicle: VehicleOption): string {
+  const makeModel = [vehicle.make, vehicle.model].filter((part) => part?.trim()).join(' ')
+  const plate = vehicle.plate?.trim()
+  return plate ? `${plate} · ${makeModel}` : makeModel
 }

@@ -1,15 +1,54 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
+import {
+  FOLLOW_UP_STAND_FILTERS,
+  type FollowUpStandFilter,
+} from '../../follow-up/follow-up.status.js';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 
 export class GewaehrleistungDueListQueryDto {
-  @ApiProperty({ enum: [30, 60, 90], required: true })
+  @ApiPropertyOptional({
+    enum: [30, 60, 90],
+    description: 'Required unless expiredWithinDays is set.',
+  })
+  @ValidateIf(
+    (query: GewaehrleistungDueListQueryDto) =>
+      query.expiredWithinDays === undefined,
+  )
   @Type(() => Number)
   @IsInt()
   @IsIn([30, 60, 90])
-  endsWithinDays!: 30 | 60 | 90;
+  endsWithinDays?: 30 | 60 | 90;
+
+  @ApiPropertyOptional({
+    enum: [30],
+    description:
+      'Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @IsIn([30])
+  expiredWithinDays?: 30;
+
+  @ApiPropertyOptional({
+    enum: FOLLOW_UP_STAND_FILTERS,
+    description:
+      'Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).',
+  })
+  @IsOptional()
+  @IsIn(FOLLOW_UP_STAND_FILTERS)
+  followUpStand?: FollowUpStandFilter;
 
   @ApiPropertyOptional({ enum: ['gewaehrleistung_ends_on'] })
   @IsOptional()
@@ -94,6 +133,26 @@ export class GewaehrleistungDueCustomerDto {
 
   @ApiProperty({ type: String, nullable: true })
   company_name!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+}
+
+export class GewaehrleistungDueWorkOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+
+  @ApiProperty({ type: String, nullable: true })
+  scheduled_start_at!: string | null;
 }
 
 export class GewaehrleistungDueListItemDto {
@@ -126,6 +185,18 @@ export class GewaehrleistungDueListItemDto {
 
   @ApiProperty({ type: () => GewaehrleistungDueCustomerDto })
   customer!: GewaehrleistungDueCustomerDto;
+
+  @ApiProperty({ type: () => FollowUpEntryResponseDto, nullable: true })
+  follow_up!: FollowUpEntryResponseDto | null;
+
+  @ApiProperty({ type: () => GewaehrleistungDueWorkOrderDto, nullable: true })
+  work_order!: GewaehrleistungDueWorkOrderDto | null;
+
+  @ApiProperty({
+    description:
+      'False when the customer has no active phone consent or is contact-blocked: do not call.',
+  })
+  phone_consent_allowed!: boolean;
 }
 
 export class GewaehrleistungDueListResponseDto {

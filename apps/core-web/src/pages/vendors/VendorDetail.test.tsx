@@ -8,12 +8,13 @@ import * as vendorsApi from '@/api/vendors'
 import * as brandsApi from '@/api/brands'
 import VendorDetail from './VendorDetail'
 
-const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
+  useVendorBankHistory: vi.fn(),
 }))
 
 vi.mock('@/api/brands', () => ({
@@ -152,6 +153,11 @@ describe('VendorDetail Price List & Articles integration', () => {
       data: mockArticles,
       isLoading: false,
     })
+    ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+    })
   })
 
   afterEach(() => {
@@ -171,6 +177,78 @@ describe('VendorDetail Price List & Articles integration', () => {
     }
   })
 
+  it('AUT-1835: deactivates an active vendor through the status button', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    renderComponent()
+    expect(screen.queryByTestId('vendor-inactive-badge')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Deaktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
+  })
+
+  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...mockVendor, is_active: false },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
+  })
+
+  it('AUT-1844: hides the price list import for roles without access to the admin data import', () => {
+    for (const role of ['SALES', 'ACCOUNTING'] as const) {
+      roleMock.role = role
+      renderComponent()
+      expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('AUT-1827: DEMO (read only) sees no price-list, bill or inline edit entry', () => {
+    roleMock.role = 'DEMO'
+    renderComponent()
+    expect(screen.getByRole('heading', { name: 'Stahlgruber GmbH' })).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Stahlgruber GmbH/ })).toBeNull()
+    // Payment terms are shown but cannot be edited or saved without vendor.update.
+    expect(screen.getByLabelText(/Zahlungsziel/)).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Speichern' })).toBeNull()
+    expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).toBeNull()
+    expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).toBeNull()
+  })
+
+  it('AUT-1827: ADMIN keeps the price-list, bill and inline edit entries', () => {
+    renderComponent()
+    expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).not.toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: /Stahlgruber GmbH/ })).toBeInTheDocument()
+    expect(screen.getByLabelText(/Zahlungsziel/)).not.toHaveAttribute('readonly')
+    expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
+    expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).not.toBeNull()
+  })
+
+  it('AUT-1827: a read-only role cannot change the supported brands', () => {
+    roleMock.role = 'DEMO'
+    const mutateAsync = vi.fn()
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(brandsApi.useBrands as ReturnType<typeof vi.fn>).mockReturnValue({ data: [{ id: 7, name: 'Bosch' }], isLoading: false })
+    renderComponent()
+    fireEvent.click(screen.getByRole('tab', { name: 'Marken' }))
+    const combobox = screen.getByRole('combobox', { name: /Marken/i })
+    expect(combobox).toHaveClass('pointer-events-none')
+    fireEvent.click(combobox)
+    fireEvent.click(screen.getByText('Bosch'))
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
   it('renders "+ Preisliste importieren" action button with preselected vendorId link', () => {
     renderComponent()
 
@@ -182,10 +260,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     )
   })
 
-  it('renders "Lieferanten-Artikelnummern" tab with mapped articles', () => {
+  it('renders "Artikel" tab with mapped articles', () => {
     renderComponent()
 
-    const tabTrigger = screen.getByRole('tab', { name: /Lieferanten-Artikelnummern/i })
+    const tabTrigger = screen.getByRole('tab', { name: /Artikel/i })
     expect(tabTrigger).toBeInTheDocument()
 
     fireEvent.click(tabTrigger)
@@ -209,6 +287,29 @@ describe('VendorDetail Price List & Articles integration', () => {
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({ data: undefined, isLoading: false })
     const { container } = renderComponent()
 
-    expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden.')
+    expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden (evtl. gelöscht).')
+    expect(screen.getByRole('link', { name: 'Zur Lieferantenliste' })).toHaveAttribute('href', '/vendors')
+  })
+
+  it('AUT-1840: WHEN the history tabs are shown THEN bills and orders are real links', () => {
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        ...mockVendor,
+        purchase_orders: [{ id: 'po-1', order_number: 'PO-1', status: 'SENT', createdAt: '2026-01-02T00:00:00.000Z', items: [] }],
+        purchase_invoices: [
+          { id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03', total_amount: '10' },
+        ],
+      },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByRole('link', { name: 'Bestellung PO-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
+    const tabs = screen.getAllByRole('tab')
+    fireEvent.click(tabs.find((tab) => /Rechnung/i.test(tab.textContent ?? ''))!)
+    const billLink = screen.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })
+    expect(billLink).toHaveAttribute('href', '/purchase-bills/bill-1')
+    expect(billLink).not.toHaveAttribute('tabindex', '-1')
+    expect(billLink.className).toContain('after:inset-0')
+    expect(billLink.closest('tr')).toHaveClass('relative')
   })
 })

@@ -6,6 +6,7 @@ import { useInventory } from '@/api/inventory'
 import { useLocations } from '@/api/locations'
 import { useMySites, useSiteDirectory } from '@/api/sites'
 import { buildMemberSiteIdSet, canSuggestSourceBin, resolveDefaultToSiteId } from './stock-transfer-permissions'
+import { useTransferPartStock } from './useTransferPartStock'
 import type { DraftLine } from './stock-transfer-create-parts'
 
 /** Optional start values, e.g. from the item detail: source site and one part with its quantity. */
@@ -24,6 +25,28 @@ function initialDraft(prefill?: StockTransferCreatePrefill): { fromSiteId: strin
   }
 }
 
+/** From/to site state: destination follows the default, a two-site setup preselects the other site as source. */
+function useTransferSiteState(open: boolean, initialFromSiteId: string, defaultToSiteId: string, directoryIds: string[]) {
+  const [fromSiteId, setFromSiteId] = useState(initialFromSiteId)
+  const [toSiteId, setToSiteId] = useState(defaultToSiteId)
+  const otherSiteId = defaultToSiteId && directoryIds.length === 2 ? directoryIds.find((id) => id !== defaultToSiteId) : undefined
+
+  useEffect(() => {
+    if (open) setToSiteId(defaultToSiteId)
+  }, [open, defaultToSiteId])
+
+  useEffect(() => {
+    if (open && !fromSiteId && otherSiteId) setFromSiteId(otherSiteId)
+  }, [open, fromSiteId, otherSiteId])
+
+  const swapSites = () => {
+    setFromSiteId(toSiteId)
+    setToSiteId(fromSiteId)
+  }
+
+  return { fromSiteId, setFromSiteId, toSiteId, setToSiteId, swapSites }
+}
+
 /** Sites, part search and draft lines of the new stock transfer dialog. */
 export function useStockTransferCreateForm(open: boolean, prefill?: StockTransferCreatePrefill) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -38,8 +61,12 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     mySites.map((site) => site.id),
   )
 
-  const [fromSiteId, setFromSiteId] = useState(() => initialDraft(prefill).fromSiteId)
-  const [toSiteId, setToSiteId] = useState(defaultToSiteId)
+  const { fromSiteId, setFromSiteId, toSiteId, setToSiteId, swapSites } = useTransferSiteState(
+    open,
+    initialDraft(prefill).fromSiteId,
+    defaultToSiteId,
+    siteDirectory.map((site) => site.id),
+  )
   const [searchQuery, setSearchQuery] = useState('')
   const [lines, setLines] = useState<DraftLine[]>(() => initialDraft(prefill).lines)
 
@@ -50,10 +77,7 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     { enabled: open && searchQuery.trim().length > 0 },
   )
 
-  useEffect(() => {
-    if (!open) return
-    setToSiteId(defaultToSiteId)
-  }, [open, defaultToSiteId])
+  const partStock = useTransferPartStock(open, fromSiteId, toSiteId, inventoryResponse?.data, lines)
 
   const reset = () => {
     const initial = initialDraft(prefill)
@@ -89,11 +113,14 @@ export function useStockTransferCreateForm(open: boolean, prefill?: StockTransfe
     addLine,
     updateLine,
     reset,
+    swapSites,
     showSourceBin,
     sourceBins: locations.filter((location) => location.type === 'bin'),
-    inventoryResults: inventoryResponse?.data ?? [],
+    inventoryResults: partStock.sortedResults,
+    sourceResultAvailable: partStock.sourceResultAvailable,
+    destResultAvailable: partStock.destResultAvailable,
+    sourceLineAvailable: partStock.sourceLineAvailable,
     isSearchingInventory,
-    availableFromSites: siteDirectory.filter((site) => site.id !== toSiteId),
-    availableToSites: siteDirectory.filter((site) => site.id !== fromSiteId),
+    sites: siteDirectory,
   }
 }

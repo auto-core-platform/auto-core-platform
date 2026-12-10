@@ -2,12 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatNumber } from '@/lib/format'
-import {
-  approxLeaveDays,
-  averageExpectedMinutesPerWorkday,
-  FALLBACK_AVG_WORKDAY_MINUTES,
-  type WorkScheduleDayLike,
-} from '@/lib/hr-leave-minutes'
+import { approxLeaveDays, scheduleAverageWorkdayMinutes, type WorkScheduleDayLike } from '@/lib/hr-leave-minutes'
 
 type QueryState<T> = { data?: T; isLoading: boolean; isSuccess?: boolean }
 
@@ -16,13 +11,6 @@ type RemainingLeaveBadgeProps = {
   hrMe: QueryState<{ remainingLeaveMinutes: number }>
   myLeave: QueryState<{ remainingMinutes: number }>
   schedule: QueryState<{ current: { days: WorkScheduleDayLike[] } | null }>
-}
-
-/** Average workday of the loaded schedule; 0 (unknown) while it is missing, so no number is based on a guess. */
-function averageWorkdayMinutes(schedule: RemainingLeaveBadgeProps['schedule']): number {
-  if (!schedule.isSuccess) return 0
-  const current = schedule.data?.current
-  return current ? averageExpectedMinutesPerWorkday(current.days) : FALLBACK_AVG_WORKDAY_MINUTES
 }
 
 /**
@@ -37,7 +25,7 @@ export function RemainingLeaveBadge({ year, hrMe, myLeave, schedule }: Remaining
   const minutes = myLeave.data?.remainingMinutes ?? hrMe.data?.remainingLeaveMinutes
   // No balance known (for example no employee record is linked to the account): no chip instead of "0".
   if (minutes === undefined) return null
-  const days = approxLeaveDays(minutes, averageWorkdayMinutes(schedule))
+  const days = approxLeaveDays(minutes, scheduleAverageWorkdayMinutes(schedule))
   const exact = t('leave.remainingMinutes', { minutes, year })
   const label =
     days === null ? exact : t('leave.remaining', { count: days, year, days: formatNumber(days, { maximumFractionDigits: 1 }) })

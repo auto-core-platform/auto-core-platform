@@ -15,6 +15,8 @@ const NON_DATA_CLASSES = new Set(['sr-only', 'sm:hidden', 'md:hidden', 'lg:hidde
 function isNonDataElement(element: Element): boolean {
   // Icons carry no text either.
   if (element.matches('svg')) return true
+  // Row actions inside a cell opt out of the export.
+  if (element.hasAttribute('data-csv-skip')) return true
   return Array.from(element.classList).some((name) => NON_DATA_CLASSES.has(name))
 }
 

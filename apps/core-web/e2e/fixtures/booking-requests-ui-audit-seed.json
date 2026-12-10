@@ -1,0 +1,90 @@
+{
+  "capturedWith": "seedUiAuditBooking on a fresh tenant (apps/core-api/test/ui-audit-booking.e2e-spec.ts), OnlineBookingDecisionService.list() for site MAIN on 2026-12-10T03:33:47Z (AUT-1897)",
+  "capturedAt": "2026-12-10T03:33:47.364Z",
+  "items": [
+    {
+      "id": "7e762419-23d4-4c73-a848-3b8f61b5f073",
+      "customerName": "Gerhard Moser",
+      "email": "uia-moser@demo.auto.core.at",
+      "plate": "W-5520UA",
+      "phone": null,
+      "vehicleLabel": null,
+      "message": "UIA-BR-01 · Stammkunde, Kunde und Kennzeichen passen exakt.",
+      "appointmentTypeName": "Service",
+      "bayName": "Bühne 1",
+      "slotStartAt": "2026-12-14T07:00:00.000Z",
+      "slotEndAt": "2026-12-14T09:00:00.000Z",
+      "holdExpiresAt": "2026-12-11T03:33:47.326Z"
+    },
+    {
+      "id": "cd4ca855-a1fe-4f4e-8737-98377ec99c84",
+      "customerName": "Elisabeth Wagner",
+      "email": "e.wagner.privat@example.test",
+      "plate": "W-7741UA",
+      "phone": null,
+      "vehicleLabel": null,
+      "message": "UIA-BR-02 · Stammkunde mit neuer E-Mail-Adresse.",
+      "appointmentTypeName": "Fehlerdiagnose",
+      "bayName": "Bühne 2",
+      "slotStartAt": "2026-12-14T07:00:00.000Z",
+      "slotEndAt": "2026-12-14T08:00:00.000Z",
+      "holdExpiresAt": "2026-12-11T03:33:47.326Z"
+    },
+    {
+      "id": "065bf36d-b046-497e-bd1c-70e08f72d2b9",
+      "customerName": "Andrea Steiner",
+      "email": "uia-steiner@demo.auto.core.at",
+      "plate": "W-4711XY",
+      "phone": null,
+      "vehicleLabel": "Fiat Panda",
+      "message": "UIA-BR-03 · Fremdes Kennzeichen, nicht beim Kunden hinterlegt.",
+      "appointmentTypeName": "Reifenwechsel",
+      "bayName": "Achsmessstand",
+      "slotStartAt": "2026-12-14T10:00:00.000Z",
+      "slotEndAt": "2026-12-14T10:30:00.000Z",
+      "holdExpiresAt": "2026-12-11T03:33:47.326Z"
+    },
+    {
+      "id": "2a23fdac-7978-44eb-bf49-9ce4fd5fbee5",
+      "customerName": "Johanna Huber",
+      "email": "uia-huber@demo.auto.core.at",
+      "plate": "W-123UA",
+      "phone": null,
+      "vehicleLabel": null,
+      "message": "UIA-BR-05 · Fahrzeug hat bereits einen offenen Auftrag.",
+      "appointmentTypeName": "Service",
+      "bayName": "Bühne 2",
+      "slotStartAt": "2026-12-15T07:00:00.000Z",
+      "slotEndAt": "2026-12-15T09:00:00.000Z",
+      "holdExpiresAt": "2026-12-11T03:33:47.326Z"
+    },
+    {
+      "id": "9baf2aa1-169e-4a74-8e8c-15a7c2bc302a",
+      "customerName": "Lukas Neumann",
+      "email": "lukas.neumann@example.test",
+      "plate": "W-9001NN",
+      "phone": null,
+      "vehicleLabel": null,
+      "message": "UIA-BR-04 · Neukunde ohne Fahrzeugangabe.",
+      "appointmentTypeName": "§57a-Begutachtung",
+      "bayName": "Bühne 1",
+      "slotStartAt": "2026-12-15T07:00:00.000Z",
+      "slotEndAt": "2026-12-15T08:00:00.000Z",
+      "holdExpiresAt": "2026-12-11T03:33:47.326Z"
+    },
+    {
+      "id": "6d44c25b-cb52-45ea-8a57-5d44bf4f9b4c",
+      "customerName": "Markus Gruber",
+      "email": "uia-gruber@demo.auto.core.at",
+      "plate": "G-482UA",
+      "phone": null,
+      "vehicleLabel": null,
+      "message": "UIA-BR-06 · Reservierung läuft in 1 Stunde ab.",
+      "appointmentTypeName": "Sonstiges",
+      "bayName": "Achsmessstand",
+      "slotStartAt": "2026-12-15T10:00:00.000Z",
+      "slotEndAt": "2026-12-15T11:00:00.000Z",
+      "holdExpiresAt": "2026-12-10T04:33:47.326Z"
+    }
+  ]
+}

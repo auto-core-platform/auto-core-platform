@@ -10,6 +10,7 @@ import { SiteService } from '../src/site/site.service.js';
 import { TransactionType } from '@prisma/client';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -132,7 +133,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
 
   function postAction(
     transferId: string,
-    action: 'approve' | 'ship' | 'receive' | 'return',
+    action: 'approve' | 'reject' | 'cancel' | 'ship' | 'receive' | 'return',
     body: Record<string, unknown>,
     authToken: string = token(),
   ) {
@@ -143,7 +144,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   }
 
   async function seedBinStock(siteId: string, locationId: string, qty: number) {
-    await createTenantAwarePrisma(prisma, tenant.tenantId).inventoryStock.create({
+    await createTenantAwarePrisma(
+      prisma,
+      tenant.tenantId,
+    ).inventoryStock.create({
       data: {
         tenant_id: tenant.tenantId,
         site_id: siteId,
@@ -319,9 +323,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const res = await postTransfer({
         fromSiteId: grzSiteId,
         toSiteId: mainSiteId,
-        lines: [
-          { catalogItemId, requestedQty: 1, sourceLocationId: grzBinId },
-        ],
+        lines: [{ catalogItemId, requestedQty: 1, sourceLocationId: grzBinId }],
       }).expect(201);
 
       expect(res.body.lines[0].sourceLocationId).toBe(grzBinId);
@@ -357,14 +359,10 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const res = await postTransfer({
         fromSiteId: mainSiteId,
         toSiteId: grzSiteId,
-        lines: [
-          { catalogItemId, requestedQty: 1, sourceLocationId: grzBinId },
-        ],
+        lines: [{ catalogItemId, requestedQty: 1, sourceLocationId: grzBinId }],
       }).expect(422);
 
-      expect(res.body.message).toMatch(
-        /Source location not found on the from-site/,
-      );
+      expect(res.body.code).toBe('STOCK_TRANSFER_SOURCE_BIN_INVALID');
     });
   });
 
@@ -630,18 +628,22 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // write the ledger, which now resolves the principal's user id once (+1 statement).
   // AUT-1679: the transfer reads include each line's catalog item (sku + name) as one
   // batched relation query per read, and an action reads the transfer twice (+2 statements),
-  // independent of the line count.
+  // independent of the line count. AUT-1681: StockTransfer is audited so the history can
+  // show approve/reject/cancel times; every guarded transfer update adds a constant
+  // audit snapshot + insert (+3 statements; receive updates the transfer twice, +6).
   const DISTINCT_QUANTITY_BOUND = {
-    approve: { equalQuantityStatements: 17, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 29, groupsPerExtraQuantity: 2 },
-    receive: { equalQuantityStatements: 30, groupsPerExtraQuantity: 2 },
+    approve: { equalQuantityStatements: 21, groupsPerExtraQuantity: 1 },
+    ship: { equalQuantityStatements: 33, groupsPerExtraQuantity: 2 },
+    receive: { equalQuantityStatements: 36, groupsPerExtraQuantity: 2 },
   } as const;
 
   it.each(['approve', 'ship', 'receive'] as const)(
     'AUT-861 S1: transfer %s with 10 distinct quantities pays grouped writes, not per-line writes',
     async (action) => {
       const equal = await statementsForAction(action, 10);
-      expect(equal).toBe(DISTINCT_QUANTITY_BOUND[action].equalQuantityStatements);
+      expect(equal).toBe(
+        DISTINCT_QUANTITY_BOUND[action].equalQuantityStatements,
+      );
 
       const quantities = Array.from({ length: 10 }, (_, index) => index + 2);
       const distinct = await statementsForAction(action, 10, quantities);
@@ -715,7 +717,9 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       lines: createdLines.map((line, index) => ({
         id: line.id,
         receiveQty:
-          index === 0 ? Number(line.requestedQty) + 1 : Number(line.requestedQty),
+          index === 0
+            ? Number(line.requestedQty) + 1
+            : Number(line.requestedQty),
         destLocationId: grzBinId,
       })),
     }).expect(422);
@@ -805,6 +809,204 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     expect(await onHandAt(mainBinId)).toBe(0);
   });
 
+  describe('history (GET /api/stock-transfers/:id/history, AUT-1681)', () => {
+    const UUID =
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+    function getHistory(transferId: string, authToken: string = token()) {
+      return request(app.getHttpServer())
+        .get(`/api/stock-transfers/${transferId}/history`)
+        .set('Authorization', `Bearer ${authToken}`);
+    }
+
+    /** Gives the tenant's test user a display name so the history can show a name. */
+    async function nameTestUser() {
+      await prisma.user.update({
+        where: { email: tenant.email },
+        data: { firstName: 'Anna', lastName: 'Huber' },
+      });
+    }
+
+    async function memberToken(role: 'SALES', siteIds: string[]) {
+      const unique = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+      const firebaseUid = `e2e-hist-${unique}`;
+      const email = `hist-${unique}@example.com`;
+      const user = await prisma.user.create({
+        data: {
+          firebaseUid,
+          email,
+          active_tenant_id: tenant.tenantId,
+          memberships: {
+            create: { tenant_id: tenant.tenantId, role, is_active: true },
+          },
+        },
+        select: { id: true },
+      });
+      for (const siteId of siteIds) {
+        await createTenantAwarePrisma(
+          prisma,
+          tenant.tenantId,
+        ).siteMembership.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            user_id: user.id,
+            site_id: siteId,
+            is_active: true,
+          },
+        });
+      }
+      return authService.createTestToken({
+        sub: firebaseUid,
+        email,
+        tenantId: tenant.tenantId,
+        role,
+      });
+    }
+
+    it('WHEN a transfer is approved, shipped, received twice and returned THEN the history lists every step with a name and the audit time', async () => {
+      await nameTestUser();
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const { transferId, lineId } = await shipOneLineTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        requestedQty: 3,
+        sourceLocationId: mainBinId,
+      });
+      for (const [version, key] of [
+        [3, 'aut1681-r1'],
+        [4, 'aut1681-r2'],
+      ] as const) {
+        await postAction(transferId, 'receive', {
+          expectedVersion: version,
+          idempotencyKey: key,
+          lines: [{ id: lineId, receiveQty: 1, destLocationId: grzBinId }],
+        }).expect(200);
+      }
+      await postAction(transferId, 'return', {
+        expectedVersion: 5,
+        idempotencyKey: 'aut1681-ret',
+        reason: 'NOT_ARRIVED',
+        lines: [{ id: lineId, returnQty: 1 }],
+      }).expect(200);
+
+      const history = await getHistory(transferId).expect(200);
+
+      const events = history.body as Array<{
+        kind: string;
+        occurredAt: string | null;
+        actorName: string | null;
+        lines: Array<{ sku: string; quantity: string }>;
+      }>;
+      expect(events.map((event) => event.kind)).toEqual([
+        'REQUESTED',
+        'APPROVED',
+        'SHIPPED',
+        'RECEIVED',
+        'RECEIVED',
+        'RETURNED',
+      ]);
+      for (const event of events) {
+        expect(event.occurredAt).not.toBeNull();
+        expect(event.actorName).toBe('Anna Huber');
+      }
+      expect(events[3].lines).toEqual([
+        expect.objectContaining({ quantity: '1' }),
+      ]);
+      expect(JSON.stringify(events)).not.toMatch(UUID);
+    });
+
+    it('WHEN a requested transfer is rejected with a reason THEN the history shows the audit time and the reason', async () => {
+      await nameTestUser();
+      const transferId = await createRequestedTransfer(1, [mainBinId]);
+      await postAction(transferId, 'reject', {
+        expectedVersion: 1,
+        reason: 'Kein Bedarf',
+      }).expect(201);
+
+      const history = await getHistory(transferId).expect(200);
+
+      expect(history.body.map((event: { kind: string }) => event.kind)).toEqual(
+        ['REQUESTED', 'REJECTED'],
+      );
+      expect(history.body[1]).toMatchObject({
+        reason: 'Kein Bedarf',
+        occurredAt: expect.any(String),
+      });
+      expect(history.body[1].actorName).toBe('Anna Huber');
+    });
+
+    it('WHEN a requested transfer is cancelled with a reason THEN the history shows the audit time and the reason', async () => {
+      const transferId = await createRequestedTransfer(1, [mainBinId]);
+      await postAction(transferId, 'cancel', {
+        expectedVersion: 1,
+        reason: 'Doppelt angefragt',
+      }).expect(201);
+
+      const history = await getHistory(transferId).expect(200);
+
+      expect(history.body[1]).toMatchObject({
+        kind: 'CANCELLED',
+        reason: 'Doppelt angefragt',
+        occurredAt: expect.any(String),
+      });
+    });
+
+    it.each([
+      ['TECH', 403],
+      ['ACCOUNTING', 404],
+    ] as const)(
+      'WHEN a %s member without site membership calls history THEN %i, same as the detail (TECH is mechanic-only, others are site-scoped)',
+      async (role, status) => {
+        const transferId = await createRequestedTransfer(1, [mainBinId]);
+        const bearer = await createMemberBearer(
+          prisma,
+          authService,
+          tenant,
+          role,
+        );
+        await request(app.getHttpServer())
+          .get(`/api/stock-transfers/${transferId}/history`)
+          .set('Authorization', bearer)
+          .expect(status);
+        await request(app.getHttpServer())
+          .get(`/api/stock-transfers/${transferId}`)
+          .set('Authorization', bearer)
+          .expect(status);
+      },
+    );
+
+    it('WHEN the caller is a member of neither site THEN history answers 404', async () => {
+      const transferId = await createRequestedTransfer(1, [mainBinId]);
+      const main = await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).site.findFirstOrThrow({
+        where: { id: mainSiteId },
+        select: { legal_entity_id: true },
+      });
+      const third = await runWithTenantContext(tenant.tenantId, () =>
+        siteService.createSite({
+          legalEntityId: main.legal_entity_id,
+          code: 'THR',
+          name: 'Third site',
+        }),
+      );
+      await getHistory(
+        transferId,
+        await memberToken('SALES', [third.id]),
+      ).expect(404);
+    });
+
+    it('WHEN the caller is a member of the to-site only THEN history answers 200', async () => {
+      const transferId = await createRequestedTransfer(1, [mainBinId]);
+      const res = await getHistory(
+        transferId,
+        await memberToken('SALES', [grzSiteId]),
+      ).expect(200);
+      expect(res.body[0].kind).toBe('REQUESTED');
+    });
+  });
+
   describe('to-site-only member (AUT-466 review)', () => {
     // A user with membership on GRZ only: receive and return both settle
     // against the MAIN in-transit location, which this caller cannot see.
@@ -827,16 +1029,17 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         },
         select: { id: true },
       });
-      await createTenantAwarePrisma(prisma, tenant.tenantId).siteMembership.create(
-        {
-          data: {
-            tenant_id: tenant.tenantId,
-            user_id: user.id,
-            site_id: grzSiteId,
-            is_active: true,
-          },
+      await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          site_id: grzSiteId,
+          is_active: true,
         },
-      );
+      });
       return authService.createTestToken({
         sub: firebaseUid,
         email,
@@ -873,14 +1076,66 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         {
           expectedVersion: 3,
           idempotencyKey: 'aut466-grz-only-return',
+          reason: 'NOT_ARRIVED',
           lines: [{ id: lineId, returnQty: 2 }],
         },
         grzOnlyToken,
       ).expect(200);
 
       expect(returned.body.status).toBe('COMPLETED');
+      expect(returned.body.returnReason).toBe('NOT_ARRIVED');
       expect(await onHandAt(mainBinId)).toBe(5);
       expect(await onHandAt(grzBinId)).toBe(0);
+    });
+
+    it('AUT-1671: shows source-site stock to the source site only, and only until shipping', async () => {
+      const grzOnlyToken = await createGrzOnlyToken();
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 100 }],
+      }).expect(201);
+      const transferId: string = created.body.id;
+
+      const asSource = await getDetail(transferId).expect(200);
+      expect(asSource.body.lines[0]).toMatchObject({
+        availableQty: '5',
+        availableByBin: [{ locationId: mainBinId, code: 'BIN-A1', qty: '5' }],
+      });
+
+      const asDestination = await getDetail(transferId, grzOnlyToken).expect(200);
+      expect(asDestination.body.lines[0]).toMatchObject({
+        availableQty: null,
+        availableByBin: null,
+      });
+
+      await postAction(transferId, 'approve', {
+        expectedVersion: 1,
+        lines: [{ id: created.body.lines[0].id, approvedQty: 5 }],
+      }).expect(201);
+      const approved = await getDetail(transferId).expect(200);
+      expect(approved.body.lines[0].availableQty).toBe('5');
+
+      await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: created.body.lines[0].id, sourceLocationId: mainBinId }],
+      }).expect(201);
+      const shipped = await getDetail(transferId).expect(200);
+      expect(shipped.body.lines[0]).toMatchObject({
+        availableQty: null,
+        availableByBin: null,
+      });
+
+      // Shipped goods sit in the source site's in_transit location; a new request must not count them.
+      const second = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 10 }],
+      }).expect(201);
+      const secondDetail = await getDetail(second.body.id).expect(200);
+      expect(secondDetail.body.lines[0].availableQty).toBe('0');
+      expect(secondDetail.body.lines[0].availableByBin).toEqual([]);
     });
 
     it('AUT-909: hides the source bin code from a to-site-only caller and keeps the destination bin code visible', async () => {

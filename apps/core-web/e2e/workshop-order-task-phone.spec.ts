@@ -3,6 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll, pageOverflow } from './utils/phone-layout'
+import { settledBoxes } from './utils/settled-boxes'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -52,28 +53,32 @@ test.describe('Workshop order task quick-add layout (AUT-842)', () => {
     const addButton = page.getByRole('button', { name: deWorkshop.taskList.addTask, exact: true })
     await expect(addButton).toBeVisible()
 
-    const titleBox = await title.boundingBox()
-    const inputBox = await input.boundingBox()
-    const addBtnBox = await addButton.boundingBox()
+    // The order page is still loading sections above the task card (tyre report, communication),
+    // which change height and move the card. Read all three boxes in one frame once nothing moves.
+    const { title: titleBox, input: inputBox, addButton: addBtnBox } = await settledBoxes(page, {
+      title,
+      input,
+      addButton,
+    })
 
-    expect(titleBox).not.toBeNull()
-    expect(inputBox).not.toBeNull()
-    expect(addBtnBox).not.toBeNull()
+    expect(titleBox.height).toBeGreaterThan(0)
+    expect(inputBox.height).toBeGreaterThan(0)
+    expect(addBtnBox.height).toBeGreaterThan(0)
 
     // The input must wrap to its own row below the title (not squeezed next to it on the same line)
-    expect(inputBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height - 2)
+    expect(inputBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height - 2)
 
     // The input must be wide enough to comfortably type and read (previously squeezed to ~29px)
-    expect(inputBox!.width).toBeGreaterThanOrEqual(180)
+    expect(inputBox.width).toBeGreaterThanOrEqual(180)
 
     // Button stays on the same line as the input
-    expect(Math.abs(inputBox!.y - addBtnBox!.y)).toBeLessThan(10)
+    expect(Math.abs(inputBox.y - addBtnBox.y)).toBeLessThan(10)
 
     // Verify touch targets at 375px: both input and button are at least 44px
     const quickAddContainer = input.locator('xpath=..')
     expect(await controlsShorterThan44(quickAddContainer), 'quick-add controls under 44px').toEqual([])
-    expect(inputBox!.height).toBeGreaterThanOrEqual(43.5)
-    expect(addBtnBox!.height).toBeGreaterThanOrEqual(43.5)
+    expect(inputBox.height).toBeGreaterThanOrEqual(43.5)
+    expect(addBtnBox.height).toBeGreaterThanOrEqual(43.5)
 
     // Verify no horizontal overflow at 375px
     await expectNoPageScroll(page)
@@ -99,17 +104,16 @@ test.describe('Workshop order task quick-add layout (AUT-842)', () => {
     const input = page.getByPlaceholder(deWorkshop.taskList.newTaskPlaceholder)
     await expect(input).toBeVisible()
 
-    const titleBox = await title.boundingBox()
-    const inputBox = await input.boundingBox()
+    const { title: titleBox, input: inputBox } = await settledBoxes(page, { title, input })
 
-    expect(titleBox).not.toBeNull()
-    expect(inputBox).not.toBeNull()
+    expect(titleBox.height).toBeGreaterThan(0)
+    expect(inputBox.height).toBeGreaterThan(0)
 
     // On desktop, title and quick-add sit on the same horizontal row
-    expect(Math.abs(titleBox!.y - inputBox!.y)).toBeLessThan(15)
+    expect(Math.abs(titleBox.y - inputBox.y)).toBeLessThan(15)
 
     // Input has full desktop width
-    expect(inputBox!.width).toBeGreaterThan(250)
+    expect(inputBox.width).toBeGreaterThan(250)
   })
 })
 

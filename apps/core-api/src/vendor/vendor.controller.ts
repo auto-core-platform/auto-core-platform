@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import {
   Controller,
   Get,
@@ -8,6 +9,8 @@ import {
   Put,
   Query,
   Headers,
+  ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -27,18 +30,25 @@ import {
 import { CreateVendorDto } from './dto/create-vendor.dto.js';
 import { UpdateVendorDto } from './dto/update-vendor.dto.js';
 import {
+  VendorBankChangeResponseDto,
   VendorCursorPageResponseDto,
+  VendorDuplicateCandidateDto,
   VendorPaginatedResponseDto,
   VendorResponseDto,
 } from './dto/vendor-response.dto.js';
 import { VendorListService } from './vendor-list.service.js';
-import { parseVendorSortDirection } from './vendor-list-cursor.js';
+import {
+  parseIncludeInactive,
+  parseVendorSortDirection,
+  vendorBrandWhere,
+} from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
   ApiListCursorModeQuery,
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 
 function positiveInt(value?: string): number | undefined {
@@ -69,6 +79,7 @@ function buildVendorOffsetParams(query: {
 }
 
 @Controller('vendors')
+@UseGuards(PermissionGuard)
 export class VendorController {
   constructor(
     private readonly vendorService: VendorService,
@@ -87,22 +98,54 @@ export class VendorController {
     summary: 'Bounded match count for the supplier list (ADR-0035)',
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    schema: { type: 'boolean' },
+  })
+  @ApiQuery({
+    name: 'brandIds',
+    required: false,
+    description: 'Comma-separated brand ids; suppliers carrying any of them.',
+    schema: { type: 'string' },
+  })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
   cappedCount(
     @Query('search') search?: string,
+    @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.vendorList.cappedListCount(
-      { search: search || undefined, page, pageSize },
+      {
+        search: search || undefined,
+        includeInactive: parseIncludeInactive(includeInactive),
+        brandIds: brandIds || undefined,
+        page,
+        pageSize,
+      },
       scopeContext,
     );
   }
 
   @Get()
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    description:
+      'true also lists deactivated suppliers (default: active only).',
+    schema: { type: 'boolean' },
+  })
+  @ApiQuery({
+    name: 'brandIds',
+    required: false,
+    description: 'Comma-separated brand ids; suppliers carrying any of them.',
+    schema: { type: 'string' },
+  })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
   @ApiQuery({
@@ -127,6 +170,7 @@ export class VendorController {
   })
   async findAll(
     @Query('search') search?: string,
+    @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('sortField') sortField?: string,
@@ -134,12 +178,16 @@ export class VendorController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
+    const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
       return this.vendorList.findAllWithCursor(
         {
           search: search || undefined,
+          includeInactive: withInactive,
+          brandIds: brandIds || undefined,
           page,
           pageSize,
           sortField,
@@ -158,12 +206,21 @@ export class VendorController {
         sortField,
         sortDirection,
       }),
+      vendorBrandWhere(brandIds),
+      withInactive,
     );
   }
 
-  private async findAllOffset(queryParams: QueryParams) {
-    if (Object.keys(queryParams).length === 0) {
-      const result = await this.vendorService.findAll();
+  private async findAllOffset(
+    queryParams: QueryParams,
+    brandWhere: Prisma.VendorWhereInput | undefined,
+    includeInactive: boolean,
+  ) {
+    if (Object.keys(queryParams).length === 0 && !brandWhere) {
+      const result = await this.vendorService.findAll(
+        undefined,
+        includeInactive,
+      );
       return {
         data: result.data,
         meta: {
@@ -179,7 +236,15 @@ export class VendorController {
       ['name', 'email', 'account_number', 'createdAt'],
       ['name', 'email', 'account_number'],
     );
-    const result = await this.vendorService.findAll(prismaQuery);
+    const result = await this.vendorService.findAll(
+      brandWhere
+        ? {
+            ...prismaQuery,
+            where: { AND: [prismaQuery.where ?? {}, brandWhere] },
+          }
+        : prismaQuery,
+      includeInactive,
+    );
     return {
       data: result.data,
       meta: {
@@ -191,9 +256,30 @@ export class VendorController {
     };
   }
 
+  @Get('duplicates')
+  @ApiOperation({
+    operationId: 'VendorController_findDuplicates',
+    summary: 'Vendors of the tenant with the same name or email (AUT-1833)',
+  })
+  @ApiQuery({ name: 'name', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'email', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({ type: [VendorDuplicateCandidateDto] })
+  findDuplicates(
+    @Query('name') name?: string,
+    @Query('email') email?: string,
+    @Query('excludeId') excludeId?: string,
+  ) {
+    return this.vendorService.findDuplicateCandidates({
+      name,
+      email,
+      excludeId,
+    });
+  }
+
   @Get(':id')
   @ApiOkResponse({ type: VendorResponseDto })
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.vendorService.findOne(id);
   }
 
@@ -210,6 +296,12 @@ export class VendorController {
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
   async getArticles(@Param('id') id: string) {
     return this.vendorService.getArticles(id);
+  }
+
+  @Get(':id/bank-history')
+  @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
+  async getBankHistory(@Param('id') id: string) {
+    return this.vendorService.getBankHistory(id);
   }
 
   @Delete(':id')

@@ -2,14 +2,49 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+]) {
+  test(`AUT-1630 create-invoice is disabled and explained for an order without items (${viewport.width}px)`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    const order = { ...createMockSalesOrder({ id: 'so-empty', status: 'DRAFT' }), items: [], invoice: null }
+    await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toBeDisabled()
+    await expect(page.getByTestId('create-invoice-no-items-hint')).toHaveText(deSales.orders.detail.createInvoiceNoItems)
+    const body = await page.screenshot()
+    if (viewport.width === 1280) {
+      await testInfo.attach('sales-order-create-invoice-no-items-hint-de', { body, contentType: 'image/png' })
+    } else {
+      await testInfo.attach('sales-order-create-invoice-no-items-hint-de-375', { body, contentType: 'image/png' })
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 test('AUT-705 opens the shared create-invoice confirmation from the current sales order', async ({ page }, testInfo) => {
-  const order = { ...createMockSalesOrder({ id: 'so-parity', status: 'DRAFT' }), items: [] }
+  const order = { ...createMockSalesOrder({ id: 'so-parity', status: 'DRAFT' }), items: [{ id: 'line-1' }] }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
     route.fulfill({ json: order }),
   )
@@ -87,7 +122,7 @@ test.describe('Sales orders delete (AUT-933)', () => {
 })
 
 /** Collects what the AUT-1628 acceptance criterion "no new console or network errors" forbids. */
-function collectFlowErrors(page: Page) {
+function collectFlowErrors(page: Page, apiPattern = /\/api\/sales-orders/) {
   const errors: string[] = []
   page.on('console', (message) => {
     // Resource-load errors of unmocked, unrelated endpoints are covered by the response check below.
@@ -95,7 +130,7 @@ function collectFlowErrors(page: Page) {
   })
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('response', (res) => {
-    if (/\/api\/sales-orders/.test(res.url()) && res.status() >= 400) errors.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+    if (apiPattern.test(res.url()) && res.status() >= 400) errors.push(`${res.request().method()} ${res.url()} ${res.status()}`)
   })
   return errors
 }
@@ -135,7 +170,7 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
 
   test('list shows the new status after creating the invoice and going back', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
-    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [], invoice: null }
+    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [{ id: 'line-1' }], invoice: null }
     let invoiceCreated = false
     const rows = [draft]
     await mockCursorList(page, { path: '/api/sales-orders', rows })
@@ -195,7 +230,7 @@ test.describe('Sales orders infinite list (AUT-944)', () => {
     await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
     const desktopRow = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1001' })
     await expect(desktopRow.getByText(CARD_DATE_LABEL)).toBeVisible()
-    await expect(desktopRow.getByText('Skoda Octavia')).toBeVisible()
+    await expect(desktopRow.getByText('W-1001 · Skoda Octavia')).toBeVisible()
     await testInfo.attach('sales-orders-card-date-vehicle-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -479,6 +514,9 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+      route.fulfill({ json: { ...customer, vehicles: [] } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill({ json: createMockListResponse([customer]) }),
     )
@@ -563,6 +601,9 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
         route.fulfill({ json: createMockListResponse([customer]) }),
       )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+        route.fulfill({ json: { ...customer, vehicles: [] } }),
+      )
       await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
         route.fulfill({ json: createMockListResponse([part]) }),
       )
@@ -603,6 +644,35 @@ test.describe('Sales order line validation (AUT-1616)', () => {
   }
 })
 
+/** Mocks the shell calls the page makes besides the order (unmocked they answer 502 without a backend). */
+async function mockShellCalls(page: Page) {
+  await ensureDefaultScopeContextHandshake(page)
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+}
+
+/** Collects console errors, page errors and failed responses, plus any create-invoice request. */
+function watchPageHealth(page: Page) {
+  const consoleErrors: string[] = []
+  const pageErrors: string[] = []
+  const failedResponses: string[] = []
+  const createInvoiceRequests: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('response', (response) => {
+    if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`)
+  })
+  page.on('request', (request) => {
+    if (request.url().includes('/create-invoice')) createInvoiceRequests.push(request.url())
+  })
+  return { consoleErrors, pageErrors, failedResponses, createInvoiceRequests }
+}
+
 test.describe('Sales order free line (AUT-1623)', () => {
   test.use({ viewport: PHONE })
 
@@ -627,6 +697,9 @@ test.describe('Sales order free line (AUT-1623)', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+      route.fulfill({ json: { ...customer, vehicles: [] } }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
       route.fulfill({ json: createMockListResponse([]) }),
@@ -685,25 +758,35 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
   test('offers opening the draft instead of creating a second invoice', async ({ page }, testInfo) => {
     const order = {
       ...createMockSalesOrder({ id: 'so-has-draft', status: 'CONFIRMED' }),
-      items: [],
-      invoice: { id: 'inv-draft-1', invoice_number: null },
+      items: [{ id: 'line-1' }],
+      invoice: { id: 'inv-draft-1', invoice_number: null, draft_number: 'RE-D-14', status: 'DRAFT' },
     }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )
+    await mockShellCalls(page)
+    const health = watchPageHealth(page)
     await page.goto(`/sales-orders/${order.id}`)
 
     const action = page.locator('[data-action-id="salesOrder.createInvoice"]')
     await expect(action).toHaveText(deSales.orders.detail.openInvoiceDraft)
-    await testInfo.attach('sales-order-open-invoice-draft-de', { body: await page.screenshot(), contentType: 'image/png' })
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText('RE-D-14')
+    await expect(card).toContainText(deSales.orders.detail.openInvoiceDraft)
+    expect(health.failedResponses).toEqual([])
+    expect(health.pageErrors).toEqual([])
+    expect(health.consoleErrors).toEqual([])
+    await card.scrollIntoViewIfNeeded()
+    await testInfo.attach('sales-order-open-invoice-draft-de', { body: await card.screenshot(), contentType: 'image/png' })
 
-    await action.click()
+    await card.getByRole('link', { name: deSales.orders.detail.openInvoiceDraft }).click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-1\/edit/)
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect(health.createInvoiceRequests).toEqual([])
   })
 
   test('a refused create (race) shows the message and opens the existing draft', async ({ page }, testInfo) => {
-    const order = { ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }), items: [], invoice: null }
+    const order = { ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }), items: [{ id: 'line-1' }], invoice: null }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )
@@ -725,6 +808,295 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await expect(page.getByText(deErrors.codes.SALES_ORDER_HAS_INVOICE).first()).toBeVisible()
     await testInfo.attach('sales-order-existing-invoice-redirect-de', { body: await page.screenshot(), contentType: 'image/png' })
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-draft-2\/edit/)
+  })
+
+  test('shows the issued invoice number, status and a link to its detail at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const order = {
+      ...createMockSalesOrder({ id: 'so-has-issued', status: 'CONFIRMED' }),
+      items: [],
+      invoice: { id: 'inv-issued-1', invoice_number: 'RE-2026-0012', draft_number: 'RE-D-12', status: 'ISSUED' },
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await mockShellCalls(page)
+    const health = watchPageHealth(page)
+    await page.goto(`/sales-orders/${order.id}`)
+
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText('RE-2026-0012')
+    expect(health.failedResponses).toEqual([])
+    expect(health.pageErrors).toEqual([])
+    expect(health.consoleErrors).toEqual([])
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('sales-order-issued-invoice-card-de-375', { body: await card.screenshot(), contentType: 'image/png' })
+
+    await card.getByRole('link', { name: deSales.orders.detail.openInvoice }).click()
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-issued-1$/)
+    expect(health.createInvoiceRequests).toEqual([])
+  })
+
+  test('shows no invoice card while the order has no invoice', async ({ page }) => {
+    const order = { ...createMockSalesOrder({ id: 'so-no-invoice', status: 'CONFIRMED' }), items: [], invoice: null }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toHaveText(deSales.orders.detail.createInvoice)
+    await expect(page.getByTestId('sales-order-invoice-card')).toHaveCount(0)
+  })
+})
+
+test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
+  const line = (id: string, description: string, quantity: string, unit_price: string, total: string, tax_rate = 20) => ({
+    id,
+    description,
+    quantity,
+    unit_price,
+    total,
+    tax_rate,
+    picked_quantity: '0',
+  })
+  const parts = [line('l1', 'Ölfilter', '2.00', '18.00', '36.00'), line('l2', 'Öl', '1.00', '63.00', '63.00')]
+
+  for (const [label, viewport] of [
+    ['375', PHONE],
+    ['1280', { width: 1280, height: 800 }],
+  ] as const) {
+    test(`detail shows net, VAT and gross ${label}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const order = { ...createMockSalesOrder({ id: 'so-tax-1', total_amount: '99.00' }), items: parts }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+        route.fulfill({ json: order }),
+      )
+      await page.goto(`/sales-orders/${order.id}`)
+
+      const totals = page.getByTestId('order-totals')
+      await expect(totals).toContainText(deSales.orders.totals.net)
+      await expect(page.getByTestId('order-total-net')).toContainText('99,00')
+      await expect(page.getByTestId('order-total-tax-20')).toContainText('19,80')
+      await expect(page.getByTestId('order-total-gross')).toContainText('118,80')
+      await expect(page.getByRole('cell').filter({ hasText: /^USt\.\s*20 %$/ }).or(page.getByRole('cell', { name: '20 %', exact: true }))).toHaveCount(2)
+      if (label === '1280') {
+        const description = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.description }).boundingBox())!
+        const qty = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.qty, exact: true }).boundingBox())!
+        expect(description.width).toBeGreaterThanOrEqual(128)
+        expect(description.x + description.width).toBeLessThanOrEqual(qty.x)
+      }
+      await totals.scrollIntoViewIfNeeded()
+      await testInfo.attach(`sales-order-detail-net-vat-gross-de-${label}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('detail columns stay inside the card just above the table breakpoint (1200px)', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 800 })
+    const order = { ...createMockSalesOrder({ id: 'so-tax-4', total_amount: '99.00' }), items: parts }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await page.goto(`/sales-orders/${order.id}`)
+    const table = (await page.getByRole('table', { name: deSales.orders.detail.tableAria }).boundingBox())!
+    const net = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.total, exact: true }).boundingBox())!
+    expect(net.x + net.width).toBeLessThanOrEqual(table.x + table.width)
+  })
+
+  test('list header names the column net', async ({ page }, testInfo) => {
+    const order = { ...createMockSalesOrder({ id: 'so-tax-2', total_amount: '99.00' }), items: parts }
+    await mockCursorList(page, { path: '/api/sales-orders', rows: [order] })
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+    await expect(page.getByRole('columnheader', { name: deSales.orders.list.columns.total })).toBeVisible()
+    await testInfo.attach('sales-order-list-net-header-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('editor shows the VAT column and gross once the server assigned the rate', async ({ page }, testInfo) => {
+    await page.setViewportSize(PHONE)
+    const customer = createMockCustomer({ id: 'cust-tax', first_name: 'Ada', last_name: 'Lovelace' })
+    const part = createMockInventoryItem({ id: 'part-tax', sku: 'OIL-1', name: 'Oil', price: 63 })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-tax-3', customer, total_amount: '63.00' }),
+      items: [line('l1', 'OIL-1 - Oil', '1.00', '63.00', '63.00')],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, json: saved() })
+        : route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-tax-3'), (route) => route.fulfill({ json: saved() }))
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OIL-1/ }).click()
+
+    await expect(page.getByTestId('order-total-gross')).toContainText('75,60')
+    await expect(page.getByTestId('order-total-tax-20')).toContainText('12,60')
+    const rate = page.getByTestId('sales-order-tax-rate-0')
+    await expect(rate).toContainText('20 %')
+    await rate.click()
+    await expect(page.getByRole('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
+    await page.getByRole('option', { name: '0 %', exact: true }).click()
+    await expect(rate).toContainText('0 %')
+    await rate.click()
+    await expect(page.getByRole('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
+    await page.keyboard.press('Escape')
+    expect((await rate.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(88)
+    const price = page.locator('input[type="number"]').nth(1)
+    await expect(price).toHaveValue('63')
+    expect((await price.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(80)
+    await testInfo.attach('sales-order-editor-vat-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('Sales order vehicle (AUT-1626)', () => {
+  test.use({ viewport: PHONE })
+
+  const golf = { id: 'veh-golf', make: 'VW', model: 'Golf', year: 2018, vin: 'WVWZZZ1JZXW000001', plate: 'W-12345A' }
+  const polo = { id: 'veh-polo', make: 'VW', model: 'Polo', year: 2020, vin: 'WVWZZZ1JZXW000002', plate: 'W-67890B' }
+
+  async function mockOrderApis(page: import('@playwright/test').Page, vehicles: unknown[], bodies: Array<Record<string, unknown>>) {
+    const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Markus', last_name: 'Gruber' })
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'BRK-1', name: 'Brake pads', price: 40 })
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-veh-1', order_number: 'SO-2026-0700', status: 'DRAFT', customer }),
+      vehicle_id: (bodies.at(-1)?.vehicle_id as string | null) ?? null,
+      vehicle: vehicles.find((v) => (v as { id: string }).id === bodies.at(-1)?.vehicle_id) ?? null,
+      items: [{ id: 'line-1' }],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+      route.fulfill({ json: { ...customer, vehicles } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() === 'POST') {
+        bodies.push(route.request().postDataJSON())
+        await route.fulfill({ status: 201, json: saved() })
+        return
+      }
+      await route.fulfill({ json: createMockListResponse([saved()]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-veh-1'), (route) =>
+      route.fulfill({ json: saved() }),
+    )
+  }
+
+  test('picks one of the customer vehicles, saves it and shows the plate in list and detail', async ({ page }, testInfo) => {
+    const bodies: Array<Record<string, unknown>> = []
+    const errors = collectFlowErrors(page, /\/api\//)
+    await mockScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await mockOrderApis(page, [golf, polo], bodies)
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+
+    const vehicleSelect = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
+    await expect(vehicleSelect).toBeVisible()
+    await vehicleSelect.click()
+    await expect(page.getByRole('option', { name: /W-67890B/ })).toBeVisible()
+    await page.getByRole('option', { name: /W-12345A/ }).click()
+    await expect(vehicleSelect).toContainText('W-12345A')
+    expect((await vehicleSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-vehicle-picked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /BRK-1/ }).click()
+    await expect.poll(() => bodies.at(-1)?.vehicle_id).toBe('veh-golf')
+
+    await page.getByRole('button', { name: deSales.orders.create.done }).click()
+    await expect(page).toHaveURL(/\/sales-orders\/so-veh-1$/)
+    const vehicleLink = page.getByRole('link', { name: /W-12345A/ })
+    await expect(vehicleLink).toHaveAttribute('href', '/vehicles/veh-golf')
+    expect((await vehicleLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('sales-order-detail-vehicle-link-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await mockCursorList(page, {
+      path: '/api/sales-orders',
+      rows: [createMockSalesOrder({ id: 'so-veh-1', order_number: 'SO-2026-0700', status: 'DRAFT', vehicle: golf })],
+    })
+    await page.goto('/sales-orders')
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-0700' })).toContainText('W-12345A')
+    await testInfo.attach('sales-order-list-plate-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('preselects the only vehicle of the customer', async ({ page }, testInfo) => {
+    const bodies: Array<Record<string, unknown>> = []
+    await mockOrderApis(page, [golf], bodies)
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+    const vehicleSelect = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
+    await expect(vehicleSelect).toContainText('W-12345A')
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /BRK-1/ }).click()
+    await expect.poll(() => bodies.at(-1)?.vehicle_id).toBe('veh-golf')
+    await testInfo.attach('sales-order-vehicle-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('changing the customer clears the chosen vehicle', async ({ page }) => {
+    const bodies: Array<Record<string, unknown>> = []
+    const patches: Array<Record<string, unknown>> = []
+    await mockOrderApis(page, [golf], bodies)
+    const other = createMockCustomer({ id: 'cust-so-2', first_name: 'Eva', last_name: 'Berger' })
+    const markus = createMockCustomer({ id: 'cust-so-1', first_name: 'Markus', last_name: 'Gruber' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([markus, other]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-2'), (route) =>
+      route.fulfill({ json: { ...other, vehicles: [] } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-veh-1'), async (route) => {
+      if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
+      await route.fulfill({ json: { id: 'so-veh-1', items: [] } })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /BRK-1/ }).click()
+    await expect.poll(() => bodies.at(-1)?.vehicle_id).toBe('veh-golf')
+
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Eva Berger/i }).click()
+    await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
+    await expect.poll(() => patches.at(-1)).toMatchObject({ customer_id: 'cust-so-2', vehicle_id: null })
+  })
+
+  test('customer without vehicles shows no vehicle field and sends none', async ({ page }, testInfo) => {
+    const bodies: Array<Record<string, unknown>> = []
+    await mockOrderApis(page, [], bodies)
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Markus Gruber/i }).click()
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /BRK-1/ }).click()
+    await expect.poll(() => bodies.at(-1)?.customer_id).toBe('cust-so-1')
+    await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
+    expect(bodies.at(-1)?.vehicle_id).toBeNull()
+    await testInfo.attach('sales-order-no-vehicles-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

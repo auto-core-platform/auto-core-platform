@@ -37,6 +37,7 @@ import {
   findDefaultSalesOrders,
   findPaginatedSalesOrders,
   isSalesOrderFindManyArgs,
+  SALES_ORDER_INVOICE_SELECT,
   type PublicSalesOrder,
 } from '../helpers/sales-order-query.helpers.js';
 import {
@@ -60,6 +61,13 @@ function orderAlreadyHasInvoice(invoiceId?: string) {
     code: 'SALES_ORDER_HAS_INVOICE',
     message: 'Order already has an invoice',
     ...(invoiceId ? { invoiceId } : {}),
+  });
+}
+
+function orderHasNoItems() {
+  return new UnprocessableEntityException({
+    code: 'SALES_ORDER_NO_ITEMS',
+    message: 'Order has no items',
   });
 }
 
@@ -220,7 +228,7 @@ export class SalesOrderService {
         },
         customer: true,
         vehicle: true,
-        invoice: { select: { id: true, invoice_number: true } },
+        invoice: SALES_ORDER_INVOICE_SELECT,
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
@@ -437,6 +445,10 @@ export class SalesOrderService {
 
     if (order.invoice) {
       throw orderAlreadyHasInvoice(order.invoice.id);
+    }
+
+    if (order.items.length === 0) {
+      throw orderHasNoItems();
     }
 
     // 1. Calculate Invoice Totals using the shared snapshot-parity calculation

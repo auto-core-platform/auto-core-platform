@@ -37,6 +37,9 @@ type VehicleRegulatorySectionProps = {
   values: VehicleRegulatoryValues
   onChange: (patch: Partial<VehicleRegulatoryValues>) => void
   mode: 'form' | 'inline'
+  /** Form mode: CO₂ fields to flag with the range message (set by the dialog on submit). */
+  co2Errors?: Partial<Record<'co2_wltp_g_km' | 'co2_nedc_g_km', true>>
+  co2ErrorMessage?: string
   renderInlineField?: (
     field: keyof VehicleRegulatoryValues,
     label: string,
@@ -118,6 +121,8 @@ export function VehicleRegulatorySection({
   values,
   onChange,
   mode,
+  co2Errors,
+  co2ErrorMessage,
   renderInlineField,
 }: VehicleRegulatorySectionProps) {
   const localized = useLocalizedCopy()
@@ -197,6 +202,7 @@ export function VehicleRegulatorySection({
             min={0}
             max={600}
             aria-label={localized(VEHICLE_REGULATORY_FIELDS.co2Wltp)}
+            aria-invalid={co2Errors?.co2_wltp_g_km ? true : undefined}
             value={toInputString(values.co2_wltp_g_km)}
             onChange={(event) => {
               try {
@@ -206,6 +212,7 @@ export function VehicleRegulatorySection({
               }
             }}
           />
+          {co2Errors?.co2_wltp_g_km && <span role="alert" className="text-sm text-destructive">{co2ErrorMessage}</span>}
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{localized(VEHICLE_REGULATORY_FIELDS.co2Nedc)}</span>
@@ -214,6 +221,7 @@ export function VehicleRegulatorySection({
             min={0}
             max={600}
             aria-label={localized(VEHICLE_REGULATORY_FIELDS.co2Nedc)}
+            aria-invalid={co2Errors?.co2_nedc_g_km ? true : undefined}
             value={toInputString(values.co2_nedc_g_km)}
             onChange={(event) => {
               try {
@@ -223,6 +231,7 @@ export function VehicleRegulatorySection({
               }
             }}
           />
+          {co2Errors?.co2_nedc_g_km && <span role="alert" className="text-sm text-destructive">{co2ErrorMessage}</span>}
         </label>
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">

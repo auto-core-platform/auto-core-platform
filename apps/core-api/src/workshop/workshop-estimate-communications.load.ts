@@ -12,6 +12,15 @@ import {
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { findOrderInScope } from './workshop-estimate-order-access.js';
 
+function actorName(
+  user: { firstName: string | null; lastName: string | null } | null,
+): string | null {
+  const name = [user?.firstName, user?.lastName]
+    .filter((part): part is string => !!part)
+    .join(' ');
+  return name === '' ? null : name;
+}
+
 export async function loadWorkshopOrderCommunications(
   prisma: PrismaService,
   scope: EstimateScope,
@@ -23,7 +32,13 @@ export async function loadWorkshopOrderCommunications(
       tenant_id: scope.tenantId,
       estimate: { workshop_order_id: orderId, site_id: scope.siteId },
     },
-    select: { id: true, version: true },
+    select: {
+      id: true,
+      version: true,
+      sent_at: true,
+      sent_channel: true,
+      sent_by_user: { select: { firstName: true, lastName: true } },
+    },
   });
   const versionIds = versions.map((version) => version.id);
   const [emails, readyEmails, approvals, overrunRecords] = await Promise.all([
@@ -97,8 +112,22 @@ export async function loadWorkshopOrderCommunications(
   const versionNumbers = new Map(
     versions.map((version): [string, number] => [version.id, version.version]),
   );
+  const sentVersions = versions.flatMap((version) =>
+    version.sent_at === null
+      ? []
+      : [
+          {
+            id: version.id,
+            version: version.version,
+            sent_at: version.sent_at,
+            sent_channel: version.sent_channel,
+            actor_name: actorName(version.sent_by_user),
+          },
+        ],
+  );
   return {
     data: buildWorkshopOrderCommunications({
+      sentVersions,
       emails,
       readyEmails,
       approvals,

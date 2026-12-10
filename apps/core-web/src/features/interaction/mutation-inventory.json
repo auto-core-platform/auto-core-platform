@@ -170,6 +170,13 @@
       "serverConfirmedReason": "Adding lines writes quantities and unit costs and can change the order total. Prices and quantities stay server-confirmed."
     },
     {
+      "operationId": "purchase-order.delivery-date.update",
+      "owningHook": "useUpdatePODeliveryDate",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects delivery dates on completed orders and impossible dates, so the saved value is only shown after the server confirms it."
+    },
+    {
       "operationId": "purchase-order.item.update",
       "owningHook": "useUpdatePOItem",
       "sourceFile": "api/purchase-orders.ts",
@@ -311,6 +318,12 @@
       "serverConfirmedReason": "The server creates the workshop task and links the notice to the order; it validates vehicle, type and that the notice is still open."
     },
     {
+      "operationId": "vehicle.notice.add-tasks",
+      "owningHook": "useAddNoticeTasks",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates each workshop task and links its notice to the order; it validates vehicle, site, type and that the notice is still open, so every item has its own result."
+    },
+    {
       "operationId": "vehicle.create",
       "owningHook": "useCreateVehicle",
       "classification": "server-confirmed",
@@ -335,6 +348,25 @@
       "serverConfirmedReason": "Recording a Pickerl contact log validates phone consent rules, writes an audit entry and may immediately revoke phone consent on the server."
     },
     {
+      "operationId": "follow-up.record",
+      "owningHook": "useRecordFollowUp",
+      "sourceFile": "api/follow-up.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Recording a follow-up entry validates the resubmission day, makes it the current entry of the case (a partial unique index allows one current entry per case; a concurrent second save gets a 409) and writes an audit entry on the server."
+    },
+    {
+      "operationId": "vehicle.pickerl.hide",
+      "owningHook": "useHidePickerlVehicle",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Hiding a vehicle from the Pickerl due list stores the reason and actor on the server and writes an audit entry; the list is refetched from the server."
+    },
+    {
+      "operationId": "vehicle.pickerl.unhide",
+      "owningHook": "useUnhidePickerlVehicle",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Showing a hidden vehicle again deletes the hide record on the server and writes an audit entry; the list is refetched from the server."
+    },
+    {
       "operationId": "vehicle-stock.patch",
       "owningHook": "usePatchVehicleStock",
       "classification": "conditional",
@@ -345,6 +377,18 @@
       "owningHook": "useCreateVehiclePurchase",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Purchase creation assigns the purchase number and cost basis and checks the fiscal lock date."
+    },
+    {
+      "operationId": "vehicle-stock.cost.create",
+      "owningHook": "useCreateVehicleCost",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Booking external cost changes the cost basis and margin and the server checks the fiscal lock date, site and stock status."
+    },
+    {
+      "operationId": "vehicle-stock.cost.reverse",
+      "owningHook": "useReverseVehicleCost",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a cost appends a counter entry that changes the cost basis; the server allows each entry to be cancelled only once."
     },
     {
       "operationId": "vehicle-stock.purchase.update",
@@ -451,6 +495,20 @@
       "serverConfirmedReason": "A discount changes the price and the tax. The server recalculates both."
     },
     {
+      "operationId": "invoice.draft.regenerate",
+      "owningHook": "useRegenerateDraftInvoice",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rebuilds the draft lines and totals from the current order."
+    },
+    {
+      "operationId": "invoice.draft.discard",
+      "owningHook": "useDiscardDraftInvoice",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server deletes the draft only while it is still a draft."
+    },
+    {
       "operationId": "invoice.issue",
       "owningHook": "useIssueInvoice",
       "sourceFile": "api/invoices.ts",
@@ -484,6 +542,13 @@
       "sourceFile": "api/sales-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Releasing picks moves stock back to its source bins; the server decides what is still reserved, so the client cannot predict the result."
+    },
+    {
+      "operationId": "sales.order.advanceStatus",
+      "owningHook": "useAdvanceSalesOrderStatus",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the allowed status transition and the caller's right; the client cannot predict a rejection."
     },
     {
       "operationId": "sales.order.delete",
@@ -554,6 +619,20 @@
       "sourceFile": "api/usePurchaseInvoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Cancelling a payment reopens the bill. The server confirms the status."
+    },
+    {
+      "operationId": "purchase-invoice.cancel",
+      "owningHook": "useCancelPurchaseInvoice",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling a posted bill releases order quantities. The server confirms the status and rejects bills with payments."
+    },
+    {
+      "operationId": "purchase-invoice.copyAsDraft",
+      "owningHook": "useCopyPurchaseInvoiceAsDraft",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The copy reserves order quantities again. The server confirms the new draft."
     },
     {
       "operationId": "purchase-invoice.delete",
@@ -629,6 +708,13 @@
       "sourceFile": "api/tenant-members.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Resending creates a fresh sign-in link and sends an e-mail on the server, so the client shows the result only after the server reports whether the mail went out."
+    },
+    {
+      "operationId": "tenant-member.setSites",
+      "owningHook": "useSetTenantMemberSites",
+      "sourceFile": "api/tenant-members.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Replacing a member's site memberships revokes access scopes and clears an active site on the server, so the checkboxes show the saved selection only after the server confirms."
     },
     {
       "operationId": "custom-field.create",

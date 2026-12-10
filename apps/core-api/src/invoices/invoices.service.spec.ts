@@ -1,3 +1,4 @@
+import { jest as esmJest } from '@jest/globals';
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -12,7 +13,15 @@ import { AuditService } from '../audit/audit.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
-import { InvoicesService } from './invoices.service.js';
+
+esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
+  loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
+  assertDraftMatchesOrder: async () => undefined,
+  executeRegenerateDraftInvoice: async () => undefined,
+  executeDiscardDraftInvoice: async () => undefined,
+}));
+
+const { InvoicesService } = await import('./invoices.service.js');
 
 function expectNoIdentityResolutionState(vehicleView: unknown) {
   expect(vehicleView).not.toHaveProperty('identity_resolution_generation');
@@ -20,7 +29,7 @@ function expectNoIdentityResolutionState(vehicleView: unknown) {
 }
 
 describe('InvoicesService', () => {
-  let service: InvoicesService;
+  let service: InstanceType<typeof InvoicesService>;
 
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),

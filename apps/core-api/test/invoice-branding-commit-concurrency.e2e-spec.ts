@@ -294,7 +294,7 @@ describe('invoice branding commitment lock order (e2e)', () => {
       .send({
         seller_type: 'VENDOR',
         vendor_id: vendorId,
-        vin: `AUT323${randomUUID().replaceAll('-', '').slice(0, 14)}`,
+        vin: `WVW${randomUUID().replaceAll('-', '').slice(0, 14).toUpperCase()}`,
         make: 'Volkswagen',
         model: 'Concurrent stock vehicle',
         year: 2018,

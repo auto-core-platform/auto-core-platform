@@ -15,9 +15,16 @@ export const WORKSHOP_ESTIMATE_BRANDED_TEMPLATE_VERSION =
  */
 export const CUSTOMER_ESTIMATE_SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
 
-/** Orders that can still take a new estimate. COMPLETED and INVOICED are closed. */
+/**
+ * Orders that can still take a new estimate. SCHEDULED orders qualify so the advisor can quote before
+ * the appointment (AUT-1919). COMPLETED and INVOICED are closed.
+ */
 export const WORKSHOP_ESTIMATE_OPEN_ORDER_STATUSES: readonly WorkshopOrderStatus[] =
-  [WorkshopOrderStatus.INTAKE, WorkshopOrderStatus.IN_PROGRESS];
+  [
+    WorkshopOrderStatus.SCHEDULED,
+    WorkshopOrderStatus.INTAKE,
+    WorkshopOrderStatus.IN_PROGRESS,
+  ];
 
 export function isCustomerEstimateSendEnabled(): boolean {
   return process.env[CUSTOMER_ESTIMATE_SEND_FLAG] === 'true';

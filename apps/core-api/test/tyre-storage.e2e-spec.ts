@@ -8,6 +8,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { assertSetMatchesEventLedger } from '../src/tyre-storage/tyre-set-event.helpers.js';
 import { evaluateTyreWheel } from '../src/tyre-measurement/tyre-evaluation.js';
 import { TyreStorageClock } from '../src/tyre-storage/tyre-storage.clock.js';
+import { TyreStorageService } from '../src/tyre-storage/tyre-storage.service.js';
 import { normalizePlate } from '../src/vehicle/vehicle-plate.util.js';
 import {
   cleanupTestTenantGraph,
@@ -657,19 +658,49 @@ describe('Tyre storage (e2e)', () => {
       .expect(201);
 
     const setId = createRes.body.id;
-    const [first, second] = await Promise.all([
-      request(app.getHttpServer())
-        .post(`/api/tyre-sets/${setId}/move`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ locationId: storageLocation2Id }),
-      request(app.getHttpServer())
-        .post(`/api/tyre-sets/${setId}/move`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ locationId: storageLocation3Id }),
-    ]);
+    // Promise.all does not make the requests overlap: when one move commits before the other reads the set,
+    // both are valid moves in a row and both return 200. Hold each move after its read until both have read,
+    // so both write against the same state and the compare-and-set lets exactly one win.
+    const service = TyreStorageService.prototype as unknown as {
+      resolveEventTarget: (...args: unknown[]) => Promise<unknown>;
+    };
+    const readTarget = service.resolveEventTarget;
+    let reads = 0;
+    let bothRead!: () => void;
+    const bothReadGate = new Promise<void>((resolve) => {
+      bothRead = resolve;
+    });
+    const hold = jest
+      .spyOn(service, 'resolveEventTarget')
+      .mockImplementation(async function (this: unknown, ...args: unknown[]) {
+        const target = await readTarget.apply(this, args);
+        reads += 1;
+        if (reads === 2) {
+          bothRead();
+        }
+        await bothReadGate;
+        return target;
+      });
+    try {
+      const [first, second] = await Promise.all([
+        request(app.getHttpServer())
+          .post(`/api/tyre-sets/${setId}/move`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ locationId: storageLocation2Id }),
+        request(app.getHttpServer())
+          .post(`/api/tyre-sets/${setId}/move`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ locationId: storageLocation3Id }),
+      ]);
 
-    const statuses = [first.status, second.status].sort();
-    expect(statuses).toEqual([200, 409]);
+      expect(reads).toBe(2);
+      const statuses = [first.status, second.status].sort();
+      expect(statuses).toEqual([200, 409]);
+      const conflict = first.status === 409 ? first : second;
+      expect(conflict.body.code).toBe('TYRE_SET_STATE_CHANGED');
+    } finally {
+      hold.mockRestore();
+    }
   });
 
   it('rejects check-in after dispose with 409', async () => {

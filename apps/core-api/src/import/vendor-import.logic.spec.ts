@@ -73,11 +73,7 @@ describe('vendor-import.logic', () => {
     );
     expect(planned.action).toBe(ImportRowAction.CREATE);
     expect(planned.errors).toEqual([]);
-    expect(planned.warnings).toEqual([
-      expect.objectContaining({
-        code: IMPORT_ERROR_CODES.VENDOR_ADDRESS_NOT_STORED,
-      }),
-    ]);
+    expect(planned.warnings).toEqual([]);
     expect(planned.normalized).toMatchObject({
       external_id: 'V-001',
       name: 'Autoteile Süd GmbH',
@@ -166,6 +162,10 @@ describe('vendor-import.logic', () => {
       name: 'Autoteile Süd GmbH',
       account_number: '70001',
       email: 'orders@autoteile-sued.example',
+      address_street: null,
+      address_zip: null,
+      address_city: null,
+      address_country: null,
       brand_ids: [1, 2],
     });
 
@@ -195,6 +195,65 @@ describe('vendor-import.logic', () => {
     );
     expect(planned.action).toBe(ImportRowAction.SKIP);
     expect(planned.entity_id).toBe('vendor-id-1');
+  });
+
+  it('plans an update when only the address differs and upper-cases the country', () => {
+    const context = emptyVendorContext();
+    context.mappingByExternalId.set('V-001', 'vendor-id-1');
+    context.vendorById.set('vendor-id-1', {
+      name: 'Autoteile Süd GmbH',
+      account_number: '70001',
+      email: 'orders@autoteile-sued.example',
+      address_street: null,
+      address_zip: null,
+      address_city: null,
+      address_country: null,
+      brand_ids: [],
+    });
+
+    const normalized = normalizeVendorRow(
+      {
+        external_id: 'V-001',
+        name: 'Autoteile Süd GmbH',
+        account_number: '70001',
+        email: 'orders@autoteile-sued.example',
+        address_street: 'Ring 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'at',
+        supported_brands: '',
+      },
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      context,
+    );
+    expect(normalized.row?.address_country).toBe('AT');
+
+    const planned = planVendorDryRunRow(
+      1,
+      normalized.row!,
+      context,
+      { update_existing: true },
+      normalized.warnings,
+    );
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+  });
+
+  it('rejects a country that is not an ISO alpha-2 code', () => {
+    const normalized = normalizeVendorRow(
+      {
+        external_id: 'V-009',
+        name: 'X',
+        account_number: '1',
+        email: 'x@example.com',
+        address_country: 'Austria',
+      },
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      emptyVendorContext(),
+    );
+    expect(normalized.row).toBeNull();
+    expect(normalized.issues[0]).toMatchObject({ field: 'address_country' });
   });
 
   it('rejects duplicate account_number in the same file', () => {

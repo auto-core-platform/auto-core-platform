@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { useSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -16,6 +17,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   SalesOrderCustomerCard,
+  SalesOrderInvoiceCard,
   SalesOrderItemsCard,
   SalesOrderNotesCard,
   SalesOrderScannerCard,
@@ -26,9 +28,12 @@ import {
   SalesOrderLinesEditor,
   SalesOrderLockedNotice,
 } from './SalesOrderLinesEditor'
+import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
+  createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
+  isSalesOrderInvoiceBlockedByNoItems,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
@@ -37,6 +42,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
+import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
@@ -63,9 +69,10 @@ export function SalesOrderHeaderActions({
   }
 
   return (
+    <div className="flex flex-col items-end gap-1">
     <RegistryActionButton
       action={createSalesOrderInvoiceAction(t)}
-      label={order.invoice ? t('orders.detail.openInvoiceDraft') : undefined}
+      label={order.invoice ? t(openInvoiceLabelKey(order.invoice)) : undefined}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
       access={access}
@@ -75,6 +82,12 @@ export function SalesOrderHeaderActions({
       disabled={pending}
       aria-busy={pending}
     />
+    {isSalesOrderInvoiceBlockedByNoItems(order) ? (
+      <p className="text-xs text-muted-foreground" data-testid="create-invoice-no-items-hint">
+        {t('orders.detail.createInvoiceNoItems')}
+      </p>
+    ) : null}
+    </div>
   )
 }
 
@@ -149,6 +162,29 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
+  const pending = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
+  const action = useMemo(() => createSalesOrderAdvanceStatusAction(t), [t])
+  const runContext = useMemo(() => ({ onAdvanceStatus }), [onAdvanceStatus])
+
+  return (
+    <RegistryActionButton
+      action={action}
+      label={action.labelFor?.(order)}
+      loading={pending}
+      record={order}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+    />
+  )
+}
+
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
@@ -177,6 +213,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
+            <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
@@ -191,6 +228,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
+          {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}

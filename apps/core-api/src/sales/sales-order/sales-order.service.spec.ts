@@ -4,7 +4,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { SALES_ORDER_INVOICE_SELECT } from '../helpers/sales-order-query.helpers.js';
+import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -361,6 +362,36 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
 
+  it('loads the linked invoice with number and status (AUT-1627)', async () => {
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [],
+      vehicle: null,
+      invoice: {
+        id: 'inv-1',
+        invoice_number: null,
+        draft_number: 'RE-D-14',
+        status: 'DRAFT',
+      },
+    });
+
+    const result = await service.findOne('so-1');
+
+    expect(mockPrisma.salesOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          invoice: SALES_ORDER_INVOICE_SELECT,
+        }),
+      }),
+    );
+    expect(result.invoice).toEqual({
+      id: 'inv-1',
+      invoice_number: null,
+      draft_number: 'RE-D-14',
+      status: 'DRAFT',
+    });
+  });
+
   it('reports the open picked quantity per line', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -401,11 +432,16 @@ describe('SalesOrderService', () => {
   });
 
   it('rejects item changes on an order with a linked invoice', async () => {
-    jest
-      .spyOn(service, 'findOne')
-      .mockResolvedValue(
-        foundSalesOrder({ invoice: { id: 'inv-1', invoice_number: 'RE-1' } }),
-      );
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        invoice: {
+          id: 'inv-1',
+          invoice_number: 'RE-1',
+          draft_number: 'RE-D-1',
+          status: InvoiceStatus.DRAFT,
+        },
+      }),
+    );
     await expect(service.update('so-1', { items: [] })).rejects.toMatchObject({
       response: { code: 'SALES_ORDER_INVOICED_LOCKED' },
     });
@@ -469,10 +505,27 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('refuses an invoice for an order without items with 422 and creates nothing (AUT-1630)', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({ items: [] }),
+    );
+
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      status: 422,
+      response: { code: 'SALES_ORDER_NO_ITEMS' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('refuses a second invoice with a code that names the existing one (AUT-1595)', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(
       foundSalesOrder({
-        invoice: { id: 'inv-existing', invoice_number: null },
+        invoice: {
+          id: 'inv-existing',
+          invoice_number: null,
+          draft_number: 'RE-D-2',
+          status: InvoiceStatus.DRAFT,
+        },
       }),
     );
 
@@ -486,7 +539,25 @@ describe('SalesOrderService', () => {
   });
 
   it('names the invoice a concurrent request created first (AUT-1595)', async () => {
-    jest.spyOn(service, 'findOne').mockResolvedValue(foundSalesOrder({}));
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        items: [
+          {
+            id: 'item-1',
+            tenant_id: 'tenant-1',
+            sales_order_id: 'so-1',
+            catalog_item_id: 'cat-1',
+            catalog_item: null,
+            picked_quantity: '0',
+            description: 'Brake pads',
+            quantity: new Prisma.Decimal(1),
+            unit_price: new Prisma.Decimal(10),
+            tax_rate: new Prisma.Decimal(20),
+            total: new Prisma.Decimal(10),
+          } as FoundSalesOrder['items'][number],
+        ],
+      }),
+    );
     mockPrisma.$transaction.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
         code: 'P2002',
@@ -783,13 +854,11 @@ describe('SalesOrderService', () => {
       });
       const free = line('item-free', null, 'Altbatterie Pfand', 15);
       const catalog = line('item-cat', 'cat-1', 'Brake pads', 10);
-      jest
-        .spyOn(service, 'findOne')
-        .mockResolvedValue(
-          foundSalesOrder({
-            items: freeFirst ? [free, catalog] : [catalog, free],
-          }),
-        );
+      jest.spyOn(service, 'findOne').mockResolvedValue(
+        foundSalesOrder({
+          items: freeFirst ? [free, catalog] : [catalog, free],
+        }),
+      );
       const invoiceTransaction = {
         site: {
           findFirst: jest
