@@ -1,9 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Plus } from 'lucide-react'
 
 import type { WorkshopEstimateListRow, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { canOpenEstimate } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -55,4 +56,18 @@ export function createEstimateRowActions<TRecord extends EstimateActionRecord>(
       },
     },
   ]
+}
+
+/** "Neuer Kostenvoranschlag" on the estimate list: the dialog is owned by the page. */
+export function createEstimateListActions(t: TFunction<'workshop'>) {
+  const create: EntityActionDefinition<object, { openCreate: () => void }> = {
+    id: ENTITY_ACTION_IDS.estimateCreate,
+    kind: 'dialog',
+    label: t('estimateList.newEstimate'),
+    icon: Plus,
+    isAllowed: canManageWorkshopEstimates,
+    isEnabled: () => true,
+    run: (_record, { openCreate }) => openCreate(),
+  }
+  return { create }
 }

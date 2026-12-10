@@ -1195,6 +1195,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
     paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'],
   },
   tyre_report: null,
+  decision: null,
   ...overrides,
 })
 

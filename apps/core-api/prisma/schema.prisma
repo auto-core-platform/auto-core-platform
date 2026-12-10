@@ -3438,11 +3438,15 @@ model PickerlContactLog {
   channel           PickerlContactChannel
   outcome           PickerlContactOutcome?
   no_consent_reason PickerlNoConsentReason?
+  /// AUT-1813: free-text note (max 500, trimmed) and follow-up day (Vienna calendar date).
+  note              String?                 @db.VarChar(500)
+  follow_up_on      DateTime?               @db.Date
   actor_member_id   String?
   actor_member      TenantMember?           @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
   created_at        DateTime                @default(now())
 
   @@unique([tenant_id, id])
+  @@index([tenant_id, follow_up_on], map: "idx_pickerl_contact_logs_tenant_follow_up")
   @@index([tenant_id, vehicle_id, due_month, contacted_at], map: "idx_pickerl_contact_logs_vehicle_due_contacted")
   @@index([tenant_id, customer_id], map: "idx_pickerl_contact_logs_tenant_customer")
   @@map("pickerl_contact_logs")
