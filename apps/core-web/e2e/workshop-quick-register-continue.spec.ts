@@ -35,6 +35,9 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
       return route.fulfill({ status: 201, json: VEHICLE })
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() === 'GET') {
+        return route.fulfill({ status: 200, json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+      }
       if (route.request().method() !== 'POST') return route.fallback()
       orderBodies.push(route.request().postDataJSON() as Record<string, unknown>)
       return route.fulfill({ status: 201, json: { id: 'order-neu', order_number: 'WO-2026-0001' } })
