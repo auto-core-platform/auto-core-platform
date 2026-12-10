@@ -12,7 +12,7 @@ import { isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
 type VendorContact = NonNullable<Vendor['contacts']>[number]
 
 export type VendorContactsSave = {
-  email: string
+  email: string | null
   phone: string | null
   contacts: Array<{ name: string; role: string | null; phone: string | null; email: string | null }>
 }
@@ -37,7 +37,7 @@ export function buildContactsPayload(
   rows: VendorContact[],
 ): VendorContactsSave {
   return {
-    email: email.trim(),
+    email: blankToNull(email),
     phone: blankToNull(phone),
     contacts: rows
       .filter((row) => row.name.trim() !== '')
@@ -82,7 +82,7 @@ const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
 function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps & { onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation('finance')
-  const [email, setEmail] = useState(vendor.email)
+  const [email, setEmail] = useState(vendor.email ?? '')
   const [phone, setPhone] = useState(vendor.phone ?? '')
   const [rows, setRows] = useState<VendorContact[]>(vendor.contacts ?? [])
   const [saving, setSaving] = useState(false)
@@ -95,7 +95,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
   const invalid = t('vendors.detail.emailInvalid')
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    const emailOk = email.trim() !== '' && vendorEmailSchema(invalid).safeParse(email).success
+    const emailOk = email.trim() === '' || vendorEmailSchema(invalid).safeParse(email).success
     const rowErrors: Record<number, string> = {}
     rows.forEach((row, index) => {
       if (!vendorEmailSchema(invalid).safeParse(row.email ?? '').success) rowErrors[index] = invalid
@@ -119,7 +119,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
     <form onSubmit={submit} noValidate className='grid gap-4 py-2'>
       <div className='grid gap-2'>
         <Label htmlFor='vendor-contact-email'>{t('vendors.detail.contacts.email')}</Label>
-        <Input id='vendor-contact-email' type='email' required aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? 'vendor-contact-email-error' : undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Input id='vendor-contact-email' type='email' aria-invalid={emailError ? true : undefined} aria-describedby={emailError ? 'vendor-contact-email-error' : undefined} value={email} onChange={(e) => setEmail(e.target.value)} />
         {emailError && <p id='vendor-contact-email-error' role='alert' className='text-xs text-destructive'>{emailError}</p>}
       </div>
       <div className='grid gap-2'>

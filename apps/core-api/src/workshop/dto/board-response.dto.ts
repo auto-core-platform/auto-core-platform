@@ -8,6 +8,12 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import {
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+  type WorkshopOrderEstimateState,
+} from '../workshop-order-estimate-state.js';
+
+import { BoardPresenceStatus } from '../workshop-board-presence.helpers.js';
 
 // ─── Resources Endpoint DTOs ─────────────────────────────────────────────────
 
@@ -26,6 +32,15 @@ export class WorkshopMechanicDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  @ApiProperty({ enum: BoardPresenceStatus, enumName: 'BoardPresenceStatus' })
+  presenceStatus!: BoardPresenceStatus;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  presentSince!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
+  leaveUntil!: string | null;
 
   @ApiProperty({
     type: Number,
@@ -212,6 +227,14 @@ export class BoardOrderDto {
 
   @ApiProperty({ enum: PartsStatus })
   partsStatus!: PartsStatus;
+
+  @ApiProperty({
+    enum: WORKSHOP_ORDER_ESTIMATE_STATES,
+    nullable: true,
+    required: false,
+    description: 'KVA state of the newest estimate version (AUT-1927).',
+  })
+  estimateState?: WorkshopOrderEstimateState | null;
 
   @ApiProperty({
     required: false,

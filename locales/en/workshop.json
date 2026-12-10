@@ -188,6 +188,14 @@
     "statusWaitingHintAria": "Waiting hint",
     "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
     "unassigned": "Unassigned",
+    "presence": {
+      "present": "in since {{time}}",
+      "paused": "On break",
+      "atDoctor": "At doctor",
+      "onLeave": "On leave until {{date}}",
+      "notPresent": "not in yet",
+      "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
+    },
     "loadError": {
       "title": "Could not load board"
     },
@@ -526,6 +534,23 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
+    "DRAFT": "Estimate draft",
+    "PENDING": "Estimate pending",
+    "APPROVED": "Estimate approved",
+    "DECLINED": "Estimate declined",
+    "EXPIRED": "Estimate expired",
+    "DEVIATES": "Estimate deviates",
+    "filterTitle": "Estimate status"
+  },
   "orderCard": {
     "move": "Move {{orderNumber}}",
     "assign": "Assign",
@@ -770,6 +795,7 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
+        "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
       }
@@ -864,12 +890,20 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
     "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
     "noScheduleOrAssignment": "Not scheduled / unassigned",
     "notSet": "Not set",
     "unassigned": "Unassigned",
+    "loanerOpenTitle": "Loaner not returned yet",
+    "loanerOpenBody": "{{label}} with customer until {{date}}",
+    "loanerReservedTitle": "Reservation not picked up",
+    "loanerReservedBody": "{{label}} reserved until {{date}}",
+    "loanerOpenReturn": "Record return now",
+    "loanerOpenNoShow": "No-show",
+    "loanerOpenCancel": "Cancel reservation",
     "loanerUntil": "Loaner: {{label}} until {{date}}",
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
@@ -989,56 +1023,12 @@
     "reportLink": "Open workshop report"
   },
   "quickRegister": {
-    "title": "Quick register vehicle",
-    "vin": "VIN",
-    "plate": "Plate",
-    "make": "Make",
-    "model": "Model",
-    "year": "Year",
-    "newCustomer": "New customer",
-    "firstName": "First name",
-    "lastName": "Last name",
-    "email": "Email",
-    "phone": "Phone",
-    "required": "Required",
-    "plateOrVinRequired": "Enter plate or VIN",
-    "emailInvalid": "Valid email address required",
-    "yearPlaceholder": "e.g. 2018",
-    "yearRequired": "Enter the year",
-    "yearRange": "Enter a year between {{min}} and {{max}}",
-    "registering": "Registering...",
-    "register": "Register",
-    "success": "Vehicle registered successfully",
     "error": "Failed to register vehicle",
-    "existingTitle": "Vehicle already exists",
-    "existingHintLabel": "Owner change note",
-    "existingHint": "Changing the owner overwrites owner and plate as of today. The previous owner stays in the history. Open items stay with the previous owner.",
-    "existingVehicle": "Vehicle",
-    "existingOwner": "Owner",
-    "existingOwnerLine": "Owner: {{name}}",
-    "useExisting": "Use this vehicle",
-    "changeOwner": "Change owner",
     "match": {
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
     }
-  },
-  "startService": {
-    "title": "Start service",
-    "forVehicle": "For {{vehicle}}",
-    "odometer": "Odometer (km)",
-    "fuelLevel": "Fuel level (%)",
-    "reportedIssue": "Reported issue / customer request",
-    "reportedIssuePlaceholder": "E.g. front brakes squeak",
-    "notes": "Internal note (optional)",
-    "notesPlaceholder": "Internal only",
-    "required": "Required",
-    "fuelRange": "0–100 required",
-    "creating": "Creating order...",
-    "submit": "Start service",
-    "success": "Service started",
-    "error": "Failed to start service"
   },
   "inspection": {
     "catalogueRef": {
@@ -1107,7 +1097,14 @@
       "today": "Today",
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
-      "inactiveBay": "inactive"
+      "total": "Total",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} free · {{percent}}",
+      "totalHigh": "High utilization",
+      "inactiveBay": "inactive",
+      "mechanic": "Mechanic",
+      "unassignedMechanic": "No mechanic",
+      "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
     "dayView": {
       "days": "Days of the week"
@@ -1121,7 +1118,16 @@
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
-      "meterValue": "{{booked}} of {{capacity}}"
+      "meterValue": "{{booked}} of {{capacity}}",
+      "plan": "Plan",
+      "planAria": "Plan {{bay}}, {{date}} in the planner",
+      "spaceHint": "Room the same day: {{bays}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Day off",
+      "absence": {
+        "LEAVE": "Leave"
+      },
+      "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
       "day": "Day {{index}}/{{count}}",
@@ -1142,12 +1148,15 @@
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
+      "weekTotal": "Week total",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
-      "openBaySettings": "Open bay settings"
+      "openBaySettings": "Open bay settings",
+      "noMechanics": "No mechanics or orders this week."
     },
     "slots": {
       "title": "Find free slot",
@@ -1159,6 +1168,15 @@
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
       "invalidHours": "Enter {{min}} to {{max}} hours."
+    },
+    "move": {
+      "trigger": "Move {{number}}",
+      "toBay": "Move to bay",
+      "toDay": "Move to day",
+      "noTargets": "No free room",
+      "done": "Order moved",
+      "failed": "Move failed",
+      "occupied": "Bay is taken at that time"
     }
   },
   "catalog": {
@@ -1227,7 +1245,25 @@
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
     "noResults": "No results found.",
-    "registerNew": "Register new vehicle"
+    "registerNew": "Register new vehicle",
+    "addVehicle": "+ Vehicle",
+    "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
+    "openOrder": "Open order",
+    "acceptAppointment": "Accept appointment",
+    "today": {
+      "expectedTitle": "Expected today",
+      "acceptedTitle": "Accepted today",
+      "expectedEmpty": "No open appointments.",
+      "acceptedEmpty": "Nothing accepted yet.",
+      "loading": "Loading appointments…",
+      "loadError": "Could not load appointments.",
+      "state": {
+        "expected": "Expected",
+        "overdue": "Overdue",
+        "accepted": "Accepted"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1443,12 +1479,19 @@
     "columns": {
       "name": "Name",
       "vehicle": "Vehicle",
-      "status": "Status"
+      "status": "Status",
+      "atCustomer": "With customer",
+      "returnDue": "Return due",
+      "nextReservation": "Next reservation"
     },
+    "overdueSince_one": "overdue for {{count}} day",
+    "overdueSince_other": "overdue for {{count}} days",
+    "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
-    "workshopOrder": "Workshop order: {{id}}",
+    "workshopOrderLabel": "Workshop order:",
+    "workshopOrderOpen": "Open order",
     "handOver": "Hand over",
     "return": "Return",
     "protocol": "Protocol",
@@ -1462,6 +1505,20 @@
     "searchVehicle": "Search vehicle",
     "searchVehiclePlaceholder": "Plate, VIN, model…",
     "selected": "Selected: {{label}}",
+    "customerVehiclesHidden_one": "{{count}} customer vehicle hidden",
+    "customerVehiclesHidden_other": "{{count}} customer vehicles hidden",
+    "noHouseVehicleFound": "No house vehicle found.",
+    "newVehicle": {
+      "open": "Create new house vehicle",
+      "backToSearch": "Back to search",
+      "plate": "Licence plate",
+      "vin": "VIN",
+      "make": "Make",
+      "model": "Model",
+      "year": "Year",
+      "required": "Required",
+      "yearInvalid": "Year between 1900 and 2100"
+    },
     "displayName": "Display name",
     "displayNamePlaceholder": "e.g. Golf loaner",
     "newBookingTitle": "New booking",
@@ -1748,6 +1805,18 @@
     }
   },
   "orderIntake": {
+    "loaner": {
+      "needed": "Loaner needed",
+      "loading": "Loading loaners…",
+      "loadError": "Could not load loaners",
+      "empty": "No loaners available",
+      "listAria": "Loaners today",
+      "today": "Today",
+      "free": "Free",
+      "occupied": "Booked",
+      "pickHint": "Pick a free loaner, otherwise none is booked.",
+      "bookFailed": "Order created, loaner not booked"
+    },
     "title": "Create Workshop Order",
     "description": "Search for an existing vehicle or register a new vehicle before creating the workshop order.",
     "descriptionPickerl": "Create a §57a workshop order for the selected vehicle.",
@@ -1769,6 +1838,7 @@
     "makePlaceholder": "Make",
     "modelPlaceholder": "Model",
     "yearPlaceholder": "Year",
+    "yearRange": "Enter a year between {{min}} and {{max}}",
     "customerSection": "Customer",
     "selectExisting": "Select Existing",
     "createNew": "Create New",
@@ -1785,12 +1855,18 @@
     "odometerPlaceholder": "Odometer (km)",
     "fuelPlaceholder": "Fuel Level (%)",
     "notesPlaceholder": "Issue notes...",
+    "internalNote": "Internal note (optional)",
+    "internalNotePlaceholder": "Internal only",
     "openExistingOrder": "Open existing order",
     "openOrderNumber": "Open {{orderNumber}}",
     "cancel": "Cancel",
     "createPickerl": "Create §57a order",
     "pickerlNotesDefault": "§57a inspection",
     "createOrder": "Create Order",
+    "checkInLater": "Check-in later",
+    "successCheckInLater": "Order {{orderNumber}} created. Check-in later on tablet.",
+    "successCheckInLaterNoNumber": "Order created. Check-in later on tablet.",
+    "openOrder": "Open",
     "toastSelectVehicle": "Select a vehicle linked to a customer.",
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
@@ -1799,7 +1875,9 @@
     "toastCreateFailed": "Failed to create workshop order",
     "activeOrderConflict": "This vehicle already has an open workshop order ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
-    "na": "N/A"
+    "na": "N/A",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
+    "pickerlOtherSiteConfirm": "Create anyway"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
@@ -1866,15 +1944,15 @@
     "back": "Back",
     "print": "Print",
     "title": "Loaner vehicle protocol",
-    "bookingMeta": "Booking {{id}}",
     "loanerSection": "Loaner vehicle",
     "customerSection": "Customer",
-    "workshopOrder": "Workshop order: {{id}}",
+    "workshopOrderLabel": "Workshop order:",
+    "workshopOrderOpen": "Open order",
     "handover": "Handover",
     "return": "Return",
     "time": "Time",
     "odometer": "Odometer",
-    "fuel": "Fuel (%)",
+    "fuel": "Fuel",
     "licenceChecked": "Driver licence checked",
     "damageNotes": "Damage / notes",
     "signatureHandover": "Customer signature (handover)",
@@ -1882,7 +1960,17 @@
     "bookingNotes": "Booking notes",
     "yes": "Yes",
     "no": "No",
-    "emDash": "—"
+    "emDash": "—",
+    "plate": "Licence plate",
+    "vin": "VIN",
+    "address": "Address",
+    "phone": "Phone",
+    "termsSection": "Terms",
+    "dailyRate": "Daily rate",
+    "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
+    "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
+    "signatureDatePlace": "Date, place",
+    "licenceCheckedBy": "Yes, checked by {{name}}"
   },
   "checkIn": {
     "flowLabel": "Vehicle check-in",
@@ -2338,7 +2426,7 @@
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
-    "openOrder": "Open order",
+    "openOrder": "Open order {{number}}",
     "order": "Order",
     "rejectTitle": "Reject request?",
     "rejectConfirm": "Reject",
@@ -2404,7 +2492,6 @@
       "EXPIRED": "Expired"
     },
     "decidedAt": "Decided",
-    "openOrder": "Open order {{number}}",
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",

@@ -34,6 +34,7 @@
         "sold": "Sold",
         "laborNet": "Labor net",
         "partsNet": "Parts net",
+        "feesNet": "Fees net",
         "utilisation": "Utilisation",
         "productivity": "Productivity",
         "orders": "Orders",
@@ -45,12 +46,13 @@
       "title": "Parts turnover",
       "summary": "Issued cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
       "unvaluedStock": "Unvalued stock items: {{count}}",
-      "slowMoversTitle": "Parts with no workshop consumption in the last 90 days",
+      "slowMoversTitle": "Parts in stock over 90 days without workshop use",
       "columns": {
         "article": "Article",
         "quantity": "Quantity",
         "stockValue": "Stock value",
-        "daysSinceIssue": "Days since issue"
+        "stockedSince": "In stock since",
+        "daysSinceIssue": "Last issue (days)"
       },
       "slowMoversEmpty": "No matching parts in stock."
     },
@@ -64,6 +66,7 @@
         "soldHours": "Sold hours",
         "laborNetRevenueEur": "Labor net revenue (EUR)",
         "partsNetRevenueEur": "Parts net revenue (EUR)",
+        "feesNetRevenueEur": "Fees net revenue (EUR)",
         "utilisationPercent": "Utilisation (%)",
         "productivityPercent": "Productivity (%)",
         "closedOrders": "Closed orders",
@@ -88,6 +91,15 @@
         "slowMover": "Slow mover",
         "reportInfo": "Report info"
       }
+    },
+    "tiles": {
+      "title": "Totals",
+      "utilisation": "Utilisation",
+      "productivity": "Productivity",
+      "sold": "Invoiced hours",
+      "laborNet": "Labor net",
+      "orders": "Orders",
+      "error": "Not loaded"
     }
   }
 }

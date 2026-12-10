@@ -30,12 +30,12 @@ describe('import-retention.spec.support', () => {
       const errorRow = { row_no: 1, action: ImportRowAction.ERROR };
       const createRow = { row_no: 2, action: ImportRowAction.CREATE };
 
-      expect(
-        rowMatchesAction(errorRow, { not: ImportRowAction.ERROR }),
-      ).toBe(false);
-      expect(
-        rowMatchesAction(createRow, { not: ImportRowAction.ERROR }),
-      ).toBe(true);
+      expect(rowMatchesAction(errorRow, { not: ImportRowAction.ERROR })).toBe(
+        false,
+      );
+      expect(rowMatchesAction(createRow, { not: ImportRowAction.ERROR })).toBe(
+        true,
+      );
     });
 
     it('matches object filter with in array', () => {
@@ -124,14 +124,10 @@ describe('import-retention.spec.support', () => {
       await expect(prisma.importJob.deleteMany()).rejects.toThrow(
         'import_jobs must not be deleted during row purge',
       );
-      await expect(
-        prisma.externalIdMapping.updateMany(),
-      ).rejects.toThrow(
+      await expect(prisma.externalIdMapping.updateMany()).rejects.toThrow(
         'external_id_mappings must not be updated during row purge',
       );
-      await expect(
-        prisma.externalIdMapping.deleteMany(),
-      ).rejects.toThrow(
+      await expect(prisma.externalIdMapping.deleteMany()).rejects.toThrow(
         'external_id_mappings must not be deleted during row purge',
       );
     });

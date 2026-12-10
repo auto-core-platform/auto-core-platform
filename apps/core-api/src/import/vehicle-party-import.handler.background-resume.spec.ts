@@ -1,13 +1,12 @@
-import {
-  ImportJobStatus,
-  ImportRowAction,
-  type Prisma,
-} from '@prisma/client';
+import { ImportJobStatus, ImportRowAction, type Prisma } from '@prisma/client';
 import { IMPORT_APPLY_BATCH_SIZE } from './import.constants.js';
 import type { ImportJobWorkerState } from './import-job.worker-state.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import { RowByRowApplyRunner } from './import-row-apply.runner.js';
-import type { ImportApplyInput, ImportApplyRow } from './import-type-handler.js';
+import type {
+  ImportApplyInput,
+  ImportApplyRow,
+} from './import-type-handler.js';
 import {
   assignVehiclePartyApplySeqs,
   maxApplySeq,
@@ -42,7 +41,13 @@ function createWorkerPrisma(
           id: 'job-1',
           status: ImportJobStatus.APPLYING,
           options_json: { worker },
-          totals_json: { rows: expectedRows, create: 0, update: 0, skip: 0, error: 0 },
+          totals_json: {
+            rows: expectedRows,
+            create: 0,
+            update: 0,
+            skip: 0,
+            error: 0,
+          },
         }),
         update: async (args: {
           data: {
@@ -116,7 +121,11 @@ describe('VehiclePartyImportHandler background resume', () => {
       prisma as never,
       { writeImportJobAudit: jest.fn() } as never,
       (job, totals) =>
-        ({ ...job, totals, status: job.status }) as unknown as SerializedImportJob,
+        ({
+          ...job,
+          totals,
+          status: job.status,
+        }) as unknown as SerializedImportJob,
     );
     const handler = new TrackingVehiclePartyImportHandler(
       prisma as never,
@@ -139,7 +148,11 @@ describe('VehiclePartyImportHandler background resume', () => {
 
     while ((worker.last_committed_apply_seq ?? 0) < maxSeq) {
       const resumeAfter = worker.last_committed_apply_seq ?? 0;
-      const peek = pageByApplySeq(allRows, resumeAfter, IMPORT_APPLY_BATCH_SIZE + 1);
+      const peek = pageByApplySeq(
+        allRows,
+        resumeAfter,
+        IMPORT_APPLY_BATCH_SIZE + 1,
+      );
       const page = peek.slice(0, IMPORT_APPLY_BATCH_SIZE);
       const result = await handler.apply({
         tenantId: 'tenant-1',

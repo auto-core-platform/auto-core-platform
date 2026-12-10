@@ -7,7 +7,8 @@ import type { LoanerBooking } from '@/api/loaner-vehicles'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { can } from '@/access/access'
+import type { PermissionId } from '@/access/permission-ids.generated'
 import {
   ENTITY_ACTION_IDS,
   type EntityActionChild,
@@ -43,7 +44,8 @@ export type LoanerPageHandlers = {
   addVehicle?: () => void
   book?: () => void
   handOver?: (bookingId: string) => void
-  return?: (bookingId: string) => void
+  /** Returns false when it could not open the dialog in place, so the action falls back to the loaner page. */
+  return?: (bookingId: string) => boolean | void
   extend?: (bookingId: string) => void
 }
 
@@ -116,6 +118,7 @@ export async function runMarkLoanerNoShow(
 
 type BookingSpec = {
   id: string
+  permission: PermissionId
   label: string
   icon: EntityActionDefinition<LoanerBookingsActionRecord, LoanerActionContext>['icon']
   kind: 'run' | 'navigate' | 'dialog'
@@ -157,7 +160,7 @@ function bookingAction(t: TFunction<'workshop'>, spec: BookingSpec): LoanerBooki
     kind: spec.kind,
     label: spec.label,
     icon: spec.icon,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: (access) => can(access, spec.permission),
     isEnabled: (record) => record.bookings.some(spec.isAvailable),
     children,
     run: () => undefined,
@@ -173,6 +176,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
   return [
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingHandOver,
+      permission: 'loaner.booking.hand_over',
       kind: 'dialog',
       label: t('registryActions.loanerHandOver'),
       icon: LogOut,
@@ -184,17 +188,20 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingReturn,
+      permission: 'loaner.booking.return',
       kind: 'dialog',
       label: t('registryActions.loanerReturn'),
       icon: LogIn,
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
-        if (context.page?.return) context.page.return(booking.id)
-        else openOnLoanerPage(booking, context, childId)
+        if (context.page?.return?.(booking.id) === false || !context.page?.return) {
+          openOnLoanerPage(booking, context, childId)
+        }
       },
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingExtend,
+      permission: 'loaner.booking.update',
       kind: 'dialog',
       label: t('registryActions.loanerExtend'),
       icon: CalendarPlus,
@@ -206,6 +213,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingProtocol,
+      permission: 'loaner.booking.hand_over',
       kind: 'navigate',
       label: t('registryActions.loanerProtocol'),
       icon: FileText,
@@ -214,6 +222,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingNoShow,
+      permission: 'loaner.booking.no_show',
       kind: 'run',
       label: t('registryActions.loanerNoShow'),
       icon: UserX,
@@ -234,6 +243,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingCancel,
+      permission: 'loaner.booking.cancel',
       kind: 'run',
       label: t('registryActions.loanerCancel'),
       icon: Ban,
@@ -263,7 +273,7 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       kind: 'dialog',
       label: t('registryActions.loanerAddVehicle'),
       icon: CarFront,
-      isAllowed: canOpenBackOfficeDetail,
+      isAllowed: (access) => can(access, 'loaner.vehicle.create'),
       isEnabled: () => true,
       run: (_record, context) => {
         if (context.page?.addVehicle) context.page.addVehicle()
@@ -275,7 +285,7 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       kind: 'dialog',
       label: t('registryActions.loanerBook'),
       icon: CalendarPlus,
-      isAllowed: canOpenBackOfficeDetail,
+      isAllowed: (access) => can(access, 'loaner.booking.create'),
       isEnabled: (record) => record.vehicle !== null,
       run: (record, context) => {
         if (context.page?.book) {
@@ -300,7 +310,7 @@ export function createLoanerBookingPrintAction(
     kind: 'run',
     label: t('registryActions.loanerPrint'),
     icon: Printer,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: (access) => can(access, 'loaner.booking.hand_over'),
     isEnabled: () => true,
     run: () => window.print(),
   }

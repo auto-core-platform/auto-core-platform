@@ -55,6 +55,7 @@ export type WorkshopOrderListRow = {
   vehicle: string
   openedAt: string
   status: WorkshopOrder['status']
+  estimateState?: WorkshopOrder['estimateState']
   mechanicId?: string | null
   bayId?: string | null
   scheduledStartAt?: string | null
@@ -103,6 +104,8 @@ export type WorkshopOrderRowActionContext = {
   onPdfPendingChange?: (pending: boolean) => void
   /** The order's loaner booking can be cancelled from Cmd+K (same mutation as the loaner page). */
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
+  /** Marks the order's reserved loaner as no-show (same mutation as the loaner page). */
+  markLoanerNoShow?: (bookingId: string) => void | Promise<void>
 }
 
 function workshopOrderDetailPath(orderId: string) {
@@ -121,6 +124,8 @@ export function sanitizeActionIdSegment(raw: string): string {
 export interface AssignMechanicNames {
   /** Display name of the mechanic the order moves to; null when the order becomes unassigned. */
   to: string | null
+  /** Warning for a mechanic who is on leave or not clocked in today; shown instead of the plain success toast. */
+  absentHint?: string | null
 }
 
 type AssignMechanicPayload = { orderId: string; mechanicId: string | null; handover?: BoardHandoverMode }
@@ -147,6 +152,10 @@ export async function runAssignWorkshopOrderMechanic(
       })
       if (!handover) return
       await mutateAssign({ orderId, mechanicId, handover })
+    }
+    if (mechanicId && names.absentHint) {
+      toast.warning(names.absentHint)
+      return
     }
     toast.success(
       mechanicId

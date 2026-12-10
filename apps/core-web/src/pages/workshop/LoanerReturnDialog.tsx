@@ -15,7 +15,7 @@ import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
 
 type Props = {
-  booking: LoanerBooking | null
+  booking: Pick<LoanerBooking, 'id'> | null
   onClose: () => void
 }
 

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Prisma } from '@prisma/client';
 import ts from 'typescript';
+import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
@@ -328,6 +329,15 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       to_site_id: 'site-b',
       from_site: { name: 'Wien' },
       to_site: { name: 'Graz' },
+    },
+  },
+  vehicle_notice: {
+    model: 'vehicleNotice',
+    q: 'UIA-RC-77',
+    row: {
+      external_ref: 'UIA-RC-77',
+      type: 'RECALL',
+      title: 'Airbag',
     },
   },
   employee: {
@@ -2185,5 +2195,78 @@ describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
     const noUser = { ...techCtx('W-90UA'), authUser: null };
     expect(await build(findMany).search(noUser)).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
+  const row = PROVIDER_FIXTURES.vehicle_notice.row;
+  const search = (findMany: jest.Mock, q: string) =>
+    provider(
+      createSearchProviders({ vehicleNotice: { findMany } } as never),
+      'vehicle_notice',
+    ).search(ctx(q));
+
+  it('WHEN searching "uia-rc-77" THEN the code is one hit that opens the filtered list', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await search(findMany, 'uia-rc-77');
+
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({
+      type: 'vehicle_notice',
+      id: 'UIA-RC-77',
+      title: 'UIA-RC-77',
+      subtitle: 'RECALL · Airbag',
+      href: '/vehicles/open-campaigns?code=UIA-RC-77',
+    });
+  });
+
+  it('matches a code fragment case-insensitively and only open campaigns and recalls of the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await search(findMany, 'rc-77');
+
+    const wheres = findMany.mock.calls.map(([args]) => args.where);
+    expect(wheres).toContainEqual(
+      expect.objectContaining({
+        external_ref: { contains: 'rc-77', mode: 'insensitive' },
+        tenant_id: 'tenant-a',
+        status: 'OPEN',
+        type: { in: ['CAMPAIGN', 'RECALL'] },
+      }),
+    );
+  });
+
+  it('shows every matching code once even when one code fills the read window', async () => {
+    const notice = (external_ref: string) => ({ external_ref, type: 'RECALL', title: 'Airbag' });
+    const crowded = Array.from({ length: 5 }, () => notice('BMW-77-A'));
+    const findMany = jest.fn(({ where }) => {
+      const excluded: string[] = where.external_ref.notIn ?? [];
+      if (excluded.length === 0) return Promise.resolve(crowded);
+      return Promise.resolve(excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')]);
+    });
+
+    const hits = await search(findMany, '77');
+
+    expect(hits.map((hit) => hit.id)).toEqual(['BMW-77-A', 'UIA-RC-77']);
+    expect(findMany.mock.calls.map(([args]) => args.where.external_ref.notIn)).toContainEqual(['BMW-77-A']);
+    for (const [{ take }] of findMany.mock.calls) expect(take).toBe(5);
+  });
+
+  it('returns no hit for a notice without a code and issues no query for a uuid', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([{ external_ref: null, type: 'RECALL', title: 'x' }]);
+    expect(await search(findMany, 'UIA-RC-77')).toEqual([]);
+
+    findMany.mockClear();
+    await search(findMany, '3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b');
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('is limited to the roles that may plan open campaigns', () => {
+    const p = provider(createSearchProviders({} as never), 'vehicle_notice');
+    const operation = OPERATION_TABLE['VehicleNoticeController.listOpen'];
+    if (operation.kind !== 'protected') throw new Error('expected a protected operation');
+    expect(operation.permissions).toEqual(['vehicle.notice.plan']);
+    expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
   });
 });
