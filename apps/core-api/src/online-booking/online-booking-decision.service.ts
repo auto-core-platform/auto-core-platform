@@ -36,6 +36,7 @@ import {
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
+import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.js';
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
@@ -290,6 +291,12 @@ export class OnlineBookingDecisionService {
         where: { id: order.id, tenant_id: tenantId, site_id: siteId },
         data: { online_booking_request_id: request.id },
       });
+      await createAppointmentTypeTask(
+        tx,
+        tenantId,
+        order.id,
+        request.appointment_type_id,
+      );
       const mail = await this.notifications.enqueueAcceptedInTx(tx, {
         tenantId,
         siteId,

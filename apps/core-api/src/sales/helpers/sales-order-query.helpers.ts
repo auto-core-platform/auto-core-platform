@@ -9,7 +9,12 @@ export type SalesOrderWithRelations = Prisma.SalesOrderGetPayload<{
 export type PublicSalesOrder = Omit<SalesOrderWithRelations, 'vehicle'> & {
   vehicle: Omit<
     NonNullable<SalesOrderWithRelations['vehicle']>,
-    'identity_resolution_generation' | 'identity_resolution_token'
+    | 'identity_resolution_generation'
+    | 'identity_resolution_token'
+    | 'pickerl_record_month_idx'
+    | 'pickerl_forced_unknown'
+    | 'pickerl_due_idx_legacy'
+    | 'pickerl_due_idx_kfg42'
   > | null;
 };
 

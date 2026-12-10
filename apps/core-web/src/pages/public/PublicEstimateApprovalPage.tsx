@@ -133,7 +133,7 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
 
       <p className='text-sm break-words'>
         <span className='font-medium'>{t('publicEstimateApproval.vehicle')}</span> {vehicleLine}
-        {order.odometer > 0 && ` · ${formatQuantity(String(order.odometer))} km`}
+        {order.odometer != null && order.odometer > 0 && ` · ${formatQuantity(String(order.odometer))} km`}
       </p>
 
       {doc.free_of_charge && <p className='text-sm text-slate-600'>{t('publicEstimateApproval.freeOfCharge')}</p>}

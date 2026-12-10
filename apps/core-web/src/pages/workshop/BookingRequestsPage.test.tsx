@@ -89,6 +89,18 @@ describe('BookingRequestsPage', () => {
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.accept, copy.reschedule, copy.reject])
   })
 
+  it('links phone and email and shows the bay; omits absent contact data', () => {
+    mockList({ data: [{ ...request, phone: '+43 676 1234567' }, { ...request, id: 'req-2', phone: null, email: '', bayName: '' }] })
+    mockMutations()
+    renderPage()
+    const [first, second] = screen.getAllByTestId('booking-request-card')
+    expect(within(first).getByRole('link', { name: '+43 676 1234567' }).getAttribute('href')).toBe('tel:+436761234567')
+    expect(within(first).getByRole('link', { name: 'erika@example.com' }).getAttribute('href')).toBe('mailto:erika@example.com')
+    expect(first.textContent).toContain('Bay 1')
+    expect(within(second).queryAllByRole('link')).toEqual([])
+    expect(second.textContent).not.toContain(copy.bay)
+  })
+
   it('shows the empty state without requests', () => {
     mockList({ data: [] })
     mockMutations()
