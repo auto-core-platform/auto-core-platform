@@ -515,6 +515,58 @@ describe('WorkshopPlannerService', () => {
       expect(result.bookings[0]).not.toHaveProperty('tyreSets');
     });
   });
+  describe('online requests (AUT-1895)', () => {
+    const range = {
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-02T00:00:00.000Z',
+    };
+    const hold = {
+      id: 'req-1',
+      customer_name: 'Klaus Kombi',
+      bay_id: 'bay-1',
+      scheduled_start_at: new Date('2026-12-01T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-12-01T10:00:00.000Z'),
+    };
+
+    it.each(['SALES', 'ADMIN'])(
+      'returns the held request with its customer name for %s',
+      async (role) => {
+        mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([hold]);
+        mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+          userId: 'u-1',
+          tenantId: TENANT_ID,
+          role,
+        });
+
+        const result = await service.getPlanner(range);
+
+        expect(result.onlineRequests).toEqual([
+          {
+            requestId: 'req-1',
+            bayId: 'bay-1',
+            customerName: 'Klaus Kombi',
+            start: '2026-12-01T08:00:00.000Z',
+            end: '2026-12-01T10:00:00.000Z',
+          },
+        ]);
+      },
+    );
+
+    it('returns no online requests and skips the query without online_booking.request.read', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([hold]);
+      mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+        userId: 'u-2',
+        tenantId: TENANT_ID,
+        role: 'DEMO',
+      });
+
+      const result = await service.getPlanner(range);
+
+      expect(result.onlineRequests).toEqual([]);
+      expect(mockPrisma.workshopBookingRequest.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findNextSlots', () => {
     const SITE_ID = 'site-1';
 

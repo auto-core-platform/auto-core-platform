@@ -4,6 +4,7 @@ import {
   PickerlContactOutcome,
   PickerlNoConsentReason,
 } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
@@ -13,6 +14,8 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
+
+export const PICKERL_CONTACT_NOTE_MAX_LENGTH = 500;
 
 export class RecordPickerlContactDto {
   @ApiPropertyOptional({
@@ -91,6 +94,29 @@ export class RecordPickerlContactDto {
   @IsString()
   @MaxLength(8)
   phone_consent_text_language?: string;
+
+  @ApiPropertyOptional({
+    maxLength: PICKERL_CONTACT_NOTE_MAX_LENGTH,
+    description: 'Free-text note (trimmed; empty counts as none).',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
+  @IsString()
+  @MaxLength(PICKERL_CONTACT_NOTE_MAX_LENGTH)
+  note?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.',
+    example: '2026-12-15',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'follow_up_on must be in YYYY-MM-DD format.',
+  })
+  follow_up_on?: string;
 }
 
 export class PickerlContactLogResponseDto {
@@ -117,6 +143,12 @@ export class PickerlContactLogResponseDto {
 
   @ApiProperty({ enum: PickerlNoConsentReason, nullable: true })
   no_consent_reason!: PickerlNoConsentReason | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  follow_up_on!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   actor_member_id!: string | null;

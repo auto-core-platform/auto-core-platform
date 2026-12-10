@@ -1,5 +1,6 @@
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { AppointmentSearchProvider } from './providers/appointment-search.provider.js';
+import { BookingRequestSearchProvider } from './providers/booking-request-search.provider.js';
 import { CreditNoteSearchProvider } from './providers/credit-note-search.provider.js';
 import { CustomerSearchProvider } from './providers/customer-search.provider.js';
 import { EmployeeSearchProvider } from './providers/employee-search.provider.js';
@@ -34,6 +35,7 @@ export function createSearchProviders(prisma: PrismaService): SearchProvider[] {
     new WorkshopOrderSearchProvider(prisma),
     new MechanicTaskSearchProvider(prisma),
     new AppointmentSearchProvider(prisma),
+    new BookingRequestSearchProvider(prisma),
     new EstimateSearchProvider(prisma),
     new SalesOrderSearchProvider(prisma),
     new VehicleSaleSearchProvider(prisma),
