@@ -4631,6 +4631,14 @@ model PurchaseInvoicePayment {
   @@map("purchase_invoice_payments")
 }
 
+/// AUT-1536 VAT treatment of an incoming bill line (Steuerkennzeichen).
+enum PurchaseTaxCode {
+  DOMESTIC
+  INTRA_COMMUNITY
+  REVERSE_CHARGE
+  THIRD_COUNTRY
+}
+
 model PurchaseInvoiceLine {
   id                     String             @id @default(uuid())
   tenant_id              String
@@ -4641,10 +4649,11 @@ model PurchaseInvoiceLine {
   purchase_order_item    PurchaseOrderItem? @relation(fields: [purchase_order_item_id], references: [id])
 
   description String
-  quantity    Decimal @db.Decimal(10, 3)
-  unit_price  Decimal @db.Decimal(10, 2)
-  tax_rate    Decimal @default(20) @db.Decimal(5, 2)
-  line_total  Decimal @db.Decimal(10, 2)
+  quantity    Decimal         @db.Decimal(10, 3)
+  unit_price  Decimal         @db.Decimal(10, 2)
+  tax_rate    Decimal         @default(20) @db.Decimal(5, 2)
+  tax_code    PurchaseTaxCode @default(DOMESTIC)
+  line_total  Decimal         @db.Decimal(10, 2)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

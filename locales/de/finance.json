@@ -91,6 +91,7 @@
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
+    "taxCode": "Steuerkennz.",
     "deliveryDate": "Liefertermin"
   },
   "accountingExportReadiness": {
@@ -597,6 +598,12 @@
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },
+    "taxCode": {
+      "DOMESTIC": "Inland",
+      "INTRA_COMMUNITY": "Ig. Erwerb",
+      "REVERSE_CHARGE": "Reverse Charge",
+      "THIRD_COUNTRY": "Drittland"
+    },
     "skonto": {
       "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
       "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
@@ -700,6 +707,11 @@
       "openOrderAria": "Bestellung {{number}} öffnen",
       "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
+      "allSites": "Alle Standorte",
+      "siteFilterAria": "Nach Standort filtern",
+      "ordersLoadFailed": "Bestellungen konnten nicht geladen werden",
+      "ordersTotal_one": "{{count}} offene Bestellung",
+      "ordersTotal_other": "{{count}} offene Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
       "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",

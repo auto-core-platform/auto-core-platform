@@ -1230,6 +1230,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{id}/open-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorController_getOpenOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/{id}/bank-history": {
         parameters: {
             query?: never;
@@ -9674,6 +9690,8 @@ export interface components {
              */
             unitCost?: number;
         };
+        /** @enum {string} */
+        PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
         CreatePurchaseInvoiceLineDto: {
             /** Format: uuid */
             purchaseOrderItemId?: string;
@@ -9681,6 +9699,7 @@ export interface components {
             quantity: number;
             unitPrice: number;
             taxRate?: number;
+            taxCode?: components["schemas"]["PurchaseTaxCode"];
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -9718,6 +9737,7 @@ export interface components {
             /** @example 10.00 */
             unit_price: string;
             tax_rate: number;
+            tax_code: components["schemas"]["PurchaseTaxCode"];
             /** @example 10.00 */
             line_total: string;
         };
@@ -10268,6 +10288,38 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        VendorOpenOrderSiteDto: {
+            id: string;
+            name: string;
+        };
+        VendorOpenOrderItemDto: {
+            id: string;
+            /** @description Decimal as string */
+            quantity: string;
+            /** @description Decimal as string */
+            unit_cost: string;
+        };
+        VendorOpenOrderResponseDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+            /** Format: date-time */
+            createdAt: string;
+            site: components["schemas"]["VendorOpenOrderSiteDto"] | null;
+            items: components["schemas"]["VendorOpenOrderItemDto"][];
+        };
+        VendorOpenOrdersMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
+        VendorOpenOrdersResponseDto: {
+            data: components["schemas"]["VendorOpenOrderResponseDto"][];
+            meta: components["schemas"]["VendorOpenOrdersMetaDto"];
         };
         VendorBankChangeResponseDto: {
             /** @enum {string} */
@@ -12897,6 +12949,8 @@ export interface components {
             data: components["schemas"]["WorkshopSearchDataDto"];
             meta: components["schemas"]["WorkshopSearchMetaDto"];
         };
+        /** @enum {string} */
+        BoardPresenceStatus: "PRESENT" | "PAUSED" | "AT_DOCTOR" | "ON_LEAVE" | "NOT_PRESENT" | "UNKNOWN";
         WorkshopMechanicDto: {
             id: string;
             name: string;
@@ -12904,6 +12958,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            presenceStatus: components["schemas"]["BoardPresenceStatus"];
+            /** Format: date-time */
+            presentSince: string | null;
+            /** @description YYYY-MM-DD */
+            leaveUntil: string | null;
             /**
              * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
              * @example 7.7
@@ -14243,6 +14302,11 @@ export interface components {
             displayName: string;
             siteId: string;
         };
+        LoanerBookingWorkshopOrderSummaryDto: {
+            id: string;
+            /** @description Human-readable order number, e.g. WO-2026-0006. */
+            orderNumber: string;
+        };
         LoanerBookingResponseDto: {
             id: string;
             loanerVehicleId: string;
@@ -14278,6 +14342,7 @@ export interface components {
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
+            workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
@@ -22840,6 +22905,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorController_getOpenOrders: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+                siteId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOpenOrdersResponseDto"];
                 };
             };
         };

@@ -41,6 +41,11 @@ import {
 } from './workshop-planner.time.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
+  canReadBoardAttendance,
+  loadBoardPresence,
+  type BoardPresence,
+} from './workshop-board-presence.helpers.js';
+import {
   applyBoardHandover,
   assertHandoverConfirmed,
   findRunningBoardWork,
@@ -99,9 +104,8 @@ export class WorkshopBoardService {
     ]);
 
     // Schedule version and weekday of the viewed board day (default today).
-    const today = date
-      ? new Date(`${date}T00:00:00.000Z`)
-      : await resolveSiteToday(this.prisma, tenantId, siteId);
+    const siteToday = await resolveSiteToday(this.prisma, tenantId, siteId);
+    const today = date ? new Date(`${date}T00:00:00.000Z`) : siteToday;
     const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -130,6 +134,17 @@ export class WorkshopBoardService {
       worksAtSite(m.workSchedules, siteId),
     );
 
+    const presence = await loadBoardPresence(
+      this.prisma,
+      tenantId,
+      mechanics.map((m) => m.id),
+      today,
+      // Same gate as HrController.getAttendance (hr.attendance.read, ADMINS): SALES and DEMO only learn about leave.
+      // Clock events describe the present, so on another board day only the leave of that day is reported.
+      canReadBoardAttendance(this.tenantContext.getAuthenticatedUser()?.role) &&
+        today.getTime() === siteToday.getTime(),
+    );
+
     return {
       mechanics: mechanics.map((m) => ({
         id: m.id,
@@ -137,6 +152,7 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
+        ...(presence.get(m.id) as BoardPresence),
         targetHoursOnDay: targetHoursForDay(m.workSchedules, today),
       })),
       bays: bays.map((b) => ({

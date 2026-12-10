@@ -31,6 +31,9 @@ async function openAs(page: Page, role: 'ADMIN' | 'SALES', path: string) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill(json(vendor)))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
+    route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })),
+  )
   await page.goto(path)
   return consoleErrors
 }

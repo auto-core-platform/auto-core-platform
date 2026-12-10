@@ -91,6 +91,7 @@
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
     "creditQty": "Credit qty",
+    "taxCode": "Tax code",
     "deliveryDate": "Delivery date"
   },
   "accountingExportReadiness": {
@@ -597,6 +598,12 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "taxCode": {
+      "DOMESTIC": "Domestic",
+      "INTRA_COMMUNITY": "Intra-EU acquisition",
+      "REVERSE_CHARGE": "Reverse charge",
+      "THIRD_COUNTRY": "Third country"
+    },
     "skonto": {
       "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
       "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
@@ -700,6 +707,11 @@
       "openOrderAria": "Open purchase order {{number}}",
       "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
+      "allSites": "All sites",
+      "siteFilterAria": "Filter by site",
+      "ordersLoadFailed": "Could not load orders",
+      "ordersTotal_one": "{{count}} open order",
+      "ordersTotal_other": "{{count}} open orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
       "brandsHint": "Changes are saved automatically. Selected brands will be available for parts procurement from this vendor.",
