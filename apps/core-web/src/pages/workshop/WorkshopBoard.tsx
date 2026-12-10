@@ -169,6 +169,7 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
+                  onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
                 />
               ))}

@@ -21,6 +21,48 @@ function boardColumnTestId(id: string) {
   return id
 }
 
+function ColumnOrderCards({
+  orders,
+  activeId,
+  matchingIds,
+  canAssign,
+  quickAssignTargets,
+  pendingMoves,
+  mechanicNameById,
+  onQuickAssign,
+  onQuickUnassign,
+}: {
+  orders: BoardOrder[]
+  activeId: string | null
+  matchingIds: ReadonlySet<string> | null
+  canAssign: boolean
+  quickAssignTargets: BoardAssignmentTarget[]
+  pendingMoves: PendingBoardMoves
+  mechanicNameById: ReadonlyMap<string, string>
+  onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      {orders.map((order) => (
+        <WorkshopOrderCard
+          key={order.id}
+          order={order}
+          isPlaceholder={order.id === activeId}
+          canAssign={canAssign}
+          isMoving={pendingMoves.has(order.id)}
+          searchMatch={boardSearchMatchOf(matchingIds, order.id)}
+          quickAssignTargets={quickAssignTargets}
+          taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
+          onQuickAssign={(target) => onQuickAssign(order.id, target)}
+          onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
+        />
+      ))}
+    </>
+  )
+}
+
 function WorkshopBoardColumnHeader({
   label,
   count,
@@ -66,6 +108,7 @@ export function WorkshopBoardColumn({
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
+  onQuickUnassign,
   canAssign,
 }: {
   id: string
@@ -78,6 +121,7 @@ export function WorkshopBoardColumn({
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
   canAssign: boolean
 }) {
   const { t } = useTranslation('workshop')
@@ -111,19 +155,17 @@ export function WorkshopBoardColumn({
       />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
-        {orders.map((order) => (
-          <WorkshopOrderCard
-            key={order.id}
-            order={order}
-            isPlaceholder={order.id === activeId}
-            canAssign={canAssign}
-            isMoving={pendingMoves.has(order.id)}
-            searchMatch={boardSearchMatchOf(matchingIds, order.id)}
-            quickAssignTargets={quickAssignTargets}
-            taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
-            onQuickAssign={(target) => onQuickAssign(order.id, target)}
-          />
-        ))}
+        <ColumnOrderCards
+          orders={orders}
+          activeId={activeId}
+          matchingIds={matchingIds}
+          canAssign={canAssign}
+          quickAssignTargets={quickAssignTargets}
+          pendingMoves={pendingMoves}
+          mechanicNameById={mechanicNameById}
+          onQuickAssign={onQuickAssign}
+          onQuickUnassign={onQuickUnassign}
+        />
         {orders.length === 0 && isDragging && isOver && (
           <div
             data-testid="board-drop-slot"
