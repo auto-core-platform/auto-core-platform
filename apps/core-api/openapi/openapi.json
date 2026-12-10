@@ -17673,6 +17673,18 @@
             }
           },
           {
+            "name": "hidden",
+            "required": false,
+            "in": "query",
+            "description": "Without it hidden vehicles are left out. \"only\" lists just the hidden ones.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "only"
+              ]
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -17894,6 +17906,67 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/pickerl-hide": {
+      "post": {
+        "operationId": "VehicleController_hidePickerlVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HidePickerlVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerlHiddenDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleController_unhidePickerlVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -33589,6 +33662,45 @@
           "workshop_order_id"
         ]
       },
+      "PickerlHideReason": {
+        "type": "string",
+        "enum": [
+          "DEREGISTERED",
+          "SOLD_OR_OTHER_KEEPER",
+          "OTHER_WORKSHOP",
+          "CUSTOMER_DECLINED"
+        ]
+      },
+      "PickerlHiddenDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHideReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "hidden_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hidden_by": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "hidden_at",
+          "hidden_by"
+        ]
+      },
       "VehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -33791,6 +33903,16 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
           },
           "custom_fields": {
             "type": "object",
@@ -40910,6 +41032,16 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -41124,6 +41256,16 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
           },
           "custom_fields": {
             "type": "object",
@@ -52039,6 +52181,25 @@
           "actor_member_id",
           "actor_name",
           "phone_consent_allowed"
+        ]
+      },
+      "HidePickerlVehicleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHideReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "VehiclePaginatedResponseDto": {
