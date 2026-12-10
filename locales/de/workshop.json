@@ -1572,7 +1572,6 @@
     "pdfDownload": "PDF herunterladen",
     "previewAction": "Vorschau",
     "previewTitle": "Vorschau · Version {{version}}",
-    "previewDescription": "So sieht der Kunde den Entwurf. Nichts wird gespeichert oder gesendet.",
     "previewLoading": "Vorschau wird erstellt…",
     "previewError": "Vorschau nicht verfügbar.",
     "previewFrameTitle": "Vorschau Kostenvoranschlag Version {{version}}",

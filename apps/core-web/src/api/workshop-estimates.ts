@@ -80,7 +80,7 @@ export function workshopEstimatePdfPath(versionId: string): string {
 export async function fetchWorkshopEstimatePreviewPdf(versionId: string): Promise<Blob> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview-pdf`)
   if (!response.ok) {
-    await throwHttpError(response, 'Vorschau konnte nicht erstellt werden.')
+    await throwHttpError(response)
   }
   return response.blob()
 }

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchWorkshopEstimatePreviewPdf, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -53,10 +53,9 @@ export function EstimatePreviewDialog({
   const { t } = useTranslation('workshop')
   return (
     <Dialog open={version !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='sm:max-w-4xl'>
+      <DialogContent className='sm:max-w-4xl' aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('estimateCard.previewTitle', { version: version?.version })}</DialogTitle>
-          <DialogDescription>{t('estimateCard.previewDescription')}</DialogDescription>
         </DialogHeader>
         {version && <PreviewBody key={version.id} version={version} />}
       </DialogContent>

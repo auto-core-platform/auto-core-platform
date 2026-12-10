@@ -1572,7 +1572,6 @@
     "pdfDownload": "Download PDF",
     "previewAction": "Preview",
     "previewTitle": "Preview · version {{version}}",
-    "previewDescription": "This is how the customer sees the draft. Nothing is saved or sent.",
     "previewLoading": "Creating preview…",
     "previewError": "Preview unavailable.",
     "previewFrameTitle": "Estimate preview version {{version}}",
