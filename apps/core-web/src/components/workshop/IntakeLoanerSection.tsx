@@ -37,11 +37,31 @@ function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availabili
   )
 }
 
-/** "Loaner needed" block of the intake dialog: today's free and occupied loaner vehicles. */
-export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
+/** Loading, error, empty and list states of the loaner choices. */
+function LoanerChoices({ loaner }: { loaner: IntakeLoaner }) {
   const { t } = useTranslation('workshop')
   const { data, isLoading, isError } = loaner.availability
   const items = data?.data ?? []
+  const hasItems = items.length > 0
+  return (
+    <div className="space-y-1">
+      {isLoading ? <p className="text-sm text-muted-foreground">{t('startService.loaner.loading')}</p> : null}
+      {isError ? <p role="alert" className="text-sm text-destructive">{t('startService.loaner.loadError')}</p> : null}
+      {!isLoading && !isError && !hasItems ? (
+        <p className="text-sm text-muted-foreground">{t('startService.loaner.empty')}</p>
+      ) : null}
+      {hasItems ? <p className="text-xs text-muted-foreground">{t('startService.loaner.today')}</p> : null}
+      <LoanerList loaner={loaner} items={items} />
+      {hasItems && !loaner.vehicleId ? (
+        <p className="text-xs text-muted-foreground">{t('startService.loaner.pickHint')}</p>
+      ) : null}
+    </div>
+  )
+}
+
+/** "Loaner needed" block of the intake dialog: today's free and occupied loaner vehicles. */
+export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
+  const { t } = useTranslation('workshop')
   if (!loaner.allowed) return null
 
   return (
@@ -53,20 +73,7 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
         />
         {t('startService.loaner.needed')}
       </label>
-      {loaner.requested ? (
-        <div className="space-y-1">
-          {isLoading ? <p className="text-sm text-muted-foreground">{t('startService.loaner.loading')}</p> : null}
-          {isError ? <p role="alert" className="text-sm text-destructive">{t('startService.loaner.loadError')}</p> : null}
-          {!isLoading && !isError && items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('startService.loaner.empty')}</p>
-          ) : null}
-          {items.length > 0 ? <p className="text-xs text-muted-foreground">{t('startService.loaner.today')}</p> : null}
-          <LoanerList loaner={loaner} items={items} />
-          {items.length > 0 && !loaner.vehicleId ? (
-            <p className="text-xs text-muted-foreground">{t('startService.loaner.pickHint')}</p>
-          ) : null}
-        </div>
-      ) : null}
+      {loaner.requested ? <LoanerChoices loaner={loaner} /> : null}
     </div>
   )
 }
