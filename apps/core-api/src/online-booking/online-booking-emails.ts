@@ -38,7 +38,8 @@ export type OnlineBookingAcceptedEmailInput = {
   locale: DisplayLanguage;
   workshop: WorkshopFacts;
   appointmentTypeName: string;
-  startAt: Date;
+  /** `null`: the request was added to an existing order without a (future) appointment; the mail names no time. */
+  startAt: Date | null;
   timeZone: string;
 };
 
@@ -115,9 +116,11 @@ export function renderOnlineBookingAcceptedEmail(
 ): EmailDraft {
   const t = createEmailTranslator(input.locale);
   const workshop = singleLine('workshop', input.workshop.name);
-  const when = formatWhen(input.locale, input.startAt, input.timeZone);
+  const when = input.startAt
+    ? formatWhen(input.locale, input.startAt, input.timeZone)
+    : null;
   const facts = [
-    t('onlineBooking.accepted.when', { when }),
+    ...(when ? [t('onlineBooking.accepted.when', { when })] : []),
     t('onlineBooking.accepted.type', {
       type: singleLine('appointmentType', input.appointmentTypeName),
     }),
@@ -139,12 +142,16 @@ export function renderOnlineBookingAcceptedEmail(
   return assemble(
     input,
     ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted,
-    t('onlineBooking.accepted.subject', { when }),
+    when
+      ? t('onlineBooking.accepted.subject', { when })
+      : t('onlineBooking.accepted.addedSubject', { workshop }),
     [
-      t('onlineBooking.accepted.intro', { workshop }),
+      when
+        ? t('onlineBooking.accepted.intro', { workshop })
+        : t('onlineBooking.accepted.addedIntro', { workshop }),
       facts.join('\n'),
       t('onlineBooking.accepted.cancel'),
-      t('onlineBooking.accepted.note'),
+      ...(when ? [t('onlineBooking.accepted.note')] : []),
     ],
   );
 }

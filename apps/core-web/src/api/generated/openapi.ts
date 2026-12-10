@@ -19098,6 +19098,11 @@ export interface components {
             isOnlineBookable?: boolean;
             isActive?: boolean;
         };
+        BookingRequestOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            scheduledStartAt: string | null;
+        };
         BookingRequestListItemDto: {
             id: string;
             customerName: string;
@@ -19115,6 +19120,8 @@ export interface components {
             customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
             /** @enum {string} */
             vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            /** @description Live workshop order of the requested plate at this site, if any. */
+            openOrder: components["schemas"]["BookingRequestOpenOrderDto"] | null;
         };
         BookingRequestListResponseDto: {
             items: components["schemas"]["BookingRequestListItemDto"][];
@@ -19170,6 +19177,8 @@ export interface components {
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
+            /** @description Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released. */
+            attachToOrderId?: string;
             /** @description Explicit choice to create a new customer although candidates exist; ignored when customerId is set. */
             createCustomer?: boolean;
             /**

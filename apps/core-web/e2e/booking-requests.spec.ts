@@ -21,6 +21,7 @@ type MockRequest = {
   holdExpiresAt: string
   customerStatus?: MockMatch['customerStatus']
   vehicleStatus?: MockMatch['vehicleStatus']
+  openOrder?: { id: string; orderNumber: string; scheduledStartAt: string | null } | null
 }
 
 const REQUEST: MockRequest = {
@@ -39,6 +40,11 @@ const REQUEST: MockRequest = {
 }
 
 const ORDER_NUMBER = 'WO-2026-0010'
+
+const WITH_OPEN_ORDER: MockRequest = {
+  ...REQUEST,
+  openOrder: { id: 'order-9', orderNumber: ORDER_NUMBER, scheduledStartAt: '2026-12-07T09:00:00.000Z' },
+}
 
 type MockMatch = {
   customerStatus: 'MATCHED' | 'CANDIDATES' | 'NEW'
@@ -98,6 +104,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
     list.map((item) => ({
       customerStatus: (options.match ?? EXACT_MATCH).customerStatus,
       vehicleStatus: (options.match ?? EXACT_MATCH).vehicleStatus,
+      openOrder: null,
       ...item,
     }))
   let items = withStatus(options.items ?? [REQUEST])
@@ -476,6 +483,83 @@ test.describe('Booking requests (AUT-1153)', () => {
       if (width === 375) await expectTapTarget(dialog.getByRole('button', { name: en.retry }))
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-match-failed-en-${width}`)
+    }
+  })
+
+  test('WHEN the vehicle has an open order THEN the card links it and attach closes the request with attachToOrderId', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { items: [WITH_OPEN_ORDER] })
+    const consoleErrors: string[] = []
+    // Resource-load console lines (unmocked background calls) are judged below by URL and status instead.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    const failedBookingCalls: number[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
+        failedBookingCalls.push(response.status())
+      }
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.length = 0
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      const notice = card.getByTestId('booking-request-open-order')
+      await expect(notice).toContainText('WO-2026-0010')
+      await expect(notice).toHaveAttribute('href', '/workshop/orders/order-9')
+      await expect(card.getByRole('button', { name: de.accept, exact: true })).toHaveCount(0)
+      const attachButton = card.getByRole('button', { name: de.attach })
+      await expectNoOverflow(page)
+      if (width === 375) {
+        await expectTapTarget(attachButton)
+        await expectTapTarget(notice)
+      }
+      await attach(page, testInfo, `booking-requests-open-order-de-${width}`)
+
+      await attachButton.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toContainText(de.attachTitle)
+      await expect(dialog.getByTestId('booking-request-open-order')).toBeVisible()
+      await attach(page, testInfo, `booking-requests-attach-dialog-de-${width}`)
+      await dialog.getByRole('button', { name: de.attachConfirm }).click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      await expect(page.locator('[data-sonner-toast]').first()).toContainText('WO-2026-0010')
+      await attach(page, testInfo, `booking-requests-attached-de-${width}`)
+      expect(decisions[0]?.body).toEqual({ attachToOrderId: 'order-9' })
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedBookingCalls).toEqual([])
+  })
+
+  test('WHEN accept answers VEHICLE_HAS_ACTIVE_ORDER THEN the toast offers "open order" and opens it', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      decision: {
+        status: 409,
+        body: { statusCode: 409, code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'order-9', orderNumber: 'WO-2026-0010' },
+      },
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: de.accept }).click()
+      await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+      const toast = page.locator('[data-sonner-toast]').first()
+      await expect(toast).toContainText('WO-2026-0010')
+      const open = toast.getByRole('button', { name: de.openOrderAction })
+      await expect(open).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-active-order-toast-de-${width}`)
+      await open.click()
+      await expect(page).toHaveURL(/\/workshop\/orders\/order-9/)
     }
   })
 

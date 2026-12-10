@@ -22,6 +22,17 @@ export const STAFF_REJECT_REASONS = [
   WorkshopBookingRequestReason.OTHER,
 ] as const;
 
+export class BookingRequestOpenOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  scheduledStartAt!: string | null;
+}
+
 export class BookingRequestListItemDto {
   @ApiProperty()
   id!: string;
@@ -64,6 +75,14 @@ export class BookingRequestListItemDto {
 
   @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
   vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
+
+  @ApiProperty({
+    nullable: true,
+    type: BookingRequestOpenOrderDto,
+    description:
+      'Live workshop order of the requested plate at this site, if any.',
+  })
+  openOrder!: BookingRequestOpenOrderDto | null;
 }
 
 export class BookingRequestListResponseDto {
@@ -165,6 +184,14 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsUUID()
   vehicleId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released.',
+  })
+  @IsOptional()
+  @IsUUID()
+  attachToOrderId?: string;
 
   @ApiPropertyOptional({
     description:

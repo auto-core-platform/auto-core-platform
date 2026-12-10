@@ -34,6 +34,7 @@ import {
   resolveCreateBillToCustomerId,
   validateCreatePrerequisites,
 } from '../workshop/workshop-intake-create.helpers.js';
+import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
@@ -41,6 +42,7 @@ import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
+  type BookingRequestOpenOrderDto,
   BookingRequestHistoryItemDto,
   BookingRequestHistoryQueryDto,
   BookingRequestHistoryResponseDto,
@@ -281,6 +283,11 @@ export class OnlineBookingDecisionService {
     });
     const held = rows.filter(isHeld);
     const statuses = await batchMatchStatuses(this.prisma, tenantId, held);
+    const openOrders = await this.findOpenOrders(
+      tenantId,
+      siteId,
+      held.map((row) => row.plate_normalized),
+    );
     return {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
@@ -299,8 +306,44 @@ export class OnlineBookingDecisionService {
         holdExpiresAt: (
           row.hold_expires_at ?? row.scheduled_start_at
         ).toISOString(),
+        openOrder: openOrders.get(row.plate_normalized) ?? null,
       })),
     };
+  }
+
+  /** Earliest live order per requested plate at this site, so staff see it before they decide. */
+  private async findOpenOrders(
+    tenantId: string,
+    siteId: string,
+    plates: string[],
+  ): Promise<Map<string, BookingRequestOpenOrderDto>> {
+    const found = new Map<string, BookingRequestOpenOrderDto>();
+    if (plates.length === 0) return found;
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: { in: LIVE_ORDER_STATUSES },
+        vehicle: { tenant_id: tenantId, plate_normalized: { in: plates } },
+      },
+      orderBy: [{ scheduled_start_at: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        order_number: true,
+        scheduled_start_at: true,
+        vehicle: { select: { plate_normalized: true } },
+      },
+    });
+    for (const order of orders) {
+      const plate = order.vehicle.plate_normalized;
+      if (!plate || found.has(plate)) continue;
+      found.set(plate, {
+        id: order.id,
+        orderNumber: order.order_number,
+        scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
+      });
+    }
+    return found;
   }
 
   /**
@@ -444,6 +487,16 @@ export class OnlineBookingDecisionService {
         claimed,
         dto,
       );
+      if (dto.attachToOrderId) {
+        return this.attachToOrder(
+          tx,
+          tenantId,
+          siteId,
+          request,
+          dto.attachToOrderId,
+          now,
+        );
+      }
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
       const vehicleId = await this.resolveVehicle(
         tx,
@@ -515,6 +568,69 @@ export class OnlineBookingDecisionService {
       orderId: outcome.orderId,
       orderNumber: outcome.orderNumber,
     };
+  }
+
+  /**
+   * The requested plate already has a live order: the request is closed as accepted without a second order. Its
+   * wish goes into the order notes and the mail names the order's appointment. The hold is released with the
+   * status change, like any other accept.
+   */
+  private async attachToOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    request: HeldRequest,
+    orderId: string,
+    now: Date,
+  ): Promise<{
+    orderId: string;
+    orderNumber: string;
+    mail: OnlineBookingEmailResult;
+  }> {
+    const order = await tx.workshopOrder.findFirst({
+      where: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: { in: LIVE_ORDER_STATUSES },
+        vehicle: {
+          tenant_id: tenantId,
+          plate_normalized: request.plate_normalized,
+        },
+      },
+      select: {
+        id: true,
+        order_number: true,
+        notes: true,
+        scheduled_start_at: true,
+      },
+    });
+    if (!order) {
+      throw new NotFoundException('Workshop order not found');
+    }
+    const type = await tx.workshopAppointmentType.findFirst({
+      where: { id: request.appointment_type_id, tenant_id: tenantId },
+      select: { name: true },
+    });
+    const wish = [type?.name, request.message]
+      .filter((part): part is string => Boolean(part))
+      .join(': ');
+    const line = `Online-Buchungsanfrage: ${wish || request.plate}`;
+    await tx.workshopOrder.updateMany({
+      where: { id: order.id, tenant_id: tenantId, site_id: siteId },
+      data: { notes: order.notes ? `${order.notes}\n${line}` : line },
+    });
+    const mail = await this.notifications.enqueueAcceptedInTx(tx, {
+      tenantId,
+      siteId,
+      requestId: request.id,
+      // An appointment that has passed is not announced; the mail then names no time.
+      startAt:
+        order.scheduled_start_at && order.scheduled_start_at > now
+          ? order.scheduled_start_at
+          : null,
+    });
+    return { orderId: order.id, orderNumber: order.order_number, mail };
   }
 
   /**
