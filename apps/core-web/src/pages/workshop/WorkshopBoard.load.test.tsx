@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkshopBoard from './WorkshopBoard'
@@ -53,7 +54,9 @@ function renderBoard(mechanics: unknown[], orders: unknown[]) {
   ;(workshopApi.workshopKeys as unknown as { boardActive: () => readonly string[] }).boardActive = () => ['b']
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <WorkshopBoard />
+      <MemoryRouter>
+        <WorkshopBoard />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
