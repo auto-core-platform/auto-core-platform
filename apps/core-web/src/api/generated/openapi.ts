@@ -5772,6 +5772,22 @@ export interface paths {
         patch: operations["LegacyDocumentController_setLegalHold"];
         trace?: never;
     };
+    "/api/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FollowUpController_history"];
+        put?: never;
+        post: operations["FollowUpController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-equipment-options": {
         parameters: {
             query?: never;
@@ -14103,6 +14119,26 @@ export interface components {
             email: string | null;
             phone: string | null;
         };
+        FollowUpEntryResponseDto: {
+            id: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "DONE";
+            note: string | null;
+            /** Format: date */
+            follow_up_on: string | null;
+            actor_name: string | null;
+            created_at: string;
+            is_current: boolean;
+        };
+        GewaehrleistungDueWorkOrderDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            scheduled_start_at: string | null;
+        };
         GewaehrleistungDueListItemDto: {
             id: string;
             sale_number: string;
@@ -14117,6 +14153,8 @@ export interface components {
             gewaehrleistung_rule_version: string | null;
             vehicle: components["schemas"]["GewaehrleistungDueVehicleDto"];
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
+            follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
+            work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
         };
@@ -16154,6 +16192,23 @@ export interface components {
         SetLegacyDocumentHoldDto: {
             legal_hold: boolean;
             reason?: string;
+        };
+        FollowUpHistoryResponseDto: {
+            data: components["schemas"]["FollowUpEntryResponseDto"][];
+        };
+        RecordFollowUpDto: {
+            /** @enum {string} */
+            subject_type: "GEWAEHRLEISTUNG_SALE";
+            /** @description Id of the subject, e.g. the vehicle sale. */
+            subject_id: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            note?: string | null;
+            /**
+             * Format: date
+             * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
+             */
+            follow_up_on?: string | null;
         };
         VehicleEquipmentOptionDto: {
             /** Format: uuid */
@@ -27713,6 +27768,8 @@ export interface operations {
                 endsWithinDays?: 30 | 60 | 90;
                 /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
                 expiredWithinDays?: 30;
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -27750,6 +27807,8 @@ export interface operations {
                 endsWithinDays?: 30 | 60 | 90;
                 /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
                 expiredWithinDays?: 30;
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -31085,6 +31144,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    FollowUpController_history: {
+        parameters: {
+            query: {
+                subject_id: string;
+                subject_type: "GEWAEHRLEISTUNG_SALE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordFollowUpDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
             };
         };
     };

@@ -342,6 +342,13 @@
       "serverConfirmedReason": "Recording a Pickerl contact log validates phone consent rules, writes an audit entry and may immediately revoke phone consent on the server."
     },
     {
+      "operationId": "follow-up.record",
+      "owningHook": "useRecordFollowUp",
+      "sourceFile": "api/follow-up.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Recording a follow-up entry validates the resubmission day, makes it the current entry of the case (a partial unique index allows one current entry per case; a concurrent second save gets a 409) and writes an audit entry on the server."
+    },
+    {
       "operationId": "vehicle.pickerl.hide",
       "owningHook": "useHidePickerlVehicle",
       "classification": "server-confirmed",

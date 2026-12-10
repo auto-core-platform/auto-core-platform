@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
+import {
+  FOLLOW_UP_STAND_FILTERS,
+  type FollowUpStandFilter,
+} from '../../follow-up/follow-up.status.js';
 import {
   IsIn,
   IsInt,
@@ -35,6 +40,15 @@ export class GewaehrleistungDueListQueryDto {
   @IsInt()
   @IsIn([30])
   expiredWithinDays?: 30;
+
+  @ApiPropertyOptional({
+    enum: FOLLOW_UP_STAND_FILTERS,
+    description:
+      'Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).',
+  })
+  @IsOptional()
+  @IsIn(FOLLOW_UP_STAND_FILTERS)
+  followUpStand?: FollowUpStandFilter;
 
   @ApiPropertyOptional({ enum: ['gewaehrleistung_ends_on'] })
   @IsOptional()
@@ -127,6 +141,20 @@ export class GewaehrleistungDueCustomerDto {
   phone!: string | null;
 }
 
+export class GewaehrleistungDueWorkOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+
+  @ApiProperty({ type: String, nullable: true })
+  scheduled_start_at!: string | null;
+}
+
 export class GewaehrleistungDueListItemDto {
   @ApiProperty()
   id!: string;
@@ -157,6 +185,12 @@ export class GewaehrleistungDueListItemDto {
 
   @ApiProperty({ type: () => GewaehrleistungDueCustomerDto })
   customer!: GewaehrleistungDueCustomerDto;
+
+  @ApiProperty({ type: () => FollowUpEntryResponseDto, nullable: true })
+  follow_up!: FollowUpEntryResponseDto | null;
+
+  @ApiProperty({ type: () => GewaehrleistungDueWorkOrderDto, nullable: true })
+  work_order!: GewaehrleistungDueWorkOrderDto | null;
 
   @ApiProperty({
     description:

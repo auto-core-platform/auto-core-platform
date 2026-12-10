@@ -49,6 +49,7 @@ import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
 import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './vehicle-notice-actions'
 import {
+  createGewaehrleistungFollowUpAction,
   createVehiclePickerlContactAction,
   createVehiclePickerlHideAction,
   createVehiclePickerlUnhideAction,
@@ -194,6 +195,7 @@ describe('entity action registry helpers', () => {
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
+      createGewaehrleistungFollowUpAction(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),

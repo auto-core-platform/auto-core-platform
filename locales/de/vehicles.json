@@ -545,6 +545,49 @@
       "in_other": "In {{count}} Tagen"
     }
   },
+  "followUp": {
+    "title": "Nachfassen",
+    "action": "Nachfassen",
+    "outcome": "Ergebnis",
+    "outcomePlaceholder": "Ergebnis wählen",
+    "note": "Notiz",
+    "followUpOn": "Wiedervorlage am",
+    "followUpOnPast": "Der Tag darf nicht in der Vergangenheit liegen.",
+    "saveSuccess": "Nachfassen gespeichert.",
+    "saveError": "Nachfassen konnte nicht gespeichert werden.",
+    "resubmission": "Wiedervorlage {{date}}",
+    "workOrder": "Auftrag {{number}}",
+    "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "filterLabel": "Stand",
+    "filterAria": "Stand filtern",
+    "columns": {
+      "stand": "Stand"
+    },
+    "stand": {
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt"
+    },
+    "filter": {
+      "ACTIVE": "Offen und in Bearbeitung",
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt",
+      "ALL": "Alle"
+    },
+    "outcomes": {
+      "REACHED": "Erreicht",
+      "NO_ANSWER": "Nicht erreicht",
+      "APPOINTMENT_BOOKED": "Termin vereinbart",
+      "DECLINED": "Kein Interesse"
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Verlauf wird geladen.",
+      "error": "Verlauf konnte nicht geladen werden.",
+      "empty": "Noch kein Eintrag."
+    }
+  },
   "customerContact": {
     "noCall": "Nicht anrufen"
   }
