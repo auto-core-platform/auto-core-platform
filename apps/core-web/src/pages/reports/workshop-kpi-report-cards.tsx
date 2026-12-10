@@ -119,6 +119,7 @@ function LaborRowCells({ row, missing, periodGrouped, isTotal, unassignedOrders 
       <TableCell>{number(row.sold_hours, '', missing)}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
+      <TableCell>{money(row.fees_net_revenue, missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
@@ -163,6 +164,7 @@ export function LaborPerformanceCard({
       t('workshopKpi.laborPerformance.columns.sold'),
       t('workshopKpi.laborPerformance.columns.laborNet'),
       t('workshopKpi.laborPerformance.columns.partsNet'),
+      t('workshopKpi.laborPerformance.columns.feesNet'),
       t('workshopKpi.laborPerformance.columns.orders'),
       t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
       t('workshopKpi.laborPerformance.columns.available'),

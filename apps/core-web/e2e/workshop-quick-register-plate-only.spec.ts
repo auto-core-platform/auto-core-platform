@@ -1,78 +1,37 @@
-import { test, expect, type Page } from "@playwright/test";
-import { AutoCorePage } from "./pom/AutoCorePage";
-import {
-  openQuickRegisterDialog,
-  watchForErrors,
-} from "./helpers/quick-register";
-import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" };
+import { test, expect } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { openIntakeNewVehicleDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
-const qr = deWorkshop.quickRegister;
+const oi = deWorkshop.orderIntake
 
-async function openDialog(page: Page, values: Record<string, string>) {
-  return openQuickRegisterDialog(
-    page,
-    deWorkshop.intakeDashboard.quickRegister,
-    {
-      [qr.make]: "Opel",
-      [qr.model]: "Astra",
-      [qr.year]: "2015",
-      [qr.firstName]: "Erika",
-      [qr.lastName]: "Neukundin",
-      [qr.phone]: "0676 5550001",
-      ...values,
-    },
-  );
-}
+test.describe('AUT-1948/AUT-1961: Annahme ohne FIN', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
 
-test.describe("AUT-1948: Schnellanlage ohne FIN", () => {
-  test.use({ viewport: { width: 375, height: 812 } });
+  test('registers with the plate only and sends no VIN', async ({ page }, testInfo) => {
+    let body: Record<string, unknown> | undefined
+    const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+      body = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, json: { id: 'veh-1', customer: { id: 'cust-1' } } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 201, json: { id: 'wo-1' } }),
+    )
+    const values = { ...shopFormValues(oi, false), [oi.vinPlaceholder]: '', [oi.platePlaceholder]: 'W-778NEU' }
+    const dialog = await openIntakeNewVehicleDialog(page, deWorkshop.intakeDashboard.quickRegister, values)
+    await testInfo.attach('intake-plate-only-form-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
 
-  test("registers with the plate only and sends no VIN", async ({
-    page,
-  }, testInfo) => {
-    let body: Record<string, unknown> | undefined;
-    const problems = watchForErrors(page);
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/workshop/register"),
-      async (route) => {
-        body = route.request().postDataJSON() as Record<string, unknown>;
-        await route.fulfill({ status: 201, json: { id: "veh-1" } });
-      },
-    );
-    const dialog = await openDialog(page, { [qr.plate]: "W-778NEU" });
-    await dialog.getByRole("button", { name: qr.register }).click();
+    await expect.poll(() => body).toBeDefined()
+    expect(body).toMatchObject({ plate: 'W-778NEU' })
+    expect(body).not.toHaveProperty('vin')
+    expect(problems.filter((problem) => !/wo-1/.test(problem)), 'console, page and network errors').toEqual([])
+  })
 
-    const toast = page.getByText(qr.success);
-    await expect(toast).toBeVisible();
-    await expect(toast).toHaveCSS("opacity", "1");
-    await testInfo.attach("quick-register-plate-only-success-de-375", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
-    expect(body).toMatchObject({ plate: "W-778NEU" });
-    expect(body).not.toHaveProperty("vin");
-    expect(problems, "console, page and network errors").toEqual([]);
-  });
-
-  test("without plate and VIN shows the field error", async ({
-    page,
-  }, testInfo) => {
-    let called = false;
-    await page.route(
-      AutoCorePage.apiRouteMatcher("/api/workshop/register"),
-      async (route) => {
-        called = true;
-        await route.fulfill({ status: 201, json: { id: "veh-1" } });
-      },
-    );
-    const dialog = await openDialog(page, {});
-    await dialog.getByRole("button", { name: qr.register }).click();
-
-    await expect(dialog.getByText(qr.plateOrVinRequired)).toBeVisible();
-    expect(called).toBe(false);
-    await testInfo.attach("quick-register-plate-or-vin-required-de-375", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
-  });
-});
+  test('without plate and VIN the button stays disabled', async ({ page }) => {
+    const values = { ...shopFormValues(oi, false), [oi.vinPlaceholder]: '', [oi.platePlaceholder]: '' }
+    const dialog = await openIntakeNewVehicleDialog(page, deWorkshop.intakeDashboard.quickRegister, values)
+    await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+  })
+})

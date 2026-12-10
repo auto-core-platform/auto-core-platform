@@ -42,12 +42,13 @@ async function openDialog(page: Page, permissions: string[], viewport = { width:
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: SEARCH_RESULT }))
   await page.route(/\/api\/workshop\/loaner-vehicles\/availability/, (route) => route.fulfill({ json: AVAILABILITY }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: SEARCH_RESULT.data.vehicles[0] }))
   await page.route(/\/api\/vehicles\/veh-1\/notices/, (route) => route.fulfill({ json: { data: [] } }))
   await page.goto('/workshop/intake')
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Skoda')
   await page.getByRole('button', { name: 'Service starten' }).click()
-  await page.getByLabel('Kilometerstand (km)').fill('12000')
-  await page.getByLabel('Tankfüllung (%)').fill('50')
+  await page.getByPlaceholder('Kilometerstand (km)').fill('12000')
+  await page.getByPlaceholder('Tankfüllung (%)').fill('50')
 }
 
 test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
@@ -71,7 +72,7 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
     await expect(page.getByLabel('W-ERS1UA')).toBeChecked()
     await testInfo.attach('intake-loaner-picker-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: 'Service starten' }).last().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Auftrag anlegen', exact: true }).click()
     await expect.poll(() => booking?.workshopOrderId).toBe('order-1953')
     expect(booking).toMatchObject({ loanerVehicleId: 'l1', customerId: 'cus-1' })
     expect(errors).toEqual([])
@@ -92,7 +93,7 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
 
   test('WHEN the member lacks loaner permissions THEN the dialog has no loaner block', async ({ page }, testInfo) => {
     await openDialog(page, ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create'])
-    await expect(page.getByLabel('Kilometerstand (km)')).toBeVisible()
+    await expect(page.getByPlaceholder('Kilometerstand (km)')).toBeVisible()
     await expect(page.getByLabel('Ersatzwagen benötigt')).toHaveCount(0)
     await testInfo.attach('intake-loaner-hidden-no-permission-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

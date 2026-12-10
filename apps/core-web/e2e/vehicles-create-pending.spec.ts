@@ -150,7 +150,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
 
     await toast.getByRole('button', { name: DE_VEHICLES.detail.serviceOrder }).click()
     await expect(page).toHaveURL(/\/vehicles\/veh-1751/)
-    await expect(page.getByRole('dialog').getByRole('heading', { name: deWorkshop.startService.title })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: deWorkshop.orderIntake.title })).toBeVisible()
     await testInfo.attach('aut1751-vehicle-created-service-order-dialog-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

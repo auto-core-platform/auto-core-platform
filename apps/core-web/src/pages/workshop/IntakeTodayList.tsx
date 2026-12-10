@@ -5,7 +5,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopPlanner, useWorkshopSettings } from '@/api/workshop'
 import { Badge } from '@/components/ui/badge'
-import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
+import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { computePlannerQueryRange } from '@/features/workshop/planner/planner-page-layout'
@@ -149,12 +149,10 @@ function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept:
       <IntakeTodaySection title={t('intakeDashboard.today.expectedTitle')} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={canAccept ? setAccepting : undefined} />
       <IntakeTodaySection title={t('intakeDashboard.today.acceptedTitle')} rows={accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
       {accepting && accepting.customerId && (
-        <StartServiceDialog
+        <WorkshopOrderIntakeDialog
           open
-          onOpenChange={(open) => !open && setAccepting(null)}
-          customerId={accepting.customerId}
-          vehicleId={accepting.vehicleId}
-          vehicleDescription={`${accepting.vehicle} ${accepting.plate}`.trim()}
+          onOpenChange={(open: boolean) => !open && setAccepting(null)}
+          initialVehicleId={accepting.vehicleId}
           offerCheckIn
         />
       )}

@@ -7,7 +7,7 @@ import { createMockCustomer, createMockVehicleListItem, createMockWorkshopOrder 
 import { mockJson, mockVehicleDetailRoutes } from './utils/start-service-mocks'
 
 /** AUT-1955: Service starten never takes over an appointment of another day silently. */
-const ss = deWorkshop.startService
+const oi = deWorkshop.orderIntake
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const vehicle = {
@@ -42,9 +42,10 @@ async function openDialog(page: Page, orders: unknown[], create: { status: numbe
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
   await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
-  const dialog = page.getByRole('dialog', { name: ss.title })
-  await dialog.getByLabel(ss.odometer).fill('45000')
-  await dialog.getByLabel(ss.fuelLevel).fill('50')
+  const dialog = page.getByRole('dialog', { name: oi.title })
+  await expect(dialog.getByText(/VW Golf/).first()).toBeVisible()
+  await dialog.getByLabel(oi.odometerPlaceholder).fill('45000')
+  await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
   return { dialog, posted }
 }
 
@@ -55,20 +56,20 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     const { dialog, posted } = await openDialog(page, [scheduledOrder(2 * DAY_MS)], { status: 201, body: created })
     const choice = dialog.getByRole('group', { name: /WO-2026-0001/ })
     await expect(choice).toBeVisible()
-    await expect(dialog.getByRole('radio', { name: ss.scheduled.take })).not.toBeChecked()
-    await expect(dialog.getByRole('radio', { name: ss.scheduled.separate })).not.toBeChecked()
+    await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).not.toBeChecked()
+    await expect(dialog.getByRole('radio', { name: oi.scheduled.separate })).not.toBeChecked()
 
-    await dialog.getByRole('button', { name: ss.submit }).click()
-    await expect(dialog.getByText(ss.scheduled.required)).toBeVisible()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await expect(dialog.getByText(oi.scheduled.required)).toBeVisible()
     expect(posted).toEqual([])
     await testInfo.attach('aut1955-scheduled-other-day-choice-required-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
-    await dialog.getByRole('radio', { name: ss.scheduled.take }).check()
-    await dialog.getByRole('button', { name: ss.submit }).click()
-    await expect(page.getByText(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
+    await dialog.getByRole('radio', { name: oi.scheduled.take }).check()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await expect(page.getByText(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     expect(posted).toHaveLength(1)
     expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001', odometer: 45000 })
     expect(posted[0]).not.toHaveProperty('createSeparate')
@@ -77,21 +78,21 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
 
   test('"Neuen Auftrag anlegen" keeps the appointment and sends createSeparate', async ({ page }, testInfo) => {
     const { dialog, posted } = await openDialog(page, [scheduledOrder(2 * DAY_MS)], { status: 201, body: created })
-    await dialog.getByRole('radio', { name: ss.scheduled.separate }).check()
-    await expect(dialog.getByRole('radio', { name: ss.scheduled.separate })).toBeChecked()
+    await dialog.getByRole('radio', { name: oi.scheduled.separate }).check()
+    await expect(dialog.getByRole('radio', { name: oi.scheduled.separate })).toBeChecked()
     await testInfo.attach('aut1955-scheduled-separate-selected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: ss.submit }).click()
-    await expect(page.getByText(ss.success, { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await expect(page.getByText(oi.toastOrderCreated, { exact: true })).toBeVisible()
     expect(posted[0]).toMatchObject({ createSeparate: true })
     expect(posted[0]).not.toHaveProperty('scheduledOrderId')
   })
 
   test('an appointment of today is pre-selected', async ({ page }, testInfo) => {
     const { dialog, posted } = await openDialog(page, [scheduledOrder(0)], { status: 201, body: created })
-    await expect(dialog.getByRole('radio', { name: ss.scheduled.take })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
     await testInfo.attach('aut1955-scheduled-today-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: ss.submit }).click()
-    await expect(page.getByText(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await expect(page.getByText(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001' })
   })
 
@@ -99,8 +100,8 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     const { dialog, posted } = await openDialog(page, [], { status: 201, body: created })
     await expect(dialog.getByRole('radio')).toHaveCount(0)
     await testInfo.attach('aut1955-no-appointment-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await dialog.getByRole('button', { name: ss.submit }).click()
-    await expect(page.getByText(ss.success, { exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
+    await expect(page.getByText(oi.toastOrderCreated, { exact: true })).toBeVisible()
     expect(posted[0]).not.toHaveProperty('scheduledOrderId')
     expect(posted[0]).not.toHaveProperty('createSeparate')
   })
@@ -117,7 +118,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
         scheduledStartAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
       },
     })
-    await dialog.getByRole('button', { name: ss.submit }).click()
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
     const message = deErrors.codes.SCHEDULED_ORDER_DECISION_REQUIRED.replace('{{orderNumber}}', 'WO-2026-0001')
     await expect(page.getByText(message, { exact: true })).toBeVisible()
     await expect(dialog).toBeVisible()

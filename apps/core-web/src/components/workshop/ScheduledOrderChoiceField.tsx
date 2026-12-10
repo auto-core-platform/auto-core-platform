@@ -20,7 +20,7 @@ export function ScheduledOrderChoiceField({ decision }: { decision: ScheduledOrd
     return (
         <fieldset className="space-y-2" aria-describedby={showMissing ? 'scheduled-choice-error' : undefined}>
             <legend className="text-sm font-medium">
-                {t('startService.scheduled.title', {
+                {t('orderIntake.scheduled.title', {
                     orderNumber: order.order_number,
                     when: formatDateTime(scheduledStartOf(order)),
                 })}
@@ -35,12 +35,12 @@ export function ScheduledOrderChoiceField({ decision }: { decision: ScheduledOrd
                         checked={choice === option}
                         onChange={() => choose(option)}
                     />
-                    {t(`startService.scheduled.${option}`)}
+                    {t(`orderIntake.scheduled.${option}`)}
                 </label>
             ))}
             {showMissing ? (
                 <Alert variant="destructive">
-                    <AlertDescription id="scheduled-choice-error">{t('startService.scheduled.required')}</AlertDescription>
+                    <AlertDescription id="scheduled-choice-error">{t('orderIntake.scheduled.required')}</AlertDescription>
                 </Alert>
             ) : null}
         </fieldset>

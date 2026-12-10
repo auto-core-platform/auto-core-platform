@@ -53,11 +53,18 @@ export function useVehicleScheduledOrder(vehicleId: string) {
   return { order, isLoading: query.isLoading, refetch: query.refetch }
 }
 
-/** State of the appointment decision in the start-service dialog (AUT-1955). */
+/** State of the appointment decision in the intake dialog (AUT-1955). */
 export function useScheduledOrderDecision(vehicleId: string) {
   const scheduled = useVehicleScheduledOrder(vehicleId)
-  const [picked, setPicked] = useState<ScheduledOrderChoice | null>(null)
-  const [missing, setMissing] = useState(false)
+  // Keyed by vehicle, so a choice made for one vehicle never carries over to the next.
+  const [state, setState] = useState<{ vehicleId: string; picked: ScheduledOrderChoice | null; missing: boolean }>({
+    vehicleId,
+    picked: null,
+    missing: false,
+  })
+  const own = state.vehicleId === vehicleId ? state : { vehicleId, picked: null, missing: false }
+  const { picked, missing } = own
+  const setMissing = (next: boolean) => setState({ ...own, missing: next })
   // Today's appointment is pre-selected; another day stays open until the advisor chooses.
   const choice = picked ?? defaultScheduledChoice(scheduled.order)
   return {
@@ -65,19 +72,16 @@ export function useScheduledOrderDecision(vehicleId: string) {
     choice,
     showMissing: missing && choice === null,
     choose: (next: ScheduledOrderChoice) => {
-      setPicked(next)
-      setMissing(false)
+      setState({ vehicleId, picked: next, missing: false })
     },
-    /** Adds the decision to the payload; without one for an open appointment, shows the hint and skips `submit`. */
-    guard:
-      (submit: (payload: CreateWorkshopOrderPayload) => void) =>
-      (payload: CreateWorkshopOrderPayload) => {
-        if (scheduled.order && choice === null) {
-          setMissing(true)
-          return
-        }
-        submit({ ...payload, ...scheduledChoicePayload(scheduled.order, choice) })
-      },
+    /** The decision for the create payload; null (and the hint) while an appointment of another day is still open. */
+    resolve: (): Pick<CreateWorkshopOrderPayload, 'scheduledOrderId' | 'createSeparate'> | null => {
+      if (scheduled.order && choice === null) {
+        setMissing(true)
+        return null
+      }
+      return scheduledChoicePayload(scheduled.order, choice)
+    },
     /** A stale list that missed the appointment: reload it so the choice shows up. */
     refetchOnDecisionRequired: (error: unknown) => {
       if (getErrorCode(error) === 'SCHEDULED_ORDER_DECISION_REQUIRED') void scheduled.refetch()

@@ -92,10 +92,12 @@ for (const viewport of [{ width: 375, height: 900 }, { width: 1280, height: 900 
     test('WHEN accepting the appointment THEN the intake form opens for the Golf', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await open(page, SEARCH, viewport)
+      // The shared intake dialog loads the picked vehicle by id.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf'), (route) => route.fulfill({ json: HITS[1] }))
       await page.getByRole('button', { name: 'Termin annehmen' }).first().click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toContainText('Golf 8')
-      await expect(dialog.getByLabel('Kilometerstand')).toBeVisible()
+      await expect(dialog.getByPlaceholder('Kilometerstand (km)')).toBeVisible()
       expect(errors).toEqual([])
       await testInfo.attach(`aut-1954-accept-appointment-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

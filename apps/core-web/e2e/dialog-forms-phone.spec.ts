@@ -102,11 +102,11 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await testInfo.attach('vehicle-dialog-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('quick register dialog', async ({ page }, testInfo) => {
+  test('intake page dialog (Schnellanlage)', async ({ page }, testInfo) => {
     await new AutoCorePage(page, '').navigate('/workshop/intake');
     await page.getByRole('button', { name: deWorkshop.intakeDashboard.quickRegister }).click();
 
-    await expectFullScreenForm(page, deWorkshop.quickRegister.register);
+    await expectFullScreenForm(page, deWorkshop.orderIntake.createOrder);
     await testInfo.attach('quick-register-375x812', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

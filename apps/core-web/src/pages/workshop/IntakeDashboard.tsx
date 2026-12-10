@@ -12,15 +12,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
-import { QuickRegisterDialog } from '@/components/workshop/QuickRegisterDialog'
-import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
+import { IntakeDashboardDialog } from './IntakeDashboardDialog'
 import { Plus } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
 export function IntakeDashboard() {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const canRegister = can(access, 'workshop.order.register')
+  // The shared dialog registers the vehicle and creates the order, so both permissions are needed.
+  const canRegister = can(access, 'workshop.order.register') && can(access, 'workshop.order.create')
   const canCreateOrder = can(access, 'workshop.order.create')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -90,28 +90,16 @@ export function IntakeDashboard() {
         onRegister={() => openRegister()}
       />
 
-      <QuickRegisterDialog
-        open={isRegisterOpen}
-        onOpenChange={setIsRegisterOpen}
-        customer={registerCustomer}
-        searchTerm={search}
-        onUseExistingVehicle={setSelectedVehicle}
-        onRegistered={({ plate, ...vehicle }) => {
-          if (plate) setSearch(plate)
-          setSelectedVehicle(vehicle)
+      <IntakeDashboardDialog
+        registerOpen={isRegisterOpen}
+        selectedVehicle={selectedVehicle}
+        registerCustomerId={registerCustomer?.id}
+        search={search}
+        onClose={() => {
+          setIsRegisterOpen(false)
+          setSelectedVehicle(null)
         }}
       />
-
-      {selectedVehicle && (
-        <StartServiceDialog
-          open={!!selectedVehicle}
-          onOpenChange={(open) => !open && setSelectedVehicle(null)}
-          customerId={selectedVehicle.customerId}
-          vehicleId={selectedVehicle.id}
-          vehicleDescription={selectedVehicle.description}
-          offerCheckIn
-        />
-      )}
     </div>
   )
 }

@@ -714,6 +714,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     async function openServiceDialog(page: Page, notices: unknown[]) {
       await stubBackgroundApi(page)
       await mockVehicle(page)
+      await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
       await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: notices, open_count: notices.length })
       await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
       await mockJson(page, `/api/workshop/orders/${createdOrder.id}/estimates`, [])
@@ -723,10 +724,10 @@ test.describe('Vehicle notices (AUT-642)', () => {
       })
       await page.goto(`/vehicles/${vehicle.id}`)
       await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
-      const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
+      const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
       await expect(dialog).toBeVisible()
-      await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
-      await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
+      await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')
+      await dialog.getByLabel(deWorkshop.orderIntake.fuelPlaceholder).fill('50')
       return dialog
     }
 
@@ -749,7 +750,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       }
       await boxes.nth(1).check()
       await attach(page, testInfo, 'service-dialog-notice-tasks-checked-de-375')
-      await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+      await dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder }).click()
 
       await expect.poll(() => posted.sort()).toEqual([campaign.id, recall.id].sort())
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
@@ -778,7 +779,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
         route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'down' }) }),
       )
       const dialog = await openServiceDialog(page, [recall])
-      await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+      await dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder }).click()
 
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${createdOrder.id}`))
       await expectOrderPageRendered(page, createdOrder.order_number)

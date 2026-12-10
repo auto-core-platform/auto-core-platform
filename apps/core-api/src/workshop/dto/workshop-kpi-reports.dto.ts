@@ -44,6 +44,7 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() sold_hours!: string;
   @ApiProperty() labor_net_revenue!: string;
   @ApiProperty() parts_net_revenue!: string;
+  @ApiProperty() fees_net_revenue!: string;
   @ApiProperty({ type: String, nullable: true }) utilisation_percent!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) productivity_percent!:

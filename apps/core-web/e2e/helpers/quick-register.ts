@@ -1,16 +1,18 @@
 import type { Page } from '@playwright/test'
 import { AutoCorePage } from '../pom/AutoCorePage'
 
-type QuickRegisterLabels = {
-  vin: string
-  plate: string
-  make: string
-  model: string
-  year: string
+type OrderIntakeCopy = {
+  vinPlaceholder: string
+  platePlaceholder: string
+  makePlaceholder: string
+  modelPlaceholder: string
+  yearPlaceholder: string
   firstName: string
   lastName: string
   email: string
   phone: string
+  odometerPlaceholder: string
+  fuelPlaceholder: string
 }
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses; `allowed` patterns are expected noise. */
@@ -36,8 +38,8 @@ export async function mockJson(page: Page, path: string, body: unknown) {
   )
 }
 
-/** Opens the Schnellanlage dialog and fills the given fields by their (localized) labels. */
-export async function openQuickRegisterDialog(
+/** Opens the shared intake dialog on the new-vehicle tab (page button) and fills the given fields by placeholder. */
+export async function openIntakeNewVehicleDialog(
   page: Page,
   openButtonName: string,
   values: Record<string, string>,
@@ -50,22 +52,24 @@ export async function openQuickRegisterDialog(
   await new AutoCorePage(page, '').navigate('/workshop/intake')
   await page.getByRole('button', { name: openButtonName }).click()
   const dialog = page.getByRole('dialog')
-  for (const [label, value] of Object.entries(values)) {
-    await dialog.getByLabel(label, { exact: true }).fill(value)
+  for (const [placeholder, value] of Object.entries(values)) {
+    await dialog.getByPlaceholder(placeholder, { exact: true }).fill(value)
   }
   return dialog
 }
 
-export function shopFormValues(labels: QuickRegisterLabels, withEmail: boolean) {
+export function shopFormValues(copy: OrderIntakeCopy, withEmail: boolean) {
   return {
-    [labels.vin]: 'ZFA31200000999001',
-    [labels.plate]: 'W-NEU2',
-    [labels.make]: 'Fiat',
-    [labels.model]: 'Punto',
-    [labels.year]: '2012',
-    [labels.firstName]: 'Susanne',
-    [labels.lastName]: 'Andere',
-    ...(withEmail ? { [labels.email]: 'max@example.at' } : {}),
-    [labels.phone]: '0699 1111111',
+    [copy.vinPlaceholder]: 'ZFA31200000999001',
+    [copy.platePlaceholder]: 'W-NEU2',
+    [copy.makePlaceholder]: 'Fiat',
+    [copy.modelPlaceholder]: 'Punto',
+    [copy.yearPlaceholder]: '2012',
+    [copy.firstName]: 'Susanne',
+    [copy.lastName]: 'Andere',
+    ...(withEmail ? { [copy.email]: 'max@example.at' } : {}),
+    [copy.phone]: '0699 1111111',
+    [copy.odometerPlaceholder]: '12000',
+    [copy.fuelPlaceholder]: '50',
   }
 }
