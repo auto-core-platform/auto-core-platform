@@ -240,4 +240,39 @@ describe('StartServiceDialog', () => {
     expect(toast.error).not.toHaveBeenCalledWith(ss.error)
     expect(screen.queryByRole('button', { name: /WO-/ })).not.toBeInTheDocument()
   })
+
+  describe('offerCheckIn (AUT-1952)', () => {
+    function mockSuccessfulCreate() {
+      const mutate = vi.fn((_d: unknown, opts: { onSuccess: (o: { id: string, order_number: string }) => Promise<void> }) => opts.onSuccess({ id: 'order-9', order_number: 'WO-2026-0010' }))
+      ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    }
+
+    async function fillAndClick(name: string) {
+      render(
+        <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" offerCheckIn />,
+      )
+      fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
+      fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+
+    it('opens the check-in of the new order after Service starten', async () => {
+      mockSuccessfulCreate()
+      await fillAndClick(ss.submit)
+      await vi.waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/order-9/check-in'))
+    })
+
+    it('stays on the page with Check-in später', async () => {
+      mockSuccessfulCreate()
+      await fillAndClick(ss.checkInLater)
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(ss.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-0010'), expect.anything()))
+      expect(screen.getByTestId('location').textContent).toBe('/')
+    })
+
+    it('does not offer the later button without offerCheckIn', async () => {
+      render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+      await screen.findByLabelText(ss.odometer)
+      expect(screen.queryByRole('button', { name: ss.checkInLater })).toBeNull()
+    })
+  })
 })

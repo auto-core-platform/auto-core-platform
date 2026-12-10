@@ -7,6 +7,10 @@ import {
   IsUUID,
   Matches,
 } from 'class-validator';
+import {
+  ESTIMATE_STATES_PATTERN,
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+} from '../workshop-order-estimate-state.js';
 
 export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
@@ -30,6 +34,13 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @IsOptional()
   @IsISO8601()
   scheduledBefore?: string;
+
+  @ApiPropertyOptional({
+    description: `Comma-separated KVA states (${WORKSHOP_ORDER_ESTIMATE_STATES.join(', ')}): only orders whose newest estimate version is in one of them.`,
+  })
+  @IsOptional()
+  @Matches(ESTIMATE_STATES_PATTERN)
+  estimateStates?: string;
 }
 
 export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {

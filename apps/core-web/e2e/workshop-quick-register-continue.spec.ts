@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, watchForErrors } from './helpers/quick-register'
-import { createMockWorkshopOrder } from './utils/mock-factories'
-import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const qr = deWorkshop.quickRegister
@@ -39,10 +37,8 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       orderBodies.push(route.request().postDataJSON() as Record<string, unknown>)
-      return route.fulfill({ status: 201, json: createMockWorkshopOrder({ id: 'order-neu', order_number: 'WO-2026-0001' }) })
+      return route.fulfill({ status: 201, json: { id: 'order-neu', order_number: 'WO-2026-0001' } })
     })
-    await mockJson(page, '/api/workshop/orders/order-neu', createMockWorkshopOrder({ id: 'order-neu', order_number: 'WO-2026-0001' }))
-    await mockScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-neu/notices'), (route) =>
       route.fulfill({ status: 200, json: { data: [], open_count: 0 } }),
     )
@@ -75,17 +71,17 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
     await page.getByLabel(deWorkshop.startService.odometer, { exact: true }).fill('120000')
     await page.getByLabel(deWorkshop.startService.fuelLevel, { exact: true }).fill('50')
     await page.getByLabel(deWorkshop.startService.notes, { exact: true }).fill('Bremsen quietschen')
-    await page.getByRole('button', { name: deWorkshop.startService.submit }).click()
+    await page.getByRole('button', { name: deWorkshop.startService.checkInLater, exact: true }).click()
 
-    await expect(page.getByText(deWorkshop.startService.success.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
+    await expect(page.getByText(deWorkshop.startService.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(orderBodies).toHaveLength(1)
     expect(orderBodies[0]).toMatchObject({ vehicleId: 'veh-neu', customerId: 'cust-neu', odometer: 120000, fuelLevel: 50 })
-    await expect(page).toHaveURL(/\/workshop\/orders\/order-neu/)
-    await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0001' })).toBeVisible()
+    await expect(page.getByText('2020 Opel Astra')).toBeVisible()
+    await expect(page.getByText(deWorkshop.intakeDashboard.noResults)).toHaveCount(0)
     expect(new Set(searchTerms), 'only the one typed search term').toEqual(new Set([VEHICLE.plate]))
     expect(problems, 'console, page and network errors').toEqual([])
-    await testInfo.attach('quick-register-continue-opened-order-de-375', {
+    await testInfo.attach('quick-register-continue-result-list-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

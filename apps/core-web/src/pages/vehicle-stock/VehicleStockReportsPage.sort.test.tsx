@@ -105,11 +105,12 @@ describe('VehicleStockReportsPage sorting and search', () => {
     expect(screen.getByText('Kein Fahrzeug passt zur Suche.')).toBeInTheDocument()
   })
 
-  it('WHEN the report request fails THEN the headers stay usable and no raw keys show', () => {
+  it('WHEN the report request fails THEN the error with retry shows instead of the table and no raw keys show', () => {
     vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({ data: undefined, isLoading: false, isError: true } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
     renderPage()
 
-    expect(screen.getByRole('button', { name: 'Sortieren nach Kostenbasis' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sortieren nach Kostenbasis' })).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/reports\.\w+/)
   })
 })

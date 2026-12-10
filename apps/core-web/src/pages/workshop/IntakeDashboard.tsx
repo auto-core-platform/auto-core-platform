@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
 import { QuickRegisterDialog } from '@/components/workshop/QuickRegisterDialog'
-import { useOpenCreatedOrder } from '@/features/workshop/use-open-created-order'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import { Plus } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -133,7 +132,6 @@ function IntakeNoResults({ canRegister, setIsRegisterOpen }: { canRegister: bool
 
 export function IntakeDashboard() {
   const { t } = useTranslation('workshop')
-  const openCreatedOrder = useOpenCreatedOrder()
   const access = useAccess()
   const canRegister = can(access, 'workshop.order.register')
   const canCreateOrder = can(access, 'workshop.order.create')
@@ -212,7 +210,7 @@ export function IntakeDashboard() {
           customerId={selectedVehicle.customerId}
           vehicleId={selectedVehicle.id}
           vehicleDescription={selectedVehicle.description}
-          onCreated={openCreatedOrder}
+          offerCheckIn
         />
       )}
     </div>

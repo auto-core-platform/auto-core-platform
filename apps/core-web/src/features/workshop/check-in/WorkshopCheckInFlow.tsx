@@ -29,7 +29,7 @@ import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasur
 import { CheckInReviewStep } from './CheckInReviewStep'
 import { useCheckInDraftAutosave } from './useCheckInDraftAutosave'
 import { CheckInConflictDialog } from './CheckInConflictDialog'
-import { draftFromCheckIn, type CheckInDraftSnapshot } from './check-in-draft'
+import { draftFromCheckIn, orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { buildUpdatePayload } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import { updateWorkshopCheckInDraft } from '@/api/workshop-check-in'
@@ -383,6 +383,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRevisionConflict,
     persistDraftLocally,
     onServerDraftSaved,
+    orderPrefill: orderPrefillFrom(orderQuery.data),
   })
 
   const onApplyLocalDraft = useCallback(

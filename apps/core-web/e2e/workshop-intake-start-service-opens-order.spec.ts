@@ -19,8 +19,8 @@ const SEARCH_RESULT = {
 }
 
 const COPY = {
-  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Service starten', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', toast: 'Auftrag WO-2026-0010 angelegt', open: 'Öffnen', old: 'Service gestartet' },
-  en: { search: 'VIN, plate, customer', start: 'Start service', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', toast: 'Order WO-2026-0010 created', open: 'Open', old: 'Service started' },
+  de: { search: 'FIN, Kennzeichen, Kunde', start: 'Service starten', odometer: 'Kilometerstand (km)', fuel: 'Tankfüllung (%)', later: 'Check-in später', toast: 'Auftrag WO-2026-0010 angelegt. Check-in später am Tablet.', open: 'Öffnen', old: 'Service gestartet' },
+  en: { search: 'VIN, plate, customer', start: 'Start service', odometer: 'Odometer (km)', fuel: 'Fuel level (%)', later: 'Check-in later', toast: 'Order WO-2026-0010 created. Check-in later on tablet.', open: 'Open', old: 'Service started' },
 } as const
 type Locale = keyof typeof COPY
 
@@ -44,6 +44,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockVehicle({ id: 'veh-123' }) }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123/notices'), (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), (route) => route.fulfill({ json: [] }))
@@ -56,7 +57,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.getByRole('button', { name: copy.start }).first().click()
   await page.getByLabel(copy.odometer).fill('87450')
   await page.getByLabel(copy.fuel).fill('25')
-  await page.getByRole('dialog').getByRole('button', { name: copy.start }).click()
+  await page.getByRole('dialog').getByRole('button', { name: copy.later, exact: true }).click()
 }
 
 test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
@@ -66,10 +67,11 @@ test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
         const copy = COPY[locale]
         const errors = trackErrors(page)
         await startService(page, { width, height }, locale)
+        await expect(page.getByText(copy.toast)).toBeVisible()
+        await testInfo.attach(`aut-1951-start-service-toast-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        await page.getByRole('button', { name: copy.open, exact: true }).click()
         await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
         await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0010' })).toBeVisible()
-        await expect(page.getByText(copy.toast)).toBeVisible()
-        await expect(page.getByRole('button', { name: copy.open, exact: true })).toBeVisible()
         await expect(page.getByText(copy.old)).toHaveCount(0)
         expect(errors).toEqual([])
         await testInfo.attach(`aut-1951-start-service-order-opened-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
