@@ -219,7 +219,7 @@ export default function LoanerVehiclesPage() {
         row.original.customerName ? (
           <Link
             to={`/customers/${row.original.customerId}`}
-            className='font-medium underline-offset-4 hover:underline'
+            className='inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline'
             onClick={(event) => event.stopPropagation()}
           >
             {row.original.customerName}

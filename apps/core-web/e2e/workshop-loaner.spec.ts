@@ -1214,8 +1214,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
           body: JSON.stringify({
             data: [
               fleetVehicle('captur', 'Captur', 'AVAILABLE'),
-              fleetVehicle('scala', 'Scala', 'LOANED'),
-              fleetVehicle('polo', 'Polo', 'LOANED'),
+              fleetVehicle('scala', 'Scala', 'ON_LOAN'),
+              fleetVehicle('polo', 'Polo', 'ON_LOAN'),
             ],
           }),
         })
@@ -1264,6 +1264,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await expect(rows.nth(0)).toContainText('Polo')
       await expect(rows.nth(0).getByRole('link', { name: 'Paula Polo' })).toHaveAttribute('href', '/customers/cust-polo')
       await expect(rows.nth(0)).toContainText('überfällig seit 2 Tagen')
+      await expect(rows.nth(0)).toContainText('Ausgeliehen')
       await expect(rows.nth(1)).toContainText('Captur')
       await expect(rows.nth(1)).toContainText('Clara Captur')
       await expect(rows.nth(1)).not.toContainText('überfällig')
@@ -1289,6 +1290,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await expect(cards.nth(0)).toContainText('Polo')
       await expect(cards.nth(0)).toContainText('Bei Kunde')
       await expect(cards.nth(0)).toContainText('Paula Polo')
+      await expect(cards.nth(0)).toContainText('Ausgeliehen')
+      const linkBox = await cards.nth(0).getByRole('link', { name: 'Paula Polo' }).boundingBox()
+      expect(linkBox?.height ?? 0).toBeGreaterThanOrEqual(44)
       await expect(cards.nth(0)).toContainText('Zurück am')
       await expect(cards.nth(0)).toContainText('überfällig seit 2 Tagen')
       await expect(cards.nth(1)).toContainText('Captur')
