@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
+import { CapacityWeekView } from '@/components/workshop/capacity/CapacityWeekView'
 import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
 import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
 
@@ -145,7 +145,7 @@ export default function WorkshopCapacityPage() {
           aria-busy={capacity.isPlaceholderData}
           className={capacity.isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
         >
-          <CapacityWeekGrid week={week} />
+          <CapacityWeekView week={week} />
         </div>
         </>
       )}
