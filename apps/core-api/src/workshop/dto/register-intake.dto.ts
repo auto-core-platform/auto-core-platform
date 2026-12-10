@@ -3,7 +3,6 @@ import {
   IsInt,
   IsOptional,
   ValidateIf,
-  Min,
   IsEmail,
   IsBoolean,
 } from 'class-validator';
@@ -42,7 +41,6 @@ export class RegisterIntakeDto {
 
   @ApiProperty()
   @IsInt()
-  @Min(1900)
   year!: number;
 
   @ApiPropertyOptional()

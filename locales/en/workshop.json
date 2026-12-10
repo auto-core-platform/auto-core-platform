@@ -230,6 +230,16 @@
       "openOnly": "Open tasks only",
       "all": "Hand over all"
     },
+    "completed": {
+      "title": "Done – ready for pickup",
+      "emptyTitle": "No finished cars",
+      "readyAt": "done since {{time}}",
+      "readyOn": "done since {{date}}, {{time}}",
+      "openOrder": "Open order {{orderNumber}}",
+      "hintAria": "About “Done – ready for pickup”",
+      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "open": "Open"
+    },
     "search": {
       "label": "Search board",
       "placeholder": "Plate, customer, order",
@@ -514,6 +524,8 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "removeMechanic": "Remove mechanic",
+    "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
     "taskMechanics": "Tasks with: {{names}}",
     "unknownMechanic": "Unknown",
@@ -553,6 +565,11 @@
       "count_other": "{{count}} double bookings",
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
+    },
+    "onlineRequest": {
+      "region": "Online requests",
+      "label": "Online request ({{name}})",
+      "open": "Open request"
     },
     "grid": {
       "closed": "Closed",
@@ -974,7 +991,9 @@
     "phone": "Phone",
     "required": "Required",
     "emailInvalid": "Valid email address required",
-    "yearInvalid": "Valid year required",
+    "yearPlaceholder": "e.g. 2018",
+    "yearRequired": "Enter the year",
+    "yearRange": "Enter a year between {{min}} and {{max}}",
     "registering": "Registering...",
     "register": "Register",
     "success": "Vehicle registered successfully",
@@ -1604,6 +1623,10 @@
     "loadErrorFallback": "Could not load estimate.",
     "emptyEditable": "No estimate for this job yet.",
     "emptyReadonly": "No estimate was created for this job.",
+    "emptyClosed": {
+      "invoiced": "Order invoiced – no new estimate possible",
+      "completed": "Order completed – no new estimate possible"
+    },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunBannerTitle": "Job exceeds approved estimate",
@@ -2002,7 +2025,11 @@
       "404": "This link is not valid.",
       "409": "This estimate can no longer be approved or declined.",
       "410": "This link has expired or was already used.",
-      "429": "Too many requests. Please try again later."
+      "429": "Too many requests. Please try again later.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+      }
     },
     "workshop": "Workshop",
     "customer": "Customer",
@@ -2035,7 +2062,9 @@
     "declined": "Declined",
     "approvedAt": "Electronically confirmed on {{date}}",
     "decidedAt": "Decided on {{date}}",
-    "uid": "VAT ID {{vatId}}"
+    "uid": "VAT ID {{vatId}}",
+    "decidedApproved": "You approved this estimate on {{date}}.",
+    "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
     "title": "Estimates",
@@ -2077,7 +2106,8 @@
     "loadMore": "Load more",
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
-    "loadErrorFallback": "Estimates could not be loaded."
+    "loadErrorFallback": "Estimates could not be loaded.",
+    "newEstimate": "New estimate"
   },
   "orderPicker": {
     "label": "Workshop order",
@@ -2274,6 +2304,11 @@
       "EXPIRED": "No decision in time",
       "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
+    "openSearchLabel": "Search requests",
+    "openSearchPlaceholder": "Name, plate, email, phone",
+    "noMatch": "No request matches the search",
+    "openHint": "Open online request for {{date}}",
+    "openHintLabel": "Open online request",
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
@@ -2325,5 +2360,21 @@
       "workshopByStatus": "Orders by status",
       "purchaseBillsOpen": "Open vendor bills"
     }
+  },
+  "estimateQuote": {
+    "title": "New estimate",
+    "customer": "Customer",
+    "customerPick": "Select customer",
+    "vehicle": "Vehicle",
+    "vehiclePick": "Select vehicle",
+    "vehicleNeedsCustomer": "Select a customer first",
+    "vehicleNone": "No vehicles",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "cancel": "Cancel",
+    "defaultTaskTitle": "Estimate",
+    "created": "Estimate created",
+    "reused": "Opened existing order",
+    "failed": "Could not create the estimate."
   }
 }

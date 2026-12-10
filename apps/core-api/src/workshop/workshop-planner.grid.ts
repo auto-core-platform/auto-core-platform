@@ -4,6 +4,7 @@ import type {
   PlannerEmployeeAwayDto,
   PlannerGridResponseDto,
   PlannerHolidayDto,
+  PlannerOnlineRequestDto,
   PlannerTyreSetDto,
 } from './dto/workshop-planner.dto.js';
 import type { WorkshopOpeningHourDto } from './dto/workshop-settings.dto.js';
@@ -11,6 +12,7 @@ import {
   buildPlannerBookings,
   type PlannerBookableOrder,
 } from './workshop-planner.bookings.js';
+import type { BookingHoldWindow } from './workshop-booking-holds.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import { eachLocalDate, formatUtcDate } from './workshop-planner.time.js';
 import {
@@ -46,6 +48,8 @@ export type PlannerGridInput = {
   holidays: WorkshopHoliday[];
   leaveRequests: PlannerLeaveRow[];
   orders: PlannerBookableOrder[];
+  /** Verified online holds in the range; shown as "online request" blocks. */
+  holds: BookingHoldWindow[];
   todayWindow: TimeWindow;
   /** Stored tyre sets by vehicle id; undefined when the caller may not read tyre sets. */
   tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>;
@@ -76,6 +80,7 @@ export function buildPlannerGrid(
       unscheduledWindow,
       input.tyreSetsByVehicle,
     ),
+    onlineRequests: input.holds.map(toOnlineRequest),
   };
 }
 
@@ -100,6 +105,16 @@ export function expandPlannerHolidays(
       },
     ];
   });
+}
+
+function toOnlineRequest(hold: BookingHoldWindow): PlannerOnlineRequestDto {
+  return {
+    requestId: hold.id,
+    bayId: hold.bayId,
+    customerName: hold.customerName,
+    start: hold.start.toISOString(),
+    end: hold.end.toISOString(),
+  };
 }
 
 function toPlannerBay(bay: PlannerBayRow): PlannerBayDto {
