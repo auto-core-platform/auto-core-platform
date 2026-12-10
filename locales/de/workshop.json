@@ -841,6 +841,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Hebebühne: {{bay}}",
@@ -1009,6 +1010,8 @@
     "fuelRange": "0–100 erforderlich",
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
+    "checkInLater": "Check-in später",
+    "successCheckInLater": "Service gestartet. Check-in später am Tablet.",
     "success": "Service gestartet",
     "error": "Service konnte nicht gestartet werden"
   },

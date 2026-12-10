@@ -46,6 +46,24 @@ export function draftFromCheckIn(record: WorkshopCheckIn): CheckInDraftSnapshot 
   }
 }
 
+export type CheckInOrderPrefill = {
+  odometer?: number | null
+  fuel_level?: number | null
+}
+
+/** Fills km/tank from the intake order when the draft has none (no double entry). */
+export function applyOrderPrefill(
+  draft: CheckInDraftSnapshot,
+  prefill: CheckInOrderPrefill | undefined,
+): CheckInDraftSnapshot {
+  if (!prefill) return draft
+  return {
+    ...draft,
+    odometer: draft.odometer ?? prefill.odometer ?? null,
+    fuel_level: draft.fuel_level ?? prefill.fuel_level ?? null,
+  }
+}
+
 export function buildUpdatePayload(
   revision: number,
   snapshot: CheckInDraftSnapshot,

@@ -383,6 +383,12 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onRevisionConflict,
     persistDraftLocally,
     onServerDraftSaved,
+    orderPrefill: orderQuery.data
+      ? {
+          odometer: orderQuery.data.odometer,
+          fuel_level: orderQuery.data.fuel_level,
+        }
+      : undefined,
   })
 
   const onApplyLocalDraft = useCallback(

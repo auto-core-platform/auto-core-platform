@@ -12,7 +12,9 @@ import {
 } from './check-in-errors'
 import {
   buildUpdatePayload,
+  applyOrderPrefill,
   draftFromCheckIn,
+  type CheckInOrderPrefill,
   snapshotsEqual,
   type CheckInDraftSnapshot,
 } from './check-in-draft'
@@ -29,6 +31,7 @@ type Options = {
     announce?: boolean,
   ) => Promise<void>
   onServerDraftSaved?: (snapshot: CheckInDraftSnapshot) => Promise<void>
+  orderPrefill?: CheckInOrderPrefill
 }
 
 export function useCheckInDraftAutosave({
@@ -38,6 +41,7 @@ export function useCheckInDraftAutosave({
   onRevisionConflict,
   persistDraftLocally,
   onServerDraftSaved,
+  orderPrefill,
 }: Options) {
   const { t } = useTranslation('workshop')
   const updateDraft = useUpdateWorkshopCheckInDraft()
@@ -50,6 +54,7 @@ export function useCheckInDraftAutosave({
   const revisionRef = useRef(1)
   const hydrateFromServerRef = useRef(false)
   const recordRef = useRef(record)
+  const orderPrefillRef = useRef(orderPrefill)
   const onRevisionConflictRef = useRef(onRevisionConflict)
 
   useEffect(() => {
@@ -58,31 +63,17 @@ export function useCheckInDraftAutosave({
     persistDraftLocallyRef.current = persistDraftLocally
     readOnlyRef.current = readOnly
     recordRef.current = record
+    orderPrefillRef.current = orderPrefill
     onRevisionConflictRef.current = onRevisionConflict
   }, [
     onRevisionConflict,
     onServerDraftSaved,
+    orderPrefill,
     persistDraftLocally,
     readOnly,
     record,
     updateDraft,
   ])
-
-  useEffect(() => {
-    if (!record) {
-      return
-    }
-    const next = draftFromCheckIn(record)
-    setDraft((current) => {
-      revisionRef.current = record.revision
-      if (current && lastSavedRef.current && !hydrateFromServerRef.current) {
-        return current
-      }
-      hydrateFromServerRef.current = false
-      lastSavedRef.current = next
-      return next
-    })
-  }, [record])
 
   const save = useCallback(
     async (snapshot: CheckInDraftSnapshot, signal: AbortSignal) => {
@@ -186,6 +177,26 @@ export function useCheckInDraftAutosave({
       abortInFlightSave,
     }
   }, [abortInFlightSave, clearPendingSave])
+
+  useEffect(() => {
+    if (!record) {
+      return
+    }
+    const next = draftFromCheckIn(record)
+    const prefilled = readOnly
+      ? next
+      : applyOrderPrefill(next, orderPrefillRef.current)
+    revisionRef.current = record.revision
+    if (lastSavedRef.current && !hydrateFromServerRef.current) {
+      return
+    }
+    hydrateFromServerRef.current = false
+    lastSavedRef.current = next
+    setDraft(prefilled)
+    if (!snapshotsEqual(next, prefilled)) {
+      void triggerAutoSave(prefilled)
+    }
+  }, [record, readOnly, triggerAutoSave])
 
   const patchDraft = useCallback(
     (patch: Partial<CheckInDraftSnapshot>) => {
