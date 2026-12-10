@@ -18,6 +18,73 @@ function boardColumnTestId(id: string) {
   return id
 }
 
+function ColumnOrderCards({
+  orders,
+  activeId,
+  canAssign,
+  quickAssignTargets,
+  pendingMoves,
+  mechanicNameById,
+  onQuickAssign,
+  onQuickUnassign,
+}: {
+  orders: BoardOrder[]
+  activeId: string | null
+  canAssign: boolean
+  quickAssignTargets: BoardAssignmentTarget[]
+  pendingMoves: PendingBoardMoves
+  mechanicNameById: ReadonlyMap<string, string>
+  onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      {orders.map((order) => (
+        <WorkshopOrderCard
+          key={order.id}
+          order={order}
+          isPlaceholder={order.id === activeId}
+          canAssign={canAssign}
+          isMoving={pendingMoves.has(order.id)}
+          quickAssignTargets={quickAssignTargets}
+          taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
+          onQuickAssign={(target) => onQuickAssign(order.id, target)}
+          onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
+        />
+      ))}
+    </>
+  )
+}
+
+function ColumnHeader({
+  label,
+  count,
+  isReassign,
+  isMoveTarget,
+}: {
+  label: string
+  count: number
+  isReassign: boolean
+  isMoveTarget: boolean
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
+      <span className="text-sm font-semibold text-foreground">{label}</span>
+      {isReassign && (
+        <InfoHint label={t('board.reassign.hintAria')} side="bottom">
+          {t('board.reassign.info')}
+        </InfoHint>
+      )}
+      {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
+      <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
+        {count}
+      </span>
+    </div>
+  )
+}
+
 export function WorkshopBoardColumn({
   id,
   label,
@@ -63,33 +130,19 @@ export function WorkshopBoardColumn({
             : 'border-border'
       }`}
     >
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
-        <span className="text-sm font-semibold text-foreground">{label}</span>
-        {isReassign && (
-          <InfoHint label={t('board.reassign.hintAria')} side="bottom">
-            {t('board.reassign.info')}
-          </InfoHint>
-        )}
-        {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
-        <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
-          {orders.length}
-        </span>
-      </div>
+      <ColumnHeader label={label} count={orders.length} isReassign={isReassign} isMoveTarget={isMoveTarget} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
-        {orders.map((order) => (
-          <WorkshopOrderCard
-            key={order.id}
-            order={order}
-            isPlaceholder={order.id === activeId}
-            canAssign={canAssign}
-            isMoving={pendingMoves.has(order.id)}
-            quickAssignTargets={quickAssignTargets}
-            taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
-            onQuickAssign={(target) => onQuickAssign(order.id, target)}
-            onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
-          />
-        ))}
+        <ColumnOrderCards
+          orders={orders}
+          activeId={activeId}
+          canAssign={canAssign}
+          quickAssignTargets={quickAssignTargets}
+          pendingMoves={pendingMoves}
+          mechanicNameById={mechanicNameById}
+          onQuickAssign={onQuickAssign}
+          onQuickUnassign={onQuickUnassign}
+        />
         {orders.length === 0 && isDragging && isOver && (
           <div
             data-testid="board-drop-slot"

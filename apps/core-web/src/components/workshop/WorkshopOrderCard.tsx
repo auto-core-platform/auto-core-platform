@@ -238,6 +238,38 @@ function QuickAssignMenu({
   )
 }
 
+function OrderBadgesRow({
+  order,
+  targets,
+  isMoving,
+  onQuickAssign,
+  onQuickUnassign,
+}: {
+  order: BoardOrder
+  targets: BoardAssignmentTarget[]
+  isMoving: boolean
+  onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
+}) {
+  return (
+    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+      <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
+      {order.partsStatus !== 'NO_PARTS' ? (
+        <StatusBadge status={order.partsStatus} label={formatStatusLabel(order.partsStatus)} />
+      ) : null}
+      <QuickAssignMenu
+        orderNumber={order.orderNumber}
+        targets={targets}
+        isMoving={isMoving}
+        hasMechanic={Boolean(order.mechanicId)}
+        hasBay={Boolean(order.bayId)}
+        onQuickAssign={onQuickAssign}
+        onQuickUnassign={onQuickUnassign}
+      />
+    </div>
+  )
+}
+
 export function WorkshopOrderCardContent({
   order,
   isDragging = false,
@@ -297,25 +329,13 @@ export function WorkshopOrderCardContent({
 
       <OrderSchedule order={order} />
 
-      {/* Badges and quick assign */}
-      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-        <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-        {order.partsStatus !== 'NO_PARTS' ? (
-          <StatusBadge
-            status={order.partsStatus}
-            label={formatStatusLabel(order.partsStatus)}
-          />
-        ) : null}
-        <QuickAssignMenu
-          orderNumber={order.orderNumber}
-          targets={quickAssignTargets}
-          isMoving={isMoving}
-          hasMechanic={Boolean(order.mechanicId)}
-          hasBay={Boolean(order.bayId)}
-          onQuickAssign={onQuickAssign}
-          onQuickUnassign={onQuickUnassign}
-        />
-      </div>
+      <OrderBadgesRow
+        order={order}
+        targets={quickAssignTargets}
+        isMoving={isMoving}
+        onQuickAssign={onQuickAssign}
+        onQuickUnassign={onQuickUnassign}
+      />
     </div>
   )
 }
