@@ -362,17 +362,35 @@ describe('Workshop intake promote (e2e)', () => {
       expect(stored.status).toBe('SCHEDULED');
     });
 
-    it('rejects a scheduledOrderId of another vehicle (404)', async () => {
-      const { vehicle } = await scheduleFor(0);
+    it('rejects a scheduledOrderId of another vehicle (404, 409 if the vehicle has its own live order)', async () => {
+      const own = await scheduleFor(0);
       const other = await scheduleFor(3);
+      const idle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Up',
+          year: 2020,
+          vin: `VIN-DECISION-IDLE-${Date.now()}`,
+        },
+      });
       await request(app.getHttpServer())
         .post('/api/workshop/orders')
         .set('Authorization', `Bearer ${authToken}`)
         .send({
-          ...intakeBody(vehicle.id),
+          ...intakeBody(idle.id),
           scheduledOrderId: other.scheduled.body.id,
         })
         .expect(404);
+      await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          ...intakeBody(own.vehicle.id),
+          scheduledOrderId: other.scheduled.body.id,
+        })
+        .expect(409);
     });
   });
 
