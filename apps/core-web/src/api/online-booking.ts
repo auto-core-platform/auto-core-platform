@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth, getApiErrorBody } from './api-error'
 import { authSessionKeys } from './auth-session'
+import { workshopKeys } from './workshop'
 import { i18n } from '@/lib/i18n'
 
 export type OnlineBookingSettings = components['schemas']['OnlineBookingSettingsResponseDto']
@@ -180,6 +181,8 @@ export function useAcceptBookingRequest() {
       ),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+      // The accepted request creates an order and a planner slot: refresh order list, planner and board.
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   })
 }

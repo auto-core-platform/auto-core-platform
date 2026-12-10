@@ -201,4 +201,7 @@ export class BookingRequestDecisionResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderNumber!: string | null;
 }

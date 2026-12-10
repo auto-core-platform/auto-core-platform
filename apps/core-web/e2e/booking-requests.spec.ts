@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
@@ -35,6 +36,8 @@ const REQUEST: MockRequest = {
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
 }
 
+const ORDER_NUMBER = 'WO-2026-0010'
+
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
@@ -68,7 +71,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
     const sequenced = options.decisionSequence?.[Math.min(decisions.length - 1, options.decisionSequence.length - 1)]
     const decision = sequenced ?? options.decision ?? {
       status: 200,
-      body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' },
+      body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1', orderNumber: ORDER_NUMBER },
     }
     if (decision.status < 300) items = []
     await route.fulfill({
@@ -83,6 +86,15 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
       items = [...(options.items ?? [REQUEST])]
     },
   })
+}
+
+/** The toast slides in; capture only once it is mounted and has stopped moving. */
+async function settledToast(page: Page) {
+  const toast = page.locator('[data-sonner-toast][data-mounted="true"]').first()
+  await expect(toast).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: de.openOrder })).toBeInViewport({ ratio: 1 })
+  await expect(toast).toHaveCSS('opacity', '1')
+  return toast
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -162,11 +174,51 @@ test.describe('Booking requests (AUT-1153)', () => {
       await card.getByRole('button', { name: de.accept }).click()
       await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
+      await expect(page.getByText(new RegExp(`^${ORDER_NUMBER} für .+ angelegt$`))).toBeVisible()
+      await settledToast(page)
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-accepted-de-${width}`)
     }
     expect(decisions.length).toBe(2)
     expect(decisions[0]?.url).toContain('/requests/req-1/accept')
+  })
+
+  test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockRequests(page)
+    const order = createMockWorkshopOrder({ id: 'order-1', order_number: ORDER_NUMBER, status: 'SCHEDULED' })
+    const mockGet = (path: string, body: unknown) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+          : route.fallback(),
+      )
+    await mockGet('/api/workshop/orders/order-1', order)
+    await mockGet('/api/workshop/orders/order-1/estimates', { data: [] })
+    await mockGet('/api/workshop/orders/order-1/communications', { data: [] })
+    await mockGet('/api/workshop/orders/order-1/mechanic-findings', [])
+    await mockGet('/api/workshop-orders/order-1/tyre-measurements', { data: [] })
+    await mockGet('/api/workshop-orders/order-1/tyre-measurements/media', { data: [] })
+    await mockGet('/api/workshop-orders/order-1/measurements', {
+      data: [],
+      meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 },
+    })
+    await mockGet('/api/workshop-orders/inspection-device-sources', { data: [] })
+    await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
+    await mockGet('/api/me/sites', [])
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    await settledToast(page)
+    await attach(page, testInfo, 'booking-requests-accepted-toast-action-de-1280')
+    await page.getByRole('button', { name: de.openOrder }).click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/order-1$/)
+    // Content only the loaded order page renders (the toast is gone after the action and sits outside main).
+    await expect(page).toHaveTitle(new RegExp(ORDER_NUMBER))
+    await expect(page.getByRole('main').getByText(ORDER_NUMBER).first()).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-toast-action-order-de-1280')
   })
 
   test('WHEN a request has phone and email THEN the card shows tel/mailto links and the bay with 44px targets', async ({ page }, testInfo) => {
@@ -245,7 +297,7 @@ test.describe('Booking requests (AUT-1153)', () => {
             ],
           },
         },
-        { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' } },
+        { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1', orderNumber: ORDER_NUMBER } },
       ],
     })
     const { consoleErrors, failedResponses: failedDecisions } = collectErrors(page)

@@ -491,7 +491,7 @@ export default function BookingRequestsPage() {
         selectedId={flow.customerId}
         onSelect={flow.setCustomerId}
         onCancel={flow.close}
-        onConfirm={() => void flow.confirm()}
+        onConfirm={() => acceptTarget && void flow.confirm(acceptTarget.slotStartAt)}
       />
       <RejectDialog
         target={rejectTarget}

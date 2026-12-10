@@ -451,10 +451,15 @@ export class OnlineBookingDecisionService {
         siteId,
         requestId: request.id,
       });
-      return { orderId: order.id, mail };
+      return { orderId: order.id, orderNumber: order.order_number, mail };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
-    return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
+    return {
+      requestId,
+      status: 'ACCEPTED',
+      orderId: outcome.orderId,
+      orderNumber: outcome.orderNumber,
+    };
   }
 
   /**
@@ -527,7 +532,7 @@ export class OnlineBookingDecisionService {
       },
     );
     await this.notifications.wakeUp(mail, tenantId);
-    return { requestId, status: 'REJECTED', orderId: null };
+    return { requestId, status: 'REJECTED', orderId: null, orderNumber: null };
   }
 
   /** ADR-0041 §4: guarded `HELD` transition; an expired hold is no longer decidable, whether or not the cron ran. */
