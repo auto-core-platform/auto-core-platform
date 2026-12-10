@@ -32,6 +32,7 @@ export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; 
         isLocked={isLocked}
         orderRevision={JSON.stringify(order.tasks ?? [])}
         customer={order.customer ?? null}
+        vehicleId={order.vehicle_id}
       />
       <ResumeWaitingTasksPanel
         orderId={order.id}

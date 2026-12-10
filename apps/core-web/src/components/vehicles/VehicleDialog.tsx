@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
-import { useForm, type Control } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
     Dialog,
@@ -13,6 +13,7 @@ import {
 import {
     Form,
     FormControl,
+    FormDescription,
     FormField,
     FormItem,
     FormLabel,
@@ -41,7 +42,11 @@ import {
     type VehicleCreateDraft,
     type VehicleFormValues,
 } from './vehicle-dialog-values'
+import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
 import { VinDuplicateNotice, parseVinDuplicate } from './vehicle-vin-duplicate'
+import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
+import { VehiclePlateField } from './VehiclePlateField'
+import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -81,12 +86,6 @@ function regulatoryFromVehicle(
     }
 }
 
-function validateYear(value: unknown, required: string, invalid: string): true | string {
-    if (String(value ?? '').trim() === '') return required
-    const year = Number(value)
-    return (Number.isInteger(year) && year >= 1900 && year <= 2100) || invalid
-}
-
 /** Visual required marker via CSS `::after`; the empty alt text after `/` keeps it out of the accessible name. */
 const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['*'_/_'']"
 
@@ -121,7 +120,7 @@ function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
     return {
         make: vehicle.make,
         model: vehicle.model,
-        year: vehicle.year,
+        year: String(vehicle.year),
         engine_code: vehicle.engine_code || '',
         vin: vehicle.vin || '',
         plate: vehicle.plate || '',
@@ -139,25 +138,6 @@ function VinConflict({ draft, currentVin }: { draft?: VehicleCreateDraft; curren
 }
 
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
-
-function VehiclePlateField({ control }: { control: Control<VehicleFormValues> }) {
-    const { t } = useTranslation('vehicles')
-    return (
-        <FormField
-            control={control}
-            name="plate"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel>{t('dialog.plate')}</FormLabel>
-                    <FormControl>
-                        <Input {...field} value={field.value ?? ''} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
-    )
-}
 
 function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     fixedCustomer?: Customer
@@ -195,6 +175,17 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const form = useForm<VehicleFormValues>({
         defaultValues: vehicle ? formValuesFromVehicle(vehicle) : DEFAULT_VEHICLE,
     })
+
+    const yearMessages = {
+        required: t('vehicles:dialog.yearRequired'),
+        range: t('vehicles:dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
+    }
+    /** Only an edit of the first registration suggests a year, so a reopened refused create keeps its typed year. */
+    const suggestYear = (date: string | null | undefined) => {
+        const suggestion = yearFromFirstRegistration(date)
+        if (isEdit || !suggestion || form.getFieldState('year').isDirty) return
+        form.setValue('year', suggestion, { shouldValidate: form.formState.isSubmitted })
+    }
 
     const isOpen = controlledOpen ?? open
     const { submit, isPending } = useVehicleDialogSubmit({
@@ -236,6 +227,14 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         applyInitial()
     }
 
+    const { plateConflict, guardedSubmit, openConflicting, confirmAnyway } = useVehiclePlateGuard({
+        form,
+        vehicle,
+        submitVehicle: onSubmit,
+        isOpen,
+        onOpenChange: handleOpenChange,
+    })
+
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
@@ -247,7 +246,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+                        onSubmit={form.handleSubmit(guardedSubmit, onInvalid)}
                         className="space-y-4"
                     >
                         <VehicleCustomerField
@@ -257,7 +256,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <VehiclePlateField control={form.control} />
+                            <VehiclePlateField control={form.control} onLeave={plateConflict.check} onType={plateConflict.clear} />
                             <FormField
                                 control={form.control}
                                 name="vin"
@@ -277,6 +276,13 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                 )}
                             />
                         </div>
+
+                        <VehiclePlateConflictNotice
+                            conflict={plateConflict.conflict}
+                            isEdit={isEdit}
+                            onOpen={openConflicting}
+                            onConfirm={confirmAnyway}
+                        />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
@@ -310,13 +316,16 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="year"
-                                rules={{ validate: (value) => validateYear(value, t('vehicles:dialog.yearRequired'), t('vehicles:dialog.yearInvalid')) }}
+                                rules={{ validate: (value) => vehicleYearMessage(value, yearMessages) }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className={REQUIRED_LABEL_CLASS}>{t('vehicles:dialog.year')}</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min={1900} max={2100} {...field} aria-required />
+                                            <Input type="number" inputMode="numeric" {...field} aria-required />
                                         </FormControl>
+                                        {String(field.value).trim() === '' && !form.formState.errors.year && (
+                                            <FormDescription>{t('vehicles:dialog.yearHint')}</FormDescription>
+                                        )}
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -345,6 +354,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                 onChange={(patch) => {
                                     setCo2Errors({})
                                     setRegulatoryValues((current) => ({ ...current, ...patch }))
+                                    if ('first_registration_date' in patch) suggestYear(patch.first_registration_date)
                                 }}
                             />
                         </VehicleMoreDetails>

@@ -33,7 +33,7 @@ function dueRow(index: number, status: 'OVERDUE' | 'DUE_SOON' = 'DUE_SOON') {
 describe('McpReportReadService', () => {
   let service: McpReportReadService;
   let siteContext: { getSiteId: jest.Mock };
-  let vehicles: { getPickerlDueData: jest.Mock };
+  let vehicles: { getPickerlDuePage: jest.Mock };
   let workshopKpis: { getReport: jest.Mock };
   let finance: { getRevenueReport: jest.Mock };
   let novaCalculation: { calculate: jest.Mock };
@@ -59,7 +59,9 @@ describe('McpReportReadService', () => {
         invoice_count: 0,
       }),
     };
-    vehicles = { getPickerlDueData: jest.fn().mockResolvedValue([]) };
+    vehicles = {
+      getPickerlDuePage: jest.fn().mockResolvedValue({ rows: [], total: 0 }),
+    };
     workshopKpis = {
       getReport: jest.fn().mockResolvedValue({
         data: [],
@@ -182,10 +184,22 @@ describe('McpReportReadService', () => {
   });
 
   describe('list_pickerl_due', () => {
-    it('uses a 30 day window by default and passes nothing else to the domain', async () => {
+    /** The domain pages in the database: the mock slices like the DB does. */
+    const domainRows = (rows: ReturnType<typeof dueRow>[]) =>
+      vehicles.getPickerlDuePage.mockImplementation(
+        async (_query: unknown, page: { offset: number; limit: number }) => ({
+          rows: rows.slice(page.offset, page.offset + page.limit),
+          total: rows.length,
+        }),
+      );
+
+    it('uses a 30 day window by default and asks the domain for one page only', async () => {
       const list = await service.listPickerlDue({});
 
-      expect(vehicles.getPickerlDueData).toHaveBeenCalledWith({ window: 30 });
+      expect(vehicles.getPickerlDuePage).toHaveBeenCalledWith(
+        { window: 30 },
+        { offset: 0, limit: 10 },
+      );
       expect(list.window_days).toBe(30);
       expect(list.data).toEqual([]);
       expect(list.meta).toEqual({ total: 0, page_size: 10, next_cursor: null });
@@ -195,18 +209,20 @@ describe('McpReportReadService', () => {
       await service.listPickerlDue({ window: 60 });
       await service.listPickerlDue({ window: 90 });
 
-      expect(vehicles.getPickerlDueData).toHaveBeenNthCalledWith(1, {
-        window: 60,
-      });
-      expect(vehicles.getPickerlDueData).toHaveBeenNthCalledWith(2, {
-        window: 90,
-      });
+      expect(vehicles.getPickerlDuePage).toHaveBeenNthCalledWith(
+        1,
+        { window: 60 },
+        { offset: 0, limit: 10 },
+      );
+      expect(vehicles.getPickerlDuePage).toHaveBeenNthCalledWith(
+        2,
+        { window: 90 },
+        { offset: 0, limit: 10 },
+      );
     });
 
     it('pages 27 rows by pageSize with an opaque cursor until the last page', async () => {
-      vehicles.getPickerlDueData.mockResolvedValue(
-        Array.from({ length: 27 }, (_, index) => dueRow(index + 1)),
-      );
+      domainRows(Array.from({ length: 27 }, (_, index) => dueRow(index + 1)));
 
       const first = await service.listPickerlDue({ pageSize: 10 });
       const second = await service.listPickerlDue({
@@ -226,22 +242,21 @@ describe('McpReportReadService', () => {
     });
 
     it('caps the page at 25 rows even if a larger pageSize reaches the service', async () => {
-      vehicles.getPickerlDueData.mockResolvedValue(
-        Array.from({ length: 30 }, (_, index) => dueRow(index + 1)),
-      );
+      domainRows(Array.from({ length: 30 }, (_, index) => dueRow(index + 1)));
 
       const list = await service.listPickerlDue({ pageSize: 30 });
 
+      expect(vehicles.getPickerlDuePage).toHaveBeenCalledWith(
+        { window: 30 },
+        { offset: 0, limit: 25 },
+      );
       expect(list.data).toHaveLength(25);
       expect(list.meta).toMatchObject({ total: 30, page_size: 25 });
       expect(list.meta.next_cursor).not.toBeNull();
     });
 
-    it('lists overdue vehicles first, whatever order the domain returned', async () => {
-      vehicles.getPickerlDueData.mockResolvedValue([
-        dueRow(1, 'DUE_SOON'),
-        dueRow(2, 'OVERDUE'),
-      ]);
+    it('keeps the order the domain ranked, without re-sorting in Node', async () => {
+      domainRows([dueRow(2, 'OVERDUE'), dueRow(1, 'DUE_SOON')]);
 
       const list = await service.listPickerlDue({});
 
@@ -252,7 +267,7 @@ describe('McpReportReadService', () => {
     });
 
     it('returns an empty page with no next cursor for an offset past the total', async () => {
-      vehicles.getPickerlDueData.mockResolvedValue([dueRow(1)]);
+      domainRows([dueRow(1)]);
 
       const list = await service.listPickerlDue({
         cursor: encodeMcpCursor(50),

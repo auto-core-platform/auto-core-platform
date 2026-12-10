@@ -233,31 +233,6 @@ export type McpPickerlDueVehicle = {
   pickerl_due: { due_month: string | null; status: PickerlDueStatus };
 };
 
-const PICKERL_STATUS_RANK: Record<PickerlDueStatus, number> = {
-  OVERDUE: 1,
-  DUE_SOON: 2,
-  OK: 3,
-  UNKNOWN: 4,
-};
-
-/**
- * Overdue first, then by due month, as the domain orders the list. The vehicle ID breaks
- * ties, so every offset page sees the same order and no row repeats or goes missing.
- */
-export function sortPickerlDueRows<T extends McpPickerlDueVehicle>(
-  rows: readonly T[],
-): T[] {
-  return [...rows].sort(
-    (left, right) =>
-      PICKERL_STATUS_RANK[left.pickerl_due.status] -
-        PICKERL_STATUS_RANK[right.pickerl_due.status] ||
-      (left.pickerl_due.due_month ?? '9999-99').localeCompare(
-        right.pickerl_due.due_month ?? '9999-99',
-      ) ||
-      left.id.localeCompare(right.id),
-  );
-}
-
 /**
  * One due row: the vehicle, the customer's name, the status, and the due date. The Pickerl
  * due month is a sticker month, so the due date is its last day, as the list compares it.

@@ -161,7 +161,10 @@ function buildMetaSection(
   );
   const validUntilSuffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
   const validUntil = `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until))}${validUntilSuffix}`;
-  const odometer = `${new Intl.NumberFormat('de-AT').format(snapshot.order.odometer)} km`;
+  const odometer =
+    snapshot.order.odometer === null
+      ? '—'
+      : `${new Intl.NumberFormat('de-AT').format(snapshot.order.odometer)} km`;
   const dateLabel = t ? t('estimate.dateLabel') : 'Datum';
   const validUntilLabel = t ? t('estimate.validUntilLabel') : 'Gültig bis';
   const orderLabel = t ? t('estimate.orderLabel') : 'Auftrag';
@@ -426,10 +429,20 @@ function buildLegalSection(
 }
 
 /** Full document for the body pages. The branded header and footer are separate templates. */
+const PREVIEW_PAGE_CLASS = 'preview-page';
+const DRAFT_WATERMARK_STYLE = `.draft-watermark{position:fixed;top:45%;left:0;right:0;text-align:center;transform:rotate(-30deg);font-size:96pt;font-weight:700;letter-spacing:8pt;color:rgba(160,160,160,.28);pointer-events:none;z-index:1000}`;
+
+/** Repeats on every printed page, so an unsent preview can never pass for the frozen document. */
+function buildDraftWatermark(documentLocale: string): string {
+  const text = documentLocale === 'en' ? 'DRAFT' : 'ENTWURF';
+  return `<div class="draft-watermark" aria-hidden="true">${text}</div>`;
+}
+
 export function buildWorkshopEstimateHtmlDocument(
   snapshot: WorkshopEstimateSnapshot,
   fontFaceCss: string,
   escape: EscapeHtml,
+  options: { draftWatermark?: boolean } = {},
 ): string {
   const primary = safeColor(snapshot.branding.tokens.primary_color);
   const documentLocale = resolveDocumentLanguage(snapshot);
@@ -448,9 +461,11 @@ export function buildWorkshopEstimateHtmlDocument(
 ${fontFaceCss}
 ${buildBasePdfStyles()}
 ${buildWorkshopEstimateStyles(primary)}
+${options.draftWatermark ? DRAFT_WATERMARK_STYLE : ''}
 </style>
 </head>
 <body>
+${options.draftWatermark ? buildDraftWatermark(documentLocale) : ''}
 ${buildTitleSection(snapshot, escape, t)}
 ${buildMetaSection(snapshot, escape, t)}
 ${buildPartiesSection(snapshot, escape, t)}
@@ -461,6 +476,45 @@ ${legalNotice}
 ${buildLegalSection(snapshot, escape)}
 </body>
 </html>`;
+}
+
+/**
+ * The draft as the customer will see it, as one self-contained page for a sandboxed frame: the same body as the
+ * PDF, with the page header and footer around it and the draft watermark on top. Nothing is rendered by Chromium.
+ */
+export function buildWorkshopEstimateHtmlPreview(
+  snapshot: WorkshopEstimateSnapshot,
+  logoDataUrl: string | null,
+  fontFaceCss: string,
+  escape: EscapeHtml,
+): string {
+  const document = buildWorkshopEstimateHtmlDocument(
+    snapshot,
+    fontFaceCss,
+    escape,
+    { draftWatermark: true },
+  );
+  // The document head already carries the fonts, so the header and footer fragments need not repeat them.
+  const header = buildWorkshopEstimateHeaderTemplate(
+    snapshot,
+    logoDataUrl,
+    escape,
+  );
+  const footer = buildWorkshopEstimateFooterTemplate(snapshot, escape).replace(
+    / · <span class="pageNumber"><\/span> \/ <span class="totalPages"><\/span>/,
+    '',
+  );
+  // The PDF prints the body inside 16mm page margins. The bands keep the full width, the content gets the margin.
+  return document
+    .replace(
+      '</head>',
+      `<style>html,body{background:#fff}.${PREVIEW_PAGE_CLASS}{padding:0 16mm}</style></head>`,
+    )
+    .replace(
+      /<body>\n/,
+      `<body>\n${header}\n<main class="${PREVIEW_PAGE_CLASS}">\n`,
+    )
+    .replace('</body>', `</main>\n${footer}\n</body>`);
 }
 
 /** Page header on every page: frozen band, logo (when pinned) and the header text. */

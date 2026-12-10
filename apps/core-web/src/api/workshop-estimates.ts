@@ -7,6 +7,7 @@ import { throwHttpError } from '@/lib/error-utils'
 export type WorkshopEstimate = components['schemas']['WorkshopEstimateResponseDto']
 export type WorkshopEstimateVersionSummary = components['schemas']['WorkshopEstimateVersionSummaryDto']
 export type WorkshopEstimateVersionDetail = components['schemas']['WorkshopEstimateVersionDetailDto']
+export type WorkshopEstimatePreview = components['schemas']['WorkshopEstimatePreviewDto']
 export type WorkshopEstimateOverrunWarning = components['schemas']['WorkshopEstimateOverrunWarningDto']
 export type WorkshopEstimateStatus = WorkshopEstimateVersionSummary['status']
 export type WorkshopEstimateListRow = components['schemas']['WorkshopEstimateListRowDto']
@@ -74,6 +75,12 @@ export async function fetchWorkshopEstimateListPage(
 
 export function workshopEstimatePdfPath(versionId: string): string {
   return `${WORKSHOP_API}/estimates/${versionId}/pdf`
+}
+
+/** The unsent draft as the customer will see it: watermarked HTML for a sandboxed frame. Nothing is stored. */
+export async function fetchWorkshopEstimatePreview(versionId: string): Promise<WorkshopEstimatePreview> {
+  const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview`)
+  return readJson<WorkshopEstimatePreview>(response, 'Vorschau konnte nicht erstellt werden.')
 }
 
 /** Polling check for the async PDF: the safe error text of the last render, or null. */
@@ -160,6 +167,25 @@ export function useCreateWorkshopEstimate() {
     },
     onSuccess: (_estimate, input) =>
       invalidateEstimate(queryClient, typeof input === 'string' ? input : input.orderId),
+  })
+}
+
+export type WorkshopEstimateQuote = components['schemas']['WorkshopEstimateQuoteResponseDto']
+
+/** "Neuer Kostenvoranschlag": customer and vehicle in, open order and estimate out. No odometer or fuel level. */
+export function useCreateWorkshopEstimateQuote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...workshopEstimateKeys.all, 'create-quote'],
+    mutationFn: async (input: { customerId: string; vehicleId: string }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/estimates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      return readJson<WorkshopEstimateQuote>(response, 'Kostenvoranschlag konnte nicht angelegt werden.')
+    },
+    onSuccess: (quote) => invalidateEstimate(queryClient, quote.orderId),
   })
 }
 

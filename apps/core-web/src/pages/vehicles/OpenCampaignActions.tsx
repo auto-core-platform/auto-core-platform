@@ -2,28 +2,30 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
-import { useResolveOpenNotice, type OpenVehicleNoticesResponse, type VehicleNotice } from '@/api/vehicle-notices'
+import { useResolveOpenNotice, type VehicleNotice } from '@/api/vehicle-notices'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { createOpenCampaignsBulkActions, createVehicleNoticeActions } from '@/features/actions/vehicle-notice-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { NoticeResolveDialog, type NoticeResolveConfirm } from './NoticeResolveDialog'
-import { buildResolveBody, canManageVehicleNotices } from './vehicle-notice-model'
+import { isPlannableOnOpenOrder, type OpenCampaignRow } from './open-campaign-planning'
+import { buildResolveBody, canManageVehicleNotices, isOpenNotice } from './vehicle-notice-model'
 
-export type OpenCampaignRow = OpenVehicleNoticesResponse['data'][number]
 type Status = 'DONE' | 'DISMISSED'
 type ResolveTarget = { rows: readonly OpenCampaignRow[]; status: Status; bulk: boolean }
 
 /** Resolve state of the "Offene Aktionen" list: row actions, the shared dialog and the bulk "Erledigt". */
-export function useOpenCampaignActions(rows: readonly OpenCampaignRow[]) {
+export function useOpenCampaignActions(rows: readonly OpenCampaignRow[], canPlan: boolean) {
   const { t } = useTranslation('vehicles')
   const access = useAccess()
   const canManage = canManageVehicleNotices(access)
   const { mutateAsync, isPending } = useResolveOpenNotice()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [resolving, setResolving] = useState<ResolveTarget | null>(null)
+  const selectableRows = useMemo(
+    () => rows.filter((row) => (canManage && isOpenNotice(row)) || (canPlan && isPlannableOnOpenOrder(row))),
+    [rows, canManage, canPlan],
+  )
   const selectedRows = useMemo(() => rows.filter((row) => selected.has(row.id)), [rows, selected])
 
   const confirm = useCallback(
@@ -47,16 +49,25 @@ export function useOpenCampaignActions(rows: readonly OpenCampaignRow[]) {
   )
 
   const toggle = useCallback(
-    (id: string, checked: boolean) =>
-      setSelected((current) => new Set([...current].filter((item) => item !== id).concat(checked ? [id] : []))),
+    (id: string) =>
+      setSelected((current) => {
+        const next = new Set(current)
+        if (!next.delete(id)) next.add(id)
+        return next
+      }),
     [],
   )
-  const toggleAll = (checked: boolean) => setSelected(new Set(checked ? rows.map((row) => row.id) : []))
+  const allSelected = selectableRows.length > 0 && selectableRows.every((row) => selected.has(row.id))
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectableRows.map((row) => row.id)))
 
   return {
     canManage,
     busy: isPending,
     selected,
+    setSelected,
+    isSelectable: (row: OpenCampaignRow) => selectableRows.includes(row),
+    canResolve: (row: OpenCampaignRow) => canManage && isOpenNotice(row),
+    selectableCount: selectableRows.length,
     selectedCount: selectedRows.length,
     toggle,
     toggleAll,
@@ -103,58 +114,23 @@ export function CampaignRowActions({ row, state }: { row: OpenCampaignRow; state
   )
 }
 
-export function CampaignSelectBox({ row, state }: { row: OpenCampaignRow; state: OpenCampaignActionState }) {
+/** The "n selected" counter and the bulk "Erledigt" button; shown once rows are selected. */
+export function CampaignBulkDone({ state }: { state: OpenCampaignActionState }) {
   const { t } = useTranslation('vehicles')
-  return (
-    <div className='flex min-h-11 min-w-11 items-center justify-center'>
-      <Checkbox
-        className='h-5 w-5 max-sm:h-11 max-sm:w-11'
-        checked={state.selected.has(row.id)}
-        aria-label={`${t('openCampaigns.selectRow')}: ${row.title}`}
-        onCheckedChange={(checked) => state.toggle(row.id, checked === true)}
-      />
-    </div>
-  )
-}
-
-/** Select-all and the bulk "Erledigt" button above the list. */
-export function CampaignBulkBar({ rows, state }: { rows: readonly OpenCampaignRow[]; state: OpenCampaignActionState }) {
-  const { t } = useTranslation('vehicles')
-  if (!state.canManage || rows.length === 0) return null
+  if (!state.canManage || state.selectedCount === 0) return null
   const bulk = createOpenCampaignsBulkActions(t).markDone
-  const allSelected = rows.length > 0 && rows.every((row) => state.selected.has(row.id))
   return (
-    <div className='flex flex-wrap items-center gap-2'>
-      <div className='flex min-h-11 items-center gap-2 text-sm'>
-        <Checkbox
-          id='open-campaigns-select-all'
-          checked={allSelected}
-          onCheckedChange={(checked) => state.toggleAll(checked === true)}
-        />
-        <Label htmlFor='open-campaigns-select-all' className='flex min-h-11 cursor-pointer items-center'>
-          {t('openCampaigns.selectAll')}
-        </Label>
-      </div>
-      {state.selectedCount > 0 ? (
-        <>
-          <span className='text-sm text-muted-foreground'>
-            {t('openCampaigns.selected', { count: state.selectedCount })}
-          </span>
-          <Button
-            size='sm'
-            disabled={state.busy}
-            data-action-id={bulk.id}
-            onClick={() =>
-              executeEntityAction(bulk, state.selectedCount, {
-                onBulkDone: state.bulkDone,
-              })
-            }
-          >
-            {bulk.label}
-          </Button>
-        </>
-      ) : null}
-    </div>
+    <>
+      <span className='text-sm text-muted-foreground'>{t('openCampaigns.selected', { count: state.selectedCount })}</span>
+      <Button
+        className='min-h-11'
+        disabled={state.busy}
+        data-action-id={bulk.id}
+        onClick={() => executeEntityAction(bulk, state.selectedCount, { onBulkDone: state.bulkDone })}
+      >
+        {bulk.label}
+      </Button>
+    </>
   )
 }
 
