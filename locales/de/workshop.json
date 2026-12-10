@@ -803,6 +803,10 @@
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
     "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
+    "onlineRequest": "Online-Anfrage vom {{date}}",
+    "onlineRequestType": "Terminart: {{type}}",
+    "onlineRequestMessage": "Kundennachricht: {{message}}",
+    "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "printJobCard": "Jobkarte drucken",
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
@@ -1032,6 +1036,9 @@
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
       "inactiveBay": "inaktiv"
+    },
+    "dayView": {
+      "days": "Tage der Woche"
     },
     "cell": {
       "closed": "Geschlossen",

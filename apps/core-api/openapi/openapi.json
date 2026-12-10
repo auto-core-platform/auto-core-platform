@@ -3979,6 +3979,56 @@
         ]
       }
     },
+    "/api/vendors/duplicates": {
+      "get": {
+        "operationId": "VendorController_findDuplicates",
+        "parameters": [
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorDuplicateCandidateDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/vendors/{id}": {
       "get": {
         "operationId": "VendorController_findOne",
@@ -13477,6 +13527,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -13561,6 +13620,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -13641,6 +13709,22 @@
               "type": "number",
               "enum": [
                 30
+              ]
+            }
+          },
+          {
+            "name": "followUpStand",
+            "required": false,
+            "in": "query",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "OPEN",
+                "IN_PROGRESS",
+                "DONE"
               ]
             }
           },
@@ -13769,6 +13853,22 @@
               "type": "number",
               "enum": [
                 30
+              ]
+            }
+          },
+          {
+            "name": "followUpStand",
+            "required": false,
+            "in": "query",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "OPEN",
+                "IN_PROGRESS",
+                "DONE"
               ]
             }
           },
@@ -19418,6 +19518,76 @@
         "summary": "Set or release the legal hold (audited)",
         "tags": [
           "LegacyDocument"
+        ]
+      }
+    },
+    "/api/follow-ups": {
+      "get": {
+        "operationId": "FollowUpController_history",
+        "parameters": [
+          {
+            "name": "subject_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject_type",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GEWAEHRLEISTUNG_SALE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      },
+      "post": {
+        "operationId": "FollowUpController_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
         ]
       }
     },
@@ -32890,6 +33060,36 @@
           "meta"
         ]
       },
+      "VendorDuplicateCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "matchedOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "email"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accountNumber",
+          "matchedOn"
+        ]
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {}
@@ -42290,6 +42490,32 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderOnlineBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "receivedAt",
+          "appointmentTypeName",
+          "message",
+          "vehicleLabel"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -42599,6 +42825,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopTaskResponseDto"
             }
+          },
+          "onlineBookingRequest": {
+            "nullable": true,
+            "description": "AUT-1884: set when the order came from an accepted online booking request.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -46992,6 +47228,88 @@
           "phone"
         ]
       },
+      "FollowUpEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "DONE"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "is_current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "status",
+          "note",
+          "follow_up_on",
+          "actor_name",
+          "created_at",
+          "is_current"
+        ]
+      },
+      "GewaehrleistungDueWorkOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "scheduled_start_at"
+        ]
+      },
       "GewaehrleistungDueListItemDto": {
         "type": "object",
         "properties": {
@@ -47031,6 +47349,24 @@
           "customer": {
             "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
           },
+          "follow_up": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+              }
+            ]
+          },
+          "work_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GewaehrleistungDueWorkOrderDto"
+              }
+            ]
+          },
           "phone_consent_allowed": {
             "type": "boolean",
             "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
@@ -47047,6 +47383,8 @@
           "gewaehrleistung_rule_version",
           "vehicle",
           "customer",
+          "follow_up",
+          "work_order",
           "phone_consent_allowed"
         ]
       },
@@ -47170,6 +47508,10 @@
           "location": {
             "type": "string",
             "nullable": true
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47189,7 +47531,8 @@
           "asking_price",
           "asking_price_source",
           "calculated_profit",
-          "location"
+          "location",
+          "site_id"
         ]
       },
       "VehicleStockReportPaginationMetaDto": {
@@ -47371,6 +47714,10 @@
           },
           "margin_taxed": {
             "type": "boolean"
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47390,7 +47737,8 @@
           "gross_margin_eur",
           "gross_margin_percent",
           "days_to_sell",
-          "margin_taxed"
+          "margin_taxed",
+          "site_id"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -52959,6 +53307,29 @@
           "vin"
         ]
       },
+      "OpenVehicleNoticeOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status"
+        ]
+      },
       "OpenVehicleNoticeItemDto": {
         "type": "object",
         "properties": {
@@ -53047,6 +53418,16 @@
           },
           "vehicle": {
             "$ref": "#/components/schemas/OpenVehicleNoticeVehicleDto"
+          },
+          "open_order": {
+            "nullable": true,
+            "description": "Newest open workshop order of the vehicle at the active site, if any",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenVehicleNoticeOrderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -53067,7 +53448,8 @@
           "resolution_note",
           "createdAt",
           "updatedAt",
-          "vehicle"
+          "vehicle",
+          "open_order"
         ]
       },
       "OpenVehicleNoticeActionDto": {
@@ -54014,6 +54396,60 @@
         },
         "required": [
           "legal_hold"
+        ]
+      },
+      "FollowUpHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RecordFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "GEWAEHRLEISTUNG_SALE"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "description": "Id of the subject, e.g. the vehicle sale."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          }
+        },
+        "required": [
+          "subject_type",
+          "subject_id",
+          "outcome"
         ]
       },
       "VehicleEquipmentOptionDto": {

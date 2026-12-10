@@ -25,11 +25,13 @@ import { useActionDialogParam } from '@/features/actions/use-action-dialog-param
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useVendorPendingCreate } from './useVendorPendingCreate'
+import { ExistingVendorLink, parseAccountNumberTaken } from './vendor-duplicate'
 
 function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (localId: string) => void }) {
     const { t } = useTranslation('common')
     const { t: tf } = useTranslation('finance')
-    const failure = (vendor as PendingCreateRow<Vendor>).pendingFailure
+    const { pendingFailure: failure, pendingError } = vendor as PendingCreateRow<Vendor>
+    const existing = parseAccountNumberTaken(pendingError)
     return (
         <div>
             <span className="inline-flex items-center gap-2 font-medium">
@@ -37,7 +39,11 @@ function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (loc
                 {vendor.name}
                 {vendor.is_active === false ? <Badge variant="outline">{tf('vendors.list.statusInactive')}</Badge> : null}
             </span>
-            {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(vendor.id)} /> : null}
+            {failure ? (
+                <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(vendor.id)}>
+                    {existing ? <ExistingVendorLink vendorId={existing.id} /> : null}
+                </InteractionErrorMarker>
+            ) : null}
         </div>
     )
 }

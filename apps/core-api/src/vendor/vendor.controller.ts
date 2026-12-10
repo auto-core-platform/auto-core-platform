@@ -32,6 +32,7 @@ import { UpdateVendorDto } from './dto/update-vendor.dto.js';
 import {
   VendorBankChangeResponseDto,
   VendorCursorPageResponseDto,
+  VendorDuplicateCandidateDto,
   VendorPaginatedResponseDto,
   VendorResponseDto,
 } from './dto/vendor-response.dto.js';
@@ -253,6 +254,27 @@ export class VendorController {
         pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
       },
     };
+  }
+
+  @Get('duplicates')
+  @ApiOperation({
+    operationId: 'VendorController_findDuplicates',
+    summary: 'Vendors of the tenant with the same name or email (AUT-1833)',
+  })
+  @ApiQuery({ name: 'name', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'email', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({ type: [VendorDuplicateCandidateDto] })
+  findDuplicates(
+    @Query('name') name?: string,
+    @Query('email') email?: string,
+    @Query('excludeId') excludeId?: string,
+  ) {
+    return this.vendorService.findDuplicateCandidates({
+      name,
+      email,
+      excludeId,
+    });
   }
 
   @Get(':id')
