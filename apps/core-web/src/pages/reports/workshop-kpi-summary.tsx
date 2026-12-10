@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import { OpenEntriesCell } from './workshop-kpi-open-entries'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
@@ -96,7 +97,7 @@ export function KpiTiles({
   )
 }
 
-function CardValue({ label, value }: { label: string; value: string }) {
+function CardValue({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -133,6 +134,7 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
     partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
     feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
     orders: t('workshopKpi.laborPerformance.columns.orders'),
+    openTimes: t('workshopKpi.laborPerformance.columns.openTimes'),
   }
   return (
     <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
@@ -155,6 +157,10 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
               <CardValue label={label.orders} value={String(row.closed_orders)} />
+              <CardValue
+                label={label.openTimes}
+                value={<OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />}
+              />
             </dl>
           </li>
         )
