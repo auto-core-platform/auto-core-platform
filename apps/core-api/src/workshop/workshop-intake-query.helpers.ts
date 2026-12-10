@@ -303,7 +303,7 @@ export function buildVehicleSearchWhere(
   };
 }
 
-export function buildCustomerSearchWhere(
+export function buildWorkshopCustomerSearchWhere(
   tenantId: string,
   query: string,
 ): Prisma.CustomerWhereInput {
@@ -433,7 +433,7 @@ export async function executeSearchWorkshop(
   const skip = (page - 1) * limit;
 
   const vehicleWhere = buildVehicleSearchWhere(tenantId, query);
-  const customerWhere = buildCustomerSearchWhere(tenantId, query);
+  const customerWhere = buildWorkshopCustomerSearchWhere(tenantId, query);
 
   const [vehicles, customers, vehicleTotal, customerTotal] = await Promise.all([
     prisma.vehicle.findMany({

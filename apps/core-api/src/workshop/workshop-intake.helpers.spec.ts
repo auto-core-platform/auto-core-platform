@@ -13,7 +13,7 @@ import {
 import {
   assertNoLiveOrderForVehicle,
   assertOrderRetargetingPrerequisites,
-  buildCustomerSearchWhere,
+  buildWorkshopCustomerSearchWhere,
   buildVehicleSearchWhere,
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderOrderBy,
@@ -162,9 +162,9 @@ describe('workshop-intake.helpers', () => {
     });
   });
 
-  describe('buildCustomerSearchWhere', () => {
+  describe('buildWorkshopCustomerSearchWhere', () => {
     it('builds tenant-isolated customer filter for non-uuid', () => {
-      const where = buildCustomerSearchWhere('tenant-1', 'Doe');
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', 'Doe');
       expect(where).toEqual({
         tenant_id: 'tenant-1',
         OR: [
@@ -180,7 +180,7 @@ describe('workshop-intake.helpers', () => {
     it.each(['0664 1234567', '06641234567', '+43 664 1234567', '664 1234567'])(
       'matches phone_digits for %s',
       (query) => {
-        const where = buildCustomerSearchWhere('tenant-1', query);
+        const where = buildWorkshopCustomerSearchWhere('tenant-1', query);
         const digits = query.startsWith('664') ? '6641234567' : '06641234567';
         expect(where.tenant_id).toBe('tenant-1');
         expect(where.OR).toEqual(
@@ -190,7 +190,7 @@ describe('workshop-intake.helpers', () => {
     );
 
     it('searches the email, also partially', () => {
-      const where = buildCustomerSearchWhere('tenant-1', 'max@ex');
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', 'max@ex');
       expect(where.OR).toEqual(
         expect.arrayContaining([
           { email: { contains: 'max@ex', mode: 'insensitive' } },
@@ -201,7 +201,7 @@ describe('workshop-intake.helpers', () => {
 
     it('includes id match if query is a uuid', () => {
       const uuid = '12345678-1234-1234-1234-123456789abc';
-      const where = buildCustomerSearchWhere('tenant-1', uuid);
+      const where = buildWorkshopCustomerSearchWhere('tenant-1', uuid);
       expect(where.OR).toEqual(
         expect.arrayContaining([{ id: { equals: uuid } }]),
       );
