@@ -1181,6 +1181,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vendors of the tenant with the same name or email (AUT-1833) */
+        get: operations["VendorController_findDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/{id}": {
         parameters: {
             query?: never;
@@ -10101,6 +10118,12 @@ export interface components {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        VendorDuplicateCandidateDto: {
+            id: string;
+            name: string;
+            accountNumber: string;
+            matchedOn: ("name" | "email")[];
+        };
         UpdateVendorDto: Record<string, never>;
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -12806,6 +12829,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        WorkshopOrderOnlineBookingRequestDto: {
+            /** Format: date-time */
+            receivedAt: string;
+            appointmentTypeName: string;
+            message: string | null;
+            vehicleLabel: string | null;
+        };
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
@@ -12885,6 +12915,8 @@ export interface components {
             bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
+            /** @description AUT-1884: set when the order came from an accepted online booking request. */
+            onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
@@ -14188,6 +14220,7 @@ export interface components {
             asking_price_source: "LISTING" | "SALE_DRAFT" | null;
             calculated_profit: string | null;
             location: string | null;
+            site_id: string | null;
         };
         VehicleStockReportPaginationMetaDto: {
             total: number;
@@ -14238,6 +14271,7 @@ export interface components {
             gross_margin_percent: string | null;
             days_to_sell: number | null;
             margin_taxed: boolean;
+            site_id: string | null;
         };
         VehicleStockMarginReportTotalsDto: {
             count: number;
@@ -22192,6 +22226,29 @@ export interface operations {
             };
         };
     };
+    VendorController_findDuplicates: {
+        parameters: {
+            query?: {
+                email?: string;
+                excludeId?: string;
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDuplicateCandidateDto"][];
+                };
+            };
+        };
+    };
     VendorController_findOne: {
         parameters: {
             query?: never;
@@ -27718,6 +27775,8 @@ export interface operations {
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
                 q?: string;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
                 /** @description Sort as field:direction, e.g. cost_basis:desc */
                 sort?: "cost_basis:asc" | "cost_basis:desc" | "days_in_stock:asc" | "days_in_stock:desc" | "asking_price:asc" | "asking_price:desc";
                 stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
@@ -27745,6 +27804,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Site UUID, or ALL for every authorized site. Default: active site. */
+                siteId?: string;
                 /** @description Sort as field:direction, e.g. cost_basis:desc */
                 sort?: "invoice_date:asc" | "invoice_date:desc" | "gross_margin_eur:asc" | "gross_margin_eur:desc" | "gross_margin_percent:asc" | "gross_margin_percent:desc";
                 to: string;

@@ -234,6 +234,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_STATE_CHANGED',
   'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
   'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
+  'WORKSHOP_BOARD_ORDER_NOT_FOUND',
+  'WORKSHOP_BOARD_ORDER_NOT_ACTIVE',
+  'WORKSHOP_BOARD_MECHANIC_NOT_FOUND',
+  'WORKSHOP_BOARD_MECHANIC_INACTIVE',
+  'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE',
+  'WORKSHOP_BOARD_BAY_NOT_FOUND',
+  'WORKSHOP_BOARD_BAY_INACTIVE',
   'NOT_A_CATALOG_LINE',
   // ADR-0037 guarded parts price (AUT-929).
   'GUARDED_REQUEST_INVALID',
@@ -347,6 +354,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
   'VEHICLE_VIN_DUPLICATE',
+  'VENDOR_ACCOUNT_NUMBER_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -858,6 +866,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
   // Names the vehicle of the same tenant that already has the VIN (AUT-1747).
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
+  // Names the vendor of the same tenant that already uses the account number (AUT-1833).
+  VENDOR_ACCOUNT_NUMBER_TAKEN: ['existingVendorId', 'existingVendorName'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],

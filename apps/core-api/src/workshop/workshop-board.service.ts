@@ -29,6 +29,7 @@ import {
   assertHandoverConfirmed,
   findRunningBoardWork,
   NO_RUNNING_BOARD_WORK,
+  WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
 
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
@@ -290,13 +291,17 @@ export class WorkshopBoardService {
     });
 
     if (!order) {
-      throw new NotFoundException(`Workshop order ${dto.orderId} not found`);
+      throw new NotFoundException({
+        code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
+        message: `Workshop order ${dto.orderId} not found`,
+      });
     }
 
     if (!ACTIVE_ORDER_STATUSES.includes(order.status)) {
-      throw new UnprocessableEntityException(
-        `Cannot assign resources to an order in terminal status ${order.status}`,
-      );
+      throw new UnprocessableEntityException({
+        code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_ACTIVE,
+        message: `Cannot assign resources to an order in terminal status ${order.status}`,
+      });
     }
 
     await assertAssignableBoardResources({
@@ -334,7 +339,10 @@ export class WorkshopBoardService {
     });
 
     if (updateResult.count === 0) {
-      throw new NotFoundException(`Workshop order ${dto.orderId} not found`);
+      throw new NotFoundException({
+        code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
+        message: `Workshop order ${dto.orderId} not found`,
+      });
     }
 
     const updated = await this.prisma.workshopOrder.findFirstOrThrow({

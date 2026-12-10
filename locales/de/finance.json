@@ -772,7 +772,11 @@
         "accountNumberRequired": "Kontonummer darf nicht leer sein",
         "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
         "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
-      }
+      },
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "duplicateMatchName": "gleicher Name",
+      "duplicateMatchEmail": "gleiche E-Mail",
+      "openExisting": "Öffnen"
     }
   },
   "purchaseInvoices": {

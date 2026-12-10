@@ -772,7 +772,11 @@
         "accountNumberRequired": "Account number must not be blank",
         "nameTooLong": "Name must be at most {{max}} characters",
         "accountNumberTooLong": "Account number must be at most {{max}} characters"
-      }
+      },
+      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateMatchName": "same name",
+      "duplicateMatchEmail": "same email",
+      "openExisting": "Open"
     }
   },
   "purchaseInvoices": {

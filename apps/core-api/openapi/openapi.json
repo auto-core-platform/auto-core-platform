@@ -3962,6 +3962,56 @@
         ]
       }
     },
+    "/api/vendors/duplicates": {
+      "get": {
+        "operationId": "VendorController_findDuplicates",
+        "parameters": [
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorDuplicateCandidateDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/vendors/{id}": {
       "get": {
         "operationId": "VendorController_findOne",
@@ -13460,6 +13510,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -13541,6 +13600,15 @@
               "maximum": 90071992547410,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -32970,6 +33038,36 @@
           "meta"
         ]
       },
+      "VendorDuplicateCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "matchedOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "email"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accountNumber",
+          "matchedOn"
+        ]
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {}
@@ -42370,6 +42468,32 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderOnlineBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "receivedAt",
+          "appointmentTypeName",
+          "message",
+          "vehicleLabel"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -42679,6 +42803,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopTaskResponseDto"
             }
+          },
+          "onlineBookingRequest": {
+            "nullable": true,
+            "description": "AUT-1884: set when the order came from an accepted online booking request.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -47352,6 +47486,10 @@
           "location": {
             "type": "string",
             "nullable": true
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47371,7 +47509,8 @@
           "asking_price",
           "asking_price_source",
           "calculated_profit",
-          "location"
+          "location",
+          "site_id"
         ]
       },
       "VehicleStockReportPaginationMetaDto": {
@@ -47553,6 +47692,10 @@
           },
           "margin_taxed": {
             "type": "boolean"
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47572,7 +47715,8 @@
           "gross_margin_eur",
           "gross_margin_percent",
           "days_to_sell",
-          "margin_taxed"
+          "margin_taxed",
+          "site_id"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {

@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { VendorDuplicateHint } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
 
 function blankFieldError(show: boolean, value: string, message: string): string | null {
@@ -135,6 +136,7 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                             required
                         />
                     </div>
+                    <VendorDuplicateHint name={name} email={email} />
                     <VendorTextField
                         id="accountNumber"
                         label={t('vendors.dialog.accountNumber')}

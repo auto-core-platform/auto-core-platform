@@ -170,7 +170,30 @@ function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true) {
+const NATIONAL_DAY = {
+  id: 'h-1',
+  name: 'Nationalfeiertag',
+  observedOn: '2026-10-26',
+  repeatsAnnually: false,
+  isClosed: true,
+  openTime: null,
+  closeTime: null,
+  source: 'IMPORTED',
+}
+
+async function mockHolidays(page: Page, holidays: unknown[] = [NATIONAL_DAY]) {
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: holidays }) }),
+  )
+}
+
+async function setupCapacityRoutes(
+  page: Page,
+  requestedUrls: string[],
+  withUnassigned = true,
+  holidays: unknown[] = [NATIONAL_DAY],
+) {
+  await mockHolidays(page, holidays)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
     const url = new URL(route.request().url())
     requestedUrls.push(url.search)
@@ -228,6 +251,7 @@ test.describe('Workshop capacity week board', () => {
   })
 
   for (const width of [1280, 375]) {
+    const narrow = width < 1024
     test(`AUT-2136: WHEN a bay is inactive but still has orders THEN it keeps its own row marked inaktiv at ${width}px`, async ({ page }, testInfo) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
@@ -247,6 +271,7 @@ test.describe('Workshop capacity week board', () => {
         }
       })
       await page.setViewportSize({ width, height: 812 })
+      await mockHolidays(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
         const week = buildWeek('2026-10-12', false)
         // Like the API: a deactivated bay has no capacity, nothing free, never overbooked.
@@ -263,14 +288,103 @@ test.describe('Workshop capacity week board', () => {
       })
       await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
-      await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
+      if (narrow) {
+        // Day view: pick Thursday, where Bay 3 carries WO-DEMO-301.
+        await page.getByRole('button', { name: /Do\.?,\s+15\./ }).click()
+        await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
+      } else {
+        await expect(page.getByRole('rowheader')).toHaveText(['Bay 1', 'Bay 2', `Bay 3 (${C.weekGrid.inactiveBay})`])
+      }
       await expect(page.getByRole('link', { name: /WO-DEMO-301/ })).toBeVisible()
       // The inactive bay offers no capacity: no free-hours status in its row.
-      await expect(page.getByRole('row').filter({ hasText: 'Bay 3 (inaktiv)' }).getByText(/frei/)).toHaveCount(0)
+      const inactiveRow = narrow
+        ? page.getByRole('listitem').filter({ hasText: 'Bay 3 (inaktiv)' })
+        : page.getByRole('row').filter({ hasText: 'Bay 3 (inaktiv)' })
+      await expect(inactiveRow.getByText(/frei/)).toHaveCount(0)
       expect(errors).toEqual([])
       await testInfo.attach(`capacity-inactive-bay-row-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
+      })
+    })
+  }
+
+  for (const device of [
+    { name: 'tablet-768', viewport: { width: 768, height: 1024 } },
+    { name: 'phone-390', viewport: { width: 390, height: 844 } },
+  ]) {
+    test.describe(`AUT-1912 ${device.name}`, () => {
+      test.use({ viewport: device.viewport, hasTouch: true })
+
+      test(`WHEN the week is opened at ${device.name} THEN one day shows without sideways scrolling, full order number and plate, 44px targets`, async ({ page }, testInfo) => {
+        const errors: string[] = []
+        page.on('pageerror', (error) => errors.push(error.message))
+        page.on('console', (message) => {
+          if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
+        })
+        await setupCapacityRoutes(page, [])
+        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+        const dayView = page.getByTestId('capacity-day-view')
+        await expect(dayView).toBeVisible()
+        await expect(page.getByRole('table')).toHaveCount(0)
+        // Today (14.10.) is preselected: its orders show untruncated.
+        const chip = page.getByRole('link', { name: /WO-DEMO-205/ }).first()
+        await expect(chip).toBeVisible()
+        for (const text of ['WO-DEMO-205', 'S 666 RT']) {
+          const el = chip.getByText(text, { exact: true })
+          const clipped = await el.evaluate((node) => node.scrollWidth > node.clientWidth || getComputedStyle(node).textOverflow === 'ellipsis')
+          expect(clipped, `${text} is clipped`).toBe(false)
+        }
+        const overflow = await page.evaluate(() => {
+          const root = document.documentElement
+          const main = document.querySelector('main')
+          return { page: root.scrollWidth - root.clientWidth, main: main ? main.scrollWidth - main.clientWidth : 0 }
+        })
+        expect(overflow).toEqual({ page: 0, main: 0 })
+
+        for (const button of [
+          page.getByRole('button', { name: C.page.previousWeek }),
+          page.getByRole('button', { name: C.page.nextWeek }),
+          page.getByTestId('capacity-overbooked-info'),
+          ...(await dayView.getByRole('button').all()),
+        ]) {
+          const box = (await button.boundingBox())!
+          expect(box.height).toBeGreaterThanOrEqual(43.5)
+          expect(box.width).toBeGreaterThanOrEqual(43.5)
+        }
+        expect(errors).toEqual([])
+        await testInfo.attach(`capacity-day-view-de-${device.viewport.width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      })
+
+      test(`WHEN another day is picked at ${device.name} THEN its bays and orders replace the previous day`, async ({ page }, testInfo) => {
+        await setupCapacityRoutes(page, [])
+        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+        await expect(page.getByRole('link', { name: /WO-DEMO-201/ })).toHaveCount(0)
+        await page.getByRole('button', { name: /Di\.?,\s+13\./ }).click()
+        await expect(page.getByRole('button', { name: /Di\.?,\s+13\./ })).toHaveAttribute('aria-pressed', 'true')
+        await expect(page.getByRole('link', { name: /WO-DEMO-201/ })).toBeVisible()
+        await expect(page.getByRole('link', { name: /WO-DEMO-205/ })).toHaveCount(0)
+        await testInfo.attach(`capacity-day-view-other-day-de-${device.viewport.width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      })
+
+      test(`WHEN a closed day is picked at ${device.name} THEN the closed state is shown`, async ({ page }, testInfo) => {
+        await setupCapacityRoutes(page, [])
+        await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+        await page.getByRole('button', { name: /So\.?,\s+18\./ }).click()
+        await expect(page.getByText('Geschlossen, 1 Auftrag eingeplant', { exact: true })).toBeVisible()
+        await testInfo.attach(`capacity-day-view-closed-de-${device.viewport.width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
       })
     })
   }
@@ -507,5 +621,61 @@ test.describe('AUT-1906 free slot search', () => {
       await expectNoPageScroll(page)
       await attach(page, testInfo, 'free-slots-results-de-375')
     })
+  })
+})
+
+test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
+  function collectErrors(page: Page): string[] {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    return errors
+  }
+
+  async function mockShell(page: Page) {
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  }
+
+  for (const width of [375, 1280]) {
+    test(`WHEN the week year has no holidays THEN the hint with the setup link shows at ${width}px`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      await page.setViewportSize({ width, height: 812 })
+      await mockShell(page)
+      await setupCapacityRoutes(page, [], true, [])
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      const hint = page.getByTestId('holidays-missing')
+      await expect(hint).toContainText('Für 2026 sind keine Feiertage hinterlegt')
+      const link = hint.getByRole('link', { name: 'Feiertage einrichten' })
+      await expect(link).toHaveAttribute('href', '/settings/hours')
+      expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`capacity-holidays-missing-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors, 'console and network errors').toEqual([])
+    })
+  }
+
+  test('WHEN holidays exist for the week year THEN no hint shows', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockShell(page)
+    await setupCapacityRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    await expect(page.getByRole('rowheader').first()).toBeVisible()
+    await expect(page.getByTestId('holidays-missing')).toHaveCount(0)
+    await testInfo.attach('capacity-holidays-present-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors, 'console and network errors').toEqual([])
   })
 })

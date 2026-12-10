@@ -23,6 +23,7 @@ import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
+import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -173,6 +174,7 @@ export function OrderTopBar({
                     })
                   : t('orderHeader.noScheduleOrAssignment')}
               </p>
+              <OrderOnlineRequestBadge order={order} />
               <OrderTopBarLoanerBadge order={order} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}
