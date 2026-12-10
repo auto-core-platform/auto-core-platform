@@ -108,10 +108,11 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await testInfo.attach('aut-1956-intake-today-search-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
-  test('WHEN clicking an open appointment THEN its check-in opens without a search', async ({ page }) => {
+  test('WHEN clicking an open appointment THEN its check-in opens without a search', async ({ page }, testInfo) => {
     await open(page, DAY)
     await page.getByRole('link', { name: /Anna Muster/ }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/1001\/check-in$/)
+    await testInfo.attach('aut-1956-intake-today-click-checkin-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN no appointments exist THEN both sections show an empty text', async ({ page }, testInfo) => {
