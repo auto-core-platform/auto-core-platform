@@ -230,6 +230,13 @@
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
     },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Überlast +{{hours}} h",
+      "aria": "Auslastung: {{planned}} von {{target}} Stunden",
+      "ariaPlannedOnly": "Vorgabe: {{planned}} Stunden"
+    },
     "completed": {
       "title": "Fertig – abholbereit",
       "emptyTitle": "Keine fertigen Autos",
@@ -534,6 +541,7 @@
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
+    "laborHours": "{{hours}} h Vorgabe",
     "progress": "{{done}}/{{total}} Aufgaben",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",

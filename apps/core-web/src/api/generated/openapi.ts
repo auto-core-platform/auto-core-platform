@@ -12791,6 +12791,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            /**
+             * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
+             * @example 7.7
+             */
+            targetHoursOnDay?: number | null;
         };
         WorkshopBayDto: {
             id: string;
@@ -12862,6 +12867,16 @@ export interface components {
             stagingLocationId?: string | null;
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
+            /**
+             * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
+             * @example 2.5
+             */
+            plannedLaborHours?: number;
+            /**
+             * @description Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
+             * @example 1.5
+             */
+            plannedLaborHoursOnDay?: number;
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
             scheduledStartAt?: string | null;
@@ -25682,7 +25697,12 @@ export interface operations {
     };
     WorkshopController_getBoardResources: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
+                date?: string;
+                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                includeDone?: "true" | "false";
+            };
             header?: never;
             path?: never;
             cookie?: never;

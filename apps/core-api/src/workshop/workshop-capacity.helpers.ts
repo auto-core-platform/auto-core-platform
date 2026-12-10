@@ -387,6 +387,71 @@ function sumPlannedLaborHours(
   );
 }
 
+/**
+ * LABOR hours of an order that fall on `day`, by the capacity grid's own day rule
+ * (`toCapacityOrderRows`): later orders count 0, multi-day orders their share, overdue active
+ * orders are carried over to today (only when `day` is today). Like the grid, a SCHEDULED order without a start counts nothing.
+ */
+export function plannedLaborHoursOnDay(
+  order: {
+    id: string;
+    order_number: string;
+    status: string;
+    bay_id: string | null;
+    scheduled_start_at: Date | null;
+    scheduled_end_at: Date | null;
+    vehicle: { plate?: string | null };
+    tasks: {
+      line_items: {
+        type: string;
+        quantity: Prisma.Decimal | number | string;
+      }[];
+    }[];
+  },
+  week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
+  day: string,
+): number {
+  // Finished orders (the board's status view lists them too) never load a day.
+  if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS'].includes(order.status)) {
+    return 0;
+  }
+  if (order.scheduled_start_at === null && order.status === 'SCHEDULED') {
+    return 0;
+  }
+  const rows = toCapacityOrderRows(
+    {
+      ...order,
+      vehicle: { plate: order.vehicle.plate ?? null },
+      tasks: order.tasks.map((task) => ({
+        line_items: task.line_items
+          .filter((item) => item.type === 'LABOR')
+          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+      })),
+    },
+    { ...week, dates: [day] },
+  );
+  return roundHours(
+    rows.reduce((sum, row) => sum.plus(row.plannedLaborHours), ZERO),
+  );
+}
+
+/** Total LABOR hours of an order's tasks, as the capacity grid counts them (one source). */
+export function plannedLaborHoursOf(
+  tasks: {
+    line_items: { type: string; quantity: Prisma.Decimal | number | string }[];
+  }[],
+): number {
+  return roundHours(
+    sumPlannedLaborHours(
+      tasks.map((task) => ({
+        line_items: task.line_items
+          .filter((item) => item.type === 'LABOR')
+          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+      })),
+    ),
+  );
+}
+
 function roundHours(value: Prisma.Decimal): number {
   return value.toDecimalPlaces(2).toNumber();
 }

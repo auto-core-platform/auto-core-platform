@@ -4,6 +4,7 @@ import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
+import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -23,6 +24,11 @@ function boardColumnTestId(id: string) {
   if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
   if (id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return 'reassign'
   return id
+}
+
+function columnBorderClassName(isReassign: boolean, isOver: boolean) {
+  if (isReassign) return 'border-2 border-foreground/40'
+  return isOver ? 'border-muted-foreground/60 bg-muted' : 'border-border'
 }
 
 function ColumnOrderCards({
@@ -119,6 +125,7 @@ export function WorkshopBoardColumn({
   onQuickAssign,
   onQuickUnassign,
   canAssign,
+  targetHours,
 }: {
   id: string
   label: string
@@ -132,6 +139,8 @@ export function WorkshopBoardColumn({
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
   onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
   canAssign: boolean
+  /** Mechanic columns only (undefined = no meter): target hours today, null when unknown. */
+  targetHours?: number | null
 }) {
   const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
@@ -150,13 +159,7 @@ export function WorkshopBoardColumn({
       data-testid={`board-column-${boardColumnTestId(id)}`}
       className={`${workshopBoardColumnClassName} ${
         isUnassigned ? `${workshopBoardUnassignedColumnClassName} ` : ''
-      }${
-        isReassign
-          ? 'border-2 border-foreground/40'
-          : isOver
-            ? 'border-muted-foreground/60 bg-muted'
-            : 'border-border'
-      }`}
+      }${columnBorderClassName(isReassign, isOver)}`}
     >
       <WorkshopBoardColumnHeader
         label={label}
@@ -166,6 +169,7 @@ export function WorkshopBoardColumn({
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
+      <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={orders} targetHours={targetHours} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         <ColumnOrderCards

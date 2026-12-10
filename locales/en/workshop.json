@@ -230,6 +230,13 @@
       "openOnly": "Open tasks only",
       "all": "Hand over all"
     },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Overload +{{hours}} h",
+      "aria": "Workload: {{planned}} of {{target}} hours",
+      "ariaPlannedOnly": "Planned: {{planned}} hours"
+    },
     "completed": {
       "title": "Done – ready for pickup",
       "emptyTitle": "No finished cars",
@@ -534,6 +541,7 @@
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
+    "laborHours": "{{hours}} h planned",
     "progress": "{{done}}/{{total}} tasks",
     "progressAria": "{{done}} of {{total}} tasks done",
     "tasksToggle": "Show or hide tasks",

@@ -9475,7 +9475,32 @@
     "/api/workshop/resources": {
       "get": {
         "operationId": "WorkshopController_getBoardResources",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today.",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeDone",
+            "required": false,
+            "in": "query",
+            "description": "Also return orders completed or invoiced on the board day, for the status view.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -42248,6 +42273,12 @@
           },
           "sortOrder": {
             "type": "number"
+          },
+          "targetHoursOnDay": {
+            "type": "number",
+            "nullable": true,
+            "example": 7.7,
+            "description": "Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule."
           }
         },
         "required": [
@@ -42525,6 +42556,16 @@
               "WAITING",
               "NO_PARTS"
             ]
+          },
+          "plannedLaborHours": {
+            "type": "number",
+            "example": 2.5,
+            "description": "Sum of the LABOR hours of all tasks, counted like the capacity grid."
+          },
+          "plannedLaborHoursOnDay": {
+            "type": "number",
+            "example": 1.5,
+            "description": "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over)."
           },
           "tasks": {
             "type": "array",
