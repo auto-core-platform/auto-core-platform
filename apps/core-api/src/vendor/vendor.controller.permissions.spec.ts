@@ -20,6 +20,11 @@ const READS: Route[] = [
   { handler: 'findOne', method: 'GET', path: '/api/vendors/v1' },
   { handler: 'getArticles', method: 'GET', path: '/api/vendors/v1/articles' },
   {
+    handler: 'getOpenOrders',
+    method: 'GET',
+    path: '/api/vendors/v1/open-orders',
+  },
+  {
     handler: 'getBankHistory',
     method: 'GET',
     path: '/api/vendors/v1/bank-history',
