@@ -327,7 +327,9 @@ test.describe('Booking requests (AUT-1153)', () => {
         await expect(badge).toHaveAttribute('data-expiring', 'false')
       } else {
         await expectTapTarget(card)
-        await card.scrollIntoViewIfNeeded()
+        // Centre it: the fixed phone bottom bar would otherwise cover a card that is only partly in view.
+        await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await expect(card).toBeInViewport({ ratio: 1 })
       }
       await attach(page, testInfo, `booking-requests-counter-dashboard-de-${width}`)
       if (width === 375) {
@@ -336,7 +338,9 @@ test.describe('Booking requests (AUT-1153)', () => {
         const entry = menu.getByRole('link', { name: deNav.modules.workshopBookingRequests })
         await expect(entry).toBeVisible()
         await expectTapTarget(entry)
+        await entry.evaluate((el) => el.scrollIntoView({ block: 'center' }))
         await expect(menu.getByTestId('booking-requests-open-count')).toHaveText('2')
+        await expect(menu.getByTestId('booking-requests-open-count')).toBeInViewport({ ratio: 1 })
         await attach(page, testInfo, 'booking-requests-counter-menu-de-375')
       }
     }
