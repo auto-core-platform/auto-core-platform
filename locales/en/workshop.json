@@ -607,6 +607,9 @@
     "createSheet": {
       "title": "Schedule workshop order",
       "description": "Search for a customer vehicle and book a bay slot.",
+      "scheduleTitle": "Plan appointment",
+      "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
+      "scheduleButton": "Save appointment",
       "createButton": "+ Workshop Order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
@@ -1686,6 +1689,11 @@
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "nextSteps": {
+      "label": "Next steps",
+      "planAppointment": "Plan appointment",
+      "toBilling": "Go to billing"
+    },
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
