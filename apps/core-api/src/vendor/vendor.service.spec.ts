@@ -16,8 +16,9 @@ describe('VendorService', () => {
     vendor: {
       create: jest.fn(),
       findUnique: jest.fn(),
-      findFirst: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
       deleteMany: jest.fn(),
@@ -514,6 +515,53 @@ describe('VendorService', () => {
     });
   });
 
+  describe('active status (AUT-1835)', () => {
+    it('lists only active vendors unless includeInactive is set', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+
+      await service.findAll();
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toEqual({
+        is_active: true,
+        tenant_id: 'tenant-1',
+      });
+
+      await service.findAll(undefined, true);
+      expect(mockPrisma.vendor.findMany.mock.calls[1][0].where).toEqual({
+        tenant_id: 'tenant-1',
+      });
+    });
+
+    it('applies the active filter to paged lists and their count', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+      mockPrisma.vendor.count.mockResolvedValue(0);
+
+      await service.findAll({ where: { name: 'x' }, skip: 0, take: 10 });
+
+      const where = { name: 'x', is_active: true, tenant_id: 'tenant-1' };
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toEqual(where);
+      expect(mockPrisma.vendor.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('deactivates and reactivates through update', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { isActive: false });
+      expect(mockPrisma.vendor.update.mock.calls[0][0].data.is_active).toBe(
+        false,
+      );
+      await service.update('v-1', { isActive: true });
+      expect(mockPrisma.vendor.update.mock.calls[1][0].data.is_active).toBe(
+        true,
+      );
+    });
+  });
+
   describe('address and VAT ID (AUT-1829)', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 
@@ -738,6 +786,48 @@ describe('VendorService', () => {
       await expect(service.getArticles('missing')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+  describe('phone and contacts (AUT-1830)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores the phone and contact persons on create, dropping blank fields', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        phone: ' +43 1 234 ',
+        contacts: [
+          { name: ' Huber ', role: 'Außendienst', phone: '', email: 'h@b.at' },
+        ],
+      });
+
+      const arg = mockPrisma.vendor.create.mock.calls[0][0];
+      expect(arg.data.tenant_id).toBe('tenant-1');
+      expect(arg.data.phone).toBe('+43 1 234');
+      expect(arg.data.contacts).toEqual([
+        { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
+      ]);
+    });
+
+    it('keeps phone and contacts untouched on update when not sent, clears them when empty', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { name: 'New' });
+      const untouched = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(untouched.data.phone).toBeUndefined();
+      expect(untouched.data.contacts).toBeUndefined();
+
+      await service.update('v-1', { phone: '', contacts: [] });
+      const cleared = mockPrisma.vendor.update.mock.calls[1][0];
+      expect(cleared.data.phone).toBeNull();
+      expect(cleared.data.contacts).toEqual([]);
     });
   });
 });

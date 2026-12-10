@@ -1,5 +1,6 @@
 import {
   IsEmail,
+  IsNotEmpty,
   IsArray,
   IsInt,
   IsOptional,
@@ -8,7 +9,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
+  ArrayMaxSize,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 
 export const VENDOR_TEXT_ERROR_CODES = {
@@ -19,6 +24,27 @@ export const VENDOR_TEXT_ERROR_CODES = {
 
 export const VENDOR_NAME_MAX_LENGTH = 200;
 export const VENDOR_ACCOUNT_NUMBER_MAX_LENGTH = 50;
+
+export class VendorContactDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  name!: string;
+
+  @IsString()
+  @MaxLength(120)
+  @IsOptional()
+  role?: string | null;
+
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  phone?: string | null;
+
+  @IsEmail()
+  @IsOptional()
+  email?: string | null;
+}
 
 export class CreateVendorDto {
   @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
@@ -34,6 +60,19 @@ export class CreateVendorDto {
   )
   @IsOptional()
   accountNumber?: string | null;
+
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  phone?: string | null;
+
+  @ApiProperty({ type: () => [VendorContactDto], required: false })
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => VendorContactDto)
+  @IsOptional()
+  contacts?: VendorContactDto[];
 
   @IsArray()
   @IsInt({ each: true })

@@ -64,6 +64,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
   'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+  // AUT-1895: staff scheduling onto a bay that a verified online request holds.
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'VEHICLE_COST_ENTRY_NOT_FOUND',
@@ -128,6 +131,10 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
   'VENDOR_FIELD_BLANK',
   'VENDOR_FIELD_TOO_LONG',
+  // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
+  'WORKSHOP_REGISTER_VALIDATION_FAILED',
+  'WORKSHOP_REGISTER_FIELD_BLANK',
+  'WORKSHOP_REGISTER_FIELD_TOO_LONG',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
@@ -157,6 +164,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
+  'SALES_ORDER_LINE_DISCOUNT_INVALID',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -288,6 +296,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
   'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
@@ -362,6 +371,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
   'ESTIMATE_APPROVAL_UNAVAILABLE',
+  'ESTIMATE_APPROVAL_EXPIRED',
+  'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
@@ -376,6 +387,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
   'ESTIMATE_CUSTOMER_INCOMPLETE',
@@ -847,6 +859,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // AUT-1895: names the online request that holds the bay, so the client can link it.
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
+    'bookingRequestId',
+    'customerName',
+    'startAt',
+    'endAt',
+  ],
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',

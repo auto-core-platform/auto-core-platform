@@ -133,6 +133,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'VehicleNoticeController.listOpenMakes': op(
+    'vehicle.notice.plan',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehicleNoticeController.list': op(
     'vehicle.notice.read',
     EVERY_ROLE,

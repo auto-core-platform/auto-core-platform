@@ -4,6 +4,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { applyFollowUpToCachedLists } from './gewaehrleistung-follow-up-cache'
+import { applyFollowUpToEstimateLists } from './workshop-estimate-follow-up-cache'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
 
 export type FollowUpEntry = components['schemas']['FollowUpEntryResponseDto']
@@ -20,13 +21,30 @@ export const followUpKeys = {
     [...followUpKeys.all, 'history', subjectType, subjectId] as const,
 }
 
+/** Estimate versions have their own, permission-checked route (AUT-1929); the other subjects use the generic one. */
+function historyUrl(subjectType: FollowUpSubjectType, subjectId: string): string {
+  if (subjectType === 'ESTIMATE_VERSION') return `/api/workshop/estimates/${subjectId}/follow-ups`
+  return `/api/follow-ups?${new URLSearchParams({ subject_type: subjectType, subject_id: subjectId }).toString()}`
+}
+
+function recordRequest(body: RecordFollowUpInput): {
+  url: string
+  body: unknown
+} {
+  if (body.subject_type !== 'ESTIMATE_VERSION') return { url: '/api/follow-ups', body }
+  const { outcome, note, follow_up_on } = body
+  return {
+    url: `/api/workshop/estimates/${body.subject_id}/follow-ups`,
+    body: { outcome, note, follow_up_on },
+  }
+}
+
 export function useFollowUpHistory(subjectType: FollowUpSubjectType, subjectId: string, enabled: boolean) {
   return useQuery({
     queryKey: followUpKeys.history(subjectType, subjectId),
     enabled,
     queryFn: async () => {
-      const params = new URLSearchParams({ subject_type: subjectType, subject_id: subjectId })
-      const response = await fetchWithAuth(`/api/follow-ups?${params.toString()}`)
+      const response = await fetchWithAuth(historyUrl(subjectType, subjectId))
       if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.followUp.loadFailed'))
       return (await response.json()) as components['schemas']['FollowUpHistoryResponseDto']
     },
@@ -38,10 +56,11 @@ export function useRecordFollowUp() {
   return useMutation({
     mutationKey: [...followUpKeys.all, 'record'],
     mutationFn: async (body: RecordFollowUpInput) => {
-      const response = await fetchWithAuth('/api/follow-ups', {
+      const request = recordRequest(body)
+      const response = await fetchWithAuth(request.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(request.body),
       })
       if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.followUp.recordFailed'))
       return (await response.json()) as FollowUpEntry
@@ -49,6 +68,9 @@ export function useRecordFollowUp() {
     onSuccess: (entry, variables) => {
       if (variables.subject_type === 'GEWAEHRLEISTUNG_SALE') {
         applyFollowUpToCachedLists(queryClient, variables.subject_id, entry)
+      }
+      if (variables.subject_type === 'ESTIMATE_VERSION') {
+        applyFollowUpToEstimateLists(queryClient, variables.subject_id, entry)
       }
       void queryClient.invalidateQueries({ queryKey: followUpKeys.history(variables.subject_type, variables.subject_id) })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })

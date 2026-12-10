@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
-import { fetchJsonWithAuth, getApiErrorBody } from './api-error'
+import { fetchJsonWithAuth } from './api-error'
 import { authSessionKeys } from './auth-session'
+import { workshopKeys } from './workshop'
 import { i18n } from '@/lib/i18n'
 
 export type OnlineBookingSettings = components['schemas']['OnlineBookingSettingsResponseDto']
@@ -98,23 +99,7 @@ export type BookingRequestDecision = components['schemas']['BookingRequestDecisi
 export type AcceptBookingRequestPayload = components['schemas']['AcceptBookingRequestDto']
 export type BookingRequestRejectReason = components['schemas']['RejectBookingRequestDto']['reason']
 
-export type BookingCustomerCandidate = {
-  id: string
-  firstName: string
-  lastName: string
-  email: string | null
-  phone: string | null
-  blockLevel: string
-}
-
-const CUSTOMER_CANDIDATES_CODE = 'ONLINE_BOOKING_CUSTOMER_CANDIDATES'
-
-/** Candidates of a 409 accept answer (AUT-1880); empty for every other error. */
-export function getCustomerCandidates(error: unknown): BookingCustomerCandidate[] {
-  const body = getApiErrorBody(error)
-  if (body?.code !== CUSTOMER_CANDIDATES_CODE || !Array.isArray(body.candidates)) return []
-  return body.candidates as BookingCustomerCandidate[]
-}
+export type BookingRequestMatch = components['schemas']['BookingRequestMatchResponseDto']
 
 export const BOOKING_REQUEST_REJECT_REASONS: readonly BookingRequestRejectReason[] = [
   'NO_CAPACITY',
@@ -123,8 +108,67 @@ export const BOOKING_REQUEST_REJECT_REASONS: readonly BookingRequestRejectReason
   'OTHER',
 ]
 
+export type BookingRequestHistoryItem = components['schemas']['BookingRequestHistoryItemDto']
+type BookingRequestHistoryPage = components['schemas']['BookingRequestHistoryResponseDto']
+
 export const bookingRequestKeys = {
   all: ['online-booking', 'requests'] as const,
+  summary: () => [...bookingRequestKeys.all, 'summary'] as const,
+  match: (id: string) => [...bookingRequestKeys.all, 'match', id] as const,
+  history: (q: string) => [...bookingRequestKeys.all, 'history', q] as const,
+}
+
+export type BookingRequestSummary = components['schemas']['BookingRequestSummaryResponseDto']
+
+/** Open requests of the active site and the soonest hold expiry (AUT-1885). Under `all`, so realtime and decisions refresh it. */
+export function useBookingRequestSummary(options?: { enabled?: boolean }) {
+  return useQuery<BookingRequestSummary>({
+    queryKey: bookingRequestKeys.summary(),
+    enabled: options?.enabled ?? true,
+    // The "expires soon" colour is derived from the clock, so re-read once a minute even without realtime events.
+    refetchInterval: 60_000,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<BookingRequestSummary>(
+        '/api/online-booking/requests/summary',
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      ),
+  })
+}
+
+/** AUT-1891: decided and expired requests, newest first, cursor-paged. */
+export function useBookingRequestHistory(q: string, options?: { enabled?: boolean }) {
+  return useInfiniteQuery({
+    queryKey: bookingRequestKeys.history(q),
+    enabled: options?.enabled ?? true,
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams()
+      if (q) params.set('q', q)
+      if (pageParam) params.set('cursor', pageParam)
+      const query = params.toString()
+      return fetchJsonWithAuth<BookingRequestHistoryPage>(
+        `/api/online-booking/requests/history${query ? `?${query}` : ''}`,
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      )
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  })
+}
+
+/** Preview of the customer and vehicle an accept would use (AUT-1881); read-only. */
+export function useBookingRequestMatch(id: string, options?: { enabled?: boolean }) {
+  return useQuery<BookingRequestMatch>({
+    queryKey: bookingRequestKeys.match(id),
+    enabled: options?.enabled ?? true,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<BookingRequestMatch>(
+        `/api/online-booking/requests/${id}/match`,
+        i18n.t('workshop:bookingRequests.matchFailed'),
+        { signal },
+      ),
+  })
 }
 
 export function useBookingRequests(options?: { enabled?: boolean }) {
@@ -154,7 +198,13 @@ export function useAcceptBookingRequest() {
         { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data ?? {}) },
       ),
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+      // The accepted request creates an order and a planner slot: refresh the lists, order list, planner and board.
+      // The match previews of decided requests are left alone: they would refetch into a 404.
+      void queryClient.invalidateQueries({
+        queryKey: bookingRequestKeys.all,
+        predicate: (query) => query.queryKey[2] !== 'match',
+      })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   })
 }
@@ -170,7 +220,11 @@ export function useRejectBookingRequest() {
         { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason }) },
       ),
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+      // The match previews of decided requests are left alone: they would refetch into a 404.
+      void queryClient.invalidateQueries({
+        queryKey: bookingRequestKeys.all,
+        predicate: (query) => query.queryKey[2] !== 'match',
+      })
     },
   })
 }
