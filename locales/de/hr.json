@@ -309,6 +309,7 @@
       "loadProfileFailed": "HR-Profil konnte nicht geladen werden",
       "cancelFailed": "Urlaubsbuchung konnte nicht storniert werden"
     },
+    "holidaysMissingOpenDays": "Für {{year}} sind keine Feiertage hinterlegt – Feiertage zählen als Öffnungstage.",
     "bookingSheet": {
       "viewTitle": "Urlaubsbuchung",
       "bookTitle": "Urlaub buchen",

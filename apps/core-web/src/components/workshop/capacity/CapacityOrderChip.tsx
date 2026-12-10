@@ -28,9 +28,9 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
 
   const content = (
     <>
-      <span className="truncate font-medium text-foreground">{order.orderNumber}</span>
+      <span className="break-all font-medium text-foreground">{order.orderNumber}</span>
       <span className="flex items-center justify-between gap-2 text-muted-foreground">
-        <span className="truncate">{order.plate ?? t('capacity.chip.noPlate')}</span>
+        <span className="break-words">{order.plate ?? t('capacity.chip.noPlate')}</span>
         <span className="shrink-0 tabular-nums text-muted-foreground">
           {formatHours(order.plannedLaborHours)}
         </span>

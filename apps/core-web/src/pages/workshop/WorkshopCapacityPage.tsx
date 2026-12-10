@@ -3,6 +3,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
+import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeekContent'
@@ -18,6 +19,11 @@ function CapacityOverbookedInfoPopover() {
         {t('capacity.page.overbookedHint')}
       </InfoHint>
   )
+}
+
+function CapacityHolidaysHint({ weekStart }: { weekStart: string | undefined }) {
+  if (!weekStart) return null
+  return <MissingHolidaysHint variant="openDays" startOn={weekStart} endOn={addLocalDays(weekStart, 6)} />
 }
 
 export default function WorkshopCapacityPage() {
@@ -74,6 +80,8 @@ export default function WorkshopCapacityPage() {
         </div>
         <CapacityOverbookedInfoPopover />
       </div>
+
+      <CapacityHolidaysHint weekStart={shownWeekStart} />
 
       {capacity.isError && !week ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">

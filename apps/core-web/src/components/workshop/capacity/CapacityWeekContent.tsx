@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
-import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
+import { CapacityWeekView } from '@/components/workshop/capacity/CapacityWeekView'
 import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
 import { CapacityReadOnlyContext } from '@/features/workshop/capacity/capacity-read-only'
 
@@ -39,7 +39,7 @@ export function CapacityWeekContent({ week, readOnly, isPlaceholderData }: Capac
         aria-busy={isPlaceholderData}
         className={isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
       >
-        <CapacityWeekGrid week={week} />
+        <CapacityWeekView week={week} />
       </div>
     </CapacityReadOnlyContext.Provider>
   )

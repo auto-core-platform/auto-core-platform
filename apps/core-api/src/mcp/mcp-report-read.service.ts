@@ -9,7 +9,6 @@ import { McpCapabilityGateService } from './mcp-capability-gate.service.js';
 import { clampMcpPageSize } from './mcp-output.util.js';
 import {
   offsetFromCursor,
-  sortPickerlDueRows,
   toMcpNovaPreview,
   toMcpPageMeta,
   toMcpPickerlDueRow,
@@ -77,15 +76,14 @@ export class McpReportReadService {
       offset: offsetFromCursor(input.cursor),
       pageSize: clampMcpPageSize(input.pageSize),
     };
-    const rows = sortPickerlDueRows(
-      await this.vehicles.getPickerlDueData({ window: windowDays }),
+    const { rows, total } = await this.vehicles.getPickerlDuePage(
+      { window: windowDays },
+      { offset: scope.offset, limit: scope.pageSize },
     );
     return {
       window_days: windowDays,
-      data: rows
-        .slice(scope.offset, scope.offset + scope.pageSize)
-        .map(toMcpPickerlDueRow),
-      meta: toMcpPageMeta(rows.length, scope),
+      data: rows.map(toMcpPickerlDueRow),
+      meta: toMcpPageMeta(total, scope),
     };
   }
 

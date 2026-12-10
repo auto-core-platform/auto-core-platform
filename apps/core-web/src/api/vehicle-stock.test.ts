@@ -8,8 +8,9 @@ vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
 describe('vehicleGewaehrleistungKeys', () => {
   it('separates due-window caches while sharing a domain root', () => {
     expect(vehicleGewaehrleistungKeys.all).toEqual(['vehicle-gewaehrleistung'])
-    expect(vehicleGewaehrleistungKeys.due(30)).not.toEqual(vehicleGewaehrleistungKeys.due(60))
-    expect(vehicleGewaehrleistungKeys.due(30)).toEqual(['vehicle-gewaehrleistung', 'due', 30])
+    expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE')).not.toEqual(vehicleGewaehrleistungKeys.due(60, 'ACTIVE'))
+    expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE')).not.toEqual(vehicleGewaehrleistungKeys.due(30, 'DONE'))
+    expect(vehicleGewaehrleistungKeys.due(30, 'ACTIVE')).toEqual(['vehicle-gewaehrleistung', 'due', 30, 'ACTIVE'])
   })
 })
 

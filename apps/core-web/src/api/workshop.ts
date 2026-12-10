@@ -1083,7 +1083,8 @@ export type BoardAssignmentTarget = {
 export const boardKeys = {
   all: ['workshop'] as const,
   resources: () => workshopKeys.boardResources(),
-  active: () => workshopKeys.boardActive(),
+  /** Without a day this is the prefix of every board day (invalidation, optimistic patches). */
+  active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
 }
 
 /** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
@@ -1100,11 +1101,13 @@ export function useWorkshopResources() {
   })
 }
 
-export function useBoardActive() {
+/** `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. */
+export function useBoardActive(date?: string) {
   return useQuery<BoardActiveResponse>({
-    queryKey: boardKeys.active(),
+    queryKey: boardKeys.active(date),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active`)
+      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active${query}`)
       if (!response.ok) throw new Error('Failed to fetch active board')
       return response.json()
     },
@@ -1153,7 +1156,7 @@ export function useAssignBoard() {
           ...(updated.updatedAt !== undefined && { updatedAt: updated.updatedAt }),
         }
       })
-      queryClient.setQueryData<BoardActiveResponse>(boardKeys.active(), (current) => {
+      queryClient.setQueriesData<BoardActiveResponse>({ queryKey: boardKeys.active() }, (current) => {
         if (!current) return current
         return {
           ...current,
