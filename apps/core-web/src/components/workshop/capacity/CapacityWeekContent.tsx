@@ -1,16 +1,17 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
-import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import { CapacityMechanicGrid } from './CapacityMechanicGrid'
 import { CapacityWeekView } from './CapacityWeekView'
 import { FreeSlotSearch } from './FreeSlotSearch'
 
+export type CapacityView = 'bay' | 'mechanic'
+
 type CapacityWeekContentProps = {
   week: WorkshopCapacityWeek
-  view: BoardViewMode
+  view: CapacityView
   /** Another week is loading: keep the shown one, dimmed. */
   isBusy: boolean
 }

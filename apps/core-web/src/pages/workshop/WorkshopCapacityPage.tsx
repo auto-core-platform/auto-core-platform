@@ -15,8 +15,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { BoardViewToggle, type BoardViewMode } from '@/components/workshop/BoardViewToggle'
-import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeekContent'
+import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
+import { CapacityWeekContent, type CapacityView } from '@/components/workshop/capacity/CapacityWeekContent'
 import { CapacityWeekToolbar } from '@/components/workshop/capacity/CapacityWeekToolbar'
 import { useCapacityWeekParam } from '@/features/workshop/capacity-week-param'
 import { addLocalDays } from '@/features/workshop/planner/planner-time'
@@ -30,11 +30,13 @@ function CapacityOverbookedInfoPopover() {
   )
 }
 
+const CAPACITY_VIEWS = ['bay', 'mechanic'] as const
+
 /** `?view=mechanic` selects the mechanic grid; the bay grid is the default and keeps the URL clean. */
-function useCapacityView(): [BoardViewMode, (view: BoardViewMode) => void] {
+function useCapacityView(): [CapacityView, (view: CapacityView) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
-  const view: BoardViewMode = searchParams.get('view') === 'mechanic' ? 'mechanic' : 'bay'
-  const setView = (next: BoardViewMode) =>
+  const view: CapacityView = searchParams.get('view') === 'mechanic' ? 'mechanic' : 'bay'
+  const setView = (next: CapacityView) =>
     setSearchParams(
       (previous) => {
         const params = new URLSearchParams(previous)
@@ -99,7 +101,7 @@ export default function WorkshopCapacityPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
         <div className="flex flex-wrap items-center gap-2">
-          <BoardViewToggle value={view} onChange={setView} />
+          <BoardViewToggle value={view} onChange={(mode) => setView(mode === 'mechanic' ? 'mechanic' : 'bay')} modes={CAPACITY_VIEWS} />
           <CapacityOverbookedInfoPopover />
         </div>
       </div>

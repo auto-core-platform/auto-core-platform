@@ -730,6 +730,11 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
 
     await expect(page.getByTestId('capacity-mechanic-grid')).toBeVisible()
+    // Only the two views this page has: bay first, then mechanic.
+    await expect(page.getByRole('radio')).toHaveText([
+      DE_WORKSHOP.board.viewMode.byBay,
+      DE_WORKSHOP.board.viewMode.byMechanic,
+    ])
     await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
     await expect(page).not.toHaveURL(/view=/)
     await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2', 'Bay 3'])
