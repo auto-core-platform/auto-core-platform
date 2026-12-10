@@ -22,6 +22,14 @@ const HANDLERS = {
     method: 'POST',
     path: '/api/vehicles/veh-1/pickerl-contacts',
   },
+  hidePickerlVehicle: {
+    method: 'POST',
+    path: '/api/vehicles/veh-1/pickerl-hide',
+  },
+  unhidePickerlVehicle: {
+    method: 'DELETE',
+    path: '/api/vehicles/veh-1/pickerl-hide',
+  },
 } as const;
 
 type HandlerName = keyof typeof HANDLERS;
