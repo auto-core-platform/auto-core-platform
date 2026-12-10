@@ -1,8 +1,9 @@
 import { useDraggable } from '@dnd-kit/core'
+import { Link } from 'react-router-dom'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
-import { useEffect, useState, type SyntheticEvent } from 'react'
+import { useEffect, useState, type PointerEvent, type SyntheticEvent } from 'react'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -64,6 +65,29 @@ function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
 // trigger and its menu stop those events before they reach the draggable root.
 function stopEventFromStartingDrag(event: SyntheticEvent) {
   event.stopPropagation()
+}
+
+const DRAG_DISTANCE_PX = 5
+
+/**
+ * dnd-kit swallows the click that ends a drag but cannot cancel the anchor's default navigation.
+ * A one-shot capture listener, registered before dnd-kit's own, cancels the click when the pointer
+ * moved past the drag threshold between press and release.
+ */
+function cancelLinkClickAfterDrag(event: PointerEvent<HTMLElement>) {
+  const startX = event.clientX
+  const startY = event.clientY
+  const onClick = (click: MouseEvent) => {
+    if (Math.hypot(click.clientX - startX, click.clientY - startY) >= DRAG_DISTANCE_PX) {
+      click.preventDefault()
+    }
+  }
+  document.addEventListener('click', onClick, { capture: true, once: true })
+  window.addEventListener(
+    'pointerup',
+    () => window.setTimeout(() => document.removeEventListener('click', onClick, true), 0),
+    { once: true },
+  )
 }
 
 /** Keyboard drag handle. It is a sibling of the Assign control, so no button sits inside another. */
@@ -254,7 +278,17 @@ export function WorkshopOrderCardContent({
       />
 
       {/* Order number */}
-      <p className="text-xs font-mono text-muted-foreground mb-1">{order.orderNumber}</p>
+      <p className="text-xs font-mono mb-1">
+        <Link
+          to={`/workshop/orders/${order.id}`}
+          draggable={false}
+          data-testid={`order-card-link-${order.id}`}
+          className="inline-flex min-h-11 items-center -my-2.5 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+          onPointerDown={cancelLinkClickAfterDrag}
+        >
+          {order.orderNumber}
+        </Link>
+      </p>
 
       {/* Customer */}
       <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
