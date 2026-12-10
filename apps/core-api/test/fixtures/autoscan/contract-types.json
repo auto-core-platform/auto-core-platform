@@ -87,7 +87,6 @@
         "Codes",
         "CustomerOrderReservations",
         "TargetStorageCodes",
-        "LotTracking",
         "Images",
         "AvailableQuantity",
         "ActualStorages",
@@ -434,7 +433,6 @@
         "Codes",
         "CustomerOrderReservations",
         "TargetStorageCodes",
-        "LotTracking",
         "Images",
         "ActualStorages"
       ],
