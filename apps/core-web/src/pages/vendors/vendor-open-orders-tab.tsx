@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -40,7 +40,7 @@ function OrderRow({ order }: { order: VendorOpenOrder }) {
         }
       }}
     >
-      <TableCell className='font-medium'>{order.order_number}</TableCell>
+      <TableCell className='whitespace-nowrap font-medium'>{order.order_number}</TableCell>
       <TableCell className='max-sm:hidden'>{date ? formatDate(date) : <MissingValue />}</TableCell>
       <TableCell>{order.site?.name ?? <MissingValue />}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
@@ -99,6 +99,12 @@ export function VendorOpenOrdersTab({ vendorId }: { vendorId: string }) {
   const [siteId, setSiteId] = useState(ALL_SITES)
   const { data, isLoading, error } = useVendorOpenOrders(vendorId, page, siteId === ALL_SITES ? null : siteId)
   const orders = data?.data ?? []
+  const pageCount = data?.meta.pageCount ?? 0
+
+  // The list can shrink while a later page is open: fall back to the last page.
+  useEffect(() => {
+    if (pageCount > 0 && page > pageCount) setPage(pageCount)
+  }, [page, pageCount])
 
   const changeSite = (value: string) => {
     setSiteId(value)

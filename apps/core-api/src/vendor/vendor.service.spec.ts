@@ -344,8 +344,16 @@ describe('VendorService', () => {
 
     it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
-      await service.create({ ...base, addressCountry: 'FR', vatId: 'FR12345678901' });
-      await service.create({ ...base, addressCountry: 'GR', vatId: 'EL123456789' });
+      await service.create({
+        ...base,
+        addressCountry: 'FR',
+        vatId: 'FR12345678901',
+      });
+      await service.create({
+        ...base,
+        addressCountry: 'GR',
+        vatId: 'EL123456789',
+      });
       expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(2);
     });
 

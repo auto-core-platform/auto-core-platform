@@ -31,6 +31,12 @@ const READS: Route[] = [
   },
 ];
 
+const OPEN_ORDERS_ROUTE: Route = {
+  handler: 'getOpenOrders',
+  method: 'GET',
+  path: '/api/vendors/v1/open-orders',
+};
+
 function canActivate(role: string, route: Route): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
@@ -60,7 +66,9 @@ describe('VendorController permissions (AUT-1829)', () => {
   it('classifies every controller handler in the operation table', () => {
     const handlers = Object.getOwnPropertyNames(
       VendorController.prototype,
-    ).filter((name) => name !== 'constructor' && !name.startsWith('findAllOff'));
+    ).filter(
+      (name) => name !== 'constructor' && !name.startsWith('findAllOff'),
+    );
     const classified = handlers.filter(
       (name) => `VendorController.${name}` in OPERATION_TABLE,
     );
@@ -71,6 +79,14 @@ describe('VendorController permissions (AUT-1829)', () => {
   it.each(
     ['ACCOUNTING', 'MECHANIC', 'DEMO'].flatMap((role) =>
       WRITES.map((route) => [role, route.handler, route] as const),
+    ),
+  )('denies %s on %s with 403', async (role, _handler, route) => {
+    await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);
+  });
+
+  it.each(
+    ['ACCOUNTING', 'MECHANIC'].map(
+      (role) => [role, OPEN_ORDERS_ROUTE.handler, OPEN_ORDERS_ROUTE] as const,
     ),
   )('denies %s on %s with 403', async (role, _handler, route) => {
     await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);
