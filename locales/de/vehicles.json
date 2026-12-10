@@ -513,6 +513,16 @@
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}",
+    "openOrder": "Offener Auftrag {{number}} ({{status}})",
+    "addToOrder": "Zum Auftrag hinzufügen",
+    "addSelected": "Markierte hinzufügen ({{count}})",
+    "selectRow": "{{title}} auswählen",
+    "selectAll": "Alle auswählbaren markieren",
+    "added": "Zum Auftrag hinzugefügt.",
+    "addedCount_one": "{{count}} Aufgabe hinzugefügt.",
+    "addedCount_other": "{{count}} Aufgaben hinzugefügt.",
+    "addFailed": "Aufgabe konnte nicht hinzugefügt werden.",
+    "addFailedCount": "{{count}} nicht hinzugefügt.",
     "summaryTitle": "Je Aktion",
     "total": "Treffer: {{count}}",
     "noRef": "Ohne Code",
@@ -543,6 +553,49 @@
       "today": "Heute fällig",
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
+    }
+  },
+  "followUp": {
+    "title": "Nachfassen",
+    "action": "Nachfassen",
+    "outcome": "Ergebnis",
+    "outcomePlaceholder": "Ergebnis wählen",
+    "note": "Notiz",
+    "followUpOn": "Wiedervorlage am",
+    "followUpOnPast": "Der Tag darf nicht in der Vergangenheit liegen.",
+    "saveSuccess": "Nachfassen gespeichert.",
+    "saveError": "Nachfassen konnte nicht gespeichert werden.",
+    "resubmission": "Wiedervorlage {{date}}",
+    "workOrder": "Auftrag {{number}}",
+    "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "filterLabel": "Stand",
+    "filterAria": "Stand filtern",
+    "columns": {
+      "stand": "Stand"
+    },
+    "stand": {
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt"
+    },
+    "filter": {
+      "ACTIVE": "Offen und in Bearbeitung",
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt",
+      "ALL": "Alle"
+    },
+    "outcomes": {
+      "REACHED": "Erreicht",
+      "NO_ANSWER": "Nicht erreicht",
+      "APPOINTMENT_BOOKED": "Termin vereinbart",
+      "DECLINED": "Kein Interesse"
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Verlauf wird geladen.",
+      "error": "Verlauf konnte nicht geladen werden.",
+      "empty": "Noch kein Eintrag."
     }
   },
   "customerContact": {

@@ -4,7 +4,7 @@ import { Eye, EyeOff, ExternalLink, Phone } from 'lucide-react'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
-import { canOpenVehicle } from './action-role-predicates'
+import { canEditVehicle, canOpenVehicle } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type VehicleListRow = {
@@ -49,6 +49,23 @@ export function createVehiclePickerlContactAction<TRecord extends { id: string }
     isEnabled: () => true,
     run: (row) => {
       onRecordContact?.(row)
+    },
+  }
+}
+
+export function createGewaehrleistungFollowUpAction<TRecord extends { id: string }>(
+  t: TFunction<'vehicles'>,
+  onFollowUp?: (record: TRecord) => void,
+): EntityActionDefinition<TRecord, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.gewaehrleistungFollowUp,
+    kind: 'dialog',
+    label: t('followUp.action'),
+    icon: Phone,
+    isAllowed: canEditVehicle,
+    isEnabled: () => true,
+    run: (row) => {
+      onFollowUp?.(row)
     },
   }
 }
