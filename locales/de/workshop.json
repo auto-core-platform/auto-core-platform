@@ -526,6 +526,23 @@
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Entwurf",
+      "PENDING": "ausstehend",
+      "APPROVED": "freigegeben",
+      "DECLINED": "abgelehnt",
+      "EXPIRED": "abgelaufen",
+      "DEVIATES": "weicht ab"
+    },
+    "DRAFT": "KVA Entwurf",
+    "PENDING": "KVA ausstehend",
+    "APPROVED": "KVA freigegeben",
+    "DECLINED": "KVA abgelehnt",
+    "EXPIRED": "KVA abgelaufen",
+    "DEVIATES": "KVA weicht ab",
+    "filterTitle": "KVA-Stand"
+  },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
     "assign": "Zuweisen",
@@ -770,6 +787,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
+        "estimate": "KVA",
         "opened": "Eröffnet",
         "status": "Status"
       }
@@ -864,6 +882,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Hebebühne: {{bay}}",
@@ -1751,6 +1770,8 @@
     "createPickerl": "§57a-Auftrag anlegen",
     "pickerlNotesDefault": "§57a Begutachtung",
     "createOrder": "Auftrag anlegen",
+    "checkInLater": "Check-in später",
+    "successCheckInLater": "Auftrag angelegt. Check-in später am Tablet.",
     "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
     "toastOrderCreated": "Werkstattauftrag erstellt",

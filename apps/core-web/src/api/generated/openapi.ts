@@ -12981,6 +12981,11 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             /**
+             * @description KVA state of the newest estimate version (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
+            /**
              * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
              * @example 2.5
              */
@@ -13208,6 +13213,11 @@ export interface components {
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /**
+             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -16250,6 +16260,11 @@ export interface components {
             plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
+            /**
+             * Format: date
+             * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
+             */
+            owner_valid_from?: string;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -19074,8 +19089,8 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
-            /** Format: uuid */
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            /** @description Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77). */
             id: string;
             title: string;
             subtitle: string | null;
@@ -19099,7 +19114,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -25885,6 +25900,8 @@ export interface operations {
                 cursor?: string;
                 /** @description When set, only orders for this customer are returned (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Page number */
@@ -25963,6 +25980,8 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */

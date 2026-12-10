@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -60,6 +61,17 @@ export class UpdateVehicleDto extends VehicleRegulatoryFieldsDto {
   @IsUUID()
   @IsOptional()
   customer_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    description:
+      'Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; ' +
+      'not before the current owner started and not in the future.',
+  })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsOptional()
+  owner_valid_from?: string;
 
   @ApiPropertyOptional({
     type: Object,

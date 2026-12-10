@@ -28,7 +28,8 @@ test.describe('AUT-1941/AUT-1961: Annahme ohne E-Mail', () => {
     await expect.poll(() => body).toBeDefined()
     expect(body).not.toHaveProperty('email')
     expect(body).toMatchObject({ firstName: 'Susanne', lastName: 'Andere' })
-    await expect(page).toHaveURL(/\/workshop\/orders\/wo-1$/)
+    // AUT-1952: the intake page leads on into the vehicle check-in.
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-1\/check-in$/)
     expect(problems.filter((problem) => !/wo-1/.test(problem)), 'console, page and network errors').toEqual([])
     await testInfo.attach('intake-new-vehicle-no-email-created-de-375', {
       body: await page.screenshot(),

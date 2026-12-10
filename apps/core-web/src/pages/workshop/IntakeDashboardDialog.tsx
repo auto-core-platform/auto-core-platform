@@ -19,6 +19,7 @@ export function IntakeDashboardDialog({ registerOpen, selectedVehicle, search, o
       initialVehicleId={selectedVehicle?.id}
       initialTab={registerOpen && !selectedVehicle ? 'new-vehicle' : undefined}
       initialSearch={search}
+      offerCheckIn
     />
   )
 }

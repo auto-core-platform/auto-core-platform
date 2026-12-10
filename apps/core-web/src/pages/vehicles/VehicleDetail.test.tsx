@@ -136,6 +136,7 @@ function makeVehicle(overrides: Record<string, unknown> = {}) {
 }
 
 const mutateAsync = vi.fn()
+const ISO_DAY = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
 
 function mockVehicleQuery(state: Record<string, unknown>) {
   vi.mocked(vehiclesApi.useVehicle).mockReturnValue({
@@ -173,6 +174,9 @@ describe('VehicleDetail', () => {
     vi.mocked(vehiclesApi.useUpdateVehicle).mockReturnValue({
       mutateAsync,
     } as unknown as ReturnType<typeof vehiclesApi.useUpdateVehicle>)
+    vi.mocked(vehiclesApi.useVehicleParties).mockReturnValue({
+      data: { data: [], suggested_bill_to: null },
+    } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
   })
 
   afterEach(() => cleanup())
@@ -541,7 +545,7 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'veh-12345678-abcd',
-          data: { customer_id: 'cust-new' },
+          data: { customer_id: 'cust-new', owner_valid_from: ISO_DAY },
         }),
       )
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(d.customerUpdated))
@@ -559,7 +563,7 @@ describe('VehicleDetail', () => {
       await waitFor(() =>
         expect(mutateAsync).toHaveBeenCalledWith({
           id: 'veh-12345678-abcd',
-          data: { customer_id: null },
+          data: { customer_id: null, owner_valid_from: ISO_DAY },
         }),
       )
     })

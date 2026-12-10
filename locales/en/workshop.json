@@ -526,6 +526,23 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
+    "DRAFT": "Estimate draft",
+    "PENDING": "Estimate pending",
+    "APPROVED": "Estimate approved",
+    "DECLINED": "Estimate declined",
+    "EXPIRED": "Estimate expired",
+    "DEVIATES": "Estimate deviates",
+    "filterTitle": "Estimate status"
+  },
   "orderCard": {
     "move": "Move {{orderNumber}}",
     "assign": "Assign",
@@ -770,6 +787,7 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
+        "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
       }
@@ -864,6 +882,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
     "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
@@ -1751,6 +1770,8 @@
     "createPickerl": "Create §57a order",
     "pickerlNotesDefault": "§57a inspection",
     "createOrder": "Create Order",
+    "checkInLater": "Check-in later",
+    "successCheckInLater": "Order created. Check-in later on tablet.",
     "toastSelectVehicle": "Select a vehicle linked to a customer.",
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",

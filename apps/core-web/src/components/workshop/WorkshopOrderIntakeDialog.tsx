@@ -64,6 +64,8 @@ interface WorkshopOrderIntakeDialogProps {
   initialTab?: IntakeTab
   initialSearch?: string
   pickerlMode?: boolean
+  /** Annahme page: a created order opens the vehicle check-in; "Check-in später" keeps the page (AUT-1952). */
+  offerCheckIn?: boolean
   listPendingMode?: boolean
   onPendingOrder?: (row: WorkshopOrderListPendingRow, meta: { localId: string }) => void
   onPendingOrderSettled?: (localId: string, serverOrderId: string) => void
@@ -77,6 +79,7 @@ export function WorkshopOrderIntakeDialog({
   initialTab,
   initialSearch,
   pickerlMode = false,
+  offerCheckIn = false,
   listPendingMode = false,
   onPendingOrder,
   onPendingOrderSettled,
@@ -180,10 +183,14 @@ export function WorkshopOrderIntakeDialog({
   const vehicles = (searchData as WorkshopSearchResponse | undefined)?.data?.vehicles ?? []
   const customers = (searchData as WorkshopSearchResponse | undefined)?.data?.customers ?? []
 
+  const checkInLaterRef = useRef(false)
+
   function openCreatedOrder(orderId: string, message: string) {
-    toast.success(message)
+    const later = offerCheckIn && checkInLaterRef.current
+    toast.success(later ? t('orderIntake.successCheckInLater') : message)
     handleDialogOpenChange(false)
-    navigate(`/workshop/orders/${orderId}`)
+    if (later) return
+    navigate(offerCheckIn ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId) : `/workshop/orders/${orderId}`)
   }
 
   function handleOpenExistingOrder(orderId: string) {
@@ -209,7 +216,8 @@ export function WorkshopOrderIntakeDialog({
   // Editing the form drops the email-match prompt, so a retry never resends stale values.
   useEffect(() => setCustomerMatch(null), [formSignature])
 
-  async function handleCreateOrder(customerChoice?: CustomerMatchChoice) {
+  async function handleCreateOrder(customerChoice?: CustomerMatchChoice, checkInLater = checkInLaterRef.current) {
+    checkInLaterRef.current = checkInLater
     setExistingOrderConflict(null)
     setCustomerMatch(null)
     attemptRef.current += 1
@@ -380,12 +388,22 @@ export function WorkshopOrderIntakeDialog({
           <Button type="button" variant="outline" onClick={() => handleDialogOpenChange(false)}>
             {t('orderIntake.cancel')}
           </Button>
+          {offerCheckIn ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document' || createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
+              onClick={() => handleCreateOrder(undefined, true)}
+            >
+              {t('orderIntake.checkInLater')}
+            </Button>
+          ) : null}
           <SubmitButtonPending
             type="button"
             pending={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
             label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
             disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
-            onClick={() => handleCreateOrder()}
+            onClick={() => handleCreateOrder(undefined, false)}
           />
         </DialogFooter>
           </>

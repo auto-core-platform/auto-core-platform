@@ -176,6 +176,61 @@ describe('setOwnerInTx', () => {
     });
   });
 
+  it('hands over on the given past day: old owner ends and new owner starts there', async () => {
+    const tx = buildTx([row()]);
+    tx.vehicleParty.findMany
+      .mockResolvedValueOnce([row()])
+      .mockResolvedValueOnce([row({ valid_to: day('2026-10-15') })]);
+
+    await setOwnerInTx(
+      tx as never,
+      ctx,
+      'veh-1',
+      'cust-b',
+      MANUAL,
+      '2026-10-15',
+    );
+
+    expect(tx.vehicleParty.update).toHaveBeenCalledWith({
+      where: { tenant_id_id: { tenant_id: 'tenant-1', id: 'p-1' } },
+      data: { valid_to: day('2026-10-15') },
+    });
+    expect(tx.vehicleParty.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        customer_id: 'cust-b',
+        valid_from: day('2026-10-15'),
+        valid_to: null,
+      }),
+    });
+  });
+
+  it('rejects a hand-over day in the future before any write', async () => {
+    const tx = buildTx([row()]);
+
+    await expect(
+      setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL, '2026-11-02'),
+    ).rejects.toMatchObject({
+      response: { code: 'VEHICLE_PARTY_FUTURE_START_UNSUPPORTED' },
+    });
+    expect(tx.vehicleParty.update).not.toHaveBeenCalled();
+    expect(tx.vehicleParty.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['2024-01-01', '2023-12-31'])(
+    'rejects a hand-over day %s that is not after the current owner started',
+    async (requested) => {
+      const tx = buildTx([row()]);
+
+      await expect(
+        setOwnerInTx(tx as never, ctx, 'veh-1', 'cust-b', MANUAL, requested),
+      ).rejects.toMatchObject({
+        response: { code: 'VEHICLE_PARTY_INTERVAL_INVALID' },
+      });
+      expect(tx.vehicleParty.update).not.toHaveBeenCalled();
+      expect(tx.vehicleParty.create).not.toHaveBeenCalled();
+    },
+  );
+
   it('re-points a manual OWNER that started today instead of creating a future OWNER', async () => {
     const tx = buildTx([row({ valid_from: day('2026-11-01') })]);
 
@@ -337,9 +392,13 @@ describe('endPartyInTx', () => {
   it('only ends an open-ended party', async () => {
     const tx = buildTx([row({ valid_to: day('2026-06-01') })]);
 
-    const error = await endPartyInTx(tx as never, ctx, 'veh-1', 'p-1', '2026-11-01').catch(
-      (caught: unknown) => caught,
-    );
+    const error = await endPartyInTx(
+      tx as never,
+      ctx,
+      'veh-1',
+      'p-1',
+      '2026-11-01',
+    ).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ConflictException);
     expect(error).toMatchObject({
       response: { code: 'VEHICLE_PARTY_ALREADY_ENDED' },
