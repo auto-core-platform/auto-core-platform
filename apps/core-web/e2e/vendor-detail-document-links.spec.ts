@@ -66,7 +66,7 @@ test.describe('AUT-1840: Lieferanten-Detail verlinkt Rechnungen und Bestellungen
       await expect(orderLink).toBeFocused()
       await testInfo.attach(`vendor-detail-order-links-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      const invoicesTab = page.getByRole('tab', { name: /Rechnungsverlauf/ })
+      const invoicesTab = page.getByRole('tab', { name: /^Rechnungen$/ })
       await invoicesTab.click()
       const billLink = page.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })
       await expect(billLink).toHaveAttribute('href', '/purchase-bills/bill-1')
