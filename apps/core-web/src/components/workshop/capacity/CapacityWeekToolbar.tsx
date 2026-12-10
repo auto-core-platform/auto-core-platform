@@ -1,13 +1,15 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { DateField } from '@/components/ui/date-field'
+import { CapacityWeekTotal } from './CapacityWeekTotal'
 import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { startOfWeekMonday } from '@/lib/format'
 
 interface CapacityWeekToolbarProps {
   shownWeekStart: string | undefined
-  week: { weekStart: string; timezone: string } | undefined
+  week: WorkshopCapacityWeek | undefined
   onWeekChange: (weekStart: string | undefined) => void
 }
 
@@ -28,10 +30,13 @@ export function CapacityWeekToolbar({ shownWeekStart, week, onWeekChange }: Capa
         <ChevronRight />
       </Button>
       {week ? (
-        <p className="ml-2 text-sm font-medium text-foreground">
-          {formatDateLabel(week.weekStart, week.timezone)} –{' '}
-          {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
-        </p>
+        <>
+          <p className="ml-2 text-sm font-medium text-foreground">
+            {formatDateLabel(week.weekStart, week.timezone)} –{' '}
+            {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
+          </p>
+          <CapacityWeekTotal week={week} />
+        </>
       ) : null}
       <div className="w-44">
         <DateField
