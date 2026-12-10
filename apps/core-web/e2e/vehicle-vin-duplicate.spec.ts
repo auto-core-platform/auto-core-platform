@@ -66,6 +66,7 @@ async function submitGolf(page: Page, counter: { n: number }) {
   await corePage.createButton.first().click()
   await page.getByRole('textbox', { name: deVehicles.dialog.make, exact: true }).fill('VW')
   await page.getByRole('textbox', { name: deVehicles.dialog.model, exact: true }).fill('Golf VII')
+  await page.getByRole('spinbutton', { name: deVehicles.dialog.year }).fill('2019')
   await page.getByRole('textbox', { name: deVehicles.dialog.vin, exact: true }).fill('wvw zzz 1kz 8w 123456')
   await page.getByRole('button', { name: deVehicles.dialog.create }).click()
 }
