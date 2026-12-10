@@ -31097,6 +31097,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
+                exclude_unknown?: "true";
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
@@ -31129,6 +31131,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
+                exclude_unknown?: "true";
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";

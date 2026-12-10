@@ -226,6 +226,9 @@
       "followUpWeek": "In 1 Woche",
       "followUpClear": "Entfernen"
     },
+    "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
+    "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
+    "unknownHintAction": "Nachpflegen",
     "followUpAria": "Wiedervorlage filtern",
     "followUpAll": "Wiedervorlage: Alle",
     "followUpDue": "Wiedervorlage fällig",
