@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
-import { useForm, type Control } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
     Dialog,
@@ -44,6 +44,9 @@ import {
 } from './vehicle-dialog-values'
 import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN, yearFromFirstRegistration } from './vehicle-year'
 import { VinDuplicateNotice, parseVinDuplicate } from './vehicle-vin-duplicate'
+import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
+import { VehiclePlateField } from './VehiclePlateField'
+import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
 
 interface VehicleDialogProps {
     vehicle?: Vehicle & { customer?: Customer | null }
@@ -136,25 +139,6 @@ function VinConflict({ draft, currentVin }: { draft?: VehicleCreateDraft; curren
 
 const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
 
-function VehiclePlateField({ control }: { control: Control<VehicleFormValues> }) {
-    const { t } = useTranslation('vehicles')
-    return (
-        <FormField
-            control={control}
-            name="plate"
-            render={({ field }) => (
-                <FormItem>
-                    <FormLabel>{t('dialog.plate')}</FormLabel>
-                    <FormControl>
-                        <Input {...field} value={field.value ?? ''} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-            )}
-        />
-    )
-}
-
 function VehicleCustomerField({ fixedCustomer, value, onChange }: {
     fixedCustomer?: Customer
     value: Customer | null
@@ -243,6 +227,14 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         applyInitial()
     }
 
+    const { plateConflict, guardedSubmit, openConflicting, confirmAnyway } = useVehiclePlateGuard({
+        form,
+        vehicle,
+        submitVehicle: onSubmit,
+        isOpen,
+        onOpenChange: handleOpenChange,
+    })
+
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
@@ -254,7 +246,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                     <form
                         id="vehicle-dialog-form"
                         noValidate
-                        onSubmit={form.handleSubmit(onSubmit, onInvalid)}
+                        onSubmit={form.handleSubmit(guardedSubmit, onInvalid)}
                         className="space-y-4"
                     >
                         <VehicleCustomerField
@@ -264,7 +256,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <VehiclePlateField control={form.control} />
+                            <VehiclePlateField control={form.control} onLeave={plateConflict.check} onType={plateConflict.clear} />
                             <FormField
                                 control={form.control}
                                 name="vin"
@@ -284,6 +276,13 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                                 )}
                             />
                         </div>
+
+                        <VehiclePlateConflictNotice
+                            conflict={plateConflict.conflict}
+                            isEdit={isEdit}
+                            onOpen={openConflicting}
+                            onConfirm={confirmAnyway}
+                        />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField

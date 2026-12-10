@@ -567,6 +567,13 @@
       "in_other": "In {{count}} days"
     }
   },
+  "plateConflict": {
+    "message": "Plate is already on {{vehicle}}",
+    "messageWithCustomer": "Plate is already on {{vehicle}} ({{customer}})",
+    "open": "Open vehicle",
+    "createAnyway": "Create anyway",
+    "saveAnyway": "Save anyway"
+  },
   "followUp": {
     "title": "Follow up",
     "action": "Follow up",
