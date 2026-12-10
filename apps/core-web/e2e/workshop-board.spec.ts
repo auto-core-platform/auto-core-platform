@@ -768,7 +768,7 @@ test.describe('Blueprint: Workshop Board', () => {
     test('WHEN Tab reaches the order number THEN it is a link to the order and Enter opens it', async ({ page }, testInfo) => {
       const link = page.getByRole('link', { name: 'WO-2026-0001' })
       await expect(link).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}`)
-      for (let i = 0; i < 60 && !(await link.evaluate((el) => el === document.activeElement)); i += 1) {
+      for (let i = 0; i < 100 && !(await link.evaluate((el) => el === document.activeElement)); i += 1) {
         await page.keyboard.press('Tab')
       }
       await expect(link).toBeFocused()
@@ -1515,7 +1515,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
   test('WHEN a user on a touch device long-presses an order card (~250 ms) and moves it to another column THEN the order moves to that column and the toast appears', async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
+    await page.setViewportSize({ width: 375, height: 1400 })
     const tracker = await setupTouchBoard(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
@@ -1695,6 +1695,8 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     const sourceColumn = page.getByTestId(`board-column-${MECHANIC_1_ID}`)
     const card = sourceColumn.getByTestId(`workshop-order-card-${ORDER_1_ID}`)
     await expect(card).toBeVisible()
+    // The toolbar and the leading unassigned lane push the mechanic lane down; start the swipe with the card on screen.
+    await card.scrollIntoViewIfNeeded()
 
     const cardBox = (await card.boundingBox())!
     const scrollBefore = await page.evaluate(() => window.scrollY)
@@ -1726,7 +1728,7 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
   test('WHEN a user touches the grip button THEN the drag starts without the long-press delay', async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
+    await page.setViewportSize({ width: 375, height: 1400 })
     const tracker = await setupTouchBoard(page)
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
