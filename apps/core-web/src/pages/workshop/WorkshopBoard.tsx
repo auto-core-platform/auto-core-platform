@@ -7,6 +7,7 @@ import {
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
+import type { BoardOrder } from '@/api/workshop'
 import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
@@ -17,7 +18,7 @@ import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
-import { buildQuickAssignTargets, buildWorkshopBoardColumns } from './workshop-board-model'
+import { buildQuickAssignTargets, buildWorkshopBoardColumns, pickBoardResources } from './workshop-board-model'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
 import { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
@@ -25,6 +26,27 @@ import { WorkshopBoardSearchBar } from './WorkshopBoardSearchBar'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
+
+function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
+  if (!order) return null
+  return (
+    <div className="w-[min(17rem,100vw-3rem)]">
+      <WorkshopOrderCardOverlay order={order} />
+    </div>
+  )
+}
+
+function WorkshopBoardLoading() {
+  const { t } = useTranslation('workshop')
+  return (
+    <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <span className="sr-only">{t('board.loading')}</span>
+      {Array.from({ length: 4 }, (_, index) => (
+        <CardSkeleton key={index} lines={4} />
+      ))}
+    </div>
+  )
+}
 
 export default function WorkshopBoard() {
   const { t } = useTranslation('workshop')
@@ -49,13 +71,7 @@ export default function WorkshopBoard() {
     [resourcesData],
   )
 
-  const resources = React.useMemo(
-    () =>
-      viewMode === 'mechanic'
-        ? (resourcesData?.mechanics ?? [])
-        : (resourcesData?.bays ?? []),
-    [resourcesData, viewMode],
-  )
+  const resources = React.useMemo(() => pickBoardResources(resourcesData, viewMode), [resourcesData, viewMode])
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
 
@@ -106,12 +122,7 @@ export default function WorkshopBoard() {
       />
 
       {isLoading ? (
-        <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <span className="sr-only">{t('board.loading')}</span>
-          {Array.from({ length: 4 }, (_, index) => (
-            <CardSkeleton key={index} lines={4} />
-          ))}
-        </div>
+        <WorkshopBoardLoading />
       ) : hasLoadError ? (
         <WorkshopBoardLoadError onRetry={retryLoad} />
       ) : (
@@ -159,11 +170,7 @@ export default function WorkshopBoard() {
             </HorizontalScrollArea>
 
             <DragOverlay dropAnimation={null}>
-              {activeOrder ? (
-                <div className="w-[min(17rem,100vw-3rem)]">
-                  <WorkshopOrderCardOverlay order={activeOrder} />
-                </div>
-              ) : null}
+              <WorkshopBoardDragPreview order={activeOrder} />
             </DragOverlay>
           </DndContext>
 

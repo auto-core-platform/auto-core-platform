@@ -49,3 +49,8 @@ export function findMatchingBoardOrderIds(
       .map((order) => order.id),
   )
 }
+
+/** Card state for the board search: `undefined` = no filter active (nothing highlighted or dimmed). */
+export function boardSearchMatchOf(matchingIds: ReadonlySet<string> | null, orderId: string): boolean | undefined {
+  return matchingIds?.has(orderId)
+}

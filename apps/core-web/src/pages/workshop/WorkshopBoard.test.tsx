@@ -549,7 +549,7 @@ describe('WorkshopBoard', () => {
     accessMock.current = accessForRole('DEMO')
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
     expect(screen.getByTestId('workshop-order-card-order-1')).toBeInTheDocument()
@@ -560,7 +560,7 @@ describe('WorkshopBoard', () => {
   it('WHEN the role holds workshop.board.assign THEN Zuweisen and drag grip are offered', () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
     expect(screen.getAllByText(orderCard.assign).length).toBeGreaterThan(0)

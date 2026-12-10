@@ -2,10 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { Access } from '@/access/access'
 import WorkshopBoard from './WorkshopBoard'
 import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
 
+const accessMock = vi.hoisted(() => ({ current: null as unknown as Access }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessMock.current }))
 vi.mock('@/api/workshop')
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -60,6 +64,7 @@ const searchBox = () => screen.getByRole('searchbox', { name: search.label })
 describe('WorkshopBoard search and filters', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    accessMock.current = accessForRole('OWNER')
     ;(workshopApi.useWorkshopResources as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { mechanics: [{ id: 'mech-1', name: 'EmployeeMech' }], bays: [{ id: 'bay-1', name: 'Bay 1' }] },
       isLoading: false,

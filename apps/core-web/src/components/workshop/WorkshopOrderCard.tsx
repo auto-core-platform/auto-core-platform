@@ -306,53 +306,53 @@ interface WorkshopOrderCardProps {
   canAssign?: boolean
 }
 
-export function WorkshopOrderCard({ canAssign = true, ...props }: WorkshopOrderCardProps) {
-  if (!canAssign) {
-    return (
-      <WorkshopOrderCardContent
-        order={props.order}
-        isMoving={props.isMoving}
-        taskMechanicNames={props.taskMechanicNames}
-        readOnly
-      />
-    )
-  }
-  return <DraggableWorkshopOrderCard {...props} />
+export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  return (
+    <div
+      data-testid={`board-card-match-${props.order.id}`}
+      data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
+      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
+    >
+      {canAssign ? (
+        <DraggableWorkshopOrderCard {...props} />
+      ) : (
+        <WorkshopOrderCardContent
+          order={props.order}
+          isMoving={props.isMoving}
+          taskMechanicNames={props.taskMechanicNames}
+          readOnly
+        />
+      )}
+    </div>
+  )
 }
 
 function DraggableWorkshopOrderCard({
   order,
   isPlaceholder = false,
   isMoving = false,
-  searchMatch,
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
-}: WorkshopOrderCardProps) {
+}: Omit<WorkshopOrderCardProps, 'canAssign' | 'searchMatch'>) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: order.id,
     disabled: isMoving,
   })
 
   return (
-    <div
-      data-testid={`board-card-match-${order.id}`}
-      data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
-      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
-    >
-      <WorkshopOrderCardContent
-        order={order}
-        isPlaceholder={isPlaceholder}
-        isMoving={isMoving}
-        quickAssignTargets={quickAssignTargets}
-        taskMechanicNames={taskMechanicNames}
-        onQuickAssign={onQuickAssign}
-        setNodeRef={setNodeRef}
-        setActivatorNodeRef={setActivatorNodeRef}
-        dragAttributes={attributes}
-        dragListeners={listeners}
-      />
-    </div>
+    <WorkshopOrderCardContent
+      order={order}
+      isPlaceholder={isPlaceholder}
+      isMoving={isMoving}
+      quickAssignTargets={quickAssignTargets}
+      taskMechanicNames={taskMechanicNames}
+      onQuickAssign={onQuickAssign}
+      setNodeRef={setNodeRef}
+      setActivatorNodeRef={setActivatorNodeRef}
+      dragAttributes={attributes}
+      dragListeners={listeners}
+    />
   )
 }
 
