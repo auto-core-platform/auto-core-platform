@@ -73,7 +73,9 @@ const customerSearchRow = z.object({
 
 const pickerlDueSchema = z.object({
   due_month: yearMonth.nullable(),
-  status: z.enum(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN']),
+  status: z.enum(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN']),
+  latest_valid_until: isoDateOnly.nullable(),
+  days_remaining: z.number().int().nullable(),
   rule_id: z.enum(['m1-legacy-pre-2027', 'm1-kfg42-from-2027-05-19']),
   warnings: z.array(z.object({ code: z.string(), message: z.string() })),
   last_inspected_on: z.string().nullable(),
@@ -190,7 +192,7 @@ const pickerlDueRow = z.object({
     plate: nullableString,
   }),
   customer_name: nullableString,
-  status: z.enum(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN']),
+  status: z.enum(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN']),
   due_date: isoDateOnly.nullable(),
 });
 

@@ -664,7 +664,8 @@
     "detail": {
       "loading": "Loading vendor details…",
       "loadFailed": "Failed to load vendor: {{message}}",
-      "notFound": "Vendor not found.",
+      "notFound": "Vendor not found (maybe deleted).",
+      "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
       "idLabel": "ID: {{idShort}}",
       "importPriceList": "+ Import price list",
@@ -689,10 +690,10 @@
         "account_number": "Account number"
       },
       "tabs": {
-        "activeOrders": "Active orders",
-        "invoiceHistory": "Invoice history",
-        "supportedBrands": "Supported brands",
-        "vendorArticles": "Vendor article numbers"
+        "activeOrders": "Orders",
+        "invoiceHistory": "Invoices",
+        "supportedBrands": "Brands",
+        "vendorArticles": "Articles"
       },
       "openOrderAria": "Open purchase order {{number}}",
       "noActiveOrders": "No active purchase orders",

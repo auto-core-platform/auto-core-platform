@@ -16,6 +16,7 @@ import {
   resolveTestMainSiteId,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 type Row = {
@@ -384,6 +385,8 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       where: { tenant_id: tenantId, user_id: leaver.id },
     });
 
+    // Removing a member syncs Firebase claims; there is no IdP in CI.
+    stubFirebaseAdminAuthForCustomClaimsE2e();
     // The actor FK nulls only `actor_member_id`; `tenant_id` is NOT NULL and must survive the member delete.
     await request(app.getHttpServer())
       .delete(`/api/tenant-members/${member.id}`)

@@ -18,6 +18,12 @@ export function useDueColumns(canFollowUp: boolean, onFollowUp: (row: DueRow) =>
       accessorKey: 'vehicle',
       meta: { rowLink: true, mobile: 'title' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.vehicle')} />,
+      cell: ({ row }) => (
+        <div className="min-w-0">
+          <div className="font-semibold">{row.original.vehicle}</div>
+          <div className="text-xs text-muted-foreground">{row.original.vehicleDetail}</div>
+        </div>
+      ),
     },
     {
       accessorKey: 'customer',

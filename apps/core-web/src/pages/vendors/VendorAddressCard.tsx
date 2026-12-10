@@ -25,9 +25,10 @@ type FieldProps = {
   inputClassName?: string
   maxLength?: number
   autoCapitalize?: string
+  readOnly?: boolean
 }
 
-function AddressField({ field, label, draft, error, onChange, inputClassName, maxLength, autoCapitalize }: FieldProps) {
+function AddressField({ field, label, draft, error, onChange, inputClassName, maxLength, autoCapitalize, readOnly }: FieldProps) {
   const id = `vendor-address-${field}`
   return (
     <div className='grid gap-2'>
@@ -36,6 +37,7 @@ function AddressField({ field, label, draft, error, onChange, inputClassName, ma
         id={id}
         value={draft[field]}
         maxLength={maxLength}
+        readOnly={readOnly}
         autoCapitalize={autoCapitalize}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
@@ -52,7 +54,7 @@ function AddressField({ field, label, draft, error, onChange, inputClassName, ma
 }
 
 /** Address, country and VAT ID of a vendor (AUT-1829). Country and VAT ID tell whether a bill is an EU purchase. */
-export function VendorAddressCard({ vendor }: { vendor: Vendor }) {
+export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation('finance')
   const updateVendor = useUpdateVendor()
   const [draft, setDraft] = useState(() => toAddressDraft(vendor))
@@ -81,7 +83,7 @@ export function VendorAddressCard({ vendor }: { vendor: Vendor }) {
     }
   }
 
-  const shared = { draft, onChange: setField }
+  const shared = { draft, onChange: setField, readOnly: !canEdit }
   return (
     <Card>
       <CardHeader>
@@ -113,9 +115,11 @@ export function VendorAddressCard({ vendor }: { vendor: Vendor }) {
             autoCapitalize='characters'
             inputClassName='uppercase'
           />
-          <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-            {t('vendors.detail.address.save')}
-          </Button>
+          {canEdit && (
+            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
+              {t('vendors.detail.address.save')}
+            </Button>
+          )}
         </form>
       </CardContent>
     </Card>

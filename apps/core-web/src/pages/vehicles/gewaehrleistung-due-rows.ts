@@ -3,7 +3,8 @@ import type { PaginationState } from '@tanstack/react-table'
 import type { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { useTranslation } from 'react-i18next'
-import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
+import { formatDateUtcMedium, localeCompareDisplay } from '@/lib/format'
+import { matchesDueSearch, type DueSearchFields } from './gewaehrleistung-due-search'
 
 function formatDueDate(value: string) {
   return formatDateUtcMedium(`${value.slice(0, 10)}T00:00:00Z`)
@@ -20,6 +21,8 @@ export type DueRow = {
   id: string
   vehicleId: string
   vehicle: string
+  vehicleDetail: string
+  searchFields: DueSearchFields
   customer: string
   customerId: string | null
   phone: string
@@ -36,11 +39,26 @@ export type DueRow = {
   workOrder: VehicleGewaehrleistungDueRow['work_order']
 }
 
-export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string): DueRow {
+export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, notAvailable: string): DueRow {
   return {
     id: row.id,
     vehicleId: row.vehicle.id,
-    vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
+    vehicle: row.vehicle.plate || notAvailable,
+    vehicleDetail: `${row.vehicle.make} ${row.vehicle.model} · ${row.vehicle.year}`,
+    searchFields: {
+      plate: row.vehicle.plate ?? '',
+      make: row.vehicle.make,
+      model: row.vehicle.model,
+      vin: row.vehicle.vin ?? '',
+      saleNumber: row.sale_number,
+      customer: customerName(row),
+      phone: row.customer.phone ?? '',
+      dateLabels: [
+        row.handed_over_at ? formatDueDate(row.handed_over_at) : '',
+        formatDueDate(row.gewaehrleistung_ends_on),
+        row.presumption_ends_on ? formatDueDate(row.presumption_ends_on) : '',
+      ],
+    },
     customer: customerName(row) || emDash,
     customerId: row.customer_id || null,
     phone: row.customer.phone ?? '',
@@ -65,14 +83,8 @@ export function filterAndSortRows(
   sortField: string | undefined,
   sortDirection: 'asc' | 'desc' | undefined,
 ): DueRow[] {
-  const term = search?.trim() ? normalizeForSearch(search.trim()) : ''
-  const matchingRows = term
-    ? rows.filter((row) =>
-        [row.vehicle, row.saleNumber, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
-          (value) => normalizeForSearch(value).includes(term),
-        ),
-      )
-    : rows
+  const term = search?.trim() ?? ''
+  const matchingRows = term ? rows.filter((row) => matchesDueSearch(row.searchFields, term)) : rows
   if (!sortField || !sortDirection) return matchingRows
   return [...matchingRows].sort((left, right) => {
     const a = String(left[sortField as keyof DueRow] ?? '')
@@ -102,7 +114,11 @@ type DueListRows = { infinite: boolean; rows: VehicleGewaehrleistungDueRow[] }
 export function useDueTableRows(listState: DueListRows, query: DueQueryParams, { pageIndex, pageSize }: PaginationState) {
   const { t } = useTranslation('vehicles')
   const emDash = t('shared.emDash')
-  const rows = useMemo(() => listState.rows.map((row) => mapDueRow(row, emDash)), [listState.rows, emDash])
+  const notAvailable = t('shared.notAvailable')
+  const rows = useMemo(
+    () => listState.rows.map((row) => mapDueRow(row, emDash, notAvailable)),
+    [listState.rows, emDash, notAvailable],
+  )
   const { search, sortField, sortDirection } = query
   const filteredRows = useMemo(
     () => filterAndSortRows(rows, search, sortField, sortDirection),

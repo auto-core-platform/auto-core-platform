@@ -132,6 +132,7 @@ export class VehiclePickerlDueService {
           vehicle.last_contacted_at,
           query,
           today,
+          vehicle.last_contact_outcome,
         ),
       )
       .sort((left, right) =>

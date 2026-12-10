@@ -235,9 +235,10 @@ export type McpPickerlDueVehicle = {
 
 const PICKERL_STATUS_RANK: Record<PickerlDueStatus, number> = {
   OVERDUE: 1,
-  DUE_SOON: 2,
-  OK: 3,
-  UNKNOWN: 4,
+  IN_GRACE: 2,
+  DUE_SOON: 3,
+  OK: 4,
+  UNKNOWN: 5,
 };
 
 /**

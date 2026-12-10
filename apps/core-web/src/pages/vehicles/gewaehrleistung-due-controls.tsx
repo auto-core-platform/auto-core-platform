@@ -48,7 +48,7 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
     <FollowUpDialog
       subjectType="GEWAEHRLEISTUNG_SALE"
       subjectId={row.id}
-      caseLabel={row.vehicle}
+      caseLabel={`${row.vehicle} · ${row.vehicleDetail}`}
       open
       onOpenChange={(open) => {
         if (!open) onClose()
