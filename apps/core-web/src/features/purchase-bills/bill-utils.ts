@@ -1,9 +1,53 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
 import { formatNumber } from '@/lib/format'
-import type { BillLine, ReceiptSummary } from './types'
+import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
+export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
+/** Valid Austrian VAT rates (AUT-1536); the API rejects anything else. */
+export const ALLOWED_TAX_RATES = [20, 13, 10, 0] as const
+export const TAX_CODES: readonly PurchaseTaxCode[] = [
+  'DOMESTIC',
+  'INTRA_COMMUNITY',
+  'REVERSE_CHARGE',
+  'THIRD_COUNTRY',
+]
+
+const EU_COUNTRIES_EXCL_AT = new Set([
+  'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT',
+  'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+])
+
+export interface LineTaxDefaults {
+  taxRate: number
+  taxCode: PurchaseTaxCode
+}
+
+/** Default rate and tax code of a new line from the supplier's country / VAT ID (AUT-1536). */
+export function taxDefaultsForVendor(
+  vendor?: { address_country?: string | null; vat_id?: string | null } | null,
+): LineTaxDefaults {
+  const country = vendor?.address_country?.trim().toUpperCase()
+  if (!country || country === 'AT') return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  if (EU_COUNTRIES_EXCL_AT.has(country) && vendor?.vat_id?.trim()) {
+    return { taxRate: 0, taxCode: 'INTRA_COMMUNITY' }
+  }
+  if (EU_COUNTRIES_EXCL_AT.has(country)) return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  return { taxRate: 0, taxCode: 'THIRD_COUNTRY' }
+}
+
+/** Rates offered in the picker; a stored legacy rate stays visible so it can be corrected. */
+export function taxRateOptions(current: number): number[] {
+  return ALLOWED_TAX_RATES.includes(current as (typeof ALLOWED_TAX_RATES)[number])
+    ? [...ALLOWED_TAX_RATES]
+    : [...ALLOWED_TAX_RATES, current]
+}
+
+/** Non-domestic codes carry no Austrian VAT on the bill: the rate follows. */
+export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
+  return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
+}
 export const AUTO_SAVE_DEBOUNCE_MS = 750
 
 export function parseNumber(value: string, fallback = 0) {
@@ -102,6 +146,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     orderUnitCost: parseOrderUnitCost(line.purchase_order_item?.unit_cost),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
+    taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
   }))
 }
 
@@ -112,6 +157,7 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     quantity: Number(line.quantity),
     unitPrice: Number(line.unitCost),
     taxRate: Number(line.taxRate),
+    taxCode: line.taxCode,
   }))
 }
 
@@ -126,7 +172,11 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
   return nextLine
 }
 
-export function appendFreeTextLine(currentLines: BillLine[], description: string): BillLine[] {
+export function appendFreeTextLine(
+  currentLines: BillLine[],
+  description: string,
+  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+): BillLine[] {
   const trimmed = description.trim()
   if (!trimmed) return currentLines
   return [
@@ -137,7 +187,7 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
       description: trimmed,
       quantity: 1,
       unitCost: 0,
-      taxRate: DEFAULT_TAX_RATE,
+      ...taxDefaults,
     },
   ]
 }

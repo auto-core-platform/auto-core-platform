@@ -2,6 +2,7 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
+import { useCustomer } from '@/api/customers'
 import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/api/workshop'
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
@@ -63,6 +64,8 @@ interface WorkshopOrderIntakeDialogProps {
   /** Entry point context: opens on this tab (new vehicle starts with a new customer). */
   initialTab?: IntakeTab
   initialSearch?: string
+  /** With the new-vehicle tab: register the vehicle for this existing customer (AUT-1944). */
+  initialCustomerId?: string
   pickerlMode?: boolean
   /** Annahme page: a created order opens the vehicle check-in; "Check-in später" keeps the page (AUT-1952). */
   offerCheckIn?: boolean
@@ -78,6 +81,7 @@ export function WorkshopOrderIntakeDialog({
   initialVehicleId,
   initialTab,
   initialSearch,
+  initialCustomerId,
   pickerlMode = false,
   offerCheckIn = false,
   listPendingMode = false,
@@ -129,6 +133,15 @@ export function WorkshopOrderIntakeDialog({
   }, [open, workshopNamespaceReady])
 
   useIntakeDialogPrefill({ open, initialTab, initialSearch, setActiveTab, setCustomerMode, setNewVehicle, setNewCustomer })
+
+  const initialCustomerQuery = useCustomer<ExistingCustomer>(open && initialTab === 'new-vehicle' ? (initialCustomerId ?? '') : '')
+  useEffect(() => {
+    const customer = initialCustomerQuery.data
+    if (!open || !customer) return
+    setCustomerMode('existing')
+    setSelectedCustomer(customer)
+    setSearch(`${customer.first_name} ${customer.last_name}`.trim())
+  }, [open, initialCustomerQuery.data])
 
   useEffect(() => {
     if (!open || !initialVehicleQuery.data) return

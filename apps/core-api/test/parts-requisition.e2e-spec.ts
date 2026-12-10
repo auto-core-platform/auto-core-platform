@@ -311,6 +311,58 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(response.status).toBe(403);
     });
 
+    it.each(['TECH', 'ACCOUNTING'] as const)(
+      'rejects %s on the shortages list',
+      async (role) => {
+        const identity = await createTechIdentity(fixture, role);
+
+        const response = await request(app.getHttpServer())
+          .get('/api/parts-requisitions/shortages')
+          .set('Authorization', `Bearer ${identity.authToken}`);
+
+        expect(response.status).toBe(403);
+      },
+    );
+
+    it('lists shortages with plate and catalog link for a back-office role', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/parts-requisitions/shortages')
+        .set('Authorization', `Bearer ${fixture.authToken}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.data[0]).toEqual(
+        expect.objectContaining({
+          workshopTaskLineItemId: fixture.lineId,
+          catalogItemId: fixture.catalogItemId,
+        }),
+      );
+      expect(response.body.data[0]).toHaveProperty('plate');
+    });
+
+    it('rejects TECH on the purchase order detail and shows the job link to back office', async () => {
+      const sheet = await postRequisitionSheet(fixture, [
+        { lineId: fixture.lineId, quantity: 1 },
+      ]);
+      const created = await postCreatePurchaseOrder(fixture, sheet.body.id, [
+        { reservationId: sheet.body.lines[0].reservationId, unitCost: 10.5 },
+      ]);
+      const url = `/api/purchase-orders/${created.body.id}`;
+
+      const tech = await createTechIdentity(fixture, 'TECH');
+      const denied = await request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${tech.authToken}`);
+      expect(denied.status).toBe(403);
+
+      const allowed = await request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${fixture.authToken}`);
+      expect(allowed.status).toBe(200);
+      expect(allowed.body.items[0].job_reservation).toEqual(
+        expect.objectContaining({ workshopOrderId: fixture.orderId }),
+      );
+    });
+
     it('creates one purchase order item per reservation slice with a confirmed unit cost', async () => {
       const sheet = await postRequisitionSheet(fixture, [
         { lineId: fixture.lineId, quantity: 1 },
@@ -1309,8 +1361,11 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     return location.id;
   }
 
-  async function createTechIdentity(reservationFixture: ReservationFixture) {
-    const firebaseUid = `e2e-parts-tech-${Date.now()}`;
+  async function createTechIdentity(
+    reservationFixture: ReservationFixture,
+    role: 'TECH' | 'ACCOUNTING' = 'TECH',
+  ) {
+    const firebaseUid = `e2e-parts-${role.toLowerCase()}-${Date.now()}`;
     const user = await basePrisma.user.create({
       data: {
         firebaseUid,
@@ -1320,7 +1375,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     await seedTestTenantMember(basePrisma, {
       tenantId: reservationFixture.tenant.tenantId,
       userId: user.id,
-      role: 'TECH',
+      role,
     });
     await runWithTenantContext(
       reservationFixture.tenant.tenantId,
@@ -1345,7 +1400,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         sub: firebaseUid,
         email: user.email,
         tenantId: reservationFixture.tenant.tenantId,
-        role: 'TECH',
+        role,
       }),
     };
   }

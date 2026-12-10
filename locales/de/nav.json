@@ -247,6 +247,10 @@
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
       },
+      "orderShortages": {
+        "label": "Fehlteile bestellen",
+        "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
+      },
       "createEstimate": {
         "label": "Neuer Kostenvoranschlag",
         "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
