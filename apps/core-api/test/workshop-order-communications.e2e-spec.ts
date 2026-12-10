@@ -231,6 +231,7 @@ describe('Workshop order communications (e2e)', () => {
         occurred_at: expect.any(String),
         status: 'QUEUED',
         decision: null,
+        actor_name: null,
       },
     ]);
 
@@ -249,6 +250,7 @@ describe('Workshop order communications (e2e)', () => {
         occurred_at: expect.any(String),
         status: null,
         decision: 'APPROVED',
+        actor_name: null,
       },
       expect.objectContaining({
         kind: 'ESTIMATE_EMAIL',

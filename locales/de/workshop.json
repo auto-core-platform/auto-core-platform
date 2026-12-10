@@ -1079,7 +1079,8 @@
     "page": {
       "title": "Werkstattkapazität",
       "description": "Geplante Arbeitszeit pro Hebebühne und Tag sowie freie Stunden pro Arbeitstag.",
-      "switchSite": "Standort wechseln",
+      "switchSite": "Standort anzeigen",
+      "viewingOtherSite": "Ansicht {{site}} · aktiv bleibt {{active}}",
       "selectSite": "Standort wählen",
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
@@ -1351,6 +1352,10 @@
       "SUPPRESSED": "Die E-Mail mit {{dative}} wurde nicht gesendet",
       "default": "{{nominative}} per E-Mail"
     },
+    "handover": {
+      "plain": "{{nominative}} wurde ohne E-Mail übergeben",
+      "by": "{{nominative}} wurde ohne E-Mail übergeben (von {{actor}})"
+    },
     "approval": {
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
@@ -1588,6 +1593,7 @@
     },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
+    "overrunPendingLine": "Version {{version}} ({{amount}}) gesendet am {{date}}, Antwort des Kunden ausstehend",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
@@ -1704,6 +1710,8 @@
     "odometerPlaceholder": "Kilometerstand (km)",
     "fuelPlaceholder": "Tankfüllung (%)",
     "notesPlaceholder": "Hinweise zum Problem…",
+    "internalNote": "Interne Notiz (optional)",
+    "internalNotePlaceholder": "Nur intern sichtbar",
     "openExistingOrder": "Bestehenden Auftrag öffnen",
     "openOrderNumber": "{{orderNumber}} öffnen",
     "cancel": "Abbrechen",
@@ -2224,7 +2232,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl.",
     "type": "Terminart",
     "slot": "Termin",
     "bay": "Hebebühne",
@@ -2244,10 +2252,8 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesTitle": "Kunde auswählen",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
     "candidateBlocked": "Gesperrt",
-    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
     "openOrder": "Auftrag {{number}} öffnen",
@@ -2273,6 +2279,32 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",
+    "customerSection": "Kunde",
+    "vehicleSection": "Fahrzeug",
+    "createNew": "Neu anlegen",
+    "open": "Öffnen",
+    "customerSearch": "Anderen Kunden suchen",
+    "customerSearchPlaceholder": "Name, E-Mail, Telefon",
+    "vehicleSearch": "Anderes Fahrzeug suchen",
+    "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
+    "searchLoading": "Lädt …",
+    "searchEmpty": "Keine Treffer",
+    "ownerOther": "Anderer Halter",
+    "matchLoading": "Zuordnung wird geprüft",
+    "matchFailed": "Zuordnung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "match": {
+      "customer": {
+        "MATCHED": "Stammkunde",
+        "CANDIDATES": "Kunde prüfen",
+        "NEW": "Neukunde"
+      },
+      "vehicle": {
+        "KNOWN": "Fahrzeug bekannt",
+        "OTHER_OWNER": "Anderer Halter",
+        "NEW": "Neues Fahrzeug"
+      }
+    },
     "tabOpen": "Offen",
     "tabDone": "Erledigt",
     "searchLabel": "Erledigte Anfragen durchsuchen",

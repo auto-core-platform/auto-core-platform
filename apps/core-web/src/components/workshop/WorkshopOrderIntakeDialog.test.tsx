@@ -129,6 +129,21 @@ describe('WorkshopOrderIntakeDialog', () => {
     })
   })
 
+  it('sends the reported issue and the internal note as separate fields and omits an empty note', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByPlaceholderText(oi.notesPlaceholder), { target: { value: 'Bremsen quietschen' } })
+    fireEvent.change(screen.getByLabelText(oi.internalNote), { target: { value: 'Kunde wartet' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    expect(createOrder.mock.calls[0][0]).toMatchObject({ reportedIssue: 'Bremsen quietschen', notes: 'Kunde wartet' })
+  })
+
   it('fills the screen on a phone, stacks the tabs and keeps the actions in a pinned footer', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 

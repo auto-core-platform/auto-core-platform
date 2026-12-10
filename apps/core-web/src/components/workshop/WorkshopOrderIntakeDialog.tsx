@@ -6,7 +6,6 @@ import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -44,6 +43,7 @@ import {
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
@@ -101,6 +101,7 @@ export function WorkshopOrderIntakeDialog({
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('')
   const [notes, setNotes] = useState('')
+  const [internalNote, setInternalNote] = useState('')
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
@@ -162,6 +163,7 @@ export function WorkshopOrderIntakeDialog({
     setOdometer('')
     setFuelLevel('50')
     setNotes('')
+    setInternalNote('')
     blockOverride.reset()
     noticeTasks.reset()
     setExistingOrderConflict(null)
@@ -199,6 +201,7 @@ export function WorkshopOrderIntakeDialog({
   const orderPayload = {
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
     reportedIssue: notes || undefined,
+    notes: internalNote.trim() || undefined,
     ...blockOverride.overridePayload,
   }
 
@@ -344,6 +347,8 @@ export function WorkshopOrderIntakeDialog({
             odometer={odometer}
             fuelLevel={fuelLevel}
             notes={notes}
+            internalNote={internalNote}
+            onInternalNoteChange={setInternalNote}
             onOdometerChange={setOdometer}
             onFuelLevelChange={setFuelLevel}
             onNotesChange={setNotes}
@@ -368,23 +373,7 @@ export function WorkshopOrderIntakeDialog({
             onChoose={handleCreateOrder}
           />
 
-          {activeConflict ? (
-            <Alert>
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{activeConflict.message}</span>
-                <Button
-                  type="button"
-                  variant="link"
-                  className="h-auto min-h-11 p-0"
-                  onClick={() => handleOpenExistingOrder(activeConflict.orderId)}
-                >
-                  {activeConflict.orderNumber
-                    ? t('orderIntake.openOrderNumber', { orderNumber: activeConflict.orderNumber })
-                    : t('orderIntake.openExistingOrder')}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
+          {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
         </DialogBody>
 
         <DialogFooter className="shrink-0 max-sm:gap-2">

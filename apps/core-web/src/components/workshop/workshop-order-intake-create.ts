@@ -41,6 +41,7 @@ export type CreateOrderPayload = {
   odometer?: number
   fuelLevel?: number
   reportedIssue?: string
+  notes?: string
   createPickerlTask?: boolean
 }
 

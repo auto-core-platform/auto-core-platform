@@ -287,6 +287,8 @@ export function IntakeOrderFields({
   odometer,
   fuelLevel,
   notes,
+  internalNote,
+  onInternalNoteChange,
   onOdometerChange,
   onFuelLevelChange,
   onNotesChange,
@@ -296,6 +298,8 @@ export function IntakeOrderFields({
   odometer: string
   fuelLevel: string
   notes: string
+  internalNote: string
+  onInternalNoteChange: (value: string) => void
   onOdometerChange: (value: string) => void
   onFuelLevelChange: (value: string) => void
   onNotesChange: (value: string) => void
@@ -320,6 +324,13 @@ export function IntakeOrderFields({
         placeholder={t('orderIntake.notesPlaceholder')}
         value={notes}
         onChange={(event) => onNotesChange(event.target.value)}
+      />
+      <textarea
+        className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={t('orderIntake.internalNote')}
+        placeholder={t('orderIntake.internalNotePlaceholder')}
+        value={internalNote}
+        onChange={(event) => onInternalNoteChange(event.target.value)}
       />
     </div>
   )

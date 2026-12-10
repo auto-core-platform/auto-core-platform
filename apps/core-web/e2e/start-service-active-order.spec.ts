@@ -80,6 +80,8 @@ test.describe('Service starten with an open order (AUT-1792)', () => {
     })
     await expect(dialog.getByText('WO-2026-0009').first()).toBeVisible()
     const open = dialog.getByRole('button', { name: deWorkshop.orderIntake.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0009') })
+    await expect(open).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByTestId('intake-conflict')).toBeInViewport()
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut1792-start-service-active-order-de-375', {
       body: await page.screenshot(),

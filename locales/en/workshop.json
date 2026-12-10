@@ -1079,7 +1079,8 @@
     "page": {
       "title": "Workshop Capacity",
       "description": "Planned labour per bay and day, and the free hours left in each working day.",
-      "switchSite": "Switch site",
+      "switchSite": "View site",
+      "viewingOtherSite": "Viewing {{site}} · active stays {{active}}",
       "selectSite": "Select site",
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
@@ -1351,6 +1352,10 @@
       "SUPPRESSED": "The email with {{dative}} was not sent",
       "default": "{{nominative}} by email"
     },
+    "handover": {
+      "plain": "{{nominative}} was handed over without email",
+      "by": "{{nominative}} was handed over without email (by {{actor}})"
+    },
     "approval": {
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
@@ -1588,6 +1593,7 @@
     },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
+    "overrunPendingLine": "Version {{version}} ({{amount}}) sent on {{date}}, customer reply pending",
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
@@ -1704,6 +1710,8 @@
     "odometerPlaceholder": "Odometer (km)",
     "fuelPlaceholder": "Fuel Level (%)",
     "notesPlaceholder": "Issue notes...",
+    "internalNote": "Internal note (optional)",
+    "internalNotePlaceholder": "Internal only",
     "openExistingOrder": "Open existing order",
     "openOrderNumber": "Open {{orderNumber}}",
     "cancel": "Cancel",
@@ -2224,7 +2232,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are preselected and can be changed in the dialog; creating a new record is an explicit choice.",
     "type": "Type",
     "slot": "Slot",
     "bay": "Bay",
@@ -2244,10 +2252,8 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
-    "candidatesTitle": "Select customer",
     "candidatesHint": "Same phone number, or same name and plate:",
     "candidateBlocked": "Blocked",
-    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
     "openOrder": "Open order {{number}}",
@@ -2273,6 +2279,32 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
+    "customerSection": "Customer",
+    "vehicleSection": "Vehicle",
+    "createNew": "Create new",
+    "open": "Open",
+    "customerSearch": "Search other customer",
+    "customerSearchPlaceholder": "Name, email, phone",
+    "vehicleSearch": "Search other vehicle",
+    "vehicleSearchPlaceholder": "Plate, make, model",
+    "searchLoading": "Loading …",
+    "searchEmpty": "No results",
+    "ownerOther": "Other owner",
+    "matchLoading": "Checking match",
+    "matchFailed": "Could not load the match",
+    "retry": "Retry",
+    "match": {
+      "customer": {
+        "MATCHED": "Existing customer",
+        "CANDIDATES": "Check customer",
+        "NEW": "New customer"
+      },
+      "vehicle": {
+        "KNOWN": "Vehicle known",
+        "OTHER_OWNER": "Other owner",
+        "NEW": "New vehicle"
+      }
+    },
     "tabOpen": "Open",
     "tabDone": "Done",
     "searchLabel": "Search done requests",

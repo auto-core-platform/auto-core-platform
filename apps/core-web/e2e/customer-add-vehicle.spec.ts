@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockCustomerDetailResponse, createMockVehicle } from './utils/mock-factories';
+import { createMockCustomerDetailResponse, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_VEHICLES } from './helpers/de-vehicles';
+import { mockScopeContextHandshake } from './utils/scope-context-handshake';
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const CUSTOMER_ID = 'cust-add-vehicle-001';
@@ -33,6 +34,9 @@ async function mockNewCustomer(page: Page) {
 
 async function mockVehicleCreate(page: Page, bodies: unknown[]) {
   const created = createMockVehicle({ id: 'veh-new-1', make: 'Skoda', model: 'Fabia', year: 2021, plate: '' });
+  await mockJson(page, '/api/vehicles/veh-new-1', { ...created, customer: { id: CUSTOMER_ID, first_name: 'Petra', last_name: 'Pendler' } });
+  await mockJson(page, '/api/vehicles/veh-new-1/notices', { data: [], open_count: 0 });
+  await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } });
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     bodies.push(route.request().postDataJSON());
@@ -64,13 +68,75 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     });
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
 
-    await expect(page.getByRole('dialog', { name: workshopDe.orderIntake.title })).toBeVisible();
+    const intake = page.getByRole('dialog', { name: workshopDe.orderIntake.title });
+    await expect(intake).toBeVisible();
+    await expect(intake.getByText('2021 Skoda Fabia')).toBeVisible();
+    await expect(intake.getByText('Petra Pendler')).toBeVisible();
     expect(bodies).toEqual([expect.objectContaining({ make: 'Skoda', model: 'Fabia', customer_id: CUSTOMER_ID })]);
     await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_ID}`));
     await testInfo.attach('aut1237-start-service-after-create-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('AUT-1937: Service starten sends Gemeldetes Problem and Interne Notiz as separate fields', async ({ page }, testInfo) => {
+    const vehicleBodies: unknown[] = [];
+    const orderBodies: unknown[] = [];
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockNewCustomer(page);
+    await mockVehicleCreate(page, vehicleBodies);
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
+    page.on('response', (response) => {
+      if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    const order = createMockWorkshopOrder({ id: 'order-1937', order_number: 'WO-2026-1937' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      orderBodies.push(route.request().postDataJSON());
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(order) });
+    });
+    await mockJson(page, '/api/workshop/orders/order-1937', order);
+    await mockScopeContextHandshake(page);
+    await mockJson(page, '/api/me/sites', []);
+    await mockJson(page, '/api/saved-views', { data: [] });
+    await mockJson(page, `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, {});
+    await mockJson(page, '/api/finance/receivables/summary', {});
+    await mockJson(page, `/api/customers/${CUSTOMER_ID}/notes`, { data: [] });
+    await mockJson(page, '/api/vehicles/veh-new-1/notices?status=OPEN', { data: [] });
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+
+    await page.getByRole('button', { name: DE_CUSTOMERS.detail.startService }).click();
+    const vehicleDialog = await fillVehicle(page);
+    await vehicleDialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+
+    const dialog = page.getByRole('dialog', { name: workshopDe.orderIntake.title });
+    await dialog.getByLabel(workshopDe.orderIntake.odometerPlaceholder).fill('12000');
+    await dialog.getByLabel(workshopDe.orderIntake.fuelPlaceholder).fill('50');
+    await dialog.getByPlaceholder(workshopDe.orderIntake.notesPlaceholder).fill('Bremsen vorne quietschen, Kunde möchte KVA');
+    await dialog.getByLabel(workshopDe.orderIntake.internalNote).fill('Kunde wartet im Haus');
+    await expect(dialog.getByPlaceholder(workshopDe.orderIntake.notesPlaceholder)).toBeVisible();
+    await expect(dialog.getByLabel(workshopDe.orderIntake.internalNote)).toBeVisible();
+    await testInfo.attach('aut1937-start-service-reported-issue-and-note-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await dialog.getByRole('button', { name: workshopDe.orderIntake.createOrder }).click();
+    await expect.poll(() => orderBodies.length).toBe(1);
+    expect(orderBodies[0]).toMatchObject({
+      reportedIssue: 'Bremsen vorne quietschen, Kunde möchte KVA',
+      notes: 'Kunde wartet im Haus',
+    });
+    await expect(page).toHaveURL(/\/workshop\/orders\/order-1937/);
+    await expect(page.getByText(workshopDe.orderIntake.toastOrderCreated, { exact: true })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(problems).toEqual([]);
   });
 
   test('vehicles tab offers + Fahrzeug with the customer preset and no service dialog', async ({ page }, testInfo) => {

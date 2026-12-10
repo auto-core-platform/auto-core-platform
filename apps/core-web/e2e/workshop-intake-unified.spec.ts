@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, watchForErrors } from './helpers/quick-register'
+import { createMockWorkshopOrder } from './utils/mock-factories'
+import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -72,5 +74,44 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
 
     await expect(page.getByRole('dialog', { name: enWorkshop.orderIntake.title })).toBeVisible()
     await testInfo.attach('intake-page-shared-dialog-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a blocked customer needs the owner override with a reason before the order is created', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await page.addInitScript(() => localStorage.setItem('e2e-active-role', 'OWNER'))
+    const blocked = {
+      ...SEARCH_RESULT.data.vehicles[0],
+      customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster', block_level: 'ALL', block_reason: 'Offene Rechnungen' },
+    }
+    await openIntake(page, { data: { vehicles: [blocked], customers: [] } })
+    await mockJson(page, '/api/vehicles/veh-1', blocked)
+    const created = createMockWorkshopOrder({ id: 'wo-block', order_number: 'WO-1961-0001' })
+    await mockJson(page, '/api/workshop/orders/wo-block', created)
+    const bodies: Record<string, unknown>[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+      return route.fulfill({ status: 201, json: created })
+    })
+    await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill('Skoda')
+    await page.getByRole('button', { name: deWorkshop.intakeDashboard.startService }).click()
+
+    const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
+    await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')
+    await dialog.getByLabel(deWorkshop.orderIntake.fuelPlaceholder).fill('50')
+    const create = dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder })
+    await expect(create).toBeDisabled()
+    await dialog.getByLabel(deCustomers.block.overrideCheckbox).check()
+    await expect(create).toBeDisabled()
+    const reason = dialog.getByLabel(deCustomers.block.overrideReasonLabel)
+    await reason.fill('Barzahlung vereinbart')
+    await expect(reason).toBeInViewport()
+    await expect(create).toBeEnabled()
+    await testInfo.attach('intake-blocked-customer-override-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await create.click()
+
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(bodies[0]).toMatchObject({ overrideCustomerBlock: true, blockOverrideReason: 'Barzahlung vereinbart', customerId: 'cus-1' })
+    expect(problems.filter((problem) => !/wo-block/.test(problem)), 'console, page and network errors').toEqual([])
   })
 })

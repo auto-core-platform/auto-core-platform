@@ -152,6 +152,19 @@ describe('work order estimate registry actions', () => {
     ])
   })
 
+  it('drops the revise-and-send and notice actions once a sent version covers the current total', () => {
+    const coveredRecord = makeRecord({
+      estimate: makeEstimate(
+        [makeVersion({ status: 'APPROVED' }), makeVersion({ id: 'v2', version: 2, status: 'SENT', total_gross: '260.00' })],
+        { overrun_warning: makeOverrun() },
+      ),
+    })
+    const ids = visibleIds('ADMIN', coveredRecord)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun)
+  })
+
   it.each([
     ['SCHEDULED', true],
     ['COMPLETED', false],

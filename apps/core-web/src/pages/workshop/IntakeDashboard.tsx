@@ -17,8 +17,9 @@ import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 export function IntakeDashboard() {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const canRegister = can(access, 'workshop.order.register')
   const canCreateOrder = can(access, 'workshop.order.create')
+  // The shared dialog registers the vehicle and creates the order, so both permissions are needed.
+  const canRegister = can(access, 'workshop.order.register') && canCreateOrder
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
 
