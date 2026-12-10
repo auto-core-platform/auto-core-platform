@@ -1,0 +1,25 @@
+import type { Page } from '@playwright/test'
+import { AutoCorePage } from '../pom/AutoCorePage'
+import { mockScopeContextHandshake } from './scope-context-handshake'
+
+export async function mockJson(page: Page, path: string, body: unknown) {
+  await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+}
+
+/** The GET endpoints behind the vehicle detail page, where "Service starten" opens the dialog. */
+export async function mockVehicleDetailRoutes(page: Page, vehicle: { id: string; customer: { id: string } }) {
+  await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+  await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
+  await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
+  await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
+  await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+  await mockScopeContextHandshake(page)
+  await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, [])
+  await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
+  await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', { data: [] })
+}

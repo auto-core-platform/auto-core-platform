@@ -57,6 +57,11 @@ async function open(page: Page, body: unknown, viewport: { width: number; height
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/vehicles\/[^/]+\/notices/), (route) =>
     route.fulfill({ json: { data: [], open_count: 0 } }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+      : route.fallback(),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }),
   )

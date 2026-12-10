@@ -86,6 +86,8 @@ function installFakeServer() {
         server.postBodies.push(JSON.parse(String(init.body)))
         return server.postGate ? server.postGate.promise : (server.postResults.shift() as Response)
       }
+      // The intake dialog's appointment lookup for the picked vehicle is not a list load.
+      if (/[?&]vehicleId=/.test(target)) return httpResponse(200, { data: [], meta: { page: 1, pageSize: 50, total: 0, pageCount: 1 } })
       server.orderListGets += 1
       const gate = server.listGate
       server.listGate = null

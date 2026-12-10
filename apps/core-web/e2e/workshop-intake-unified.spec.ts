@@ -91,6 +91,7 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await mockJson(page, '/api/workshop/orders/wo-block', created)
     const bodies: Record<string, unknown>[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
       if (route.request().method() !== 'POST') return route.fallback()
       bodies.push(route.request().postDataJSON() as Record<string, unknown>)
       return route.fulfill({ status: 201, json: created })

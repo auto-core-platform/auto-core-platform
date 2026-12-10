@@ -687,6 +687,7 @@
     "SCANNER_STORAGE_UNKNOWN": "Der Lagerort ist dem Scanner nicht zugeordnet.",
     "SCANNER_USER_INVALID": "Dieser Benutzer ist kein aktives Mitglied des Mandanten.",
     "SCANNER_USER_NOT_LINKED": "Dieser Scanner-Benutzer ist keinem aktiven Benutzer zugeordnet.",
+    "SCHEDULED_ORDER_DECISION_REQUIRED": "Für dieses Fahrzeug ist {{orderNumber}} an einem anderen Tag geplant. Termin annehmen oder neuen Auftrag anlegen.",
     "SCHEDULE_START_IN_PAST": "Der Termin liegt in der Vergangenheit. Wählen Sie eine Zeit ab jetzt.",
     "SEAT_HEATING": "Sitzheizung.",
     "SELECTION_NOT_OFFERED": "Die gewählte Option wurde nicht angeboten. Bitte wählen Sie aus der Liste.",

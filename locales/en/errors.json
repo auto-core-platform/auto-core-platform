@@ -687,6 +687,7 @@
     "SCANNER_STORAGE_UNKNOWN": "Storage location is not mapped to this scanner.",
     "SCANNER_USER_INVALID": "The user is not an active member of this tenant.",
     "SCANNER_USER_NOT_LINKED": "Scanner user not linked.",
+    "SCHEDULED_ORDER_DECISION_REQUIRED": "This vehicle has {{orderNumber}} scheduled on another day. Take the appointment or create a new order.",
     "SCHEDULE_START_IN_PAST": "The appointment lies in the past. Pick a time from now on.",
     "SEAT_HEATING": "Seat heating.",
     "SELECTION_NOT_OFFERED": "The selection was not offered. Please choose from the provided options.",

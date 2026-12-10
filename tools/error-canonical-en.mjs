@@ -603,6 +603,7 @@ export const CANONICAL_EN_MESSAGES = {
     'This legal entity still has active sites. Move or deactivate them first.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
+  SCHEDULED_ORDER_DECISION_REQUIRED: 'This vehicle has {{orderNumber}} scheduled on another day. Take the appointment or create a new order.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
   VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
