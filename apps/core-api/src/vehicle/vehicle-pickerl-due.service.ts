@@ -104,6 +104,7 @@ export class VehiclePickerlDueService {
           today,
         ),
         status: query.status,
+        excludeUnknown: query.exclude_unknown === 'true',
         contacted: query.contacted,
         contactedDays: query.contactedDays,
         search: VehiclePickerlQueryBuilder.buildSearchWhere(query.search),

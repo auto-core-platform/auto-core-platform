@@ -71,6 +71,19 @@ describe('pickerl due buckets (AUT-1820)', () => {
     );
   });
 
+  it('leaves every UNKNOWN bucket out with excludeUnknown unless a status is asked for (AUT-1811)', () => {
+    const open = ids({ today, windowEndDate: null, excludeUnknown: true });
+    expect(open).toEqual(['OVERDUE', 'IN_GRACE', 'DUE_SOON', 'OK']);
+    expect(
+      ids({
+        today,
+        windowEndDate: null,
+        excludeUnknown: true,
+        status: 'UNKNOWN',
+      }),
+    ).toEqual(['UNKNOWN_DUE', 'UNKNOWN_NULL']);
+  });
+
   it('splits the legacy tolerance (−1/+4 months) into status intervals around today', () => {
     const filter = { today, windowEndDate: null };
 

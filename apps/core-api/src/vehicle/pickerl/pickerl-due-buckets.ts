@@ -31,6 +31,8 @@ export interface PickerlDueBucketFilter {
   /** Window end (last millisecond of today + window days); null without a window. */
   windowEndDate: Date | null;
   status?: string;
+  /** Leaves out UNKNOWN rows when no status is set: they are a data-maintenance task (AUT-1811). */
+  excludeUnknown?: boolean;
   contacted?: 'yes' | 'no' | 'older_than' | 'no_answer' | 'declined';
   contactedDays?: number;
   /** Search clause over all customer vehicles (AUT-1804). */
@@ -381,7 +383,7 @@ export function buildPickerlDueBuckets(
       if (filter.status) {
         return bucket.id === filter.status;
       }
-      return true;
+      return !(filter.excludeUnknown && bucket.id.startsWith('UNKNOWN'));
     })
     .filter(
       (bucket) =>

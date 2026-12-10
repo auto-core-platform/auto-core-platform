@@ -172,20 +172,6 @@ describe('VehiclePickerlQueryBuilder', () => {
       ).toBe(false);
     });
 
-    it.each([
-      [{ exclude_unknown: 'true' as const }, false],
-      [{ exclude_unknown: 'true' as const, status: 'UNKNOWN' as const }, true],
-      [{}, true],
-    ])('without a window, %j keeps UNKNOWN rows: %s', (query, expected) => {
-      expect(
-        VehiclePickerlQueryBuilder.isWithinWindow(
-          { status: 'UNKNOWN', due_month: null },
-          query,
-          null,
-        ),
-      ).toBe(expected);
-    });
-
     it('keeps rows without a due month only for an explicit UNKNOWN status', () => {
       expect(
         VehiclePickerlQueryBuilder.isWithinWindow(

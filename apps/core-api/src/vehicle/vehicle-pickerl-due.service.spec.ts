@@ -108,6 +108,27 @@ describe('VehiclePickerlDueService', () => {
   const page = { offset: 0, limit: 25 };
 
   describe('listDuePage', () => {
+    it('passes exclude_unknown on to the ranking (AUT-1811)', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: [],
+        total: 0,
+      });
+      persistence.findPickerlVehiclesByIds.mockResolvedValue([]);
+
+      await service.listDuePage(
+        { exclude_unknown: 'true' },
+        scope,
+        today,
+        page,
+      );
+
+      expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+        tenantId,
+        expect.objectContaining({ excludeUnknown: true }),
+        page,
+      );
+    });
+
     it('ranks, filters and counts in the database and loads only the page vehicles', async () => {
       persistence.findPickerlDueRankedPage.mockResolvedValue({
         ids: ['vehicle-unknown', 'vehicle-overdue'],
@@ -134,6 +155,7 @@ describe('VehiclePickerlDueService', () => {
           today,
           windowEndDate: new Date('2026-11-12T23:59:59.999Z'),
           status: 'UNKNOWN',
+          excludeUnknown: false,
           contacted: 'no',
           contactedDays: 7,
           search: null,
