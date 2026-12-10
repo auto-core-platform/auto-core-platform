@@ -1,7 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
-import { createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockCustomerDetailResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-1918: "Neuer Kostenvoranschlag" from the list, Cmd+K and customer/vehicle context, without intake values. */
@@ -54,6 +55,9 @@ async function mockQuoteApis(page: Page, quoteResponse: { status: number; body: 
           id: ORDER_ID,
           order_number: 'WO-2026-0900',
           status: 'INTAKE',
+          reported_issue: '',
+          customer: createMockCustomer({ id: CUSTOMER_ID, first_name: 'Max', last_name: 'Mustermann' }),
+          vehicle: { id: VEHICLE_ID, make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345AB' },
           tasks: taskCreated
             ? [{ id: TASK_ID, title: 'Kostenvoranschlag', done: false, status: 'NOT_STARTED', lineItems: [], mechanicNotes: '' }]
             : [],
@@ -93,14 +97,20 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockQuoteApis(page, {
       status: 409,
-      body: { code: 'VEHICLE_HAS_ACTIVE_ORDER', message: 'Vehicle already has active order WO-2026-0007' },
+      body: {
+        code: 'VEHICLE_HAS_ACTIVE_ORDER',
+        message: 'Vehicle already has active order WO-2026-0007',
+        orderId: 'order-open-1',
+        orderNumber: 'WO-2026-0007',
+      },
     })
     await new AutoCorePage(page, '').navigate(LINK)
 
     const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
     await dialog.getByRole('button', { name: 'Anlegen' }).click()
 
-    await expect(dialog.getByRole('alert')).toBeVisible()
+    await expect(dialog.getByRole('alert')).toContainText('WO-2026-0007')
+    await expect(dialog.getByRole('alert')).not.toContainText('{{')
     await expect(page).toHaveURL(/\/workshop\/estimates/)
     await attach(testInfo, 'estimate-new-error-de-1280', page)
   })
@@ -120,5 +130,83 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
     await expect(dialog.getByRole('button', { name: 'Anlegen' })).toBeDisabled()
     await expectNoPageScroll(page)
     await attach(testInfo, 'estimate-new-dialog-empty-de-375', page)
+  })
+
+  async function expectPrefilledDialog(page: Page) {
+    const dialog = page.getByRole('dialog', { name: 'Neuer Kostenvoranschlag' })
+    await expect(page).toHaveURL(/\/workshop\/estimates/)
+    await expect(dialog.getByText('Max Mustermann')).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: 'Fahrzeug' })).toContainText('W-12345AB')
+  }
+
+  async function mockVehicleDetail(page: Page) {
+    const vehicle = {
+      ...createMockVehicleListItem({ id: VEHICLE_ID, year: 2019, make: 'VW', model: 'Golf', plate: 'W-12345AB' }),
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+      customer: createMockCustomer({ id: CUSTOMER_ID, first_name: 'Max', last_name: 'Mustermann' }),
+    }
+    const get = (path: string, body: unknown) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.request().method() === 'GET' ? route.fulfill(json(body)) : route.fallback(),
+      )
+    await get(`/api/vehicles/${VEHICLE_ID}`, vehicle)
+    await get(`/api/vehicles/${VEHICLE_ID}/parties`, { data: [], suggested_bill_to: null })
+    await get(`/api/vehicles/${VEHICLE_ID}/inspection-records`, [])
+    await get(`/api/vehicles/${VEHICLE_ID}/pickerl-open-order`, null)
+  }
+
+  for (const width of [1280, 375]) {
+    test(`vehicle detail offers Neuer Kostenvoranschlag and opens the prefilled dialog at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 })
+      await mockQuoteApis(page, { status: 201, body: {} })
+      await mockVehicleDetail(page)
+      await new AutoCorePage(page, '').navigate(`/vehicles/${VEHICLE_ID}`)
+
+      const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
+      await expect(button).toBeVisible()
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44 - (width > 600 ? 8 : 0))
+      await attach(testInfo, `estimate-new-vehicle-detail-de-${width}`, page)
+      await button.click()
+
+      await expectPrefilledDialog(page)
+      await attach(testInfo, `estimate-new-vehicle-dialog-de-${width}`, page)
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`customer detail offers Neuer Kostenvoranschlag and opens the prefilled dialog at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 })
+      await mockQuoteApis(page, { status: 201, body: {} })
+      await new AutoCorePage(page, '').navigate(`/customers/${CUSTOMER_ID}`)
+
+      const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
+      await expect(button).toBeVisible()
+      await attach(testInfo, `estimate-new-customer-detail-de-${width}`, page)
+      await button.click()
+
+      await expectPrefilledDialog(page)
+      await attach(testInfo, `estimate-new-customer-dialog-de-${width}`, page)
+    })
+  }
+
+  test('Strg+K offers Neuer Kostenvoranschlag with the customer of the open record', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockQuoteApis(page, { status: 201, body: {} })
+    await new AutoCorePage(page, '').navigate(`/customers/${CUSTOMER_ID}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+k')
+    const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
+    await expect(input).toBeVisible()
+    await input.fill('Kostenvoranschlag')
+    const item = page.getByRole('option', { name: /Neuer Kostenvoranschlag/ })
+    await expect(item).toBeVisible()
+    await attach(testInfo, 'estimate-new-palette-de-1280', page)
+    await item.click()
+
+    await expectPrefilledDialog(page)
+    await attach(testInfo, 'estimate-new-palette-dialog-de-1280', page)
   })
 })

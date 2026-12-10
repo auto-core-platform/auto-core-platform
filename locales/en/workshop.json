@@ -2296,7 +2296,7 @@
     "cancel": "Cancel",
     "defaultTaskTitle": "Estimate",
     "created": "Estimate created",
-    "reused": "Open order opened",
+    "reused": "Opened existing order",
     "failed": "Could not create the estimate."
   }
 }
