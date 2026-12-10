@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
+import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import type { UndoWorkshopOrderNotesDto } from './dto/undo-workshop-order-notes.dto.js';
@@ -88,6 +89,7 @@ export class WorkshopIntakeService {
   }
 
   async register(dto: RegisterIntakeDto) {
+    assertVehicleYear(dto.year);
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     return executeRegisterIntake(services.prisma, tenantId, dto);
@@ -98,6 +100,18 @@ export class WorkshopIntakeService {
       this.getServices(),
       dto,
       (tx) => this.generateOrderNumber(tx),
+    );
+    return normalizeWorkshopOrder(order);
+  }
+
+  /** AUT-1918: INTAKE order for an estimate; odometer and fuel level stay unset. */
+  async createForEstimate(dto: CreateWorkshopOrderDto) {
+    const order = await executeCreateWorkshopOrder(
+      this.getServices(),
+      dto,
+      (tx) => this.generateOrderNumber(tx),
+      undefined,
+      true,
     );
     return normalizeWorkshopOrder(order);
   }
@@ -120,6 +134,10 @@ export class WorkshopIntakeService {
     sortDirection?: 'asc' | 'desc';
     customerId?: string;
     vehicleId?: string;
+    statuses?: string;
+    scheduledFrom?: string;
+    scheduledBefore?: string;
+    estimateStates?: string;
   }) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
@@ -171,6 +189,7 @@ export class WorkshopIntakeService {
   async search(query: string) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
-    return executeSearchWorkshop(services.prisma, tenantId, query);
+    const siteId = await services.siteContext.getSiteId();
+    return executeSearchWorkshop(services.prisma, tenantId, siteId, query);
   }
 }

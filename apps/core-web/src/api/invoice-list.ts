@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { formatInvoiceNumber } from '@/lib/format'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { invoiceKeys, isInvoiceCursorSort, isKnownInvoiceCursorSort, useInvoiceCursorList, useInvoices } from './sales'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import type { Invoice } from './types'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 
-/** Status values the invoice list API filters on; `OVERDUE` is derived (issued or finalized, due date passed). */
-const INVOICE_LIST_STATUS_FILTERS = new Set(['DRAFT', 'FINALIZED', 'ISSUED', 'PAID', 'CANCELLED', 'OVERDUE'])
+/** Status values the invoice list API filters on; `OPEN` (issued or finalized, balance > 0) and `OVERDUE` (open, due date passed) are derived. */
+const INVOICE_LIST_STATUS_FILTERS = new Set(['DRAFT', 'FINALIZED', 'ISSUED', 'PAID', 'CANCELLED', 'OPEN', 'OVERDUE'])
 const OVERDUE_BASE_STATUSES = new Set(['FINALIZED', 'ISSUED'])
 
 /** Splits the `filter_status` URL value into supported values (applied, shown as chips) and unknown ones. */
@@ -23,14 +24,10 @@ export function splitInvoiceStatusFilter(filters: { field: string; value: string
   }
 }
 
-/** Same cut-off as the API: due today is not overdue yet. */
-function startOfUtcDay(timestamp: number) {
-  return new Date(timestamp).setUTCHours(0, 0, 0, 0)
-}
-
 function matchesStatus(invoice: Invoice, statuses: string[], now: number) {
   if (statuses.includes(invoice.status)) return true
-  return statuses.includes('OVERDUE') && OVERDUE_BASE_STATUSES.has(invoice.status) && new Date(invoice.due_date).getTime() < now
+  if (!OVERDUE_BASE_STATUSES.has(invoice.status) || !(Number(invoice.outstanding_amount) > 0)) return false
+  return statuses.includes('OPEN') || (statuses.includes('OVERDUE') && getInvoiceOverdueDays(invoice, now) > 0)
 }
 
 export function formatInvoiceCustomerName(invoice: Invoice) {
@@ -39,8 +36,46 @@ export function formatInvoiceCustomerName(invoice: Invoice) {
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
 
+const normalizePlate = (value: string) => value.replace(/[\s.-]+/g, '').toLowerCase()
+
+/** `1068`, `1068.00`, `1068,00` and `1.068,00` all give `1068.00`, like the API. */
+export function parseSearchAmount(search: string): string | null {
+  const raw = search.replace(/\s|€/g, '')
+  if (!/^\d[\d.,]*$/.test(raw)) return null
+  const grouped = !raw.includes(',') && /^\d{1,3}(\.\d{3})+$/.test(raw)
+  let integer = raw
+  let fraction = ''
+  if (!grouped && /[.,]/.test(raw)) {
+    const at = Math.max(raw.lastIndexOf(','), raw.lastIndexOf('.'))
+    integer = raw.slice(0, at)
+    fraction = raw.slice(at + 1)
+    if (integer.includes(raw[at])) return null
+  }
+  integer = integer.replace(/[.,]/g, '')
+  if (!/^\d+$/.test(integer) || !/^\d{0,2}$/.test(fraction)) return null
+  return `${integer}.${fraction.padEnd(2, '0')}`
+}
+
+function matchesVehicle(invoice: Invoice, search: string) {
+  const vehicle = invoice.vehicle
+  const plate = normalizePlate(search)
+  if (plate.length >= 3 && /\d/.test(plate) && normalizePlate(vehicle?.plate ?? '').includes(plate)) return true
+  const vin = search.replace(/\s+/g, '')
+  return vin.length >= 6 && (vehicle?.vin ?? '').toLowerCase().includes(vin)
+}
+
+function matchesOrderOrAmount(invoice: Invoice, search: string) {
+  const orders = [invoice.sales_order?.order_number, invoice.workshop_order?.order_number]
+  if (orders.some((number) => number?.toLowerCase().includes(search))) return true
+  const amount = parseSearchAmount(search)
+  return amount !== null && Number(invoice.total_gross) === Number(amount)
+}
+
 function matchesSearch(invoice: Invoice, search: string) {
-  return [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice), invoice.status].join(' ').toLowerCase().includes(search)
+  return (
+    [formatInvoiceNumber(invoice), formatInvoiceCustomerName(invoice), invoice.status].join(' ').toLowerCase().includes(search) ||
+    matchesVehicle(invoice, search) || matchesOrderOrAmount(invoice, search)
+  )
 }
 
 function sortValue(invoice: Invoice, field: string) {
@@ -59,7 +94,7 @@ function useUnpagedInvoiceList(queryParams: DataTableQueryParams, enabled: boole
   const invoices = useMemo(() => (scope.hidden ? [] : (query.data ?? [])), [scope.hidden, query.data])
   const { dataUpdatedAt } = query
   // Read once per mount: the overdue cut-off of the browser filter does not need to move while the list is open.
-  const [now] = useState(() => startOfUtcDay(Date.now()))
+  const [now] = useState(() => Date.now())
   return useMemo(() => {
     const needle = search?.trim().toLowerCase()
     let rows = needle ? invoices.filter((invoice) => matchesSearch(invoice, needle)) : [...invoices]

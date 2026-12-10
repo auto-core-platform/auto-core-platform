@@ -1,0 +1,79 @@
+import type { QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { workshopKeys } from '@/api/workshop'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { normalizeApiError } from '@/api/api-error'
+import type { WorkshopRequiredPartLine } from '@/features/workshop/pick-utils'
+
+export interface PickLineError {
+  lineId: string
+  /** Whole units that can still be picked; null when the server did not say or nothing is left. */
+  available: number | null
+}
+
+const PICK_LINE_ERROR_CODES = new Set([
+  'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
+  'WORKSHOP_PICK_STAGING_INCOMPLETE',
+  'WORKSHOP_PICK_INSUFFICIENT_STOCK',
+  'PICK_STOCK_SHORTAGE',
+])
+
+/** Maps a coded pick failure to the drawer row it concerns (by line id, else by part number). */
+function resolvePickLineError(
+  error: unknown,
+  lines: WorkshopRequiredPartLine[],
+): PickLineError | null {
+  const normalized = normalizeApiError(error)
+  if (!normalized?.code || !PICK_LINE_ERROR_CODES.has(normalized.code)) return null
+  const { lineId, itemNo, available, pickable } = normalized.params
+  const line = lines.find(
+    (candidate) =>
+      candidate.workshopTaskLineItemId === lineId || (!lineId && candidate.itemNo === itemNo),
+  )
+  if (!line) return null
+  // Stock-level shortfalls are reported per part number and location: with several lines for the same part the
+  // available quantity (`pickable` = open reservation + free stock, when the server names it) cannot be attributed to one line, so mark the row but do not offer a quantity.
+  const sharesPart = !lineId && lines.filter((candidate) => candidate.itemNo === itemNo).length > 1
+  const whole = Math.floor(Number(pickable ?? available))
+  return {
+    lineId: line.workshopTaskLineItemId,
+    available: !sharesPart && Number.isFinite(whole) && whole > 0 ? whole : null,
+  }
+}
+
+export interface PickFailureContext {
+  error: unknown
+  orderId: string
+  lines: WorkshopRequiredPartLine[]
+  /** Translated fallbacks for conflict, missing order and any other failure. */
+  texts: { conflict: string; notFound: string; failed: string }
+  queryClient: QueryClient
+  onClose: () => void
+  onLineError: (error: PickLineError & { text: string }) => void
+}
+
+function handlePickConflict({ error, orderId, texts, queryClient }: PickFailureContext) {
+  const conflictText = texts.conflict
+  toast.error(
+    getErrorCode(error) === 'WORKSHOP_PICK_TOTE_MISMATCH'
+      ? getErrorMessage(error, conflictText)
+      : conflictText,
+  )
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+}
+
+/** Reports a failed pick: conflicts refetch, a missing order closes the drawer, a short line is marked in its row. */
+export function handlePickFailure(context: PickFailureContext) {
+  const { error, lines, texts } = context
+  const status = getErrorStatus(error)
+  if (status === 409) return handlePickConflict(context)
+  if (status === 404) {
+    toast.error(getErrorMessage(error, texts.notFound))
+    return context.onClose()
+  }
+  const message = getErrorMessage(error, texts.failed)
+  const rowError = resolvePickLineError(error, lines)
+  if (rowError) return context.onLineError({ ...rowError, text: message })
+  toast.error(message)
+}

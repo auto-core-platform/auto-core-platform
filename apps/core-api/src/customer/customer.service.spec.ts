@@ -523,6 +523,106 @@ describe('CustomerService', () => {
     expect(mockPrisma.customer.create).not.toHaveBeenCalled();
   });
 
+  describe('email already taken (AUT-1238)', () => {
+    const uniqueViolation = {
+      code: 'P2002',
+      meta: { target: ['tenant_id', 'email'] },
+    };
+    const existing = {
+      id: 'c-existing',
+      first_name: 'Petra',
+      last_name: 'Pendler',
+      company_name: null,
+    };
+
+    it('names the existing customer of the same tenant when create hits the unique email', async () => {
+      mockPrisma.customer.create.mockRejectedValueOnce(uniqueViolation);
+      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
+
+      await expect(
+        service.create({
+          first_name: 'Petra',
+          last_name: 'Pendler',
+          email: 'petra.pendler@example.at',
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'CUSTOMER_EMAIL_TAKEN',
+          existingCustomerId: 'c-existing',
+          existingCustomerName: 'Petra Pendler',
+        },
+      });
+      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            email: 'petra.pendler@example.at',
+          },
+        }),
+      );
+    });
+
+    it('excludes the edited customer when update hits the unique email', async () => {
+      mockPrisma.customer.findFirst
+        .mockResolvedValueOnce({
+          id: 'c-1',
+          type: 'PRIVATE',
+          first_name: 'Max',
+          last_name: 'Muster',
+        })
+        .mockResolvedValueOnce(existing);
+      mockPrisma.customer.update.mockRejectedValueOnce(uniqueViolation);
+
+      await expect(
+        service.update('c-1', { email: 'petra.pendler@example.at' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'CUSTOMER_EMAIL_TAKEN',
+          existingCustomerId: 'c-existing',
+        },
+      });
+      expect(mockPrisma.customer.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            email: 'petra.pendler@example.at',
+            id: { not: 'c-1' },
+          },
+        }),
+      );
+    });
+
+    it('maps the violation without meta.target (Prisma adapter error shape)', async () => {
+      mockPrisma.customer.create.mockRejectedValueOnce({ code: 'P2002' });
+      mockPrisma.customer.findFirst.mockResolvedValueOnce(existing);
+
+      await expect(
+        service.create({
+          first_name: 'Petra',
+          last_name: 'Pendler',
+          email: 'petra.pendler@example.at',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_EMAIL_TAKEN' },
+      });
+    });
+
+    it('rethrows a unique violation when no customer of the tenant holds the email', async () => {
+      const other = { code: 'P2002', meta: { target: ['tenant_id', 'sku'] } };
+      mockPrisma.customer.create.mockRejectedValueOnce(other);
+      mockPrisma.customer.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.create({
+          first_name: 'Petra',
+          last_name: 'Pendler',
+          email: 'petra.pendler@example.at',
+        }),
+      ).rejects.toBe(other);
+    });
+  });
+
   it('rejects blanking the last name of a customer without a first name on update', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'c-1',
@@ -831,6 +931,45 @@ describe('CustomerService', () => {
           block_reason: null,
         }),
       });
+    });
+  });
+
+  describe('findAll upper bound (AUT-1581)', () => {
+    it('limits findMany to at most 100 rows when no skip/take is passed', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll();
+      await service.findAll({ where: {} }, undefined, 'all');
+      await service.findAll('Mustermann');
+
+      expect(mockPrisma.customer.findMany).toHaveBeenCalledTimes(3);
+      for (const [args] of mockPrisma.customer.findMany.mock.calls) {
+        expect(args.take).toBeLessThanOrEqual(100);
+        expect(args.take).toBeDefined();
+      }
+    });
+
+    it('clamps an oversized take and bounds a skip-only query', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll({ skip: 0, take: 5000 });
+      await service.findAll({ skip: 10 });
+
+      expect(mockPrisma.customer.findMany.mock.calls[0][0].take).toBe(100);
+      expect(mockPrisma.customer.findMany.mock.calls[1][0].take).toBe(100);
+    });
+
+    it('keeps an explicit take from the caller', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll({ skip: 0, take: 25 });
+
+      expect(mockPrisma.customer.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 0, take: 25 }),
+      );
     });
   });
 

@@ -4,6 +4,7 @@ import {
   parseVendorSortDirection,
   resolveVendorCursorLimit,
   resolveVendorCursorSort,
+  parseVendorBrandIds,
   vendorListFilterContext,
 } from './vendor-list-cursor.js';
 
@@ -54,10 +55,44 @@ describe('supplier list cursor helpers', () => {
   });
 
   it('WHEN a search is set THEN it covers name, email and account number inside the tenant', () => {
-    expect(buildVendorCursorWhere('t', {})).toEqual({ tenant_id: 't' });
+    expect(buildVendorCursorWhere('t', {})).toEqual({
+      tenant_id: 't',
+      is_active: true,
+    });
+    expect(buildVendorCursorWhere('t', { includeInactive: true })).toEqual({
+      tenant_id: 't',
+    });
     const where = buildVendorCursorWhere('t', { search: 'a' });
     expect(where.tenant_id).toBe('t');
     expect(where.OR).toHaveLength(3);
-    expect(vendorListFilterContext({ search: 'a' })).toEqual({ search: 'a' });
+    expect(vendorListFilterContext({ search: 'a' })).toEqual({
+      search: 'a',
+      brandIds: [],
+      includeInactive: false,
+    });
+  });
+
+  it('WHEN brandIds are set THEN suppliers carrying any of the brands match, inside the tenant', () => {
+    expect(buildVendorCursorWhere('t', { brandIds: '7,3' })).toEqual({
+      tenant_id: 't',
+      is_active: true,
+      supportedBrands: { some: { id: { in: [3, 7] } } },
+    });
+    const both = buildVendorCursorWhere('t', { search: 'a', brandIds: '3' });
+    expect(both.tenant_id).toBe('t');
+    expect(both.AND).toHaveLength(2);
+  });
+
+  it('WHEN brandIds are junk THEN they are dropped and the filter is not applied', () => {
+    expect(parseVendorBrandIds('x,,-1,0,2.5, 4 ,4')).toEqual([4]);
+    expect(buildVendorCursorWhere('t', { brandIds: 'x,-1' })).toEqual({
+      tenant_id: 't',
+      is_active: true,
+    });
+    expect(vendorListFilterContext({ brandIds: '9,2' })).toEqual({
+      search: '',
+      brandIds: [2, 9],
+      includeInactive: false,
+    });
   });
 });

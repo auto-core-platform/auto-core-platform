@@ -174,6 +174,8 @@ describe('client-safe HTTP error codes', () => {
       'EXPORT_PREVIEW_STALE',
       'EXPORT_PROFILE_DISABLED',
       'EXPORT_PROFILE_NOT_READY',
+      'EXPORT_RANGE_CROSSES_FISCAL_YEAR',
+      'EXPORT_RANGE_REVERSED',
       'EXPORT_RANGE_TOO_LARGE',
       'EXPORT_SCOPE_INCOMPLETE',
       'EXPORT_SERIALIZER_UNSUPPORTED',
@@ -503,10 +505,8 @@ describe('client-safe allowlist parity', () => {
       'IMPORT_UNKNOWN_SUPERSESSION_TARGET',
       'IMPORT_UNKNOWN_VENDOR',
       'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
-      'IMPORT_VENDOR_ADDRESS_NOT_STORED',
       'IMPORT_VENDOR_NAME_REQUIRED',
       'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
-      'IMPORT_VENDOR_PLACEHOLDER_EMAIL',
       'PRICE_JUMP_EXCEEDED',
       'RRP_MISSING_FOR_MARGIN_RULE',
     ]);
@@ -531,6 +531,7 @@ describe('client-safe allowlist parity', () => {
       'CUSTOM_FIELD_LIMIT_EXCEEDED',
       'CUSTOM_FIELD_NOT_FOUND',
       'CUSTOM_FIELD_PURPOSE_REQUIRED',
+      'CUSTOM_FIELD_REORDER_INVALID',
       'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
       'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
       'CUSTOM_FIELD_VALUE_INVALID',
@@ -581,5 +582,18 @@ describe('client-safe allowlist parity', () => {
         'LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED',
       ),
     ).toBe(true);
+  });
+});
+
+describe('PURCHASE_RECEIPT_EXCEEDS_REMAINING (AUT-1560)', () => {
+  it('forwards the part number and open remainder to the client', () => {
+    expect(
+      pickClientSafeHttpErrorParams({
+        code: 'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
+        message: 'ignored',
+        sku: 'SKU-1',
+        remaining: '8',
+      }),
+    ).toEqual({ sku: 'SKU-1', remaining: '8' });
   });
 });

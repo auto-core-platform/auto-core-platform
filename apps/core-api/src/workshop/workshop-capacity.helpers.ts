@@ -3,14 +3,18 @@ import type {
   WorkshopCapacityBayDto,
   WorkshopCapacityCellDto,
   WorkshopCapacityDayDto,
+  WorkshopCapacityHoursSource,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
+  WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
 import type { EffectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
   parseHhMm,
+  parseLocalDate,
+  zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 
 export const CAPACITY_DAY_COUNT = 7;
@@ -22,11 +26,15 @@ export type CapacityOrderRow = {
   occupancyKind: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
   /** Null when the order has no bay yet. */
   bayId: string | null;
+  /** Null when the order has no mechanic yet. */
+  mechanicId: string | null;
   /** Site-local day the order's planned hours count against. */
   localDate: string;
   plate: string | null;
   /** Share of the order's labor hours that falls on `localDate`. */
   plannedLaborHours: Prisma.Decimal;
+  /** POSITIONS = LABOR line items; APPOINTMENT = no positions, appointment window counted. */
+  plannedHoursSource: WorkshopCapacityHoursSource;
   /** 1-based position among the days the order occupies. */
   dayIndex: number;
   /** Number of days the order occupies (1 for single-day orders). */
@@ -50,6 +58,7 @@ export type CapacitySourceOrder = {
   order_number: string;
   status: string;
   bay_id: string | null;
+  mechanic_id: string | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
   vehicle: { plate: string | null };
@@ -66,7 +75,7 @@ export type CapacityWindow = {
   hoursFor: (date: string) => EffectiveHours;
 };
 
-const ZERO = new Prisma.Decimal(0);
+export const ZERO = new Prisma.Decimal(0);
 
 /** Hours a bay can work on a day: the open window, zero when closed. */
 export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
@@ -82,19 +91,77 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
 
 export function buildCapacityDays(
   days: CapacityDayInput[],
-  orders: CapacityOrderRow[] = [],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
 ): WorkshopCapacityDayDto[] {
-  return days.map(({ date, hours }) => ({
-    date,
-    isClosed: hours.isClosed,
-    openTime: hours.isClosed ? null : hours.openTime,
-    closeTime: hours.isClosed ? null : hours.closeTime,
-    capacityHours: roundHours(openWindowHours(hours)),
-    bookedHours: roundHours(
-      sumHours(orders.filter((order) => order.localDate === date)),
-    ),
-    holidayName: hours.holidayName ?? null,
-  }));
+  return days.map(({ date, hours }) => {
+    const window = openWindowHours(hours);
+    const available = window.times(activeBayCount);
+    const booked = sumHours(orders.filter((order) => order.localDate === date));
+    return {
+      date,
+      isClosed: hours.isClosed,
+      openTime: hours.isClosed ? null : hours.openTime,
+      closeTime: hours.isClosed ? null : hours.closeTime,
+      capacityHours: roundHours(window),
+      bookedHours: roundHours(booked),
+      ...poolFigures(available, booked),
+      holidayName: hours.holidayName ?? null,
+    };
+  });
+}
+
+/**
+ * Week totals from the unrounded day figures, so the browser never has to sum.
+ * Booked, available and utilization cover the whole week; free hours only count
+ * days from `today` on, because past capacity can no longer be booked. Hours
+ * booked on closed days and overbooking are netted against the remaining days,
+ * so free can differ from the sum of the day rows.
+ */
+export function buildCapacityTotals(
+  days: CapacityDayInput[],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
+  today: string,
+): WorkshopCapacityTotalsDto {
+  const dates = new Set(days.map((day) => day.date));
+  const upcoming = days.filter((day) => day.date >= today);
+  const upcomingDates = new Set(upcoming.map((day) => day.date));
+  const capacityOf = (list: CapacityDayInput[]) =>
+    list.reduce(
+      (sum, { hours }) =>
+        sum.plus(openWindowHours(hours).times(activeBayCount)),
+      ZERO,
+    );
+  const available = capacityOf(days);
+  const booked = sumHours(orders.filter((order) => dates.has(order.localDate)));
+  const upcomingFree = capacityOf(upcoming).minus(
+    sumHours(orders.filter((order) => upcomingDates.has(order.localDate))),
+  );
+  return {
+    bookedHours: roundHours(booked),
+    ...poolFigures(available, booked),
+    freeHours: roundHours(upcomingFree.isNegative() ? ZERO : upcomingFree),
+  };
+}
+
+/** Pooled free hours (never negative) and utilization %, null without capacity. */
+function poolFigures(
+  available: Prisma.Decimal,
+  booked: Prisma.Decimal,
+): {
+  availableHours: number;
+  freeHours: number;
+  utilizationPercent: number | null;
+} {
+  const free = available.minus(booked);
+  return {
+    availableHours: roundHours(available),
+    freeHours: roundHours(free.isNegative() ? ZERO : free),
+    utilizationPercent: available.isZero()
+      ? null
+      : Math.round(booked.div(available).times(1000).toNumber()) / 10,
+  };
 }
 
 /**
@@ -138,30 +205,33 @@ export function buildCapacityBays(input: {
 }
 
 /**
- * Orders without a bay as one row of cells, one per day. They have no bay
- * capacity of their own, so free hours stay zero and the row never overbooks.
+ * Orders without a bay (or, with `by: 'mechanic'`, without a mechanic) as one
+ * row of cells, one per day. They have no capacity of their own, so free hours
+ * stay zero and the row never overbooks.
  */
 export function buildUnassignedCells(input: {
   days: CapacityDayInput[];
   orders: CapacityOrderRow[];
+  by?: 'bay' | 'mechanic';
 }): WorkshopCapacityCellDto[] {
+  const resource = input.by === 'mechanic' ? 'mechanicId' : 'bayId';
   return input.days.map(({ date }) => ({
     ...buildCapacityCell({
       date,
       capacity: ZERO,
       orders: input.orders
-        .filter((order) => order.bayId === null && order.localDate === date)
+        .filter((order) => order[resource] === null && order.localDate === date)
         .sort(compareOrders),
     }),
     isOverbooked: false,
   }));
 }
 
-function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
+export function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
   return orders.reduce((sum, order) => sum.plus(order.plannedLaborHours), ZERO);
 }
 
-function buildCapacityCell(input: {
+export function buildCapacityCell(input: {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
@@ -186,6 +256,7 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     occupancyKind: order.occupancyKind,
     plate: order.plate,
     plannedLaborHours: roundHours(order.plannedLaborHours),
+    plannedHoursSource: order.plannedHoursSource,
     dayIndex: order.dayIndex,
     dayCount: order.dayCount,
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
@@ -194,7 +265,10 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
 }
 
 /** Unscheduled work already on the floor first, then by planned start. */
-function compareOrders(a: CapacityOrderRow, b: CapacityOrderRow): number {
+export function compareOrders(
+  a: CapacityOrderRow,
+  b: CapacityOrderRow,
+): number {
   const aStart = a.scheduledStartAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   const bStart = b.scheduledStartAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   if (aStart === bStart) {
@@ -227,14 +301,14 @@ export function toCapacityOrderRows(
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
   const dates = occupiedDates(startDate, order, week);
-  const total = sumPlannedLaborHours(order.tasks);
+  const { total, source, perDay } = plannedHoursOf(order, dates, week);
   // Active orders whose last planned day has passed (still on the floor, or
   // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
     dates[dates.length - 1] < week.today && week.dates.includes(week.today);
   const shares = carriedOver
     ? [{ date: week.today, hours: total }]
-    : spreadAcrossDays(total, dates, week);
+    : (perDay ?? spreadAcrossDays(total, dates, week));
   return shares
     .map((share, index) => ({ ...share, dayIndex: index + 1 }))
     .filter((share) => week.dates.includes(share.date))
@@ -244,9 +318,11 @@ export function toCapacityOrderRows(
       status: order.status as WorkshopCapacityOrderStatus,
       occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
       bayId: order.bay_id ?? null,
+      mechanicId: order.mechanic_id ?? null,
       localDate: share.date,
       plate: order.vehicle.plate,
       plannedLaborHours: share.hours,
+      plannedHoursSource: source,
       dayIndex: share.dayIndex,
       dayCount: shares.length,
       scheduledStartAt: scheduled,
@@ -294,6 +370,79 @@ function spreadAcrossDays(
   }));
 }
 
+type DayShare = { date: string; hours: Prisma.Decimal };
+
+/**
+ * LABOR positions define the effort. Without any position the appointment
+ * window counts, as the planner blocks it: [start, end) clipped to each
+ * occupied day's opening window. `perDay` carries those clipped hours.
+ */
+function plannedHoursOf(
+  order: CapacitySourceOrder,
+  dates: string[],
+  week: CapacityWindow,
+): {
+  total: Prisma.Decimal;
+  source: WorkshopCapacityHoursSource;
+  perDay: DayShare[] | null;
+} {
+  const hasPositions = order.tasks.some((task) => task.line_items.length > 0);
+  const start = order.scheduled_start_at;
+  const end = order.scheduled_end_at;
+  if (hasPositions || !start || !end || end <= start) {
+    return {
+      total: sumPlannedLaborHours(order.tasks),
+      source: 'POSITIONS',
+      perDay: null,
+    };
+  }
+  const days = dates.map((date) => ({
+    date,
+    hours: clippedWindowHours(date, start, end, week),
+  }));
+  const open = days.filter((day) => day.hours.greaterThan(ZERO));
+  return {
+    total: open.reduce((sum, day) => sum.plus(day.hours), ZERO),
+    source: 'APPOINTMENT',
+    perDay: open.length > 0 ? open : [{ date: dates[0], hours: ZERO }],
+  };
+}
+
+/** Hours of [start, end) that fall into the day's opening window (site-local). */
+function clippedWindowHours(
+  date: string,
+  start: Date,
+  end: Date,
+  week: CapacityWindow,
+): Prisma.Decimal {
+  const hours = week.hoursFor(date);
+  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
+    return ZERO;
+  }
+  const { year, month, day } = parseLocalDate(date);
+  const open = parseHhMm(hours.openTime);
+  const close = parseHhMm(hours.closeTime);
+  const openAt = zonedWallClockToUtc(
+    week.timezone,
+    year,
+    month,
+    day,
+    open.hour,
+    open.minute,
+  ).getTime();
+  const closeAt = zonedWallClockToUtc(
+    week.timezone,
+    year,
+    month,
+    day,
+    close.hour,
+    close.minute,
+  ).getTime();
+  const overlap =
+    Math.min(end.getTime(), closeAt) - Math.max(start.getTime(), openAt);
+  return new Prisma.Decimal(Math.max(0, overlap)).div(3_600_000);
+}
+
 function sumPlannedLaborHours(
   tasks: CapacitySourceOrder['tasks'],
 ): Prisma.Decimal {
@@ -304,6 +453,72 @@ function sumPlannedLaborHours(
         total,
       ),
     ZERO,
+  );
+}
+
+/**
+ * LABOR hours of an order that fall on `day`, by the capacity grid's own day rule
+ * (`toCapacityOrderRows`): later orders count 0, multi-day orders their share, overdue active
+ * orders are carried over to today (only when `day` is today). Like the grid, a SCHEDULED order without a start counts nothing.
+ */
+export function plannedLaborHoursOnDay(
+  order: {
+    id: string;
+    order_number: string;
+    status: string;
+    bay_id: string | null;
+    scheduled_start_at: Date | null;
+    scheduled_end_at: Date | null;
+    vehicle: { plate?: string | null };
+    tasks: {
+      line_items: {
+        type: string;
+        quantity: Prisma.Decimal | number | string;
+      }[];
+    }[];
+  },
+  week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
+  day: string,
+): number {
+  // Finished orders (the board's status view lists them too) never load a day.
+  if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS'].includes(order.status)) {
+    return 0;
+  }
+  if (order.scheduled_start_at === null && order.status === 'SCHEDULED') {
+    return 0;
+  }
+  const rows = toCapacityOrderRows(
+    {
+      ...order,
+      mechanic_id: null,
+      vehicle: { plate: order.vehicle.plate ?? null },
+      tasks: order.tasks.map((task) => ({
+        line_items: task.line_items
+          .filter((item) => item.type === 'LABOR')
+          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+      })),
+    },
+    { ...week, dates: [day] },
+  );
+  return roundHours(
+    rows.reduce((sum, row) => sum.plus(row.plannedLaborHours), ZERO),
+  );
+}
+
+/** Total LABOR hours of an order's tasks, as the capacity grid counts them (one source). */
+export function plannedLaborHoursOf(
+  tasks: {
+    line_items: { type: string; quantity: Prisma.Decimal | number | string }[];
+  }[],
+): number {
+  return roundHours(
+    sumPlannedLaborHours(
+      tasks.map((task) => ({
+        line_items: task.line_items
+          .filter((item) => item.type === 'LABOR')
+          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+      })),
+    ),
   );
 }
 

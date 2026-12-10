@@ -5,7 +5,7 @@ import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { useWorkshopOrder } from '@/api/workshop'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatQuantity } from '@/lib/format'
 import { hasInvoiceBalance } from './invoice-balance-display'
 import {
   calculateTotalSavings,
@@ -53,17 +53,30 @@ function useInvoiceLines(invoice: Invoice) {
 
 type InvoiceLines = ReturnType<typeof useInvoiceLines>
 
-function InvoiceLineRow({ summary, remaining }: { summary: InvoiceLineSummary; remaining?: RemainingLine }) {
+/** Margin-scheme (§ 24 UStG) invoices show no VAT rate on lines. */
+const showLineTaxRate = (invoice: Invoice) => invoice.tax_mode !== 'MARGIN_SCHEME'
+
+function InvoiceLineRow({
+  summary,
+  remaining,
+  showTax,
+}: {
+  summary: InvoiceLineSummary
+  remaining?: RemainingLine
+  showTax: boolean
+}) {
   return (
     <TableRow>
       <TableCell>{summary.item.description}</TableCell>
-      <TableCell className="text-right">{formatNumber(toNumber(summary.item.quantity))}</TableCell>
+      <TableCell className="text-right">{formatQuantity(toNumber(summary.item.quantity))}</TableCell>
       <TableCell className="text-right">
-        {remaining ? formatNumber(Number(remaining.remainingQuantity)) : '—'}
+        {remaining ? formatQuantity(remaining.remainingQuantity) : '—'}
       </TableCell>
       <TableCell className="text-right">{formatCurrency(toNumber(summary.item.unit_price))}</TableCell>
       <TableCell className="text-right">{formatLineDiscount(summary)}</TableCell>
-      <TableCell className="text-right">{formatNumber(toNumber(summary.item.tax_rate))}%</TableCell>
+      {showTax ? (
+        <TableCell className="text-right">{formatNumber(toNumber(summary.item.tax_rate))}%</TableCell>
+      ) : null}
       <TableCell className="text-right font-medium">{formatCurrency(summary.netAfterDiscount)}</TableCell>
     </TableRow>
   )
@@ -79,9 +92,12 @@ function InvoiceLineItemRows({
   remainingByItemId: Map<string, RemainingLine>
 }) {
   const { t } = useTranslation('sales')
+  const showTax = showLineTaxRate(invoice)
+  const colCount = showTax ? 7 : 6
   const renderLine = (summary: InvoiceLineSummary) => (
     <InvoiceLineRow
       key={summary.item.id}
+      showTax={showTax}
       summary={summary}
       remaining={remainingByItemId.get(summary.item.id)}
     />
@@ -90,7 +106,7 @@ function InvoiceLineItemRows({
   if (invoice.items.length === 0) {
     return (
       <TableRow>
-        <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
+        <TableCell colSpan={colCount} className="py-6 text-center text-muted-foreground">
           {t('invoices.detail.noLineItems')}
         </TableCell>
       </TableRow>
@@ -103,7 +119,7 @@ function InvoiceLineItemRows({
 
   if (lines.isWorkshopOrderLoading) {
     return (
-      <TableSkeleton cols={7} rows={3} />
+      <TableSkeleton cols={colCount} rows={3} />
     )
   }
 
@@ -111,7 +127,7 @@ function InvoiceLineItemRows({
     return (
       <>
         <TableRow>
-          <TableCell colSpan={7} className="py-3 text-center text-muted-foreground">
+          <TableCell colSpan={colCount} className="py-3 text-center text-muted-foreground">
             {t('invoices.detail.taskGroupsFailed')}
           </TableCell>
         </TableRow>
@@ -127,13 +143,13 @@ function InvoiceLineItemRows({
         return (
           <Fragment key={group.key}>
             <TableRow className="bg-muted hover:bg-muted">
-              <TableCell colSpan={7} className="font-semibold text-foreground">
+              <TableCell colSpan={colCount} className="font-semibold text-foreground">
                 {t('invoices.detail.taskGroupTitle', { title: group.title })}
               </TableCell>
             </TableRow>
             {group.lines.map(renderLine)}
             <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableCell colSpan={6} className="text-right text-xs uppercase tracking-wide text-muted-foreground font-semibold">
+              <TableCell colSpan={colCount - 1} className="text-right text-xs uppercase tracking-wide text-muted-foreground font-semibold">
                 {t('invoices.detail.taskSubtotal')}
               </TableCell>
               <TableCell className="text-right font-semibold">
@@ -262,7 +278,9 @@ export function InvoiceLineItemsCard({
               <TableHead className="text-right">{t('invoices.detail.columns.remaining')}</TableHead>
               <TableHead className="text-right">{t('invoices.detail.columns.unitPrice')}</TableHead>
               <TableHead className="text-right">{t('invoices.detail.columns.discount')}</TableHead>
-              <TableHead className="text-right">{t('invoices.detail.columns.tax')}</TableHead>
+              {showLineTaxRate(invoice) ? (
+                <TableHead className="text-right">{t('invoices.detail.columns.tax')}</TableHead>
+              ) : null}
               <TableHead className="text-right">{t('invoices.detail.columns.total')}</TableHead>
             </TableRow>
           </TableHeader>

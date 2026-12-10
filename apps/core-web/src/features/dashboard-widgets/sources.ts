@@ -1,8 +1,22 @@
 import type { DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 
+function rowId(row: unknown): string | null {
+  const id = (row as { id?: unknown } | null)?.id
+  return typeof id === 'string' || typeof id === 'number' ? encodeURIComponent(String(id)) : null
+}
+
+/** Builds a `detailHref` for a source whose records open at `${basePath}/:id${suffix}`. */
+function detailRoute(basePath: string, suffix = ''): (row: unknown) => string | null {
+  return (row) => {
+    const id = rowId(row)
+    return id === null ? null : `${basePath}/${id}${suffix}`
+  }
+}
+
 const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   {
     sourceKey: 'workshop-orders',
+    detailHref: detailRoute('/workshop/orders'),
     labelKey: 'dashboard.sources.workshop-orders',
     listPreviewFields: ['order_number', 'customer.last_name', 'status'],
     fields: [
@@ -14,6 +28,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'purchase-bills',
+    detailHref: detailRoute('/purchase-bills'),
     labelKey: 'dashboard.sources.purchase-bills',
     listPreviewFields: ['vendor_invoice_number', 'vendor.name', 'status'],
     fields: [
@@ -25,6 +40,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'purchase-orders',
+    detailHref: detailRoute('/purchase-orders'),
     labelKey: 'dashboard.sources.purchase-orders',
     listPreviewFields: ['order_number', 'vendor.name', 'status'],
     fields: [
@@ -36,6 +52,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'sales-orders',
+    detailHref: detailRoute('/sales-orders'),
     labelKey: 'dashboard.sources.sales-orders',
     listPreviewFields: ['order_number', 'customer.last_name', 'status'],
     fields: [
@@ -47,6 +64,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'inventory',
+    detailHref: detailRoute('/inventory', '/ledger'),
     labelKey: 'dashboard.sources.inventory',
     listPreviewFields: ['sku', 'name', 'status'],
     fields: [
@@ -59,6 +77,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'customers',
+    detailHref: detailRoute('/customers'),
     labelKey: 'dashboard.sources.customers',
     listPreviewFields: ['last_name', 'email', 'address_city'],
     fields: [
@@ -70,6 +89,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'vendors',
+    detailHref: detailRoute('/vendors'),
     labelKey: 'dashboard.sources.vendors',
     listPreviewFields: ['name', 'email', 'account_number'],
     fields: [
@@ -80,6 +100,7 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'vehicles',
+    detailHref: detailRoute('/vehicles'),
     labelKey: 'dashboard.sources.vehicles',
     listPreviewFields: ['make', 'model', 'plate'],
     fields: [
@@ -91,13 +112,14 @@ const dashboardWidgetSourcesList: DashboardWidgetTableSource[] = [
   },
   {
     sourceKey: 'pickerl-due',
+    detailHref: detailRoute('/vehicles'),
     labelKey: 'dashboard.sources.pickerl-due',
     listPreviewFields: ['plate', 'vehicle', 'customer', 'status', 'dueMonth'],
     fields: [
       { key: 'plate', labelKey: 'dashboard.fields.plate', type: 'categorical' },
       { key: 'vehicle', labelKey: 'dashboard.fields.vehicle', type: 'categorical' },
       { key: 'customer', labelKey: 'dashboard.fields.customer', type: 'categorical' },
-      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'status' },
+      { key: 'status', labelKey: 'dashboard.fields.status', type: 'categorical', enumFormat: 'pickerlStatus' },
       { key: 'dueMonth', labelKey: 'dashboard.fields.dueMonth', type: 'categorical' },
     ],
   },

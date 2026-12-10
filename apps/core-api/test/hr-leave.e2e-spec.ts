@@ -39,6 +39,11 @@ function firstMondayOfYear(year: number): string {
   return addDays(jan1, (8 - weekday) % 7);
 }
 
+/** Day offset before the seeded hire date (1 Jan of the fixture year). */
+function dayBeforeHire(offsetDays: number): string {
+  return new Date(Date.UTC(2026, 0, 1 - offsetDays)).toISOString().slice(0, 10);
+}
+
 describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
   // Bookings start on the first Monday of next year: the self-cancel guard rejects leave whose start
   // is already past, and that date is always ahead of today. Every window below stays inside that
@@ -198,19 +203,51 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.bookings).toEqual([]);
     });
 
-    it('rejects leave spanning across two calendar years with 400', async () => {
+    it('books leave over New Year in one step, split per calendar year', async () => {
+      // Two years past the other tests' booking year, so no test shares its range or balance.
+      const yearEnd = bookingYear + 1;
+      const nextYear = yearEnd + 1;
+      const parts = [
+        [yearEnd, `${yearEnd}-12-28`, `${yearEnd}-12-31`],
+        [nextYear, `${nextYear}-01-01`, `${nextYear}-01-08`],
+      ] as const;
       const res = await request(app.getHttpServer())
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-12-28',
-          endOn: '2027-01-04',
+          startOn: parts[0][1],
+          endOn: parts[1][2],
           note: 'New Year trip',
         })
-        .expect(400);
+        .expect(201);
+      expect(res.body.startOn).toBe(parts[0][1]);
+      expect(res.body.endOn).toBe(parts[0][2]);
 
-      expect(res.body.code).toBe('LEAVE_SPANS_TWO_YEARS');
-      expect(res.body.message).toContain('cannot span two calendar years');
+      for (const [year, startOn, endOn] of parts) {
+        const mine = await request(app.getHttpServer())
+          .get(`/api/hr/me/leave?year=${year}`)
+          .set('Authorization', `Bearer ${techAuthToken}`)
+          .expect(200);
+        const part = mine.body.bookings.find(
+          (b: { startOn: string }) => b.startOn === startOn,
+        );
+        expect(part).toMatchObject({ endOn, note: 'New Year trip' });
+        expect(mine.body.remainingMinutes).toBe(
+          HR_TEST_ANNUAL_LEAVE_MINUTES - part.minutesCharged,
+        );
+      }
+    
+      const team = await request(app.getHttpServer())
+        .get(`/api/hr/leave?from=${yearEnd}-12-01&to=${nextYear}-01-31`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      const mineInTeam = team.body
+        .filter((b: { employeeId: string }) => b.employeeId === techEmployeeId)
+        .map((b: { startOn: string; endOn: string }) => [b.startOn, b.endOn]);
+      expect(mineInTeam).toEqual([
+        [parts[0][1], parts[0][2]],
+        [parts[1][1], parts[1][2]],
+      ]);
     });
 
     it('rejects endOn before startOn with 400', async () => {
@@ -218,8 +255,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-10-05',
-          endOn: '2026-10-01',
+          startOn: addDays(bookingStart, 4),
+          endOn: bookingStart,
         })
         .expect(400);
 
@@ -232,13 +269,24 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         .post('/api/hr/me/leave')
         .set('Authorization', `Bearer ${techAuthToken}`)
         .send({
-          startOn: '2026-08-30',
-          endOn: '2026-08-30',
+          startOn: addDays(bookingStart, 6),
+          endOn: addDays(bookingStart, 6),
         })
         .expect(400);
 
       expect(res.body.code).toBe('LEAVE_NO_WORKDAYS');
       expect(res.body.message).toContain('zero chargeable minutes');
+    });
+
+    it('rejects a self-booking that starts before today with 400 LEAVE_START_IN_PAST (AUT-1424)', async () => {
+      const yesterday = addDays(viennaDate(new Date()), -1);
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/me/leave')
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .send({ startOn: yesterday, endOn: yesterday })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_START_IN_PAST');
     });
 
     let createdBookingId: string;
@@ -306,6 +354,67 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.message).toContain('Not enough remaining leave time');
     });
 
+    it('GET /api/hr/leave/preview reports workdays and remaining leave for the own employee without writing', async () => {
+      const startOn = bookingStart;
+      const endOn = addDays(bookingStart, 4);
+      const before = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      const res = await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?startOn=${startOn}&endOn=${endOn}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+
+      expect(res.body.parts).toHaveLength(1);
+      const [part] = res.body.parts;
+      expect(part.year).toBe(bookingYear);
+      expect(res.body.workdays).toBeGreaterThan(0);
+      expect(res.body.minutesCharged).toBeGreaterThan(0);
+      expect(part.remainingAfterMinutes).toBe(
+        part.remainingBeforeMinutes - res.body.minutesCharged,
+      );
+      expect(res.body.bookable).toBe(true);
+
+      const after = await request(app.getHttpServer())
+        .get(`/api/hr/me/leave?year=${bookingYear}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+      expect(after.body.bookings).toEqual(before.body.bookings);
+    });
+
+    it('GET /api/hr/leave/preview is not bookable when the range exceeds the remaining allowance', async () => {
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/hr/leave/preview?startOn=${addDays(bookingStart, 21)}&endOn=${addDays(bookingStart, 53)}`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+
+      expect(res.body.bookable).toBe(false);
+      expect(res.body.parts[0].remainingAfterMinutes).toBeLessThan(0);
+    });
+
+    it('GET /api/hr/leave/preview splits a range spanning two years like the booking', async () => {
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/hr/leave/preview?startOn=${addDays(bookingStart, 350)}&endOn=${addDays(bookingStart, 380)}`,
+        )
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(200);
+
+      const years = res.body.parts.map((part: { year: number }) => part.year);
+      expect(years).toEqual([...years].sort());
+      expect(new Set(years).size).toBe(years.length);
+      expect(res.body.minutesCharged).toBe(
+        res.body.parts.reduce(
+          (sum: number, part: { minutesCharged: number }) =>
+            sum + part.minutesCharged,
+          0,
+        ),
+      );
+    });
+
     it('cancels leave booking and restores remaining minutes', async () => {
       const cancelRes = await request(app.getHttpServer())
         .post(`/api/hr/leave/${createdBookingId}/cancel`)
@@ -357,9 +466,8 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
         })
         .expect(201);
 
-      expect(response.body.annualLeaveMinutes).toBe(
-        HR_TEST_ANNUAL_LEAVE_MINUTES,
-      );
+      // Standard full-time model: 38.5 h/week = 462 min per workday, 25 days.
+      expect(response.body.annualLeaveMinutes).toBe(25 * 462);
 
       const schedule = await runWithTenantContext(
         tenantId,
@@ -464,6 +572,21 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.code).toBe('LEAVE_END_BEFORE_START');
     });
 
+    it('OWNER gets LEAVE_BEFORE_HIRE_DATE from POST /api/hr/leave for a start before the hire date', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: deskEmployeeId,
+          startOn: dayBeforeHire(3),
+          endOn: dayBeforeHire(2),
+        })
+        .expect(400);
+
+      expect(res.body.code).toBe('LEAVE_BEFORE_HIRE_DATE');
+      expect(res.body.hiredOn).toBe(dayBeforeHire(0));
+    });
+
     it('OWNER gets LEAVE_OVERLAP from PATCH /api/hr/leave/:id when the range hits another booking', async () => {
       const other = await request(app.getHttpServer())
         .post('/api/hr/leave')
@@ -516,6 +639,38 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(empRes.body.annualLeaveMinutes).toBe(HR_TEST_ALLOWANCE_30_MINUTES);
       expect(empRes.body.carryoverMinutes).toBe(HR_TEST_CARRYOVER_5_MINUTES);
       expect(empRes.body.leaveBalanceYear).toBe(currentYear);
+    });
+
+    it('GET /api/hr/leave/preview for another employee works for OWNER and returns 403 for SALES', async () => {
+      const query = `employeeId=${deskEmployeeId}&startOn=${addDays(bookingStart, 7)}&endOn=${addDays(bookingStart, 11)}`;
+      const res = await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?${query}`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+
+      expect(res.body.minutesCharged).toBe(HR_TEST_WEEK_LEAVE_MINUTES);
+      expect(res.body.workdays).toBe(5);
+      expect(res.body.parts[0].remainingAfterMinutes).toBe(
+        res.body.parts[0].remainingBeforeMinutes - HR_TEST_WEEK_LEAVE_MINUTES,
+      );
+
+      await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?${query}`)
+        .set('Authorization', `Bearer ${salesAuthToken}`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(`/api/hr/leave/preview?${query}`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+    });
+
+    it('GET /api/hr/leave/preview returns 404 for an employee outside the tenant', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/hr/leave/preview?employeeId=00000000-0000-4000-8000-000000000000&startOn=${bookingStart}&endOn=${addDays(bookingStart, 4)}`,
+        )
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(404);
     });
 
     it('GET /api/hr/leave is accessible by SALES and OWNER, but returns 403 for TECH', async () => {

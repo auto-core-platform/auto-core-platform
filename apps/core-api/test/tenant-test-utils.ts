@@ -584,6 +584,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.catalogItemDefaultLocation.deleteMany({});
   await tenantPrisma.inventoryStock.deleteMany({});
   await tenantPrisma.inventoryValuation.deleteMany({});
+  await tenantPrisma.purchaseReceiptLine.deleteMany({});
+  await tenantPrisma.purchaseReceipt.deleteMany({});
   await tenantPrisma.purchaseOrderItem.deleteMany({});
   await tenantPrisma.purchaseOrder.deleteMany({});
   await tenantPrisma.workshopMedia.deleteMany({});
@@ -737,6 +739,10 @@ export async function cleanupTestTenantGraph(
   );
   await prisma.$executeRawUnsafe(
     `DELETE FROM purchase_order_sequences WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM purchase_invoice_sequences WHERE tenant_id = $1`,
     tenantId,
   );
   await prisma.$executeRawUnsafe(

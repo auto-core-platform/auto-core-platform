@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Prisma } from '@prisma/client';
 import ts from 'typescript';
+import { OPERATION_TABLE } from '../permissions/operation-table.js';
+import { FUZZY_CANDIDATE_LIMIT } from './fuzzy-match.js';
 import { createSearchProviders } from './search-providers.js';
 import { parseSearchQuery } from './search-query.parser.js';
 import {
@@ -51,6 +54,7 @@ function ctx(
   return {
     tenantId: 'tenant-a',
     role: 'ADMIN',
+    authUser: { userId: 'uid-1', email: 'mech@example.test' },
     query: parseSearchQuery(q),
     limit: 5,
     getSiteScope: () => Promise.resolve(scope),
@@ -140,6 +144,19 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
     },
   },
+  mechanic_task: {
+    model: 'workshopTask',
+    q: 'Ölservice',
+    row: {
+      id: 'task1',
+      title: 'Ölservice',
+      workshop_order: {
+        order_number: 'WO-2026-1',
+        site_id: 'site-a',
+        vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
+      },
+    },
+  },
   appointment: {
     model: 'workshopOrder',
     q: 'WO-2026-1',
@@ -150,6 +167,17 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       scheduled_start_at: new Date('2026-10-24T09:00:00.000Z'),
       customer: null,
       vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
+    },
+  },
+  booking_request: {
+    model: 'workshopBookingRequest',
+    q: 'IL-4WD1',
+    row: {
+      id: 'br1',
+      site_id: 'site-a',
+      customer_name: 'Anna Alpin',
+      plate: 'IL-4WD1',
+      scheduled_start_at: new Date('2026-12-10T09:00:00.000Z'),
     },
   },
   estimate: {
@@ -229,10 +257,31 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       },
     },
   },
+  legacy_open_item: {
+    model: 'legacyDocument',
+    q: 'RE-A-1001',
+    row: {
+      id: 'lo1',
+      doc_no: 'RE-A-1001',
+      currency: 'EUR',
+      remaining_amount: new Prisma.Decimal('120.5'),
+      customer: {
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        company_name: null,
+      },
+    },
+  },
   part: {
     model: 'catalogItem',
     q: 'brake pad',
-    row: { id: 'p1', sku: 'BP-1', name: 'Brake pad' },
+    row: {
+      id: 'p1',
+      sku: 'BP-1',
+      name: 'Brake pad',
+      ean: null,
+      oem_normalized: [],
+    },
   },
   labor_operation: {
     model: 'laborOperation',
@@ -267,6 +316,28 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       invoice_number: 'ER-2026-1',
       vendor_invoice_number: 'VND-991',
       vendor: { name: 'Bosch GmbH' },
+    },
+  },
+  stock_transfer: {
+    model: 'stockTransfer',
+    q: 'TR-2026-0006',
+    row: {
+      id: 'st1',
+      transfer_number: 'TR-2026-0006',
+      status: 'REQUESTED',
+      from_site_id: 'site-a',
+      to_site_id: 'site-b',
+      from_site: { name: 'Wien' },
+      to_site: { name: 'Graz' },
+    },
+  },
+  vehicle_notice: {
+    model: 'vehicleNotice',
+    q: 'UIA-RC-77',
+    row: {
+      external_ref: 'UIA-RC-77',
+      type: 'RECALL',
+      title: 'Airbag',
     },
   },
   employee: {
@@ -314,7 +385,12 @@ function readFrontendSearchGroups(): Record<string, string> {
     'apps/core-web/src/components/global-search/global-search-types.ts',
   );
   const source = fs.readFileSync(filePath, 'utf8');
-  const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
+  const sf = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
   const groups: Record<string, string> = {};
 
   function visit(node: ts.Node) {
@@ -358,14 +434,20 @@ function readAppRoutePatterns(): string[] {
     'apps/core-web/src/lib/app-route-paths.ts',
   );
   const source = fs.readFileSync(filePath, 'utf8');
-  const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
+  const sf = ts.createSourceFile(
+    filePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
   const routes: string[] = [];
 
   function visit(node: ts.Node) {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.name.text === 'APP_ROUTE_PATHS' &&
+      (node.name.text === 'APP_ROUTE_PATHS' ||
+        node.name.text === 'MECHANIC_ROUTE_PATHS') &&
       node.initializer
     ) {
       const expr = ts.isAsExpression(node.initializer)
@@ -437,6 +519,20 @@ function validateProviderRegistryEntry(
   }
 }
 
+/** The similarity candidate query: tenant-scoped `OR` of fragment `contains` conditions (single or AND-ed). */
+function isFragmentCandidateWhere(where: any): boolean {
+  const isContains = (condition: any): boolean =>
+    Object.values(condition ?? {}).every(
+      (filter: any) => filter?.contains && filter?.mode === 'insensitive',
+    );
+  return (
+    Array.isArray(where?.OR) &&
+    where.OR.every((condition: any) =>
+      condition.AND ? condition.AND.every(isContains) : isContains(condition),
+    )
+  );
+}
+
 function assertProviderQueryContract(
   p: SearchProvider,
   calls: Call[],
@@ -460,7 +556,14 @@ function assertProviderQueryContract(
         `Search provider "${p.type}" omitted tenant_id=${tenantId} in where clause`,
       );
     }
-    if (call.args?.take !== limit) {
+    // AUT-1248: the similarity candidate query reads a bounded window, ranked and cut to the limit in memory.
+    if (
+      call.args?.take !== limit &&
+      !(
+        call.args?.take === FUZZY_CANDIDATE_LIMIT &&
+        isFragmentCandidateWhere(call.args?.where)
+      )
+    ) {
       throw new Error(
         `Search provider "${p.type}" must set take=${limit}, got ${String(call.args?.take)}`,
       );
@@ -572,7 +675,10 @@ describe('createSearchProviders (registry guards)', () => {
           allowedRoles: ['ADMIN'],
           sampleHref: '/non-existent-record-route/x1',
         },
-        { ...frontendGroups, missing_route_fixture: 'nav:globalSearch.groups.customer' },
+        {
+          ...frontendGroups,
+          missing_route_fixture: 'nav:globalSearch.groups.customer',
+        },
         deGroups,
         enGroups,
         routePatterns,
@@ -586,7 +692,10 @@ describe('createSearchProviders (registry guards)', () => {
           allowedRoles: ['ADMIN'],
           sampleHref: '/customers/c1',
         },
-        { ...frontendGroups, missing_i18n_fixture: 'nav:globalSearch.groups.nonExistentKey' },
+        {
+          ...frontendGroups,
+          missing_i18n_fixture: 'nav:globalSearch.groups.nonExistentKey',
+        },
         deGroups,
         enGroups,
         routePatterns,
@@ -633,7 +742,12 @@ describe('createSearchProviders (registry guards)', () => {
       },
     ];
     expect(() =>
-      assertProviderQueryContract(noTenantProvider, noTenantCalls, 'tenant-a', 5),
+      assertProviderQueryContract(
+        noTenantProvider,
+        noTenantCalls,
+        'tenant-a',
+        5,
+      ),
     ).toThrow(/tenant_id/);
 
     const emptyRolesProvider: SearchProvider = {
@@ -642,18 +756,36 @@ describe('createSearchProviders (registry guards)', () => {
       search: async () => [],
     };
     expect(() =>
-      assertProviderQueryContract(emptyRolesProvider, noTenantCalls, 'tenant-a', 5),
+      assertProviderQueryContract(
+        emptyRolesProvider,
+        noTenantCalls,
+        'tenant-a',
+        5,
+      ),
     ).toThrow(/allowedRoles/);
   });
 
   it('never touches denylisted sensitive or encrypted columns in any provider', () => {
-    const providersDir = path.join(REPO_ROOT, 'apps/core-api/src/search/providers');
+    const providersDir = path.join(
+      REPO_ROOT,
+      'apps/core-api/src/search/providers',
+    );
     const files = fs
       .readdirSync(providersDir)
-      .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'));
-    const allHits = files.flatMap((file) => {
-      const fullPath = path.join(providersDir, file);
-      return findSensitiveColumnUsages(fullPath, fs.readFileSync(fullPath, 'utf8'));
+      .filter((f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'))
+      .map((f) => path.join(providersDir, f));
+    // Providers that live next to their domain code.
+    files.push(
+      path.join(
+        REPO_ROOT,
+        'apps/core-api/src/legacy-document/legacy-open-item-search.provider.ts',
+      ),
+    );
+    const allHits = files.flatMap((fullPath) => {
+      return findSensitiveColumnUsages(
+        fullPath,
+        fs.readFileSync(fullPath, 'utf8'),
+      );
     });
     expect(allHits).toEqual([]);
   });
@@ -663,7 +795,10 @@ describe('createSearchProviders (registry guards)', () => {
       const SELECT = { id: true, iban: true, ssn_encrypted: true, api_secret: true };
       const where = { bic: { equals: 'RZKTAT2K' }, password: 'x', reset_token: 'y' };
     `;
-    const hits = findSensitiveColumnUsages('bad-provider.ts', badProviderSource);
+    const hits = findSensitiveColumnUsages(
+      'bad-provider.ts',
+      badProviderSource,
+    );
     expect(hits).toEqual([
       'bad-provider.ts:iban',
       'bad-provider.ts:ssn_encrypted',
@@ -763,6 +898,23 @@ describe('customer provider and the TECH restriction', () => {
     expect(result.subtitle).toBe('max@example.com');
   });
 
+  it('shows the vendor phone in the subtitle (AUT-1830)', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'v1',
+        name: 'Bosch Parts Direct',
+        email: 'a@bosch.example',
+        account_number: 'K1',
+        phone: '+43 1 234',
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('Bosch'));
+    expect(result.subtitle).toBe('K1 · +43 1 234 · a@bosch.example');
+  });
+
   it('looks an email up exact and as prefix, never as contains', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
@@ -773,6 +925,18 @@ describe('customer provider and the TECH restriction', () => {
       { equals: 'max@exa', mode: 'insensitive' },
       { startsWith: 'max@exa', mode: 'insensitive' },
     ]);
+  });
+
+  it('never finds a deactivated vendor in the global search (AUT-1835)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ vendor: { findMany } } as never),
+      'vendor',
+    ).search(ctx('Bosch'));
+    expect(findMany.mock.calls.length).toBeGreaterThan(0);
+    for (const [{ where }] of findMany.mock.calls) {
+      expect(where.is_active).toBe(true);
+    }
   });
 
   it('also searches names for plate-shaped input such as A1', async () => {
@@ -810,23 +974,21 @@ describe('customer provider and the TECH restriction', () => {
     ]);
   });
 
-  it.each([
-    '+43 664 1234567',
-    '0664/1234567',
-    '0664-123 45 67',
-    '06641234567',
-  ])('normalises full phone search %p to the same phone_digits key', async (q) => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    await provider(
-      createSearchProviders({ customer: { findMany } } as never),
-      'customer',
-    ).search(ctx(q));
-    const exactWhere = findMany.mock.calls[0][0].where;
-    const digitsClause = exactWhere.OR?.find(
-      (c: { phone_digits?: { equals?: string } }) => c.phone_digits?.equals,
-    );
-    expect(digitsClause?.phone_digits?.equals).toBe('06641234567');
-  });
+  it.each(['+43 664 1234567', '0664/1234567', '0664-123 45 67', '06641234567'])(
+    'normalises full phone search %p to the same phone_digits key',
+    async (q) => {
+      const findMany = jest.fn().mockResolvedValue([]);
+      await provider(
+        createSearchProviders({ customer: { findMany } } as never),
+        'customer',
+      ).search(ctx(q));
+      const exactWhere = findMany.mock.calls[0][0].where;
+      const digitsClause = exactWhere.OR?.find(
+        (c: { phone_digits?: { equals?: string } }) => c.phone_digits?.equals,
+      );
+      expect(digitsClause?.phone_digits?.equals).toBe('06641234567');
+    },
+  );
 
   it('matches a typed phone prefix on phone_digits', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
@@ -850,15 +1012,15 @@ describe('vehicle providers and the shared plate normaliser', () => {
       createSearchProviders({ vehicle: { findMany } } as never),
       'vehicle',
     ).search(ctx('w-12345.a'));
-    const plateFilters = findMany.mock.calls.map(([{ where }]) =>
-      where.OR.find((c: any) => c.plate_normalized),
-    );
+    const plateFilters = findMany.mock.calls
+      .slice(0, 3)
+      .map(([{ where }]) => where.OR.find((c: any) => c.plate_normalized));
     expect(plateFilters).toEqual([
       { plate_normalized: { equals: 'W12345A' } },
       { plate_normalized: { startsWith: 'W12345A' } },
       undefined, // contains tier has no plate predicate
     ]);
-    for (const [{ where }] of findMany.mock.calls) {
+    for (const [{ where }] of findMany.mock.calls.slice(0, 3)) {
       expect(JSON.stringify(where)).not.toContain('"plate":');
     }
   });
@@ -1042,39 +1204,117 @@ describe('workshop order provider and the TECH restriction', () => {
 });
 
 describe('invoice and part providers', () => {
-  it('searches issued invoices only', async () => {
+  it('matches partial invoice numbers and draft numbers without excluding drafts', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(
       createSearchProviders({ invoice: { findMany } } as never),
       'invoice',
     ).search(
-      ctx('RE-2026-1', {
+      ctx('2026-0012', {
         siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
       }),
     );
-    expect(findMany.mock.calls[0][0].where.AND).toContainEqual({
-      invoice_number: { not: null },
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.tenant_id).toBe('tenant-a');
+    const or = where.AND[0].OR;
+    expect(or).toContainEqual({
+      invoice_number: { equals: '2026-0012', mode: 'insensitive' },
+    });
+    expect(or).toContainEqual({
+      draft_number: { equals: '2026-0012', mode: 'insensitive' },
+    });
+    expect(JSON.stringify(where)).not.toContain('"not":null');
+  });
+
+  it('finds invoices by plate via the invoice or its workshop order vehicle', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ invoice: { findMany } } as never),
+      'invoice',
+    ).search(
+      ctx('W-90UA', {
+        siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+      }),
+    );
+    const clauses = (
+      findMany.mock.calls as [{ where: { AND: [{ OR: unknown[] }] } }][]
+    ).flatMap(([args]) => args.where.AND[0].OR);
+    const plate = { plate_normalized: { equals: 'W90UA' } };
+    expect(clauses).toContainEqual({
+      vehicle: expect.objectContaining({
+        tenant_id: 'tenant-a',
+        OR: expect.arrayContaining([plate]),
+      }),
+    });
+    expect(clauses).toContainEqual({
+      workshop_order: {
+        tenant_id: 'tenant-a',
+        vehicle: expect.objectContaining({
+          tenant_id: 'tenant-a',
+          OR: expect.arrayContaining([plate]),
+        }),
+      },
     });
   });
 
-  it('skips the query for input a part cannot match (email, phone, VIN)', async () => {
+  it('skips the query for an email address', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const part = provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
       'part',
     );
     await part.search(ctx('max@example.com'));
-    await part.search(ctx('+43 664 1234567'));
-    await part.search(ctx('WVWZZZ1KZAW123456'));
     expect(findMany).not.toHaveBeenCalled();
   });
 
-  it('links a part to its ledger with an encoded SKU and no siteId', async () => {
-    const findMany = jest
-      .fn()
-      .mockResolvedValue([{ id: 'p1', sku: 'BP 1/2', name: 'Brake pad' }]);
-    const [result] = await provider(
+  it('matches phone- or VIN-shaped scanner input by EAN/OEM only (exact tier)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const part = provider(
       createSearchProviders({ catalogItem: { findMany } } as never),
+      'part',
+    );
+    await part.search(ctx('04009026100071'));
+    await part.search(ctx('WVWZZZ1KZAW123456'));
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls) {
+      expect(args.where.OR).toEqual(
+        expect.arrayContaining([{ ean: expect.any(String) }]),
+      );
+      expect(args.where.tenant_id).toBe('tenant-a');
+    }
+  });
+
+  it('matches a part SKU on its separator-free form and keeps the tenant scope', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ catalogItem: { findMany } } as never),
+      'part',
+    ).search(ctx('OF 1007'));
+    expect(findMany).toHaveBeenCalled();
+    for (const [args] of findMany.mock.calls) {
+      expect(args.where.tenant_id).toBe('tenant-a');
+      expect(JSON.stringify(args.where.OR)).toContain('"sku_search":{');
+      expect(JSON.stringify(args.where.OR)).toContain('OF1007');
+    }
+  });
+
+  it('links a part to its ledger with an encoded SKU and no siteId', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'p1',
+        sku: 'BP 1/2',
+        name: 'Brake pad',
+        ean: null,
+        oem_normalized: [],
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
       'part',
     ).search(ctx('brake'));
     expect(result).toMatchObject({
@@ -1084,6 +1324,109 @@ describe('invoice and part providers', () => {
       href: '/inventory/p1/ledger?sku=BP%201%2F2',
     });
     expect(result.siteId).toBeUndefined();
+  });
+
+  describe('part stock of the active site', () => {
+    const dec = (n: number) => new Prisma.Decimal(n);
+    function partProvider(stocks: unknown[], poLines: unknown[] = []) {
+      const stockFindMany = jest.fn().mockResolvedValue(stocks);
+      const catalogFindMany = jest.fn().mockResolvedValue([
+        {
+          id: 'p1',
+          sku: 'OF-1007',
+          name: 'Oil Filter',
+          ean: null,
+          oem_normalized: [],
+        },
+        {
+          id: 'p2',
+          sku: 'OF-1008',
+          name: 'Oil Filter 2',
+          ean: null,
+          oem_normalized: [],
+        },
+      ]);
+      const part = provider(
+        createSearchProviders({
+          catalogItem: { findMany: catalogFindMany },
+          inventoryStock: { findMany: stockFindMany },
+          purchaseOrderItem: { findMany: jest.fn().mockResolvedValue(poLines) },
+          stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+        } as never),
+        'part',
+      );
+      return { part, stockFindMany };
+    }
+
+    it('reports available quantity and the fullest bin, excluding staging and transit', async () => {
+      const { part, stockFindMany } = partProvider([
+        {
+          catalog_item_id: 'p1',
+          quantity_on_hand: dec(10),
+          quantity_reserved: dec(2),
+          location: { name: 'Regal A, Fach 01' },
+        },
+        {
+          catalog_item_id: 'p1',
+          quantity_on_hand: dec(6),
+          quantity_reserved: dec(0),
+          location: { name: 'Regal B, Fach 02' },
+        },
+      ]);
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p1')).toMatchObject({
+        availableQuantity: 14,
+        binLocation: 'Regal A, Fach 01',
+      });
+      expect(stockFindMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-a',
+        site_id: 'site-a',
+        location: { type: { notIn: ['staging_tote', 'in_transit'] } },
+      });
+    });
+
+    it('reports the open on-order quantity of the part, zero otherwise', async () => {
+      const { part } = partProvider(
+        [],
+        [
+          {
+            catalog_item_id: 'p1',
+            quantity: dec(6),
+            quantity_received: dec(2),
+            purchase_order: {
+              id: 'po1',
+              order_number: 'PO-2026-0002',
+              vendor: { name: 'Mahle' },
+            },
+          },
+        ],
+      );
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p1')?.onOrderQuantity).toBe(4);
+      expect(results.find((r) => r.id === 'p2')?.onOrderQuantity).toBe(0);
+    });
+
+    it('shows zero for a part without stock at the site', async () => {
+      const { part } = partProvider([]);
+      const results = await part.search(ctx('oil filter'));
+
+      expect(results.find((r) => r.id === 'p2')).toMatchObject({
+        availableQuantity: 0,
+        binLocation: null,
+      });
+    });
+
+    it('omits quantity and bin without an active site', async () => {
+      const { part, stockFindMany } = partProvider([]);
+      const results = await part.search(
+        ctx('oil filter', { siteScope: { activeSiteId: null, siteIds: [] } }),
+      );
+
+      expect(stockFindMany).not.toHaveBeenCalled();
+      expect(results[0].availableQuantity).toBeUndefined();
+    });
   });
 });
 
@@ -1164,7 +1507,9 @@ describe('external id (incadea) matching and new providers', () => {
 
     const emailCalls = jest.fn().mockResolvedValue([]);
     await provider(
-      createSearchProviders({ workshopOrder: { findMany: emailCalls } } as never),
+      createSearchProviders({
+        workshopOrder: { findMany: emailCalls },
+      } as never),
       'appointment',
     ).search(ctx('max@example.com', { role: 'TECH' }));
     expect(emailCalls).not.toHaveBeenCalled();
@@ -1172,7 +1517,9 @@ describe('external id (incadea) matching and new providers', () => {
 
   it('searches finalized credit notes only and restricts HR/company providers to OWNER/ADMIN', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
-    const providers = createSearchProviders({ creditNote: { findMany } } as never);
+    const providers = createSearchProviders({
+      creditNote: { findMany },
+    } as never);
     await provider(providers, 'credit_note').search(
       ctx('GS-2026-1', {
         siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
@@ -1182,7 +1529,12 @@ describe('external id (incadea) matching and new providers', () => {
       credit_number: { not: null },
     });
 
-    for (const adminType of ['employee', 'user', 'legal_entity', 'site'] as const) {
+    for (const adminType of [
+      'employee',
+      'user',
+      'legal_entity',
+      'site',
+    ] as const) {
       expect(provider(providers, adminType).allowedRoles).toEqual([
         'OWNER',
         'ADMIN',
@@ -1220,7 +1572,10 @@ describe('tyre set provider', () => {
         company_name: null,
       },
     };
-    const findMany = jest.fn().mockResolvedValueOnce([row]).mockResolvedValue([]);
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([row])
+      .mockResolvedValue([]);
     const results = await provider(
       createSearchProviders({ tyreSet: { findMany } } as never),
       'tyre_set',
@@ -1255,7 +1610,10 @@ describe('tyre set provider', () => {
         company_name: null,
       },
     };
-    const findMany = jest.fn().mockResolvedValueOnce([row]).mockResolvedValue([]);
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([row])
+      .mockResolvedValue([]);
     const [result] = await provider(
       createSearchProviders({ tyreSet: { findMany } } as never),
       'tyre_set',
@@ -1294,10 +1652,621 @@ describe('tyre set provider', () => {
     const emptyHits = await provider(
       createSearchProviders({ tyreSet: { findMany: emptyFind } } as never),
       'tyre_set',
-    ).search(ctx('W-1130QA', { siteScope: { activeSiteId: null, siteIds: [] } }));
+    ).search(
+      ctx('W-1130QA', { siteScope: { activeSiteId: null, siteIds: [] } }),
+    );
     expect(emptyHits).toEqual([]);
     expect(emptyFind).not.toHaveBeenCalled();
   });
 });
 
+describe('stock transfer provider', () => {
+  const row = PROVIDER_FIXTURES.stock_transfer.row;
 
+  it('WHEN searching "TR-2026-0006" THEN the transfer is a hit with status and direction', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('TR-2026-0006'));
+
+    expect(hits[0]).toMatchObject({
+      type: 'stock_transfer',
+      id: 'st1',
+      title: 'TR-2026-0006',
+      subtitle: 'REQUESTED · Wien → Graz',
+      href: '/stock-transfers/st1',
+    });
+  });
+
+  it('matches the partial number "0006" by contains', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('0006'));
+
+    const wheres = findMany.mock.calls.map(
+      ([args]) => args.where.AND[0].transfer_number,
+    );
+    expect(wheres).toContainEqual({ contains: '0006', mode: 'insensitive' });
+  });
+
+  it('scopes to tenant_id and to transfers touching a member site, and fails closed without sites', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('TR-2026-0006'));
+
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+    expect(where.AND[1].OR).toEqual([
+      { from_site_id: { in: ['site-a'] } },
+      { to_site_id: { in: ['site-a'] } },
+    ]);
+
+    const emptyFind = jest.fn();
+    const emptyHits = await provider(
+      createSearchProviders({
+        stockTransfer: { findMany: emptyFind },
+      } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', { siteScope: { activeSiteId: null, siteIds: [] } }),
+    );
+    expect(emptyHits).toEqual([]);
+    expect(emptyFind).not.toHaveBeenCalled();
+  });
+
+  it('returns a transfer between two member sites once', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', {
+        siteScope: { activeSiteId: 'site-b', siteIds: ['site-a', 'site-b'] },
+      }),
+    );
+    expect(findMany.mock.calls.length).toBeGreaterThan(3);
+    expect(hits.map((h) => h.id)).toEqual(['st1']);
+  });
+
+  it('ranks an incoming transfer by the active destination site', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(
+      ctx('TR-2026-0006', {
+        siteScope: { activeSiteId: 'site-b', siteIds: ['site-b'] },
+      }),
+    );
+    expect(hits[0].siteId).toBe('site-b');
+  });
+
+  it('matches a site name on either end of the transfer, scoped to the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ stockTransfer: { findMany } } as never),
+      'stock_transfer',
+    ).search(ctx('Graz'));
+
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.AND[0].OR).toEqual([
+      {
+        from_site: {
+          tenant_id: 'tenant-a',
+          name: { equals: 'Graz', mode: 'insensitive' },
+        },
+      },
+      {
+        to_site: {
+          tenant_id: 'tenant-a',
+          name: { equals: 'Graz', mode: 'insensitive' },
+        },
+      },
+    ]);
+  });
+
+  it('allows exactly OWNER, ADMIN, SALES and DEMO (no TECH, no API_KEY)', () => {
+    const { allowedRoles } = provider(
+      createSearchProviders({} as never),
+      'stock_transfer',
+    );
+    expect(allowedRoles).not.toContain('TECH');
+    expect(allowedRoles).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO']);
+  });
+});
+
+describe('legacy open item provider', () => {
+  const row = PROVIDER_FIXTURES.legacy_open_item.row;
+
+  it('scopes to tenant and the current snapshot and matches doc_no exact and prefix only', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ legacyDocument: { findMany } } as never),
+      'legacy_open_item',
+    ).search(ctx('RE-A-1001'));
+
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [args] of findMany.mock.calls) {
+      expect(args.where).toMatchObject({
+        tenant_id: 'tenant-a',
+        doc_type: 'OPEN_ITEM',
+        superseded_by_run_id: null,
+        migration_run: { status: 'APPLIED' },
+      });
+    }
+    expect(findMany.mock.calls.map(([args]) => args.where.doc_no)).toEqual([
+      { equals: 'RE-A-1001', mode: 'insensitive' },
+      { startsWith: 'RE-A-1001', mode: 'insensitive' },
+    ]);
+  });
+
+  it('shows number, customer and remaining amount and opens the list filtered on the item', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValueOnce([row])
+      .mockResolvedValue([]);
+    const hits = await provider(
+      createSearchProviders({ legacyDocument: { findMany } } as never),
+      'legacy_open_item',
+    ).search(ctx('RE-A-1001'));
+    expect(hits).toEqual([
+      {
+        type: 'legacy_open_item',
+        id: 'lo1',
+        title: 'RE-A-1001',
+        subtitle: 'Max Mustermann · 120.50 EUR',
+        href: '/finance/legacy-open-items?search=RE-A-1001',
+        score: 1,
+      },
+    ]);
+  });
+
+  it('is empty for input that is no document number (email, phone) and without a hit', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const p = provider(
+      createSearchProviders({ legacyDocument: { findMany } } as never),
+      'legacy_open_item',
+    );
+    expect(await p.search(ctx('max@example.test'))).toEqual([]);
+    expect(await p.search(ctx('RE-A-9999'))).toEqual([]);
+  });
+
+  it('is limited to the roles holding legacy_open_item.read', () => {
+    const p = provider(createSearchProviders({} as never), 'legacy_open_item');
+    expect([...p.allowedRoles].sort()).toEqual([
+      'ACCOUNTING',
+      'ADMIN',
+      'OWNER',
+    ]);
+    for (const role of ['SALES', 'TECH', 'DEMO', 'API_KEY']) {
+      expect(p.allowedRoles).not.toContain(role);
+    }
+  });
+
+  it('finds a part by EAN and shows how it matched', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'p9',
+        sku: 'OF-1',
+        name: 'Oil filter',
+        ean: '4009026100071',
+        oem_normalized: [],
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('4009026100071'));
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-a',
+      OR: expect.arrayContaining([{ ean: '4009026100071' }]),
+    });
+    expect(result.subtitle).toBe('OF-1 · EAN 4009026100071');
+  });
+
+  it('finds a part by OEM number with separators and labels the hit', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'p9',
+        sku: 'OF-1',
+        name: 'Oil',
+        ean: null,
+        oem_normalized: ['04E115561'],
+      },
+    ]);
+    const [result] = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('04E-115 561'));
+    expect(findMany.mock.calls[0][0].where.OR).toEqual(
+      expect.arrayContaining([{ oem_normalized: { has: '04E115561' } }]),
+    );
+    expect(result.subtitle).toBe('OF-1 · OEM 04E-115 561');
+  });
+});
+
+describe('fuzzy matching (AUT-1248)', () => {
+  const CUSTOMER = {
+    id: 'c1',
+    first_name: 'Max',
+    last_name: 'Mustermann',
+    company_name: null,
+    email: null,
+    phone: null,
+  };
+
+  function containsMatch(condition: any, row: any): boolean {
+    return Object.entries(condition).every(([field, filter]: [string, any]) =>
+      String(row[field] ?? '')
+        .toLowerCase()
+        .includes(String(filter.contains).toLowerCase()),
+    );
+  }
+
+  function whereMatches(where: any, row: any): boolean {
+    const group = (condition: any) =>
+      condition.AND
+        ? condition.AND.every((c: any) => containsMatch(c, row))
+        : containsMatch(condition, row);
+    return (where.OR ?? []).some(group);
+  }
+
+  /**
+   * Evaluates the candidate query against `rows` like the database would (fragment `contains`, AND/OR, `take`), in the
+   * provider's order. Queries that are not fragment candidate queries (exact, prefix, contains tiers) find nothing.
+   */
+  function candidateOnlyMock(field: string, rows: Record<string, unknown>[]) {
+    return jest.fn().mockImplementation((args: any) => {
+      const fragmentQuery = args.where.OR?.some(
+        (c: any) => c[field]?.contains || c.AND?.some((a: any) => a[field]),
+      );
+      return Promise.resolve(
+        fragmentQuery
+          ? rows
+              .filter((row) => whereMatches(args.where, row))
+              .slice(0, args.take)
+          : [],
+      );
+    });
+  }
+
+  it.each(['Musterman', 'Mustremann', 'Mustermnn'])(
+    'finds Max Mustermann for the typo %s as a tenant-scoped similarity hit',
+    async (typo) => {
+      const findMany = candidateOnlyMock('last_name', [CUSTOMER]);
+      const results = await provider(
+        createSearchProviders({ customer: { findMany } } as never),
+        'customer',
+      ).search(ctx(typo));
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({ id: 'c1', fuzzy: true });
+      expect(results[0].score).toBeLessThan(0.5);
+      for (const [{ where }] of findMany.mock.calls) {
+        expect(where.tenant_id).toBe('tenant-a');
+      }
+    },
+  );
+
+  it('finds the customer "Turboschrauber" for a typo', async () => {
+    const turbo = {
+      ...CUSTOMER,
+      id: 'c2',
+      first_name: 'Karl',
+      last_name: 'Turboschrauber',
+    };
+    const findMany = candidateOnlyMock('last_name', [turbo]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Turboschraber'));
+    expect(results).toMatchObject([{ id: 'c2', fuzzy: true }]);
+  });
+
+  it('still finds the target when more than 100 other rows share a fragment and sort before it', async () => {
+    const decoys = Array.from({ length: 150 }, (_, i) => ({
+      ...CUSTOMER,
+      id: `d${i}`,
+      first_name: 'Anna',
+      last_name: `${['Hart', 'Hof', 'Kauf', 'Leh', 'Her'][i % 5]}${i}mann`,
+    }));
+    const findMany = candidateOnlyMock('last_name', [...decoys, CUSTOMER]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Mustremann'));
+    expect(results).toMatchObject([{ id: 'c1', fuzzy: true }]);
+  });
+
+  it('finds the part "Bremsbelag" for "Bremsbelg" among many alphabetically earlier parts', async () => {
+    const decoys = Array.from({ length: 150 }, (_, i) => ({
+      id: `x${i}`,
+      sku: `X${i}`,
+      name: `Bremsscheibe ${i}`,
+      ean: null,
+      oem_normalized: [],
+    }));
+    const findMany = candidateOnlyMock('name', [
+      ...decoys,
+      {
+        id: 'p1',
+        sku: 'BB-1',
+        name: 'Bremsbelag vorne',
+        ean: null,
+        oem_normalized: [],
+      },
+    ]);
+    const results = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('Bremsbelg'));
+    expect(results).toMatchObject([{ id: 'p1', fuzzy: true }]);
+  });
+
+  it('does not return unrelated names', async () => {
+    const findMany = candidateOnlyMock('last_name', [
+      { ...CUSTOMER, last_name: 'Zimmermann', first_name: 'Anna' },
+    ]);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Musterman'));
+    expect(results).toEqual([]);
+  });
+
+  it('does not run similarity for a document number with a typo', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const results = await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('WO-2026-0002'));
+    expect(results).toEqual([]);
+    const customer = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ customer: { findMany: customer } } as never),
+      'customer',
+    ).search(ctx('WO-2026-0002'));
+    expect(customer).not.toHaveBeenCalled();
+  });
+
+  it('skips the similarity query when there are enough exact hits', async () => {
+    const rows = ['1', '2', '3'].map((id) => ({ ...CUSTOMER, id }));
+    const findMany = jest.fn().mockResolvedValue(rows);
+    const results = await provider(
+      createSearchProviders({ customer: { findMany } } as never),
+      'customer',
+    ).search(ctx('Mustermann'));
+    expect(results.every((result) => !result.fuzzy)).toBe(true);
+    for (const [{ take }] of findMany.mock.calls) {
+      expect(take).toBe(5);
+    }
+  });
+
+  it.each([
+    {
+      type: 'vendor' as const,
+      model: 'vendor',
+      q: 'Autotele Huber',
+      row: {
+        id: 'v1',
+        name: 'Autoteile Huber',
+        email: 'a@b.at',
+        account_number: 'K1',
+      },
+    },
+    {
+      type: 'employee' as const,
+      model: 'employee',
+      q: 'Hanes Gruber',
+      row: { id: 'e1', name: 'Hannes Gruber', user: null },
+    },
+  ])('wires the $type name', async ({ type, model, q, row }) => {
+    const findMany = candidateOnlyMock('name', [row]);
+    const found = await provider(
+      createSearchProviders({ [model]: { findMany } } as never),
+      type,
+    ).search(ctx(q));
+    expect(found).toMatchObject([{ id: row.id, fuzzy: true }]);
+  });
+
+  it('matches a plate with one differing character only', async () => {
+    const findMany = candidateOnlyMock('plate_normalized', [
+      {
+        id: 'v1',
+        make: 'VW',
+        model: 'Golf',
+        plate: 'W 12345 A',
+        plate_normalized: 'W12345A',
+        vin: null,
+        site_id: null,
+      },
+      {
+        id: 'v2',
+        make: 'VW',
+        model: 'Polo',
+        plate: 'W 99999 B',
+        plate_normalized: 'W99999B',
+        vin: null,
+        site_id: null,
+      },
+    ]);
+    const results = await provider(
+      createSearchProviders({ vehicle: { findMany } } as never),
+      'vehicle',
+    ).search(ctx('W 12845 A'));
+    expect(results).toMatchObject([{ id: 'v1', fuzzy: true }]);
+  });
+});
+
+describe('mechanic task provider and the TECH dead ends (AUT-1495)', () => {
+  const taskRow = {
+    id: 'task-1',
+    title: 'Ölservice',
+    workshop_order: {
+      order_number: 'WO-2026-0004',
+      site_id: 'site-a',
+      vehicle: { make: 'Renault', model: 'Clio', plate: 'W-90UA' },
+    },
+  };
+  const techCtx = (q: string) =>
+    ctx(q, {
+      role: 'TECH',
+      siteScope: { activeSiteId: 'site-a', siteIds: ['site-a'] },
+    });
+  const build = (findMany: jest.Mock) =>
+    provider(
+      createSearchProviders({ workshopTask: { findMany } } as never),
+      'mechanic_task',
+    );
+
+  it('is the only type TECH may receive; records that open blocked pages are office-only', () => {
+    const providers = createSearchProviders({} as never);
+    const forTech = providers.filter((p) => p.allowedRoles.includes('TECH'));
+    expect(forTech.map((p) => p.type)).toEqual(['mechanic_task']);
+    expect(provider(providers, 'mechanic_task').allowedRoles).toEqual(['TECH']);
+  });
+
+  it('opens the mechanic task for a plate hit, scoped to tenant, mechanic and open tasks', async () => {
+    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const hits = await build(findMany).search(techCtx('W-90UA'));
+
+    expect(hits[0]).toMatchObject({
+      type: 'mechanic_task',
+      id: 'task-1',
+      title: 'Ölservice',
+      subtitle: 'WO-2026-0004 · Renault Clio · W-90UA',
+      href: '/mechanic/tasks/task-1',
+      siteId: 'site-a',
+    });
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.tenant_id).toBe('tenant-a');
+    expect(where.status).toEqual({ not: 'DONE' });
+    expect(where.workshop_order.site_id).toEqual({ in: ['site-a'] });
+    const mechanic = {
+      tenant_id: 'tenant-a',
+      is_active: true,
+      role: 'MECHANIC',
+      user: {
+        OR: [{ firebaseUid: 'uid-1' }, { email: 'mech@example.test' }],
+      },
+    };
+    expect(where.AND[1].OR).toEqual([
+      { mechanic },
+      { mechanic_id: null, workshop_order: { mechanic } },
+    ]);
+  });
+
+  it('finds tasks by title and by order number', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).search(techCtx('Bremsbeläge'));
+    expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
+      title: { equals: 'Bremsbeläge', mode: 'insensitive' },
+    });
+    findMany.mockClear();
+    await build(findMany).search(techCtx('WO-2026-0004'));
+    expect(findMany.mock.calls[0][0].where.AND[0].OR).toContainEqual({
+      workshop_order: {
+        order_number: { equals: 'WO-2026-0004', mode: 'insensitive' },
+      },
+    });
+  });
+
+  it('returns nothing without a signed-in user and never queries tasks', async () => {
+    const findMany = jest.fn().mockResolvedValue([taskRow]);
+    const noUser = { ...techCtx('W-90UA'), authUser: null };
+    expect(await build(findMany).search(noUser)).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
+  const row = PROVIDER_FIXTURES.vehicle_notice.row;
+  const search = (findMany: jest.Mock, q: string) =>
+    provider(
+      createSearchProviders({ vehicleNotice: { findMany } } as never),
+      'vehicle_notice',
+    ).search(ctx(q));
+
+  it('WHEN searching "uia-rc-77" THEN the code is one hit that opens the filtered list', async () => {
+    const findMany = jest.fn().mockResolvedValue([row]);
+    const hits = await search(findMany, 'uia-rc-77');
+
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({
+      type: 'vehicle_notice',
+      id: 'UIA-RC-77',
+      title: 'UIA-RC-77',
+      subtitle: 'RECALL · Airbag',
+      href: '/vehicles/open-campaigns?code=UIA-RC-77',
+    });
+  });
+
+  it('matches a code fragment case-insensitively and only open campaigns and recalls of the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await search(findMany, 'rc-77');
+
+    const wheres = findMany.mock.calls.map(([args]) => args.where);
+    expect(wheres).toContainEqual(
+      expect.objectContaining({
+        external_ref: { contains: 'rc-77', mode: 'insensitive' },
+        tenant_id: 'tenant-a',
+        status: 'OPEN',
+        type: { in: ['CAMPAIGN', 'RECALL'] },
+      }),
+    );
+  });
+
+  it('shows every matching code once even when one code fills the read window', async () => {
+    const notice = (external_ref: string) => ({ external_ref, type: 'RECALL', title: 'Airbag' });
+    const crowded = Array.from({ length: 5 }, () => notice('BMW-77-A'));
+    const findMany = jest.fn(({ where }) => {
+      const excluded: string[] = where.external_ref.notIn ?? [];
+      if (excluded.length === 0) return Promise.resolve(crowded);
+      return Promise.resolve(excluded.includes('UIA-RC-77') ? [] : [notice('UIA-RC-77')]);
+    });
+
+    const hits = await search(findMany, '77');
+
+    expect(hits.map((hit) => hit.id)).toEqual(['BMW-77-A', 'UIA-RC-77']);
+    expect(findMany.mock.calls.map(([args]) => args.where.external_ref.notIn)).toContainEqual(['BMW-77-A']);
+    for (const [{ take }] of findMany.mock.calls) expect(take).toBe(5);
+  });
+
+  it('returns no hit for a notice without a code and issues no query for a uuid', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([{ external_ref: null, type: 'RECALL', title: 'x' }]);
+    expect(await search(findMany, 'UIA-RC-77')).toEqual([]);
+
+    findMany.mockClear();
+    await search(findMany, '3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b');
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it('is limited to the roles that may plan open campaigns', () => {
+    const p = provider(createSearchProviders({} as never), 'vehicle_notice');
+    const operation = OPERATION_TABLE['VehicleNoticeController.listOpen'];
+    if (operation.kind !== 'protected') throw new Error('expected a protected operation');
+    expect(operation.permissions).toEqual(['vehicle.notice.plan']);
+    expect([...p.allowedRoles].sort()).toEqual([...operation.legacy].sort());
+  });
+});

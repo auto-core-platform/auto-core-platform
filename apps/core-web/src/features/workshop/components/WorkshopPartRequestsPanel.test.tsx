@@ -1,0 +1,120 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { MemoryRouter } from 'react-router-dom'
+import { WorkshopPartRequestsPanel } from './WorkshopPartRequestsPanel'
+import { deWorkshop } from '@/test/de-workshop'
+import { changeUiLanguage } from '@/lib/i18n'
+import * as inventoryApi from '@/api/inventory'
+import * as workshopApi from '@/api/workshop-part-requests'
+
+const accessRole = vi.hoisted(() => ({ current: 'SALES' }))
+
+vi.mock('@/api/inventory')
+vi.mock('@/api/workshop-part-requests')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole: forRole } = await import('@/access/test-access')
+  return { useAccess: () => forRole(accessRole.current as never) }
+})
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
+const R = deWorkshop.pick.requests
+
+const request = {
+  lineItemId: 'line-1',
+  orderId: 'order-1',
+  orderNumber: 'WO-2026-0003',
+  taskId: 'task-1',
+  taskTitle: '§57a',
+  itemNo: 'WB-1009-BOS',
+  description: 'Wischerblatt',
+  qty: 1,
+  mechanicName: 'Lukas Hofer',
+  requestedAt: '2026-03-01T08:00:00.000Z',
+}
+
+function renderPanel() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <WorkshopPartRequestsPanel />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('WorkshopPartRequestsPanel', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    accessRole.current = 'SALES'
+    await changeUiLanguage('de')
+    mocked(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch' }] },
+    })
+    mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({ mutate: vi.fn(), isPending: false })
+  })
+  afterEach(cleanup)
+
+  it('shows who requested what and since when', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
+    renderPanel()
+    expect(screen.getByRole('heading', { name: R.title }).textContent).toBe(R.title)
+    expect(screen.getByText(/WB-1009-BOS · Wischerblatt × 1/).textContent).toBe('WB-1009-BOS · Wischerblatt × 1')
+    expect(screen.getByText(/WO-2026-0003 · Lukas Hofer/).textContent).toMatch(/^WO-2026-0003 · Lukas Hofer · .+/)
+  })
+
+  it('links the chosen catalog article to the request', async () => {
+    const mutate = vi.fn((_vars, options) => options.onSuccess())
+    mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({ mutate, isPending: false })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.assign }))
+    fireEvent.click(await screen.findByText('WB-1034-BOS'))
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith(
+        { lineItemId: 'line-1', catalogItemId: 'catalog-1' },
+        expect.any(Object),
+      ),
+    )
+    expect(toast.success).toHaveBeenCalledWith(R.assigned)
+  })
+
+  it('reports a failed assignment', async () => {
+    const mutate = vi.fn((_vars, options) => options.onError(new Error('boom')))
+    mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({ mutate, isPending: false })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.assign }))
+    fireEvent.click(await screen.findByText('WB-1034-BOS'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(R.assignFailed))
+  })
+
+  it('renders nothing without open requests', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [], isError: false })
+    const { container } = renderPanel()
+    expect(container.textContent).toBe('')
+  })
+
+  it('tags the assign button with its registry action id', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
+    renderPanel()
+    expect(screen.getByRole('button', { name: R.assign }).getAttribute('data-action-id')).toBe('workshopPartRequest.assign')
+  })
+
+  it('shows the load error', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: undefined, isError: true })
+    renderPanel()
+    expect(screen.getByRole('alert').textContent).toBe(R.loadFailed)
+  })
+
+  it('renders nothing and does not fetch for roles without task write access', () => {
+    accessRole.current = 'ACCOUNTING'
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [], isError: false })
+    const { container } = renderPanel()
+    expect(container.textContent).toBe('')
+    expect(workshopApi.useWorkshopPartRequests).toHaveBeenCalledWith(false)
+  })
+})

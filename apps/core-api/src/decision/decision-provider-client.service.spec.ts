@@ -98,6 +98,24 @@ describe('DecisionProviderClient', () => {
     });
   });
 
+  it('aborts the signal handed to the provider when the timer fires', async () => {
+    process.env.DECISION_HTTP_TIMEOUT_MS = '20';
+    let received: AbortSignal | undefined;
+    const client = buildClient(
+      jest.fn(
+        (_input: DecisionChoiceInput, options?: { signal?: AbortSignal }) => {
+          received = options?.signal;
+          return new Promise<never>(() => undefined);
+        },
+      ),
+    );
+
+    await expect(client.ask(INPUT, Date.now() + 5_000)).resolves.toMatchObject({
+      reason: 'timeout',
+    });
+    expect(received?.aborted).toBe(true);
+  });
+
   it('bounds the call by the remaining budget when that is shorter than the env timeout', async () => {
     const client = buildClient(
       jest.fn(() => new Promise<never>(() => undefined)),

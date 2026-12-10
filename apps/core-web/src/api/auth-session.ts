@@ -5,6 +5,8 @@ import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 import { firebaseAuth } from '@/lib/firebase'
 import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 import { isMechanicPath } from '@/lib/shell-paths'
+import { createHttpError } from '@/lib/error-utils'
+import { TENANT_INACTIVE_CODE } from '@/auth/tenant-inactive-session-error'
 
 export type AuthSession = components['schemas']['AuthSessionResponseDto']
 export type AuthSessionTenant = components['schemas']['AuthSessionTenantDto']
@@ -81,6 +83,9 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   const tyreQrScanEnabled =
     window.localStorage.getItem('e2e-tyre-qr-scan-enabled') === 'true'
 
+  const tyreStorageReceiptEnabled =
+    window.localStorage.getItem('e2e-tyre-storage-receipt-enabled') === 'true'
+
   const platformRole =
     window.localStorage.getItem('e2e-platform-role') === 'SUPER_ADMIN'
       ? ('SUPER_ADMIN' as const)
@@ -92,6 +97,7 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     platformRole,
     activeSiteId,
     tyreQrScanEnabled,
+    tyreStorageReceiptEnabled,
     bankReconciliationEnabled,
     tyrePrepareListEnabled,
     customFieldsEnabled,
@@ -126,6 +132,10 @@ export function useAuthSession(userKey?: string | null, enabled = true) {
     enabled: enabled && Boolean(resolvedUserKey),
     queryFn: async ({ signal }) => {
       if (isE2EAuthBypassEnabled() && !isE2ETestTokenAuthEnabled()) {
+        if (window.localStorage.getItem('e2e-no-membership') === 'tenant-inactive') {
+          // Mirrors GET /api/auth/me for a member whose tenant was deactivated (AUT-1505).
+          throw createHttpError(TENANT_INACTIVE_CODE, 401, { code: TENANT_INACTIVE_CODE })
+        }
         if (window.localStorage.getItem('e2e-no-membership') === 'true') {
           // Mirrors GET /api/auth/me for a user whose tenant memberships are all inactive.
           throw Object.assign(new Error('No tenant membership found for authenticated user.'), { status: 401 })

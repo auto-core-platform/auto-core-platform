@@ -25,9 +25,9 @@ const WIDGET = {
 }
 
 async function seedWidget(page: Page) {
-  await page.addInitScript((value: string) => {
-    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', value)
-  }, JSON.stringify([WIDGET]))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [WIDGET] }) }),
+  )
 }
 
 const WATCHED = /\/api\/(vehicle-stock\/reports\/stock-age|reports\/workshop-kpis|inventory)/
@@ -78,7 +78,7 @@ test.describe('AUT-1253: dashboard card error states', () => {
 
     await page.goto('/dashboard')
 
-    const card = page.getByRole('link').filter({ hasText: 'Standzeit' })
+    const card = page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: /Standzeit/ }) })
     await expect(card.getByText(DE_COMMON.dashboard.cardLoadFailed)).toBeVisible()
     await expect(card.getByText('€ 0,00')).toHaveCount(0)
     await expect(card.getByRole('button', { name: DE_COMMON.dashboard.retry })).toBeVisible()
@@ -135,7 +135,7 @@ test.describe('AUT-1253: dashboard card error states', () => {
 
     await page.goto('/dashboard')
 
-    const card = page.getByRole('link').filter({ hasText: 'Standzeit' })
+    const card = page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: /Standzeit/ }) })
     await expect(card.getByText('0', { exact: true })).toBeVisible()
     await expect(card.getByRole('button', { name: DE_COMMON.dashboard.retry })).toHaveCount(0)
     await attach(page, testInfo, 'dashboard-stock-age-zero-de-desktop')
@@ -247,7 +247,7 @@ test.describe('AUT-1253: dashboard card error states', () => {
 
     await page.goto('/dashboard')
 
-    const card = page.getByRole('link').filter({ hasText: 'Standzeit' })
+    const card = page.locator('.rounded-xl').filter({ has: page.getByRole('link', { name: /Standzeit/ }) })
     await expect(card).toBeVisible()
     await expect(card.getByText(/Kostenbasis/)).toHaveCount(0)
     await expect(card.getByText(DE_COMMON.dashboard.cardLoadFailed)).toHaveCount(0)

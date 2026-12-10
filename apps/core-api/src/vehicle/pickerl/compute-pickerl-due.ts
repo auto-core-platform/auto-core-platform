@@ -16,7 +16,8 @@ import {
   type PickerlRuleSetId,
 } from './pickerl-rule-sets.js';
 
-export type PickerlDueStatus = 'OK' | 'DUE_SOON' | 'OVERDUE' | 'UNKNOWN';
+export type PickerlDueStatus =
+  'OK' | 'DUE_SOON' | 'IN_GRACE' | 'OVERDUE' | 'UNKNOWN';
 
 export type PickerlWarning = {
   code: string;
@@ -36,6 +37,10 @@ export type PickerlVehicleInput = {
 export type PickerlDueResult = {
   due_month: string | null;
   status: PickerlDueStatus;
+  /** Last day (YYYY-MM-DD) the sticker is still tolerated, 2027 cap included. */
+  latest_valid_until: string | null;
+  /** Whole days from `onDate` (UTC day) to `latest_valid_until`; only while DUE_SOON or IN_GRACE. */
+  days_remaining: number | null;
   rule_id: PickerlRuleSetId;
   warnings: PickerlWarning[];
 };
@@ -56,6 +61,12 @@ const WKO_GUIDANCE_WARNING: PickerlWarning = {
   code: 'WKO_GUIDANCE_NOT_RIS_VERIFIED',
   message:
     'Interval and tolerance tables follow WKO guidance pages; they are not individually cross-checked against RIS §57a in this engine.',
+};
+
+const FIRST_REGISTRATION_MISSING_WARNING: PickerlWarning = {
+  code: 'FIRST_REGISTRATION_MISSING',
+  message:
+    'First registration missing and no inspection recorded — due date cannot be calculated.',
 };
 
 const NO_INSPECTION_RECORDS_WARNING: PickerlWarning = {
@@ -101,18 +112,6 @@ function computeDueFromFirstRegistration(
   return addYears(anchor, years);
 }
 
-function computeDueAfterInspection(
-  firstRegistration: Date,
-  records: PickerlInspectionRecordInput[],
-  ruleSet: PickerlRuleSet,
-): YearMonth {
-  const latest = records[records.length - 1];
-  if (latest) {
-    return recordDueMonth(latest);
-  }
-  return computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
-}
-
 function usesTransition2027Tolerance(dueMonth: YearMonth): boolean {
   return dueMonth.year === 2027 && dueMonth.month >= 1 && dueMonth.month <= 10;
 }
@@ -144,7 +143,36 @@ export function isInsideToleranceWindow(
   ruleSet: PickerlRuleSet,
 ): boolean {
   const tolerance = resolveTolerance(ruleSet, dueMonth, []);
-  return computeStatus(onDate, dueMonth, tolerance) === 'DUE_SOON';
+  const status = computeStatus(onDate, dueMonth, tolerance);
+  return status === 'DUE_SOON' || status === 'IN_GRACE';
+}
+
+/** End of the tolerance (last tolerated day), capped by the 2027 transition rule. */
+function resolveLateEnd(
+  dueMonth: YearMonth,
+  tolerance: ResolvedTolerance,
+): Date {
+  const lateEnd = endOfMonthUtc(addMonths(dueMonth, tolerance.monthsAfter));
+  if (
+    tolerance.lateEndCap &&
+    compareUtcDates(lateEnd, tolerance.lateEndCap) > 0
+  ) {
+    return tolerance.lateEndCap;
+  }
+  return lateEnd;
+}
+
+/** Status of a due month on `onDate` under `ruleSet`, the same decision `computePickerlDue` takes. */
+export function pickerlStatusForDueMonth(
+  onDate: Date,
+  dueMonth: YearMonth,
+  ruleSet: PickerlRuleSet,
+): PickerlDueStatus {
+  return computeStatus(
+    onDate,
+    dueMonth,
+    resolveTolerance(ruleSet, dueMonth, []),
+  );
 }
 
 function computeStatus(
@@ -155,13 +183,7 @@ function computeStatus(
   const earlyStart = startOfMonthUtc(
     addMonths(dueMonth, -tolerance.monthsBefore),
   );
-  let lateEnd = endOfMonthUtc(addMonths(dueMonth, tolerance.monthsAfter));
-  if (
-    tolerance.lateEndCap &&
-    compareUtcDates(lateEnd, tolerance.lateEndCap) > 0
-  ) {
-    lateEnd = tolerance.lateEndCap;
-  }
+  const lateEnd = resolveLateEnd(dueMonth, tolerance);
 
   if (compareUtcDates(onDate, earlyStart) < 0) {
     return 'OK';
@@ -169,30 +191,45 @@ function computeStatus(
   if (compareUtcDates(onDate, lateEnd) > 0) {
     return 'OVERDUE';
   }
+  // Due month over, tolerance still running: the customer must act before `lateEnd`.
+  if (compareUtcDates(onDate, endOfMonthUtc(dueMonth)) > 0) {
+    return 'IN_GRACE';
+  }
   return 'DUE_SOON';
 }
 
+const MS_PER_DAY = 86_400_000;
+
+function utcDayStart(date: Date): number {
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function toDateOnly(date: Date): string {
+  return date.toISOString().split('T')[0];
+}
+
 function computeAustauschplaketteMonth(
-  firstRegistration: Date,
+  firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
-): YearMonth {
-  if (records.length === 0) {
-    return addYears(toYearMonthFromDate(firstRegistration), 4);
-  }
+): YearMonth | null {
   const latest = records[records.length - 1];
-  if (!latest) {
-    return addYears(toYearMonthFromDate(firstRegistration), 4);
+  if (latest) {
+    return addYears(toYearMonthFromDate(toDate(latest.inspected_on)), 2);
   }
-  return addYears(toYearMonthFromDate(toDate(latest.inspected_on)), 2);
+  return firstRegistration
+    ? addYears(toYearMonthFromDate(firstRegistration), 4)
+    : null;
 }
 
 function buildAustauschWarning(
-  firstRegistration: Date,
+  firstRegistration: Date | null,
   records: PickerlInspectionRecordInput[],
-): PickerlWarning {
-  const austauschMonth = formatYearMonth(
-    computeAustauschplaketteMonth(firstRegistration, records),
-  );
+): PickerlWarning | null {
+  const month = computeAustauschplaketteMonth(firstRegistration, records);
+  if (!month) {
+    return null;
+  }
+  const austauschMonth = formatYearMonth(month);
   return {
     code: 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
     message: `Austauschplakette punching hint: ${austauschMonth} (WKO §4; WKO-sourced, not RIS-verified; issuance not tracked in ACP).`,
@@ -207,26 +244,38 @@ export function computePickerlDue(
 ): PickerlDueResult {
   const warnings: PickerlWarning[] = [ASSUMED_M1_WARNING, WKO_GUIDANCE_WARNING];
 
-  if (!vehicle.first_registration_date) {
+  const ruleSet = resolvePickerlRuleSet(onDate, ruleSetVersion);
+  const firstRegistration = vehicle.first_registration_date
+    ? toDate(vehicle.first_registration_date)
+    : null;
+  const orderedRecords = sortRecords(records);
+  const latestRecord = orderedRecords[orderedRecords.length - 1];
+
+  if (onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
+    const austausch = buildAustauschWarning(firstRegistration, orderedRecords);
+    if (austausch) {
+      warnings.push(austausch);
+    }
+  }
+
+  // The Erstzulassung is only needed for the first due month; once an
+  // inspection exists, its sticker month defines the next due month.
+  let dueMonth: YearMonth;
+  if (latestRecord) {
+    dueMonth = recordDueMonth(latestRecord);
+  } else if (firstRegistration) {
+    dueMonth = computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
+  } else {
+    warnings.push(FIRST_REGISTRATION_MISSING_WARNING);
     return {
       due_month: null,
       status: 'UNKNOWN',
-      rule_id: resolvePickerlRuleSet(onDate, ruleSetVersion).id,
+      latest_valid_until: null,
+      days_remaining: null,
+      rule_id: ruleSet.id,
       warnings,
     };
   }
-
-  const ruleSet = resolvePickerlRuleSet(onDate, ruleSetVersion);
-  const firstRegistration = toDate(vehicle.first_registration_date);
-  const orderedRecords = sortRecords(records);
-
-  if (onDate >= new Date(`${KFG42_EFFECTIVE_DATE}T00:00:00.000Z`)) {
-    warnings.push(buildAustauschWarning(firstRegistration, orderedRecords));
-  }
-
-  const dueMonth = orderedRecords.length
-    ? computeDueAfterInspection(firstRegistration, orderedRecords, ruleSet)
-    : computeDueFromFirstRegistration(firstRegistration, ruleSet, 0);
 
   const tolerance = resolveTolerance(ruleSet, dueMonth, warnings);
   const status = computeStatus(onDate, dueMonth, tolerance);
@@ -236,14 +285,22 @@ export function computePickerlDue(
     return {
       due_month: null,
       status: 'UNKNOWN',
+      latest_valid_until: null,
+      days_remaining: null,
       rule_id: ruleSet.id,
       warnings,
     };
   }
 
+  const lateEnd = resolveLateEnd(dueMonth, tolerance);
+  const running = status === 'DUE_SOON' || status === 'IN_GRACE';
   return {
     due_month: formatYearMonth(dueMonth),
     status,
+    latest_valid_until: toDateOnly(lateEnd),
+    days_remaining: running
+      ? Math.round((utcDayStart(lateEnd) - utcDayStart(onDate)) / MS_PER_DAY)
+      : null,
     rule_id: ruleSet.id,
     warnings,
   };

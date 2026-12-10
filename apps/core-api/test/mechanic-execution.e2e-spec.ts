@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Prisma, WorkshopMediaPurpose } from '@prisma/client';
 import { Test, TestingModule } from '@nestjs/testing';
+import { createHash } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
@@ -125,6 +126,17 @@ describe('Mechanic Execution Engine (e2e)', () => {
         },
       });
       mechanicId = mechanic.id;
+
+      // AUT-1492: starting a task needs an attendance (clocked in).
+      await basePrisma.attendanceEvent.create({
+        data: {
+          tenant_id: tenantId,
+          employee_id: mechanic.id,
+          type: 'CLOCK_IN',
+          source: 'SELF',
+          occurred_at: new Date(Date.now() - 60_000),
+        },
+      });
 
       const customer = await basePrisma.customer.create({
         data: {
@@ -351,6 +363,173 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(replay.body.proposalId).toBe(res.body.proposalId);
   });
 
+  // ─── Mechanic finding de-duplication (AUT-1487) ──────────────────────────
+
+  async function createFindingTask(title: string, notes: string) {
+    return runWithTenantContext(tenantId, async () => {
+      const task = await basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title,
+          sequence: 90,
+          status: 'NOT_STARTED',
+          mechanic_notes: notes,
+        },
+      });
+      return task.id;
+    });
+  }
+
+  function postFinding(forTaskId: string, commandId: string) {
+    return request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${forTaskId}/findings`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ command_id: commandId })
+      .expect(201);
+  }
+
+  function countPendingFindings(forTaskId: string) {
+    return prisma.agentProposal.count({
+      where: {
+        tenant_id: tenantId,
+        action_type: 'workshop_order.mechanic_finding',
+        status: 'PENDING',
+        payload_json: { path: ['workshop_task_id'], equals: forTaskId },
+      },
+    });
+  }
+
+  it('POST /tasks/:taskId/findings with a new command_id and the same text returns the open proposal', async () => {
+    const dedupTaskId = await createFindingTask(
+      'Dedup same text',
+      'Brake discs below minimum thickness',
+    );
+
+    const first = await postFinding(
+      dedupTaskId,
+      '51500000-0000-4000-8000-000000001487',
+    );
+    const second = await postFinding(
+      dedupTaskId,
+      '51500000-0000-4000-8000-000000001488',
+    );
+
+    expect(second.body.proposalId).toBe(first.body.proposalId);
+    expect(second.body.status).toBe('PENDING');
+    expect(second.body.createdAt).toBe(first.body.createdAt);
+    expect(await countPendingFindings(dedupTaskId)).toBe(1);
+  });
+
+  it('POST /tasks/:taskId/findings with changed notes creates a new proposal', async () => {
+    const changedTaskId = await createFindingTask(
+      'Dedup changed text',
+      'Brake discs below minimum thickness',
+    );
+    const first = await postFinding(
+      changedTaskId,
+      '51500000-0000-4000-8000-000000001489',
+    );
+
+    await request(app.getHttpServer())
+      .patch(`/api/mechanic/tasks/${changedTaskId}/diagnostics`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ mechanicNotes: 'Brake discs below minimum, pads worn too' })
+      .expect(200);
+    const second = await postFinding(
+      changedTaskId,
+      '51500000-0000-4000-8000-00000000148a',
+    );
+
+    expect(second.body.proposalId).not.toBe(first.body.proposalId);
+    expect(await countPendingFindings(changedTaskId)).toBe(2);
+  });
+
+  it('POST /tasks/:taskId/findings does not reuse a proposal of another tenant', async () => {
+    const notes = 'Cross tenant identical text';
+    const crossTaskId = await createFindingTask('Dedup cross tenant', notes);
+    const foreign = await createTestTenant(basePrisma, 'mech-dedup-foreign');
+    try {
+      await runWithTenantContext(foreign.tenantId, async () => {
+        await basePrisma.agentProposal.create({
+          data: {
+            tenant_id: foreign.tenantId,
+            trace_id: '51500000-0000-4000-8000-00000000148b',
+            action_type: 'workshop_order.mechanic_finding',
+            status: 'PENDING',
+            payload_json: {
+              workshop_task_id: crossTaskId,
+              finding: {
+                text: notes,
+                text_sha256: createHash('sha256').update(notes).digest('hex'),
+              },
+            },
+          },
+        });
+      });
+
+      const res = await postFinding(
+        crossTaskId,
+        '51500000-0000-4000-8000-00000000148c',
+      );
+
+      expect(res.body.traceId).toBe('51500000-0000-4000-8000-00000000148c');
+      expect(await countPendingFindings(crossTaskId)).toBe(1);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, foreign.tenantId);
+    }
+  });
+
+  it('GET /tasks/:taskId returns the latest finding with status and text', async () => {
+    const detailTaskId = await createFindingTask(
+      'Latest finding detail',
+      'Wheel bearing play',
+    );
+    const before = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${detailTaskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(before.body.latestFinding).toBeNull();
+
+    const sent = await postFinding(
+      detailTaskId,
+      '51500000-0000-4000-8000-00000000148d',
+    );
+    const after = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${detailTaskId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(after.body.latestFinding).toMatchObject({
+      proposalId: sent.body.proposalId,
+      status: 'PENDING',
+      text: 'Wheel bearing play',
+    });
+  });
+
+  it('POST /tasks/:taskId/findings rejects non-TECH token with 403 and writes nothing', async () => {
+    const deniedTaskId = await createFindingTask(
+      'Finding denied',
+      'Should never be proposed',
+    );
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${deniedTaskId}/findings`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ command_id: '51500000-0000-4000-8000-00000000148e' })
+      .expect(403);
+
+    expect(
+      await prisma.agentProposal.count({
+        where: {
+          tenant_id: tenantId,
+          action_type: 'workshop_order.mechanic_finding',
+          payload_json: { path: ['workshop_task_id'], equals: deniedTaskId },
+        },
+      }),
+    ).toBe(0);
+  });
+
   it('POST /tasks/:taskId/findings attaches only GENERAL workshop media', async () => {
     const checkInId = '51500000-0000-4000-8000-000000000558';
     const generalMediaId = '51500000-0000-4000-8000-000000000559';
@@ -499,6 +678,25 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body).not.toHaveProperty('lineTotal');
   });
 
+  it('POST /tasks/:taskId/parts rejects a huge quantity with 400 PART_REQUEST_QTY_TOO_LARGE, not 500', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: 'x', description: 'y', qty: 100000000 })
+      .expect(400);
+
+    expect(res.body.code).toBe('PART_REQUEST_QTY_TOO_LARGE');
+    expect(res.body.max).toBe(999);
+  });
+
+  it('POST /tasks/:taskId/parts rejects more than 3 decimal places with 400', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ itemNo: 'x', description: 'y', qty: 1.2345 })
+      .expect(400);
+  });
+
   it('GET /queue lists a free-text part line with REQUESTED status', async () => {
     const createRes = await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)
@@ -569,6 +767,38 @@ describe('Mechanic Execution Engine (e2e)', () => {
       where: { tenant_id: tenantId, item_no: itemNo },
     });
     expect(lines).toBe(0);
+  });
+
+  it('POST /tasks/:taskId/parts accepts a description-only request as a free-text line (AUT-1484)', async () => {
+    const description = `Ölfilter ohne Nummer ${Date.now()}`;
+    const res = await request(app.getHttpServer())
+      .post(`/api/mechanic/tasks/${taskCId}/parts`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ description, qty: 1 })
+      .expect(201);
+    expect(res.body).not.toHaveProperty('unitPrice');
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { tenant_id: tenantId, description },
+    });
+    expect(line.catalog_item_id).toBeNull();
+    expect(line.item_no).toBe('');
+  });
+
+  it('GET /tasks/:taskId/part-suggestions returns no prices and rejects non-TECH with 403 (AUT-1484)', async () => {
+    const res = await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}/part-suggestions`)
+      .query({ q: 'oil' })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(JSON.stringify(res.body)).not.toMatch(/price/i);
+
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${taskCId}/part-suggestions`)
+      .query({ q: 'oil' })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(403);
   });
 
   // ─── Parts handover (AUT-2039) ────────────────────────────────────────────
@@ -747,7 +977,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/mechanic/tasks/${taskCId}/parts`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ description: 'Missing itemNo', qty: 1 })
+      .send({ itemNo: 'NO-DESCRIPTION', qty: 1 })
       .expect(400);
   });
 
@@ -917,6 +1147,118 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .send({ mimeType: 'image/jpeg', sizeBytes: 1024 })
       .expect(422);
   });
+
+  // ─── AUT-1492: attendance on start ───────────────────────────────────────
+
+  describe('start while not clocked in (AUT-1492)', () => {
+    const clock = (type: 'CLOCK_OUT' | 'PAUSE', offsetMs: number) =>
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: mechanicId,
+            type,
+            source: 'SELF',
+            occurred_at: new Date(Date.now() + offsetMs),
+          },
+        }),
+      );
+    const lastAttendance = async () =>
+      runWithTenantContext(tenantId, () =>
+        basePrisma.attendanceEvent.findFirst({
+          where: { tenant_id: tenantId, employee_id: mechanicId },
+          orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+        }),
+      );
+
+    it('refuses the start with MECHANIC_ATTENDANCE_REQUIRED and keeps labor and attendance untouched', async () => {
+      await clock('CLOCK_OUT', 1_000);
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(409);
+
+      expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+      expect((await lastAttendance())?.type).toBe('CLOCK_OUT');
+      const entries = await runWithTenantContext(tenantId, () =>
+        basePrisma.laborEntry.count({
+          where: { tenant_id: tenantId, workshop_task_id: taskCId },
+        }),
+      );
+      expect(entries).toBe(0);
+    });
+
+    it('clocks in and starts in one request with clockIn: true', async () => {
+      await clock('CLOCK_OUT', 1_500);
+      const clockIns = () =>
+        runWithTenantContext(tenantId, () =>
+          basePrisma.attendanceEvent.count({
+            where: {
+              tenant_id: tenantId,
+              employee_id: mechanicId,
+              type: 'CLOCK_IN',
+            },
+          }),
+        );
+      const before = await clockIns();
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ clockIn: true })
+        .expect(200);
+
+      expect(res.body.taskStatus).toBe('IN_PROGRESS');
+      expect(res.body.hasOpenLaborEntry).toBe(true);
+      expect((await lastAttendance())?.type).toBe('CLOCK_IN');
+      expect(await clockIns()).toBe(before + 1);
+    });
+
+    it('also refuses the start after a PAUSE punch', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/pause`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ pauseReason: 'OTHER' })
+        .expect(200);
+      await clock('PAUSE', 2_000);
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/start`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(409);
+
+      expect(res.body.code).toBe('MECHANIC_ATTENDANCE_REQUIRED');
+    });
+  });
+
+  it.each(['start', 'switch'])(
+    'POST /tasks/:taskId/%s with clockIn rejects non-TECH token with 403 and writes nothing (AUT-1492)',
+    async (action) => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      const count = () =>
+        runWithTenantContext(tenantId, async () => ({
+          attendance: await basePrisma.attendanceEvent.count({
+            where: { tenant_id: tenantId },
+          }),
+          labor: await basePrisma.laborEntry.count({
+            where: { tenant_id: tenantId },
+          }),
+        }));
+      const before = await count();
+
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${taskCId}/${action}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ clockIn: true, previousPauseReason: 'WAITING_PARTS' })
+        .expect(403);
+
+      expect(await count()).toEqual(before);
+    },
+  );
 
   // ─── Tenant isolation ─────────────────────────────────────────────────────
 

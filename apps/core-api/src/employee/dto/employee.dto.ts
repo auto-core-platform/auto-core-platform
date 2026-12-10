@@ -126,6 +126,18 @@ export class UpdateEmployeeDto {
   @IsBoolean()
   isActive?: boolean;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) ' +
+      'to this active mechanic, or null to clear the mechanic assignment.',
+  })
+  @IsOptional()
+  @IsUUID()
+  reassignOpenOrdersTo?: string | null;
+
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
   @IsInt()
@@ -231,6 +243,20 @@ export class EmployeeResponseDto {
 
   @ApiPropertyOptional({
     nullable: true,
+    type: String,
+    description: 'E-mail of the linked login (same tenant only), or null.',
+  })
+  userEmail!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Display name of the linked login, or null when it has none.',
+  })
+  userDisplayName!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
     description:
       'Preferred source language for this employee voice notes (BCP-47).',
     example: 'pl-PL',
@@ -252,6 +278,13 @@ export class EmployeeResponseDto {
 
   @ApiProperty()
   remainingLeaveMinutes!: number;
+
+  @ApiProperty({
+    description:
+      'Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.',
+    example: 480,
+  })
+  averageWorkdayMinutes!: number;
 
   @ApiProperty()
   createdAt!: Date;
@@ -291,4 +324,23 @@ export class EmployeeDeleteResponseDto {
 
   @ApiPropertyOptional()
   deleted?: boolean;
+}
+
+export class EmployeeOpenOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
+  status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+}
+
+export class EmployeeOpenOrdersResponseDto {
+  @ApiProperty()
+  count!: number;
+
+  @ApiProperty({ type: [EmployeeOpenOrderDto] })
+  orders!: EmployeeOpenOrderDto[];
 }

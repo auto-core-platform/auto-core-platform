@@ -30,7 +30,9 @@ const HEADERS = [
 
 const IDENTITY_MAPPING = Object.fromEntries(HEADERS.map((h) => [h, h]));
 
-function makeRecord(overrides: Record<string, string> = {}): Record<string, string> {
+function makeRecord(
+  overrides: Record<string, string> = {},
+): Record<string, string> {
   return {
     external_id: 'TYRE-001',
     customer_external_id: 'CUST-001',
@@ -84,7 +86,9 @@ function makeRecord(overrides: Record<string, string> = {}): Record<string, stri
   };
 }
 
-function makeCtx(overrides: Partial<TyreSetPlanContext> = {}): TyreSetPlanContext {
+function makeCtx(
+  overrides: Partial<TyreSetPlanContext> = {},
+): TyreSetPlanContext {
   return {
     customerIdByExternalId: new Map([['CUST-001', 'cust-uuid-1']]),
     vehicleByExternalId: new Map([
@@ -153,8 +157,20 @@ describe('planTyreSetRows', () => {
           record: makeRecord({
             tyre_count: '5',
             positions_json: JSON.stringify({
-              FL: { brand: null, model: null, dimension: null, dot_code: '1024', tread_depth_mm: '6.50' },
-              SPARE_1: { brand: null, model: null, dimension: null, dot_code: '1024', tread_depth_mm: '7.00' },
+              FL: {
+                brand: null,
+                model: null,
+                dimension: null,
+                dot_code: '1024',
+                tread_depth_mm: '6.50',
+              },
+              SPARE_1: {
+                brand: null,
+                model: null,
+                dimension: null,
+                dot_code: '1024',
+                tread_depth_mm: '7.00',
+              },
             }),
           }),
         },
@@ -207,23 +223,26 @@ describe('planTyreSetRows', () => {
       'a tread depth given as a JSON number',
       `{"FL":${fullPosition({ tread_depth_mm: 6.5 })}}`,
     ],
-  ])('rejects positions_json with %s', (_case, positionsJson, overrides = {}) => {
-    const [result] = planTyreSetRows(
-      [
-        {
-          rowNo: 1,
-          record: makeRecord({ ...overrides, positions_json: positionsJson }),
-        },
-      ],
-      IDENTITY_MAPPING,
-      makeCtx(),
-    );
+  ])(
+    'rejects positions_json with %s',
+    (_case, positionsJson, overrides = {}) => {
+      const [result] = planTyreSetRows(
+        [
+          {
+            rowNo: 1,
+            record: makeRecord({ ...overrides, positions_json: positionsJson }),
+          },
+        ],
+        IDENTITY_MAPPING,
+        makeCtx(),
+      );
 
-    expect(result.action).toBe(ImportRowAction.ERROR);
-    expect(result.errors.map((error) => error.field)).toContain(
-      'positions_json',
-    );
-  });
+      expect(result.action).toBe(ImportRowAction.ERROR);
+      expect(result.errors.map((error) => error.field)).toContain(
+        'positions_json',
+      );
+    },
+  );
 
   // Catches IN_STORAGE rows with unknown facts being created without the spec's incomplete-data warnings.
   it('warns per unknown fact on an IN_STORAGE row and still creates it', () => {
@@ -496,7 +515,12 @@ describe('planTyreSetRows', () => {
     const offResults = planTyreSetRows(
       rows,
       IDENTITY_MAPPING,
-      makeCtx({ options: { cutover_date: '2026-11-01', include_returned_history: false } }),
+      makeCtx({
+        options: {
+          cutover_date: '2026-11-01',
+          include_returned_history: false,
+        },
+      }),
     );
     expect(offResults.map((r) => r.action)).toEqual([
       ImportRowAction.SKIP,
@@ -506,7 +530,9 @@ describe('planTyreSetRows', () => {
     const onResults = planTyreSetRows(
       rows,
       IDENTITY_MAPPING,
-      makeCtx({ options: { cutover_date: '2026-11-01', include_returned_history: true } }),
+      makeCtx({
+        options: { cutover_date: '2026-11-01', include_returned_history: true },
+      }),
     );
     expect(onResults[0].action).toBe(ImportRowAction.CREATE);
     expect(onResults[1].action).toBe(ImportRowAction.SKIP);

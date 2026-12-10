@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
 import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -7,9 +8,12 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
+import { PlannerMechanicContext } from '@/components/workshop/planner/planner-mechanic-context'
 import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
+import { PlannerOnlineRequestBar } from '@/components/workshop/planner/PlannerOnlineRequestBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
+import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
@@ -65,12 +69,14 @@ type WorkshopPlannerPageViewProps = {
   anchorDate: string
   shiftAnchor: (days: number) => void
   pendingMoves: ReadonlySet<string>
+  extendBooking?: PlannerExtendHandler
   isLoading: boolean
   bays: PlannerBayLike[]
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
+  onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   plannerTimezone: string
   subtitle: string
   weekDates: string[]
@@ -100,12 +106,14 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     anchorDate,
     shiftAnchor,
     pendingMoves,
+    extendBooking,
     isLoading,
     bays,
     openings,
     holidays,
     bookings,
     employeesAway,
+    onlineRequests,
     plannerTimezone,
     subtitle,
     weekDates,
@@ -182,11 +190,13 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             viewMode={viewMode}
             anchorDate={anchorDate}
             pendingMoves={pendingMoves}
+            extendBooking={extendBooking}
             bays={bays}
             openings={openings}
             holidays={holidays}
             bookings={bookings}
             employeesAway={employeesAway}
+            onlineRequests={onlineRequests}
             plannerTimezone={plannerTimezone}
             weekDates={weekDates}
             daySlots={daySlots}
@@ -222,11 +232,13 @@ type WorkshopPlannerBoardProps = Pick<
   | 'showDay'
   | 'anchorDate'
   | 'pendingMoves'
+  | 'extendBooking'
   | 'bays'
   | 'openings'
   | 'holidays'
   | 'bookings'
   | 'employeesAway'
+  | 'onlineRequests'
   | 'plannerTimezone'
   | 'weekDates'
   | 'daySlots'
@@ -235,16 +247,64 @@ type WorkshopPlannerBoardProps = Pick<
   | 'drag'
 >
 
+function PlannerBookingDragOverlay({
+  drag,
+  viewMode,
+  anchorDate,
+  timezone,
+}: {
+  drag: WorkshopPlannerPageViewProps['drag']
+  viewMode: PlannerViewMode
+  anchorDate: string
+  timezone: string
+}) {
+  const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone } : undefined
+  return (
+    <DragOverlay>
+      {drag.activeBooking && (
+        <PlannerBookingBlock
+          booking={drag.activeBooking}
+          isDragging
+          targetLabel={drag.targetLabel}
+          week={overlayWeek}
+        />
+      )}
+    </DragOverlay>
+  )
+}
+
+function PlannerBoardProviders({
+  pendingMoves,
+  extendBooking,
+  awayOrderIds,
+  children,
+}: {
+  pendingMoves: ReadonlySet<string>
+  extendBooking?: PlannerExtendHandler
+  awayOrderIds: ReadonlySet<string>
+  children: ReactNode
+}) {
+  return (
+    <PlannerPendingMovesContext.Provider value={pendingMoves}>
+      <PlannerExtendContext.Provider value={extendBooking}>
+        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>{children}</PlannerAwayOrdersContext.Provider>
+      </PlannerExtendContext.Provider>
+    </PlannerPendingMovesContext.Provider>
+  )
+}
+
 function WorkshopPlannerBoard({
   viewMode,
   showDay,
   anchorDate,
   pendingMoves,
+  extendBooking,
   bays,
   openings,
   holidays,
   bookings,
   employeesAway,
+  onlineRequests,
   plannerTimezone,
   weekDates,
   daySlots,
@@ -258,12 +318,13 @@ function WorkshopPlannerBoard({
     viewMode === 'day' ? [anchorDate] : weekDates,
     plannerTimezone,
   )
-  const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined
-
   return (
-    <PlannerPendingMovesContext.Provider value={pendingMoves}>
-      <PlannerAwayOrdersContext.Provider value={away.affectedIds}>
+    <PlannerBoardProviders pendingMoves={pendingMoves} extendBooking={extendBooking} awayOrderIds={away.affectedIds}>
+      <PlannerMechanicContext.Provider
+        value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
+      >
       <div className="space-y-6">
+      <PlannerOnlineRequestBar requests={onlineRequests} bays={bays} timezone={plannerTimezone} />
       <PlannerAwayBar
         days={away.awayDays}
         timezone={plannerTimezone}
@@ -296,20 +357,11 @@ function WorkshopPlannerBoard({
           onShowDay={showDay}
         />
 
-        <DragOverlay>
-          {drag.activeBooking && (
-            <PlannerBookingBlock
-              booking={drag.activeBooking}
-              isDragging
-              targetLabel={drag.targetLabel}
-              week={overlayWeek}
-            />
-          )}
-        </DragOverlay>
+        <PlannerBookingDragOverlay drag={drag} viewMode={viewMode} anchorDate={anchorDate} timezone={plannerTimezone} />
       </DndContext>
       </div>
-      </PlannerAwayOrdersContext.Provider>
-    </PlannerPendingMovesContext.Provider>
+      </PlannerMechanicContext.Provider>
+    </PlannerBoardProviders>
   )
 }
 

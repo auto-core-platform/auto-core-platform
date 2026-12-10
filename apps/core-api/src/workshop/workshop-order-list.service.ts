@@ -5,8 +5,9 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import {
-  ORDER_WITH_RELATIONS,
+  ORDER_LIST_INCLUDE,
   buildWorkshopOrderListWhere,
+  mapWorkshopOrderListRow,
 } from './workshop-intake-query.helpers.js';
 import {
   WORKSHOP_ORDER_CURSOR_ENDPOINT,
@@ -16,10 +17,7 @@ import {
   workshopOrderListFilterContext,
   type WorkshopOrderCursorQuery,
 } from './workshop-order-list-cursor.js';
-import {
-  normalizeWorkshopOrder,
-  type WorkshopOrderWithRelations,
-} from './workshop-order.helpers.js';
+import { type WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 
 /**
  * Cursor list and capped count of the workshop order list (ADR-0035), both behind the Scope Context
@@ -62,12 +60,12 @@ export class WorkshopOrderListService {
                 where: {
                   AND: [where, { tenant_id: tenantId, site_id: siteId }],
                 },
-                include: ORDER_WITH_RELATIONS,
+                include: ORDER_LIST_INCLUDE,
                 orderBy,
                 take,
               }),
             mapRow: (order) =>
-              normalizeWorkshopOrder(order as WorkshopOrderWithRelations),
+              mapWorkshopOrderListRow(order as WorkshopOrderWithRelations),
             readSortValue: (order, prismaField) =>
               order[prismaField as keyof typeof order],
           },
@@ -80,7 +78,13 @@ export class WorkshopOrderListService {
   async cappedListCount(
     query: Pick<
       WorkshopOrderCursorQuery,
-      'search' | 'customerId' | 'vehicleId'
+      | 'search'
+      | 'customerId'
+      | 'vehicleId'
+      | 'statuses'
+      | 'scheduledFrom'
+      | 'scheduledBefore'
+      | 'estimateStates'
     >,
     scopeContextHeader: string | undefined,
   ) {

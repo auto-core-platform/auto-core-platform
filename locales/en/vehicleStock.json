@@ -10,11 +10,12 @@
   },
   "stockList": {
     "title": "Vehicle Stock",
-    "description": "Used vehicles in dealer stock, plus draft purchases still on order.",
+    "description": "Used cars in dealer stock. Open purchases via the “Purchase draft” filter.",
     "reports": "Reports",
+    "sales": "Sales",
     "addVehicle": "Vehicle",
     "saveViewTitle": "Vehicle Stock",
-    "searchPlaceholder": "VIN, plate, vehicle, color",
+    "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
@@ -28,11 +29,56 @@
       "plate": "Plate",
       "color": "Color",
       "status": "Status",
-      "rowIndicator": "Vehicle"
+      "rowIndicator": "Vehicle",
+      "standingDays": "Days in stock",
+      "price": "Price",
+      "mileage": "km",
+      "kind": "Type",
+      "reservedFor": "Reserved for",
+      "location": "Location"
     },
-    "openRecallBadge": "Recall open"
+    "openRecallBadge": "Recall open",
+    "standingDaysUnit": "{{count}} d",
+    "standingDaysLong": "Long-stander: {{count}} days",
+    "standingDaysAria": "{{count}} days in stock",
+    "kind": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo"
+    },
+    "draftAge_one": "created {{count}} day ago",
+    "draftAge_other": "created {{count}} days ago",
+    "draftAgeToday": "created today",
+    "draftStale": "Clean up",
+    "draftDelete": "Delete draft",
+    "reservationExpiredFilter": "Reservation expired"
   },
   "stockDetail": {
+    "keyFigures": "Key figures",
+    "price": "Sales price",
+    "setPrice": "Set price in listing",
+    "standDays": "Days in stock",
+    "standDaysValue_one": "{{count}} day",
+    "standDaysValue_other": "{{count}} days",
+    "since": "since {{date}}",
+    "noReceivedAt": "Not received",
+    "margin": "Margin",
+    "location": "Location",
+    "noLocation": "No location",
+    "plate": "Plate",
+    "noPlate": "No plate",
+    "kind": "Type",
+    "origin": "Origin",
+    "purchaseDoc": "Purchase document",
+    "seller": "Seller",
+    "noOrigin": "No purchase recorded",
+    "listingLoadFailed": "Price not loadable",
+    "kindValues": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo",
+      "CUSTOMER": "Customer vehicle"
+    },
     "loading": "Loading stock vehicle...",
     "loadFailed": "Stock vehicle could not be loaded.",
     "noVin": "No VIN",
@@ -58,6 +104,46 @@
       "color": "Color",
       "key_number": "Key number",
       "registration_certificate_no": "Registration certificate"
+    },
+    "openPrep": "Open stock prep",
+    "prep": {
+      "title": "Stock prep",
+      "loadFailed": "Stock prep could not be loaded.",
+      "none": "No stock prep running.",
+      "order": "Order",
+      "status": "Status",
+      "appointment": "Appointment",
+      "noAppointment": "No appointment",
+      "value": "Order value (net)"
+    },
+    "unavailableReason": "Only for “In Stock” or “Reserved”.",
+    "cost": {
+      "add": "Add cost",
+      "title": "Book external cost",
+      "amount": "Net amount (€)",
+      "amountInvalid": "Enter a valid amount, e.g. 350.00.",
+      "category": "Type",
+      "categories": {
+        "PAINT": "Paint shop",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "External inspection",
+        "REPAIR": "External repair",
+        "OTHER": "Other"
+      },
+      "supplier": "Supplier",
+      "document": "Receipt number",
+      "date": "Date",
+      "notes": "Note",
+      "save": "Book",
+      "booked": "Cost booked.",
+      "bookFailed": "Could not book the cost.",
+      "reverse": "Cancel",
+      "reverseTitle": "Cancel this cost entry?",
+      "reverseDescription": "The cost basis drops by this amount again. A counter entry is added to the ledger.",
+      "keep": "Keep",
+      "reversed": "Cost cancelled.",
+      "reverseFailed": "Could not cancel the cost.",
+      "reversal": "Cancellation"
     }
   },
   "purchase": {
@@ -70,6 +156,8 @@
     "sellerVendor": "Vendor",
     "sellerCustomer": "Private seller",
     "vin": "VIN",
+    "vinInStock": "Vehicle is already in stock.",
+    "vinInStockLink": "Open existing vehicle",
     "make": "Make",
     "model": "Model",
     "year": "Year",
@@ -83,6 +171,28 @@
     "selectVendor": "Select vendor...",
     "receivedSuccess": "Vehicle received into stock",
     "yearRequired": "Enter the year",
+    "registration": {
+      "title": "Registration",
+      "firstRegistration": "First registration",
+      "fuel": "Fuel",
+      "fuelPlaceholder": "Select fuel...",
+      "powerKw": "Power (kW)",
+      "certificateNo": "Registration certificate part I",
+      "keyNumber": "Key number",
+      "fuelTypes": {
+        "petrol": "Petrol",
+        "diesel": "Diesel",
+        "electric": "Electric",
+        "hybrid": "Hybrid",
+        "phev": "Plug-in hybrid",
+        "hydrogen": "Hydrogen",
+        "lpg": "LPG"
+      }
+    },
+    "vinInvalid": "VIN: 17 characters, no I, O, Q",
+    "makeRequired": "Enter the make",
+    "modelRequired": "Enter the model",
+    "yearTooLate": "Year at most {{max}}",
     "diff": {
       "title": "Known vehicle will be overwritten",
       "change": "{{current}} → {{incoming}}",
@@ -95,8 +205,16 @@
     "backAria": "Back to vehicle stock",
     "backToVehicleAria": "Back to vehicle",
     "viewStock": "View stock",
+    "reservedBuyerHint": "Reserved for {{name}}",
     "buyer": "Buyer",
     "salePriceGross": "Sale price (gross)",
+    "priceInsight": {
+      "fromListing": "From listing",
+      "listingPrice": "Listing price",
+      "discount": "Discount",
+      "markup": "Markup",
+      "margin": "Margin"
+    },
     "gewaehrleistung": "Warranty",
     "contractDate": "Contract date",
     "handoverDate": "Handover date",
@@ -201,7 +319,8 @@
     "roles": {
       "USED": "Used",
       "NEW": "New",
-      "DEMO": "Demo"
+      "DEMO": "Demo",
+      "UNKNOWN": "Unknown"
     },
     "taxMode": {
       "margin": "Margin",
@@ -223,17 +342,36 @@
     "inventoryRolePlaceholder": "Inventory role",
     "stockStatusPlaceholder": "Stock status",
     "ageFilterAria": "Stock age filters",
+    "loadError": {
+      "title": "Report could not be loaded",
+      "retry": "Try again"
+    },
     "empty": "No vehicles for this selection.",
     "paginationPrev": "Previous",
     "paginationNext": "Next",
     "pageSummary": "Page {{page}} of {{total}}",
     "daysUnit": "{{count}} days",
     "dateMissing": "Date missing",
-    "over90Summary": "Over 90 days: {{count}} vehicles · cost basis {{cost}}",
+    "askingSource": {
+      "LISTING": "Source: listing",
+      "SALE_DRAFT": "Source: sale draft"
+    },
+    "calcProfitSummary": "Calc. gross profit (page): {{amount}}",
+    "ageTotals": {
+      "vehicles": "Vehicles",
+      "stockValue": "Stock value",
+      "avgDays": "Avg. days in stock",
+      "over90": "Over 90 days",
+      "over90Detail": "{{count}} · {{cost}} · {{share}}",
+      "aria": "Stock age totals"
+    },
     "marginTotals": {
       "sales": "Sales",
       "grossTotal": "Total gross margin ({{known}}/{{total}} known)",
-      "grossAverage": "Avg. gross margin"
+      "grossAverage": "Avg. gross margin",
+      "netRevenue": "Net revenue",
+      "grossAveragePercent": "Avg. gross margin %",
+      "daysToSell": "Avg. days to sell"
     },
     "ageTable": {
       "vehicle": "Vehicle",
@@ -244,12 +382,15 @@
       "age": "Days in stock",
       "costBasis": "Cost basis",
       "askingPrice": "Asking price",
+      "calcProfit": "Calc. gross profit",
       "location": "Location"
     },
     "marginTable": {
       "invoiceDate": "Invoice date",
       "saleNumber": "Sale number",
+      "buyer": "Buyer",
       "vehicle": "Vehicle",
+      "invoiceNumber": "Invoice number",
       "role": "Role",
       "netSale": "Net sale",
       "costBasis": "Cost basis",
@@ -258,6 +399,8 @@
       "daysToSell": "Days to sell",
       "taxation": "Taxation"
     },
+    "exportCapped": "Export limited to {{max}} rows – narrow your filter",
+    "exportFailed": "CSV export failed. Please try again.",
     "csvAgeFilename": "vehicle-stock-age.csv",
     "csvMarginFilename": "vehicle-stock-margin.csv",
     "csvAge": {
@@ -271,6 +414,7 @@
       "daysInStock": "Days in stock",
       "costBasisEur": "Cost basis (EUR)",
       "askingPriceEur": "Asking price (EUR)",
+      "calcProfitEur": "Calc. gross profit (EUR)",
       "location": "Location"
     },
     "csvMargin": {
@@ -286,7 +430,19 @@
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
       "marginTaxation": "Margin taxation"
-    }
+    },
+    "site": "Site",
+    "siteAll": "All my sites",
+    "scopeAll": "All sites",
+    "scopeSite": "Site: {{name}}",
+    "sortBy": "Sort by {{column}}",
+    "searchLabel": "Search vehicles",
+    "searchPlaceholder": "Plate, VIN, make",
+    "searchNoResults": "No vehicle matches the search.",
+    "sortLabel": "Sort",
+    "sortDefault": "Default order",
+    "sortHighest": "{{column}}: highest first",
+    "sortLowest": "{{column}}: lowest first"
   },
   "listing": {
     "title": "Edit listing",
@@ -420,6 +576,63 @@
         "title": "Turn off portal?",
         "description": "The offer comes off the portal.",
         "confirmLabel": "Turn off"
+      }
+    }
+  },
+  "lookup": {
+    "customerVehicles": "Customer's vehicles",
+    "applied": "Vehicle taken from record",
+    "failed": "Vehicle search failed"
+  },
+  "stockPrepDialog": {
+    "title": "Stock prep",
+    "scope": "Scope",
+    "budget": "Budget (€)",
+    "dueDate": "Ready by",
+    "note": "Note",
+    "submit": "Create order",
+    "budgetNote": "Budget: €{{budget}}",
+    "tasksFailed": "Tasks could not be created",
+    "scopes": {
+      "prep": "Reconditioning",
+      "service": "Service",
+      "pickerl": "§57a inspection",
+      "repairs": "Repairs per purchase report"
+    }
+  },
+  "reservation": {
+    "none": "Not reserved",
+    "reserve": "Reserve",
+    "change": "Re-reserve",
+    "release": "Release",
+    "dialogTitle": "Reserve vehicle",
+    "customer": "Customer",
+    "until": "Valid until",
+    "note": "Note",
+    "deposit": "Deposit (€)",
+    "save": "Reserve",
+    "cancel": "Cancel",
+    "expired": "Expired",
+    "summaryUntil": "{{name}} until {{date}}",
+    "by": "(by {{name}})",
+    "untilShort": "until {{date}}",
+    "depositLine": "Deposit {{amount}}",
+    "history": "History",
+    "events": {
+      "RESERVED": "Reserved for {{name}}",
+      "RESERVATION_CHANGED": "Re-reserved from {{previous}} to {{name}}",
+      "RESERVATION_RELEASED": "Reservation released ({{previous}})"
+    },
+    "confirm": {
+      "change": {
+        "title": "Re-reserve?",
+        "question": "Replaced and logged.",
+        "action": "Re-reserve"
+      },
+      "release": {
+        "title": "Release reservation?",
+        "question": "Vehicle becomes free. Logged.",
+        "action": "Release"
       }
     }
   }

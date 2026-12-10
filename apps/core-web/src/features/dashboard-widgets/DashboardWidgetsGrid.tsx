@@ -1,13 +1,25 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
+import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
-import { X } from 'lucide-react'
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { DashboardWidgetDialog } from '@/features/dashboard-widgets/DashboardWidgetDialog'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { AddWidgetSourceDialog } from '@/features/dashboard-widgets/AddWidgetSourceDialog'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
   fetchWidgetRows,
@@ -16,10 +28,13 @@ import {
   type WidgetRowsResult,
 } from '@/features/dashboard-widgets/data-source-registry'
 import { useDashboardWidgets } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
+import { useRoleDefaultWidgets } from '@/features/dashboard-widgets/use-role-default-widgets'
+import { useRemoveWidgetWithUndo } from '@/features/dashboard-widgets/use-remove-widget-with-undo'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { WidgetBody, WidgetEmptyMessage } from '@/features/dashboard-widgets/DashboardWidgetBodies'
 import { isPartialResult, type WidgetData } from '@/features/dashboard-widgets/widget-totals'
 import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
+import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { hasUtcDayChanged } from '@/lib/date-utils'
 
 const PICKERL_DUE_SOURCE_KEY = 'pickerl-due'
@@ -95,13 +110,79 @@ function WidgetCardBody({
   )
 }
 
+type WidgetNeighbours = { previousId?: string; nextId?: string }
+
+function WidgetMenu({
+  widget,
+  source,
+  displayName,
+  neighbours,
+}: {
+  widget: DashboardWidget
+  source: DashboardWidgetTableSource
+  displayName: string
+  neighbours: WidgetNeighbours
+}) {
+  const { t } = useTranslation('common')
+  const { updateWidget, swapWidgets } = useDashboardWidgets()
+  const [editOpen, setEditOpen] = useState(false)
+  const itemClass = 'min-h-11 gap-2'
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t('dashboard.widgetMenuAria', { name: displayName })}>
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem className={itemClass} onSelect={() => setEditOpen(true)}>
+            <Pencil className="h-4 w-4" />
+            {t('dashboard.editWidget')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={itemClass}
+            disabled={!neighbours.previousId}
+            onSelect={() => neighbours.previousId && swapWidgets(widget.id, neighbours.previousId)}
+          >
+            <ArrowUp className="h-4 w-4" />
+            {t('dashboard.moveWidgetUp')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={itemClass}
+            disabled={!neighbours.nextId}
+            onSelect={() => neighbours.nextId && swapWidgets(widget.id, neighbours.nextId)}
+          >
+            <ArrowDown className="h-4 w-4" />
+            {t('dashboard.moveWidgetDown')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DashboardWidgetDialog
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        source={source}
+        widget={widget}
+        onSubmit={(values) => {
+          updateWidget(widget.id, values)
+          toast.success(t('dashboard.widgetUpdated'))
+          setEditOpen(false)
+        }}
+      />
+    </>
+  )
+}
+
 function DashboardWidgetCard({
   widget,
   source,
+  neighbours,
   onRemove,
 }: {
   widget: DashboardWidget
   source: DashboardWidgetTableSource
+  neighbours: WidgetNeighbours
   onRemove: () => void
 }) {
   const { t } = useTranslation('common')
@@ -113,19 +194,22 @@ function DashboardWidgetCard({
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-        <div>
+        <div className="min-w-0">
           <button
             type="button"
-            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
+            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
             onClick={() => navigate(widget.href)}
             title={t('dashboard.openSourceTitle')}
           >
             <CardTitle className="text-base font-semibold hover:text-primary transition-colors">{displayName}</CardTitle>
           </button>
         </div>
-        <Button variant="ghost" size="icon" onClick={onRemove} aria-label={t('dashboard.removeWidgetAria', { name: displayName })}>
-          <X className="h-4 w-4" />
-        </Button>
+        <div className="flex shrink-0 items-center">
+          <WidgetMenu widget={widget} source={source} displayName={displayName} neighbours={neighbours} />
+          <Button variant="ghost" size="icon" className="size-11" onClick={onRemove} aria-label={t('dashboard.removeWidgetAria', { name: displayName })}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
@@ -136,26 +220,70 @@ function DashboardWidgetCard({
 
 export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps) {
   const { t } = useTranslation('common')
-  const { widgets, removeWidget } = useDashboardWidgets()
+  const { t: tw } = useTranslation('workshop')
+  const { status: bundleStatus } = useLazyNamespaceBundleReady(['workshop'])
+  const { widgets, addWidget, storageKey, isLoading, isError, reload } = useDashboardWidgets()
+  const removeWidget = useRemoveWidgetWithUndo()
+  const access = useAccess()
+  useRoleDefaultWidgets({ access, widgets, isLoading, isError, storageKey, addWidget })
+  const [pickerOpen, setPickerOpen] = useState(false)
+  // Cmd+K "Widget hinzufügen" opens the picker through `?action=`.
+  useActionParamOpen(ENTITY_ACTION_IDS.dashboardAddWidget, () => setPickerOpen(true))
   const capabilities = selectEffectiveCapabilities(useAuthSession().data)
   const visibleWidgets = widgets.filter((widget) => widget.sourceKey !== PICKERL_DUE_SOURCE_KEY || capabilities?.pickerl57a === true)
 
-  if (widgets.length === 0) {
+  if (isLoading) {
     return (
       <Card>
         <CardContent className="pt-6">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
-            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
-          </div>
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('dashboard.loadingWidgets')}
+          </p>
         </CardContent>
       </Card>
     )
   }
 
+  if (isError && widgets.length === 0) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <DashboardCardError showPlaceholder={false} message={t('dashboard.widgetsLoadFailed')} onRetry={() => reload?.()} />
+        </CardContent>
+      </Card>
+    )
+  }
+
+  // The default widget titles live in the lazy workshop bundle.
+  if (bundleStatus !== 'ready') return null
+
+  const picker = <AddWidgetSourceDialog open={pickerOpen} onOpenChange={setPickerOpen} />
+
+  if (widgets.length === 0) {
+    return (
+      <>
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
+              <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
+            </div>
+            <Button className="min-h-11" data-action-id={ENTITY_ACTION_IDS.dashboardAddWidget} onClick={() => setPickerOpen(true)}>
+              {tw('dashboard.addWidget')}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+      {picker}
+      </>
+    )
+  }
+
   return (
+    <>
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
-      {visibleWidgets.map((widget) => {
+      {visibleWidgets.map((widget, index) => {
         const source = sourcesByKey[widget.sourceKey]
         const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
         if (!source) {
@@ -180,8 +308,18 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             </Card>
           )
         }
-        return <DashboardWidgetCard key={widget.id} widget={widget} source={source} onRemove={() => removeWidget(widget.id)} />
+        return (
+          <DashboardWidgetCard
+            key={widget.id}
+            widget={widget}
+            source={source}
+            neighbours={{ previousId: visibleWidgets[index - 1]?.id, nextId: visibleWidgets[index + 1]?.id }}
+            onRemove={() => removeWidget(widget.id)}
+          />
+        )
       })}
     </div>
+    {picker}
+    </>
   )
 }

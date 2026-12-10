@@ -1,5 +1,6 @@
 export * from './add-workshop-task-line-from-catalog.dto.js';
 export * from './assign-board.dto.js';
+export * from './board-active-query.dto.js';
 export * from './board-response.dto.js';
 export * from './create-workshop-order.dto.js';
 export * from './add-workshop-notice-task.dto.js';
@@ -23,3 +24,4 @@ export * from './find-all-workshop-orders-query.dto.js';
 export * from './update-workshop-inspection.dto.js';
 export * from './workshop-inspection-response.dto.js';
 export * from './add-workshop-task-package.dto.js';
+export * from './workshop-part-request.dto.js';

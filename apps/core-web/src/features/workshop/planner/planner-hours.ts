@@ -68,6 +68,11 @@ export function buildDayWindow(
   }
 }
 
+/** The real closing time of the day, or null on closed days (the window then spans to midnight). */
+export function closingTimeOf(hours: EffectiveHours, window: { end: Date }): Date | null {
+  return hours.isClosed || !hours.closeTime ? null : window.end
+}
+
 export function buildSlots(
   hours: EffectiveHours,
   slotMinutes: number,

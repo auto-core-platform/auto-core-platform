@@ -1,8 +1,17 @@
 import {
   BadRequestException,
+  Logger,
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
+import {
+  bankStatementAccountMissing,
+  bankStatementAmbiguousAccount,
+  bankStatementEmpty,
+  bankStatementInvalidEntry,
+  bankStatementUnknownAccount,
+  bankStatementUnsupportedFormat,
+} from './bank-matching.errors.js';
 import {
   BankTransactionStatus,
   PaymentMethod,
@@ -22,19 +31,61 @@ import {
   assertTenantAdmin,
   resolveCurrentUser,
 } from '../site/site.authorization.js';
+import {
+  bankTransactionSearchWhere,
+  bookingDateWhere,
+} from './bank-transaction-search.js';
 import type {
   BankStatementImportResponseDto,
+  BankTransactionFilterQueryDto,
   BankTransactionItemDto,
+  BankTransactionSummaryDto,
   ListBankTransactionsQueryDto,
 } from './bank-reconciliation.dto.js';
+import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
 import {
   normalizeIban,
   parseCamt053,
   type ParsedCamt053Entry,
   type ParsedCamt053Statement,
+  Camt053ContentError,
+  Camt053EmptyError,
 } from './camt053.parser.js';
 
 const DEFAULT_LIST_LIMIT = 50;
+
+/** Cursor filter fingerprint: a cursor from one filter set must not be replayed on another. */
+function listFilterHashInput(
+  query: ListBankTransactionsQueryDto,
+  includePartial: boolean,
+) {
+  return {
+    status: query.status ?? null,
+    includePartial,
+    direction: query.direction ?? null,
+    legal_entity_id: query.legal_entity_id ?? null,
+    q: query.q?.trim() || null,
+    dateFrom: query.dateFrom ?? null,
+    dateTo: query.dateTo ?? null,
+  };
+}
+
+/** Booking days the file covers: statement `FrToDt` plus every entry date (duplicates included). */
+function statementBookingPeriod(
+  statements: ParsedCamt053Statement[],
+): { from: Date; to: Date } | null {
+  const days = statements.flatMap((stmt) => [
+    ...(stmt.periodFrom ? [stmt.periodFrom] : []),
+    ...(stmt.periodTo ? [stmt.periodTo] : []),
+    ...stmt.entries.map((entry) => entry.bookingDate),
+  ]);
+  if (days.length === 0) return null;
+  days.sort();
+  return {
+    from: new Date(`${days[0]}T00:00:00.000Z`),
+    to: new Date(`${days[days.length - 1]}T00:00:00.000Z`),
+  };
+}
 
 function readIbanHmacSecret(): string {
   const secret = process.env.BANK_RECONCILIATION_IBAN_HMAC_SECRET?.trim();
@@ -56,6 +107,55 @@ function computeIbanFingerprint(
     .digest('hex');
 }
 
+const BANK_PAYMENT_SELECT = {
+  id: true,
+  invoice_id: true,
+  amount: true,
+  bank_confirm_version: true,
+  createdAt: true,
+  recorded_by_user: { select: { firstName: true, lastName: true } },
+  invoice: {
+    select: {
+      invoice_number: true,
+      customer: {
+        select: { company_name: true, first_name: true, last_name: true },
+      },
+    },
+  },
+} satisfies Prisma.PaymentSelect;
+
+type BankPaymentRow = Prisma.PaymentGetPayload<{
+  select: typeof BANK_PAYMENT_SELECT;
+}>;
+
+function joinName(parts: (string | null | undefined)[]): string | null {
+  const name = parts
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(' ');
+  return name || null;
+}
+
+function toAllocationDto(payment: BankPaymentRow) {
+  const customer = payment.invoice.customer;
+  return {
+    id: payment.id,
+    invoice_id: payment.invoice_id,
+    invoice_number: payment.invoice.invoice_number,
+    customer_name:
+      customer.company_name?.trim() ||
+      joinName([customer.first_name, customer.last_name]),
+    amount: payment.amount.toFixed(2),
+    confirmed_by_name: payment.recorded_by_user
+      ? joinName([
+          payment.recorded_by_user.firstName,
+          payment.recorded_by_user.lastName,
+        ])
+      : null,
+    confirmed_at: payment.createdAt.toISOString(),
+  };
+}
+
 function toTransactionDto(row: {
   id: string;
   legal_entity_id: string;
@@ -74,11 +174,8 @@ function toTransactionDto(row: {
   status: BankTransactionStatus;
   version: number;
   createdAt: Date;
-  payments: {
-    amount: Prisma.Decimal;
-    bank_confirm_version: number | null;
-    invoice: { invoice_number: string | null };
-  }[];
+  ignore?: BankIgnoreInfo;
+  payments: BankPaymentRow[];
 }): BankTransactionItemDto {
   const latest = row.payments.reduce<(typeof row.payments)[number] | null>(
     (best, payment) =>
@@ -115,8 +212,18 @@ function toTransactionDto(row: {
     unallocated_amount: row.amount.minus(allocated).toFixed(2),
     latest_allocation_amount: latest?.amount.toFixed(2) ?? null,
     latest_allocation_invoice_number: latest?.invoice.invoice_number ?? null,
+    allocations: [...row.payments]
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map(toAllocationDto),
     createdAt: row.createdAt.toISOString(),
+    ignored_reason: row.ignore?.reason ?? null,
+    ignored_by: row.ignore?.by ?? null,
+    ignored_at: row.ignore?.at.toISOString() ?? null,
   };
+}
+
+function directionWhere(direction: ListBankTransactionsQueryDto['direction']) {
+  return direction ? { is_credit: direction === 'CREDIT' } : {};
 }
 
 const SETTLED_BANK_PAYMENTS = {
@@ -126,11 +233,29 @@ const SETTLED_BANK_PAYMENTS = {
 
 @Injectable()
 export class BankReconciliationService {
+  private readonly logger = new Logger(BankReconciliationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  private parseStatementFile(buffer: Buffer) {
+    try {
+      return parseCamt053(buffer);
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      this.logger.warn(`camt.053 import rejected: ${error.message}`);
+      if (error instanceof Camt053EmptyError) throw bankStatementEmpty();
+      if (error instanceof Camt053ContentError) {
+        throw error.entry === null
+          ? bankStatementAccountMissing()
+          : bankStatementInvalidEntry(error.entry);
+      }
+      throw bankStatementUnsupportedFormat();
+    }
+  }
 
   async importStatement(
     file: Express.Multer.File | undefined,
@@ -138,20 +263,19 @@ export class BankReconciliationService {
     assertTenantAdmin(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     if (!file?.buffer || file.buffer.length === 0) {
-      throw new BadRequestException(
-        'A non-empty camt.053 XML file is required.',
-      );
+      throw bankStatementEmpty();
     }
 
     const ibanHmacSecret = readIbanHmacSecret();
     const fileSha256 = createHash('sha256').update(file.buffer).digest('hex');
-    const parsed = parseCamt053(file.buffer);
+    const parsed = this.parseStatementFile(file.buffer);
     const { legalEntityId, receivingIban, statementId } =
       await this.resolveStatementOwnership(tenantId, parsed.statements);
 
     const allEntries = parsed.statements.flatMap((s) => s.entries);
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
     const debitEntries = allEntries.length - creditEntries;
+    const bookingPeriod = statementBookingPeriod(parsed.statements);
     const currentUser = await resolveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -205,6 +329,8 @@ export class BankReconciliationService {
           debit_entries: debitEntries,
           imported_count: newEntries.length,
           duplicate_count: allEntries.length - newEntries.length,
+          booking_from: bookingPeriod?.from ?? null,
+          booking_to: bookingPeriod?.to ?? null,
         },
       });
 
@@ -271,13 +397,13 @@ export class BankReconciliationService {
     const includePartial =
       query.includePartial === true &&
       query.status === BankTransactionStatus.UNMATCHED;
-    const statusWhere = this.statusWhere(query, includePartial);
-    const baseWhere: Record<string, unknown> = {
-      tenant_id: tenantId,
-      ...statusWhere,
-      ...(query.legal_entity_id
-        ? { legal_entity_id: query.legal_entity_id }
-        : {}),
+    const baseWhere = {
+      ...this.listWhere(
+        tenantId,
+        query,
+        this.statusWhere(query, includePartial),
+      ),
+      ...directionWhere(query.direction),
     };
 
     return fetchKeysetListPage(
@@ -285,11 +411,7 @@ export class BankReconciliationService {
         endpoint: LIST_CURSOR_ENDPOINT.bankTransactions,
         tenantId,
         siteId,
-        filterHashInput: {
-          status: query.status ?? null,
-          includePartial,
-          legal_entity_id: query.legal_entity_id ?? null,
-        },
+        filterHashInput: listFilterHashInput(query, includePartial),
         sortField: 'booking_date',
         sortDirection,
         sortConfig: {
@@ -303,21 +425,7 @@ export class BankReconciliationService {
       },
       {
         findMany: (where, orderBy, take) =>
-          this.prisma.bankTransaction.findMany({
-            where,
-            orderBy,
-            take,
-            include: {
-              payments: {
-                where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
-                select: {
-                  amount: true,
-                  bank_confirm_version: true,
-                  invoice: { select: { invoice_number: true } },
-                },
-              },
-            },
-          }),
+          this.findPage(tenantId, where, orderBy, take),
         mapRow: toTransactionDto,
         readSortValue: (row, prismaField) =>
           row[prismaField as keyof typeof row],
@@ -325,8 +433,117 @@ export class BankReconciliationService {
     );
   }
 
+  /** Tab counts and the open sum, filtered exactly like the list. */
+  async transactionSummary(
+    query: BankTransactionFilterQueryDto,
+  ): Promise<BankTransactionSummaryDto> {
+    assertTenantAdmin(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const openWhere = this.listWhere(
+      tenantId,
+      query,
+      this.statusWhere({ status: BankTransactionStatus.UNMATCHED }, true),
+    );
+    const [unmatchedCount, matchedCount, ignoredCount, untouched, partial] =
+      await Promise.all([
+        this.prisma.bankTransaction.count({ where: openWhere }),
+        this.prisma.bankTransaction.count({
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.MATCHED,
+          }),
+        }),
+        this.prisma.bankTransaction.count({
+          // The Ignored tab lists manually ignored credits only.
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.IGNORED,
+            is_credit: true,
+          }),
+        }),
+        this.prisma.bankTransaction.aggregate({
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.UNMATCHED,
+            is_credit: true,
+            // The sum is in EUR; foreign-currency credits cannot be allocated and stay out of it.
+            non_eur: false,
+          }),
+          _sum: { amount: true },
+        }),
+        this.prisma.bankTransaction.findMany({
+          where: this.listWhere(tenantId, query, {
+            status: BankTransactionStatus.MATCHED,
+            has_open_remainder: true,
+            non_eur: false,
+          }),
+          select: {
+            amount: true,
+            payments: {
+              where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+              select: { amount: true },
+            },
+          },
+        }),
+      ]);
+    const remainder = partial.reduce(
+      (sum, row) =>
+        sum.plus(
+          row.payments.reduce((paid, p) => paid.minus(p.amount), row.amount),
+        ),
+      new Prisma.Decimal(0),
+    );
+    return {
+      unmatchedCount,
+      unmatchedOpenAmount: (untouched._sum.amount ?? new Prisma.Decimal(0))
+        .plus(remainder)
+        .toFixed(2),
+      matchedCount,
+      ignoredCount,
+    };
+  }
+
+  private listWhere(
+    tenantId: string,
+    query: BankTransactionFilterQueryDto,
+    statusWhere: Record<string, unknown>,
+  ): Record<string, unknown> {
+    return {
+      tenant_id: tenantId,
+      AND: [
+        statusWhere,
+        bookingDateWhere(query.dateFrom, query.dateTo),
+        ...bankTransactionSearchWhere(query.q),
+      ],
+      ...(query.legal_entity_id
+        ? { legal_entity_id: query.legal_entity_id }
+        : {}),
+    };
+  }
+
+  private async findPage(
+    tenantId: string,
+    where: Record<string, unknown>,
+    orderBy: Record<string, unknown>[],
+    take: number,
+  ) {
+    const rows = await this.prisma.bankTransaction.findMany({
+      where,
+      orderBy,
+      take,
+      include: {
+        payments: {
+          where: { tenant_id: tenantId, ...SETTLED_BANK_PAYMENTS },
+          select: BANK_PAYMENT_SELECT,
+        },
+      },
+    });
+    const ignoredIds = rows
+      .filter((row) => row.is_credit && row.status === 'IGNORED')
+      .map((row) => row.id);
+    const info = await loadBankIgnoreInfo(this.prisma, tenantId, ignoredIds);
+    return rows.map((row) => ({ ...row, ignore: info.get(row.id) }));
+  }
+
   private statusWhere(
-    query: ListBankTransactionsQueryDto,
+    query: Pick<ListBankTransactionsQueryDto, 'status'>,
     includePartial: boolean,
   ): Record<string, unknown> {
     if (!includePartial) return query.status ? { status: query.status } : {};
@@ -371,20 +588,16 @@ export class BankReconciliationService {
     for (const stmt of statements) {
       const matches = byIban.get(stmt.receivingIban) ?? [];
       if (matches.length !== 1) {
-        const reason =
-          matches.length === 0
-            ? `Unknown receiving bank account IBAN "${stmt.receivingIban}".`
-            : `Receiving IBAN "${stmt.receivingIban}" matches multiple active legal entities.`;
-        throw new BadRequestException(reason);
+        throw matches.length === 0
+          ? bankStatementUnknownAccount()
+          : bankStatementAmbiguousAccount();
       }
       resolvedEntityIds.add(matches[0]);
       receivingIbans.add(stmt.receivingIban);
     }
 
     if (resolvedEntityIds.size !== 1 || receivingIbans.size !== 1) {
-      throw new BadRequestException(
-        'Bank statement file must belong to a single receiving account and legal entity.',
-      );
+      throw bankStatementAmbiguousAccount();
     }
 
     return {

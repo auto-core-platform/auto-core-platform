@@ -24,6 +24,10 @@ export type WorkshopOrderCursorQuery = {
   search?: string;
   customerId?: string;
   vehicleId?: string;
+  statuses?: string;
+  scheduledFrom?: string;
+  scheduledBefore?: string;
+  estimateStates?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -76,5 +80,9 @@ export function workshopOrderListFilterContext(
     search: query.search ?? '',
     customerId: query.customerId ?? '',
     vehicleId: query.vehicleId ?? '',
+    statuses: query.statuses ?? '',
+    scheduledFrom: query.scheduledFrom ?? '',
+    scheduledBefore: query.scheduledBefore ?? '',
+    estimateStates: query.estimateStates ?? '',
   };
 }

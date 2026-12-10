@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockCustomerDetailResponse,
+  createMockListResponse,
+  createMockStockTransfer,
   createMockWorkshopOrder,
 } from './utils/mock-factories';
 
@@ -84,6 +86,16 @@ async function mockSearch(
       body: groups.map((group) => `${JSON.stringify(group)}\n`).join(''),
     });
   });
+}
+
+/** Console errors, page errors, failed API requests and search responses >= 400 of the flow. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`));
+  page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/search') && errors.push(`${response.status()} ${response.url()}`));
+  return errors;
 }
 
 async function openPalette(page: Page) {
@@ -212,6 +224,74 @@ test.describe('AUT-663: global search palette', () => {
       await expect(previous).toHaveCount(0);
     });
   }
+
+  test.describe('AUT-2257: type-ahead on the first open after a page load', () => {
+    const orderId = 'f0000000-0000-4000-8000-000000000003';
+    const ROUTES = [
+      { name: 'dashboard', path: '/dashboard' },
+      { name: 'customers', path: '/customers' },
+      { name: 'work order', path: `/workshop/orders/${orderId}` },
+    ];
+
+    async function slowSearchChunk(page: Page) {
+      // Hold the lazy chunk back so keystrokes arrive before the palette input exists.
+      await page.route(/GlobalSearch/, async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+    }
+
+    for (const { name, path } of ROUTES) {
+      for (const width of [1280, 375]) {
+        test(`keeps text typed right after Ctrl+K on ${name} at ${width}px`, async ({ page }, testInfo) => {
+          const requests: SearchRequest[] = [];
+          await mockSearch(page, requests);
+          if (name === 'work order') {
+            await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+              route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
+            );
+          }
+          await page.setViewportSize({ width, height: 812 });
+          await slowSearchChunk(page);
+          await page.goto(path);
+          await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
+          await page.keyboard.press('ControlOrMeta+k');
+          await page.keyboard.type('qa');
+
+          const input = page.getByPlaceholder(PLACEHOLDER);
+          await expect(input).toBeVisible({ timeout: 15_000 });
+          await expect(input).toHaveValue('qa');
+          await expect(input).toBeFocused();
+          await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+          expect(requests.map((request) => request.q)).toContain('qa');
+          await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
+            body: await page.screenshot(), contentType: 'image/png',
+          });
+        });
+      }
+    }
+
+    for (const width of [1280, 375]) {
+    test(`still types into a warm palette and reopens it at ${width}px`, async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+      const input = await openPalette(page);
+      await input.fill('first');
+      await page.keyboard.press('Escape');
+      await expect(input).toHaveCount(0);
+
+      await page.waitForTimeout(1000);
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.keyboard.type('qa');
+      const reopened = page.getByPlaceholder(PLACEHOLDER);
+      await expect(reopened).toHaveValue('qa');
+      await testInfo.attach(`search-type-ahead-warm-reopen-${width}`, {
+        body: await page.screenshot(), contentType: 'image/png',
+      });
+    });
+    }
+  });
 
   test.describe('AUT-692: context actions from the action registry', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';
@@ -474,6 +554,75 @@ test.describe('AUT-663: global search palette', () => {
     }
   })
 
+  test('AUT-1685: WHEN Cmd+K searches TR-2026-0006 THEN the transfer hit opens its detail', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = []
+    const id = 'a0000000-0000-4000-8000-0000000000a6'
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${id}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockStockTransfer({ id, transferNumber: 'TR-2026-0006', fromSiteName: 'Wien', toSiteName: 'Graz' })),
+      }),
+    )
+    await mockSearch(page, requests, async () => [
+      {
+        type: 'stock_transfer',
+        results: [
+          { type: 'stock_transfer', id, title: 'TR-2026-0006', subtitle: 'REQUESTED · Wien → Graz', href: `/stock-transfers/${id}`, score: 1 },
+        ],
+      },
+    ])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('TR-2026-0006')
+    const option = page.getByRole('option', { name: /TR-2026-0006/ })
+    await expect(option.getByText('Angefragt · Wien → Graz')).toBeVisible()
+    expect(requests.at(-1)?.q).toBe('TR-2026-0006')
+    for (const [width, height] of [[1280, 812], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(option).toBeInViewport()
+      await testInfo.attach(`stock-transfer-hit-palette-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+    await input.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/stock-transfers/${id}$`))
+    await expect(page.getByText('TR-2026-0006').first()).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('stock-transfer-detail-after-palette-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1685: WHEN Cmd+K searches "Umlager" on the dashboard THEN "Neue Umlagerung" opens the create dialog', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await mockSearch(page, [], async () => [])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('Umlager')
+    const action = page.getByRole('option', { name: /Neue Umlagerung/ })
+    await expect(action).toBeVisible()
+    await testInfo.attach('new-stock-transfer-action-palette-de-dashboard', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await action.click()
+    await expect(page).toHaveURL(/\/stock-transfers\?action=stockTransfer\.create/)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async ({ q }) => {
@@ -563,4 +712,134 @@ test.describe('AUT-663: global search palette', () => {
     await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
     await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
   });
+
+  const MUSTERMANN = {
+    type: 'customer',
+    id: 'c0000000-0000-4000-8000-000000000010',
+    title: 'Max Mustermann',
+    subtitle: 'max@example.at',
+    href: '/customers/c0000000-0000-4000-8000-000000000010',
+    score: 0.3,
+    fuzzy: true,
+  };
+
+  for (const width of [1440, 375]) {
+    test(`AUT-1248: typo lists the customer under "Meinten Sie …" at ${width}px`, async ({ page }, testInfo) => {
+      await mockSearch(page, [], async () => [{ type: 'customer', results: [MUSTERMANN] }]);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('Musterman');
+
+      const group = page.getByTestId('global-search-did-you-mean');
+      await expect(group.getByText('Meinten Sie …')).toBeVisible();
+      await expect(group.getByRole('option', { name: /Max Mustermann/ })).toBeVisible();
+      await expect(page.getByText(/Keine Teile, Kunden/)).toHaveCount(0);
+      await testInfo.attach(`aut-1248-did-you-mean-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await group.getByRole('option', { name: /Max Mustermann/ }).click();
+      await expect(page).toHaveURL(/\/customers\/c0000000-0000-4000-8000-000000000010$/);
+    });
+  }
+
+  test('AUT-1248: exact hits stay in their group and no "Meinten Sie …" group appears', async ({ page }, testInfo) => {
+    await mockSearch(page);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('muster');
+
+    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
+    await testInfo.attach('aut-1248-exact-hits-no-did-you-mean-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1248: no hit at all keeps the empty hint', async ({ page }, testInfo) => {
+    await mockSearch(page, [], async () => []);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('zzzzqq');
+
+    await expect(page.getByText(/Keine Teile, Kunden, Fahrzeuge/)).toBeVisible();
+    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
+    await testInfo.attach('aut-1248-empty-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
+test.describe('AUT-1798: campaign codes and synonyms in the palette', () => {
+  const CODE_GROUP = {
+    type: 'vehicle_notice',
+    results: [
+      {
+        type: 'vehicle_notice',
+        id: 'UIA-RC-77',
+        title: 'UIA-RC-77',
+        subtitle: 'RECALL · Airbag',
+        href: '/vehicles/open-campaigns?code=UIA-RC-77',
+        score: 1,
+      },
+    ],
+  };
+
+  async function mockOpenCampaigns(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], total: 0, page: 1, limit: 25 }),
+      }),
+    );
+  }
+
+  test('WHEN "uia-rc-77" is typed THEN the code is a hit and opens the list filtered on it', async ({ page }, testInfo) => {
+    const errors = collectErrors(page);
+    await mockSearch(page, [], async () => [CODE_GROUP]);
+    await mockOpenCampaigns(page);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('uia-rc-77');
+    const hit = page.getByRole('option', { name: /UIA-RC-77.*Rückruf · Airbag/ });
+    await expect(hit).toBeVisible();
+    await testInfo.attach('palette-campaign-code-hit-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await hit.click();
+    await expect(page).toHaveURL(/\/vehicles\/open-campaigns\?code=UIA-RC-77$/);
+    await expect(page.getByLabel('Aktionscode')).toHaveValue('UIA-RC-77');
+    await testInfo.attach('open-campaigns-code-filtered-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  for (const term of ['Rückruf', 'Kampagne']) {
+    test(`WHEN "${term}" is typed THEN the menu entry "Offene Aktionen" is offered and opens`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page);
+      await mockSearch(page, [], async () => []);
+      await mockOpenCampaigns(page);
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill(term);
+      const entry = page.getByRole('option', { name: /Offene Aktionen/ });
+      await expect(entry).toBeVisible();
+      await testInfo.attach(`palette-synonym-${term.toLowerCase().replace('ü', 'ue')}-de-1280`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await entry.click();
+      await expect(page).toHaveURL(/\/vehicles\/open-campaigns$/);
+      expect(errors).toEqual([]);
+    });
+  }
 });

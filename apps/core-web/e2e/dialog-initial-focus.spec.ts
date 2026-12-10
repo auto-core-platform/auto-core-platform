@@ -5,6 +5,7 @@ import vehiclesDe from '../../../locales/de/vehicles.json' with { type: 'json' }
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import settingsDe from '../../../locales/de/settings.json' with { type: 'json' }
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
+import { WorkshopPOM } from './pom/WorkshopPOM'
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
 /**
@@ -50,7 +51,7 @@ const CASES: DialogCase[] = [
   {
     name: 'vehicle',
     slug: 'vehicle',
-    field: (page) => page.getByRole('dialog').getByLabel(vehiclesDe.dialog.make),
+    field: (page) => page.getByRole('dialog').getByLabel(vehiclesDe.dialog.plate),
     open: async (page) => {
       await mockList(page, '/api/vehicles')
       const corePage = new AutoCorePage(page, vehiclesDe.list.addVehicle)
@@ -84,6 +85,19 @@ const CASES: DialogCase[] = [
       await page.getByRole('button', { name: settingsDe.team.inviteButton, exact: true }).click()
     },
     text: 'huber@werkstatt.example',
+  },
+  {
+    name: 'fitment search',
+    slug: 'fitment-search',
+    field: (page) => page.getByTestId('fitment-search-input-parts'),
+    open: async (page) => {
+      const workshop = new WorkshopPOM(page)
+      await workshop.mockOrderDetails('WS-FOCUS-001', { make: 'Skoda', model: 'Octavia' })
+      await workshop.gotoOrder('WS-FOCUS-001')
+      await workshop.openTask('General Inspection')
+      await page.getByTestId('open-fitment-search-button').first().click()
+    },
+    text: 'Bremse',
   },
 ]
 

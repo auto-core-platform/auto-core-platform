@@ -94,16 +94,26 @@ async function findReservableStocks(
     });
 }
 
+/**
+ * `requested` is the whole pick quantity and `missing` the part neither the open reservation nor free stock covers,
+ * so `pickable` (open reservation + free stock) is `requested - missing`.
+ */
 function shortageError(
   line: PickLine,
+  requested: Decimal,
   missing: Decimal,
   available: Decimal,
 ): UnprocessableEntityException {
+  const pickable = requested.sub(missing);
   return new UnprocessableEntityException({
     code: 'PICK_STOCK_SHORTAGE',
     message: `Shortage for line ${line.id}: ${missing.toString()} more needed than available in stock (${available.toString()} available).`,
+    lineId: line.id,
+    itemNo: line.item_no,
+    requested: requested.toString(),
     missing: missing.toString(),
     available: available.toString(),
+    pickable: pickable.toString(),
   });
 }
 
@@ -178,6 +188,7 @@ async function reserveForLine(
   tenantId: string,
   siteId: string,
   line: PickLine,
+  requested: Decimal,
   missing: Decimal,
 ): Promise<ReservationSlice[]> {
   const { stocks, totalAvailable } = await lockAndReadReservableStocks(
@@ -188,7 +199,12 @@ async function reserveForLine(
     line.catalog_item_id as string,
   );
   if (totalAvailable.lt(missing)) {
-    throw shortageError(line, missing.sub(totalAvailable), totalAvailable);
+    throw shortageError(
+      line,
+      requested,
+      missing.sub(totalAvailable),
+      totalAvailable,
+    );
   }
   return allocateReservations(tx, atp, tenantId, line.id, stocks, missing);
 }
@@ -269,6 +285,7 @@ export async function reserveMissingPickQuantities(
       tenantId,
       siteId,
       line,
+      pick.quantity,
       missing,
     );
     reservationsByLine.set(line.id, [...existing, ...created]);

@@ -1,0 +1,222 @@
+import {
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopOrderStatus,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { AtpService } from '../inventory/atp.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  AssignWorkshopPartRequestDto,
+  WorkshopPartRequestDto,
+} from './dto/workshop-part-request.dto.js';
+import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
+import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
+import { lockReservationRows } from './workshop-task.helpers.js';
+import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+
+const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.INTAKE,
+  WorkshopOrderStatus.IN_PROGRESS,
+];
+
+/**
+ * Part requests of mechanics that matched no catalog article (status REQUESTED, AUT-1483): parts staff see them
+ * here and link each to a catalog article, which makes the line pickable (AUT-2048).
+ */
+@Injectable()
+export class WorkshopPartRequestsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+    private readonly atp: AtpService,
+  ) {}
+
+  async list(): Promise<{ data: WorkshopPartRequestDto[] }> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Listing part requests');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const rows = await this.prisma.workshopTaskLineItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        type: WorkshopLineItemType.PART,
+        part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+        catalog_item_id: null,
+        workshop_task: {
+          workshop_order: {
+            site_id: siteId,
+            status: { in: OPEN_ORDER_STATUSES },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+      select: {
+        id: true,
+        item_no: true,
+        description: true,
+        quantity: true,
+        createdAt: true,
+        workshop_task: {
+          select: {
+            id: true,
+            title: true,
+            mechanic: { select: { name: true } },
+            workshop_order: {
+              select: {
+                id: true,
+                order_number: true,
+                mechanic: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    return {
+      data: rows.map((row) => ({
+        lineItemId: row.id,
+        orderId: row.workshop_task.workshop_order.id,
+        orderNumber: row.workshop_task.workshop_order.order_number,
+        taskId: row.workshop_task.id,
+        taskTitle: row.workshop_task.title,
+        itemNo: row.item_no,
+        description: row.description,
+        qty: Number(row.quantity),
+        mechanicName:
+          row.workshop_task.mechanic?.name ??
+          row.workshop_task.workshop_order.mechanic?.name ??
+          null,
+        requestedAt: row.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async assign(
+    lineItemId: string,
+    dto: AssignWorkshopPartRequestDto,
+  ): Promise<{
+    id: string;
+    partExecutionStatus: WorkshopPartLineExecutionStatus;
+  }> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Assigning part requests');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+
+    const orderId = await this.prisma.$transaction(async (tx) => {
+      const line = await tx.workshopTaskLineItem.findFirst({
+        where: {
+          id: lineItemId,
+          tenant_id: tenantId,
+          type: WorkshopLineItemType.PART,
+          workshop_task: { workshop_order: { site_id: siteId } },
+        },
+        select: {
+          id: true,
+          workshop_task_id: true,
+          part_execution_status: true,
+          catalog_item_id: true,
+          workshop_task: {
+            select: {
+              workshop_order_id: true,
+              workshop_order: { select: { status: true } },
+            },
+          },
+        },
+      });
+      if (!line) {
+        throw new NotFoundException(`Part request ${lineItemId} was not found`);
+      }
+      if (
+        line.part_execution_status !==
+          WorkshopPartLineExecutionStatus.REQUESTED ||
+        line.catalog_item_id
+      ) {
+        throw new UnprocessableEntityException(
+          'Only open part requests can be linked to a catalog article.',
+        );
+      }
+      if (
+        !OPEN_ORDER_STATUSES.includes(line.workshop_task.workshop_order.status)
+      ) {
+        throw new UnprocessableEntityException(
+          'The workshop order no longer takes parts.',
+        );
+      }
+      const catalogItem = await tx.catalogItem.findFirst({
+        where: { id: dto.catalogItemId, tenant_id: tenantId },
+        select: { id: true, sku: true, name: true, retail_price: true },
+      });
+      if (!catalogItem) {
+        throw new NotFoundException(
+          `Catalog item ${dto.catalogItemId} was not found`,
+        );
+      }
+
+      // Conditional on the open state so two parts clerks assigning at once cannot overwrite each other.
+      const claimed = await tx.workshopTaskLineItem.updateMany({
+        where: {
+          id: line.id,
+          tenant_id: tenantId,
+          part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+          catalog_item_id: null,
+        },
+        data: {
+          catalog_item_id: catalogItem.id,
+          item_no: catalogItem.sku,
+          description: catalogItem.name,
+          unit_price: catalogItem.retail_price ?? new Prisma.Decimal(0),
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        },
+      });
+      if (claimed.count !== 1) {
+        throw new UnprocessableEntityException(
+          'Only open part requests can be linked to a catalog article.',
+        );
+      }
+      const updated = await tx.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: line.id, tenant_id: tenantId },
+        select: {
+          id: true,
+          type: true,
+          catalog_item_id: true,
+          quantity: true,
+          part_execution_status: true,
+        },
+      });
+      await tx.workshopTask.updateMany({
+        where: { id: line.workshop_task_id, tenant_id: tenantId },
+        data: { line_items_version: { increment: 1 } },
+      });
+      // The linked line holds an OPEN ON_HAND reservation when the site has the stock (AUT-2038).
+      await reserveNewPartLines(
+        tx,
+        this.atp,
+        lockReservationRows,
+        tenantId,
+        siteId,
+        [updated],
+      );
+      return line.workshop_task.workshop_order_id;
+    });
+
+    await syncWorkshopEstimateOverrunAfterWrite(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+      orderId,
+    );
+    return {
+      id: lineItemId,
+      partExecutionStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
+    };
+  }
+}

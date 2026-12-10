@@ -16,7 +16,7 @@ const CUSTOMER_CHOICE = 'customer-1';
 const NO_WRITE: ImportWriteState = {
   appliedRowNos: new Set<number>(),
   applyFailed: false,
-  proposalFailed: false,
+  proposedRowNos: new Set<number>(),
 };
 
 function importCase(
@@ -230,11 +230,11 @@ describe('buildImportLiveDecisions', () => {
   });
 
   it('records a PROPOSE change as proposed, or as apply_failed when the proposal failed', () => {
-    const [proposed] = decisionsFor([change], 'PROPOSE');
-    const [failed] = decisionsFor([change], 'PROPOSE', {
+    const [proposed] = decisionsFor([change], 'PROPOSE', {
       ...NO_WRITE,
-      proposalFailed: true,
+      proposedRowNos: new Set([1]),
     });
+    const [failed] = decisionsFor([change], 'PROPOSE');
 
     expect(proposed).toMatchObject({
       outcome: 'proposed',

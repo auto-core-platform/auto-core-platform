@@ -19,6 +19,14 @@ export interface OutgoingEmail {
   text: string;
   /** Provider dashboard tags. Never personal data. */
   tags: string[];
+  /** Optional files (AUT-1568: purchase order PDF). Absent for plain notifications. */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  contentType: string;
+  content: Buffer;
 }
 
 export interface EmailSendOptions {

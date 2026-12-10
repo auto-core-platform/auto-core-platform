@@ -24,6 +24,7 @@ export const DE_FULLSTACK_FINANCE = {
   finalizeAction: financeDe.actions.finalize,
   finalizeCredit: financeDe.creditNotes.detail.finalizeDialog.confirm,
   print: financeDe.actions.print,
+  creditNotePdfSuccess: financeDe.creditNotes.detail.toast.pdfSuccess,
   finalizedToast: financeDe.creditNotes.detail.toast.finalized,
   vendorsTitle: financeDe.vendors.list.title,
   vendorSearchPlaceholder: financeDe.vendors.list.searchPlaceholder,
@@ -48,6 +49,7 @@ export const DE_FULLSTACK_VEHICLE_STOCK = {
 
 export const DE_FULLSTACK_WORKSHOP = {
   mechanicTask: workshopDe.mechanic.taskDetail.header,
+  mechanicClockInStart: workshopDe.mechanic.taskDetail.clockInStart,
   mechanicQueueTitle: workshopDe.mechanic.queue.title,
   mechanicNotificationsLink: workshopDe.mechanic.queue.notifications,
   checkout: workshopDe.checkout,

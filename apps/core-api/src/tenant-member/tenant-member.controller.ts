@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import {
   ListTenantMembersQueryDto,
   TenantMemberInviteResponseDto,
   TenantMemberResponseDto,
+  TenantMemberSitesDto,
   TenantMembersListResponseDto,
   UpdateTenantMemberDto,
 } from './dto/tenant-member.dto.js';
@@ -46,6 +48,18 @@ export class TenantMemberController {
   @ApiCreatedResponse({ type: TenantMemberInviteResponseDto })
   resendInvite(@Param('id') id: string) {
     return this.tenantMemberService.resendInvite(id);
+  }
+
+  @Get(':id/sites')
+  @ApiOkResponse({ type: TenantMemberSitesDto })
+  getSites(@Param('id') id: string) {
+    return this.tenantMemberService.getSites(id);
+  }
+
+  @Put(':id/sites')
+  @ApiOkResponse({ type: TenantMemberSitesDto })
+  setSites(@Param('id') id: string, @Body() dto: TenantMemberSitesDto) {
+    return this.tenantMemberService.setSites(id, dto);
   }
 
   @Patch(':id')

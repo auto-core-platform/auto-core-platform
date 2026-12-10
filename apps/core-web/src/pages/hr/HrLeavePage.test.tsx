@@ -57,6 +57,7 @@ vi.mock('@/api/hr', () => ({
   useCancelLeave: apiMocks.useCancelLeave,
   useEmployeeWorkSchedule: apiMocks.useEmployeeWorkSchedule,
 }))
+vi.mock('@/components/hr/useMonthHolidays', () => ({ useMonthHolidays: () => [] }))
 vi.mock('@/api/employees', () => ({ useEmployees: apiMocks.useEmployees }))
 vi.mock('sonner', () => ({
   toast: {
@@ -212,7 +213,7 @@ describe('HrLeavePage', () => {
 
     const remainingDays = formatNumber(approxLeaveDays(HR_TEST_REMAINING_AFTER_WEEK_MINUTES, 515) ?? 0, { maximumFractionDigits: 1 })
     expect(
-      screen.getByText(deHr.leave.remaining_other.replace('{{days}}', remainingDays)),
+      screen.getByText(deHr.leave.remaining_other.replace('{{year}}', '2026').replace('{{days}}', remainingDays)),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
     expect(screen.getByTestId('leave-table')).toHaveTextContent(String(HR_TEST_TWO_DAY_LEAVE_MINUTES))
@@ -237,7 +238,7 @@ describe('HrLeavePage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.queryByText(/^Rest:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Rest 2026:/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeInTheDocument()
   })
 
@@ -249,7 +250,7 @@ describe('HrLeavePage', () => {
         <HrLeavePage />
       </MemoryRouter>,
     )
-    expect(screen.getByText(deHr.leave.remaining_one.replace('{{days}}', '1'))).toBeInTheDocument()
+    expect(screen.getByText(deHr.leave.remaining_one.replace('{{year}}', '2026').replace('{{days}}', '1'))).toBeInTheDocument()
     unmount()
 
     apiMocks.useEmployeeWorkSchedule.mockReturnValue({ data: undefined, isLoading: false, isSuccess: false, isError: true })
@@ -258,7 +259,7 @@ describe('HrLeavePage', () => {
         <HrLeavePage />
       </MemoryRouter>,
     )
-    expect(screen.getByText(deHr.leave.remainingMinutes.replace('{{minutes}}', '515'))).toBeInTheDocument()
+    expect(screen.getByText(deHr.leave.remainingMinutes.replace('{{year}}', '2026').replace('{{minutes}}', '515'))).toBeInTheDocument()
   })
 
   it('shows no remaining chip when no balance is known (no employee record linked)', () => {
@@ -272,7 +273,7 @@ describe('HrLeavePage', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.queryByText(/^Rest:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Rest 2026:/)).not.toBeInTheDocument()
   })
 
   it('opens the booking sheet for OWNER when /hr/me returns 403', () => {
@@ -341,6 +342,23 @@ describe('HrLeavePage', () => {
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deHr.leave.cancel }))
 
     expect(toast.error).toHaveBeenCalledWith(deHr.leave.toast.cancelFailed)
+  })
+
+  it('switches "Mein Urlaub" with its own year picker, also without the team calendar right', () => {
+    setupPage('SALES')
+    apiMocks.useAccess.mockReturnValue(accessForRole('TECH'))
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByTestId('team-leave-grid')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.nextYear }))
+    expect(apiMocks.useMyLeave).toHaveBeenLastCalledWith(2027)
+    expect(screen.getByRole('heading', { name: deHr.leave.myLeave.replace('{{year}}', '2027') })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.previousYear }))
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.previousYear }))
+    expect(apiMocks.useMyLeave).toHaveBeenLastCalledWith(2025)
   })
 
   it('lets OWNER book from the team grid but keeps SALES read-only', () => {

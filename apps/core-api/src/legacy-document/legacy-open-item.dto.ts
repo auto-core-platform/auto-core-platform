@@ -4,8 +4,10 @@ import {
   IsBoolean,
   IsInt,
   IsOptional,
+  IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
@@ -20,6 +22,19 @@ export class LegacyOpenItemQueryDto {
   @IsOptional()
   @IsUUID()
   customerId?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description:
+      'Document number (prefix) or customer name (first name, last name or company)',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {
@@ -39,6 +54,12 @@ export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {
   pageSize?: number;
 }
 
+export class LegacyOpenItemInstalmentDto {
+  @ApiProperty() due_date!: string;
+  @ApiProperty() remaining_amount!: string;
+  @ApiProperty() overdue!: boolean;
+}
+
 export class LegacyOpenItemResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
@@ -51,6 +72,11 @@ export class LegacyOpenItemResponseDto {
   @ApiProperty() original_amount!: string;
   @ApiProperty() remaining_amount!: string;
   @ApiProperty() overdue!: boolean;
+  @ApiProperty({ nullable: true, type: String }) next_due_date!: string | null;
+  @ApiProperty({ type: [LegacyOpenItemInstalmentDto] })
+  instalments!: LegacyOpenItemInstalmentDto[];
+  @ApiProperty() overdue_instalment_count!: number;
+  @ApiProperty() overdue_amount!: string;
 }
 
 export class LegacyOpenItemCustomerTotalDto {

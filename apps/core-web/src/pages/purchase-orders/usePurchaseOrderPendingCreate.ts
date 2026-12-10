@@ -3,6 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useCreatePO } from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
@@ -34,11 +37,14 @@ function buildPendingOrder(localId: string, payload: PurchaseOrderCreateRequest)
       name: payload.vendorName,
       email: '',
       account_number: '',
+      is_active: true,
       createdAt: '',
       updatedAt: '',
     },
     status: 'DRAFT',
     order_number: '',
+    expected_delivery_date: null,
+    sent_at: null,
     items: [],
     createdAt: '',
   }
@@ -61,7 +67,13 @@ export function usePurchaseOrderPendingCreate(serverRows: PurchaseOrder[], dataU
       }),
     onCreated: (created) => {
       toast.success(t('purchaseOrders.create.created'))
-      navigate(`/purchase-orders/${created.id}`)
+      // Lands on the detail with focus in the quick-add part search.
+      navigate(
+        buildActionDialogHref(
+          APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', created.id),
+          ENTITY_ACTION_IDS.purchaseOrderQuickAdd,
+        ),
+      )
     },
   })
 

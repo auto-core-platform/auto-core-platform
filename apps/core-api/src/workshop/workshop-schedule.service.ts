@@ -8,6 +8,7 @@ import {
 import { EmployeeRole, WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import {
@@ -16,7 +17,11 @@ import {
   parseHhMm,
   parseLocalDate,
 } from './workshop-planner.time.js';
-import { findOccupyingHolds } from './workshop-booking-holds.js';
+import {
+  findOccupyingHolds,
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+} from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -37,6 +42,45 @@ const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+/** A running order keeps its bay, mechanic and start; only a later end is allowed. */
+function assertInProgressExtensionOnly(
+  existing: {
+    bay_id: string | null;
+    mechanic_id: string | null;
+    scheduled_start_at: Date | null;
+    scheduled_end_at: Date | null;
+  },
+  dto: {
+    bayId?: string;
+    mechanicId?: string | null;
+    scheduledStartAt?: string;
+    scheduledEndAt?: string;
+  },
+): void {
+  const changesOther =
+    (dto.bayId !== undefined && dto.bayId !== existing.bay_id) ||
+    (dto.mechanicId !== undefined && dto.mechanicId !== existing.mechanic_id) ||
+    (dto.scheduledStartAt !== undefined &&
+      new Date(dto.scheduledStartAt).getTime() !==
+        existing.scheduled_start_at?.getTime());
+  if (changesOther) {
+    throw new BadRequestException(
+      'Only the end of an IN_PROGRESS order can be changed',
+    );
+  }
+  const newEnd = dto.scheduledEndAt ? new Date(dto.scheduledEndAt) : null;
+  if (
+    !newEnd ||
+    !existing.scheduled_end_at ||
+    Number.isNaN(newEnd.getTime()) ||
+    newEnd <= existing.scheduled_end_at
+  ) {
+    throw new BadRequestException(
+      'An IN_PROGRESS order can only be extended to a later end',
+    );
+  }
+}
 
 /** Keeps an unparsable request string as-is so assertCanBook answers 400 instead of toISOString throwing. */
 function isoOrRaw(raw: string | undefined, parsed: Date): string {
@@ -100,13 +144,20 @@ function parseBookingWindow(dto: CreateWorkshopOrderDto) {
   return { bayId: dto.bayId, start, end };
 }
 
-function assertReschedulable(status: WorkshopOrderStatus): void {
-  if (
-    status !== WorkshopOrderStatus.SCHEDULED &&
-    status !== WorkshopOrderStatus.INTAKE
+function assertScheduleChangeAllowed(
+  existing: Parameters<typeof assertInProgressExtensionOnly>[0] & {
+    status: WorkshopOrderStatus;
+  },
+  dto: Parameters<typeof assertInProgressExtensionOnly>[1],
+): void {
+  if (existing.status === WorkshopOrderStatus.IN_PROGRESS) {
+    assertInProgressExtensionOnly(existing, dto);
+  } else if (
+    existing.status !== WorkshopOrderStatus.SCHEDULED &&
+    existing.status !== WorkshopOrderStatus.INTAKE
   ) {
     throw new BadRequestException(
-      'Schedule changes are allowed only for SCHEDULED or INTAKE orders',
+      'Schedule changes are allowed only for SCHEDULED, INTAKE or IN_PROGRESS orders',
     );
   }
 }
@@ -116,7 +167,7 @@ function resolveRescheduleTarget(
   existing: RescheduleExisting,
   dto: RescheduleChange,
 ) {
-  assertReschedulable(existing.status);
+  assertScheduleChangeAllowed(existing, dto);
 
   const bayId = dto.bayId ?? existing.bay_id;
   const start = dto.scheduledStartAt
@@ -231,6 +282,13 @@ export class WorkshopScheduleService {
     await this.assertBayFree({ db: tx, ...input });
   }
 
+  private callerMayReadOnlineRequests(): boolean {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return legacyAccessOfRole(role).permissions.has(
+      'online_booking.request.read',
+    );
+  }
+
   /** A verified hold on the bay blocks staff and public bookings alike (ADR-0041 §6.1). */
   private async assertNoHoldOverlap(input: {
     db: Prisma.TransactionClient | PrismaService;
@@ -249,9 +307,23 @@ export class WorkshopScheduleService {
       overlapping: { from: input.start, to: input.end },
       excludeRequestId: input.excludeRequestId,
     });
-    if (holds.length > 0) {
+    const [hold] = holds;
+    if (hold) {
+      const window = {
+        message: 'Bay is already held by an online booking request',
+        startAt: hold.start.toISOString(),
+        endAt: hold.end.toISOString(),
+      };
+      // The requester's name and id follow online_booking.request.read, like the request list itself.
       throw new ConflictException(
-        'Bay is already held by an online booking request',
+        this.callerMayReadOnlineRequests()
+          ? {
+              ...window,
+              code: WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+              bookingRequestId: hold.id,
+              customerName: hold.customerName,
+            }
+          : { ...window, code: WORKSHOP_BAY_HELD_NO_DETAILS_CODE },
       );
     }
   }

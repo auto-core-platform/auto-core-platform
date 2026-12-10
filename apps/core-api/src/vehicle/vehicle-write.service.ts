@@ -10,12 +10,16 @@ import {
   assertVehicleRegulatoryFields,
   normalizeVehicleRegulatoryFields,
 } from './vehicle-regulatory.validation.js';
+import { assertVehicleYear } from './vehicle-year.validation.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
   assertVehicleVin,
   normalizeVehicleVin,
 } from './vehicle-identity.util.js';
-import { VehiclePersistenceService } from './vehicle-persistence.service.js';
+import {
+  VehiclePersistenceService,
+  type ResolveCustomFields,
+} from './vehicle-persistence.service.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import {
   buildVehicleCreatePayload,
@@ -52,6 +56,7 @@ export class VehicleWriteService {
 
     const normalizedDto = normalizeVehicleRegulatoryFields(dto);
     assertVehicleRegulatoryFields(normalizedDto);
+    assertVehicleYear(dto.year);
     assertVehicleVin(dto.vin);
 
     return buildVehicleCreatePayload(normalizedDto, tenantId);
@@ -68,6 +73,7 @@ export class VehicleWriteService {
 
     const normalizedDto = normalizeVehicleRegulatoryFields(dto);
     assertVehicleRegulatoryFields(normalizedDto);
+    assertVehicleYear(dto.year);
     if (
       dto.vin !== undefined &&
       normalizeVehicleVin(dto.vin) !== normalizeVehicleVin(existingVehicle.vin)
@@ -89,6 +95,8 @@ export class VehicleWriteService {
     tenantId: string,
     existingVehicle: ExistingVehicleIdentity,
     data: Prisma.VehicleUncheckedUpdateManyInput,
+    resolveCustomFields?: ResolveCustomFields,
+    ownerValidFrom?: string,
   ) {
     const updatedCount =
       data.customer_id === undefined
@@ -97,6 +105,7 @@ export class VehicleWriteService {
             tenantId,
             existingVehicle,
             data,
+            resolveCustomFields,
           )
         : await this.persistence.updateIfIdentityUnchangedWithMainContact({
             id,
@@ -105,6 +114,8 @@ export class VehicleWriteService {
             data,
             customerId: data.customer_id as string | null,
             today: viennaIsoDay(new Date()),
+            ownerValidFrom,
+            resolveCustomFields,
           });
 
     if (updatedCount === 0) {

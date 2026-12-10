@@ -1,14 +1,16 @@
 export type AccountingExportDocumentKind =
-  'INVOICE' | 'CREDIT_NOTE' | 'STOCK_ADJUSTMENT';
+  'INVOICE' | 'CREDIT_NOTE' | 'STOCK_ADJUSTMENT' | 'PURCHASE_INVOICE';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
   | 'UNSUPPORTED_EXPORT_TAX_MODE'
   | 'UNSUPPORTED_EXPORT_COUNTRY'
+  | 'EXPORT_PROFILE_COUNTRY_MISMATCH'
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
   | 'MISSING_OWNERSHIP_EVIDENCE'
   | 'CANCELLED_DOCUMENT'
-  | 'INACTIVE_SITE_BLOCKED';
+  | 'INACTIVE_SITE_BLOCKED'
+  | 'MISSING_CREDITOR_ACCOUNT';
 
 export type AccountingExportBlocker = {
   code: AccountingExportBlockerCode;
@@ -67,9 +69,15 @@ export type AccountingExportCandidate = {
   number: string | null;
   date: string;
   siteId: string;
+  // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
+  inventoryItemId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
+  /** Customer name from the frozen snapshot (readiness list only). */
+  partyName?: string | null;
+  /** Signed gross total from the frozen snapshot; credit notes are negative. */
+  grossTotal?: string | null;
 };
 
 export type AccountingExportTotalsBucket = {

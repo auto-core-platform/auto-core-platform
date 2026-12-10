@@ -93,6 +93,17 @@ export async function mockCursorList<TRow>(
 
   await mockScopeContextHandshake(page, handshakePost ? { onPost: handshakePost } : undefined)
 
+  if (path === '/api/sales/invoices') {
+    // The invoice list also asks for "Abzurechnen" (AUT-1594); these mocks have no orders waiting for an invoice.
+    await page.route(AutoCorePage.apiRouteMatcher(`${path}/billable-orders`), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ total: 0, sales_order_total: 0, workshop_order_total: 0, sales_orders: [], workshop_orders: [] }),
+      });
+    });
+  }
+
   await page.route(AutoCorePage.apiRouteMatcher(`${path}/capped-count`), async (route) => {
     const countUrl = new URL(route.request().url());
     requests.count.push(countUrl);

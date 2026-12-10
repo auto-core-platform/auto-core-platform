@@ -6,7 +6,9 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-777: the invoice detail header keeps the number on one line and stacks its actions on a phone. */
@@ -23,6 +25,9 @@ const issuedInvoice = {
   total_gross: '120.00',
   tax_mode: 'STANDARD',
   workshop_order_id: 'wo-phone-1',
+  customer_id: 'cust-phone-1',
+  vehicle_id: 'veh-phone-1',
+  vehicle: { id: 'veh-phone-1', make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345A' },
   customer: {
     id: 'cust-phone-1',
     type: 'PRIVATE',
@@ -30,7 +35,7 @@ const issuedInvoice = {
     last_name: 'Doe',
     company_name: null,
     email: 'jane@example.com',
-    phone: null,
+    phone: '+43 660 1234567',
   },
   items: [],
 }
@@ -48,27 +53,14 @@ async function mockShellEndpoints(page: Page) {
   await mockJson(page, '/api/saved-views', [])
 }
 
-/** Collects console errors, page errors and failed API responses of the flow. */
-function collectFlowErrors(page: Page): string[] {
-  const errors: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-  })
-  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-  page.on('response', (response) => {
-    if (response.url().includes('/api/') && response.status() >= 400) {
-      errors.push(`http ${response.status()}: ${response.url()}`)
-    }
-  })
-  return errors
-}
-
 async function openInvoice(
   page: Page,
   settlementExtra: { outstanding?: string; payment?: Record<string, unknown> | null } = {},
   invoice: Record<string, unknown> = issuedInvoice,
 ) {
   await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, invoice)
+  // AUT-1598: the origin order row reads the order number of the linked order.
+  await mockJson(page, '/api/sales-orders/so-phone-1', { id: 'so-phone-1', order_number: 'SO-2026-0042', status: 'CONFIRMED', items: [] })
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
     invoiceStatus: 'ISSUED',
@@ -225,6 +217,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
           payment: settled ? settledPayment : null,
         })
       })
+      await mockJson(page, '/api/sales-orders/so-phone-1', { id: 'so-phone-1', order_number: 'SO-2026-0042', status: 'CONFIRMED', items: [] })
       await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
         originalInvoiceId: INVOICE_ID, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '120.00', creditNotes: [],
       })
@@ -553,7 +546,11 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
     const badge = page.getByText(deSales.invoices.paymentState.partiallyPaid)
     // The settlement card shows its own "Offen: € 70,00", so the amount is asserted on the totals row itself.
     const paidRow = page.getByText(deSales.invoices.detail.totals.paid, { exact: true }).locator('..')
-    const outstandingRow = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true }).locator('..')
+    // "Offen" is also the status badge, so only the totals row with an amount counts.
+    const outstandingRow = page
+      .getByText(deSales.invoices.detail.totals.outstanding, { exact: true })
+      .locator('..')
+      .filter({ hasText: /€/ })
     const subjects = [badge, paidRow, outstandingRow]
 
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -917,3 +914,230 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
   })
 })
 
+
+// AUT-1598: customer, origin order and vehicle on the invoice detail are links when the member may read them.
+test.describe('Invoice detail linked records (AUT-1598)', () => {
+  const linkNames = {
+    customer: 'Jane Doe · +43 660 1234567',
+    order: 'WO-2026-0006',
+    vehicle: 'W-12345A · VW Golf',
+  }
+
+  async function mockWorkshopOrder(page: Page) {
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', createMockWorkshopOrder({ id: 'wo-phone-1', order_number: linkNames.order }))
+    await mockJson(page, '/api/workshop/orders/wo-phone-1/estimates', [])
+  }
+
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`WHEN invoice RE-2026-0004 opens at ${viewport.width}px THEN customer, WO-2026-0006 and vehicle are links`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await mockWorkshopOrder(page)
+      await page.setViewportSize(viewport)
+      await openInvoice(page)
+
+      const links = Object.values(linkNames).map((name) => page.getByRole('link', { name }))
+      await expect(links[0]).toHaveAttribute('href', '/customers/cust-phone-1')
+      await expect(links[1]).toHaveAttribute('href', '/workshop/orders/wo-phone-1')
+      await expect(links[2]).toHaveAttribute('href', '/vehicles/veh-phone-1')
+      await links[2].scrollIntoViewIfNeeded()
+      await expectNoPageScroll(page)
+      if (viewport.width === 375) {
+        for (const link of links) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+      expect(errors).toEqual([])
+      await testInfo.attach(`invoice-detail-links-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the order link is clicked THEN the workshop order detail opens with WO-2026-0006', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockWorkshopOrder(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page)
+    // The invoice flow is clean; the workshop order page loads side resources this spec does not mock.
+    expect(errors).toEqual([])
+    await page.getByRole('link', { name: linkNames.order }).click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-phone-1$/)
+    await expect(page.getByRole('heading', { name: new RegExp(linkNames.order) }).first()).toBeVisible()
+    await testInfo.attach('invoice-detail-order-link-opened-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the member has no read rights THEN customer and vehicle are plain text and the order row is hidden', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.addInitScript(() => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['invoice.read'])))
+    await mockShellEndpoints(page)
+    await mockWorkshopOrder(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openInvoice(page)
+
+    await expect(page.getByText(linkNames.customer)).toBeVisible()
+    await expect(page.getByText(linkNames.vehicle)).toBeVisible()
+    await expect(page.getByRole('link', { name: linkNames.customer })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: linkNames.vehicle })).toHaveCount(0)
+    const infoCard = page.getByText(linkNames.customer).locator('../..')
+    await expect(infoCard.getByText(deSales.invoices.detail.workshopOrder, { exact: true })).toHaveCount(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-detail-links-no-access-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN a sales-order invoice opens THEN the SO number is a link to the sales order', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, {}, { ...issuedInvoice, workshop_order_id: null, sales_order_id: 'so-phone-1' })
+    await expect(page.getByRole('link', { name: 'SO-2026-0042' })).toHaveAttribute('href', '/sales-orders/so-phone-1')
+    expect(errors).toEqual([])
+    await testInfo.attach('invoice-detail-sales-order-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('Invoice PDF toast language (AUT-1604)', () => {
+  test('WHEN the PDF download starts in DE THEN the loading toast is German, the download succeeds and there are no console or network errors', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockShellEndpoints(page)
+    const errors = collectFlowErrors(page)
+    let releasePost: () => void = () => {}
+    const postHeld = new Promise<void>((resolve) => {
+      releasePost = resolve
+    })
+    // POST starts generation (held so the loading toast stays visible), GET then serves the finished PDF.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/pdf`), async (route) => {
+      if (route.request().method() === 'POST') {
+        await postHeld
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mode: 'cached' }) })
+        return
+      }
+      await route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF\n' })
+    })
+    // The invoice detail page loads its workshop order next to the invoice; unmocked it would answer 502.
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+      id: 'wo-phone-1',
+      order_number: 'WO-2026-0001',
+      tasks: [],
+    })
+    await openInvoice(page)
+
+    await page.getByRole('button', { name: deSales.invoices.detail.downloadPdf }).click()
+
+    const loadingToast = page.locator('[data-sonner-toast]').filter({ hasText: deCommon.pdf.preparing })
+    await expect(loadingToast).toBeVisible()
+    await expect(loadingToast).toHaveAttribute('data-mounted', 'true')
+    // Sonner fades the toast in; the screenshot is only readable once it is fully opaque.
+    await expect(loadingToast).toHaveCSS('opacity', '1')
+    await expect(page.getByText('Preparing PDF')).toHaveCount(0)
+    await testInfo.attach('aut-1604-pdf-preparing-toast-de-375', {
+      body: await loadingToast.screenshot(),
+      contentType: 'image/png',
+    })
+
+    releasePost()
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: deSales.invoices.detail.pdfSuccess }),
+    ).toBeVisible()
+    expect(errors).toEqual([])
+  })
+})
+
+// AUT-1709: margin-scheme invoices show no VAT rate on their lines.
+test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN a margin-scheme invoice opens at ${viewport.width}px THEN the line shows no VAT rate and the legal note stays`, async ({
+      page,
+    }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await mockShellEndpoints(page)
+      await page.setViewportSize(viewport)
+      await openInvoice(page, {}, {
+        ...issuedInvoice,
+        tax_mode: 'MARGIN_SCHEME',
+        workshop_order_id: null,
+        total_net: '24990.00',
+        total_tax: '0.00',
+        total_gross: '24990.00',
+        margin_scheme_legal_note: 'Differenzbesteuerung gemäß § 24 UStG 1994',
+        items: [
+          {
+            id: 'item-volvo',
+            description: '2021 Volvo V60',
+            quantity: '1',
+            unit_price: '24990.00',
+            tax_rate: 20,
+          },
+        ],
+      })
+
+      const table = page.getByRole('table')
+      await expect(table.getByText('2021 Volvo V60')).toBeVisible()
+      await expect(table.getByText('20%')).toHaveCount(0)
+      await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
+      await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
+      expect(errors).toEqual([])
+
+      await testInfo.attach(`aut-1709-margin-scheme-line-no-vat-de-${viewport.width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+})
+
+/** AUT-1587: the detail highlights a passed due date of an open invoice. */
+test.describe('Invoice detail overdue (AUT-1587)', () => {
+  const overdueInvoice = {
+    ...issuedInvoice,
+    due_date: new Date(Date.now() - 14 * 86_400_000).toISOString(),
+    outstanding_amount: '120.00',
+    paid_amount: '0.00',
+  }
+
+  test('WHEN an open invoice is past its due date THEN the detail shows "Überfällig · 14 Tage" next to the due date (1280px)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, { outstanding: '120.00' }, overdueInvoice)
+
+    const badge = page.getByText('Überfällig · 14 Tage')
+    await badge.scrollIntoViewIfNeeded()
+    await expect(badge).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-1587-invoice-detail-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the invoice is not past its due date THEN the detail shows no overdue badge', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', { id: 'wo-phone-1', order_number: 'WO-2026-0001', tasks: [] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openInvoice(page, { outstanding: '120.00' }, { ...overdueInvoice, due_date: new Date(Date.now() + 5 * 86_400_000).toISOString() })
+
+    await expect(page.getByText('Rechnungsdaten')).toBeVisible()
+    await expect(page.getByText(/Überfällig/)).toHaveCount(0)
+    // The screenshot must show the due-date value, not only its label: the row below it ("Leistungsdatum") has to be fully on screen.
+    const rowBelowDueDate = page.getByText(deSales.invoices.detail.supplyDate, { exact: true })
+    await rowBelowDueDate.scrollIntoViewIfNeeded()
+    await expect(rowBelowDueDate).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText(deSales.invoices.detail.dueDate, { exact: true })).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+})

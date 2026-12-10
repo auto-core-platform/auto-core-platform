@@ -53,6 +53,7 @@ function buildCamt053Xml(params: {
 export async function seedBankReconciliationScenario(
   request: APIRequestContext,
   fixture: E2eFullstackFixture,
+  options: { referenceText?: (invoiceNumber: string) => string } = {},
 ) {
   const apiBase = `http://127.0.0.1:${E2E_FULLSTACK_API_PORT}/api`
   const headers = { Authorization: `Bearer ${fixture.authToken}` }
@@ -112,7 +113,7 @@ export async function seedBankReconciliationScenario(
         bookingDate,
         bankRef: `REF-1-${Date.now()}`,
         remitterName: 'Max Muster',
-        referenceText: `Zahlung ${issuedInvoice.invoice_number}`,
+        referenceText: options.referenceText?.(issuedInvoice.invoice_number) ?? `Zahlung ${issuedInvoice.invoice_number}`,
       },
       {
         amount: '42.00',

@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { toast } from 'sonner'
+import deCommon from '../../../../locales/de/common.json'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  OPEN_TOAST_ACTION_LABEL,
   UNDO_TOAST_DURATION_MS,
   toastSuccessWithOpen,
+  toastSuccessWithOpenAnd,
   toastSuccessWithUndo,
 } from './toast-actions'
 
@@ -25,7 +26,7 @@ describe('toastSuccessWithOpen', () => {
     toastSuccessWithOpen('Customer created', onOpen)
 
     expect(toast.success).toHaveBeenCalledWith('Customer created', {
-      action: { label: OPEN_TOAST_ACTION_LABEL, onClick: onOpen },
+      action: { label: deCommon.actions.open, onClick: onOpen },
     })
     const [, toastOptions] = vi.mocked(toast.success).mock.calls[0] as unknown as [
       string,
@@ -34,9 +35,25 @@ describe('toastSuccessWithOpen', () => {
     toastOptions.action.onClick()
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
+})
 
-  it('labels the action Open', () => {
-    expect(OPEN_TOAST_ACTION_LABEL).toBe('Open')
+describe('toastSuccessWithOpenAnd', () => {
+  it('shows Open plus a second next-step action, each running its own callback', () => {
+    const onOpen = vi.fn()
+    const onNext = vi.fn()
+
+    toastSuccessWithOpenAnd('Vehicle created', onOpen, { label: 'Service order', onClick: onNext })
+
+    const [message, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [
+      string,
+      { action: { label: string; onClick: () => void }; cancel: { label: string; onClick: () => void } },
+    ]
+    expect(message).toBe('Vehicle created')
+    expect(options.action.label).toBe(deCommon.actions.open)
+    expect(options.cancel.label).toBe('Service order')
+    options.cancel.onClick()
+    expect(onNext).toHaveBeenCalledTimes(1)
+    expect(onOpen).not.toHaveBeenCalled()
   })
 })
 

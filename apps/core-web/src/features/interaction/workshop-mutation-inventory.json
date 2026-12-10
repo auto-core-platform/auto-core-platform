@@ -60,6 +60,12 @@
       "serverConfirmedReason": "Parts pick writes stock reservations and inventory transfers; client cannot safely predict availability."
     },
     {
+      "operationId": "workshop.part-request.assign",
+      "owningHook": "useAssignWorkshopPartRequest",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Linking a request to a catalog article reserves stock and re-prices the line; the server decides availability."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",
@@ -148,6 +154,12 @@
       "owningHook": "useCreateWorkshopEstimate",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Estimate creation assigns versioned pricing snapshots on the server."
+    },
+    {
+      "operationId": "workshop.estimate.createQuote",
+      "owningHook": "useCreateWorkshopEstimateQuote",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates the order number, the estimate number and the open order in one server call; the order is reused when the vehicle already has one."
     },
     {
       "operationId": "workshop.estimate.revise",

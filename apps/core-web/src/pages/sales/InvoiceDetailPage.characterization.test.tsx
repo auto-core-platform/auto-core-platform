@@ -239,8 +239,27 @@ describe('InvoiceDetailPage characterization: header and info', () => {
     expect(screen.getByRole('heading', { name: 'RE-2026-0001' })).toBeInTheDocument()
     expect(screen.getByText(detail.invoiceInfo)).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
-    expect(screen.getByText(formatDateShort('2026-01-15T00:00:00.000Z'))).toBeInTheDocument()
+    // Invoice date and, without stored supply dates, the supply date fallback.
+    expect(screen.getAllByText(formatDateShort('2026-01-15T00:00:00.000Z'))).toHaveLength(2)
     expect(screen.getByText(formatDateShort('2026-01-29T00:00:00.000Z'))).toBeInTheDocument()
+  })
+
+  it('shows a stored supply period next to the invoice dates', () => {
+    renderPage(
+      makeInvoice({
+        supply_date_from: '2026-01-02T00:00:00.000Z',
+        supply_date_to: '2026-01-09T00:00:00.000Z',
+      }),
+    )
+    expect(screen.getByText(detail.supplyDate)).toBeInTheDocument()
+    expect(
+      screen.getByText(`${formatDateShort('2026-01-02T00:00:00.000Z')} – ${formatDateShort('2026-01-09T00:00:00.000Z')}`),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a single stored supply date once', () => {
+    renderPage(makeInvoice({ supply_date_from: '2026-01-02T00:00:00.000Z', supply_date_to: '2026-01-02T00:00:00.000Z' }))
+    expect(screen.getByText(formatDateShort('2026-01-02T00:00:00.000Z'))).toBeInTheDocument()
   })
 
   it('names a company by its company name', () => {
@@ -411,8 +430,8 @@ describe('InvoiceDetailPage characterization: line items', () => {
     )
     expect(workshopOrderArgs.every((arg) => arg === '')).toBe(true)
     expect(bodyRows()).toEqual([
-      ['Plain', '2', '1.5', formatCurrency(10), '—', '20%', formatCurrency(20)],
-      ['Percent', '1.5', '—', formatCurrency(100), '12.5%', '10%', formatCurrency(131.25)],
+      ['Plain', '2', '1,5', formatCurrency(10), '—', '20%', formatCurrency(20)],
+      ['Percent', '1,5', '—', formatCurrency(100), '12.5%', '10%', formatCurrency(131.25)],
       ['Capped', '1', '—', formatCurrency(40), '100%', '0%', formatCurrency(0)],
       ['Flat', '1', '—', formatCurrency(40), `-${formatCurrency(5)}`, '20%', formatCurrency(35)],
       ['Zero', '1', '—', formatCurrency(40), '—', '20%', formatCurrency(40)],

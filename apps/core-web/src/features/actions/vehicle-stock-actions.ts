@@ -11,16 +11,17 @@ import {
   PackageCheck,
   Plus,
   Trash2,
+  Undo2,
   Wrench,
 } from 'lucide-react'
-import { toast } from 'sonner'
 
 import type { VehicleStockDetail, VehicleStockRow } from '@/api/vehicle-stock'
-import { useCreateWorkshopOrder } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { getErrorMessage } from '@/lib/error-utils'
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { can } from '@/access/access'
+import { canOpenVehicleStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+
+export const STOCK_PREP_PARAM = 'prep'
 
 export type VehicleStockListActionContext = {
   navigate: NavigateFunction
@@ -33,7 +34,10 @@ export type VehicleStockDraftDeleteContext = {
 export type VehicleStockDetailRecord = Pick<
   VehicleStockDetail,
   'id' | 'stock_status' | 'mileage' | 'year' | 'make' | 'model'
->
+> & {
+  /** The running stock-prep order, when there is one: the action then opens it instead of starting another. */
+  openPrepOrderId?: string | null
+}
 
 export type VehicleStockDetailActionContext = {
   navigate: NavigateFunction
@@ -74,16 +78,77 @@ export function isVehicleStockSellable(
   return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
 }
 
+export type VehicleCostActionRecord = {
+  stock_status: string | null
+  /** The ledger entry a cancel acts on. */
+  entryId?: string
+}
+
+export type VehicleCostActionContext = {
+  openDialog: () => void
+  reverse: (entryId: string) => void | Promise<void>
+}
+
+/** Same statuses as the API accepts (VehicleCostService): not ordered-only, and a sold vehicle's margin is closed. */
+const COST_BOOKABLE_STATUSES: readonly string[] = ['IN_STOCK', 'RESERVED', 'IN_PREP']
+
+export function isVehicleCostBookable(vehicle: Pick<VehicleCostActionRecord, 'stock_status'>): boolean {
+  return vehicle.stock_status !== null && COST_BOOKABLE_STATUSES.includes(vehicle.stock_status)
+}
+
+export function createVehicleCostActions(t: TFunction<'vehicleStock'>) {
+  const add: EntityActionDefinition<VehicleCostActionRecord, Pick<VehicleCostActionContext, 'openDialog'>> = {
+    id: ENTITY_ACTION_IDS.vehicleStockCostAdd,
+    kind: 'dialog',
+    label: t('stockDetail.cost.add'),
+    icon: Plus,
+    isAllowed: (access) => can(access, 'vehicle_stock.cost.create'),
+    isEnabled: isVehicleCostBookable,
+    run: (_record, { openDialog }) => openDialog(),
+  }
+
+  const reverse: EntityActionDefinition<VehicleCostActionRecord, VehicleCostActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockCostReverse,
+    kind: 'run',
+    label: t('stockDetail.cost.reverse'),
+    icon: Undo2,
+    destructive: true,
+    confirm: {
+      title: t('stockDetail.cost.reverseTitle'),
+      description: t('stockDetail.cost.reverseDescription'),
+      confirmLabel: t('stockDetail.cost.reverse'),
+      cancelLabel: t('stockDetail.cost.keep'),
+    },
+    isAllowed: (access) => can(access, 'vehicle_stock.cost.reverse'),
+    isEnabled: (record) => isVehicleCostBookable(record) && Boolean(record.entryId),
+    run: (record, { reverse: reverseCost }) => (record.entryId ? reverseCost(record.entryId) : undefined),
+  }
+
+  return { add, reverse }
+}
+
 export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
   const reports: EntityActionDefinition<object, VehicleStockListActionContext> = {
     id: ENTITY_ACTION_IDS.vehicleStockReports,
     kind: 'navigate',
     label: t('stockList.reports'),
     icon: BarChart3,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockReports)
+    },
+  }
+
+  const sales: EntityActionDefinition<object, VehicleStockListActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockSales,
+    kind: 'navigate',
+    label: t('stockList.sales'),
+    icon: BarChart3,
+    isAllowed: canOpenVehicleStock,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockReports}?tab=margin`)
     },
   }
 
@@ -92,14 +157,14 @@ export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockList.addVehicle'),
     icon: Plus,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockPurchaseNew)
     },
   }
 
-  return { reports, createPurchase }
+  return { reports, sales, createPurchase }
 }
 
 export function createVehicleStockDeleteDraftAction(
@@ -116,7 +181,7 @@ export function createVehicleStockDeleteDraftAction(
       description: t('stockList.deleteDraftConfirm'),
       confirmLabel: t('shared.delete'),
     },
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: (row) => Boolean(row.draft_purchase_id),
     run: (row, { onDeleteDraft }) => {
       if (row.draft_purchase_id) {
@@ -132,7 +197,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockDetail.backAria'),
     icon: ArrowLeft,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStock)
@@ -144,7 +209,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('listing.title'),
     icon: Megaphone,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: () => true,
     run: (record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockListing.replace(':vehicleId', record.id))
@@ -155,11 +220,19 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     id: ENTITY_ACTION_IDS.vehicleStockPrep,
     kind: 'run',
     label: t('stockDetail.stockPrep'),
+    labelFor: (record) => (record.openPrepOrderId ? t('stockDetail.openPrep') : t('stockDetail.stockPrep')),
     icon: Wrench,
-    isAllowed: canOpenBackOfficeDetail,
-    isEnabled: (record) => isVehicleStockSellable(record),
+    isAllowed: canOpenVehicleStock,
+    isEnabled: (record) => Boolean(record.openPrepOrderId) || isVehicleStockSellable(record),
     whenUnavailable: 'disable',
-    run: (record, { startPrep }) => startPrep(record),
+    unavailableReason: () => t('stockDetail.unavailableReason'),
+    run: (record, { navigate, startPrep }) => {
+      if (record.openPrepOrderId) {
+        navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', record.openPrepOrderId))
+        return
+      }
+      return startPrep(record)
+    },
   }
 
   const sell: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
@@ -167,9 +240,10 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockDetail.sell'),
     icon: BadgeEuro,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: (record) => isVehicleStockSellable(record),
     whenUnavailable: 'disable',
+    unavailableReason: () => t('stockDetail.unavailableReason'),
     run: (record, { navigate }) => {
       navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
     },
@@ -178,13 +252,40 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
   return { back, listing, stockPrep, sell }
 }
 
+export type VehicleStockReservationActionContext = {
+  reserve: () => void
+  change: () => void
+  release: () => void
+}
+
+/** Reservation buttons of the stock detail; the panel asks for confirmation before it changes or releases. */
+export function createVehicleStockReservationActions(t: TFunction<'vehicleStock'>) {
+  const make = (
+    id: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockReservationActionContext>['id'],
+    label: string,
+    key: keyof VehicleStockReservationActionContext,
+  ): EntityActionDefinition<VehicleStockDetailRecord, VehicleStockReservationActionContext> => ({
+    id,
+    kind: 'run',
+    label,
+    isAllowed: canOpenVehicleStock,
+    isEnabled: () => true,
+    run: (_record, context) => context[key](),
+  })
+  return {
+    reserve: make(ENTITY_ACTION_IDS.vehicleStockReserve, t('reservation.reserve'), 'reserve'),
+    change: make(ENTITY_ACTION_IDS.vehicleStockReserveChange, t('reservation.change'), 'change'),
+    release: make(ENTITY_ACTION_IDS.vehicleStockReserveRelease, t('reservation.release'), 'release'),
+  }
+}
+
 export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
   const back: EntityActionDefinition<VehiclePurchaseActionRecord, VehiclePurchaseActionContext> = {
     id: ENTITY_ACTION_IDS.vehiclePurchaseBack,
     kind: 'navigate',
     label: t('purchase.backAria'),
     icon: ArrowLeft,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStock)
@@ -196,7 +297,7 @@ export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('purchase.receive'),
     icon: PackageCheck,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: (record) => Boolean(record.id) && record.isDraft,
     whenUnavailable: 'disable',
     run: (record, { receive: receiveFn }) => receiveFn(record.id),
@@ -216,7 +317,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     label: t('sale.backAria'),
     labelFor: (record) => vehicleSaleBackLabel(t, record.vehicleId),
     icon: ArrowLeft,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: () => true,
     run: (record, { navigate }) => {
       navigate(record.vehicleId ? `/vehicle-stock/${record.vehicleId}` : APP_ROUTE_PATHS.vehicleStock)
@@ -228,7 +329,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('sale.downloadKaufvertrag'),
     icon: Download,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: (record) =>
       Boolean(record.id) &&
       !record.isFinalizing &&
@@ -244,7 +345,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('sale.finalizeInvoice'),
     icon: CheckCircle2,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: canOpenVehicleStock,
     isEnabled: (record) =>
       Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving,
     whenUnavailable: 'disable',
@@ -259,23 +360,16 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
   return { back, downloadKaufvertrag, finalize }
 }
 
-export function useStartVehicleStockPrep(t: TFunction<'vehicleStock'>) {
+/**
+ * Stock prep opens the scope dialog on the vehicle page (`?prep=1`); nothing is created until it is confirmed.
+ * Works from the page button and from Cmd+K on any page.
+ */
+export function useStartVehicleStockPrep() {
   const navigate = useNavigate()
-  const createPrep = useCreateWorkshopOrder()
   return useCallback(
-    async (record: VehicleStockDetailRecord) => {
-      try {
-        const order = await createPrep.mutateAsync({
-          vehicleId: record.id,
-          purpose: 'STOCK_PREP',
-          odometer: record.mileage ?? 0,
-          fuelLevel: 50,
-        })
-        navigate(`/workshop/orders/${order.id}`)
-      } catch (err) {
-        toast.error(getErrorMessage(err, t('stockDetail.prepFailed')))
-      }
+    (record: VehicleStockDetailRecord) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id)}?${STOCK_PREP_PARAM}=1`)
     },
-    [createPrep, navigate, t],
+    [navigate],
   )
 }

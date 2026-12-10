@@ -25,7 +25,7 @@ Inhaber, Administratoren und Berater können ein- und auslagern. Mechaniker kön
     Aktivieren Sie im Dialog **Reifenmessung erfassen**. Bei Einlagerung, Auslagerung und Zustandsprüfung sind Messwerte optional; ohne diese Auswahl bleibt der bisherige Ablauf erhalten. Der Satz muss mit einem Fahrzeug verknüpft sein.
   </Step>
   <Step title="Räder messen und speichern">
-    Erfassen Sie je Rad die **Mitte** als Zahl von 0 bis 20 mm. **Innen** und **Außen** sind optional und nur gemeinsam gültig. Bewertet wird der niedrigste eingegebene Wert. Ergänzen Sie **Marke**, **Modell**, **Größe**, **Saison**, **DOT**, **Bauart** und **Winterkennzeichnung** sowie die **Gewichtsklasse** des Fahrzeugs. Mit **Messung speichern** speichern Sie Messung und gewählten Vorgang gemeinsam.
+    Je Rad tragen Sie **Geringste Profiltiefe (mm)** ein. **3 Punkte** blendet **Innen**, **Mitte** und **Außen** ein; **1 Wert** kehrt zur einen Tiefe zurück. Bewertet wird die geringste gemessene Profiltiefe je Rad. Ergänzen Sie **Marke**, **Modell**, **Größe**, **Saison**, **DOT**, **Bauart** und **Winterkennzeichnung** sowie die **Gewichtsklasse** des Fahrzeugs. Mit **Messung speichern** speichern Sie Messung und gewählten Vorgang gemeinsam.
   </Step>
 </Steps>
 
@@ -65,16 +65,32 @@ Eine gelbe Bewertung ist immer eine **Empfehlung**, keine gesetzliche Grenze. Au
 **Reifenmessungen benötigen derzeit eine Verbindung.** Messungsentwürfe werden nicht offline gespeichert oder später automatisch übertragen. Davon getrennt können Fotos der Fahrzeugannahme offline in der bestehenden Foto-Warteschlange verbleiben. Warten Sie, bis die zugehörigen Reifenfotos hochgeladen sind, bevor Sie die Messung speichern.
 </Tip>
 
-Reifenfotos können nur der passenden Fahrzeugannahme des Werkstattauftrags zugeordnet werden. Ohne Fahrzeugannahme gibt es am Auftrag keine Reifenfotos. Im Mechanikerzugang sind Reifenfotos am Auftrag derzeit nicht verfügbar. Bei Einlagerung, Auslagerung oder Zustandsprüfung im Reifenlager sind Reifenfotos derzeit nicht verfügbar — auch nicht mit verknüpftem Werkstattauftrag.
+Am Werkstattauftrag nimmt **Reifenfoto aufnehmen** das Foto zur Radposition auf, auch ohne Fahrzeugannahme und auch im Mechanikerzugang. Bei Einlagerung, Auslagerung oder Zustandsprüfung im Reifenlager selbst steht **Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.**
 
 <AccordionGroup>
   <Accordion title="Alte Messungen und DOT-Angaben">
     Ältere Messungen können nur einen mittleren Profilwert enthalten; fehlende Innen- und Außenwerte erscheinen als Gedankenstrich. Bei dreistelligen alten DOT-Codes ist nur ein Mindestalter bekannt, kein genaues Herstellungsjahr. Ohne DOT erscheint beim Alter ein Gedankenstrich. Ist für das Land keine Bewertung verfügbar, bleiben die Messwerte sichtbar, ohne eine Bewertung für ein anderes Land zu übernehmen.
   </Accordion>
-  <Accordion title="Fälligkeitslisten">
-    Dashboard-Widgets und Listenfilter heben Sätze für den Saisonwechsel hervor. Kombinieren Sie das mit [Werkstattaufträgen](/workflows/workshop-orders), wenn Sie den Termin buchen.
+  <Accordion title="Liste, Filter und Einlagern">
+    Die Liste **Reifenlager** zeigt **Regal / Platz**. **Filter** klappt die Filter zu; die Adresse merkt sich Kennzeichen, Ansicht, Saison, Status, Lagerort, Kunde und Fälligkeit. Beim Scrollen laden weitere Zeilen (bis **2.000**). Status **Am Fahrzeug** filtert Sätze, die nicht im Regal liegen. Nach dem Auslagern zeigt die Karte **Ausgelagert am** und blendet Regal, Lagerort und **Eingelagert seit** aus.
+
+    **Reifensatz einlagern** läuft in einem Schritt: **Satz**, **Messung**, **Lager**. Das Fach heißt dort **Fach**. **Strg+K** bietet **Reifensatz einlagern**. Auf dem Fahrzeug zeigen Chips gelagerter Sätze Lagerplatz und **Wechsel** mit Datum.
+
+    **Fällig zum Wechsel** gruppiert nach **Heute**, **Morgen**, **Übermorgen**, **Später** und **Ohne Termin**, mit **Dringend** oder **Grenzwertig** und dem Link **Termin** zum Auftrag. Im Planer zeigt der Block Regal und **Dringend**.
+
+    Fehlt ein Regal, steht **Noch kein Reifenregal angelegt.** und **Lagerort anlegen**. Den Typ **Kundenlager** legen Sie unter [Lagerorte](/settings/storage-locations) an.
+  </Accordion>
+  <Accordion title="Etikett, Vorbereitung und Suche">
+    Mit **QR-Scan** unter [Reifenlager-Einstellungen](/settings/tyre-storage): **Etikett drucken** (A6, achtstelliger Code) und **Reifenetikett scannen** über **Strg+K**.
+
+    Mit **Morgen vorbereiten**: Seite **Reifen vorbereiten**, Kachel auf dem Dashboard, **Strg+K** → **Reifen vorbereiten öffnen**. **Drucken** listet **Regal · Fach**. Mechaniker mit Leserecht öffnen dieselbe Liste über **Reifen** in der Telefon-Navigation.
+
+    Die [globale Suche](/workflows/dashboard) findet **Reifensätze** über Satznummer, Etikett, Kennzeichen, FIN und Kundenname.
+  </Accordion>
+  <Accordion title="Gutachten am Kostenvoranschlag">
+    Beim Senden des KVAs wird das **Reifengutachten** mit der Version gespeichert und auf der öffentlichen Freigabeseite angezeigt, einschließlich **Reifenfoto**. Siehe [Kostenvoranschläge](/workflows/workshop-estimates).
   </Accordion>
   <Accordion title="Lagerorte">
-    Lagerplatz-Codes stammen aus [Lagerorte](/settings/storage-locations). Legen Sie die Struktur an, bevor Sie genaue Fachpositionen zuweisen.
+    Lagerplatz-Codes stammen aus [Lagerorte](/settings/storage-locations). Legen Sie die Struktur an, bevor Sie genaue Fachpositionen zuweisen. Vorlauf und Wechseltermine stehen unter [Reifenlager](/settings/tyre-storage).
   </Accordion>
 </AccordionGroup>

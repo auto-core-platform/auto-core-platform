@@ -98,9 +98,13 @@ describe('validateMigrationBundle', () => {
       manifest,
       files: { 'customers.csv': customers },
     });
-    expect(issues.some((i) => i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_FILE_HASH_MISMATCH)).toBe(
-      true,
-    );
+    expect(
+      issues.some(
+        (i) =>
+          i.code ===
+          MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_FILE_HASH_MISMATCH,
+      ),
+    ).toBe(true);
   });
 
   it('reports row count mismatch', () => {
@@ -120,9 +124,13 @@ describe('validateMigrationBundle', () => {
       manifest,
       files: { 'customers.csv': customers },
     });
-    expect(issues.some((i) => i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_ROW_COUNT_MISMATCH)).toBe(
-      true,
-    );
+    expect(
+      issues.some(
+        (i) =>
+          i.code ===
+          MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_ROW_COUNT_MISMATCH,
+      ),
+    ).toBe(true);
   });
 
   it('reports unknown enum value', () => {
@@ -159,9 +167,13 @@ describe('validateMigrationBundle', () => {
       manifest,
       files: { 'customers.csv': buffer },
     });
-    expect(issues.some((i) => i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNKNOWN_ENUM_VALUE)).toBe(
-      true,
-    );
+    expect(
+      issues.some(
+        (i) =>
+          i.code ===
+          MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNKNOWN_ENUM_VALUE,
+      ),
+    ).toBe(true);
   });
 
   it('reports missing required column in header', () => {
@@ -182,7 +194,11 @@ describe('validateMigrationBundle', () => {
       files: { 'customers.csv': buffer },
     });
     expect(
-      issues.some((i) => i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_MISSING_REQUIRED_COLUMN),
+      issues.some(
+        (i) =>
+          i.code ===
+          MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_MISSING_REQUIRED_COLUMN,
+      ),
     ).toBe(true);
   });
 
@@ -206,7 +222,9 @@ describe('validateMigrationBundle', () => {
     });
     expect(
       issues.some(
-        (i) => i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_FORMAT_VERSION,
+        (i) =>
+          i.code ===
+          MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_FORMAT_VERSION,
       ),
     ).toBe(true);
   });
@@ -246,7 +264,8 @@ describe('validateMigrationBundle', () => {
     expect(
       issues.some(
         (i) =>
-          i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_CAPABILITY &&
+          i.code ===
+            MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_CAPABILITY &&
           i.field === 'anonymized',
       ),
     ).toBe(false);
@@ -289,7 +308,8 @@ describe('validateMigrationBundle', () => {
     expect(
       issues.some(
         (i) =>
-          i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_CAPABILITY &&
+          i.code ===
+            MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_CAPABILITY &&
           i.field === 'inventory_role',
       ),
     ).toBe(true);
@@ -324,7 +344,11 @@ describe('validateMigrationBundle', () => {
       files: { 'vehicle_parties.csv': parties },
     });
     expect(
-      issues.some((i) => i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_RESERVED_FILE_REJECTED),
+      issues.some(
+        (i) =>
+          i.code ===
+          MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_RESERVED_FILE_REJECTED,
+      ),
     ).toBe(true);
   });
 });

@@ -15,6 +15,7 @@ export type VehicleSalesOrderSummary = {
   status: SalesOrderStatus
   total_amount: string | number
   createdAt: string
+  customer_id?: string | null
 }
 
 type VehicleWorkshopLine = {
@@ -34,6 +35,7 @@ export type VehicleWorkshopOrderSummary = {
   order_number?: string
   status: WorkshopOrderStatus
   createdAt: string
+  customer_id?: string | null
   scheduled_start_at?: string | null
   tasks?: VehicleWorkshopTask[]
 }
@@ -95,10 +97,6 @@ export function getVehicleTitle(vehicle: VehicleDetailResponse, fallback: string
   return formatVehicleLabel(vehicle) || vehicle.plate || fallback
 }
 
-export function getVehicleDescription(vehicle: VehicleDetailResponse) {
-  const base = formatVehicleLabel(vehicle)
-  return vehicle.plate ? `${base} (${vehicle.plate})` : base
-}
 
 /** First registration date as `YYYY-MM-DD` for date inputs and the NoVA preview. */
 export function getFirstRegistrationDate(vehicle: VehicleDetailResponse) {
@@ -136,4 +134,16 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
   return [...activeSalesOrders, ...activeWorkshopOrders].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   )
+}
+
+/** Open (not yet invoiced) orders that stay with the current holder when the vehicle is re-assigned. */
+export function getOpenOrdersForHolderChange(vehicle: VehicleDetailResponse): ActiveOrderRow[] {
+  const holderId = vehicle.customer?.id
+  if (!holderId) return []
+  const ownIds = new Set(
+    [...(vehicle.sales_orders ?? []), ...(vehicle.workshop_orders ?? [])]
+      .filter((order) => order.customer_id === holderId)
+      .map((order) => order.id),
+  )
+  return getActiveOrders(vehicle).filter((order) => ownIds.has(order.id))
 }

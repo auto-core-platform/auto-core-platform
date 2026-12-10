@@ -10,10 +10,17 @@ import { workshopKeys } from './workshop'
 
 const HR_API = '/api/hr'
 
+/** While an employee is clocked in the server totals keep growing, so the day summary is refetched. */
+const RUNNING_REFETCH_MS = 30_000
+function refetchWhileRunning(query: { state: { data?: { summary?: { runningSince?: string | null } } } }) {
+  return query.state.data?.summary?.runningSince ? RUNNING_REFETCH_MS : false
+}
+
 export type HrMeResponse = components['schemas']['HrMeResponseDto']
 export type HrClockResponse = components['schemas']['ClockResponseDto']
 export type PunchClockPayload = components['schemas']['PunchClockDto']
 export type PunchResponse = components['schemas']['PunchResponseDto']
+export type AttendanceDaySummary = components['schemas']['AttendanceDaySummaryDto']
 export type AttendanceEvent = components['schemas']['AttendanceEventResponseDto']
 export type CreateHrAttendancePayload = components['schemas']['CreateHrAttendanceDto']
 export type CancelAttendancePayload = components['schemas']['CancelHrAttendanceDto']
@@ -21,6 +28,8 @@ export type CorrectAttendancePayload = components['schemas']['CorrectHrAttendanc
 export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
 export type CreateLeavePayload = components['schemas']['CreateMyLeaveDto']
 export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLeaveDto']
+export type LeavePreview = components['schemas']['LeavePreviewResponseDto']
+export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string }
 export type LeaveRequest = components['schemas']['LeaveRequestResponseDto']
 export type UpdateLeavePayload = components['schemas']['UpdateLeaveRequestDto']
 export type PatchLeaveBalancePayload = components['schemas']['PatchLeaveBalanceDto']
@@ -44,11 +53,15 @@ export const hrKeys = {
   clock: () => [...hrKeys.all, 'clock'] as const,
   attendance: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'attendance', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  attendanceSummary: (day: string, employeeId: string) =>
+    [...hrKeys.all, 'attendance-summary', day, employeeId] as const,
   employeeClock: (employeeId: string | null) =>
     [...hrKeys.all, 'employee-clock', employeeId ?? 'none'] as const,
   myLeave: (year: number) => [...hrKeys.all, 'me-leave', year] as const,
   leave: (from: string, to: string, employeeId?: string) =>
     [...hrKeys.all, 'leave', from, to, normalizeOptionalEmployeeId(employeeId) ?? 'all'] as const,
+  leavePreview: (employeeId: string | undefined, startOn: string, endOn: string) =>
+    [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
 }
 
@@ -123,6 +136,7 @@ export function useHrMeClock() {
       const response = await fetchWithAuth(`${HR_API}/me/clock`)
       return parseHrResponse<HrClockResponse>(response)
     },
+    refetchInterval: refetchWhileRunning,
   })
 }
 
@@ -138,6 +152,7 @@ export function useHrEmployeeClock(employeeId: string | null) {
       return parseHrResponse<HrClockResponse>(response)
     },
     enabled: Boolean(employeeId),
+    refetchInterval: refetchWhileRunning,
   })
 }
 
@@ -152,6 +167,19 @@ export function useHrAttendance(from: string, to: string, employeeId?: string) {
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance`, params))
       return parseHrResponse<AttendanceEvent[]>(response)
     },
+  })
+}
+
+export function useHrAttendanceSummary(day: string, employeeId: string) {
+  return useQuery<AttendanceDaySummary, HrApiError>({
+    queryKey: hrKeys.attendanceSummary(day, employeeId),
+    queryFn: async () => {
+      const params = new URLSearchParams({ day, employeeId })
+      const response = await fetchWithAuth(withQuery(`${HR_API}/attendance/summary`, params))
+      return parseHrResponse<AttendanceDaySummary>(response)
+    },
+    enabled: Boolean(day && employeeId),
+    refetchInterval: (query) => (query.state.data?.runningSince ? RUNNING_REFETCH_MS : false),
   })
 }
 
@@ -182,6 +210,20 @@ export function useTeamLeave(from = '', to = '', employeeId?: string) {
   })
 }
 
+export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
+  return useQuery<LeavePreview, HrApiError>({
+    queryKey: hrKeys.leavePreview(params.employeeId, params.startOn, params.endOn),
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const search = new URLSearchParams({ startOn: params.startOn, endOn: params.endOn })
+      addQueryParameter(search, 'employeeId', normalizeOptionalEmployeeId(params.employeeId))
+      const response = await fetchWithAuth(withQuery(`${HR_API}/leave/preview`, search))
+      return parseHrResponse<LeavePreview>(response)
+    },
+  })
+}
+
 export function usePunchClock() {
   const queryClient = useQueryClient()
 
@@ -201,6 +243,8 @@ export function usePunchClock() {
         queryClient.invalidateQueries({ queryKey: mechanicQueueKeys.all }),
       ])
     },
+    // AUT-1380: a stale punch (409) must reload the real state.
+    onError: () => invalidateHrQueries(queryClient),
   })
 }
 
@@ -217,6 +261,7 @@ export function usePunchEmployeeClock() {
       return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
+    onError: () => invalidateHrQueries(queryClient),
   })
 }
 

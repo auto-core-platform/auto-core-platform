@@ -37,6 +37,7 @@ import {
   type PaletteContextAction,
   type PaletteContextActionSection,
 } from './global-search-context-actions'
+import { TypeAheadSeedContext } from './type-ahead-seed'
 import { useGlobalSearchPaletteContext } from './use-global-search-palette-context'
 import { truncate } from './global-search-format'
 import { getPaletteSections, getSavedViewManageSection } from './global-search-navigation'
@@ -45,6 +46,10 @@ import { recentItemsKey, useRecentItems, type RecentSearchItem } from './global-
 interface GlobalSearchDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Text typed before the palette input existed (lazy chunk and locale bundle still loading). */
+  initialQuery?: string
+  /** Called once the palette input has mounted with `initialQuery`. */
+  onInitialQueryUsed?: () => void
 }
 
 type PaletteSubPage = {
@@ -86,6 +91,13 @@ function navigatePaletteHref(
     return
   }
   navigate(href)
+}
+
+function handlePalettePaste(
+  event: React.ClipboardEvent<HTMLInputElement>,
+  openTyreLabel: (text: string) => boolean,
+) {
+  if (openTyreLabel(event.clipboardData.getData('text'))) event.preventDefault()
 }
 
 function handlePaletteInputKeyDown(
@@ -257,6 +269,7 @@ function PaletteResultsOrRecent({
   sites,
   recent,
   openItem,
+  openHref,
 }: {
   query: string
   searchResults: ReturnType<typeof useGlobalSearch>
@@ -265,6 +278,7 @@ function PaletteResultsOrRecent({
   sites: NonNullable<ReturnType<typeof useMySites>['data']>
   recent: ReturnType<typeof useRecentItems>
   openItem: (item: RecentSearchItem) => void
+  openHref: (href: string) => void
 }) {
   if (!query) {
     return (
@@ -282,6 +296,7 @@ function PaletteResultsOrRecent({
       sites={sites}
       query={truncate(query)}
       onSelect={openItem}
+      onNavigate={openHref}
     />
   )
 }
@@ -352,6 +367,7 @@ function SearchPaletteBody({
             sites={sites}
             recent={recent}
             openItem={openItem}
+            openHref={openHref}
           />
           <PaletteActionGroups
             sections={sections}
@@ -376,7 +392,7 @@ function SearchPalette({
   onOpenCommand: () => void
 }) {
   const { t } = useTranslation(['nav', 'settings'])
-  const [search, setSearch] = React.useState('')
+  const [search, setSearch] = React.useState(React.useContext(TypeAheadSeedContext))
   // Cmd/Ctrl+Enter or Cmd/Ctrl+click opens a new tab. cmdk's onSelect carries no event, so the modifier is read first.
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
@@ -460,9 +476,7 @@ function SearchPalette({
         placeholder={subPage.placeholder}
         value={search}
         onValueChange={setSearch}
-        onPaste={(event) => {
-          if (openTyreLabel(event.clipboardData.getData('text'))) event.preventDefault()
-        }}
+        onPaste={(event) => handlePalettePaste(event, openTyreLabel)}
         onKeyDown={(event) =>
           handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage, openTyreLabel)
         }
@@ -498,8 +512,11 @@ function SearchPalette({
   )
 }
 
-function GlobalSearchDialogContent({ open, onOpenChange }: GlobalSearchDialogProps) {
+function GlobalSearchDialogContent({ open, onOpenChange, onInitialQueryUsed }: GlobalSearchDialogProps) {
   const [commandMode, setCommandMode] = React.useState(false)
+  React.useEffect(() => {
+    onInitialQueryUsed?.()
+  }, [onInitialQueryUsed])
   const navigate = useNavigate()
 
   React.useEffect(() => {
@@ -532,7 +549,7 @@ function GlobalSearchDialogContent({ open, onOpenChange }: GlobalSearchDialogPro
   )
 }
 
-export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogProps) {
+export function GlobalSearchDialog({ open, onOpenChange, initialQuery = '', onInitialQueryUsed }: GlobalSearchDialogProps) {
   const { status, retry } = useLazyNamespaceBundleReady(GLOBAL_SEARCH_LAZY_NAMESPACES)
 
   if (status !== 'ready') {
@@ -549,5 +566,13 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     )
   }
 
-  return <GlobalSearchDialogContent open={open} onOpenChange={onOpenChange} />
+  return (
+    <TypeAheadSeedContext.Provider value={initialQuery}>
+      <GlobalSearchDialogContent
+        open={open}
+        onOpenChange={onOpenChange}
+        onInitialQueryUsed={onInitialQueryUsed}
+      />
+    </TypeAheadSeedContext.Provider>
+  )
 }

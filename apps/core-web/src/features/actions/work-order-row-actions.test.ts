@@ -14,6 +14,7 @@ import {
 import {
   createWorkshopOrderRowActions,
   runAssignWorkshopOrderMechanic,
+  runRescheduleWorkshopOrder,
   runGenerateWorkshopJobCardPdf,
   runUpdateWorkshopOrderTaskStatus,
   type WorkshopOrderListRow,
@@ -235,20 +236,73 @@ describe('work order row actions', () => {
     expect(filterEntityActions(definitions, accessForRole('SALES'), row).map((action) => action.id)).not.toContain(
       ENTITY_ACTION_IDS.workOrderReschedule,
     )
-    expect(
-      filterEntityActions(definitions, accessForRole('SALES'), { ...booked, status: 'IN_PROGRESS' }).map(
-        (action) => action.id,
-      ),
-    ).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)
-
     const action = definitions.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReschedule)
-    const dates = resolveEntityActionChildren(action?.children, booked, context) ?? []
+    const dates = (resolveEntityActionChildren(action?.children, booked, context) ?? []).filter((child) =>
+      /\d{8}$/.test(child.id),
+    )
     expect(dates.length).toBeGreaterThan(0)
     expect(dates.some((date) => date.id.endsWith('20260821'))).toBe(false)
     await dates[0]?.run?.(booked, context)
     expect(reschedule).toHaveBeenCalledWith(
       expect.objectContaining({ orderId: 'order-1', bayId: 'bay-1', startIso: booked.scheduledStartAt }),
     )
+  })
+
+  it('offers extend and time editing for planned and running orders, and extends only the end (AUT-2073)', async () => {
+    const reschedule = vi.fn().mockResolvedValue(undefined)
+    const navigate = vi.fn()
+    const context: WorkshopOrderRowActionContext = {
+      navigate,
+      generatePdf: { mutateAsync: vi.fn() } as never,
+      t,
+      reschedule,
+    }
+    const booked: WorkshopOrderListRow = {
+      ...row,
+      status: 'IN_PROGRESS',
+      bayId: 'bay-1',
+      scheduledStartAt: '2026-08-21T06:00:00.000Z',
+      scheduledEndAt: '2026-08-21T07:30:00.000Z',
+    }
+    const idsFor = (item: WorkshopOrderListRow) =>
+      filterEntityActions(definitions, accessForRole('SALES'), item).map((action) => action.id)
+    expect(idsFor(booked)).toContain(ENTITY_ACTION_IDS.workOrderReschedule)
+    expect(idsFor({ ...booked, status: 'SCHEDULED' })).toContain(ENTITY_ACTION_IDS.workOrderReschedule)
+    expect(idsFor({ ...booked, status: 'COMPLETED' })).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)
+    expect(idsFor(row)).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)
+
+    const action = definitions.find((item) => item.id === ENTITY_ACTION_IDS.workOrderReschedule)
+    const steps = resolveEntityActionChildren(action?.children, booked, context) ?? []
+    const step = (suffix: string) => steps.find((item) => item.id.endsWith(`.${suffix}`))
+    expect(steps.map((item) => item.id).sort()).toEqual(
+      ['editTimes', 'plus30', 'plus60'].map((suffix) => `${ENTITY_ACTION_IDS.workOrderReschedule}.${suffix}`),
+    )
+    await step('plus60')?.run?.(booked, context)
+    expect(reschedule).toHaveBeenCalledWith({
+      orderId: 'order-1',
+      bayId: 'bay-1',
+      startIso: '2026-08-21T06:00:00.000Z',
+      endIso: '2026-08-21T07:30:00.000Z',
+      extendMinutes: 60,
+    })
+
+    await step('editTimes')?.run?.(booked, context)
+    expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${ENTITY_ACTION_IDS.workOrderReschedule}.editTimes`)
+  })
+
+  it('sends the unchanged start and the later end when extending', async () => {
+    const mutate = vi.fn().mockResolvedValue({})
+    await runRescheduleWorkshopOrder(
+      { orderId: 'order-1', bayId: 'bay-1', startIso: '2026-08-21T06:00:00.000Z', endIso: '2026-08-21T07:30:00.000Z', extendMinutes: 30 },
+      mutate,
+      t,
+    )
+    expect(mutate).toHaveBeenCalledWith({
+      id: 'order-1',
+      bayId: 'bay-1',
+      scheduledStartAt: '2026-08-21T06:00:00.000Z',
+      scheduledEndAt: '2026-08-21T08:00:00.000Z',
+    })
   })
 
   it('runs assignMechanic and updateTaskStatus helpers with error handling', async () => {

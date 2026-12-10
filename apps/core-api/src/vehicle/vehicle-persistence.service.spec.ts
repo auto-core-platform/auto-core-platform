@@ -15,6 +15,8 @@ describe('VehiclePersistenceService', () => {
     customer: { findFirst: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
     workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
+    pickerlContactLog: { findMany: jest.Mock };
+    pickerlHiddenVehicle: { findMany: jest.Mock };
   };
   let service: VehiclePersistenceService;
 
@@ -30,6 +32,8 @@ describe('VehiclePersistenceService', () => {
       customer: { findFirst: jest.fn() },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findFirst: jest.fn(), findMany: jest.fn() },
+      pickerlContactLog: { findMany: jest.fn() },
+      pickerlHiddenVehicle: { findMany: jest.fn() },
     };
     service = new VehiclePersistenceService(prisma as unknown as PrismaService);
   });
@@ -37,7 +41,9 @@ describe('VehiclePersistenceService', () => {
   it('reads identity state only inside the tenant', async () => {
     prisma.vehicle.findFirst.mockResolvedValue(null);
 
-    await expect(service.findIdentityForUpdate('vehicle-1', tenantId)).resolves.toBeNull();
+    await expect(
+      service.findIdentityForUpdate('vehicle-1', tenantId),
+    ).resolves.toBeNull();
 
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({
       where: { id: 'vehicle-1', tenant_id: tenantId },
@@ -55,8 +61,12 @@ describe('VehiclePersistenceService', () => {
     prisma.customer.findFirst.mockResolvedValueOnce({ id: 'cust-1' });
     prisma.customer.findFirst.mockResolvedValueOnce(null);
 
-    await expect(service.customerExists('cust-1', tenantId)).resolves.toBe(true);
-    await expect(service.customerExists('cust-2', tenantId)).resolves.toBe(false);
+    await expect(service.customerExists('cust-1', tenantId)).resolves.toBe(
+      true,
+    );
+    await expect(service.customerExists('cust-2', tenantId)).resolves.toBe(
+      false,
+    );
 
     expect(prisma.customer.findFirst).toHaveBeenNthCalledWith(1, {
       where: { id: 'cust-1', tenant_id: tenantId },
@@ -65,19 +75,30 @@ describe('VehiclePersistenceService', () => {
   });
 
   describe('createVehicle', () => {
-    const data = { make: 'Ford', model: 'Focus', year: 2021, tenant_id: tenantId };
+    const data = {
+      make: 'Ford',
+      model: 'Focus',
+      year: 2021,
+      tenant_id: tenantId,
+    };
 
     function buildCreateTx() {
       const tx = {
         vehicle: {
-          create: jest.fn().mockResolvedValue({ id: 'vehicle-1', tenant_id: tenantId }),
+          create: jest
+            .fn()
+            .mockResolvedValue({ id: 'vehicle-1', tenant_id: tenantId }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirst: jest.fn().mockResolvedValue({ customer_id: null }),
-          findFirstOrThrow: jest.fn().mockResolvedValue({ id: 'vehicle-1', customer: { id: 'cust-1' } }),
+          findFirstOrThrow: jest
+            .fn()
+            .mockResolvedValue({ id: 'vehicle-1', customer: { id: 'cust-1' } }),
         },
         vehicleParty: {
           findMany: jest.fn().mockResolvedValue([]),
-          create: jest.fn().mockImplementation(({ data: party }) => ({ id: 'p-1', ...party })),
+          create: jest
+            .fn()
+            .mockImplementation(({ data: party }) => ({ id: 'p-1', ...party })),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
       };
@@ -180,8 +201,12 @@ describe('VehiclePersistenceService', () => {
     prisma.vehicle.findFirst.mockResolvedValueOnce({ id: 'vehicle-1' });
     prisma.vehicle.findFirst.mockResolvedValueOnce(null);
 
-    await expect(service.vehicleExists('vehicle-1', tenantId)).resolves.toBe(true);
-    await expect(service.vehicleExists('vehicle-1', tenantId)).resolves.toBe(false);
+    await expect(service.vehicleExists('vehicle-1', tenantId)).resolves.toBe(
+      true,
+    );
+    await expect(service.vehicleExists('vehicle-1', tenantId)).resolves.toBe(
+      false,
+    );
 
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({
       where: { id: 'vehicle-1', tenant_id: tenantId },
@@ -211,6 +236,18 @@ describe('VehiclePersistenceService', () => {
     expect(include.sales.where).toEqual(siteScope);
   });
 
+  it('loads the invoice reference of each sale for the Gewährleistung links', async () => {
+    await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
+
+    const { include } = prisma.vehicle.findFirst.mock.calls[0][0];
+
+    expect(include.sales.include.invoice.select).toEqual({
+      id: true,
+      invoice_number: true,
+      tax_mode: true,
+    });
+  });
+
   it('loads the active parties and open service-due notices inside the tenant', async () => {
     await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
 
@@ -232,7 +269,10 @@ describe('VehiclePersistenceService', () => {
 
     await expect(
       service.listVehicles({ tenantId, where, orderBy, skip: 10, take: 10 }),
-    ).resolves.toEqual({ rows: [{ id: 'vehicle-1', legacy_ids: [] }], total: 1 });
+    ).resolves.toEqual({
+      rows: [{ id: 'vehicle-1', legacy_ids: [] }],
+      total: 1,
+    });
 
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
       where,
@@ -244,17 +284,19 @@ describe('VehiclePersistenceService', () => {
     expect(prisma.vehicle.count).toHaveBeenCalledWith({ where });
   });
 
-  it('loads Pickerl candidates with their latest inspection records first', async () => {
-    const where = { tenant_id: tenantId, inventory_role: 'CUSTOMER' as const };
-
-    await service.findPickerlCandidates(where);
+  it('loads the vehicles of a Pickerl page by id with their inspection records', async () => {
+    await service.findPickerlVehiclesByIds(tenantId, ['v-1', 'v-2']);
 
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
-      where,
+      where: { tenant_id: tenantId, id: { in: ['v-1', 'v-2'] } },
       include: {
         customer: true,
         inspection_records: {
-          orderBy: { inspected_on: 'desc' },
+          orderBy: [
+            { inspected_on: 'desc' },
+            { plaketten_valid_until_year: 'asc' },
+            { plaketten_valid_until_month: 'asc' },
+          ],
           select: {
             inspected_on: true,
             plaketten_valid_until_year: true,
@@ -267,43 +309,240 @@ describe('VehiclePersistenceService', () => {
     });
   });
 
-  it('finds open Pickerl orders for the given vehicles in the active tenant and site', async () => {
-    await service.findOpenPickerlOrders(tenantId, siteId, ['vehicle-1', 'vehicle-2']);
+  it('loads nothing for an empty Pickerl page', async () => {
+    await expect(
+      service.findPickerlVehiclesByIds(tenantId, []),
+    ).resolves.toEqual([]);
+
+    expect(prisma.vehicle.findMany).not.toHaveBeenCalled();
+  });
+
+  it('reads the distinct due months of the tenant contact logs', async () => {
+    prisma.pickerlContactLog.findMany.mockResolvedValue([
+      { due_month: '2026-12' },
+      { due_month: null },
+    ]);
+
+    await expect(
+      service.findPickerlContactDueMonths(tenantId),
+    ).resolves.toEqual(['2026-12']);
+
+    expect(prisma.pickerlContactLog.findMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, due_month: { not: null } },
+      distinct: ['due_month'],
+      select: { due_month: true },
+    });
+  });
+
+  it('finds the vehicles whose latest contact carries the asked outcome', async () => {
+    prisma.pickerlContactLog.findMany
+      .mockResolvedValueOnce([{ vehicle_id: 'v-1' }, { vehicle_id: 'v-2' }])
+      .mockResolvedValueOnce([
+        { vehicle_id: 'v-1', due_month: '2026-12', outcome: 'NO_ANSWER' },
+        { vehicle_id: 'v-2', due_month: null, outcome: 'REACHED' },
+        { vehicle_id: 'v-2', due_month: '2026-11', outcome: 'NO_ANSWER' },
+      ]);
+
+    await expect(
+      service.findPickerlLatestOutcomeMatches(tenantId, 'NO_ANSWER'),
+    ).resolves.toEqual([
+      { vehicleId: 'v-1', dueMonth: '2026-12' },
+      { vehicleId: 'v-2', dueMonth: '2026-11' },
+    ]);
+    expect(prisma.pickerlContactLog.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: { tenant_id: tenantId, vehicle_id: { in: ['v-1', 'v-2'] } },
+        distinct: ['vehicle_id', 'due_month'],
+      }),
+    );
+  });
+
+  it('skips the latest-contact read when no log has the asked outcome', async () => {
+    prisma.pickerlContactLog.findMany.mockResolvedValueOnce([]);
+
+    await expect(
+      service.findPickerlLatestOutcomeMatches(tenantId, 'DECLINED'),
+    ).resolves.toEqual([]);
+    expect(prisma.pickerlContactLog.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the hides of the tenant with the due month and keeper they were set for', async () => {
+    prisma.pickerlHiddenVehicle.findMany.mockResolvedValue([
+      { vehicle_id: 'v-1', due_month: '2026-12', customer_id: 'c-1' },
+    ]);
+
+    await expect(service.findPickerlHiddenRows(tenantId)).resolves.toEqual([
+      { vehicleId: 'v-1', dueMonth: '2026-12', customerId: 'c-1' },
+    ]);
+    expect(prisma.pickerlHiddenVehicle.findMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId },
+      select: { vehicle_id: true, due_month: true, customer_id: true },
+    });
+  });
+
+  describe('findPickerlDueRankedPage', () => {
+    const filter = {
+      today: new Date(Date.UTC(2026, 11, 9, 12)),
+      windowEndDate: null,
+    };
+
+    it('reads only the buckets a page overlaps and totals all of them', async () => {
+      // OVERDUE 3, IN_GRACE 0, DUE_SOON 2, OK 4, UNKNOWN with due 0, UNKNOWN without 1.
+      [3, 0, 2, 4, 0, 1].forEach((count) =>
+        prisma.vehicle.count.mockResolvedValueOnce(count),
+      );
+      prisma.vehicle.findMany
+        .mockResolvedValueOnce([{ id: 'd-2' }])
+        .mockResolvedValueOnce([{ id: 'o-1' }, { id: 'o-2' }, { id: 'o-3' }]);
+
+      const result = await service.findPickerlDueRankedPage(tenantId, filter, {
+        offset: 4,
+        limit: 4,
+      });
+
+      expect(result).toEqual({
+        ids: ['d-2', 'o-1', 'o-2', 'o-3'],
+        total: 10,
+      });
+      expect(prisma.vehicle.findMany).toHaveBeenCalledTimes(2);
+      expect(prisma.vehicle.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ skip: 1, take: 1, select: { id: true } }),
+      );
+      expect(prisma.vehicle.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ skip: 0, take: 3 }),
+      );
+    });
+
+    it('reads nothing for an offset past the end but still reports the total', async () => {
+      [3, 0, 2, 4, 0, 1].forEach((count) =>
+        prisma.vehicle.count.mockResolvedValueOnce(count),
+      );
+
+      await expect(
+        service.findPickerlDueRankedPage(tenantId, filter, {
+          offset: 500,
+          limit: 25,
+        }),
+      ).resolves.toEqual({ ids: [], total: 10 });
+
+      expect(prisma.vehicle.findMany).not.toHaveBeenCalled();
+    });
+
+    it('scopes every bucket to the tenant and the customer role', async () => {
+      prisma.vehicle.count.mockResolvedValue(0);
+
+      await service.findPickerlDueRankedPage(tenantId, filter, {
+        offset: 0,
+        limit: 25,
+      });
+
+      expect(prisma.vehicle.count).toHaveBeenCalledTimes(6);
+      for (const [args] of prisma.vehicle.count.mock.calls) {
+        expect(JSON.stringify(args.where)).toContain(
+          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER"}',
+        );
+      }
+    });
+  });
+
+  it('finds open Pickerl orders by template code for the given vehicles in the tenant and authorized sites', async () => {
+    await service.findOpenPickerlOrders(tenantId, [siteId, 'site-2'], ['vehicle-1', 'vehicle-2']);
 
     expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [siteId, 'site-2'] },
         vehicle_id: { in: ['vehicle-1', 'vehicle-2'] },
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-        tasks: { some: { title: '§57a Begutachtung' } },
+        inspections: {
+          some: {
+            inspection_template: {
+              tenant_id: tenantId,
+              code: 'PICKERL_57A_PREP',
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true, vehicle_id: true },
+      select: {
+        id: true,
+        order_number: true,
+        vehicle_id: true,
+        site_id: true,
+        site: { select: { name: true } },
+      },
     });
   });
 
-  it('finds the newest open Pickerl order for one vehicle in the active tenant and site', async () => {
-    await service.findOpenPickerlOrder('vehicle-1', tenantId, siteId);
+  it('finds the newest open Pickerl order for one vehicle in the authorized sites of the tenant', async () => {
+    await service.findOpenPickerlOrder('vehicle-1', tenantId, [siteId, 'site-2']);
 
     expect(prisma.workshopOrder.findFirst).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [siteId, 'site-2'] },
         vehicle_id: 'vehicle-1',
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-        tasks: { some: { title: '§57a Begutachtung' } },
+        inspections: {
+          some: {
+            inspection_template: {
+              tenant_id: tenantId,
+              code: 'PICKERL_57A_PREP',
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
+      select: {
+        id: true,
+        order_number: true,
+        site_id: true,
+        site: { select: { name: true } },
+        tasks: {
+          where: { tenant_id: tenantId, title: '§57a Begutachtung' },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { id: true, status: true },
+        },
+      },
     });
+  });
+
+  it('returns the open Pickerl order with its §57a task, or null when none is open', async () => {
+    prisma.workshopOrder.findFirst.mockResolvedValueOnce({
+      id: 'order-1',
+      order_number: 'WO-2026-0010',
+      site_id: siteId,
+      site: { name: 'Graz' },
+      tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
+    });
+    await expect(
+      service.findOpenPickerlOrder('vehicle-1', tenantId, [siteId]),
+    ).resolves.toEqual({
+      id: 'order-1',
+      order_number: 'WO-2026-0010',
+      site_id: siteId,
+      site: { name: 'Graz' },
+      pickerl_task_id: 'task-1',
+      pickerl_task_status: 'NOT_STARTED',
+    });
+
+    prisma.workshopOrder.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      service.findOpenPickerlOrder('vehicle-1', tenantId, [siteId]),
+    ).resolves.toBeNull();
   });
 
   describe('updateIfIdentityUnchangedWithMainContact', () => {
     function buildTx(currentCustomerId: string | null, count = 1) {
       const tx = {
         vehicle: {
-          findFirst: jest.fn().mockResolvedValue({ customer_id: currentCustomerId }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ customer_id: currentCustomerId }),
           // First call is the row lock, the second the guarded update.
           updateMany: jest
             .fn()
@@ -347,7 +586,9 @@ describe('VehiclePersistenceService', () => {
       expect(tx.vehicleParty.findMany).toHaveBeenCalled();
       expect(tx.vehicleParty.create).toHaveBeenCalled();
       // customer_id reaches the row only through the party writer (the last updateMany).
-      expect(tx.vehicle.updateMany.mock.calls[1][0].data).not.toHaveProperty('customer_id');
+      expect(tx.vehicle.updateMany.mock.calls[1][0].data).not.toHaveProperty(
+        'customer_id',
+      );
     });
 
     it('does not touch the parties when the customer is repeated', async () => {

@@ -82,7 +82,8 @@ export const workshopKeys = {
     from && to
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
       : ([...workshopKeys.all, 'planner'] as const),
-  capacity: (weekStart?: string) => [...workshopKeys.all, 'capacity', weekStart ?? 'current'] as const,
+  capacity: (weekStart?: string, siteId?: string) =>
+    [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
   freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
@@ -159,6 +160,7 @@ export type PlannerGridResponse = components['schemas']['PlannerGridResponseDto'
 export type PlannerBooking = components['schemas']['PlannerBookingDto']
 export type WorkshopCapacityWeek = components['schemas']['WorkshopCapacityWeekDto']
 export type WorkshopCapacityBay = components['schemas']['WorkshopCapacityBayDto']
+export type WorkshopCapacityMechanicCell = components['schemas']['WorkshopCapacityMechanicCellDto']
 export type WorkshopCapacityCell = components['schemas']['WorkshopCapacityCellDto']
 export type WorkshopCapacityOrder = components['schemas']['WorkshopCapacityOrderDto']
 
@@ -304,29 +306,34 @@ export function useImportWorkshopHolidays() {
   })
 }
 
-export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
+export async function fetchWorkshopPlanner(from: string, to: string, bayId?: string): Promise<PlannerGridResponse> {
   const params = new URLSearchParams({ from, to })
   if (bayId) params.set('bayId', bayId)
+  const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
+  if (!response.ok) throw new Error('Failed to fetch workshop planner')
+  return response.json()
+}
 
+export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
   return useQuery<PlannerGridResponse>({
     queryKey: workshopKeys.planner(from, to, bayId),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
-      if (!response.ok) throw new Error('Failed to fetch workshop planner')
-      return response.json()
-    },
+    queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
   })
 }
 
-/** Bays x days for one week of the active site; `weekStart` is any date in the week. */
-export function useWorkshopCapacityWeek(weekStart?: string) {
+/**
+ * Bays x days for one week; `weekStart` is any date in the week. `siteId` is a view
+ * filter (the active site stays unchanged); without it the active site is shown.
+ */
+export function useWorkshopCapacityWeek(weekStart?: string, siteId?: string) {
   const params = new URLSearchParams()
   if (weekStart) params.set('weekStart', weekStart)
+  if (siteId) params.set('siteId', siteId)
   const query = params.toString()
 
   return useQuery<WorkshopCapacityWeek>({
-    queryKey: workshopKeys.capacity(weekStart),
+    queryKey: workshopKeys.capacity(weekStart, siteId),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/capacity${query ? `?${query}` : ''}`)
       if (!response.ok) throw new Error('Failed to fetch workshop capacity')
@@ -472,7 +479,7 @@ export const WORKSHOP_ORDER_SEARCH_FILTER_FIELDS = ['order_number', 'id', 'custo
 export function useWorkshopOrders(
   queryParams?: DataTableQueryParams,
   /** Order list only: offset fallback under the scope gate (`scopeDigest`) and the offset-latch handoff (ADR-0038). */
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; exactFilterMap?: Record<string, string> },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<WorkshopOrderResponse>({
@@ -483,7 +490,7 @@ export function useWorkshopOrders(
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
+        exactFilterMap: options?.exactFilterMap ?? { customer_id: 'customerId', vehicle_id: 'vehicleId' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop orders')
@@ -1062,6 +1069,7 @@ export async function downloadWorkshopPdf(
 
 export type WorkshopResourcesResponse = components['schemas']['WorkshopResourcesResponseDto']
 export type BoardOrder = components['schemas']['BoardOrderDto']
+export type BoardCompletedOrder = components['schemas']['BoardCompletedOrderDto']
 export type BoardActiveResponse = components['schemas']['BoardActiveResponseDto']
 export type AssignBoardPayload = components['schemas']['AssignBoardDto']
 
@@ -1076,29 +1084,39 @@ export type BoardAssignmentTarget = {
 
 export const boardKeys = {
   all: ['workshop'] as const,
-  resources: () => workshopKeys.boardResources(),
-  active: () => workshopKeys.boardActive(),
+  resources: (date?: string) => (date ? ([...workshopKeys.boardResources(), date] as const) : workshopKeys.boardResources()),
+  /** Without a day this is the prefix of every board day (invalidation, optimistic patches). */
+  active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
 }
 
 /** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
-export function useWorkshopResources() {
+export function useWorkshopResources(date?: string) {
   const access = useAccess()
   return useQuery<WorkshopResourcesResponse>({
     enabled: can(access, 'workshop.board.read'),
-    queryKey: boardKeys.resources(),
+    queryKey: boardKeys.resources(date),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/resources`)
+      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const response = await fetchWithAuth(`${WORKSHOP_API}/resources${query}`)
       if (!response.ok) throw new Error('Failed to fetch workshop resources')
       return response.json()
     },
   })
 }
 
-export function useBoardActive() {
+/**
+ * `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. `includeDone` adds orders
+ * finished that day (status view) and has its own cache entry under the same prefix.
+ */
+export function useBoardActive(date?: string, includeDone = false) {
   return useQuery<BoardActiveResponse>({
-    queryKey: boardKeys.active(),
+    queryKey: includeDone ? [...boardKeys.active(date), 'with-done'] : boardKeys.active(date),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active`)
+      const params = new URLSearchParams()
+      if (date) params.set('date', date)
+      if (includeDone) params.set('includeDone', 'true')
+      const query = params.size > 0 ? `?${params.toString()}` : ''
+      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active${query}`)
       if (!response.ok) throw new Error('Failed to fetch active board')
       return response.json()
     },
@@ -1147,7 +1165,7 @@ export function useAssignBoard() {
           ...(updated.updatedAt !== undefined && { updatedAt: updated.updatedAt }),
         }
       })
-      queryClient.setQueryData<BoardActiveResponse>(boardKeys.active(), (current) => {
+      queryClient.setQueriesData<BoardActiveResponse>({ queryKey: boardKeys.active() }, (current) => {
         if (!current) return current
         return {
           ...current,
@@ -1171,6 +1189,7 @@ export function useAssignBoard() {
     onSettled: (_response, _error, { orderId }) => {
       void queryClient.invalidateQueries({ queryKey: boardKeys.active() })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // A pending optimistic task-status patch on this detail settles it itself; a refetch now would overwrite that patch.
       const taskPatchPending = queryClient.isMutating({
         mutationKey: updateWorkshopTaskOptimistic.mutationKey,

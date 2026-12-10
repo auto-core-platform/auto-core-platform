@@ -67,9 +67,9 @@ describe('customer match normalization (AUT-613)', () => {
   });
 
   it('builds display name initials without the full name', () => {
-    expect(buildDisplayNameInitials({ first_name: 'Max', last_name: 'Mustermann' })).toBe(
-      'MM',
-    );
+    expect(
+      buildDisplayNameInitials({ first_name: 'Max', last_name: 'Mustermann' }),
+    ).toBe('MM');
     expect(
       buildDisplayNameInitials({ company_name: 'Musterwerkstatt Nord' }),
     ).toBe('MN');

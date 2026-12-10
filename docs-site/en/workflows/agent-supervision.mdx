@@ -12,10 +12,10 @@ If the flag is off, the route redirects home and this page does not apply to you
     Sidebar → **Agent Supervision** (*Agentenüberwachung*).
   </Step>
   <Step title="Review Approvals">
-    On the **Approvals** tab, filter **Pending only**. Open a proposal to see target, amount, and policy tier.
+    On the **Approvals** tab, **Pending only** filters the whole tenant, not only the current site. **Show all statuses** clears that filter. The card title is plain language (for example **Add line to …** or **Create workshop order**). Under it, **Order No.**, **Customer** and **Vehicle** link the record. Missing values read **Order No. not set**, **Customer not set** or **Vehicle not set**. A proposal for another site shows **Site** and **Approvable only in “…” – switch site**; **Approve** stays off until you switch site.
   </Step>
   <Step title="Approve or reject">
-    Approve to let the platform execute the proposed action. Reject with a reason when the proposal is wrong or unsafe.
+    Approve to let the platform execute the proposed action. Reject with a reason when the proposal is wrong or unsafe. Lines for the same order sit under **Lines for …** with **Approve all** and the count. The selection bar offers **Approve** and **Approve selection** with the count. When part of a bulk approval fails, the cards stay visible with **Not approved:** and the reason (for example **Order changed meanwhile – please review** or **Can only be done manually**). The toast reports **… approved, … failed**. From **Ctrl+K**: **Approve proposals in bulk** and **Clear selection**. Failed rows show status **Failed**.
   </Step>
   <Step title="Audit in Activity">
     Use **Activity** and **Decision shadow** tabs to trace what ran and what would have run under shadow mode. Filter by action or **trace ID**; **Copy trace ID** helps when you escalate to support.
@@ -31,7 +31,7 @@ The banner states that **HUMAN_ONLY** actions must be performed manually. Superv
     **OWNER**, **ADMIN**, and **ADVISOR** roles when the feature flag is enabled. Technicians and sales-only roles do not see the module.
   </Accordion>
   <Accordion title="API keys vs agents">
-    Tenant [API keys](/en/settings/api-keys) are read-only HTTP access for integrations. Agent supervision is separate from API key scopes.
+    Tenant [API keys](/en/settings/api-keys) are HTTP access for the scopes you select, including **Appointments (write)** when the tenant has that enabled. [Webhooks](/en/settings/webhooks) are separate. Agent supervision is neither of those.
   </Accordion>
   <Accordion title="MCP write tools">
     External agents using MCP write tools should call with `dry_run: true` first (preview without persisting), then call again without dry-run to execute or raise an approval proposal. The platform blocks side effects such as outbound email during a dry-run.

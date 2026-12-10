@@ -1,3 +1,4 @@
+import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import './workshop-estimate-send-propose.preview-install.js';
 import { Module, forwardRef } from '@nestjs/common';
@@ -14,6 +15,8 @@ import { PrismaModule } from '../prisma/prisma.module.js';
 import { VehicleStockModule } from '../vehicle-stock/vehicle-stock.module.js';
 import { PartsRequisitionModule } from '../parts-requisition/parts-requisition.module.js';
 import { OPENHOLIDAYS_FETCH } from './openholidays.client.js';
+import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
+import { FollowUpModule } from '../follow-up/follow-up.module.js';
 import { PublicEstimateApprovalController } from './public-estimate-approval/public-estimate-approval.controller.js';
 import { PublicEstimateApprovalLookup } from './public-estimate-approval/public-estimate-approval.lookup.js';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval/public-estimate-approval.rate-limit.js';
@@ -30,6 +33,7 @@ import { WorkshopEstimateController } from './workshop-estimate.controller.js';
 import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js';
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
@@ -63,6 +67,7 @@ import { WorkshopOrderTasksController } from './workshop-order-tasks.controller.
 import { WorkshopHolidayController } from './workshop-holidays.controller.js';
 import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
+import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopCapacityController } from './workshop-capacity.controller.js';
 import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
@@ -101,6 +106,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     AuditModule,
     forwardRef(() => RegistrationIntakeModule),
     MechanicMcpModule,
+    FollowUpModule,
+    CustomerConsentModule,
   ],
   controllers: [
     PublicEstimateApprovalController,
@@ -124,6 +131,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     PublicEstimateApprovalLookup,
     PublicEstimateApprovalRateLimiter,
     WorkshopEstimateService,
+    WorkshopEstimatePreviewThrottlerGuard,
+    WorkshopEstimateQuoteService,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
     WorkshopMechanicFindingService,
@@ -148,6 +157,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopInspectionService,
     WorkshopCatalogLineService,
     WorkshopPickPartsService,
+    WorkshopPartRequestsService,
     WorkshopBoardService,
     WorkshopInvoiceService,
     WorkshopPdfService,
@@ -186,6 +196,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     McpWorkshopOrderDetailReadService,
     WorkshopEstimateService,
+    WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
     WorkshopCheckInService,

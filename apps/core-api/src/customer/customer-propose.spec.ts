@@ -1,4 +1,7 @@
-import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   applyCustomerCreateProposal,
@@ -46,11 +49,13 @@ type Harness = {
 
 function createHarness(rows: Record<string, unknown>[] = []): Harness {
   const customer = {
-    findMany: jest.fn().mockImplementation(async ({ where }) =>
-      rows.filter(
-        (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
+    findMany: jest
+      .fn()
+      .mockImplementation(async ({ where }) =>
+        rows.filter(
+          (row) => !where?.tenant_id || row.tenant_id === where.tenant_id,
+        ),
       ),
-    ),
     findFirst: jest.fn().mockImplementation(async ({ where }) => {
       const found = rows.find(
         (row) =>
@@ -60,9 +65,11 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
       return found ?? null;
     }),
     create: jest.fn().mockImplementation(async ({ data }) => customerRow(data)),
-    update: jest.fn().mockImplementation(async ({ data }) =>
-      customerRow({ ...(rows[0] ?? {}), ...data }),
-    ),
+    update: jest
+      .fn()
+      .mockImplementation(async ({ data }) =>
+        customerRow({ ...(rows[0] ?? {}), ...data }),
+      ),
   };
   const agentProposal = { findFirst: jest.fn().mockResolvedValue(null) };
   const prisma = {
@@ -411,7 +418,8 @@ describe('customer proposals (AUT-613)', () => {
       expect(harness.customer.update).not.toHaveBeenCalled();
     });
 
-    it('refuses a stale proposal', async () => {      const harness = createHarness([customerRow()]);
+    it('refuses a stale proposal', async () => {
+      const harness = createHarness([customerRow()]);
       const proposal = await enrichCustomerUpdateProposal(
         { prisma: harness.prisma, tenantId: TENANT_ID },
         {
@@ -473,7 +481,10 @@ describe('customer bill-to proposals (AUT-638)', () => {
       customerRow({ default_bill_to_customer_id: null }),
     ]);
 
-    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    const proposal = await enrichCustomerUpdateProposal(
+      ctx(harness),
+      billToInput,
+    );
 
     expect(proposal.changes).toEqual({ default_bill_to_customer_id: PAYER_ID });
     expect(harness.customer.update).not.toHaveBeenCalled();
@@ -488,7 +499,10 @@ describe('customer bill-to proposals (AUT-638)', () => {
         default_bill_to_customer_id: null,
       }),
     ]);
-    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    const proposal = await enrichCustomerUpdateProposal(
+      ctx(harness),
+      billToInput,
+    );
     harness.customer.findMany.mockResolvedValue([]);
     Object.assign(harness.customer, { count: jest.fn().mockResolvedValue(0) });
 
@@ -510,7 +524,10 @@ describe('customer bill-to proposals (AUT-638)', () => {
         default_bill_to_customer_id: '00000000-0000-4000-8000-000000000042',
       }),
     ]);
-    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    const proposal = await enrichCustomerUpdateProposal(
+      ctx(harness),
+      billToInput,
+    );
 
     await expect(
       applyCustomerUpdateProposal(ctx(harness), proposal),
@@ -519,10 +536,12 @@ describe('customer bill-to proposals (AUT-638)', () => {
   });
 });
 
-async function findCandidates(harness: Harness, input: Record<string, unknown>) {
-  const { findDuplicateCandidates } = await import(
-    './customer-duplicate-check.js'
-  );
+async function findCandidates(
+  harness: Harness,
+  input: Record<string, unknown>,
+) {
+  const { findDuplicateCandidates } =
+    await import('./customer-duplicate-check.js');
   return findDuplicateCandidates(harness.prisma, TENANT_ID, {
     first_name: (input.first_name as string) ?? null,
     last_name: (input.last_name as string) ?? null,
@@ -530,7 +549,138 @@ async function findCandidates(harness: Harness, input: Record<string, unknown>) 
     email: (input.email as string) ?? null,
     phone: (input.phone as string) ?? null,
     vat_id: (input.vat_id as string) ?? null,
-    address_zip:
-      ((input.address as { zip?: string } | undefined)?.zip) ?? null,
+    address_zip: (input.address as { zip?: string } | undefined)?.zip ?? null,
   });
 }
+
+describe('customer proposal UID and name rules (AUT-1580)', () => {
+  const atCustomer = () => customerRow({ vat_id: 'ATU12345678' });
+
+  function update(
+    harness: Harness,
+    changes: Record<string, unknown>,
+    key = 'aut1580-update',
+  ) {
+    return enrichCustomerUpdateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      {
+        customer_id: CUSTOMER_ID,
+        changes,
+        reason: 'Stammdaten',
+        idempotency_key: key,
+      },
+    );
+  }
+
+  function create(harness: Harness, extra: Record<string, unknown>) {
+    return enrichCustomerCreateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      { ...CREATE_INPUT, email: 'neu@example.at', ...extra },
+    );
+  }
+
+  it('rejects an update that only sets an invalid UID when the proposal is created', async () => {
+    const harness = createHarness([customerRow()]);
+
+    await expect(update(harness, { vat_id: 'XYZ' })).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+  });
+
+  it('accepts and applies a valid country and UID change together', async () => {
+    const harness = createHarness([atCustomer()]);
+
+    const proposal = await update(harness, {
+      address: { country: 'DE' },
+      vat_id: 'DE123456789',
+    });
+    await applyCustomerUpdateProposal(
+      { prisma: harness.prisma, tenantId: TENANT_ID },
+      proposal,
+    );
+
+    expect(harness.customer.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          address_country: 'DE',
+          vat_id: 'DE123456789',
+        }),
+      }),
+    );
+  });
+
+  it('rejects a country change that leaves the stored UID of another country', async () => {
+    const harness = createHarness([atCustomer()]);
+
+    await expect(
+      update(harness, { address: { country: 'DE' } }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+  });
+
+  it('still checks the merged UID when the customer country changed before execution', async () => {
+    const harness = createHarness([customerRow()]);
+    const proposal = await update(harness, { vat_id: 'ATU12345678' });
+    harness.customer.findFirst.mockResolvedValue(
+      customerRow({ address_country: 'DE' }),
+    );
+
+    await expect(
+      applyCustomerUpdateProposal(
+        { prisma: harness.prisma, tenantId: TENANT_ID },
+        proposal,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+    expect(harness.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a create without country and with an invalid UID (AT default)', async () => {
+    const harness = createHarness();
+
+    await expect(create(harness, { vat_id: 'XYZ' })).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_VAT_ID_INVALID' }),
+    });
+  });
+
+  it('accepts a create with a valid AT UID and no country', async () => {
+    const harness = createHarness();
+
+    const proposal = await create(harness, { vat_id: 'ATU12345678' });
+
+    expect(proposal.fields.vat_id).toBe('ATU12345678');
+  });
+
+  it('rejects a company create without company_name', async () => {
+    const harness = createHarness();
+
+    await expect(
+      create(harness, { customer_type: 'COMPANY' }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_NAME_REQUIRED' }),
+    });
+  });
+
+  it('rejects switching a customer without company name to COMPANY', async () => {
+    const harness = createHarness([customerRow()]);
+
+    await expect(
+      update(harness, { customer_type: 'COMPANY' }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'CUSTOMER_NAME_REQUIRED' }),
+    });
+  });
+
+  it('accepts switching to COMPANY together with a company name', async () => {
+    const harness = createHarness([customerRow()]);
+
+    const proposal = await update(harness, {
+      customer_type: 'COMPANY',
+      company_name: 'Muster GmbH',
+    });
+
+    expect(proposal.changes.customer_type).toBe('COMPANY');
+  });
+});

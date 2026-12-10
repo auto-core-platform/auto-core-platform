@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { PurchaseBillCancelControls, PurchaseBillCancelledNotice } from './PurchaseBillCancelSection'
+import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
 import { PurchaseBillPaymentsSection } from './PurchaseBillPaymentsSection'
 import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
@@ -40,18 +42,23 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                         {t('actions.backToBills')}
                     </Link>
                 </Button>
-                <RegistryActionButton
-                    action={recordPayment}
-                    record={record}
-                    runContext={runContext}
-                    access={access}
-                    variant="default"
-                    icon={CheckCircle2}
-                    className="max-md:min-h-11"
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                    <PurchaseBillCancelControls invoice={invoice} />
+                    <RegistryActionButton
+                        action={recordPayment}
+                        record={record}
+                        runContext={runContext}
+                        access={access}
+                        variant="default"
+                        icon={CheckCircle2}
+                        className="max-md:min-h-11"
+                    />
+                </div>
             </div>
 
             <PurchaseBillSummaryCard invoice={invoice} />
+            <PurchaseBillCancelledNotice invoice={invoice} />
+            <PurchaseBillDocumentPanel invoice={invoice} editable={false} />
             <PurchaseBillPaymentsSection invoice={invoice} />
             <PurchaseBillPaymentDialog
                 open={paymentOpen}

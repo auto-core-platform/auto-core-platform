@@ -123,10 +123,12 @@ type InteractionErrorMarkerProps = {
   action?: { label: string; onClick: () => void }
   onDismiss?: () => void
   className?: string
+  /** Extra follow-ups next to the action, such as a link to the record a conflict refers to. */
+  children?: ReactNode
 }
 
 /** Visible, non-color-only error marker until retry, edit or dismiss (ADR-0036 R1). */
-export function InteractionErrorMarker({ message, onRetry, action, onDismiss, className }: InteractionErrorMarkerProps) {
+export function InteractionErrorMarker({ message, onRetry, action, onDismiss, className, children }: InteractionErrorMarkerProps) {
   const { t } = useTranslation('common')
   return (
     <div
@@ -148,6 +150,7 @@ export function InteractionErrorMarker({ message, onRetry, action, onDismiss, cl
           {action.label}
         </Button>
       ) : null}
+      {children}
       {onDismiss ? (
         <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={onDismiss}>
           {t('dataTable.loading.dismiss')}

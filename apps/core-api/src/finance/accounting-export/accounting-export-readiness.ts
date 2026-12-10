@@ -16,6 +16,8 @@ export const ACCOUNTING_EXPORT_READINESS_SORT_FIELDS = [
   'date',
   'site',
   'status',
+  'party',
+  'gross',
 ] as const;
 
 export type AccountingExportReadinessSortField =
@@ -36,6 +38,8 @@ export type AccountingExportReadinessDocument = {
   number: string | null;
   date: string;
   site: { id: string; code: string; name: string } | null;
+  partyName: string | null;
+  grossTotal: string | null;
   status: AccountingExportReadinessStatus;
   blockers: AccountingExportReadinessBlocker[];
   href: string;
@@ -51,6 +55,9 @@ export type AccountingExportReadinessSummary = {
   documentCount: number;
   exportableCount: number;
   blockedCount: number;
+  // Signed gross sums from the frozen snapshots; documents without one add 0.
+  exportableGross: string;
+  blockedGross: string;
   documentKinds: {
     kind: AccountingExportDocumentKind;
     documentCount: number;
@@ -60,18 +67,44 @@ export type AccountingExportReadinessSummary = {
   reasons: { code: AccountingExportBlockerCode; documentCount: number }[];
 };
 
+const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
+  INVOICE: '/sales/invoices/:id',
+  CREDIT_NOTE: '/finance/credit-notes/:id',
+  STOCK_ADJUSTMENT: '/inventory/:itemId/ledger?movement=:id',
+  PURCHASE_INVOICE: '/purchase-bills/:id',
+};
+
+export function accountingExportDocumentHref(
+  kind: AccountingExportDocumentKind,
+  id: string,
+  inventoryItemId?: string,
+): string {
+  if (kind === 'STOCK_ADJUSTMENT' && !inventoryItemId) {
+    return '/inventory';
+  }
+  return DOCUMENT_PAGE_PATH[kind]
+    .replace(':itemId', encodeURIComponent(inventoryItemId ?? ''))
+    .replace(':id', encodeURIComponent(id));
+}
+
 export type AccountingExportReadinessInput = {
   // The loader returns candidates already sorted by date, kind, number and id.
   // That order is the default, and documents with equal sort values keep it.
   candidates: AccountingExportCandidate[];
   ownershipBlockers: AccountingExportBlocker[];
+  // Set when the export profile belongs to another country than the legal entity.
+  profileCountryMismatch?: AccountingExportBlocker | null;
   sites: AccountingExportSite[];
   filters: AccountingExportReadinessFilters;
   sortField?: AccountingExportReadinessSortField;
   sortDirection?: AccountingExportReadinessSortDirection;
   page: number;
   limit: number;
-  hrefFor: (kind: AccountingExportDocumentKind, id: string) => string;
+  hrefFor: (
+    kind: AccountingExportDocumentKind,
+    id: string,
+    inventoryItemId?: string,
+  ) => string;
 };
 
 export type AccountingExportReadinessView = {
@@ -85,6 +118,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   INVOICE: 'invoice',
   CREDIT_NOTE: 'credit note',
   STOCK_ADJUSTMENT: 'stock adjustment',
+  PURCHASE_INVOICE: 'purchase invoice',
 };
 
 // The Date column shows the day as "05 Mar 2026", so search matches that text too.
@@ -98,8 +132,10 @@ const DATE_SEARCH_LABEL = new Intl.DateTimeFormat('en-GB', {
 
 const SORT_VALUE: Record<
   AccountingExportReadinessSortField,
-  (document: AccountingExportReadinessDocument) => string
+  (document: AccountingExportReadinessDocument) => string | number
 > = {
+  party: (document) => (document.partyName ?? '').toLowerCase(),
+  gross: (document) => grossCents(document.grossTotal),
   number: (document) => document.number ?? '',
   kind: (document) => document.kind,
   date: (document) => document.date,
@@ -111,8 +147,13 @@ export function buildAccountingExportReadiness(
   input: AccountingExportReadinessInput,
 ): AccountingExportReadinessView {
   const sitesById = new Map(input.sites.map((site) => [site.id, site]));
+  const mismatch = input.profileCountryMismatch ?? null;
   const documents = input.candidates.map((candidate) =>
-    toReadinessDocument(candidate, sitesById, input.hrefFor),
+    toReadinessDocument(
+      mismatch ? foldCountryBlockers(candidate, mismatch) : candidate,
+      sitesById,
+      input.hrefFor,
+    ),
   );
   const filtered = sortDocuments(
     documents.filter((document) => matchesFilters(document, input.filters)),
@@ -126,7 +167,9 @@ export function buildAccountingExportReadiness(
     // Ownership notices are shown as the loader returns them, as export preview
     // shows them. A site-less document of this legal entity is redacted, so its
     // notice names no document and can repeat its row; that matches preview.
-    tenantWideBlockers: input.ownershipBlockers,
+    tenantWideBlockers: mismatch
+      ? [mismatch, ...input.ownershipBlockers]
+      : input.ownershipBlockers,
     data: filtered.slice(start, start + input.limit),
     meta: {
       total: filtered.length,
@@ -134,6 +177,32 @@ export function buildAccountingExportReadiness(
       limit: input.limit,
       pageCount: Math.max(1, Math.ceil(filtered.length / input.limit)),
     },
+  };
+}
+
+// With a profile of the wrong country every document fails the country rule.
+// That is one configuration problem, so the per-document country blocker is
+// replaced by a marker that names the profile as the cause. A document whose
+// allocation country is neither DE nor AT stays blocked after the profile is
+// fixed; the real cause shows then.
+function foldCountryBlockers(
+  candidate: AccountingExportCandidate,
+  mismatch: AccountingExportBlocker,
+): AccountingExportCandidate {
+  if (
+    !candidate.blockers.some(
+      (blocker) => blocker.code === 'UNSUPPORTED_EXPORT_COUNTRY',
+    )
+  ) {
+    return candidate;
+  }
+  return {
+    ...candidate,
+    blockers: candidate.blockers.map((blocker) =>
+      blocker.code === 'UNSUPPORTED_EXPORT_COUNTRY'
+        ? { ...blocker, code: mismatch.code, message: mismatch.message }
+        : blocker,
+    ),
   };
 }
 
@@ -151,9 +220,11 @@ function toReadinessDocument(
     number: candidate.number,
     date: candidate.date,
     site: site ? { id: site.id, code: site.code, name: site.name } : null,
+    partyName: candidate.partyName ?? null,
+    grossTotal: candidate.grossTotal ?? null,
     status: blockers.length > 0 ? 'BLOCKED' : 'EXPORTABLE',
     blockers,
-    href: hrefFor(candidate.kind, candidate.id),
+    href: hrefFor(candidate.kind, candidate.id, candidate.inventoryItemId),
   };
 }
 
@@ -189,16 +260,68 @@ function matchesFilters(
     return true;
   }
 
-  return [
-    document.number ?? '',
-    document.kind,
-    KIND_SEARCH_LABEL[document.kind],
-    document.status,
-    document.date,
-    DATE_SEARCH_LABEL.format(new Date(document.date)),
-    document.site?.code ?? '',
-    document.site?.name ?? '',
-  ].some((value) => value.toLowerCase().includes(term));
+  return matchesSearchTerm(document, term);
+}
+
+function matchesSearchTerm(
+  document: AccountingExportReadinessDocument,
+  term: string,
+): boolean {
+  return (
+    [
+      document.number ?? '',
+      document.kind,
+      KIND_SEARCH_LABEL[document.kind],
+      document.status,
+      document.date,
+      DATE_SEARCH_LABEL.format(new Date(document.date)),
+      document.site?.code ?? '',
+      document.site?.name ?? '',
+      document.partyName ?? '',
+      ...amountSearchValues(document.grossTotal),
+    ].some((value) => value.toLowerCase().includes(term)) ||
+    matchesNormalizedNumber(document.number, term)
+  );
+}
+
+// A number typed with spaces finds the hyphenated number: separators are ignored, the identifier
+// itself still has to match exactly (no typo tolerance).
+function normalizeIdentifier(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+function matchesNormalizedNumber(number: string | null, term: string): boolean {
+  const normalizedTerm = normalizeIdentifier(term);
+  return (
+    normalizedTerm.length > 0 &&
+    normalizeIdentifier(number ?? '').includes(normalizedTerm)
+  );
+}
+
+const AMOUNT_SEARCH_FORMAT = new Intl.NumberFormat('de-DE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+// Matches "18900.00", "18900" and the German "18.900,00" spelling.
+function amountSearchValues(gross: string | null): string[] {
+  if (gross === null) {
+    return [];
+  }
+  const absolute = gross.replace(/^-/, '');
+  return [absolute, AMOUNT_SEARCH_FORMAT.format(Number(absolute))];
+}
+
+function grossCents(gross: string | null): number {
+  return gross === null ? 0 : Math.round(Number(gross) * 100);
+}
+
+function sumGross(documents: AccountingExportReadinessDocument[]): string {
+  const cents = documents.reduce(
+    (total, document) => total + grossCents(document.grossTotal),
+    0,
+  );
+  return (cents / 100).toFixed(2);
 }
 
 function sortDocuments(
@@ -211,7 +334,7 @@ function sortDocuments(
   // Array.prototype.sort is stable, so documents with equal values keep the
   // loader order.
   return [...documents].sort(
-    (left, right) => compareStrings(value(left), value(right)) * direction,
+    (left, right) => compareValues(value(left), value(right)) * direction,
   );
 }
 
@@ -226,6 +349,12 @@ function summarize(
     documentCount: documents.length,
     exportableCount: documents.length - blockedCount,
     blockedCount,
+    exportableGross: sumGross(
+      documents.filter((document) => document.status === 'EXPORTABLE'),
+    ),
+    blockedGross: sumGross(
+      documents.filter((document) => document.status === 'BLOCKED'),
+    ),
     documentKinds: ACCOUNTING_EXPORT_DOCUMENT_KINDS.map((kind) => {
       const ofKind = documents.filter((document) => document.kind === kind);
       const blocked = ofKind.filter(
@@ -251,6 +380,13 @@ function summarize(
           compareStrings(left.code, right.code),
       ),
   };
+}
+
+function compareValues(left: string | number, right: string | number): number {
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
 }
 
 function compareStrings(left: string, right: string): number {

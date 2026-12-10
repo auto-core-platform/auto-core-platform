@@ -10,6 +10,7 @@ import {
   createLoanerFleetActions,
   loanerBookingActionId,
   runCancelLoanerBooking,
+  runMakeLoanerVehicleAvailable,
   runMarkLoanerNoShow,
   type LoanerActionContext,
   type LoanerBookingActionBooking,
@@ -61,12 +62,26 @@ describe('loaner registry actions', () => {
         ENTITY_ACTION_IDS.loanerBookingCancel,
       ],
     ],
-    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingProtocol]],
+    ['HANDED_OVER', [ENTITY_ACTION_IDS.loanerBookingReturn, ENTITY_ACTION_IDS.loanerBookingExtend, ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['RETURNED', [ENTITY_ACTION_IDS.loanerBookingProtocol]],
     ['CANCELLED', []],
   ] as const)('offers the page buttons of a %s booking', (status, offered) => {
     const enabled = bookingActions.filter((action) => action.isEnabled(recordOf(status))).map((action) => action.id)
     expect(enabled).toEqual(offered)
+  })
+
+  it('opens the extend dialog from the page and falls back to the loaner page from Cmd+K', () => {
+    const extend = vi.fn()
+    const navigate = vi.fn()
+    const onPage = find(ENTITY_ACTION_IDS.loanerBookingExtend, 'HANDED_OVER', { navigate, page: { extend } })
+    executeEntityAction(onPage!, recordOf('HANDED_OVER'), { navigate, page: { extend } })
+    expect(extend).toHaveBeenCalledWith('booking-HANDED_OVER')
+
+    const palette = find(ENTITY_ACTION_IDS.loanerBookingExtend, 'HANDED_OVER', { navigate })
+    executeEntityAction(palette!, recordOf('HANDED_OVER'), { navigate })
+    expect(navigate).toHaveBeenCalledWith(
+      expect.stringContaining('action=loanerBooking.extend.bookingHANDEDOVER'),
+    )
   })
 
   it('cancels only after the shared confirmation, from the page and from Cmd+K alike', () => {
@@ -164,5 +179,111 @@ describe('loaner registry actions', () => {
     )
     expect(toast.error).toHaveBeenCalledWith('loaner.toast.cancelFailed')
     expect(String(vi.mocked(toast.error).mock.calls[0][0])).not.toContain('BackendConstraintDetail42')
+  })
+
+  describe('fleet vehicle maintenance actions', () => {
+    const vehicle = (status: 'AVAILABLE' | 'ON_LOAN' | 'MAINTENANCE' | 'RETIRED', active = true) => ({
+      vehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', status, active },
+    })
+    const enabledIds = (record: ReturnType<typeof vehicle>) =>
+      fleetActions.filter((action) => action.isEnabled(record)).map((action) => action.id)
+
+    // Catches an action offered in a state the API or the workflow rejects (e.g. removing a car on loan).
+    it.each([
+      [
+        'AVAILABLE',
+        true,
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleBook,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleMaintenance,
+          ENTITY_ACTION_IDS.loanerVehicleRetire,
+          ENTITY_ACTION_IDS.loanerVehicleRemove,
+        ],
+      ],
+      [
+        'MAINTENANCE',
+        true,
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleAvailable,
+          ENTITY_ACTION_IDS.loanerVehicleRetire,
+          ENTITY_ACTION_IDS.loanerVehicleRemove,
+        ],
+      ],
+      [
+        'ON_LOAN',
+        true,
+        [ENTITY_ACTION_IDS.loanerVehicleAdd, ENTITY_ACTION_IDS.loanerVehicleBook, ENTITY_ACTION_IDS.loanerVehicleEdit],
+      ],
+      [
+        'RETIRED',
+        false,
+        [
+          ENTITY_ACTION_IDS.loanerVehicleAdd,
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleAvailable,
+          ENTITY_ACTION_IDS.loanerVehicleRemove,
+        ],
+      ],
+    ] as const)('offers the right actions for a %s vehicle (active: %s)', (status, active, expected) => {
+      expect(enabledIds(vehicle(status, active))).toEqual(expected)
+    })
+
+    it('allows admin and service advisor, denies technician, accounting and demo', () => {
+      const manage = fleetActions.filter((action) =>
+        [
+          ENTITY_ACTION_IDS.loanerVehicleEdit,
+          ENTITY_ACTION_IDS.loanerVehicleMaintenance,
+          ENTITY_ACTION_IDS.loanerVehicleAvailable,
+          ENTITY_ACTION_IDS.loanerVehicleRetire,
+          ENTITY_ACTION_IDS.loanerVehicleRemove,
+        ].includes(action.id as never),
+      )
+      expect(manage).toHaveLength(5)
+      for (const role of ['ADMIN', 'SALES'] as const) {
+        expect(manage.every((action) => action.isAllowed(accessForRole(role)))).toBe(true)
+      }
+      for (const role of ['TECH', 'ACCOUNTING', 'DEMO'] as const) {
+        expect(manage.some((action) => action.isAllowed(accessForRole(role)))).toBe(false)
+      }
+    })
+
+    it('opens the vehicle dialog on the page and the loaner page with ?vehicle and ?action from Cmd+K', () => {
+      const navigate = vi.fn()
+      const openVehicleDialog = vi.fn()
+      const maintenance = fleetActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerVehicleMaintenance)!
+      const pageContext: LoanerActionContext = { navigate, page: { openVehicleDialog } }
+      executeEntityAction(maintenance, vehicle('AVAILABLE'), pageContext)
+      expect(openVehicleDialog).toHaveBeenCalledWith('maintenance', 'loaner-1')
+
+      executeEntityAction(maintenance, vehicle('AVAILABLE'), { navigate })
+      expect(navigate).toHaveBeenCalledWith(
+        '/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerVehicle.maintenance',
+      )
+    })
+
+    it('puts a vehicle back to bookable through the page mutation or via Cmd+K', () => {
+      const makeLoanerVehicleAvailable = vi.fn()
+      const navigate = vi.fn()
+      const back = fleetActions.find((action) => action.id === ENTITY_ACTION_IDS.loanerVehicleAvailable)!
+      executeEntityAction(back, vehicle('MAINTENANCE'), { navigate, makeLoanerVehicleAvailable })
+      expect(makeLoanerVehicleAvailable).toHaveBeenCalledWith('loaner-1')
+      executeEntityAction(back, vehicle('MAINTENANCE'), { navigate })
+      expect(navigate).toHaveBeenCalledWith(
+        '/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerVehicle.available',
+      )
+    })
+
+    it('toasts success or the translated error when putting a vehicle back', async () => {
+      const update = vi.fn().mockResolvedValue({})
+      await runMakeLoanerVehicleAvailable('loaner-1', update, t)
+      expect(update).toHaveBeenCalledWith({ id: 'loaner-1', data: { status: 'AVAILABLE', active: true } })
+      expect(toast.success).toHaveBeenCalledWith('loaner.toast.vehicleAvailable')
+      await runMakeLoanerVehicleAvailable('loaner-1', vi.fn().mockRejectedValue(new Error('boom')), t)
+      expect(toast.error).toHaveBeenCalledWith('loaner.toast.saveFailed')
+    })
   })
 })

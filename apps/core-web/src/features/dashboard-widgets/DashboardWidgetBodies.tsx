@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
@@ -44,11 +44,24 @@ function WidgetListBody({ widget, source, data }: WidgetBodyProps) {
   useTranslation('enums') // re-render on language change: enum labels are read from the active language
   return (
     <ul className="space-y-2">
-      {data.rows.slice(0, 5).map((row, index) => (
-        <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b pb-2 last:border-b-0">
-          {renderListPreviewRow(row, source, t('dashboard.noPreviewData'))}
-        </li>
-      ))}
+      {data.rows.slice(0, 5).map((row, index) => {
+        const text = renderListPreviewRow(row, source, t('dashboard.noPreviewData'))
+        const href = source.detailHref?.(row) ?? null
+        return (
+          <li key={`${widget.id}-row-${index}`} className="text-sm text-foreground border-b last:border-b-0">
+            {href ? (
+              <Link
+                to={href}
+                className="flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {text}
+              </Link>
+            ) : (
+              <span className="block pb-2">{text}</span>
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

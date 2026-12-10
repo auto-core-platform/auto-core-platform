@@ -6,7 +6,145 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  buildHistoryMeta,
+  resolveHistoryPagination,
+} from '../common/utils/history-pagination.util.js';
+import {
+  accountNumberTaken,
+  isUniqueViolation,
+  normalizeVendorAccountNumber,
+  normalizeOptionalAccountNumber,
+  type VendorMatchReason,
+} from './vendor-duplicate.js';
+import {
+  assertVendorTaxIdentity,
+  assertVendorTaxIdentityAfterUpdate,
+  normalizeVendorCountry,
+  normalizeVendorText,
+  normalizeVendorVatId,
+} from './vendor-tax-identity.validation.js';
+
+type VendorAddressInput = {
+  addressStreet?: string | null;
+  addressZip?: string | null;
+  addressCity?: string | null;
+  addressCountry?: string | null;
+  vatId?: string | null;
+};
+
+/** Normalised address columns of the fields that were sent. Blank clears. */
+function toAddressColumns(data: VendorAddressInput) {
+  const pick = <T>(
+    sent: string | null | undefined,
+    normalize: (v: string | null | undefined) => T,
+  ) => (sent === undefined ? undefined : normalize(sent));
+  return {
+    address_street: pick(data.addressStreet, normalizeVendorText),
+    address_zip: pick(data.addressZip, normalizeVendorText),
+    address_city: pick(data.addressCity, normalizeVendorText),
+    address_country: pick(data.addressCountry, normalizeVendorCountry),
+    vat_id: pick(data.vatId, normalizeVendorVatId),
+  };
+}
+import {
+  normalizeVendorBank,
+  toVendorBankChanges,
+  type VendorBankChange,
+} from './vendor-bank.js';
+
+const DUPLICATE_CANDIDATE_LIMIT = 5;
+const HOLDER_LOOKUP_PAGE_SIZE = 100;
+
+export type VendorDuplicateCandidate = {
+  id: string;
+  name: string;
+  accountNumber: string | null;
+  matchedOn: VendorMatchReason[];
+};
+
+/** Skonto needs days and percent together, and its window ends before the net due date. */
+function assertValidPaymentTerms(terms: {
+  paymentTermDays?: number | null;
+  skontoDays?: number | null;
+  skontoPercent?: number | null;
+}) {
+  const hasDays = terms.skontoDays != null;
+  const hasPercent = terms.skontoPercent != null;
+  if (hasDays !== hasPercent) {
+    throw new BadRequestException(
+      'Skonto days and Skonto percent must be set together',
+    );
+  }
+  // No net days means the 30-day default.
+  const netDays = terms.paymentTermDays ?? 30;
+  if (hasDays && terms.skontoDays! >= netDays) {
+    throw new BadRequestException(
+      'Skonto days must be shorter than the payment term',
+    );
+  }
+}
+
+/** Link types that block deleting a vendor (tenant-wide). */
+export const VENDOR_LINKED_COUNT_SELECT = {
+  purchase_orders: true,
+  purchase_invoices: true,
+  vehicle_purchases: true,
+  vendorArticles: true,
+} as const;
+
+export function sumLinkedRecords(count: {
+  purchase_orders: number;
+  purchase_invoices: number;
+  vehicle_purchases: number;
+  vendorArticles: number;
+}): number {
+  return (
+    count.purchase_orders +
+    count.purchase_invoices +
+    count.vehicle_purchases +
+    count.vendorArticles
+  );
+}
+
+export type VendorContactInput = {
+  name: string;
+  role?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+function normalizeText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Stored as a JSON list; blank optional fields are dropped so the UI never renders empty links. */
+function normalizeContacts(
+  contacts: VendorContactInput[] | undefined,
+): Prisma.InputJsonValue {
+  return (contacts ?? []).map((contact) => ({
+    name: contact.name.trim(),
+    role: normalizeText(contact.role),
+    phone: normalizeText(contact.phone),
+    email: normalizeText(contact.email),
+  }));
+}
+
+/** Phone and contacts of a create or update; fields that were not sent stay untouched. */
+function contactPatch(data: {
+  phone?: string | null;
+  contacts?: VendorContactInput[];
+}) {
+  return {
+    phone: data.phone === undefined ? undefined : normalizeText(data.phone),
+    contacts:
+      data.contacts === undefined
+        ? undefined
+        : normalizeContacts(data.contacts),
+  };
+}
 
 @Injectable()
 export class VendorService {
@@ -16,12 +154,22 @@ export class VendorService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  async create(data: {
-    name: string;
-    email: string;
-    accountNumber: string;
-    brandIds?: number[];
-  }): Promise<Vendor> {
+  async create(
+    data: {
+      name: string;
+      email?: string | null;
+      accountNumber?: string | null;
+      phone?: string | null;
+      contacts?: VendorContactInput[];
+      iban?: string | null;
+      bic?: string | null;
+      brandIds?: number[];
+      paymentTermDays?: number | null;
+      skontoDays?: number | null;
+      skontoPercent?: number | null;
+      isActive?: boolean;
+    } & VendorAddressInput,
+  ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
 
     if (data.brandIds?.length) {
@@ -38,31 +186,189 @@ export class VendorService {
       }
     }
 
-    const vendor = await this.prisma.vendor.create({
-      data: {
-        tenant_id: tenantId,
-        name: data.name,
-        email: data.email,
-        account_number: data.accountNumber,
-        supportedBrands: data.brandIds?.length
-          ? {
-              connect: data.brandIds.map((id) => ({ id })),
-            }
-          : undefined,
-      },
-      include: {
-        supportedBrands: true,
-      },
-    });
+    assertValidPaymentTerms(data);
+    const address = toAddressColumns(data);
+    assertVendorTaxIdentity(
+      address.address_country ?? null,
+      address.vat_id ?? null,
+    );
+    const bank = normalizeVendorBank(data);
+
+    const accountNumber = normalizeOptionalAccountNumber(data.accountNumber);
+    if (accountNumber !== null) {
+      await this.assertAccountNumberFree(tenantId, accountNumber);
+    }
+
+    const vendor = await this.prisma.vendor
+      .create({
+        data: {
+          tenant_id: tenantId,
+          name: data.name,
+          email: data.email,
+          account_number: accountNumber,
+          ...contactPatch(data),
+          ...bank,
+          payment_term_days: data.paymentTermDays,
+          skonto_days: data.skontoDays,
+          skonto_percent: data.skontoPercent,
+          is_active: data.isActive,
+          ...address,
+          supportedBrands: data.brandIds?.length
+            ? {
+                connect: data.brandIds.map((id) => ({ id })),
+              }
+            : undefined,
+        },
+        include: {
+          supportedBrands: true,
+        },
+      })
+      .catch((error: unknown) =>
+        this.rethrowAccountNumberTaken(error, tenantId, accountNumber),
+      );
 
     return vendor;
   }
 
-  async findAll(params?: Prisma.VendorFindManyArgs): Promise<{
+  /** Throws 409 VENDOR_ACCOUNT_NUMBER_TAKEN when another vendor of the tenant has the number (case-insensitive). */
+  private async assertAccountNumberFree(
+    tenantId: string,
+    accountNumber: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const holder = await this.findAccountNumberHolder(
+      tenantId,
+      accountNumber,
+      excludeId,
+    );
+    if (holder) throw accountNumberTaken(holder);
+  }
+
+  /**
+   * The vendor holding the number, compared like the unique index: upper(btrim(account_number)).
+   * The database pre-filter is a case-insensitive `contains`, a superset of every stored value whose
+   * trimmed form equals the number (also values with surrounding spaces, and LIKE wildcard overreach).
+   * The exact comparison happens here, page by page, so no holder is lost to a result cap.
+   */
+  private async findAccountNumberHolder(
+    tenantId: string,
+    accountNumber: string,
+    excludeId?: string,
+  ): Promise<{ id: string; name: string } | null> {
+    const wanted = normalizeVendorAccountNumber(accountNumber).toUpperCase();
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.prisma.vendor.findMany({
+        where: {
+          tenant_id: tenantId,
+          account_number: { contains: wanted, mode: 'insensitive' },
+          ...(excludeId ? { id: { not: excludeId } } : {}),
+        },
+        select: { id: true, name: true, account_number: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: HOLDER_LOOKUP_PAGE_SIZE,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      const holder = page.find(
+        (row) =>
+          normalizeVendorAccountNumber(
+            row.account_number ?? '',
+          ).toUpperCase() === wanted,
+      );
+      if (holder) return { id: holder.id, name: holder.name };
+      if (page.length < HOLDER_LOOKUP_PAGE_SIZE) return null;
+      cursor = page[page.length - 1].id;
+    }
+  }
+
+  /** A concurrent create loses the race at the unique index: answer with the same business error. */
+  private async rethrowAccountNumberTaken(
+    error: unknown,
+    tenantId: string,
+    accountNumber: string | null,
+    excludeId?: string,
+  ): Promise<never> {
+    if (accountNumber === null || !isUniqueViolation(error)) throw error;
+    const holder = await this.findAccountNumberHolder(
+      tenantId,
+      accountNumber,
+      excludeId,
+    );
+    if (!holder) throw error;
+    throw accountNumberTaken(holder);
+  }
+
+  /** The trimmed new account number, checked against the tenant's other vendors; unchanged numbers pass without a lookup. */
+  private async checkedAccountNumberChange(
+    tenantId: string,
+    existing: Vendor,
+    requested: string | null | undefined,
+  ): Promise<string | null | undefined> {
+    if (requested === undefined) return undefined;
+    const accountNumber = normalizeOptionalAccountNumber(requested);
+    if (accountNumber === null) return null;
+    const unchanged =
+      accountNumber.toUpperCase() ===
+      normalizeVendorAccountNumber(existing.account_number ?? '').toUpperCase();
+    if (!unchanged) {
+      await this.assertAccountNumberFree(tenantId, accountNumber, existing.id);
+    }
+    return accountNumber;
+  }
+
+  /** Vendors of the tenant with the same name or email (case-insensitive): a hint before saving, never a block. */
+  async findDuplicateCandidates(params: {
+    name?: string;
+    email?: string;
+    excludeId?: string;
+  }): Promise<VendorDuplicateCandidate[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const name = params.name?.trim();
+    const email = params.email?.trim();
+    const matchers: Prisma.VendorWhereInput[] = [];
+    if (name) matchers.push({ name: { equals: name, mode: 'insensitive' } });
+    if (email) matchers.push({ email: { equals: email, mode: 'insensitive' } });
+    if (!matchers.length) return [];
+    const rows = await this.prisma.vendor.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: matchers,
+        ...(params.excludeId ? { id: { not: params.excludeId } } : {}),
+      },
+      select: { id: true, name: true, email: true, account_number: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      // The insensitive `equals` may treat `_` and `%` as wildcards: read more, keep the exact matches.
+      take: DUPLICATE_CANDIDATE_LIMIT * 10,
+    });
+    const same = (a: string | null, b?: string) =>
+      a !== null &&
+      b !== undefined &&
+      a.trim().toLowerCase() === b.toLowerCase();
+    return rows
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        accountNumber: row.account_number,
+        matchedOn: [
+          ...(same(row.name, name) ? (['name'] as const) : []),
+          ...(same(row.email, email) ? (['email'] as const) : []),
+        ],
+      }))
+      .filter((candidate) => candidate.matchedOn.length > 0)
+      .slice(0, DUPLICATE_CANDIDATE_LIMIT);
+  }
+
+  async findAll(
+    params?: Prisma.VendorFindManyArgs,
+    includeInactive = false,
+  ): Promise<{
     data: Prisma.VendorGetPayload<{ include: { supportedBrands: true } }>[];
     total: number;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
+    const activeOnly: Prisma.VendorWhereInput = includeInactive
+      ? {}
+      : { is_active: true };
     // return type any to support paginated response
     if (
       params &&
@@ -71,20 +377,28 @@ export class VendorService {
       const [data, total] = await Promise.all([
         this.prisma.vendor.findMany({
           ...params,
-          where: { ...(params.where ?? {}), tenant_id: tenantId },
+          where: {
+            ...(params.where ?? {}),
+            ...activeOnly,
+            tenant_id: tenantId,
+          },
           include: {
             supportedBrands: true,
           },
         }),
         this.prisma.vendor.count({
-          where: { ...(params.where ?? {}), tenant_id: tenantId },
+          where: {
+            ...(params.where ?? {}),
+            ...activeOnly,
+            tenant_id: tenantId,
+          },
         }),
       ]);
       return { data, total };
     }
 
     const result = await this.prisma.vendor.findMany({
-      where: { tenant_id: tenantId },
+      where: { ...activeOnly, tenant_id: tenantId },
       include: {
         supportedBrands: true,
       },
@@ -93,45 +407,91 @@ export class VendorService {
     return { data: result, total: result.length };
   }
 
-  async findOne(id: string): Promise<Prisma.VendorGetPayload<{
-    include: {
-      supportedBrands: true;
-      purchase_orders: {
-        include: { items: true };
+  async findOne(id: string): Promise<
+    Prisma.VendorGetPayload<{
+      include: {
+        supportedBrands: true;
+        purchase_invoices: true;
       };
-      purchase_invoices: true;
-    };
-  }> | null> {
+    }> & { linked_records_count: number }
+  > {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
-    return this.prisma.vendor.findFirst({
+    const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
+        _count: { select: VENDOR_LINKED_COUNT_SELECT },
         supportedBrands: true,
-        purchase_orders: {
-          where: { site_id: siteId },
-          orderBy: { createdAt: 'desc' },
-          take: 20,
-          include: {
-            items: true,
-          },
-        },
         purchase_invoices: {
           orderBy: { createdAt: 'desc' },
           take: 20,
         },
       },
     });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${id} not found`);
+    }
+    const { _count, ...rest } = vendor;
+    return { ...rest, linked_records_count: sumLinkedRecords(_count) };
+  }
+
+  /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */
+  async getOpenOrders(
+    id: string,
+    options?: { page?: number; limit?: number; siteId?: string },
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vendor = await this.prisma.vendor.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${id} not found`);
+    }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const pagination = resolveHistoryPagination(options);
+    const where: Prisma.PurchaseOrderWhereInput = {
+      tenant_id: tenantId,
+      vendor_id: id,
+      status: { not: 'COMPLETED' },
+      // A requested site only narrows the authorized ones, never widens them.
+      site_id: {
+        in: options?.siteId
+          ? authorizedSiteIds.filter((siteId) => siteId === options.siteId)
+          : authorizedSiteIds,
+      },
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.purchaseOrder.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: pagination.skip,
+        take: pagination.limit,
+        include: {
+          items: true,
+          site: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.purchaseOrder.count({ where }),
+    ]);
+    return { data, meta: buildHistoryMeta(pagination, total) };
   }
 
   async update(
     id: string,
     data: {
       name?: string;
-      email?: string;
-      accountNumber?: string;
+      email?: string | null;
+      accountNumber?: string | null;
+      phone?: string | null;
+      contacts?: VendorContactInput[];
+      iban?: string | null;
+      bic?: string | null;
       brandIds?: number[];
-    },
+      paymentTermDays?: number | null;
+      skontoDays?: number | null;
+      skontoPercent?: number | null;
+      isActive?: boolean;
+    } & VendorAddressInput,
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.prisma.vendor.findFirst({
@@ -141,6 +501,31 @@ export class VendorService {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
 
+    const accountNumber = await this.checkedAccountNumberChange(
+      tenantId,
+      existing,
+      data.accountNumber,
+    );
+    const bank = normalizeVendorBank(data);
+
+    assertValidPaymentTerms({
+      paymentTermDays:
+        data.paymentTermDays === undefined
+          ? existing.payment_term_days
+          : data.paymentTermDays,
+      skontoDays:
+        data.skontoDays === undefined ? existing.skonto_days : data.skontoDays,
+      skontoPercent:
+        data.skontoPercent === undefined
+          ? existing.skonto_percent === null
+            ? null
+            : Number(existing.skonto_percent)
+          : data.skontoPercent,
+    });
+
+    const address = toAddressColumns(data);
+    assertVendorTaxIdentityAfterUpdate(existing, address);
+
     if (data.brandIds?.length) {
       const validBrandsCount = await this.prisma.brand.count({
         where: {
@@ -155,24 +540,75 @@ export class VendorService {
       }
     }
 
-    const vendor = await this.prisma.vendor.update({
-      where: { id },
-      data: {
-        name: data.name,
-        email: data.email,
-        account_number: data.accountNumber,
-        supportedBrands: data.brandIds
-          ? {
-              set: data.brandIds.map((id) => ({ id })),
-            }
-          : undefined,
-      },
-      include: {
-        supportedBrands: true,
-      },
-    });
+    const vendor = await this.prisma.vendor
+      .update({
+        where: { id },
+        data: {
+          name: data.name,
+          email: data.email,
+          account_number: accountNumber,
+          ...contactPatch(data),
+          ...bank,
+          payment_term_days: data.paymentTermDays,
+          skonto_days: data.skontoDays,
+          skonto_percent: data.skontoPercent,
+          is_active: data.isActive,
+          ...address,
+          supportedBrands: data.brandIds
+            ? {
+                set: data.brandIds.map((id) => ({ id })),
+              }
+            : undefined,
+        },
+        include: {
+          supportedBrands: true,
+        },
+      })
+      .catch((error: unknown) => {
+        const checked =
+          accountNumber === undefined ? existing.account_number : accountNumber;
+        return this.rethrowAccountNumberTaken(error, tenantId, checked, id);
+      });
 
     return vendor;
+  }
+
+  /** Who changed the IBAN or BIC and when, newest first. Values are masked. */
+  async getBankHistory(vendorId: string): Promise<VendorBankChange[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vendor = await this.prisma.vendor.findFirst({
+      where: { id: vendorId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${vendorId} not found`);
+    }
+    const rows = await this.prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Vendor',
+        entity_id: vendorId,
+        OR: [
+          { action: 'CREATE' },
+          {
+            action: 'UPDATE',
+            OR: [
+              { changed_fields: { array_contains: 'iban' } },
+              { changed_fields: { array_contains: 'bic' } },
+            ],
+          },
+        ],
+      },
+      orderBy: { occurred_at: 'desc' },
+      take: 50,
+      select: {
+        before: true,
+        after: true,
+        actor_email: true,
+        occurred_at: true,
+      },
+    });
+    return toVendorBankChanges(rows);
   }
 
   async remove(id: string): Promise<Vendor> {

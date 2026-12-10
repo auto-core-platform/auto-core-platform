@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -32,6 +33,9 @@ describe('HrAttendanceService', () => {
     };
     leaveRequest: {
       aggregate: jest.Mock;
+    };
+    employeeWorkSchedule: {
+      findFirst: jest.Mock;
     };
     laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
     workshopTask: { updateMany: jest.Mock };
@@ -67,6 +71,9 @@ describe('HrAttendanceService', () => {
       },
       leaveRequest: {
         aggregate: jest.fn(),
+      },
+      employeeWorkSchedule: {
+        findFirst: jest.fn().mockResolvedValue(null),
       },
       laborEntry: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -257,15 +264,22 @@ describe('HrAttendanceService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('second CLOCK_IN while CLOCKED_IN returns 409 Conflict', async () => {
+    it('second CLOCK_IN while CLOCKED_IN returns 409 with HR_ATTENDANCE_INVALID_TRANSITION and the current state (AUT-1380)', async () => {
       prisma.attendanceEvent.findFirst.mockResolvedValue({
         type: AttendanceEventType.CLOCK_IN,
         occurred_at: new Date('2026-08-22T08:00:00Z'),
       });
 
-      await expect(
-        service.punchMe(AttendanceEventType.CLOCK_IN),
-      ).rejects.toBeInstanceOf(ConflictException);
+      const attempt = service.punchMe(AttendanceEventType.CLOCK_IN);
+      await expect(attempt).rejects.toBeInstanceOf(ConflictException);
+      await expect(attempt).rejects.toMatchObject({
+        response: {
+          code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+          currentState: 'CLOCKED_IN',
+          since: '2026-08-22T08:00:00.000Z',
+          employeeName: expect.any(String),
+        },
+      });
     });
 
     it('PAUSE from CLOCKED_IN succeeds and returns PAUSED', async () => {
@@ -441,6 +455,31 @@ describe('HrAttendanceService', () => {
       ).resolves.toMatchObject({ event: { id: 'evt-mgr-1' } });
     });
 
+    it('answers a stale manager punch without a time with HR_ATTENDANCE_INVALID_TRANSITION (AUT-1380)', async () => {
+      prisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-2',
+        name: 'Sabine Kern',
+        is_active: true,
+      });
+      windowOf([AttendanceEventType.CLOCK_IN, '2026-08-22T08:00:00Z']);
+
+      await expect(
+        service.punchEmployee({
+          employeeId: 'emp-2',
+          type: AttendanceEventType.CLOCK_IN,
+        }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+          employeeName: 'Sabine Kern',
+          currentState: 'CLOCKED_IN',
+          since: '2026-08-22T08:00:00.000Z',
+        },
+      });
+      expect(prisma.attendanceEvent.create).not.toHaveBeenCalled();
+    });
+
     it('rejects an entry that breaks the sequence with ATTENDANCE_SEQUENCE_INVALID', async () => {
       prisma.employee.findFirst.mockResolvedValue({
         id: 'emp-2',
@@ -594,6 +633,49 @@ describe('HrAttendanceService', () => {
 
       expect(result.timezone).toBe('America/Los_Angeles');
     });
+
+    it('returns the average workday of the current schedule, 480 without one', async () => {
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      prisma.employeeWorkSchedule.findFirst.mockResolvedValueOnce({
+        days: [
+          {
+            is_working: true,
+            start_time: '08:00',
+            end_time: '12:00',
+            break_minutes: 0,
+          },
+        ],
+      });
+
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(240);
+      expect((await service.getMeProfile()).averageWorkdayMinutes).toBe(480);
+    });
+  });
+
+  describe('getMeProfile hire date', () => {
+    it('reports zero remaining leave when the hire date lies after the current year', async () => {
+      prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
+      prisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      prisma.employeeLeaveBalance.findFirst.mockResolvedValue(null);
+      prisma.leaveRequest.aggregate.mockResolvedValue({
+        _sum: { minutes_charged: null },
+      });
+      identity.resolveMe.mockResolvedValue({
+        id: 'emp-1',
+        name: 'Future Hire',
+        role: 'MECHANIC',
+        hired_on: new Date(Date.UTC(new Date().getUTCFullYear() + 2, 0, 4)),
+        annual_leave_minutes: 12000,
+      });
+
+      const result = await service.getMeProfile();
+
+      expect(result.remainingLeaveMinutes).toBe(0);
+    });
   });
 
   describe('clock response timezone', () => {
@@ -611,6 +693,66 @@ describe('HrAttendanceService', () => {
           timezone: 'America/Los_Angeles',
         }),
       );
+    });
+  });
+
+  describe('getAttendanceSummary', () => {
+    it('scopes the query to tenant, employee and the tenant-local day and returns totals', async () => {
+      prisma.site.findFirst.mockResolvedValue({ timezone: 'Europe/Vienna' });
+      prisma.attendanceEvent.findMany.mockResolvedValue([
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-12-05T06:20:00Z'),
+        },
+        {
+          type: AttendanceEventType.PAUSE,
+          occurred_at: new Date('2026-12-05T11:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: new Date('2026-12-05T11:30:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_OUT,
+          occurred_at: new Date('2026-12-05T16:00:00Z'),
+        },
+      ]);
+
+      const result = await service.getAttendanceSummary({
+        employeeId: 'emp-1',
+        day: '2026-12-05',
+      });
+
+      expect(prisma.attendanceEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-1',
+            occurred_at: {
+              gte: new Date('2026-12-04T23:00:00Z'),
+              lt: new Date('2026-12-05T23:00:00Z'),
+            },
+          }),
+        }),
+      );
+      expect(result.workMinutes).toBe(550);
+      expect(result.pauseMinutes).toBe(30);
+    });
+  });
+
+  describe('getAttendanceSummary access', () => {
+    it('rejects non-managers before querying any events', async () => {
+      identity.assertOwnerAdmin.mockImplementation(() => {
+        throw new ForbiddenException('managers only');
+      });
+
+      await expect(
+        service.getAttendanceSummary({
+          employeeId: 'emp-1',
+          day: '2026-12-05',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
     });
   });
 

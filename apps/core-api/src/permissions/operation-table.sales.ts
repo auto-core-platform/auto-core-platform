@@ -27,6 +27,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.billableOrders': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.cappedCount': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -41,6 +46,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'invoice.draft.create',
     BACK_OFFICE,
     'site',
+  ),
+  'InvoicesController.regenerate': op(
+    'invoice.draft.create',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'InvoicesController.discard': op(
+    'invoice.draft.create',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
   ),
   'InvoicesController.updateDiscounts': op(
     'invoice.issue',
@@ -471,6 +488,21 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'BankReconciliationController.listTransactions': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
+  'BankReconciliationController.transactionSummary': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
+  'BankReconciliationController.listImports': op(
+    'bank_reconciliation.read',
+    ADMINS,
+    'tenant',
+  ),
+  'BankReconciliationController.listImportAccounts': op(
     'bank_reconciliation.read',
     ADMINS,
     'tenant',

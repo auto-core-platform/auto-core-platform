@@ -61,13 +61,17 @@ async function loadVendorMatchContext(
     if (vendor.account_number) {
       vendorByAccountNumber.set(vendor.account_number, vendor.id);
     }
-    if (vendor.email && !vendor.email.endsWith('@example.invalid')) {
+    if (vendor.email) {
       vendorByEmail.set(vendor.email.trim().toLowerCase(), vendor.id);
     }
     vendorById.set(vendor.id, {
       name: vendor.name,
       account_number: vendor.account_number,
       email: vendor.email,
+      address_street: vendor.address_street,
+      address_zip: vendor.address_zip,
+      address_city: vendor.address_city,
+      address_country: vendor.address_country,
       brand_ids: vendor.supportedBrands.map((b) => b.id),
     });
   }
@@ -91,12 +95,7 @@ function planVendorCsvRow(
   input: ImportDryRunInput,
   context: VendorMatchContext,
 ): DryRunRowResult {
-  const normalized = normalizeVendorRow(
-    record,
-    input.mapping,
-    input.sourceSystem,
-    context,
-  );
+  const normalized = normalizeVendorRow(record, input.mapping, context);
   if (!normalized.row) {
     const extId = input.mapping.external_id
       ? (record[input.mapping.external_id]?.trim() ?? null)

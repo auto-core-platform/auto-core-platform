@@ -18,8 +18,8 @@ export type UiAuditBinSpec = {
 };
 
 /**
- * AUT-1273: "prisma db seed" books its stock on warehouse locations, which can hold no ledger stock,
- * and GRZ has no bin at all. Stock transfers ship from and receive into bins, so every site gets
+ * AUT-1273: older seeds booked stock on warehouse locations, which can hold no ledger stock (since AUT-1286
+ * "prisma db seed" books it on one default bin per warehouse). Stock transfers ship from and receive into bins, so every site gets
  * two stocked bins. The same parts lie at both sites, so a transfer works in either direction.
  */
 export const UI_AUDIT_BINS: UiAuditBinSpec[] = [

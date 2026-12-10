@@ -22,6 +22,25 @@ const baseTx = {
   createdAt: "2026-11-10T10:00:00.000Z",
 };
 
+const alloc6 = {
+  id: "pay-6",
+  invoice_id: "inv-6",
+  invoice_number: "RE-2026-0006",
+  customer_name: "Gerhard Moser",
+  amount: "204.00",
+  confirmed_by_name: "Anna Buchhaltung",
+  confirmed_at: "2026-11-10T10:15:00.000Z",
+};
+const alloc8 = {
+  id: "pay-8",
+  invoice_id: "inv-8",
+  invoice_number: "RE-2026-0008",
+  customer_name: "Gerhard Moser",
+  amount: "47.40",
+  confirmed_by_name: "Anna Buchhaltung",
+  confirmed_at: "2026-11-11T08:30:00.000Z",
+};
+
 const noLatest = {
   latest_allocation_amount: null,
   latest_allocation_invoice_number: null,
@@ -33,6 +52,7 @@ const openTx = {
   allocated_amount: "0.00",
   unallocated_amount: "251.40",
   ...noLatest,
+  allocations: [],
 };
 const partialTx = {
   ...baseTx,
@@ -42,6 +62,7 @@ const partialTx = {
   unallocated_amount: "47.40",
   latest_allocation_amount: "204.00",
   latest_allocation_invoice_number: "RE-2026-0006",
+  allocations: [alloc6],
 };
 const doneTx = {
   ...baseTx,
@@ -51,6 +72,7 @@ const doneTx = {
   unallocated_amount: "0.00",
   latest_allocation_amount: "47.40",
   latest_allocation_invoice_number: "RE-2026-0008",
+  allocations: [alloc6, alloc8],
 };
 
 const firstSuggestion = {
@@ -87,6 +109,38 @@ async function mockApis(
   await page.addInitScript(() => {
     window.localStorage.setItem("e2e-bank-reconciliation-enabled", "true");
   });
+  // The open sum follows the stage: untouched 251,40, partially allocated rest 47,40, nothing left when done.
+  await page.route(
+    AutoCorePage.apiRouteMatcher(
+      "/api/bank-reconciliation/transactions/summary",
+    ),
+    (route) => {
+      const open = {
+        open: ["1", "251.40"],
+        partial: ["1", "47.40"],
+        done: ["0", "0.00"],
+      }[stageRef.stage];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          unmatchedCount: Number(open[0]),
+          unmatchedOpenAmount: open[1],
+          matchedCount: stageRef.stage === "open" ? 0 : 1,
+          ignoredCount: 0,
+        }),
+      });
+    },
+  );
+  await page.route(
+    AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/imports/accounts"),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [] }),
+      }),
+  );
   await page.route(
     AutoCorePage.apiRouteMatcher("/api/bank-reconciliation/transactions"),
     async (route) => {
@@ -412,5 +466,181 @@ test.describe("Bank reconciliation partial allocation (AUT-1313)", () => {
       page.getByText(deFinance.bankReconciliation.suggestionsLoadFailed),
     ).toBeVisible();
     await attach(page, testInfo, "bank-partial-suggestions-error-de-1280");
+  });
+});
+
+test.describe("Bank reconciliation allocation list (AUT-1319)", () => {
+  const rowUndo = (page: Page, allocationId: string) =>
+    page.locator(`[data-allocation-id="${allocationId}"]`).getByRole("button", {
+      name: deFinance.bankReconciliation.allocations.undo,
+    });
+
+  test("matched transfer lists each invoice with link, amount, user and time without console or network errors", async ({
+    page,
+  }, testInfo) => {
+    const problems = watchErrors(page);
+    await mockApis(page, { stage: "done" });
+    await page.goto("/finance/bank-reconciliation?status=MATCHED");
+
+    const list = page.getByTestId("bank-allocation-list");
+    await expect(list).toContainText("RE-2026-0006");
+    await expect(list).toContainText("RE-2026-0008");
+    await expect(list).toContainText(/204,00/);
+    await expect(list).toContainText(/47,40/);
+    await expect(list).toContainText("Anna Buchhaltung");
+    await expect(list).toContainText("Gerhard Moser");
+    await expect(
+      list.getByRole("link", { name: "RE-2026-0006" }),
+    ).toHaveAttribute("href", "/sales/invoices/inv-6");
+    await attach(page, testInfo, "bank-allocations-list-de-1280");
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(list).toBeVisible();
+    await attach(page, testInfo, "bank-allocations-list-de-375");
+    expect(problems).toEqual([]);
+  });
+
+  test("undo on the first row names its invoice and amount and sends the allocation id", async ({
+    page,
+  }, testInfo) => {
+    const problems = watchErrors(page);
+    const stageRef = { stage: "done" as Stage };
+    await mockApis(page, stageRef);
+    let undoBody: Record<string, unknown> | null = null;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(
+        `/api/bank-reconciliation/transactions/${TX_ID}/undo`,
+      ),
+      async (route) => {
+        undoBody = route.request().postDataJSON() as Record<string, unknown>;
+        stageRef.stage = "open";
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: TX_ID,
+            status: "MATCHED",
+            version: 4,
+            unallocatedAmount: "204.00",
+            allocations: [],
+          }),
+        });
+      },
+    );
+    await page.goto("/finance/bank-reconciliation?status=MATCHED");
+    await rowUndo(page, "pay-6").click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("RE-2026-0006");
+    await expect(dialog).toContainText(/204,00/);
+    await expect(dialog).not.toContainText(/251,40/);
+    await attach(page, testInfo, "bank-allocations-undo-dialog-de-1280");
+    await dialog
+      .getByRole("button", {
+        name: deFinance.bankReconciliation.undoDialog.confirm,
+      })
+      .click();
+    await expect(
+      page.getByText(deFinance.bankReconciliation.toast.undone),
+    ).toBeVisible();
+    expect(undoBody).toEqual({ expectedVersion: 3, allocationId: "pay-6" });
+    expect(problems).toEqual([]);
+  });
+
+  test("Cmd+K lists one undo action per allocation and undoes the chosen one", async ({
+    page,
+  }, testInfo) => {
+    const problems = watchErrors(page);
+    await mockApis(page, { stage: "done" });
+    let undoBody: Record<string, unknown> | null = null;
+    await page.route(
+      AutoCorePage.apiRouteMatcher(
+        `/api/bank-reconciliation/transactions/${TX_ID}/undo`,
+      ),
+      async (route) => {
+        undoBody = route.request().postDataJSON() as Record<string, unknown>;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: TX_ID,
+            status: "MATCHED",
+            version: 4,
+            unallocatedAmount: "204.00",
+            allocations: [],
+          }),
+        });
+      },
+    );
+    await page.goto("/finance/bank-reconciliation?status=MATCHED");
+    await expect(page.getByTestId("bank-allocation-list")).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(
+      page.getByRole("option", { name: "RE-2026-0008 aufheben" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("option", { name: "RE-2026-0006 aufheben" }),
+    ).toBeVisible();
+    await attach(page, testInfo, "bank-allocations-cmdk-undo-de-1280");
+    await page.getByRole("option", { name: "RE-2026-0006 aufheben" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("RE-2026-0006");
+    await expect(dialog).toContainText(/204,00/);
+    await dialog
+      .getByRole("button", {
+        name: deFinance.bankReconciliation.undoDialog.confirm,
+      })
+      .click();
+    await expect(
+      page.getByText(deFinance.bankReconciliation.toast.undone),
+    ).toBeVisible();
+    expect(undoBody).toEqual({ expectedVersion: 3, allocationId: "pay-6" });
+    expect(problems).toEqual([]);
+  });
+
+  test("failed row undo shows the error and keeps the allocation listed", async ({
+    page,
+  }, testInfo) => {
+    const problems = watchErrors(page);
+    await mockApis(page, { stage: "done" });
+    await page.route(
+      AutoCorePage.apiRouteMatcher(
+        `/api/bank-reconciliation/transactions/${TX_ID}/undo`,
+      ),
+      (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: "{}",
+        }),
+    );
+    await page.goto("/finance/bank-reconciliation?status=MATCHED");
+    await rowUndo(page, "pay-8").click();
+    await page
+      .getByRole("button", {
+        name: deFinance.bankReconciliation.undoDialog.confirm,
+      })
+      .click();
+    const toast = page
+      .getByText(deFinance.bankReconciliation.toast.undoFailed)
+      .first();
+    await expect(toast).toBeVisible();
+    await expect(toast).toBeInViewport();
+    await expect(page.locator('[data-allocation-id="pay-8"]')).toBeVisible();
+    await attach(page, testInfo, "bank-allocations-undo-error-de-1280");
+    expect(problems.filter((p) => !p.startsWith("500:"))).toEqual([]);
+  });
+
+  test("empty Zugeordnet tab shows the empty state without an allocation list", async ({
+    page,
+  }, testInfo) => {
+    const problems = watchErrors(page);
+    await mockApis(page, { stage: "open" });
+    await page.goto("/finance/bank-reconciliation?status=MATCHED");
+    await expect(
+      page.getByText(deFinance.bankReconciliation.emptyMatchedTitle),
+    ).toBeVisible();
+    await expect(page.getByTestId("bank-allocation-list")).toHaveCount(0);
+    await attach(page, testInfo, "bank-allocations-empty-de-1280");
+    expect(problems).toEqual([]);
   });
 });

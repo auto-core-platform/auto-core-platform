@@ -91,7 +91,10 @@ export class CreditNoteListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   cappedListCount(
-    query: Pick<CreditNoteCursorQuery, 'search' | 'originalInvoiceId'>,
+    query: Pick<
+      CreditNoteCursorQuery,
+      'search' | 'originalInvoiceId' | 'status'
+    >,
     scopeContextHeader: string | undefined,
   ) {
     return this.scopeContext.read(

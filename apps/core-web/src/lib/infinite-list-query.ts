@@ -325,3 +325,51 @@ export function settleInfiniteListAfterMutation(
   markInfiniteListStale(client, queryKey)
   return 'stale'
 }
+
+function infiniteListQueryKeys(client: QueryClient, prefix: QueryKey): QueryKey[] {
+  return client
+    .getQueryCache()
+    .findAll({ queryKey: prefix })
+    .filter((query) => isInfiniteDataShape(query.state.data))
+    .map((query) => query.queryKey)
+}
+
+/** An exact count drops by one; a capped or unknown count is only flagged outdated (no refetch). */
+function adjustCountAfterRemoval(client: QueryClient, countQueryKey: QueryKey, listedHere: boolean) {
+  const data = client.getQueryData<{ count: number; isCapped: boolean }>(countQueryKey)
+  if (data && !data.isCapped && listedHere) client.setQueryData(countQueryKey, { ...data, count: Math.max(0, data.count - 1) })
+  else void client.invalidateQueries({ queryKey: countQueryKey, exact: true, refetchType: 'none' })
+}
+
+/**
+ * Drops a deleted row from every loaded cursor list under `prefix` that holds it, keeping the loaded pages (no
+ * refetch, R7). Lists of different sorts share one count: each count drops at most once, and the count of a list that
+ * did not hold the row (e.g. a search whose block was not loaded) is flagged outdated instead.
+ */
+export function removeRowFromInfiniteLists(client: QueryClient, prefix: QueryKey, id: string) {
+  const counts = new Map<string, { key: QueryKey; listedHere: boolean }>()
+  for (const queryKey of infiniteListQueryKeys(client, prefix)) {
+    const data = client.getQueryData(queryKey)
+    if (!isInfiniteDataShape(data)) continue
+    const holdsRow = data.pages.some((page) => extractRowArray(page)?.some((row) => row.id === id))
+    if (holdsRow) {
+      client.setQueryData(queryKey, {
+        ...data,
+        pages: data.pages.map((page) => {
+          const rows = extractRowArray(page)
+          return rows && typeof page === 'object' && page !== null ? { ...page, data: rows.filter((row) => row.id !== id) } : page
+        }),
+      })
+    }
+    const countKey = readInfiniteListMeta(client.getQueryCache().find({ queryKey, exact: true }))?.countQueryKey
+    if (countKey === undefined) continue
+    const known = counts.get(hashKey(countKey))
+    counts.set(hashKey(countKey), { key: countKey, listedHere: (known?.listedHere ?? false) || holdsRow })
+  }
+  for (const { key, listedHere } of counts.values()) adjustCountAfterRemoval(client, key, listedHere)
+}
+
+/** Explicit refresh (page one plus count) of every loaded cursor list under `prefix`, e.g. after a create. */
+export async function refreshInfiniteLists(client: QueryClient, prefix: QueryKey) {
+  await Promise.allSettled(infiniteListQueryKeys(client, prefix).map((queryKey) => refreshInfiniteList(client, queryKey)))
+}

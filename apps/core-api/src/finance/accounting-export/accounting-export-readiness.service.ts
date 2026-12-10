@@ -7,29 +7,29 @@ import {
   loadTenantOwnershipBlockers,
 } from './accounting-export-candidates.js';
 import {
+  accountingExportDocumentHref,
   buildAccountingExportReadiness,
   type AccountingExportReadinessView,
 } from './accounting-export-readiness.js';
 import {
   assertValidExportDateRange,
   isExportPeriodClosed,
+  resolveFiscalYearStartMonth,
 } from './accounting-export-period.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { exportProfileCanGenerate } from './accounting-export-serializer.registry.js';
 import { computeRzlExportMissingFields } from '../accounting-profile/accounting-profile-export-readiness.js';
+import {
+  computeAccountingProfileGaps,
+  type AccountingProfileGap,
+} from '../accounting-profile/accounting-profile-gaps.js';
 import { parseAccountingProfileSerializerParams } from '../accounting-profile/accounting-profile.serializer-params.js';
 import {
   assertCompleteAccountingExportScope,
   listAccountingExportSites,
 } from './accounting-export-scope.js';
-import type { AccountingExportDocumentKind } from './accounting-export.types.js';
+import { exportProfileCountryMismatch } from './accounting-export-profile-country.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
-
-const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
-  INVOICE: '/sales/invoices/:id',
-  CREDIT_NOTE: '/finance/credit-notes/:id',
-  STOCK_ADJUSTMENT: '/inventory',
-};
 
 const DEFAULT_PAGE_SIZE = 25;
 
@@ -40,7 +40,12 @@ export type AccountingExportReadinessResponse =
     dateTo: string;
     periodClosed: boolean;
     lockDate: string | null;
-    exportProfile: { configured: boolean; canGenerate: boolean };
+    fiscalYearStartMonth: number;
+    exportProfile: {
+      configured: boolean;
+      canGenerate: boolean;
+      gaps: AccountingProfileGap[];
+    };
   };
 
 type PeriodSettings = Awaited<ReturnType<typeof loadPeriodSettings>>;
@@ -65,7 +70,11 @@ export class AccountingExportReadinessService {
       this.tenantContext,
       tenantId,
     );
-    await assertLegalEntity(this.prisma, tenantId, query.legalEntityId);
+    const entityCountryIso = await assertLegalEntity(
+      this.prisma,
+      tenantId,
+      query.legalEntityId,
+    );
 
     const settings = await loadPeriodSettings(
       this.prisma,
@@ -75,9 +84,10 @@ export class AccountingExportReadinessService {
     const { dateFrom, dateTo } = assertValidExportDateRange(
       query.dateFrom,
       query.dateTo,
-      settings.profile?.fiscal_year_start_month ??
-        settings.fiscal_year_start_month ??
-        1,
+      resolveFiscalYearStartMonth(
+        settings.profile?.fiscal_year_start_month,
+        settings.fiscal_year_start_month,
+      ),
     );
 
     const sites = await listAccountingExportSites(
@@ -86,6 +96,10 @@ export class AccountingExportReadinessService {
       query.legalEntityId,
       dateFrom,
       dateTo,
+      allocationRulesForProfile(
+        settings.profile?.profile_code ?? null,
+        settings.profile?.serializer_params,
+      ),
     );
     await assertCompleteAccountingExportScope(
       this.prisma,
@@ -124,6 +138,10 @@ export class AccountingExportReadinessService {
     const view = buildAccountingExportReadiness({
       candidates,
       ownershipBlockers,
+      profileCountryMismatch: exportProfileCountryMismatch(
+        settings.profile?.profile_code ?? null,
+        entityCountryIso,
+      ),
       sites,
       filters: {
         reason: query.reason,
@@ -134,7 +152,7 @@ export class AccountingExportReadinessService {
       sortDirection: query.sortDirection,
       page: query.page ?? 1,
       limit: query.limit ?? DEFAULT_PAGE_SIZE,
-      hrefFor: (kind, id) => DOCUMENT_PAGE_PATH[kind].replace(':id', id),
+      hrefFor: accountingExportDocumentHref,
     });
 
     return toReadinessResponse(view, {
@@ -142,7 +160,36 @@ export class AccountingExportReadinessService {
       dateFrom,
       dateTo,
       settings,
+      gaps: await this.loadProfileGaps(tenantId, query.legalEntityId, settings),
     });
+  }
+
+  private async loadProfileGaps(
+    tenantId: string,
+    legalEntityId: string,
+    settings: PeriodSettings,
+  ): Promise<AccountingProfileGap[]> {
+    const [entity, revenueGroups] = await Promise.all([
+      this.prisma.legalEntity.findFirst({
+        where: { id: legalEntityId, tenant_id: tenantId },
+        select: { country_iso: true },
+      }),
+      this.prisma.revenueGroup.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          tax_rate: true,
+          account_number: true,
+        },
+      }),
+    ]);
+    return computeAccountingProfileGaps(
+      settings.profile,
+      entity?.country_iso ?? 'AT',
+      revenueGroups,
+    );
   }
 }
 
@@ -150,14 +197,15 @@ async function assertLegalEntity(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
-): Promise<void> {
+): Promise<string> {
   const entity = await prisma.legalEntity.findFirst({
     where: { id: legalEntityId, tenant_id: tenantId },
-    select: { id: true },
+    select: { id: true, country_iso: true },
   });
   if (!entity) {
     throw new NotFoundException('Legal entity not found');
   }
+  return entity.country_iso;
 }
 
 async function loadPeriodSettings(
@@ -180,6 +228,9 @@ async function loadPeriodSettings(
       chart: true,
       account_length: true,
       default_debtor_account: true,
+      advisor_number: true,
+      client_number: true,
+      mapping_rules: true,
     },
   });
   return {
@@ -229,6 +280,7 @@ function toReadinessResponse(
     dateFrom: Date;
     dateTo: Date;
     settings: PeriodSettings;
+    gaps: AccountingProfileGap[];
   },
 ): AccountingExportReadinessResponse {
   const { lock_date: lockDate, profile } = period.settings;
@@ -240,12 +292,17 @@ function toReadinessResponse(
     dateTo: period.dateTo.toISOString().slice(0, 10),
     periodClosed: isExportPeriodClosed(period.dateTo, lockDate),
     lockDate: lockDate ? lockDate.toISOString() : null,
+    fiscalYearStartMonth: resolveFiscalYearStartMonth(
+      profile?.fiscal_year_start_month,
+      period.settings.fiscal_year_start_month,
+    ),
     exportProfile: {
       configured: Boolean(profile),
       canGenerate: profile
         ? exportProfileCanGenerate(profile.profile_code, profile.is_enabled) &&
           profileExportGapCount(profile) === 0
         : false,
+      gaps: period.gaps,
     },
   };
 }

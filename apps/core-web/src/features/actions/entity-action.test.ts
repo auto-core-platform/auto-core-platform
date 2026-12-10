@@ -1,8 +1,11 @@
+import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from './invoice-backlog-actions'
 import { createPurchaseBillQuickCostActions } from './purchase-bill-actions'
 import { createTaskCostBearerAction } from './task-cost-bearer-actions'
+import { createWorkshopPartRequestAssignAction } from './workshop-part-request-actions'
 import { createAgentProposalBatchActions } from './agent-proposal-actions'
 import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { createReceivablesExportAction } from './receivables-actions'
+import { createDashboardAddWidgetAction } from './dashboard-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -14,6 +17,7 @@ import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
+import { createPurchaseInvoiceCancelActions } from './purchase-invoice-cancel-actions'
 import { createPurchaseInvoicePaymentActions } from './purchase-invoice-payment-actions'
 import {
   createCustomerPageActions,
@@ -27,7 +31,7 @@ import { createCustomerNoteActions } from './customer-note-actions'
 import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderLineReleasePicksAction, createSalesOrderRowActions } from './sales-order-row-actions'
-import { createEstimateRowActions } from './estimate-row-actions'
+import { createEstimateListActions, createEstimateRowActions } from './estimate-row-actions'
 import {
   ENTITY_ACTION_IDS,
   executeEntityAction,
@@ -43,17 +47,32 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
-import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './vehicle-notice-actions'
-import { createVehiclePickerlContactAction, createVehicleRowActions } from './vehicle-row-actions'
+import {
+  createOpenCampaignsBulkActions,
+  createOpenCampaignsPagerActions,
+  createOpenCampaignsPlanningActions,
+  createVehicleNoticeActions,
+} from './vehicle-notice-actions'
+import {
+  createGewaehrleistungFollowUpAction,
+  createVehiclePickerlContactAction,
+  createVehiclePickerlHideAction,
+  createVehiclePickerlUnhideAction,
+  createVehicleRowActions,
+} from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
 import { createInventoryCountCreateAction, createInventoryCountDetailActions, createInventoryCountLineRecountAction } from './inventory-count-actions'
-import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
-import { createTyrePrepareActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
-import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
+import {
+  createStockTransferCreateAction,
+  createStockTransferDetailActions,
+  createStockTransferSwitchSiteAction,
+} from './stock-transfer-actions'
+import { createTyrePrepareActions, createTyreReceiptActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
+import { createInvoiceListActions, invoiceDetailActions, invoiceFinalizeAction, invoiceOpenWorkshopOrderAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
-import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
+import { createCreditNoteDraftActions, createCreditNoteListActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
@@ -69,6 +88,7 @@ import {
 import {
   createHrEmployeeActions,
   createHrLeaveCancelAction,
+  createHrLeaveEditAction,
   createHrLeavePageActions,
 } from './hr-actions'
 import {
@@ -81,7 +101,9 @@ import {
   createVehiclePurchaseActions,
   createVehicleSaleActions,
   createVehicleStockDeleteDraftAction,
+  createVehicleCostActions,
   createVehicleStockDetailActions,
+  createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
@@ -164,6 +186,8 @@ describe('entity action registry helpers', () => {
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsBulkActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsPlanningActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
@@ -178,7 +202,11 @@ describe('entity action registry helpers', () => {
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
+      createGewaehrleistungFollowUpAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
+      ...Object.values(createEstimateListActions(passthroughT as TFunction<'workshop'>)),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
@@ -186,14 +214,21 @@ describe('entity action registry helpers', () => {
       ...createInventoryCountDetailActions(passthroughT as TFunction<'inventory'>),
       createInventoryCountLineRecountAction(passthroughT as TFunction<'inventory'>),
       createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
+      createStockTransferSwitchSiteAction(passthroughT as TFunction<'inventory'>, null),
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createCreditNoteListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
+      ...Object.values(createInvoiceListActions(passthroughT as TFunction<'sales'>)),
       invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
+      createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'sales'),
+      createInvoiceBacklogCreateAction(passthroughT as TFunction<'sales'>, 'workshop'),
+      createInvoiceBacklogRetryAction(passthroughT as TFunction<'sales'>),
+      invoiceOpenWorkshopOrderAction(passthroughT as TFunction<'sales'>),
       ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
       ...createSavedViewActions(passthroughT as TFunction<'common'>),
       ...createInventoryBulkActions(passthroughT as TFunction<'inventory'>),
@@ -203,32 +238,41 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      createHrLeaveEditAction(passthroughT as TFunction<'hr'>),
       createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehicleStockReservationActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehicleCostActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
       ...listVehicleListingActions(passthroughT as TFunction<'vehicleStock'>),
       ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
+      createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).filterOverdue,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).send,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).edit,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createPurchaseInvoicePaymentActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createPurchaseInvoiceCancelActions(passthroughT as TFunction<'finance'>)),
       ...createPurchaseBillQuickCostActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
       createReceivablesExportAction(passthroughT as TFunction<'finance'>),
+      createDashboardAddWidgetAction(passthroughT as TFunction<'workshop'>),
       ...createAgentProposalBatchActions(passthroughT as TFunction<'agent'>),
       ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
+      ...createTyreReceiptActions(passthroughT as TFunction<'inventory'>),
       createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
+      createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

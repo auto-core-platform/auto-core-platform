@@ -6,6 +6,12 @@ import {
   type MatchTier,
   type ScoredRow,
 } from '../search-ranking.js';
+import {
+  anchorConditions,
+  appendFuzzyMatches,
+  fuzzyFlag,
+  nameFuzzy,
+} from '../fuzzy-match.js';
 import type {
   ParsedSearchQuery,
   SearchContext,
@@ -20,6 +26,7 @@ const SELECT = {
   name: true,
   email: true,
   account_number: true,
+  phone: true,
 } as const;
 const ORDER_BY: Prisma.VendorOrderByWithRelationInput[] = [
   { name: 'asc' },
@@ -29,8 +36,9 @@ const ORDER_BY: Prisma.VendorOrderByWithRelationInput[] = [
 type VendorRow = {
   id: string;
   name: string;
-  email: string;
-  account_number: string;
+  email: string | null;
+  account_number: string | null;
+  phone?: string | null;
 };
 
 function nameWhere(
@@ -61,14 +69,15 @@ function matchWhere(
   return { OR: or };
 }
 
-function toResult({ row, score }: ScoredRow<VendorRow>): SearchResult {
+function toResult({ row, score, fuzzy }: ScoredRow<VendorRow>): SearchResult {
   return {
     type: 'vendor',
     id: row.id,
     title: row.name,
-    subtitle: joinParts([row.account_number, row.email]),
+    subtitle: joinParts([row.account_number, row.phone, row.email]),
     href: `/vendors/${row.id}`,
     score,
+    ...fuzzyFlag({ fuzzy }),
   };
 }
 
@@ -79,17 +88,33 @@ export class VendorSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
-    const rows = await collectMatches<VendorRow, Prisma.VendorWhereInput>(
+    const exact = await collectMatches<VendorRow, Prisma.VendorWhereInput>(
       ctx,
       (tier) => matchWhere(ctx.query, tier),
       (match) =>
         this.prisma.vendor.findMany({
-          where: { ...match, tenant_id: ctx.tenantId },
+          where: { ...match, tenant_id: ctx.tenantId, is_active: true },
           select: SELECT,
           orderBy: ORDER_BY,
           take: ctx.limit,
         }),
     );
+    const rows = await appendFuzzyMatches<VendorRow>({
+      limit: ctx.limit,
+      exact,
+      ...nameFuzzy(ctx.query, (row: VendorRow) => [row.name]),
+      fetchCandidates: (anchors, take) =>
+        this.prisma.vendor.findMany({
+          where: {
+            tenant_id: ctx.tenantId,
+            is_active: true,
+            OR: anchorConditions<Prisma.VendorWhereInput>(['name'], anchors),
+          },
+          select: SELECT,
+          orderBy: ORDER_BY,
+          take,
+        }),
+    });
     return rows.map(toResult);
   }
 }

@@ -29,7 +29,9 @@ describe('customer-duplicate-check where clauses', () => {
   });
 
   it('builds a broad UID probe filter from the normalized value', () => {
-    expect(buildVatIdCandidateWhere(DUPLICATE_CHECK_TENANT_ID, 'at u 12345678')).toEqual({
+    expect(
+      buildVatIdCandidateWhere(DUPLICATE_CHECK_TENANT_ID, 'at u 12345678'),
+    ).toEqual({
       tenant_id: DUPLICATE_CHECK_TENANT_ID,
       vat_id: { not: null },
       OR: [
@@ -118,7 +120,10 @@ describe('customer-duplicate-check', () => {
 
   it('does not emit name_zip without a probe postcode', async () => {
     const prisma = createDuplicateCheckPrisma([
-      duplicateCheckCustomerRow({ first_name: 'Max', email: 'other@example.at' }),
+      duplicateCheckCustomerRow({
+        first_name: 'Max',
+        email: 'other@example.at',
+      }),
     ]);
 
     const candidates = await findDuplicateCandidates(

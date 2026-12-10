@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { deErrorCode } from "./helpers/de-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { trackErrors } from "./utils/track-errors";
 import { createMockFinanceSettings, createMockListResponse } from "./utils/mock-factories";
 
 /**
@@ -87,6 +88,11 @@ const options = {
 };
 
 async function mockSettingsBootstrap(page: Page) {
+  for (const path of ["/api/me/sites", "/api/saved-views"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+    );
+  }
   await page.route(AutoCorePage.apiRouteMatcher("/api/finance/settings"), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockFinanceSettings()) }),
   );
@@ -169,6 +175,7 @@ const overflows = (page: Page) => page.evaluate(() => document.documentElement.s
 
 test.describe("AUT-1188: scanner settings", () => {
   test("creates an integration and shows both secrets once", async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
     await mockSettingsBootstrap(page);
     await mockScanner(page, []);
     await openScanner(page);
@@ -182,6 +189,7 @@ test.describe("AUT-1188: scanner settings", () => {
     await createDialog.getByRole("button", { name: S.createDialog.submit }).click();
 
     const secrets = page.getByRole("dialog", { name: S.secretsDialog.title });
+    await expect(secrets.getByRole("textbox", { name: S.endpointLabel, exact: true })).toHaveValue(/^https?:\/\/[^<>]+\/api\/integrations\/autoscan\/soap$/);
     await expect(secrets.getByRole("textbox", { name: S.secretsDialog.accessKey })).toHaveValue(NEW_ACCESS_KEY);
     await expect(secrets.getByRole("textbox", { name: S.secretsDialog.token })).toHaveValue(NEW_TOKEN);
     await testInfo.attach("scanner-secrets-once-de-1280", { body: await page.screenshot(), contentType: "image/png" });
@@ -192,6 +200,7 @@ test.describe("AUT-1188: scanner settings", () => {
     await expect(page.locator("body")).not.toContainText(NEW_ACCESS_KEY);
     await expect(page.locator("input[value]").filter({ hasText: NEW_ACCESS_KEY })).toHaveCount(0);
     await testInfo.attach("scanner-created-secrets-gone-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    expect(errors).toEqual([]);
   });
 
   test("rotates the key and shows the new pair once", async ({ page }, testInfo) => {
@@ -235,14 +244,23 @@ test.describe("AUT-1188: scanner settings", () => {
     await testInfo.attach("scanner-request-log-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 
-  test("keeps the AVV hint in an InfoHint next to the heading", async ({ page }, testInfo) => {
+  test("keeps the AVV hint in an InfoHint next to the heading", async ({ page, context }, testInfo) => {
+    const errors = trackErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await mockSettingsBootstrap(page);
     await mockScanner(page, [seeded]);
     await openScanner(page);
 
     await page.getByRole("button", { name: S.infoLabel }).click();
     await expect(page.getByText(S.infoAvv)).toBeVisible();
-    await expect(page.getByText(S.infoEndpoint)).toBeVisible();
+    const endpoint = page.getByRole("textbox", { name: S.endpointLabel, exact: true });
+    await expect(endpoint).toBeVisible();
+    const endpointValue = await endpoint.inputValue();
+    expect(endpointValue).toMatch(/^https?:\/\/[^<>]+\/api\/integrations\/autoscan\/soap$/);
+    await page.getByRole("button", { name: `${S.actions.copy} ${S.endpointLabel}` }).click();
+    await expect(page.getByText(S.toast.copied, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(endpointValue);
+    expect(errors).toEqual([]);
     await testInfo.attach("scanner-avv-hint-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockLegalEntity, createMockListResponse } from './utils/mock-factories';
+import { mockAccountingExportReadiness } from './utils/accounting-export-readiness-mocks';
 import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' };
 import { trackErrors } from './utils/track-errors';
@@ -11,51 +11,13 @@ const CAP = 2000;
 
 /** AUT-1303: `total` documents, served page by page like the API does. */
 async function mockReadiness(page: Page, requestedLimits: number[], total = TOTAL) {
-  const entity = createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/accounting-export-readiness'), (route) => {
-    const url = new URL(route.request().url());
-    const limit = Number(url.searchParams.get('limit') ?? 25);
-    const current = Number(url.searchParams.get('page') ?? 1);
-    requestedLimits.push(limit);
-    const all = Array.from({ length: total }, (_, index) => ({
+  await mockAccountingExportReadiness(page, {
+    documents: Array.from({ length: total }, (_, index) => ({
       id: `doc-${index + 1}`,
-      kind: 'INVOICE',
       number: `RE-2026-${String(index + 1).padStart(4, '0')}`,
-      date: '2026-11-10',
-      site: null,
-      status: 'EXPORTABLE',
-      blockers: [],
-      href: `/sales/invoices/doc-${index + 1}`,
-    }));
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        legalEntityId: entity.id,
-        dateFrom: url.searchParams.get('dateFrom'),
-        dateTo: url.searchParams.get('dateTo'),
-        periodClosed: true,
-        lockDate: null,
-        exportProfile: { configured: true, canGenerate: true },
-        summary: { documentCount: total, exportableCount: total, blockedCount: 0, documentKinds: [], reasons: [] },
-        tenantWideBlockers: [],
-        data: all.slice((current - 1) * limit, current * limit),
-        meta: { total, page: current, limit, pageCount: Math.ceil(total / limit) },
-      }),
-    });
+    })),
+    onRequest: (params) => requestedLimits.push(Number(params.get('limit') ?? 25)),
   });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
-  );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
-  );
 }
 
 async function downloadCsvLines(page: Page) {

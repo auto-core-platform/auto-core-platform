@@ -1,8 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { EmployeeRole, LeaveRequestStatus } from '@prisma/client';
 import {
+  assertNotBeforeHireDate,
   calculateRemainingLeaveMinutes,
+  entitledAllowanceMinutes,
   formatUtcDateOnly,
+  splitDateRangeByYear,
   toLeaveRequestDto,
   toUtcDateOnly,
   validateDateRange,
@@ -10,6 +13,66 @@ import {
 } from './hr-leave.helpers.js';
 
 describe('hr-leave.helpers', () => {
+  describe('entitledAllowanceMinutes', () => {
+    const hired = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+
+    it('grants nothing before the hire year', () => {
+      expect(entitledAllowanceMinutes(12000, hired('2027-01-04'), 2026)).toBe(
+        0,
+      );
+    });
+
+    it('grants the full allowance for hire on 1 January', () => {
+      expect(entitledAllowanceMinutes(12000, hired('2027-01-01'), 2027)).toBe(
+        12000,
+      );
+    });
+
+    it('prorates by full months from the hire month in the hire year', () => {
+      expect(entitledAllowanceMinutes(12000, hired('2026-09-01'), 2026)).toBe(
+        4000,
+      );
+      expect(entitledAllowanceMinutes(12000, hired('2026-09-30'), 2026)).toBe(
+        4000,
+      );
+    });
+
+    it('grants the full allowance after the hire year or without hire date', () => {
+      expect(entitledAllowanceMinutes(12000, hired('2024-05-10'), 2026)).toBe(
+        12000,
+      );
+      expect(entitledAllowanceMinutes(12000, null, 2026)).toBe(12000);
+    });
+  });
+
+  describe('assertNotBeforeHireDate', () => {
+    it('rejects a start before the hire date with LEAVE_BEFORE_HIRE_DATE', () => {
+      try {
+        assertNotBeforeHireDate(
+          new Date('2027-01-04T00:00:00.000Z'),
+          '2027-01-03',
+        );
+        throw new Error('expected rejection');
+      } catch (error) {
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          code: 'LEAVE_BEFORE_HIRE_DATE',
+          hiredOn: '2027-01-04',
+        });
+      }
+    });
+
+    it('allows the hire date itself and missing hire dates', () => {
+      expect(() =>
+        assertNotBeforeHireDate(
+          new Date('2027-01-04T00:00:00.000Z'),
+          '2027-01-04',
+        ),
+      ).not.toThrow();
+      expect(() => assertNotBeforeHireDate(null, '2020-01-01')).not.toThrow();
+    });
+  });
+
   describe('toUtcDateOnly', () => {
     it('parses valid YYYY-MM-DD to UTC Date at midnight', () => {
       const date = toUtcDateOnly('2026-06-15');
@@ -52,6 +115,30 @@ describe('hr-leave.helpers', () => {
 
     it('throws BadRequestException if range spans two calendar years', () => {
       expect(() => validateDateRange('2026-12-30', '2027-01-02')).toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('splitDateRangeByYear', () => {
+    it('keeps a single-year range as one part', () => {
+      const parts = splitDateRangeByYear('2026-09-01', '2026-09-05');
+      expect(parts.map((p) => [p.startOnStr, p.endOnStr, p.year])).toEqual([
+        ['2026-09-01', '2026-09-05', 2026],
+      ]);
+    });
+
+    it('splits at each year boundary', () => {
+      const parts = splitDateRangeByYear('2026-12-28', '2028-01-02');
+      expect(parts.map((p) => [p.startOnStr, p.endOnStr, p.year])).toEqual([
+        ['2026-12-28', '2026-12-31', 2026],
+        ['2027-01-01', '2027-12-31', 2027],
+        ['2028-01-01', '2028-01-02', 2028],
+      ]);
+    });
+
+    it('throws BadRequestException when end is before start', () => {
+      expect(() => splitDateRangeByYear('2027-01-02', '2026-12-30')).toThrow(
         BadRequestException,
       );
     });

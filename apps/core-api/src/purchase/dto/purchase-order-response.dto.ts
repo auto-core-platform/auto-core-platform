@@ -1,9 +1,40 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
-import { PurchaseOrderStatus } from '@prisma/client';
+import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
 import { CatalogItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
+
+export class PurchaseOrderJobReservationDto {
+  @ApiProperty({
+    enum: PartsReservationStatus,
+    enumName: 'PartsReservationStatus',
+  })
+  status!: PartsReservationStatus;
+
+  @ApiProperty({ format: 'uuid' })
+  workshopOrderId!: string;
+
+  @ApiProperty()
+  workshopOrderNumber!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  plate!: string | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  scheduledStartAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description: 'Staging tote of the job; received goods are booked there.',
+  })
+  toteId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  toteCode!: string | null;
+}
 
 export class PurchaseOrderItemResponseDto {
   @ApiProperty()
@@ -24,8 +55,25 @@ export class PurchaseOrderItemResponseDto {
   @ApiProperty()
   quantity_received!: number;
 
+  @ApiProperty({
+    description: 'Over-delivery accepted into the order quantity',
+  })
+  quantity_over_accepted!: number;
+
+  @ApiProperty({ description: 'Over-delivery returned to the vendor' })
+  quantity_rejected!: number;
+
   @ApiProperty({ type: String, example: '12.50' })
   unit_cost!: string;
+
+  @ApiProperty({
+    type: () => PurchaseOrderJobReservationDto,
+    nullable: true,
+    required: false,
+    description:
+      'Workshop job this item is reserved for; null for plain stock orders.',
+  })
+  job_reservation?: PurchaseOrderJobReservationDto | null;
 }
 
 export class PurchaseOrderResponseDto {
@@ -52,6 +100,17 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Expected delivery day (UTC midnight of the calendar date)',
+  })
+  expected_delivery_date!: Date | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  sent_at!: Date | null;
 }
 
 export class PurchaseOrderPaginatedResponseDto {
@@ -68,4 +127,43 @@ export class PurchaseOrderCursorPageResponseDto {
 
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
+}
+
+export class PurchaseReceiptLineResponseDto {
+  @ApiProperty()
+  purchase_order_item_id!: string;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
+export class PurchaseReceiptUserResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class PurchaseReceiptResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  delivery_note_number!: string | null;
+
+  @ApiProperty({ type: String, example: '2026-12-09' })
+  received_on!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+
+  @ApiProperty({ type: () => PurchaseReceiptUserResponseDto, nullable: true })
+  received_by!: PurchaseReceiptUserResponseDto | null;
+
+  @ApiProperty()
+  createdAt!: Date;
+
+  @ApiProperty({ type: [PurchaseReceiptLineResponseDto] })
+  lines!: PurchaseReceiptLineResponseDto[];
 }

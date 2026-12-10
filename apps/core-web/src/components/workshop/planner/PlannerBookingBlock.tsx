@@ -10,6 +10,9 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { PlannerBookingMenu } from './PlannerBookingMenu'
+import { PlannerMechanicContext } from './planner-mechanic-context'
+import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 
@@ -21,6 +24,29 @@ interface PlannerBookingBlockProps {
   isConflict?: boolean
   targetLabel?: string | null
   week?: { date: string; timezone: string }
+}
+
+function BookingStatus({
+  booking,
+  compact,
+  showMenu,
+}: {
+  booking: PlannerBooking
+  compact: boolean
+  showMenu: boolean
+}) {
+  return (
+    <div className="flex items-center justify-between gap-1">
+      <StatusBadge status={booking.status} compact={compact} className={compact ? undefined : 'px-1.5'} />
+      {showMenu && !compact && (
+        // Day cards: bottom-right corner, away from the card centre (a touch tap there must still open the order).
+        <div className="absolute right-3 bottom-3">
+          <PlannerBookingMenu booking={booking} />
+        </div>
+      )}
+      {showMenu && compact && <PlannerBookingMenu booking={booking} />}
+    </div>
+  )
 }
 
 function ConflictNote({ show }: { show: boolean }) {
@@ -87,30 +113,21 @@ function WeekTimeRow({
   )
 }
 
-function DayDetails({
-  booking,
+function DayStatusRow({
   status,
   chip,
   isMechanicAway,
 }: {
-  booking: PlannerBooking
   status: React.ReactNode
   chip: React.ReactNode
   isMechanicAway: boolean
 }) {
+  if (!isMechanicAway || !chip) return status
   return (
-    <>
-      {isMechanicAway && chip ? (
-        <div className="flex max-w-full min-w-0 items-center gap-1">
-          {status}
-          <MechanicAwayMarker />
-        </div>
-      ) : (
-        status
-      )}
-      {chip}
-      {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
-    </>
+    <div className="flex max-w-full min-w-0 items-center gap-1">
+      {status}
+      <MechanicAwayMarker />
+    </div>
   )
 }
 
@@ -122,25 +139,25 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
   return 'border-border bg-card text-foreground'
 }
 
-function BookingDetails({
+function BookingHeader({
   booking,
   isMoving,
-  isMechanicAway,
   isConflict,
-  week,
+  reserveTrigger,
+  children,
 }: {
   booking: PlannerBooking
   isMoving: boolean
-  isMechanicAway: boolean
   isConflict: boolean
-  week: PlannerBookingBlockProps['week']
+  /** Day cards with the extend trigger keep its 44px top-right corner free (AUT-2073). */
+  reserveTrigger: boolean
+  children: React.ReactNode
 }) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
-  const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const status = <StatusBadge status={booking.status} compact={!!week} className={week ? undefined : 'px-1.5'} />
-
+  // Order, plate, conflict and status are at least 44px tall, so the tyre chip and mechanic
+  // line below stay clear of the top-right extend trigger and keep their full width.
   return (
-    <>
+    <div className={cn('flex min-w-0 max-w-full flex-col', reserveTrigger && 'pr-11')}>
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
@@ -148,13 +165,50 @@ function BookingDetails({
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       <ConflictNote show={isConflict} />
-      {week ? (
-        <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
-      ) : (
-        <DayDetails booking={booking} status={status} chip={chip} isMechanicAway={isMechanicAway} />
-      )}
-      {week && isMechanicAway && <MechanicAwayMarker />}
-      {week && chip}
+      {children}
+    </div>
+  )
+}
+
+function BookingDetails({
+  booking,
+  isMoving,
+  isMechanicAway,
+  isConflict,
+  week,
+  reserveTrigger,
+  showMenu,
+}: {
+  booking: PlannerBooking
+  isMoving: boolean
+  isMechanicAway: boolean
+  isConflict: boolean
+  week: PlannerBookingBlockProps['week']
+  reserveTrigger: boolean
+  showMenu: boolean
+}) {
+  const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
+  const header = { booking, isMoving, isConflict, reserveTrigger }
+
+  if (week) {
+    return (
+      <>
+        <BookingHeader {...header}>
+          <WeekTimeRow booking={booking} timezone={week.timezone} status={<BookingStatus booking={booking} compact showMenu={showMenu} />} />
+        </BookingHeader>
+        {isMechanicAway && <MechanicAwayMarker />}
+        {chip}
+      </>
+    )
+  }
+  const status = <BookingStatus booking={booking} compact={false} showMenu={showMenu} />
+  return (
+    <>
+      <BookingHeader {...header}>
+        <DayStatusRow status={status} chip={chip} isMechanicAway={isMechanicAway} />
+      </BookingHeader>
+      {chip}
+      {!chip && <MechanicLine name={booking.mechanicName} isAway={isMechanicAway} />}
     </>
   )
 }
@@ -202,8 +256,11 @@ export function PlannerBookingBlock({
   week,
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
+  const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
+  const canExtend = React.useContext(PlannerExtendContext) !== undefined
+  const reserveTrigger = canExtend && !week && !isDragging && hasExtendTrigger(booking)
   const isDraggable =
     booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
   const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
@@ -231,7 +288,7 @@ export function PlannerBookingBlock({
       onClick={openOrder}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} />
+      <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel label={isDragging ? targetLabel : null} />
     </button>
   )

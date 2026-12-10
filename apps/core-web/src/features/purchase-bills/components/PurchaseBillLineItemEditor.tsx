@@ -12,12 +12,15 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { PurchaseBillTaxCells } from './PurchaseBillTaxCells'
 import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
+import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { parseNumber } from '../bill-utils'
+import { getBillLineLimitError, parseNumber } from '../bill-utils'
+import { PurchaseBillPriceDeviation } from './PurchaseBillPriceDeviation'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
@@ -106,10 +109,11 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
           <TableHeader>
             <TableRow>
               <TableHead className="w-[48px]">#</TableHead>
-              <TableHead className="w-[38%]">{t('columns.description')}</TableHead>
-              <TableHead className="w-[90px]">{t('columns.qty')}</TableHead>
-              <TableHead className="w-[110px]">{t('columns.unitCost')}</TableHead>
-              <TableHead className="w-[90px]">{t('columns.taxPercent')}</TableHead>
+              <TableHead className="w-[28%]">{t('columns.description')}</TableHead>
+              <TableHead className="w-[90px] min-w-[6rem]">{t('columns.qty')}</TableHead>
+              <TableHead className="w-[110px] min-w-[7.5rem]">{t('columns.unitCost')}</TableHead>
+              <TableHead className="w-[100px]">{t('columns.taxPercent')}</TableHead>
+              <TableHead className="w-[170px]">{t('columns.taxCode')}</TableHead>
               <TableHead className="text-right">{t('columns.lineTotal')}</TableHead>
               <TableHead className="w-[48px]" />
             </TableRow>
@@ -119,6 +123,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               const lineNet = line.quantity * line.unitCost
               const lineTax = lineNet * (line.taxRate / 100)
               const lineTotal = lineNet + lineTax
+              const limitError = getBillLineLimitError(line)
               return (
                 <TableRow key={line.tempId}>
                   <TableCell className="text-muted-foreground">{index + 1}</TableCell>
@@ -158,17 +163,22 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                         form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
                       }
                     />
+                    <PurchaseBillPriceDeviation line={line} />
                   </TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      value={line.taxRate}
-                      onChange={(event) =>
-                        form.updateLine(line.tempId, { taxRate: parseNumber(event.target.value) })
-                      }
-                    />
+                  <PurchaseBillTaxCells
+                    line={line}
+                    onChange={(updates) => form.updateLine(line.tempId, updates)}
+                  />
+                  <TableCell className="text-right font-medium">
+                    {formatCurrency(lineTotal)}
+                    {limitError && (
+                      <p role="alert" className="text-xs font-normal text-destructive">
+                        {t(`purchaseBills.form.lineLimit.${limitError.key}`, {
+                          max: formatNumber(limitError.max),
+                        })}
+                      </p>
+                    )}
                   </TableCell>
-                  <TableCell className="text-right font-medium">{formatCurrency(lineTotal)}</TableCell>
                   <TableCell>
                     <Button
                       type="button"

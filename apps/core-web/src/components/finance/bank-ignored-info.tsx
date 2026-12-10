@@ -1,0 +1,93 @@
+import { useTranslation } from 'react-i18next'
+import type { BankTransactionDirection, BankTransactionItem } from '@/api/useBankReconciliation'
+import { Button } from '@/components/ui/button'
+import { formatDateTime } from '@/lib/format'
+
+const KINDS = [
+  { value: 'CREDIT', labelKey: 'bankReconciliation.ignored.credits' },
+  { value: 'DEBIT', labelKey: 'bankReconciliation.ignored.debits' },
+] as const satisfies readonly { value: BankTransactionDirection; labelKey: string }[]
+
+/** Separates manually ignored credits from debits skipped on import. */
+export function IgnoredKindFilter({
+  value,
+  onChange,
+}: {
+  value: BankTransactionDirection
+  onChange: (value: BankTransactionDirection) => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div
+      role="group"
+      aria-label={t('bankReconciliation.ignored.filterLabel')}
+      className="mb-4 flex flex-wrap gap-2"
+    >
+      {KINDS.map((kind) => (
+        <Button
+          key={kind.value}
+          type="button"
+          size="sm"
+          variant={value === kind.value ? 'default' : 'outline'}
+          aria-pressed={value === kind.value}
+          className="max-sm:min-h-11"
+          onClick={() => onChange(kind.value)}
+        >
+          {t(kind.labelKey)}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function isIgnoredCredit(tx: BankTransactionItem) {
+  return tx.status === 'IGNORED' && tx.is_credit
+}
+
+/** One compact line in the list: reason, who and when. */
+export function IgnoredRowSummary({ tx }: { tx: BankTransactionItem }) {
+  const { t } = useTranslation('finance')
+  if (!isIgnoredCredit(tx)) return null
+  const meta = [tx.ignored_by, tx.ignored_at ? formatDateTime(tx.ignored_at) : null].filter(Boolean)
+  return (
+    <div className="mt-1 space-y-0.5 text-xs text-muted-foreground" data-testid="bank-ignored-row">
+      <p className="truncate">
+        {t('bankReconciliation.ignored.reason')}: {tx.ignored_reason ?? t('bankReconciliation.ignored.noReason')}
+      </p>
+      {meta.length ? <p className="truncate">{meta.join(' · ')}</p> : null}
+    </div>
+  )
+}
+
+/** Detail block: reason, user and time of a manual ignore, or the note for skipped debits. */
+export function IgnoredDetailInfo({ tx }: { tx: BankTransactionItem }) {
+  const { t } = useTranslation('finance')
+  if (tx.status !== 'IGNORED') return null
+  if (!tx.is_credit) {
+    return (
+      <p className="rounded bg-muted/50 px-2.5 py-1.5 text-sm text-foreground" data-testid="bank-debit-note">
+        {t('bankReconciliation.ignored.debitNote')}
+      </p>
+    )
+  }
+  return (
+    <dl className="space-y-1 rounded bg-muted/50 px-2.5 py-1.5 text-sm" data-testid="bank-ignored-detail">
+      <div className="flex flex-wrap gap-x-2">
+        <dt className="text-xs text-muted-foreground">{t('bankReconciliation.ignored.reason')}:</dt>
+        <dd className="min-w-0 break-words">{tx.ignored_reason ?? t('bankReconciliation.ignored.noReason')}</dd>
+      </div>
+      {tx.ignored_by ? (
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-xs text-muted-foreground">{t('bankReconciliation.ignored.by')}:</dt>
+          <dd className="min-w-0 break-all">{tx.ignored_by}</dd>
+        </div>
+      ) : null}
+      {tx.ignored_at ? (
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-xs text-muted-foreground">{t('bankReconciliation.ignored.at')}:</dt>
+          <dd>{formatDateTime(tx.ignored_at)}</dd>
+        </div>
+      ) : null}
+    </dl>
+  )
+}

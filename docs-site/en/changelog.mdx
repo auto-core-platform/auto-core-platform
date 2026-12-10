@@ -5,6 +5,44 @@ description: "What changed in Auto Core Platform for workshop and office users."
 
 Recent releases, grouped by week. For step-by-step guides, use the role cards on the [welcome page](/en/introduction).
 
+<Update label="November 30 – December 7, 2026" description="Booking, finance, stock and workshop">
+  The releases of December 1 and December 6 are in this week. What landed after that, through December 7, is in the second block and is not part of the December 6 release.
+
+  **Online booking.** Gear → **Online booking**, **Booking link** and **Appointment types**. Public page **Book appointment** with a confirmation code. **Booking requests**: **Accept** or **Reject**. See [Online booking](/en/workflows/online-booking).
+
+  **Receivables** are not in the sidebar in that release; the later block describes the page.
+
+  **Tyre storage.** **Lowest tread depth (mm)**, optional **3 points**. One flow **Set → Measurement → Storage**. List with **Rack / Bin**, **Due for swap**, tag and **Prepare tyres**. Photos on the order without check-in, including for mechanics. Settings under [Tyre storage](/en/settings/tyre-storage).
+
+  **Scanner.** The same six modules, plus **Possible duplicate bookings** and booking to the **default bin** when no receiving bin is set. See [Scanner (autoscan)](/en/integrations/autoscan).
+
+  **Stock and stocktake.** Column **Available**. **Stocktakes**: create, count, **Complete**, **Post differences**. Overlapping stocktakes do not book the same difference twice.
+
+  **Picking.** Open orders, **Staged** and **Open**, reservation with a named **Shortage**, **Parts received**. Sales order: **Picked**, **Reset picking**, stock deducted when the invoice is issued. See [Parts pick](/en/workflows/workshop-pick).
+
+  **API and webhooks.** **Appointments (write)** when the tenant enables it. **Webhooks** with an event list, secret once, **Test ping**. See [API keys](/en/settings/api-keys) and [Webhooks](/en/settings/webhooks).
+
+  **Labor.** **Price groups**, **Labor packages**, **Price group** on the customer, **Shop supplies surcharge** on the legal entity.
+
+  **Import.** Wizard: **Customer**, **Vehicle**, **Supplier price list**, **Labor operations** (with **Fitment make**), **Vendor**, **Parts**, **Tyre sets**. Inactive customers with no open matters are skipped.
+
+  **Customers and orders.** Required name, **Salutation**, **Bill-to customer**, **Block level**, **Payment term (days)**. Invoice **Paid** / **Outstanding** / **Partially paid**. **Split by cost bearer**. Confirmation before **Issue invoice**.
+
+  **Agents.** Plain-language card titles, links, **Pending only** for the whole tenant, **Approve all**.
+
+  **Search.** **Tyre sets** in global search. More **Ctrl+K** actions on the order, purchasing, HR and stock. See [Keyboard shortcuts](/en/workflows/keyboard-shortcuts).
+
+  **HR.** **Leave (days)** when you create a person; the list still shows **Leave (min)** and **Remaining (min)**. **Add time entry**, **Correct**, **Cancel entry**. **Go home**, **Pause** and **Doctor** stop time running on a job.
+
+  **Purchasing.** Search on **Purchase bills**, **Record payment**, free line, **Cost** instead of the sales price, duplicate vendor bill number rejected, sent order **Read only**.
+
+  **Bank.** Issued invoices can be matched, **Search another invoice**, **Weak** is not confirmed with **Enter**. See [Bank reconciliation](/en/workflows/bank-reconciliation).
+
+  **Mechanic, Pickerl, tenant.** **Complete task?** before completing. **Record Pickerl** pre-fills the next sticker. Creating a tenant invites the first admin; deactivation only through the dialog. **Lock Date** before today. Sites **+ Site**.
+
+  **After the December 6 release (through December 7).** **Receivables** with **Invoices** / **Customers**, aging and **Download CSV**. Turning **Online booking** off cancels open requests; a plate that belongs to another customer is rejected; make, model and year are not invented. Stocktake: difference against **On hand at count**, a question when lines are uncounted, posting with value. Picking only open orders, **Staging tote**, catalog link from line search. Webhook events only from the catalog. The estimate list scrolls; a warning when the estimate is not approved; public unit price **(net)**. The planner refuses closed and past days and marks double bookings and absences. The board shows the appointment and delay, **Reassign**, **Try again**. Capacity: Sunday, jobs in progress, **No bay**, **Find free slot**. KPIs **KPIs up to today**, without inactive mechanics; credit notes reduce the figures. Quick register asks when the email matches another name and does not silently change the holder of an existing VIN. A holder change keeps history. Loaner: cost onto the order, overdue vehicles cannot be reserved. **Pickerl due** searches the whole list. Audit logs are paged on the server. A margin rule needs a markup or RRP. A revenue group checks the tax rate. A legal entity does not save invalid fields. Team: no self-lockout, invite with a password link. Vendor without a brand. You cannot deactivate your own tenant. Failed bulk approvals stay visible with a reason; a proposal at another site reads **Approvable only in “…” – switch site**.
+</Update>
+
 <Update label="November 23–30, 2026" description="Bank, inventory, customers, and settings">
   **Bank reconciliation.** For **OWNER**/**ADMIN** when the tenant has the feature on: **Upload statement** (camt.053), **Confirm** or **Ignore** suggestions, keys **↑/↓**, **1–3**, **Enter**, **I**. **Undo** stays on **Matched** and **Ignored**; inside a locked period the toast is **Fiscal period locked.** See [Bank reconciliation](/en/workflows/bank-reconciliation).
 

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -21,19 +21,39 @@ export class PickerlDueListQueryDto {
 
   @ApiProperty({
     required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
+    enum: ['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'],
   })
   @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
+  @IsIn(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'])
   status?: PickerlDueStatus;
 
   @ApiProperty({
     required: false,
-    enum: ['yes', 'no', 'older_than'],
+    enum: ['true'],
+    description:
+      'Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.',
   })
   @IsOptional()
-  @IsIn(['yes', 'no', 'older_than'])
-  contacted?: 'yes' | 'no' | 'older_than';
+  @IsIn(['true'])
+  exclude_unknown?: 'true';
+
+  @ApiProperty({
+    required: false,
+    enum: ['yes', 'no', 'older_than', 'no_answer', 'declined'],
+  })
+  @IsOptional()
+  @IsIn(['yes', 'no', 'older_than', 'no_answer', 'declined'])
+  contacted?: 'yes' | 'no' | 'older_than' | 'no_answer' | 'declined';
+
+  @ApiProperty({
+    required: false,
+    enum: ['only'],
+    description:
+      'Without it hidden vehicles are left out. "only" lists just the hidden ones.',
+  })
+  @IsOptional()
+  @IsIn(['only'])
+  hidden?: 'only';
 
   @ApiProperty({ required: false, minimum: 1, type: Number })
   @IsOptional()
@@ -41,6 +61,11 @@ export class PickerlDueListQueryDto {
   @IsInt()
   @Min(1)
   contactedDays?: number;
+
+  @ApiProperty({ required: false, enum: ['due'] })
+  @IsOptional()
+  @IsIn(['due'])
+  followUp?: 'due';
 
   @ApiProperty({
     required: false,
@@ -74,47 +99,10 @@ export class PickerlDueListQueryDto {
   pageSize?: number;
 }
 
-export class PickerlDueListExportQueryDto {
-  @ApiProperty({ required: false, enum: [30, 60, 90] })
-  @IsOptional()
-  @Type(() => Number)
-  @IsIn([30, 60, 90])
-  window?: 30 | 60 | 90;
-
-  @ApiProperty({
-    required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
-  })
-  @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
-  status?: PickerlDueStatus;
-
-  @ApiProperty({
-    required: false,
-    enum: ['yes', 'no', 'older_than'],
-  })
-  @IsOptional()
-  @IsIn(['yes', 'no', 'older_than'])
-  contacted?: 'yes' | 'no' | 'older_than';
-
-  @ApiProperty({ required: false, minimum: 1, type: Number })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  contactedDays?: number;
-
-  @ApiProperty({
-    required: false,
-    maxLength: 100,
-    description:
-      'Searches all matches: plate (normalised), VIN, customer name, phone, email.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  search?: string;
-}
+export class PickerlDueListExportQueryDto extends OmitType(
+  PickerlDueListQueryDto,
+  ['page', 'pageSize'] as const,
+) {}
 
 export class PickerlDuePaginatedResponseDto {
   @ApiProperty({ type: [VehicleResponseDto] })

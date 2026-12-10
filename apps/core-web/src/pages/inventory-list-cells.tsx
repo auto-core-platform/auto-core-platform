@@ -2,13 +2,20 @@ import { useTranslation } from 'react-i18next'
 
 import type { InventoryItem } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { SupersededByLink } from '@/components/inventory/SupersededByLink'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
-import { formatCurrency, formatNumber } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
 
 export function InventoryStatusCell({ item }: { item: InventoryItem }) {
   if (isDataTablePendingRow(item) || item.status === 'IN_STOCK') return null
-  return <StatusBadge status={item.status} />
+  return (
+    <div className="flex flex-col items-start">
+      <StatusBadge status={item.status} />
+      <SupersededByLink item={item} />
+    </div>
+  )
 }
 
 /** Pending rows show the entered name and a pending icon, never the article number. */
@@ -33,14 +40,23 @@ export function InventoryPartCell({ item }: { item: InventoryItem }) {
 export function InventoryDescriptionCell({
   item,
   onDismiss,
+  onEdit,
 }: {
   item: InventoryItem
   onDismiss: (localId: string) => void
+  onEdit: (localId: string) => void
 }) {
+  const { t } = useTranslation('inventory')
   if (!isDataTablePendingRow(item)) return <span className="text-foreground">{item.name}</span>
   const failure = (item as PendingCreateRow<InventoryItem>).pendingFailure
   if (!failure) return null
-  return <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(item.id)} />
+  return (
+    <InteractionErrorMarker
+      message={failure}
+      action={{ label: t('addItemDialog.editAgain'), onClick: () => onEdit(item.id) }}
+      onDismiss={() => onDismiss(item.id)}
+    />
+  )
 }
 
 export function InventoryLocationCell({ item }: { item: InventoryItem }) {
@@ -67,11 +83,12 @@ const LOW_STOCK_MAX = 2
 /** Available quantity with unit; low stock is highlighted and labelled for screen readers. Pending rows show nothing. */
 export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
   const { t } = useTranslation('inventory')
+  const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
   const low = item.quantity_available <= LOW_STOCK_MAX
   return (
     <span data-low-stock={low} className={low ? 'font-semibold text-destructive' : 'font-medium'}>
-      {t('partsList.quantityPieces', { qty: formatNumber(item.quantity_available) })}
+      {formatQuantity(item.quantity_available, item.unit)}
       {low ? <span className="sr-only"> ({t('partsList.lowStock')})</span> : null}
     </span>
   )

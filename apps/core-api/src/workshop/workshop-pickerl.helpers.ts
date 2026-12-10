@@ -4,6 +4,25 @@ import type { Prisma } from '@prisma/client';
 export const PICKERL_TASK_TITLE = '§57a Begutachtung';
 export const PICKERL_TEMPLATE_CODE = 'PICKERL_57A_PREP';
 
+/**
+ * Matches orders that carry the §57a preparation checklist, found by the template code
+ * (independent of the renamed or translated task title).
+ */
+export function pickerlOrderMatch(
+  tenantId: string,
+): Prisma.WorkshopOrderWhereInput {
+  return {
+    inspections: {
+      some: {
+        inspection_template: {
+          tenant_id: tenantId,
+          code: PICKERL_TEMPLATE_CODE,
+        },
+      },
+    },
+  };
+}
+
 export function assertCanCreatePickerlOrder(role: string | undefined): void {
   if (role !== 'OWNER' && role !== 'ADMIN' && role !== 'SALES') {
     throw new ForbiddenException(
@@ -16,6 +35,7 @@ export async function createPickerlTaskAndInspection(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
+  mechanicNotes?: string,
 ) {
   const template = await tx.inspectionTemplate.findFirst({
     where: {
@@ -42,6 +62,7 @@ export async function createPickerlTaskAndInspection(
       tenant_id: tenantId,
       workshop_order_id: orderId,
       title: PICKERL_TASK_TITLE,
+      ...(mechanicNotes ? { mechanic_notes: mechanicNotes } : {}),
     },
   });
 

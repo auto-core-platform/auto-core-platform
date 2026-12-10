@@ -10,10 +10,12 @@ import {
   applyCarryoverBalanceUpdate,
   parseAllowanceDays,
   parseAnnualLeaveDaysFromForm,
-  parseCarryoverMinutes,
+  leaveDaysInputValue,
+  parseCarryoverDays,
   useEmployeeTableActions,
   validateAndBuildCreatePayload,
 } from './useEmployeeTableActions'
+import { masterDraftFromEmployee } from './employee-detail-drafts'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -27,6 +29,7 @@ const dummyEmployee: Employee = {
   hiredOn: '2024-03-01',
   annualLeaveMinutes: 12875,
   carryoverMinutes: 1545,
+  averageWorkdayMinutes: 515,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: 11330,
   createdAt: '2024-03-01T00:00:00.000Z',
@@ -62,15 +65,27 @@ describe('useEmployeeTableActions pure helpers', () => {
     })
   })
 
-  describe('parseCarryoverMinutes', () => {
-    it('parses valid non-negative integer', () => {
-      expect(parseCarryoverMinutes('0')).toBe(0)
-      expect(parseCarryoverMinutes(' 1500 ')).toBe(1500)
+  describe('parseCarryoverDays', () => {
+    it('parses valid non-negative day values', () => {
+      expect(parseCarryoverDays('0')).toBe(0)
+      expect(parseCarryoverDays(' 3.5 ')).toBe(3.5)
     })
 
-    it('throws error for negative or float values', () => {
-      expect(() => parseCarryoverMinutes('-5')).toThrow(deHr.employees.validation.carryoverNonNegative)
-      expect(() => parseCarryoverMinutes('12.5')).toThrow(deHr.employees.validation.carryoverNonNegative)
+    it('throws error for negative, empty or invalid values', () => {
+      expect(() => parseCarryoverDays('-5')).toThrow(deHr.employees.validation.carryoverNonNegative)
+      expect(() => parseCarryoverDays('')).toThrow(deHr.employees.validation.carryoverNonNegative)
+      expect(() => parseCarryoverDays('abc')).toThrow(deHr.employees.validation.carryoverNonNegative)
+    })
+  })
+
+  describe('leaveDaysInputValue', () => {
+    it('shows minutes as days with one decimal', () => {
+      expect(leaveDaysInputValue(12875, 515)).toBe('25')
+      expect(leaveDaysInputValue(9960, 480)).toBe('20.8')
+    })
+
+    it('is empty while the workday is unknown', () => {
+      expect(leaveDaysInputValue(9960, 0)).toBe('')
     })
   })
 
@@ -203,8 +218,8 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
 
@@ -238,8 +253,8 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
 
@@ -247,7 +262,71 @@ describe('useEmployeeTableActions hook', () => {
       await result.current.handleDelete('emp-2')
     })
 
-    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.toast.deleteBlocked)
+    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.toast.deleteBlocked, undefined)
+  })
+
+  function renderDeleteHook(deleteMutateAsync: ReturnType<typeof vi.fn>, updateMutateAsync = vi.fn()) {
+    return renderHook(() =>
+      useEmployeeTableActions({
+        createMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof useCreateEmployee>,
+        updateMutation: { mutateAsync: updateMutateAsync, isPending: false } as unknown as ReturnType<
+          typeof useUpdateEmployee
+        >,
+        deleteMutation: { mutateAsync: deleteMutateAsync, isPending: false } as unknown as ReturnType<
+          typeof useDeleteEmployee
+        >,
+        patchLeaveBalanceMutation: { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<
+          typeof usePatchLeaveBalance
+        >,
+        hasHrEditAccess: true,
+        selectedEmployee: null,
+        setSelectedEmployee: vi.fn(),
+        formState: { name: '', role: 'MECHANIC', sortOrder: '0', motherLanguageCode: '', hiredOn: '', annualLeaveDays: '' },
+        setFormState: vi.fn(),
+        onCreateOpenChange: vi.fn(),
+        sheetAllowanceDays: '',
+        sheetAvgMinutes: 480,
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
+      }),
+    )
+  }
+
+  const workshopOrdersConflict = (isActive: 'true' | 'false') =>
+    Object.assign(new Error('Conflict'), {
+      status: 409,
+      data: { code: 'EMPLOYEE_HAS_WORKSHOP_ORDERS', employeeName: 'Lukas Hofer', count: '4', isActive },
+    })
+
+  it('names the employee and the count when delete is blocked by workshop orders', async () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict('false')))
+
+    await act(async () => {
+      await result.current.handleDelete('emp-1')
+    })
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Lukas Hofer hat Werkstattaufträge (4) und kann nicht gelöscht werden.',
+      undefined,
+    )
+  })
+
+  it('offers Deaktivieren on the blocked-delete toast while the employee is still active', async () => {
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const updateMutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = renderDeleteHook(vi.fn().mockRejectedValue(workshopOrdersConflict('true')), updateMutateAsync)
+
+    await act(async () => {
+      await result.current.handleDelete('emp-1')
+    })
+
+    const options = errorSpy.mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } }
+    expect(options.action.label).toBe(deHr.employees.deactivate)
+    await act(async () => {
+      options.action.onClick()
+    })
+    expect(updateMutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { isActive: false } })
   })
 
   function renderAccountHook(updateMutateAsync: ReturnType<typeof vi.fn>, setSelectedEmployee = vi.fn()) {
@@ -276,11 +355,28 @@ describe('useEmployeeTableActions hook', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
   }
+
+  it('drops the old account e-mail and name when switching to another account', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const setSelectedEmployee = vi.fn()
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleSaveMaster({
+        ...masterDraftFromEmployee({ ...dummyEmployee, userId: 'user-a' }),
+        userId: 'user-b',
+      })
+    })
+
+    const updater = setSelectedEmployee.mock.calls[0][0] as (current: Employee | null) => Employee | null
+    const next = updater({ ...dummyEmployee, userId: 'user-a', userEmail: 'a@example.com', userDisplayName: 'A' })
+    expect(next).toMatchObject({ userId: 'user-b', userEmail: null, userDisplayName: null })
+  })
 
   it('links the account and reports success', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({})
@@ -289,7 +385,7 @@ describe('useEmployeeTableActions hook', () => {
     const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
 
     await act(async () => {
-      await result.current.handleAccountChange('user-1')
+      await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), userId: 'user-1' })
     })
 
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { userId: 'user-1' } })
@@ -307,7 +403,7 @@ describe('useEmployeeTableActions hook', () => {
     const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
 
     await act(async () => {
-      await result.current.handleAccountChange('user-1')
+      await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), userId: 'user-1' })
     })
 
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED))
@@ -315,15 +411,64 @@ describe('useEmployeeTableActions hook', () => {
     expect(result.current.accountError).toContain(deErrors.codes.EMPLOYEE_USER_ALREADY_LINKED)
   })
 
-  it('does nothing when the account did not change', async () => {
+  it('does nothing when no master data field changed', async () => {
     const mutateAsync = vi.fn()
     const { result } = renderAccountHook(mutateAsync)
 
     await act(async () => {
-      await result.current.handleAccountChange(null)
+      await result.current.handleSaveMaster(masterDraftFromEmployee(dummyEmployee))
     })
 
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+  it('saves several master data fields in one request with the generic message', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const setSelectedEmployee = vi.fn()
+    const successSpy = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+
+    await act(async () => {
+      await result.current.handleSaveMaster({
+        ...masterDraftFromEmployee(dummyEmployee),
+        name: '  Ada L.  ',
+        role: 'PARTS_CLERK',
+      })
+    })
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { name: 'Ada L.', role: 'PARTS_CLERK' } })
+    expect(successSpy).toHaveBeenCalledWith(deHr.employees.toast.updated)
+  })
+
+  it('rejects an empty name without a request', async () => {
+    const mutateAsync = vi.fn()
+    const errorSpy = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const { result } = renderAccountHook(mutateAsync)
+    let saved = true
+
+    await act(async () => {
+      saved = await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), name: '   ' })
+    })
+
+    expect(saved).toBe(false)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    expect(errorSpy).toHaveBeenCalledWith(deHr.employees.validation.nameRequired)
+  })
+
+  it('keeps the draft and shows no account error when a non-account save fails', async () => {
+    const mutateAsync = vi.fn().mockRejectedValue(new Error('boom'))
+    vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const setSelectedEmployee = vi.fn()
+    const { result } = renderAccountHook(mutateAsync, setSelectedEmployee)
+    let saved = true
+
+    await act(async () => {
+      saved = await result.current.handleSaveMaster({ ...masterDraftFromEmployee(dummyEmployee), role: 'PARTS_CLERK' })
+    })
+
+    expect(saved).toBe(false)
+    expect(setSelectedEmployee).not.toHaveBeenCalled()
+    expect(result.current.accountError).toBeNull()
   })
 })
 
@@ -345,8 +490,8 @@ describe('useEmployeeTableActions handleDeactivate', () => {
         onCreateOpenChange: vi.fn(),
         sheetAllowanceDays: '',
         sheetAvgMinutes: 480,
-        carryoverMinutes: '0',
-        setCarryoverMinutes: vi.fn(),
+        carryoverDays: '0',
+        setCarryoverDays: vi.fn(),
       }),
     )
   }
@@ -382,6 +527,20 @@ describe('useEmployeeTableActions handleDeactivate', () => {
       options.action.onClick()
     })
     expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'emp-1', data: { isActive: true } })
+  })
+
+  it.each([
+    ['hands open orders to a mechanic', 'emp-2', { isActive: false, reassignOpenOrdersTo: 'emp-2' }],
+    ['clears the assignment', null, { isActive: false, reassignOpenOrdersTo: null }],
+  ])('%s when deactivating', async (_label, reassignTo, data) => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', reassignTo)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data })
   })
 
   it('shows an error toast and no undo when deactivating fails', async () => {

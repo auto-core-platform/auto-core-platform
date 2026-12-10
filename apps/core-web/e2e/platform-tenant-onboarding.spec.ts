@@ -3,6 +3,9 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { deErrorCode } from './helpers/de-errors'
+import { mockOnboarding, type OnboardingStepId } from './helpers/platform-onboarding'
+import { mockPlatformTenantHistory } from './utils/platform-tenant-history-mock'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import dePlatform from '../../../locales/de/platform.json' with { type: 'json' }
 
 /**
@@ -18,14 +21,33 @@ type MockTenant = {
   customFieldsEnabled: boolean
   publicApiWriteEnabled: boolean
   memberCount: number
+  onboarding: ReturnType<typeof mockOnboarding>
   createdAt: string
   updatedAt: string
+}
+
+type MockMember = {
+  id: string
+  userId: string
+  email: string
+  displayName: string | null
+  role: string
+  isActive: boolean
+  createdAt: string
 }
 
 const NOW = '2026-12-01T08:00:00.000Z'
 const T = dePlatform.tenants
 
-function tenantRow(id: string, name: string, slug: string, memberCount: number, isActive = true): MockTenant {
+function tenantRow(
+  id: string,
+  name: string,
+  slug: string,
+  memberCount: number,
+  isActive = true,
+  doneSteps: OnboardingStepId[] = memberCount > 0 ? ['adminInvited'] : [],
+  createdAt = NOW,
+): MockTenant {
   return {
     id,
     name,
@@ -34,14 +56,21 @@ function tenantRow(id: string, name: string, slug: string, memberCount: number, 
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
     memberCount,
-    createdAt: NOW,
+    onboarding: mockOnboarding(doneSteps),
+    createdAt,
     updatedAt: NOW,
   }
 }
 
 async function mockPlatform(
   page: Page,
-  options: { platformRole?: 'SUPER_ADMIN' | null; initial: MockTenant[]; inviteError?: { status: number; code: string } },
+  options: {
+    platformRole?: 'SUPER_ADMIN' | null
+    initial: MockTenant[]
+    inviteError?: { status: number; code: string }
+    members?: MockMember[]
+    membersStatus?: number
+  },
 ) {
   const tenants = [...options.initial]
   const invites: { id: string; body: { email: string; role: string } }[] = []
@@ -50,12 +79,20 @@ async function mockPlatform(
     if (role) window.localStorage.setItem('e2e-platform-role', role)
   }, options.platformRole ?? null)
   await ensureDefaultScopeContextHandshake(page)
+  await mockPlatformTenantHistory(page)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
   }
 
+  await page.route(/\/api\/platform\/tenants\/([^/?]+)\/members$/, async (route) => {
+    await route.fulfill({
+      status: options.membersStatus ?? 200,
+      contentType: 'application/json',
+      body: JSON.stringify(options.membersStatus ? { code: 'INTERNAL', message: 'boom' } : (options.members ?? [])),
+    })
+  })
   await page.route(/\/api\/platform\/tenants\/([^/?]+)\/members\/invite$/, async (route) => {
     const id = new URL(route.request().url()).pathname.split('/')[4]
     const body = route.request().postDataJSON() as { email: string; role: string }
@@ -69,7 +106,10 @@ async function mockPlatform(
     }
     invites.push({ id, body })
     const tenant = tenants.find((row) => row.id === id)
-    if (tenant) tenant.memberCount += 1
+    if (tenant) {
+      tenant.memberCount += 1
+      tenant.onboarding = mockOnboarding(['adminInvited'])
+    }
     await route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -85,10 +125,21 @@ async function mockPlatform(
       await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
       return
     }
+    const params = new URL(route.request().url()).searchParams
+    const limit = Number(params.get('limit') ?? 100)
+    const pageNo = Number(params.get('page') ?? 1)
+    const direction = params.get('sortDirection') === 'desc' ? -1 : 1
+    const sorted =
+      params.get('sortField') === 'createdAt'
+        ? [...tenants].sort((a, b) => direction * a.createdAt.localeCompare(b.createdAt))
+        : tenants
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ data: tenants, meta: { total: tenants.length, page: 1, limit: 100, totalPages: 1 } }),
+      body: JSON.stringify({
+        data: sorted.slice((pageNo - 1) * limit, pageNo * limit),
+        meta: { total: tenants.length, page: pageNo, limit, totalPages: Math.max(1, Math.ceil(tenants.length / limit)) },
+      }),
     })
   })
 
@@ -119,14 +170,14 @@ for (const viewport of [
 
       await page.getByRole('button', { name: T.createButton }).click()
       const dialog = page.getByRole('dialog', { name: T.createDialog.title })
-      await dialog.getByLabel(T.form.name).fill('Autohaus Gruber GmbH')
-      await dialog.getByLabel(T.form.slug).fill('autohaus-gruber')
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.slug, { exact: true }).fill('autohaus-gruber')
       await dialog.getByLabel(T.createDialog.adminEmail).fill('chef@gruber.example')
       await dialog.getByRole('button', { name: T.createDialog.submit }).click()
 
       const sheet = page.getByRole('dialog', { name: T.editSheet.title })
       await expect(sheet).toBeVisible()
-      await expect(sheet.getByLabel(T.form.name)).toHaveValue('Autohaus Gruber GmbH')
+      await expect(sheet.getByLabel(T.form.name, { exact: true })).toHaveValue('Autohaus Gruber GmbH')
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '1'))).toBeVisible()
       expect(invites).toEqual([{ id: 'tenant-new', body: { email: 'chef@gruber.example', role: 'ADMIN' } }])
       await testInfo.attach(`platform-tenant-created-detail-members-1-de-${viewport.name}`, {
@@ -137,6 +188,89 @@ for (const viewport of [
       await page.keyboard.press('Escape')
       await expect(sheet).toBeHidden()
       await expect(rowFor(page, 'Autohaus Gruber GmbH')).toContainText('1')
+      expect(errors).toEqual([])
+    })
+
+    test('a similar tenant name warns with a link; cancel creates nothing, confirm creates', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('tenant-1', 'Autohaus Gruber GmbH', 'autohaus-gruber', 2)],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: T.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+      await dialog.getByLabel(T.form.slug).fill('autohaus-gruber-2')
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+
+      const warning = dialog.getByTestId('platform-tenant-similar-warning')
+      await expect(warning).toBeVisible()
+      await expect(warning.getByRole('button', { name: /Autohaus Gruber GmbH \(autohaus-gruber,/ })).toBeVisible()
+      const link = warning.getByRole('button', { name: /angelegt am 01\.12\.2026\)/ })
+      await expect(link).toBeVisible()
+      const [linkBox, dialogBox] = [await link.boundingBox(), await dialog.boundingBox()]
+      expect(linkBox!.x + linkBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width)
+      await testInfo.attach(`platform-tenant-similar-warning-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await warning.getByRole('button', { name: T.similar.cancel }).click()
+      await expect(warning).toBeHidden()
+      await expect(rowFor(page, 'Autohaus Gruber GmbH')).toHaveCount(1)
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+      await warning.getByRole('button', { name: T.similar.confirm }).click()
+
+      await expect(page.getByRole('dialog', { name: T.editSheet.title })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: T.editSheet.title }).getByLabel(T.form.slug)).toHaveValue(
+        'autohaus-gruber-2',
+      )
+      await testInfo.attach(`platform-tenant-similar-confirmed-created-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('slug is suggested from the name and an invalid slug is marked before any request', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      let postCount = 0
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().includes('/api/platform/tenants')) postCount += 1
+      })
+      await mockPlatform(page, { platformRole: 'SUPER_ADMIN', initial: [] })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: T.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+      const slug = dialog.getByLabel(T.form.slug, { exact: true })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Müller')
+      await expect(slug).toHaveValue('autohaus-mueller')
+      await testInfo.attach(`platform-tenant-slug-suggested-umlaut-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Gruber GmbH')
+      await expect(slug).toHaveValue('autohaus-gruber-gmbh')
+      await testInfo.attach(`platform-tenant-slug-suggested-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await slug.fill('Autohaus Gruber')
+      await expect(slug).toHaveAttribute('aria-invalid', 'true')
+      await expect(dialog.getByRole('alert')).toHaveText(T.form.slugInvalid)
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+      await expect(dialog).toBeVisible()
+      expect(postCount).toBe(0)
+      await testInfo.attach(`platform-tenant-slug-invalid-marked-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       expect(errors).toEqual([])
     })
 
@@ -173,6 +307,161 @@ for (const viewport of [
       expect(errors).toEqual([])
     })
 
+    test('list shows setup progress and created date, and the open filter hides finished tenants', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [
+          tenantRow('t-new', 'Autohaus Neu', 'autohaus-neu', 0),
+          tenantRow('t-part', 'Autohaus Teil', 'autohaus-teil', 1, true, ['adminInvited', 'legalEntity']),
+          tenantRow('t-full', 'Autohaus Fertig', 'autohaus-fertig', 4, true, [
+            'adminInvited',
+            'legalEntity',
+            'site',
+            'financeSettings',
+            'firstData',
+          ], '2026-03-15T10:00:00.000Z'),
+        ],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await expect(rowFor(page, 'Autohaus Neu')).toContainText('0/5')
+      await expect(rowFor(page, 'Autohaus Teil')).toContainText('2/5')
+      await expect(rowFor(page, 'Autohaus Fertig')).toContainText('5/5')
+      await expect(rowFor(page, 'Autohaus Fertig')).toContainText('2026')
+      await testInfo.attach(`platform-tenants-list-onboarding-progress-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
+      await expect(page.getByRole('checkbox', { name: T.onboarding.filterOpen })).toBeChecked()
+      await expect(rowFor(page, 'Autohaus Neu')).toBeVisible()
+      await expect(rowFor(page, 'Autohaus Teil')).toBeVisible()
+      await expect(page.getByText('Autohaus Fertig')).toHaveCount(0)
+      await testInfo.attach(`platform-tenants-filter-setup-open-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('detail lists the open steps and marks the next one', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('t-part', 'Autohaus Teil', 'autohaus-teil', 1, true, ['adminInvited', 'legalEntity'])],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await rowFor(page, 'Autohaus Teil').click()
+      const sheet = page.getByRole('dialog', { name: T.editSheet.title })
+      const checklist = sheet.getByRole('region', { name: new RegExp(`${T.onboarding.title} 2/5`) })
+      await expect(checklist).toBeVisible()
+      await expect(checklist.locator('[data-step-done="true"]')).toHaveCount(2)
+      await expect(checklist.locator('[data-step-done="false"]')).toHaveCount(3)
+      await expect(checklist.getByTestId('tenant-onboarding-next')).toHaveText(T.onboarding.upNext)
+      await expect(checklist.locator('li', { hasText: T.onboarding.steps.site })).toContainText(T.onboarding.upNext)
+      await checklist.scrollIntoViewIfNeeded()
+      await testInfo.attach(`platform-tenant-detail-open-steps-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('a newly created tenant starts at 0/5 with the admin as next step', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('t-old', 'Autohaus Alt', 'autohaus-alt', 3, true, ['adminInvited'])],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: T.createButton }).click()
+      const dialog = page.getByRole('dialog', { name: T.createDialog.title })
+      await dialog.getByLabel(T.form.name, { exact: true }).fill('Autohaus Frisch')
+      await dialog.getByLabel(T.form.slug, { exact: true }).fill('autohaus-frisch')
+      await dialog.getByRole('button', { name: T.createDialog.submit }).click()
+
+      const sheet = page.getByRole('dialog', { name: T.editSheet.title })
+      await expect(sheet.locator('li', { hasText: T.onboarding.steps.adminInvited })).toContainText(T.onboarding.upNext)
+      await sheet.getByTestId('tenant-onboarding-next').scrollIntoViewIfNeeded()
+      await testInfo.attach(`platform-tenant-created-next-step-admin-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await page.keyboard.press('Escape')
+      await expect(sheet).toBeHidden()
+      await expect(rowFor(page, 'Autohaus Frisch')).toContainText('0/5')
+      expect(errors).toEqual([])
+    })
+
+    for (const sort of [
+      { label: 'no sort', query: '', attach: true },
+      { label: 'a name sort from the URL', query: '?sortField=name&sortDirection=desc', attach: false },
+    ]) {
+      test(`the open filter finds the newest open tenant among more than 100 tenants with ${sort.label} and says what it checked`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const done: OnboardingStepId[] = ['adminInvited', 'legalEntity', 'site', 'financeSettings', 'firstData']
+        const finished = Array.from({ length: 120 }, (_, index) => {
+          const n = String(index + 1).padStart(3, '0')
+          const day = String((index % 28) + 1).padStart(2, '0')
+          return tenantRow(`t-${n}`, `Autohaus Alt ${n}`, `autohaus-alt-${n}`, 2, true, done, `2025-01-${day}T10:00:00.000Z`)
+        })
+        await mockPlatform(page, {
+          platformRole: 'SUPER_ADMIN',
+          initial: [
+            ...finished,
+            tenantRow('t-newest', 'Autohaus Allerneuest', 'autohaus-allerneuest', 0, true, [], '2026-12-01T10:00:00.000Z'),
+          ],
+        })
+        await page.goto(`/platform/tenants${sort.query}`)
+        await page.waitForLoadState('networkidle')
+
+        await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
+        await expect(rowFor(page, 'Autohaus Allerneuest')).toContainText('0/5')
+        await expect(page.getByRole('status').filter({ hasText: '100' })).toBeVisible()
+        if (sort.attach) {
+          await testInfo.attach(`platform-tenants-filter-setup-open-capped-de-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
+        }
+        expect(errors).toEqual([])
+      })
+    }
+
+    test('the open filter shows an empty list when every tenant is set up', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [
+          tenantRow('t-full', 'Autohaus Fertig', 'autohaus-fertig', 4, true, [
+            'adminInvited',
+            'legalEntity',
+            'site',
+            'financeSettings',
+            'firstData',
+          ]),
+        ],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await expect(rowFor(page, 'Autohaus Fertig')).toContainText('5/5')
+      await page.getByRole('checkbox', { name: T.onboarding.filterOpen }).click()
+      await expect(page.getByText('Autohaus Fertig')).toHaveCount(0)
+      await testInfo.attach(`platform-tenants-filter-setup-open-empty-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
     test('a rejected invite shows the translated error code and keeps the count', async ({ page }, testInfo) => {
       await mockPlatform(page, {
         platformRole: 'SUPER_ADMIN',
@@ -190,6 +479,88 @@ for (const viewport of [
       await expect(page.getByText(deErrorCode('PLATFORM_TENANT_INACTIVE'))).toBeVisible()
       await expect(sheet.getByText(T.editSheet.currentMembers.replace('{{count}}', '0'))).toBeVisible()
       await testInfo.attach(`platform-tenant-invite-error-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  })
+}
+
+/** AUT-1513: the tenant detail lists members (email, role, status), owners and admins first. */
+const MEMBERS: MockMember[] = [
+  { id: 'm-1', userId: 'u-1', email: 'testauto@auto.core.at', displayName: 'Test Auto', role: 'ADMIN', isActive: true, createdAt: NOW },
+  { id: 'm-2', userId: 'u-2', email: 'werkstatt@autohaus.example', displayName: null, role: 'TECH', isActive: true, createdAt: NOW },
+  { id: 'm-3', userId: 'u-3', email: 'ehemalig@autohaus.example', displayName: null, role: 'SALES', isActive: false, createdAt: NOW },
+]
+
+for (const viewport of [
+  { name: '1280', width: 1280, height: 900 },
+  { name: '375', width: 375, height: 812 },
+]) {
+  test.describe(`Platform tenant members (${viewport.name}px)`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    })
+
+    test('detail lists members with role and status', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('tenant-5', 'Default Workshop', 'default-workshop', 3)],
+        members: MEMBERS,
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await rowFor(page, 'Default Workshop').click()
+      const section = page.getByTestId('platform-tenant-members')
+      await expect(section.getByRole('heading', { name: T.members.title })).toBeVisible()
+      const rows = section.getByTestId('platform-tenant-member')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.first()).toContainText('testauto@auto.core.at')
+      await expect(rows.first()).toContainText(deEnums.tenantMemberRole.ADMIN)
+      await expect(rows.first()).toContainText(T.members.active)
+      await expect(rows.nth(2)).toContainText(T.members.inactive)
+      await section.scrollIntoViewIfNeeded()
+      await testInfo.attach(`platform-tenant-members-listed-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('tenant without members shows the empty state', async ({ page }, testInfo) => {
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('tenant-6', 'Autohaus Leer', 'autohaus-leer', 0)],
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await rowFor(page, 'Autohaus Leer').click()
+      const empty = page.getByTestId('platform-tenant-members-empty')
+      await expect(empty).toHaveText(T.members.empty)
+      await empty.scrollIntoViewIfNeeded()
+      await testInfo.attach(`platform-tenant-members-empty-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('a failing members request shows an error', async ({ page }, testInfo) => {
+      await mockPlatform(page, {
+        platformRole: 'SUPER_ADMIN',
+        initial: [tenantRow('tenant-7', 'Autohaus Fehler', 'autohaus-fehler', 2)],
+        membersStatus: 500,
+      })
+      await page.goto('/platform/tenants')
+      await page.waitForLoadState('networkidle')
+
+      await rowFor(page, 'Autohaus Fehler').click()
+      const section = page.getByTestId('platform-tenant-members')
+      await expect(section.getByText(T.members.loadFailed)).toBeVisible()
+      await section.scrollIntoViewIfNeeded()
+      await testInfo.attach(`platform-tenant-members-error-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

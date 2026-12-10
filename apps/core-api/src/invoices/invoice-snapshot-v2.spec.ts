@@ -179,6 +179,7 @@ describe('buildInvoiceSnapshotV2', () => {
             catalog_item_id: null,
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            position: 0,
             description: 'Service',
             quantity: new Prisma.Decimal('1.000'),
             unit_price: new Prisma.Decimal('100.00'),
@@ -520,6 +521,42 @@ describe('buildInvoiceSnapshotV2', () => {
       expect(snapshot.due_date).toBe(expectedDueDay);
       expect(snapshot.supply_date_from).toBe(expectedDay);
       expect(snapshot.supply_date_to).toBe(expectedDay);
+    },
+  );
+
+  // AUT-1609: supply dates saved on the draft reach the issued snapshot
+  it.each([
+    {
+      label: 'a stored period',
+      from: '2026-08-28T00:00:00.000Z',
+      to: '2026-09-02T00:00:00.000Z',
+      expectedFrom: '2026-08-28',
+      expectedTo: '2026-09-02',
+    },
+    {
+      label: 'a stored single date without an end',
+      from: '2026-08-28T00:00:00.000Z',
+      to: null,
+      expectedFrom: '2026-08-28',
+      expectedTo: '2026-08-28',
+    },
+  ])(
+    'uses the stored supply dates instead of the invoice date for $label',
+    ({ from, to, expectedFrom, expectedTo }) => {
+      const snapshot = buildInvoiceSnapshotV2({
+        invoice: buildInvoice({
+          date: new Date('2026-09-21T10:00:00.000Z'),
+          supply_date_from: new Date(from),
+          supply_date_to: to ? new Date(to) : null,
+        }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+      });
+
+      expect(snapshot.supply_date_from).toBe(expectedFrom);
+      expect(snapshot.supply_date_to).toBe(expectedTo);
     },
   );
 

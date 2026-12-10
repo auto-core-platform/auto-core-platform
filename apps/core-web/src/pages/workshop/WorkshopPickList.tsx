@@ -18,6 +18,7 @@ import {
   getOpenPickPartLines,
   getTotalRequiredQuantity,
 } from '@/features/workshop/pick-utils'
+import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
 interface WorkshopPickQueueRow {
@@ -135,6 +136,8 @@ export default function WorkshopPickList() {
           </Button>
         </div>
       </div>
+
+      <WorkshopPartRequestsPanel />
 
       <DataTable
         columns={columns}

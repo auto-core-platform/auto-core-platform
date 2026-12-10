@@ -1,9 +1,10 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
+import { workshopKeys } from './workshop'
 
 const LOANER_VEHICLES_API = '/api/workshop/loaner-vehicles'
-const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
+export const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
 
 export type LoanerVehicle = components['schemas']['LoanerVehicleResponseDto'] & {
   vehicle?: {
@@ -22,24 +23,14 @@ export type LoanerVehicleListResponse = {
 
 export type CreateLoanerVehiclePayload = components['schemas']['CreateLoanerVehicleDto']
 
-export type LoanerBooking = components['schemas']['LoanerBookingResponseDto'] & {
-  customer?: {
-    id: string
-    firstName: string
-    lastName: string
-    companyName: string | null
-  }
-  loanerVehicle?: {
-    id: string
-    displayName: string
-    siteId: string
-  }
-}
+export type LoanerBooking = components['schemas']['LoanerBookingResponseDto']
 
 export type LoanerBookingListResponse = {
   data: LoanerBooking[]
   asOf?: string
 }
+
+export type LoanerAvailabilityResponse = components['schemas']['LoanerAvailabilityResponseDto']
 
 export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBookingDto']
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
@@ -79,6 +70,20 @@ export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = tru
       return fetchJsonWithAuth(
         query ? `${LOANER_VEHICLES_API}?${query}` : LOANER_VEHICLES_API,
         "Failed to fetch loaner fleet",
+      );
+    },
+  });
+}
+
+export function useLoanerAvailability(from: string, to: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery<LoanerAvailabilityResponse>({
+    queryKey: loanerKeys.availability(from, to),
+    enabled,
+    queryFn: async () => {
+      const params = new URLSearchParams({ from, to })
+      return fetchJsonWithAuth(
+        `${LOANER_VEHICLES_API}/availability?${params.toString()}`,
+        "Failed to fetch loaner availability",
       );
     },
   });
@@ -125,6 +130,22 @@ export function useUpdateLoanerVehicle() {
         },
       );
     },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+    },
+  });
+}
+
+export function useDeleteLoanerVehicle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'vehicle', 'delete'],
+    mutationFn: (id: string) =>
+      fetchJsonWithAuth<{ id: string; deleted: boolean }>(
+        `${LOANER_VEHICLES_API}/${id}`,
+        "Failed to delete loaner vehicle",
+        { method: "DELETE" },
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
     },
@@ -225,11 +246,17 @@ function invalidateLoanerBooking(queryClient: QueryClient, booking: LoanerBookin
   queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
 }
 
+/** A cancelled or no-show booking also leaves the `loanerBooking` summary of its work order (notice, header badge). */
+function invalidateClosedLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
+  invalidateLoanerBooking(queryClient, booking)
+  queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+}
+
 export function useCancelLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => postLoanerBookingAction(id, 'cancel', 'Failed to cancel loaner booking'),
-    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
+    onSuccess: (booking) => invalidateClosedLoanerBooking(queryClient, booking),
   });
 }
 
@@ -238,7 +265,7 @@ export function useNoShowLoanerBooking() {
   return useMutation({
     mutationKey: ['loaner', 'no-show'],
     mutationFn: (id: string) => postLoanerBookingAction(id, 'no-show', 'Failed to record no-show'),
-    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
+    onSuccess: (booking) => invalidateClosedLoanerBooking(queryClient, booking),
   });
 }
 

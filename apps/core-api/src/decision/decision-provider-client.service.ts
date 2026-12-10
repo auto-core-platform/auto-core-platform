@@ -37,16 +37,19 @@ export class DecisionProviderClient {
       return { ok: false, reason: 'budget_exceeded', suggestion: null };
     }
     const timeoutMs = Math.min(readDecisionHttpTimeoutMs(), remainingMs);
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(
-        () => reject(new DecisionLiveTimeoutError()),
-        timeoutMs,
-      );
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new DecisionLiveTimeoutError());
+      }, timeoutMs);
     });
     try {
       const suggestion = await Promise.race([
-        traceDecisionProvider(this.decisionProvider, input),
+        traceDecisionProvider(this.decisionProvider, input, {
+          signal: controller.signal,
+        }),
         timeout,
       ]);
       return judgeSuggestion(input.choices, suggestion);

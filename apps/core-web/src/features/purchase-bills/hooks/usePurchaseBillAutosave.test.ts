@@ -17,6 +17,7 @@ const line: BillLine = {
   quantity: 1,
   unitCost: 100,
   taxRate: 20,
+  taxCode: 'DOMESTIC',
 }
 
 describe('usePurchaseBillAutosave', () => {
@@ -38,6 +39,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: 'INV-1',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
       })
     })
@@ -59,6 +61,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: 'INV-UPDATED',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
       })
     })
@@ -95,6 +98,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: 'INV-1',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
       })
     })
@@ -107,6 +111,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: 'INV-2',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
       })
     })
@@ -131,6 +136,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: 'INV-1',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
       })
     })
@@ -140,6 +146,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: '   ',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
         immediate: true,
       })
@@ -162,6 +169,7 @@ describe('usePurchaseBillAutosave', () => {
         vendorInvoiceNumber: 'INV-1',
         invoiceDate: '2026-03-29',
         dueDate: '2026-04-28',
+        documentTotal: '',
         lines: [line],
         immediate: true,
       })
@@ -172,5 +180,28 @@ describe('usePurchaseBillAutosave', () => {
     })
 
     expect(result.current.saveStatus).toBe('error')
+  })
+
+  it('marks the bill not saved and sends nothing while the due date is before the bill date (AUT-1542)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined)
+    const { result } = renderHook(() => usePurchaseBillAutosave({ enabled: true, save }))
+
+    act(() => {
+      result.current.triggerAutoSave({
+        vendorId: 'vendor-1',
+        vendorInvoiceNumber: 'INV-1',
+        invoiceDate: '2026-12-06',
+        dueDate: '2025-01-01',
+        documentTotal: '',
+        lines: [line],
+        immediate: true,
+      })
+    })
+    await act(async () => {
+      await vi.runAllTimersAsync()
+    })
+
+    expect(result.current.saveStatus).toBe('invalid')
+    expect(save).not.toHaveBeenCalled()
   })
 })

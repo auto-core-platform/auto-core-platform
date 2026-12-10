@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { OrderTimesEditor } from './OrderTimesEditor'
+import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
@@ -21,6 +23,8 @@ import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
+import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
+import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -171,6 +175,8 @@ export function OrderTopBar({
                     })
                   : t('orderHeader.noScheduleOrAssignment')}
               </p>
+              <OrderOnlineRequestBadge order={order} />
+              <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
               <OrderTopBarLoanerBadge order={order} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}
@@ -205,27 +211,22 @@ function PromisedTimeValue({
   notSet,
   ariaLabel,
 }: {
-  schedule: {
-    label: string
-    canEdit: boolean
-    pending: boolean
-    currentDate: string | null
-    options: InlineEditPickerOption[]
-    save: (date: string) => Promise<void>
-  }
+  schedule: WorkshopOrderScheduleView
   notSet: string
   ariaLabel: string
 }) {
   if (!schedule.canEdit) {
     return (
-      <div className='font-medium flex items-center'>
+      <div className='font-medium flex flex-wrap items-center'>
         <Clock className='w-4 h-4 mr-1.5 text-muted-foreground' />
         {schedule.label}
+        <OrderTimesEditor times={schedule.times} />
       </div>
     )
   }
 
   return (
+    <div className='flex flex-wrap items-center'>
     <InlineEditCommandPicker
       value={schedule.currentDate}
       options={schedule.options}
@@ -238,6 +239,8 @@ function PromisedTimeValue({
       testId='order-date-picker'
       onSave={schedule.save}
     />
+    <OrderTimesEditor times={schedule.times} />
+    </div>
   )
 }
 
@@ -311,14 +314,7 @@ export function CustomerVehicleInfo({
   canAssignTech?: boolean
   isAssigningTech?: boolean
   onAssignedTechChange?: (mechanicId: string | null) => void
-  schedule: {
-    label: string
-    canEdit: boolean
-    pending: boolean
-    currentDate: string | null
-    options: InlineEditPickerOption[]
-    save: (date: string) => Promise<void>
-  }
+  schedule: WorkshopOrderScheduleView
 }) {
   const { t } = useTranslation('workshop')
   const canAssign = canAssignTech && isWorkshopTechAssignableStatus(order.status)
@@ -327,6 +323,7 @@ export function CustomerVehicleInfo({
   const unassigned = t('orderHeader.unassigned')
   const notSet = t('orderHeader.notSet')
   const na = t('orderHeader.noPlate')
+  const missing = t('placeholders.missing', { ns: 'common' })
 
   return (
     <>
@@ -420,13 +417,13 @@ export function CustomerVehicleInfo({
             <div>
               <div className='text-muted-foreground'>{t('orderHeader.mileage')}</div>
               <div className='font-medium'>
-                {typeof order.odometer === 'number' ? formatOdometerKm(order.odometer) : '-'}
+                {typeof order.odometer === 'number' ? formatOdometerKm(order.odometer) : missing}
               </div>
             </div>
             <div>
               <div className='text-muted-foreground'>{t('orderHeader.fuel')}</div>
               <div className='font-medium'>
-                {typeof order.fuel_level === 'number' ? `${order.fuel_level}%` : '-'}
+                {typeof order.fuel_level === 'number' ? `${order.fuel_level}%` : missing}
               </div>
             </div>
           </div>

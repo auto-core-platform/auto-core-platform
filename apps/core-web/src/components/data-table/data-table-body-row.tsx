@@ -18,6 +18,7 @@ import {
   resolveLockedRowBehaviour,
   shouldOpenBodyRowContextMenu,
 } from './data-table-body-row-presentation'
+import { DataTableRowActionsCell } from './data-table-row-actions'
 import { DataTableRowDetailLink, isDataTableRowLinkColumn } from './data-table-row-link'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
 import { noteDataTableRowFromElement } from '@/features/shortcuts/shortcut-guard'
@@ -28,7 +29,7 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   }
 
   return Boolean(
-    target.closest('button, a, input, select, textarea, [role="button"], [data-column-id="select"]'),
+    target.closest('button, a, input, select, textarea, [role="button"], [role="menuitem"], [data-column-id="select"]'),
   )
 }
 
@@ -97,6 +98,11 @@ export type RowInteractionState = {
   rowIsRovingFocusable: boolean
   rowHref?: string
   rowAccessibleName?: string
+}
+
+/** A refused create stays as a row, but its Edit and Dismiss actions must be operable. */
+function hasPendingFailure(rowData: object): boolean {
+  return Boolean((rowData as { pendingFailure?: string }).pendingFailure)
 }
 
 export function getRowInteraction<TData extends object>(
@@ -332,7 +338,7 @@ export function DataTableBodyRow<TData extends object>({
       }
       tabIndex={interactionLocked ? -1 : tabIndex}
       className={getBodyRowClassName(rowData, showClickableStyles)}
-      aria-disabled={interactionLocked || isDataTablePendingRow(rowData) ? true : undefined}
+      aria-disabled={interactionLocked || (isDataTablePendingRow(rowData) && !hasPendingFailure(rowData)) ? true : undefined}
     >
       {row.getVisibleCells().map((cell) => {
         const cellContent = flexRender(
@@ -363,6 +369,7 @@ export function DataTableBodyRow<TData extends object>({
           </TableCell>
         )
       })}
+      <DataTableRowActionsCell row={rowData} rowBehaviour={rowBehaviour} enabled={canOpenContextMenu} />
     </TableRow>
   )
 }

@@ -3,7 +3,6 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   LocationType,
@@ -19,7 +18,18 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  assertToteNotOccupied,
+  loadStagingToteOptions,
+  suggestFreeTote,
+} from './workshop-staging-tote.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import {
+  pickChangedConcurrentlyError,
+  pickDestinationNotToteError,
+  pickOrderNotEligibleError,
+  pickToteMismatchError,
+} from './workshop-pick-errors.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
   calculatePickAvailability,
@@ -98,7 +108,8 @@ async function lockEntityRows(
     | 'workshop_tasks'
     | 'workshop_task_line_items'
     | 'parts_reservations'
-    | 'inventory_stocks',
+    | 'inventory_stocks'
+    | 'storage_locations',
   tenantId: string,
   ids: readonly string[],
 ): Promise<void> {
@@ -151,7 +162,7 @@ async function updateReservations(
       data,
     });
     if (updateResult.count !== 1) {
-      throw new ConflictException(
+      throw pickChangedConcurrentlyError(
         `Parts reservation ${plan.reservation.id} changed during staging. Refresh and retry.`,
       );
     }
@@ -187,7 +198,7 @@ async function incrementTaskVersions(
     data: { line_items_version: { increment: 1 } },
   });
   if (versionUpdate.count !== taskIds.length) {
-    throw new ConflictException(
+    throw pickChangedConcurrentlyError(
       'Workshop task changed during pick execution. Refresh and retry.',
     );
   }
@@ -223,6 +234,46 @@ export class WorkshopPickPartsService {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
     return { lines };
+  }
+
+  /** Staging totes of the active site with the holding order, and the free one to preselect. */
+  async getStagingTotes(orderId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const order = await this.prisma.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+      select: { id: true, staging_location_id: true },
+    });
+    if (!order) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
+    const totes = await loadStagingToteOptions(
+      this.prisma,
+      tenantId,
+      siteId,
+      orderId,
+    );
+    // The order's own tote stays usable even when another order also holds it (legacy shared totes).
+    const options = totes.map((tote) =>
+      tote.id === order.staging_location_id
+        ? { ...tote, occupiedByOrderNumber: null }
+        : tote,
+    );
+    const own = options.find((tote) => tote.id === order.staging_location_id);
+    return {
+      totes: options,
+      suggestedLocationId: own?.id ?? suggestFreeTote(options)?.id ?? null,
+    };
+  }
+
+  /** Free tote with the lowest code for an order without one (scanner path); same rule as the drawer. */
+  async findFreeToteId(): Promise<string | null> {
+    const totes = await loadStagingToteOptions(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+    );
+    return suggestFreeTote(totes)?.id ?? null;
   }
 
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
@@ -367,17 +418,13 @@ export class WorkshopPickPartsService {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
     if (!PICK_ELIGIBLE_ORDER_STATUSES.includes(order.status)) {
-      throw new UnprocessableEntityException(
-        `Workshop order status ${order.status} is not eligible for pick execution`,
-      );
+      throw pickOrderNotEligibleError(order.status);
     }
     if (
       order.staging_location_id &&
       order.staging_location_id !== destinationLocationId
     ) {
-      throw new ConflictException(
-        'Workshop order is already linked to a different staging location',
-      );
+      throw pickToteMismatchError();
     }
 
     const destinationLocation = await db.storageLocation.findFirst({
@@ -402,8 +449,20 @@ export class WorkshopPickPartsService {
       );
     }
     if (destinationLocation.type !== LocationType.staging_tote) {
-      throw new UnprocessableEntityException(
-        'Destination location is not a staging tote.',
+      throw pickDestinationNotToteError();
+    }
+    // Only a first assignment needs a free tote; an order keeps the tote it already holds. The row lock
+    // serializes two picks that want the same free tote until the first one has set it on its order.
+    if (!order.staging_location_id) {
+      await lockEntityRows(tx, 'storage_locations', tenantId, [
+        destinationLocationId,
+      ]);
+      await assertToteNotOccupied(
+        db,
+        tenantId,
+        siteId,
+        orderId,
+        destinationLocationId,
       );
     }
 
@@ -423,7 +482,7 @@ export class WorkshopPickPartsService {
         );
       } catch (error) {
         if (error instanceof ConflictException) {
-          throw new ConflictException(
+          throw pickChangedConcurrentlyError(
             `Inventory ATP changed before staging stock ${stock.id}. Refresh and retry.`,
           );
         }
@@ -451,7 +510,7 @@ export class WorkshopPickPartsService {
       data: { staging_location_id: destinationLocationId },
     });
     if (orderUpdateResult.count === 0) {
-      throw new ConflictException(
+      throw pickChangedConcurrentlyError(
         'Workshop order changed during pick execution. Refresh and retry.',
       );
     }
@@ -469,7 +528,7 @@ export class WorkshopPickPartsService {
     } = ctx;
     const orderId = ctx.orderId ?? ctx.order?.id;
     if (!orderId) {
-      throw new ConflictException(
+      throw pickChangedConcurrentlyError(
         'Workshop order ID missing from staging context',
       );
     }

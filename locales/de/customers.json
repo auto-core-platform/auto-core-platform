@@ -228,7 +228,8 @@
     },
     "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
-    "receivablesBadgeOpen": "Offen {{open}}"
+    "receivablesBadgeOpen": "Offen {{open}}",
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "dialog": {
     "editTitle": "Kunde bearbeiten",
@@ -236,6 +237,8 @@
     "updated": "Kunde aktualisiert",
     "created": "Kunde angelegt",
     "saveFailed": "Kunde konnte nicht gespeichert werden",
+    "openExisting": "Kunden öffnen",
+    "editEntries": "Bearbeiten",
     "createUnconfirmed": "Kunde nicht bestätigt. Bitte prüfen Sie die Kundenliste, bevor Sie ihn erneut anlegen.",
     "checkFields": "Bitte die markierten Felder prüfen.",
     "moreDetails": "Weitere Angaben",
@@ -261,6 +264,7 @@
     "addressSection": "Adresse",
     "saveChanges": "Änderungen speichern",
     "createCustomer": "Kunde anlegen",
+    "createAndOpen": "Anlegen und öffnen",
     "phone": "Telefon",
     "vatId": "UID",
     "street": "Straße",

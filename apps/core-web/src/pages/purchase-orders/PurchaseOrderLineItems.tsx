@@ -5,7 +5,11 @@ import { getErrorMessage } from "@/lib/error-utils";
 import { Trash2 } from "lucide-react";
 import { useDeletePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
-import { ENTITY_ACTION_IDS, executeEntityAction, type EntityActionDefinition } from "@/features/actions/entity-action";
+import {
+  ENTITY_ACTION_IDS,
+  executeEntityAction,
+  type EntityActionDefinition,
+} from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,6 +21,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
+import { JobReservationLink } from "./JobReservationLink";
+import { OverDeliveryNote } from "./ReceiveOverDelivery";
+import { purchaseOrderLineTotal } from "./purchase-order-total";
+import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
 import type { PurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 
 function QuantityCell({
@@ -112,7 +120,17 @@ function DeleteItemButton({
   );
 }
 
+function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: string }) {
+  return (
+    <>
+      {name}
+      {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+    </>
+  );
+}
+
 function LineItemRow({
+  orderId,
   item,
   highlighted,
   popped,
@@ -120,6 +138,7 @@ function LineItemRow({
   editable,
   onDelete,
 }: {
+  orderId: string;
   item: PurchaseOrderItem;
   highlighted: boolean;
   popped: boolean;
@@ -139,7 +158,10 @@ function LineItemRow({
       }`}
     >
       <TableCell>{sku}</TableCell>
-      <TableCell>{name}</TableCell>
+      <TableCell>
+        <ItemNameCell item={item} name={name} />
+        <OverDeliveryNote item={item} />
+      </TableCell>
       <TableCell className="text-right">
         <QuantityCell
           item={item}
@@ -155,10 +177,10 @@ function LineItemRow({
         {item.quantity - item.quantity_received}
       </TableCell>
       <TableCell className="text-right">
-        {item.unit_cost === null ||
-        item.unit_cost === undefined
-          ? t('placeholders.missing', { ns: 'common' })
-          : formatCurrency(item.unit_cost)}
+        <UnitCostCell orderId={orderId} item={item} editable={editable} />
+      </TableCell>
+      <TableCell className="text-right font-medium" data-testid="po-line-total">
+        {formatCurrency(purchaseOrderLineTotal(item))}
       </TableCell>
       <TableCell className="text-right">
         <DeleteItemButton
@@ -190,7 +212,10 @@ export function LineItemsTable({
   const deleteItem = useDeletePOItem();
 
   const handleDeleteItem = (itemId: string) => {
-    const deleteAction: EntityActionDefinition<{ orderId: string; itemId: string }, Record<string, never>> = {
+    const deleteAction: EntityActionDefinition<
+      { orderId: string; itemId: string },
+      Record<string, never>
+    > = {
       id: ENTITY_ACTION_IDS.purchaseOrderDeleteItem,
       kind: "run",
       label: t("purchaseOrders.detail.deleteItem"),
@@ -213,7 +238,12 @@ export function LineItemsTable({
               toast.success(t("purchaseOrders.detail.toast.itemDeleted"));
             },
             onError: (error) => {
-              toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.deleteItemFailed")));
+              toast.error(
+                getErrorMessage(
+                  error,
+                  t("purchaseOrders.detail.toast.deleteItemFailed"),
+                ),
+              );
             },
           },
         );
@@ -224,17 +254,24 @@ export function LineItemsTable({
 
   return (
     <div className="border rounded-md overflow-x-auto">
-      <Table className="min-w-[700px]">
+      <Table className="min-w-[640px]">
         <TableHeader>
           <TableRow>
             <TableHead>{t("columns.sku")}</TableHead>
             <TableHead>{t("columns.item")}</TableHead>
             <TableHead className="text-right">{t("columns.ordered")}</TableHead>
-            <TableHead className="text-right">{t("columns.received")}</TableHead>
-            <TableHead className="text-right">{t("columns.remaining")}</TableHead>
+            <TableHead className="text-right">
+              {t("columns.received")}
+            </TableHead>
+            <TableHead className="text-right">
+              {t("columns.remaining")}
+            </TableHead>
             <TableHead className="text-right">{t("columns.cost")}</TableHead>
-            <TableHead className="w-[100px]">
-              <span className="sr-only">{t("purchaseOrders.detail.lineActionsHeader")}</span>
+            <TableHead className="text-right">{t("columns.total")}</TableHead>
+            <TableHead className="w-12">
+              <span className="sr-only">
+                {t("purchaseOrders.detail.lineActionsHeader")}
+              </span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -242,6 +279,7 @@ export function LineItemsTable({
           {po.items.map((item: PurchaseOrderItem) => (
             <LineItemRow
               key={item.id}
+              orderId={po.id}
               item={item}
               highlighted={highlightedRowId === item.id}
               popped={poppedQtyRowId === item.id}

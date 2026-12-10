@@ -96,14 +96,14 @@ export function toMcpStockAgeReport(
 }
 
 /**
- * Invoiced vehicle margins for the period. The totals are the USED block of the domain
- * totals, which holds every sale; the NEW and DEMO blocks are always empty for margins.
+ * Invoiced vehicle margins for the period. The totals are the overall totals of the domain
+ * report (every sale, whatever its role); the per-role blocks are dropped.
  */
 export function toMcpStockMarginReport(
   report: StockMarginReport,
   scope: McpReportScope,
 ) {
-  const used = report.totals.by_inventory_role.USED;
+  const totals = report.totals;
   return {
     site_id: scope.siteId,
     period: toMcpPeriod(scope),
@@ -123,17 +123,17 @@ export function toMcpStockMarginReport(
       margin_taxed: row.margin_taxed,
     })),
     totals: {
-      count: used.count,
-      gross_margin_known_count: used.gross_margin_known_count,
-      gross_margin_unknown_count: used.gross_margin_unknown_count,
-      gross_margin_total: used.gross_margin_total,
-      gross_margin_average: used.gross_margin_average,
-      gross_margin_percent_average: used.gross_margin_percent_average,
-      sale_price_total: used.sale_price_total,
-      sale_price_average: used.sale_price_average,
-      cost_basis_total: used.cost_basis_total,
-      cost_basis_average: used.cost_basis_average,
-      days_to_sell_average: used.days_to_sell_average,
+      count: totals.count,
+      gross_margin_known_count: totals.gross_margin_known_count,
+      gross_margin_unknown_count: totals.gross_margin_unknown_count,
+      gross_margin_total: totals.gross_margin_total,
+      gross_margin_average: totals.gross_margin_average,
+      gross_margin_percent_average: totals.gross_margin_percent_average,
+      sale_price_total: totals.sale_price_total,
+      sale_price_average: totals.sale_price_average,
+      cost_basis_total: totals.cost_basis_total,
+      cost_basis_average: totals.cost_basis_average,
+      days_to_sell_average: totals.days_to_sell_average,
     },
     meta: toMcpPageMeta(report.meta.total, scope),
   };
@@ -232,31 +232,6 @@ export type McpPickerlDueVehicle = {
   > | null;
   pickerl_due: { due_month: string | null; status: PickerlDueStatus };
 };
-
-const PICKERL_STATUS_RANK: Record<PickerlDueStatus, number> = {
-  OVERDUE: 1,
-  DUE_SOON: 2,
-  OK: 3,
-  UNKNOWN: 4,
-};
-
-/**
- * Overdue first, then by due month, as the domain orders the list. The vehicle ID breaks
- * ties, so every offset page sees the same order and no row repeats or goes missing.
- */
-export function sortPickerlDueRows<T extends McpPickerlDueVehicle>(
-  rows: readonly T[],
-): T[] {
-  return [...rows].sort(
-    (left, right) =>
-      PICKERL_STATUS_RANK[left.pickerl_due.status] -
-        PICKERL_STATUS_RANK[right.pickerl_due.status] ||
-      (left.pickerl_due.due_month ?? '9999-99').localeCompare(
-        right.pickerl_due.due_month ?? '9999-99',
-      ) ||
-      left.id.localeCompare(right.id),
-  );
-}
 
 /**
  * One due row: the vehicle, the customer's name, the status, and the due date. The Pickerl

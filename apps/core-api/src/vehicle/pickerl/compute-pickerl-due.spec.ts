@@ -14,6 +14,7 @@ describe('computePickerlDue', () => {
       expected: {
         status: 'UNKNOWN',
         due_month: null,
+        warningCode: 'FIRST_REGISTRATION_MISSING',
       },
     },
     {
@@ -129,7 +130,7 @@ describe('computePickerlDue', () => {
       },
     },
     {
-      name: '2027-10 transition: still DUE_SOON on 2027-11-30',
+      name: '2027-10 transition: still IN_GRACE on 2027-11-30',
       vehicle: firstRegVehicle,
       records: [
         {
@@ -140,7 +141,7 @@ describe('computePickerlDue', () => {
       ],
       onDate: '2027-11-30',
       expected: {
-        status: 'DUE_SOON',
+        status: 'IN_GRACE',
         due_month: '2027-10',
       },
     },
@@ -161,7 +162,7 @@ describe('computePickerlDue', () => {
       },
     },
     {
-      name: '2027-06 transition: DUE_SOON on 2027-10-31',
+      name: '2027-06 transition: IN_GRACE on 2027-10-31',
       vehicle: firstRegVehicle,
       records: [
         {
@@ -172,7 +173,7 @@ describe('computePickerlDue', () => {
       ],
       onDate: '2027-10-31',
       expected: {
-        status: 'DUE_SOON',
+        status: 'IN_GRACE',
         due_month: '2027-06',
       },
     },
@@ -239,5 +240,105 @@ describe('computePickerlDue', () => {
       (warning) => warning.code === 'AUSTAUSCHPLAKETTE_NOT_TRACKED',
     );
     expect(austausch?.message).toContain('2024-04');
+  });
+
+  it('computes the due month from the latest inspection without Erstzulassung', () => {
+    const result = computePickerlDue(
+      { first_registration_date: null },
+      [
+        {
+          inspected_on: '2025-05-10',
+          plaketten_valid_until_year: 2026,
+          plaketten_valid_until_month: 5,
+        },
+      ],
+      new Date('2026-01-15T12:00:00.000Z'),
+    );
+
+    expect(result.due_month).toBe('2026-05');
+    expect(result.status).toBe('OK');
+    expect(
+      result.warnings.some((w) => w.code === 'FIRST_REGISTRATION_MISSING'),
+    ).toBe(false);
+  });
+
+  it('marks a vehicle without Erstzulassung overdue past the tolerance window', () => {
+    const result = computePickerlDue(
+      { first_registration_date: undefined },
+      [
+        {
+          inspected_on: '2023-05-10',
+          plaketten_valid_until_year: 2024,
+          plaketten_valid_until_month: 5,
+        },
+      ],
+      new Date('2026-01-15T12:00:00.000Z'),
+    );
+
+    expect(result.due_month).toBe('2024-05');
+    expect(result.status).toBe('OVERDUE');
+  });
+
+  describe('grace period (AUT-1809)', () => {
+    const record = (year: number, month: number) => [
+      {
+        inspected_on: '2025-01-10',
+        plaketten_valid_until_year: year,
+        plaketten_valid_until_month: month,
+      },
+    ];
+    const on = (date: string) => new Date(`${date}T10:00:00.000Z`);
+
+    it('shows a 08/2026 sticker on 2026-12-06 as IN_GRACE until 2026-12-31 with 25 days left', () => {
+      const result = computePickerlDue({}, record(2026, 8), on('2026-12-06'));
+
+      expect(result.status).toBe('IN_GRACE');
+      expect(result.latest_valid_until).toBe('2026-12-31');
+      expect(result.days_remaining).toBe(25);
+    });
+
+    it('keeps a 01/2027 sticker on 2026-12-06 as DUE_SOON (due month not yet over)', () => {
+      const result = computePickerlDue({}, record(2027, 1), on('2026-12-06'));
+
+      expect(result.status).toBe('DUE_SOON');
+      expect(result.latest_valid_until).toBe('2027-05-31');
+      expect(result.days_remaining).toBe(176);
+    });
+
+    it('marks a 07/2026 sticker on 2026-12-06 as OVERDUE without remaining days', () => {
+      const result = computePickerlDue({}, record(2026, 7), on('2026-12-06'));
+
+      expect(result.status).toBe('OVERDUE');
+      expect(result.latest_valid_until).toBe('2026-11-30');
+      expect(result.days_remaining).toBeNull();
+    });
+
+    it('counts the last tolerated day as 0 days left and the day after as OVERDUE', () => {
+      const lastDay = computePickerlDue({}, record(2026, 8), on('2026-12-31'));
+      const dayAfter = computePickerlDue({}, record(2026, 8), on('2027-01-01'));
+
+      expect(lastDay.status).toBe('IN_GRACE');
+      expect(lastDay.days_remaining).toBe(0);
+      expect(dayAfter.status).toBe('OVERDUE');
+    });
+
+    it('caps the end of the grace period at 2027-11-30 for 2027 due months', () => {
+      const result = computePickerlDue({}, record(2027, 10), on('2027-11-15'));
+
+      expect(result.status).toBe('IN_GRACE');
+      expect(result.latest_valid_until).toBe('2027-11-30');
+      expect(result.days_remaining).toBe(15);
+    });
+
+    it('has no remaining days for OK and UNKNOWN results', () => {
+      const ok = computePickerlDue({}, record(2028, 6), on('2026-12-06'));
+      const unknown = computePickerlDue({}, [], on('2026-12-06'));
+
+      expect(ok.status).toBe('OK');
+      expect(ok.days_remaining).toBeNull();
+      expect(unknown.status).toBe('UNKNOWN');
+      expect(unknown.latest_valid_until).toBeNull();
+      expect(unknown.days_remaining).toBeNull();
+    });
   });
 });

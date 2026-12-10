@@ -1,7 +1,49 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+} from 'class-validator';
+import {
+  ESTIMATE_STATES_PATTERN,
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+} from '../workshop-order-estimate-state.js';
 
-export class FindAllWorkshopOrdersQueryDto {
+export class WorkshopOrderStatusScheduleFilterDto {
+  @ApiPropertyOptional({
+    description:
+      'Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).',
+  })
+  @IsOptional()
+  @Matches(/^[A-Z_]+(,[A-Z_]+)*$/)
+  statuses?: string;
+
+  @ApiPropertyOptional({
+    description: 'Only orders scheduled at or after this instant (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledFrom?: string;
+
+  @ApiPropertyOptional({
+    description: 'Only orders scheduled before this instant (ISO 8601).',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledBefore?: string;
+
+  @ApiPropertyOptional({
+    description: `Comma-separated KVA states (${WORKSHOP_ORDER_ESTIMATE_STATES.join(', ')}): only orders whose newest estimate version is in one of them.`,
+  })
+  @IsOptional()
+  @Matches(ESTIMATE_STATES_PATTERN)
+  estimateStates?: string;
+}
+
+export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     description:
       'Free-text search term for order number, customer, plate, or vehicle',
@@ -75,7 +117,7 @@ export class FindAllWorkshopOrdersQueryDto {
   limit?: string;
 }
 
-export class WorkshopOrdersCappedCountQueryDto {
+export class WorkshopOrdersCappedCountQueryDto extends WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     description: 'Same search as the workshop order list',
   })

@@ -6,6 +6,24 @@ import { Select, SelectTrigger, SelectValue } from './select'
 
 afterEach(cleanup)
 
+describe('coarse pointer touch floor (AUT-1262)', () => {
+  it.each(['h-6', 'h-7', 'h-8', 'h-7 text-xs'])('Input keeps the coarse floor and text-base when a call site sets %s', (className) => {
+    render(<Input aria-label="Hours" className={className} />)
+    expect(screen.getByLabelText('Hours')).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:text-base')
+  })
+
+  it.each(['h-7', 'h-8'])('SelectTrigger keeps the coarse floor when a call site sets %s', (className) => {
+    render(
+      <Select>
+        <SelectTrigger aria-label="Status" className={className}>
+          <SelectValue placeholder="Pick" />
+        </SelectTrigger>
+      </Select>,
+    )
+    expect(screen.getByLabelText('Status')).toHaveClass('pointer-coarse:min-h-11')
+  })
+})
+
 describe('mobile input font sizing', () => {
   it('keeps Input at text-base below md', () => {
     render(<Input aria-label="Amount" />)

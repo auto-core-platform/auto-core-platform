@@ -5,9 +5,13 @@ export const DE_WORKSHOP = {
   board: {
     title: deWorkshop.board.title,
     viewMode: deWorkshop.board.viewMode,
+    search: deWorkshop.board.search,
+    day: deWorkshop.board.day,
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
+    presence: deWorkshop.board.presence,
     emptyColumn: deWorkshop.board.emptyColumn,
+    completed: deWorkshop.board.completed,
     emptyResources: deWorkshop.board.emptyResources,
     loadError: deWorkshop.board.loadError,
     assignError: deWorkshop.board.assignError,
@@ -19,6 +23,7 @@ export const DE_WORKSHOP = {
   mechanic: {
     queue: {
       title: deWorkshop.mechanic.queue.title,
+      searchAria: deWorkshop.mechanic.queue.searchAria,
     },
     taskDetail: {
       diagnostics: deWorkshop.mechanic.taskDetail.diagnostics,
@@ -29,6 +34,13 @@ export const DE_WORKSHOP = {
   },
   orderHeader: {
     orderInfo: deWorkshop.orderHeader.orderInfo,
+    mileage: deWorkshop.orderHeader.mileage,
+    fuel: deWorkshop.orderHeader.fuel,
+    loanerOpenTitle: deWorkshop.orderHeader.loanerOpenTitle,
+    loanerOpenReturn: deWorkshop.orderHeader.loanerOpenReturn,
+    loanerReservedTitle: deWorkshop.orderHeader.loanerReservedTitle,
+    loanerOpenNoShow: deWorkshop.orderHeader.loanerOpenNoShow,
+    loanerOpenCancel: deWorkshop.orderHeader.loanerOpenCancel,
   },
   orders: {
     list: {
@@ -52,6 +64,7 @@ export const DE_WORKSHOP = {
   planner: {
     page: deWorkshop.planner.page,
     createSheet: deWorkshop.planner.createSheet,
+    onlineRequest: deWorkshop.planner.onlineRequest,
     viewMode: deWorkshop.planner.viewMode,
     grid: deWorkshop.planner.grid,
     overlap: deWorkshop.planner.overlap,
@@ -61,6 +74,7 @@ export const DE_WORKSHOP = {
     cell: deWorkshop.capacity.cell,
     weekGrid: deWorkshop.capacity.weekGrid,
     chip: deWorkshop.capacity.chip,
+    move: deWorkshop.capacity.move,
     slots: deWorkshop.capacity.slots,
   },
   orderIntake: {
@@ -73,6 +87,7 @@ export const DE_WORKSHOP = {
   pick: {
     queue: deWorkshop.pick.queue,
     drawer: deWorkshop.pick.drawer,
+    requests: deWorkshop.pick.requests,
   },
   warranty: {
     editor: deWorkshop.warranty.editor,

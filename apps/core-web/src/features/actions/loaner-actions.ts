@@ -1,13 +1,14 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, FileText, LogIn, LogOut, Printer, UserX } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, FileText, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 
-import type { LoanerBooking } from '@/api/loaner-vehicles'
+import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { can } from '@/access/access'
+import type { PermissionId } from '@/access/permission-ids.generated'
 import {
   ENTITY_ACTION_IDS,
   type EntityActionChild,
@@ -35,19 +36,33 @@ export type LoanerBookingsActionRecord = {
 
 /** The fleet page: the add action needs no vehicle, booking needs the selected one. */
 export type LoanerFleetActionRecord = {
-  vehicle: { id: string } | null
+  /** Status and active flag gate the maintenance, retire and remove actions; without them only id-based actions apply. */
+  vehicle: {
+    id: string
+    displayName?: string
+    status?: LoanerVehicle['status']
+    active?: boolean
+  } | null
 }
 
 /** Handlers of the loaner page. Without them (palette) an action opens the page with `?action=<id>`. */
 export type LoanerPageHandlers = {
   addVehicle?: () => void
   book?: () => void
+  /** Opens the dialog of the fleet vehicle action (edit, maintenance, retire, remove) for that vehicle. */
+  openVehicleDialog?: (mode: LoanerVehicleDialogMode, vehicleId: string) => void
   handOver?: (bookingId: string) => void
-  return?: (bookingId: string) => void
+  /** Returns false when it could not open the dialog in place, so the action falls back to the loaner page. */
+  return?: (bookingId: string) => boolean | void
+  extend?: (bookingId: string) => void
 }
+
+export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove'
 
 export type LoanerActionContext = {
   navigate: NavigateFunction
+  /** Puts a vehicle back to bookable through the same mutation as the page (toast and invalidation included). */
+  makeLoanerVehicleAvailable?: (vehicleId: string) => void | Promise<void>
   /** Cancels through the same mutation as the page (toast and invalidation included). */
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
   /** Marks a reservation as no-show through the same mutation as the page. */
@@ -113,8 +128,22 @@ export async function runMarkLoanerNoShow(
   }
 }
 
+export async function runMakeLoanerVehicleAvailable(
+  vehicleId: string,
+  update: (input: { id: string; data: { status: 'AVAILABLE'; active: true } }) => Promise<unknown>,
+  t: TFunction<'workshop'>,
+) {
+  try {
+    await update({ id: vehicleId, data: { status: 'AVAILABLE', active: true } })
+    toast.success(t('loaner.toast.vehicleAvailable'))
+  } catch (error: unknown) {
+    toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+  }
+}
+
 type BookingSpec = {
   id: string
+  permission: PermissionId
   label: string
   icon: EntityActionDefinition<LoanerBookingsActionRecord, LoanerActionContext>['icon']
   kind: 'run' | 'navigate' | 'dialog'
@@ -156,7 +185,7 @@ function bookingAction(t: TFunction<'workshop'>, spec: BookingSpec): LoanerBooki
     kind: spec.kind,
     label: spec.label,
     icon: spec.icon,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: (access) => can(access, spec.permission),
     isEnabled: (record) => record.bookings.some(spec.isAvailable),
     children,
     run: () => undefined,
@@ -172,6 +201,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
   return [
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingHandOver,
+      permission: 'loaner.booking.hand_over',
       kind: 'dialog',
       label: t('registryActions.loanerHandOver'),
       icon: LogOut,
@@ -183,17 +213,32 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingReturn,
+      permission: 'loaner.booking.return',
       kind: 'dialog',
       label: t('registryActions.loanerReturn'),
       icon: LogIn,
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
-        if (context.page?.return) context.page.return(booking.id)
+        if (context.page?.return?.(booking.id) === false || !context.page?.return) {
+          openOnLoanerPage(booking, context, childId)
+        }
+      },
+    }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingExtend,
+      permission: 'loaner.booking.update',
+      kind: 'dialog',
+      label: t('registryActions.loanerExtend'),
+      icon: CalendarPlus,
+      isAvailable: (booking) => booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.extend) context.page.extend(booking.id)
         else openOnLoanerPage(booking, context, childId)
       },
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingProtocol,
+      permission: 'loaner.booking.hand_over',
       kind: 'navigate',
       label: t('registryActions.loanerProtocol'),
       icon: FileText,
@@ -202,6 +247,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingNoShow,
+      permission: 'loaner.booking.no_show',
       kind: 'run',
       label: t('registryActions.loanerNoShow'),
       icon: UserX,
@@ -222,6 +268,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingCancel,
+      permission: 'loaner.booking.cancel',
       kind: 'run',
       label: t('registryActions.loanerCancel'),
       icon: Ban,
@@ -251,7 +298,7 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       kind: 'dialog',
       label: t('registryActions.loanerAddVehicle'),
       icon: CarFront,
-      isAllowed: canOpenBackOfficeDetail,
+      isAllowed: (access) => can(access, 'loaner.vehicle.create'),
       isEnabled: () => true,
       run: (_record, context) => {
         if (context.page?.addVehicle) context.page.addVehicle()
@@ -263,8 +310,13 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       kind: 'dialog',
       label: t('registryActions.loanerBook'),
       icon: CalendarPlus,
-      isAllowed: canOpenBackOfficeDetail,
-      isEnabled: (record) => record.vehicle !== null,
+      isAllowed: (access) => can(access, 'loaner.booking.create'),
+      // Maintenance, retired and inactive vehicles are not bookable (the API answers LOANER_FLEET_NOT_BOOKABLE).
+      isEnabled: (record) =>
+        record.vehicle !== null &&
+        record.vehicle.active !== false &&
+        record.vehicle.status !== 'MAINTENANCE' &&
+        record.vehicle.status !== 'RETIRED',
       run: (record, context) => {
         if (context.page?.book) {
           context.page.book()
@@ -276,6 +328,94 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
         )
       },
     },
+    ...createLoanerVehicleManageActions(t),
+  ]
+}
+
+type VehicleDialogSpec = {
+  id: string
+  mode: LoanerVehicleDialogMode
+  label: string
+  icon: LoanerFleetActionDefinition['icon']
+  permission: 'loaner.vehicle.update' | 'loaner.vehicle.delete'
+  isAvailable: (vehicle: NonNullable<LoanerFleetActionRecord['vehicle']>) => boolean
+}
+
+function vehicleDialogAction(spec: VehicleDialogSpec): LoanerFleetActionDefinition {
+  return {
+    id: spec.id,
+    kind: 'dialog',
+    label: spec.label,
+    icon: spec.icon,
+    isAllowed: (access) => can(access, spec.permission),
+    isEnabled: (record) => record.vehicle !== null && spec.isAvailable(record.vehicle),
+    run: (record, context) => {
+      if (!record.vehicle) return
+      if (context.page?.openVehicleDialog) {
+        context.page.openVehicleDialog(spec.mode, record.vehicle.id)
+        return
+      }
+      context.navigate(loanerPagePath({ [LOANER_VEHICLE_SEARCH_PARAM]: record.vehicle.id }, spec.id))
+    },
+  }
+}
+
+/** Fleet maintenance of one loaner vehicle: edit, workshop/retire status, put back, remove. */
+function createLoanerVehicleManageActions(t: TFunction<'workshop'>): LoanerFleetActionDefinition[] {
+  const bookable = (vehicle: { status?: LoanerVehicle['status']; active?: boolean }) =>
+    vehicle.active !== false && vehicle.status === 'AVAILABLE'
+  return [
+    vehicleDialogAction({
+      id: ENTITY_ACTION_IDS.loanerVehicleEdit,
+      mode: 'edit',
+      label: t('registryActions.loanerEditVehicle'),
+      icon: Pencil,
+      permission: 'loaner.vehicle.update',
+      isAvailable: () => true,
+    }),
+    vehicleDialogAction({
+      id: ENTITY_ACTION_IDS.loanerVehicleMaintenance,
+      mode: 'maintenance',
+      label: t('registryActions.loanerMaintenance'),
+      icon: Wrench,
+      permission: 'loaner.vehicle.update',
+      isAvailable: bookable,
+    }),
+    {
+      id: ENTITY_ACTION_IDS.loanerVehicleAvailable,
+      kind: 'run',
+      label: t('registryActions.loanerAvailable'),
+      icon: RotateCcw,
+      isAllowed: (access) => can(access, 'loaner.vehicle.update'),
+      isEnabled: (record) =>
+        record.vehicle !== null &&
+        (record.vehicle.status === 'MAINTENANCE' ||
+          record.vehicle.status === 'RETIRED' ||
+          record.vehicle.active === false),
+      run: (record, context) => {
+        if (!record.vehicle) return
+        if (context.makeLoanerVehicleAvailable) return context.makeLoanerVehicleAvailable(record.vehicle.id)
+        context.navigate(
+          loanerPagePath({ [LOANER_VEHICLE_SEARCH_PARAM]: record.vehicle.id }, ENTITY_ACTION_IDS.loanerVehicleAvailable),
+        )
+      },
+    },
+    vehicleDialogAction({
+      id: ENTITY_ACTION_IDS.loanerVehicleRetire,
+      mode: 'retire',
+      label: t('registryActions.loanerRetire'),
+      icon: Power,
+      permission: 'loaner.vehicle.update',
+      isAvailable: (vehicle) => vehicle.status !== 'RETIRED' && vehicle.status !== 'ON_LOAN' && vehicle.active !== false,
+    }),
+    vehicleDialogAction({
+      id: ENTITY_ACTION_IDS.loanerVehicleRemove,
+      mode: 'remove',
+      label: t('registryActions.loanerRemove'),
+      icon: Trash2,
+      permission: 'loaner.vehicle.delete',
+      isAvailable: (vehicle) => vehicle.status !== 'ON_LOAN',
+    }),
   ]
 }
 
@@ -288,7 +428,7 @@ export function createLoanerBookingPrintAction(
     kind: 'run',
     label: t('registryActions.loanerPrint'),
     icon: Printer,
-    isAllowed: canOpenBackOfficeDetail,
+    isAllowed: (access) => can(access, 'loaner.booking.hand_over'),
     isEnabled: () => true,
     run: () => window.print(),
   }
