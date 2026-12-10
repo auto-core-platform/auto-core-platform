@@ -21,8 +21,8 @@ function openingHours() {
 function start(daysAhead: number, minutes = 0): Date {
   const day = new Date(Date.now() + daysAhead * DAY_MS);
   day.setUTCHours(11, minutes, 0, 0);
-  // Sunday has no opening hours (Saturday is rolled too, to stay clear of it): roll a weekend forward so the test does not depend on the weekday it runs.
-  while ([0, 6].includes(day.getUTCDay())) {
+  // Opening hours cover weekdays only: roll a weekend date forward to Monday.
+  while (day.getUTCDay() === 0 || day.getUTCDay() === 6) {
     day.setTime(day.getTime() + DAY_MS);
   }
   return day;
