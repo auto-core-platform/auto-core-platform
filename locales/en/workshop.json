@@ -1196,7 +1196,11 @@
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
     "noResults": "No results found.",
-    "registerNew": "Register new vehicle"
+    "registerNew": "Register new vehicle",
+    "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
+    "openOrder": "Open order",
+    "acceptAppointment": "Accept appointment"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
