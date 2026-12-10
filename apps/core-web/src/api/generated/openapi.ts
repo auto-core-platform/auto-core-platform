@@ -12500,7 +12500,38 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
+            /**
+             * @description Site-wide available hours that day: open window times the number of active bays.
+             * @example 28.5
+             */
+            availableHours: number;
+            /**
+             * @description Site-wide free hours: available minus booked, never below 0.
+             * @example 22
+             */
+            freeHours: number;
+            /**
+             * @description Booked / available in percent (one decimal). Null when nothing is available.
+             * @example 22.8
+             */
+            utilizationPercent: number | null;
             holidayName?: string | null;
+        };
+        WorkshopCapacityTotalsDto: {
+            /** @example 171 */
+            availableHours: number;
+            /** @example 48.5 */
+            bookedHours: number;
+            /**
+             * @description Free hours from today on (past days no longer count), never below 0.
+             * @example 122.5
+             */
+            freeHours: number;
+            /**
+             * @description Week booked / available in percent. Null when nothing is available.
+             * @example 28.4
+             */
+            utilizationPercent: number | null;
         };
         WorkshopCapacityOrderDto: {
             orderId: string;
@@ -12569,6 +12600,7 @@ export interface components {
              */
             weekStart: string;
             days: components["schemas"]["WorkshopCapacityDayDto"][];
+            totals: components["schemas"]["WorkshopCapacityTotalsDto"];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
             /** @description Active orders without a bay, one cell per day (no capacity of their own). */
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
@@ -12657,6 +12689,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @enum {string} */
+        WorkshopOrderStatus: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+        WorkshopSearchActiveOrderDto: {
+            id: string;
+            order_number: string;
+            status: components["schemas"]["WorkshopOrderStatus"];
+            /** Format: date-time */
+            scheduled_start_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -12724,6 +12767,76 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+            active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+        };
+        WorkshopSearchCustomerVehicleDto: {
+            /**
+             * @description Indicates whether the request was executed in dry-run mode
+             * @example true
+             */
+            dry_run?: boolean;
+            /** @description List of changes that would occur if executed without dry_run */
+            would_change?: components["schemas"]["WouldChangeItemDto"][];
+            readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
+            open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
+            make_brand_id?: number | null;
+            hsn?: string | null;
+            tsn?: string | null;
+            identity_keys?: {
+                [key: string]: unknown;
+            } | null;
+            identity_input_fingerprint?: string | null;
+            /** Format: date-time */
+            identity_resolved_at?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
+            customer_id?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
+            co2_wltp_g_km?: number | null;
+            co2_nedc_g_km?: number | null;
+            typenschein_no?: string | null;
+            nova_class?: string | null;
+            emission_class?: string | null;
+            customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
+            pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: parties active today, each with role and customer. */
+            parties?: components["schemas"]["VehiclePartyResponseDto"][];
+            /** @description Detail only: open service-due notices, soonest first (read only). */
+            open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** Format: date-time */
+            last_contacted_at?: string | null;
+            /** @enum {string|null} */
+            last_contact_channel?: "PHONE" | "EMAIL" | "SMS" | "IN_PERSON" | "POST" | null;
+            last_contact_by?: string | null;
+            /** @enum {string|null} */
+            last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
+            phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
+            custom_fields?: {
+                [key: string]: unknown;
+            };
+            active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**
@@ -12768,7 +12881,7 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            vehicles: components["schemas"]["VehicleResponseDto"][];
+            vehicles: components["schemas"]["WorkshopSearchCustomerVehicleDto"][];
         };
         WorkshopSearchDataDto: {
             vehicles: components["schemas"]["WorkshopSearchVehicleDto"][];
@@ -12784,6 +12897,8 @@ export interface components {
             data: components["schemas"]["WorkshopSearchDataDto"];
             meta: components["schemas"]["WorkshopSearchMetaDto"];
         };
+        /** @enum {string} */
+        BoardPresenceStatus: "PRESENT" | "PAUSED" | "AT_DOCTOR" | "ON_LEAVE" | "NOT_PRESENT" | "UNKNOWN";
         WorkshopMechanicDto: {
             id: string;
             name: string;
@@ -12791,6 +12906,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            presenceStatus: components["schemas"]["BoardPresenceStatus"];
+            /** Format: date-time */
+            presentSince: string | null;
+            /** @description YYYY-MM-DD */
+            leaveUntil: string | null;
             /**
              * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
              * @example 7.7
@@ -12868,6 +12988,11 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             /**
+             * @description KVA state of the newest estimate version (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
+            /**
              * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
              * @example 2.5
              */
@@ -12919,7 +13044,7 @@ export interface components {
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
         /** @enum {string} */
-        WorkshopOrderStatus: "SCHEDULED" | "INTAKE";
+        WorkshopOrderCreateStatus: "SCHEDULED" | "INTAKE";
         CreateWorkshopOrderDto: {
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
@@ -12933,7 +13058,7 @@ export interface components {
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
-            status?: components["schemas"]["WorkshopOrderStatus"];
+            status?: components["schemas"]["WorkshopOrderCreateStatus"];
             /** Format: uuid */
             bayId?: string;
             /** Format: uuid */
@@ -13095,6 +13220,11 @@ export interface components {
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /**
+             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -16137,6 +16267,11 @@ export interface components {
             plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
+            /**
+             * Format: date
+             * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
+             */
+            owner_valid_from?: string;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -18961,8 +19096,8 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
-            /** Format: uuid */
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            /** @description Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77). */
             id: string;
             title: string;
             subtitle: string | null;
@@ -18986,7 +19121,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -25772,6 +25907,8 @@ export interface operations {
                 cursor?: string;
                 /** @description When set, only orders for this customer are returned (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Page number */
@@ -25850,6 +25987,8 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */

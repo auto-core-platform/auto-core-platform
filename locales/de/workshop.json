@@ -188,6 +188,14 @@
     "statusWaitingHintAria": "Hinweis zu Wartet",
     "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
+    "presence": {
+      "present": "da seit {{time}}",
+      "paused": "Pause",
+      "atDoctor": "Beim Arzt",
+      "onLeave": "Urlaub bis {{date}}",
+      "notPresent": "noch nicht da",
+      "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
+    },
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
@@ -526,6 +534,23 @@
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Entwurf",
+      "PENDING": "ausstehend",
+      "APPROVED": "freigegeben",
+      "DECLINED": "abgelehnt",
+      "EXPIRED": "abgelaufen",
+      "DEVIATES": "weicht ab"
+    },
+    "DRAFT": "KVA Entwurf",
+    "PENDING": "KVA ausstehend",
+    "APPROVED": "KVA freigegeben",
+    "DECLINED": "KVA abgelehnt",
+    "EXPIRED": "KVA abgelaufen",
+    "DEVIATES": "KVA weicht ab",
+    "filterTitle": "KVA-Stand"
+  },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
     "assign": "Zuweisen",
@@ -770,6 +795,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
+        "estimate": "KVA",
         "opened": "Eröffnet",
         "status": "Status"
       }
@@ -864,6 +890,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Hebebühne: {{bay}}",
@@ -1037,6 +1064,8 @@
     "fuelRange": "0–100 erforderlich",
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
+    "checkInLater": "Check-in später",
+    "successCheckInLater": "Service gestartet. Check-in später am Tablet.",
     "success": "Service gestartet",
     "error": "Service konnte nicht gestartet werden",
     "loaner": {
@@ -1119,6 +1148,10 @@
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
+      "total": "Gesamt",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} frei · {{percent}}",
+      "totalHigh": "Hohe Auslastung",
       "inactiveBay": "inaktiv"
     },
     "dayView": {
@@ -1154,6 +1187,8 @@
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "weekTotal": "Woche gesamt",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
@@ -1239,7 +1274,11 @@
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
     "noResults": "Keine Treffer.",
-    "registerNew": "Neues Fahrzeug anlegen"
+    "registerNew": "Neues Fahrzeug anlegen",
+    "orderScheduled": "Termin {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
+    "openOrder": "Auftrag öffnen",
+    "acceptAppointment": "Termin annehmen"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
