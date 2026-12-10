@@ -1,4 +1,4 @@
-import type { WorkshopCapacityBay, WorkshopCapacityCell, WorkshopCapacityWeek } from '@/api/workshop'
+import type { WorkshopCapacityBay, WorkshopCapacityCell, WorkshopCapacityOrder, WorkshopCapacityWeek } from '@/api/workshop'
 import { buildMoveOptions, listSpaceOnSameDay } from '@/features/workshop/capacity/capacity-move'
 import { useCapacityOrderMove } from './use-capacity-order-move'
 
@@ -8,7 +8,10 @@ export function useCapacityCellActions(week: WorkshopCapacityWeek) {
   return (bay: WorkshopCapacityBay, cell: WorkshopCapacityCell) => ({
     bayId: bay.id,
     space: cell.isOverbooked ? listSpaceOnSameDay(week, bay.id, cell.date) : [],
-    moveOptions: bay.isActive === false || cell.date < week.today ? undefined : buildMoveOptions(week, bay.id, cell.date),
+    moveOptionsFor:
+      bay.isActive === false || cell.date < week.today
+        ? undefined
+        : (order: WorkshopCapacityOrder) => buildMoveOptions(week, bay.id, cell.date, order),
     movingId,
     onMove: move,
   })

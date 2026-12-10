@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, workshopKeys, workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { clampStartToNow, dayDeltaToDate, shiftSchedule, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
-import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorStatus, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
 /** Moves an order to another bay and/or day; the API scopes the order to the active tenant and site. */
 export function useCapacityOrderMove(timezone: string, today: string) {
@@ -41,7 +41,11 @@ export function useCapacityOrderMove(timezone: string, today: string) {
         await queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'capacity'] })
         toast.success(t('capacity.move.done'))
       } catch (error) {
-        toast.error(getPermissionAwareErrorMessage(error, t('capacity.move.failed')))
+        toast.error(
+          getErrorStatus(error) === 409
+            ? t('capacity.move.occupied')
+            : getPermissionAwareErrorMessage(error, t('capacity.move.failed')),
+        )
       } finally {
         setMovingId(null)
       }

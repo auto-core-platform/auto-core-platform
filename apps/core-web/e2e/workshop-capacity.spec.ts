@@ -1120,7 +1120,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
     await page.getByRole('menuitem', { name: 'Bay 3' }).click()
 
-    await expectToastShown(page, C.move.failed)
+    await expectToastShown(page, C.move.occupied)
     await expect(page.getByRole('cell', { name: /Bay 2, Di\., 13\. Okt/ }).getByRole('link', { name: /WO-DEMO-202/ })).toBeVisible()
     await attach(page, testInfo, 'capacity-move-failed-de-1280')
   })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { WorkshopCapacityWeek } from '@/api/workshop'
+import type { WorkshopCapacityOrder, WorkshopCapacityWeek } from '@/api/workshop'
 import {
   buildCapacityCellPlannerHref,
   buildMoveOptions,
@@ -10,14 +10,31 @@ import {
   shiftSchedule,
 } from './capacity-move'
 
-function cell(date: string, capacityHours: number, bookedHours: number) {
+function order(id: string, startAt: string | null, hours: number, extra: Partial<WorkshopCapacityOrder> = {}) {
+  return {
+    orderId: id,
+    orderNumber: id,
+    status: 'SCHEDULED',
+    occupancyKind: 'BOOKING',
+    plannedLaborHours: hours,
+    dayIndex: 1,
+    dayCount: 1,
+    scheduledStartAt: startAt,
+    carriedOverFrom: null,
+    ...extra,
+  } as WorkshopCapacityOrder
+}
+
+const MOVER = order('mover', '2026-12-07T07:00:00.000Z', 3)
+
+function cell(date: string, capacityHours: number, bookedHours: number, orders: WorkshopCapacityOrder[] = []) {
   return {
     date,
     capacityHours,
     bookedHours,
     freeHours: Math.max(0, capacityHours - bookedHours),
     isOverbooked: bookedHours > capacityHours,
-    orders: [],
+    orders,
   }
 }
 
@@ -47,7 +64,7 @@ describe('capacity move helpers', () => {
   })
 
   it('offers other bays with room that day and other days with room on the same bay', () => {
-    expect(buildMoveOptions(week, 'b1', '2026-12-07')).toEqual({
+    expect(buildMoveOptions(week, 'b1', '2026-12-07', MOVER)).toEqual({
       bays: [
         { bayId: 'b2', name: 'Bay 2' },
         { bayId: 'b3', name: 'Bay 3' },
@@ -57,7 +74,7 @@ describe('capacity move helpers', () => {
   })
 
   it('leaves out full and closed cells', () => {
-    expect(buildMoveOptions(week, 'b3', '2026-12-08')).toEqual({
+    expect(buildMoveOptions(week, 'b3', '2026-12-08', MOVER)).toEqual({
       bays: [{ bayId: 'b1', name: 'Bay 1' }],
       days: [{ date: '2026-12-07' }],
     })
@@ -85,8 +102,8 @@ describe('capacity move helpers', () => {
 
   it('leaves out past days and offers nothing for chips in past cells', () => {
     const later = { ...week, today: '2026-12-08' } as WorkshopCapacityWeek
-    expect(buildMoveOptions(later, 'b1', '2026-12-08').days).toEqual([])
-    expect(buildMoveOptions(later, 'b1', '2026-12-07')).toEqual({ bays: [], days: [] })
+    expect(buildMoveOptions(later, 'b1', '2026-12-08', MOVER).days).toEqual([])
+    expect(buildMoveOptions(later, 'b1', '2026-12-07', MOVER)).toEqual({ bays: [], days: [] })
   })
 
   it('moves a changed start in the past to the next quarter hour from now, keeping the duration', () => {
@@ -97,5 +114,44 @@ describe('capacity move helpers', () => {
     })
     const future = { startIso: '2026-12-10T12:00:00.000Z', endIso: '2026-12-10T13:00:00.000Z' }
     expect(clampStartToNow(future.startIso, future.endIso, now)).toEqual(future)
+  })
+
+  it('leaves out targets where the order would overlap an order there (the API answers 409)', () => {
+    const busy = {
+      ...week,
+      bays: [
+        { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 3), cell('2026-12-08', 9.5, 3, [order('x', '2026-12-08T08:00:00.000Z', 3)])] },
+        // 07:00-10:00 is taken from 08:00 to 14:00 on Bay 2 (overlap); Bay 3 is busy only after the order ends.
+        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 6, [order('y', '2026-12-07T08:00:00.000Z', 6)]), cell('2026-12-08', 9.5, 0)] },
+        { id: 'b3', name: 'Bay 3', isActive: true, days: [cell('2026-12-07', 9.5, 3, [order('z', '2026-12-07T10:00:00.000Z', 3)]), cell('2026-12-08', 9.5, 0)] },
+      ],
+    } as unknown as WorkshopCapacityWeek
+    const options = buildMoveOptions(busy, 'b1', '2026-12-07', MOVER)
+    expect(options.bays).toEqual([{ bayId: 'b3', name: 'Bay 3' }])
+    // Tue 08.12.: order x occupies 08:00-11:00 UTC, the mover (shifted one day) 07:00-10:00 UTC.
+    expect(options.days).toEqual([])
+  })
+
+  it('ignores untimed and multi-day orders and the order itself when checking overlap', () => {
+    const cells = {
+      ...week,
+      bays: [
+        { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 3, [MOVER])] },
+        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 4, [order('floor', null, 2), order('multi', '2026-12-04T07:00:00.000Z', 2, { dayCount: 3 })])] },
+      ],
+    } as unknown as WorkshopCapacityWeek
+    expect(buildMoveOptions(cells, 'b1', '2026-12-07', MOVER).bays).toEqual([{ bayId: 'b2', name: 'Bay 2' }])
+  })
+
+  it('lands a carried-over order on the cell day when checking a bay target', () => {
+    const carried = order('old', '2026-12-04T07:00:00.000Z', 3, { carriedOverFrom: '2026-12-04' })
+    const cells = {
+      ...week,
+      bays: [
+        { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 3, [carried])] },
+        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 3, [order('y', '2026-12-07T08:00:00.000Z', 3)])] },
+      ],
+    } as unknown as WorkshopCapacityWeek
+    expect(buildMoveOptions(cells, 'b1', '2026-12-07', carried).bays).toEqual([])
   })
 })

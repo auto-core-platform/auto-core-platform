@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import type { WorkshopCapacityCell } from '@/api/workshop'
+import type { WorkshopCapacityCell, WorkshopCapacityOrder } from '@/api/workshop'
 import { cn } from '@/lib/utils'
 import { i18n } from '@/lib/i18n'
 import { describeCellHours, formatHours } from '@/features/workshop/capacity/capacity-format'
@@ -25,7 +25,7 @@ type CapacityCellProps = {
   bayId?: string
   /** Free hours on other bays the same day, shown on overbooked cells. */
   space?: CapacitySpaceHint[]
-  moveOptions?: CapacityMoveOptions
+  moveOptionsFor?: (order: WorkshopCapacityOrder) => CapacityMoveOptions
   movingId?: string | null
   onMove?: (request: CapacityMoveRequest) => void
 }
@@ -108,9 +108,9 @@ function CapacityCellHeader({
   return <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
 }
 
-type CapacityCellOrdersProps = Pick<CapacityCellProps, 'cell' | 'timezone' | 'moveOptions' | 'movingId' | 'onMove'>
+type CapacityCellOrdersProps = Pick<CapacityCellProps, 'cell' | 'timezone' | 'moveOptionsFor' | 'movingId' | 'onMove'>
 
-function CapacityCellOrders({ cell, timezone, moveOptions, movingId, onMove }: CapacityCellOrdersProps) {
+function CapacityCellOrders({ cell, timezone, moveOptionsFor, movingId, onMove }: CapacityCellOrdersProps) {
   if (cell.orders.length === 0) return null
   return (
     <ul className="flex flex-col gap-1.5">
@@ -119,13 +119,13 @@ function CapacityCellOrders({ cell, timezone, moveOptions, movingId, onMove }: C
           <div className="min-w-0 flex-1">
             <CapacityOrderChip order={order} timezone={timezone} />
           </div>
-          {onMove && moveOptions && order.status === 'SCHEDULED' ? (
+          {onMove && moveOptionsFor && order.status === 'SCHEDULED' ? (
             <CapacityMoveMenu
               orderId={order.orderId}
               orderNumber={order.orderNumber}
               date={cell.date}
               timezone={timezone}
-              options={moveOptions}
+              options={moveOptionsFor(order)}
               carriedOver={!!order.carriedOverFrom}
               disabled={movingId === order.orderId}
               onMove={onMove}
@@ -161,7 +161,7 @@ function CapacitySpaceHintLine({ space }: { space: CapacitySpaceHint[] }) {
 }
 
 export function CapacityCell(props: CapacityCellProps) {
-  const { cell, bayName, timezone, bayId, space, moveOptions, movingId, onMove } = props
+  const { cell, bayName, timezone, bayId, space, moveOptionsFor, movingId, onMove } = props
   const inactive = !!props.inactive
   const isPast = !!props.isPast
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
@@ -182,7 +182,7 @@ export function CapacityCell(props: CapacityCellProps) {
     >
       <CapacityCellHeader cell={cell} bayName={bayName} inactive={inactive} isPast={isPast} isAlert={isAlert} />
       {cell.isOverbooked && !isPast ? <CapacitySpaceHintLine space={space ?? []} /> : null}
-      <CapacityCellOrders cell={cell} timezone={timezone} moveOptions={moveOptions} movingId={movingId} onMove={onMove} />
+      <CapacityCellOrders cell={cell} timezone={timezone} moveOptionsFor={moveOptionsFor} movingId={movingId} onMove={onMove} />
       {canPlan && bayId ? <CapacityCellPlanLink cell={cell} bayId={bayId} bayName={bayName} timezone={timezone} /> : null}
     </div>
   )

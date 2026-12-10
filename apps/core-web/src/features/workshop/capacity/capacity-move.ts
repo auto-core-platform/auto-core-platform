@@ -1,4 +1,4 @@
-import type { WorkshopCapacityBay, WorkshopCapacityCell, WorkshopCapacityWeek } from '@/api/workshop'
+import type { WorkshopCapacityBay, WorkshopCapacityCell, WorkshopCapacityOrder, WorkshopCapacityWeek } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { addLocalDays, formatLocalDate, localWallClockOnDate, parseLocalDate } from '@/features/workshop/planner/planner-time'
 import { formatHours } from './capacity-format'
@@ -44,15 +44,54 @@ export function listSpaceOnSameDay(week: WorkshopCapacityWeek, bayId: string, da
     .map(({ bay, cell }) => ({ name: bay.name, hours: formatHours(cell?.freeHours ?? 0) }))
 }
 
-/** Targets an order of this cell can be moved to: other bays that day, other days with room on the same bay. */
-export function buildMoveOptions(week: WorkshopCapacityWeek, bayId: string, date: string): CapacityMoveOptions {
-  const ownBay = week.bays.find((bay) => bay.id === bayId)
-  const bays = week.bays
-    .filter((bay) => bay.id !== bayId && bay.isActive !== false && isOpenWithRoom(cellOn(bay, date)))
-    .map((bay) => ({ bayId: bay.id, name: bay.name }))
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+type TimeWindow = { start: number; end: number }
+
+/** Approximate window of a chip on its day: start plus this day's labor hours; null when it has no start. */
+function windowOf(order: WorkshopCapacityOrder): TimeWindow | null {
+  if (!order.scheduledStartAt) return null
+  const start = new Date(order.scheduledStartAt).getTime()
+  return { start, end: start + order.plannedLaborHours * HOUR_MS }
+}
+
+/** True when the order, shifted by `offsetMs`, overlaps a timed single-day order already in the target cell. */
+function collidesIn(cell: WorkshopCapacityCell | undefined, order: WorkshopCapacityOrder, offsetMs: number): boolean {
+  const own = windowOf(order)
+  if (!own || !cell) return false
+  return cell.orders.some((other) => {
+    if (other.orderId === order.orderId || other.dayCount > 1) return false
+    const window = windowOf(other)
+    return !!window && window.start < own.end + offsetMs && own.start + offsetMs < window.end
+  })
+}
+
+function isFreeFor(cell: WorkshopCapacityCell | undefined, order: WorkshopCapacityOrder, offsetMs: number): boolean {
+  return isOpenWithRoom(cell) && !collidesIn(cell, order, offsetMs)
+}
+
+/**
+ * Targets an order of this cell can be moved to: other bays that day, other days on the same bay. Targets with
+ * room that day but an overlapping order at the order's time are left out, since the API refuses them (409).
+ */
+export function buildMoveOptions(
+  week: WorkshopCapacityWeek,
+  bayId: string,
+  date: string,
+  order: WorkshopCapacityOrder,
+): CapacityMoveOptions {
   if (date < week.today) return { bays: [], days: [] }
+  const ownBay = week.bays.find((bay) => bay.id === bayId)
+  const offsetTo = (targetDate: string) =>
+    order.scheduledStartAt ? dayDeltaToDate(order.scheduledStartAt, targetDate, week.timezone) * DAY_MS : 0
+  // A bay move keeps the order's day, except for carried-over orders, which land on this cell's day.
+  const bayOffset = order.carriedOverFrom ? offsetTo(date) : 0
+  const bays = week.bays
+    .filter((bay) => bay.id !== bayId && bay.isActive !== false && isFreeFor(cellOn(bay, date), order, bayOffset))
+    .map((bay) => ({ bayId: bay.id, name: bay.name }))
   const days = (ownBay?.days ?? [])
-    .filter((day) => day.date !== date && day.date >= week.today && isOpenWithRoom(day))
+    .filter((day) => day.date !== date && day.date >= week.today && isFreeFor(day, order, offsetTo(day.date)))
     .map((day) => ({ date: day.date }))
   return { bays, days }
 }

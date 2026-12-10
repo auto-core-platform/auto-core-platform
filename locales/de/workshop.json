@@ -1175,7 +1175,8 @@
       "toDay": "Auf Tag verschieben",
       "noTargets": "Kein freier Platz",
       "done": "Auftrag verschoben",
-      "failed": "Verschieben fehlgeschlagen"
+      "failed": "Verschieben fehlgeschlagen",
+      "occupied": "Bühne zu dieser Zeit belegt"
     }
   },
   "catalog": {

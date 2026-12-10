@@ -1175,7 +1175,8 @@
       "toDay": "Move to day",
       "noTargets": "No free room",
       "done": "Order moved",
-      "failed": "Move failed"
+      "failed": "Move failed",
+      "occupied": "Bay is taken at that time"
     }
   },
   "catalog": {
