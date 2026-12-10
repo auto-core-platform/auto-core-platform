@@ -44047,6 +44047,9 @@
           "days_since_last_issue": {
             "type": "number",
             "nullable": true
+          },
+          "last_receipt_date": {
+            "type": "string"
           }
         },
         "required": [
@@ -44055,7 +44058,8 @@
           "name",
           "quantity_on_hand",
           "stock_value",
-          "days_since_last_issue"
+          "days_since_last_issue",
+          "last_receipt_date"
         ]
       },
       "WorkshopKpiPartsTurnoverDto": {

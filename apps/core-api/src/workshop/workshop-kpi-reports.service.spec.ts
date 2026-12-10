@@ -193,7 +193,7 @@ describe('WorkshopKpiReportsService', () => {
             quantity: new Prisma.Decimal('1.000'),
             type: 'PURCHASE_RECEIPT',
             cost_basis: new Prisma.Decimal('10.00'),
-            createdAt: new Date('2026-01-01T08:00:00.000Z'),
+            createdAt: new Date('2025-09-01T08:00:00.000Z'),
             seq: 1n,
           },
           {
@@ -202,7 +202,7 @@ describe('WorkshopKpiReportsService', () => {
             quantity: new Prisma.Decimal('1.000'),
             type: 'PURCHASE_RECEIPT',
             cost_basis: new Prisma.Decimal('20.00'),
-            createdAt: new Date('2026-01-01T09:00:00.000Z'),
+            createdAt: new Date('2025-09-02T09:00:00.000Z'),
             seq: 2n,
           },
         ]),
@@ -255,6 +255,7 @@ describe('WorkshopKpiReportsService', () => {
           quantity_on_hand: '2.000',
           stock_value: '30.00',
           days_since_last_issue: null,
+          last_receipt_date: '2025-09-02',
         },
       ],
     });
@@ -751,6 +752,47 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { tenant_id: 'tenant-1', site_id: 'site-1', createdAt: { lt: rangeEnd } },
+      }),
+    );
+  });
+
+  it('lists only stock older than 90 days without issue, scoped by tenant and site', async () => {
+    const { service, prisma } = reportService({});
+    const tx = (item: string, createdAt: string, seq: bigint, type = 'PURCHASE_RECEIPT', quantity = '1.000') => ({
+      item_id: item,
+      location_id: 'location-1',
+      quantity: new Prisma.Decimal(quantity),
+      type,
+      cost_basis: new Prisma.Decimal('10.00'),
+      createdAt: new Date(createdAt),
+      seq,
+    });
+    prisma.inventoryTransaction.findMany.mockResolvedValue([
+      tx('old', '2025-09-01T08:00:00.000Z', 1n),
+      tx('fresh', '2026-01-02T08:00:00.000Z', 2n),
+    ]);
+    prisma.catalogItem.findMany.mockResolvedValue([
+      { id: 'old', sku: 'OLD', name: 'Old stock' },
+      { id: 'fresh', sku: 'FRESH', name: 'Fresh stock' },
+    ]);
+
+    const report = await service.getReport({
+      siteId: 'site-1',
+      from: '2026-01-01',
+      to: '2026-01-03',
+      groupBy: 'mechanic',
+    });
+
+    expect(report.parts_turnover.slow_movers).toEqual([
+      expect.objectContaining({
+        sku: 'OLD',
+        days_since_last_issue: null,
+        last_receipt_date: '2025-09-01',
+      }),
+    ]);
+    expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1', site_id: 'site-1' }),
       }),
     );
   });

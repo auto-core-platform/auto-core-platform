@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { formatNumber } from '@/lib/format'
+import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, money, number } from './workshop-kpi-format'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
@@ -193,7 +193,7 @@ function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefi
   const { t } = useTranslation(['reports', 'common'])
   const movers = report?.parts_turnover.slow_movers ?? []
 
-  if (movers.length === 0) return <EmptyRow colSpan={4}>{t('workshopKpi.partsTurnover.slowMoversEmpty')}</EmptyRow>
+  if (movers.length === 0) return <EmptyRow colSpan={5}>{t('workshopKpi.partsTurnover.slowMoversEmpty')}</EmptyRow>
 
   return movers.map((part) => (
     <TableRow key={part.catalog_item_id}>
@@ -202,6 +202,7 @@ function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefi
         {formatNumber(Number(part.quantity_on_hand), { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
       </TableCell>
       <TableCell>{money(part.stock_value, missing)}</TableCell>
+      <TableCell>{formatIsoDateOnly(part.last_receipt_date)}</TableCell>
       <TableCell>{part.days_since_last_issue ?? t('workshopKpi.never')}</TableCell>
     </TableRow>
   ))
@@ -235,6 +236,7 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
                 <TableHead>{t('workshopKpi.partsTurnover.columns.article')}</TableHead>
                 <TableHead>{t('workshopKpi.partsTurnover.columns.quantity')}</TableHead>
                 <TableHead>{t('workshopKpi.partsTurnover.columns.stockValue')}</TableHead>
+                <TableHead>{t('workshopKpi.partsTurnover.columns.stockedSince')}</TableHead>
                 <TableHead>{t('workshopKpi.partsTurnover.columns.daysSinceIssue')}</TableHead>
               </TableRow>
             </TableHeader>

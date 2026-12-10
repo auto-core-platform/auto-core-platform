@@ -1145,7 +1145,12 @@ export class WorkshopKpiReportsService {
     let transactionIndex = 0;
     let issuedCost = new Prisma.Decimal(0);
     const issuesByItem = new Map<string, Date>();
+    const lastReceiptByItem = new Map<string, Date>();
     for (const transaction of transactions) {
+      if (transaction.quantity.gt(0)) {
+        // Transactions are ordered ascending, so the last write is the latest receipt.
+        lastReceiptByItem.set(transaction.item_id, transaction.createdAt);
+      }
       if (
         transaction.type === TransactionType.WORKSHOP_CONSUMPTION &&
         transaction.quantity.lt(0)
@@ -1243,6 +1248,9 @@ export class WorkshopKpiReportsService {
     const slowMovers = [...stockByItem.entries()]
       .filter(([itemId]) => {
         const lastIssue = issuesByItem.get(itemId);
+        const lastReceipt = lastReceiptByItem.get(itemId);
+        // Only stock that has been on hand longer than the threshold counts.
+        if (!lastReceipt || lastReceipt >= cutoff) return false;
         return !lastIssue || lastIssue < cutoff;
       })
       .map(([catalogItemId, stock]) => {
@@ -1263,6 +1271,10 @@ export class WorkshopKpiReportsService {
           quantity_on_hand: stock.quantity.toFixed(3),
           stock_value: stock.unvalued ? null : stock.stockValue.toFixed(2),
           days_since_last_issue: age,
+          last_receipt_date: localDateForInstant(
+            lastReceiptByItem.get(catalogItemId) as Date,
+            timeZone,
+          ),
           sort_value: stock.unvalued
             ? new Prisma.Decimal(-1)
             : stock.stockValue,
@@ -1278,6 +1290,7 @@ export class WorkshopKpiReportsService {
         quantity_on_hand: row.quantity_on_hand,
         stock_value: row.stock_value,
         days_since_last_issue: row.days_since_last_issue,
+        last_receipt_date: row.last_receipt_date,
       }));
 
     return {
