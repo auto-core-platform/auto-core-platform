@@ -58,7 +58,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
-      <div className={PAGE_HEADER_ROW}>
+      <div className={cn(PAGE_HEADER_ROW, 'sm:gap-4')}>
         <div className='flex min-w-0 items-center gap-4 max-sm:w-full'>
           <RegistryActionButton
             variant='ghost'
