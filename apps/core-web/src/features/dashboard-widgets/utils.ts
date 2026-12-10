@@ -1,5 +1,5 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n/enum-labels'
+import { formatPickerlStatusLabel, formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n/enum-labels'
 import { MAX_LIST_PAGE_SIZE } from '@/lib/list-page-size'
 import type { DashboardWidgetEnumFormat, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 
@@ -26,7 +26,9 @@ export function formatFieldValue(value: unknown, source: DashboardWidgetTableSou
   const text = stringifyValue(value)
   const format: DashboardWidgetEnumFormat | undefined = source.fields.find((field) => field.key === fieldKey)?.enumFormat
   if (!text || !format) return text
-  return format === 'status' ? formatStatusLabel(text) : translateEnumWithGenericFallback('customerType', text)
+  if (format === 'status') return formatStatusLabel(text)
+  if (format === 'pickerlStatus') return formatPickerlStatusLabel(text)
+  return translateEnumWithGenericFallback('customerType', text)
 }
 
 export function toNumber(value: unknown): number {
