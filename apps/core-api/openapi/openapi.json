@@ -42664,6 +42664,13 @@
           "STOCK_PREP"
         ]
       },
+      "WorkshopOrderCreateStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "INTAKE"
+        ]
+      },
       "CreateWorkshopOrderDto": {
         "type": "object",
         "properties": {
@@ -42695,7 +42702,7 @@
           "status": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WorkshopOrderStatus"
+                "$ref": "#/components/schemas/WorkshopOrderCreateStatus"
               }
             ]
           },

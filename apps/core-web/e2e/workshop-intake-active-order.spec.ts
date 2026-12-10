@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1954: intake hits show the live order or appointment and offer the matching main action. */
 const OWNER = { id: 'cus-huber', first_name: 'Anna', last_name: 'Huber', email: 'huber@example.com' }
@@ -23,6 +24,29 @@ const HITS = [
 const SEARCH = { data: { vehicles: HITS, customers: [{ ...OWNER, vehicles: HITS }] }, meta: { total: 4, page: 1, limit: 100, totalPages: 1 } }
 const EMPTY = { data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 100, totalPages: 0 } }
 const PERMISSIONS = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create']
+
+async function mockOrderPage(page: Page) {
+  const order = createMockWorkshopOrder({
+    id: 'wo-9',
+    order_number: 'WO-2026-0009',
+    status: 'INTAKE',
+    customer: createMockCustomer({ id: OWNER.id, first_name: OWNER.first_name, last_name: OWNER.last_name }),
+  })
+  const json = (path: string | RegExp, body: unknown) =>
+    page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback(),
+    )
+  // Registered first, so every specific mock below wins: the order page's side requests get an empty list.
+  await page.route(/\/api\//, (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: { data: [] } }) : route.fallback(),
+  )
+  await json('/api/workshop/orders/wo-9', order)
+  await json('/api/vehicles/veh-123', order.vehicle)
+  await json('/api/workshop/orders/wo-9/estimates', { data: [] })
+  await json('/api/workshop/orders/wo-9/communications', { data: [] })
+  await json('/api/workshop/resources', { mechanics: [], bays: [] })
+  await json(/\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
+}
 
 async function open(page: Page, body: unknown, viewport: { width: number; height: number }) {
   await page.setViewportSize(viewport)
@@ -72,16 +96,23 @@ for (const viewport of [{ width: 375, height: 900 }, { width: 1280, height: 900 
     })
 
     test('WHEN opening the order of the Fabia THEN the order page is shown', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockOrderPage(page)
       await open(page, SEARCH, viewport)
       await page.getByRole('link', { name: 'Auftrag öffnen' }).first().click()
       await expect(page).toHaveURL(/\/workshop\/orders\/wo-9$/)
+      await expect(page.getByText('WO-2026-0009').first()).toBeVisible()
+      await expect(page.getByText('Annahme').first()).toBeVisible()
+      expect(errors).toEqual([])
       await testInfo.attach(`aut-1954-open-order-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN nothing matches THEN the empty state offers a new vehicle', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await open(page, EMPTY, viewport)
       await expect(page.getByText('Keine Treffer.')).toBeVisible()
       await expect(page.getByTestId('intake-active-order')).toHaveCount(0)
+      expect(errors).toEqual([])
       await testInfo.attach(`aut-1954-intake-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })

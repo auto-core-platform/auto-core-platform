@@ -12869,6 +12869,8 @@ export interface components {
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+        /** @enum {string} */
+        WorkshopOrderCreateStatus: "SCHEDULED" | "INTAKE";
         CreateWorkshopOrderDto: {
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
@@ -12882,7 +12884,7 @@ export interface components {
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
-            status?: components["schemas"]["WorkshopOrderStatus"];
+            status?: components["schemas"]["WorkshopOrderCreateStatus"];
             /** Format: uuid */
             bayId?: string;
             /** Format: uuid */
