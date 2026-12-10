@@ -10,6 +10,7 @@ import * as estimateApi from '@/api/workshop-estimates'
 import type { WorkshopEstimateListRow } from '@/api/workshop-estimates'
 import { mockListLayout } from '@/components/data-table/data-table-infinite-test-utils'
 import { toEstimateListRow } from '@/features/actions/estimate-row-actions'
+import { deVehicles } from '@/test/de-vehicles'
 import { deWorkshop } from '@/test/de-workshop'
 import WorkshopEstimateList from './WorkshopEstimateList'
 
@@ -17,7 +18,9 @@ const text = deWorkshop.estimateList
 
 const authState = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authState.role) }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(authState.role),
+}))
 vi.mock('@/api/cursor-list', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/cursor-list')>()
   return { ...actual, useCursorList: vi.fn() }
@@ -26,6 +29,15 @@ vi.mock('@/api/workshop-estimates', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop-estimates')>()
   return { ...actual, useWorkshopEstimateList: vi.fn() }
 })
+vi.mock('@/api/follow-up', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/follow-up')>()),
+  useFollowUpHistory: () => ({
+    data: { data: [] },
+    isLoading: false,
+    isError: false,
+  }),
+  useRecordFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/customers', () => ({
   useCustomers: () => ({ data: { data: [] }, isLoading: false }),
   useCustomer: () => ({ data: undefined }),
@@ -50,6 +62,9 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    customer_phone: null,
+    phone_consent_allowed: false,
+    follow_up: null,
     ...overrides,
   }
 }
@@ -83,7 +98,9 @@ function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unk
   } as unknown as ReturnType<typeof cursorListApi.useCursorList>)
 
   vi.mocked(estimateApi.useWorkshopEstimateList).mockReturnValue({
-    data: { pages: [{ data: rows, meta: { page_size: 25, next_cursor: null } }] },
+    data: {
+      pages: [{ data: rows, meta: { page_size: 25, next_cursor: null } }],
+    },
     isLoading: false,
     isError: false,
     error: null,
@@ -133,7 +150,10 @@ describe('WorkshopEstimateList', () => {
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenCalledWith(
       expect.objectContaining({
         enabled: true,
-        params: expect.objectContaining({ status: 'SENT', pagination: 'cursor' }),
+        params: expect.objectContaining({
+          status: 'SENT',
+          pagination: 'cursor',
+        }),
       }),
     )
     expect(screen.getByText('KV-2026-0001')).toBeInTheDocument()
@@ -145,8 +165,16 @@ describe('WorkshopEstimateList', () => {
 
   it('shows row status badges when unfiltered (ALL) so mixed statuses remain distinguishable', () => {
     mockList([
-      row({ version_id: 'ver-1', estimate_number: 'KV-2026-0001', status: 'SENT' }),
-      row({ version_id: 'ver-2', estimate_number: 'KV-2026-0002', status: 'APPROVED' }),
+      row({
+        version_id: 'ver-1',
+        estimate_number: 'KV-2026-0001',
+        status: 'SENT',
+      }),
+      row({
+        version_id: 'ver-2',
+        estimate_number: 'KV-2026-0002',
+        status: 'APPROVED',
+      }),
     ])
     renderList('/workshop/estimates?status=ALL')
 
@@ -190,7 +218,10 @@ describe('WorkshopEstimateList', () => {
     fireEvent.click(screen.getByTestId('estimate-status-chip-APPROVED'))
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        params: expect.objectContaining({ status: 'APPROVED', pagination: 'cursor' }),
+        params: expect.objectContaining({
+          status: 'APPROVED',
+          pagination: 'cursor',
+        }),
       }),
     )
 
@@ -198,7 +229,10 @@ describe('WorkshopEstimateList', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: text.filters.showOlder }))
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        params: expect.objectContaining({ status: 'SUPERSEDED', pagination: 'cursor' }),
+        params: expect.objectContaining({
+          status: 'SUPERSEDED',
+          pagination: 'cursor',
+        }),
       }),
     )
     expect(screen.getByTestId('estimate-status-chip-ALL')).toBeDisabled()
@@ -311,6 +345,130 @@ describe('WorkshopEstimateList', () => {
     expect(toggle).not.toHaveClass('sm:hidden')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(document.getElementById('estimate-secondary-filters')).toBeNull()
+  })
+  describe('follow-up of sent estimates (AUT-1929)', () => {
+    const DAY = 86_400_000
+    const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString()
+
+    it('WHEN the customer has a phone and call consent THEN the row has a tel: link and a customer link', () => {
+      mockList([row({ customer_phone: '+43 660 1234567', phone_consent_allowed: true })])
+      renderList()
+
+      expect(screen.getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+43 660 1234567')
+      expect(screen.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-1')
+    })
+
+    it('WHEN the customer has no call consent THEN the phone is plain text with a do-not-call badge', () => {
+      mockList([
+        row({
+          customer_phone: '+43 660 1234567',
+          phone_consent_allowed: false,
+        }),
+      ])
+      renderList()
+
+      expect(screen.queryByRole('link', { name: '+43 660 1234567' })).toBeNull()
+      expect(screen.getByTestId('customer-no-call-badge')).toBeInTheDocument()
+    })
+
+    it.each([
+      { days: 2, urgent: 'true' },
+      { days: 10, urgent: 'false' },
+    ])('WHEN a sent estimate has $days days left THEN it shows the time left, highlighted: $urgent', ({ days, urgent }) => {
+      mockList([row({ valid_until: inDays(days) })])
+      renderList()
+
+      expect(screen.getByText(text.expiry.inDays.replace('{{count}}', String(days)))).toBeInTheDocument()
+      expect(screen.getByTestId('estimate-expiry')).toHaveAttribute('data-urgent', urgent)
+    })
+
+    it('WHEN an estimate is expired THEN the validity is red with "abgelaufen"', () => {
+      mockList([row({ status: 'EXPIRED', valid_until: inDays(-1) })])
+      renderList('/workshop/estimates?status=EXPIRED')
+
+      expect(screen.getByText(text.expiry.expired)).toBeInTheDocument()
+    })
+
+    it('WHEN the list is sorted by expiry THEN the estimate that runs out first comes first', () => {
+      mockList([
+        row({
+          version_id: 'late',
+          estimate_number: 'KV-LATE',
+          valid_until: inDays(20),
+        }),
+        row({
+          version_id: 'soon',
+          estimate_number: 'KV-SOON',
+          valid_until: inDays(1),
+        }),
+      ])
+      renderList('/workshop/estimates?sortField=valid_until&sortDirection=asc')
+
+      const numbers = screen.getAllByText(/^KV-(SOON|LATE)/).map((node) => node.textContent?.slice(0, 7))
+      expect(numbers).toEqual(['KV-SOON', 'KV-LATE'])
+    })
+
+    it('WHEN nobody has followed up THEN the row is "Offen"; with an entry it shows result, who, when and note', () => {
+      mockList([
+        row({ version_id: 'a', estimate_number: 'KV-A' }),
+        row({
+          version_id: 'b',
+          estimate_number: 'KV-B',
+          follow_up: {
+            id: 'f1',
+            outcome: 'NO_ANSWER',
+            status: 'IN_PROGRESS',
+            note: 'Mailbox besprochen',
+            follow_up_on: null,
+            actor_name: 'Max Muster',
+            created_at: '2026-12-09T10:00:00.000Z',
+            is_current: true,
+          },
+        }),
+      ])
+      renderList()
+
+      expect(screen.getByText(deVehicles.followUp.stand.OPEN)).toBeInTheDocument()
+      expect(screen.getByText(deVehicles.followUp.stand.IN_PROGRESS)).toBeInTheDocument()
+      expect(screen.getByText(/Max Muster/)).toBeInTheDocument()
+      expect(screen.getByText('Mailbox besprochen')).toBeInTheDocument()
+    })
+
+    it('WHEN "Nachfassen" is clicked THEN the follow-up dialog opens for the estimate without opening the order', () => {
+      mockList([row({})])
+      renderList()
+
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.followUp.action }))
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(`${deVehicles.followUp.title} · KV-2026-0001`)
+      expect(screen.queryByRole('heading', { name: 'Work order' })).toBeNull()
+    })
+
+    it('WHEN the row menu opens THEN it offers the follow-up action, which opens the dialog', () => {
+      mockList([row({})])
+      renderList()
+
+      fireEvent.contextMenu(screen.getByText('W-123AB'))
+      // The menu opens in a portal after the table, so its entry is the last button of that name.
+      fireEvent.click(screen.getAllByRole('button', { name: text.actions.followUp }).at(-1)!)
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(`${deVehicles.followUp.title} · KV-2026-0001`)
+    })
+
+    it('WHEN the list opens with ?action=estimate.followUp&version=… (Cmd+K) THEN the dialog opens for that version', () => {
+      mockList([row({})])
+      renderList('/workshop/estimates?action=estimate.followUp&version=ver-9&number=KV-2026-0099')
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(`${deVehicles.followUp.title} · KV-2026-0099`)
+    })
+
+    it('GIVEN a role without estimate access THEN there is no follow-up button', () => {
+      authState.role = 'TECH'
+      mockList([row({})])
+      renderList()
+
+      expect(screen.queryByRole('button', { name: deVehicles.followUp.action })).toBeNull()
+    })
   })
 
   it('offers "Neuer Kostenvoranschlag" to SALES and opens the dialog (AUT-1918)', () => {

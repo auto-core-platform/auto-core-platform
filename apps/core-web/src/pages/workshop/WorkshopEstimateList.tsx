@@ -19,6 +19,7 @@ import {
 } from '@/features/workshop/workshop-estimate-list-filters'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { createEstimateListColumns } from './estimate-list-columns'
+import { useEstimateFollowUp } from './useEstimateFollowUp'
 import { useEstimateListRowBehaviour } from './useEstimateListRowBehaviour'
 import { useNewEstimateDialog } from './useNewEstimateDialog'
 
@@ -34,13 +35,24 @@ export default function WorkshopEstimateList() {
     [setSearchParams],
   )
 
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
+  const { queryParams, ...tableState } = useDataTableQuery({
+    defaultPageSize: 25,
+  })
   const list = useWorkshopEstimateListState(view, queryParams)
-  const rowBehaviour = useEstimateListRowBehaviour(list.rows)
+  const { canFollowUp, openFollowUp, dialog: followUpDialog } = useEstimateFollowUp()
+  const rowBehaviour = useEstimateListRowBehaviour(list.rows, openFollowUp)
   const hideStatusColumn = view.showOlder || view.deviating || view.status !== 'ALL'
   const access = useAccess()
   const newEstimate = useNewEstimateDialog()
-  const columns = useMemo(() => createEstimateListColumns(t, { hideStatusColumn }), [hideStatusColumn, t])
+  const columns = useMemo(
+    () =>
+      createEstimateListColumns(t, {
+        hideStatusColumn,
+        canFollowUp,
+        onFollowUp: openFollowUp,
+      }),
+    [hideStatusColumn, canFollowUp, openFollowUp, t],
+  )
 
   return (
     <>
@@ -69,6 +81,7 @@ export default function WorkshopEstimateList() {
           tableState={tableState}
         />
       </div>
+      {followUpDialog}
     </>
   )
 }

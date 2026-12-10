@@ -21,6 +21,9 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    customer_phone: null,
+    phone_consent_allowed: false,
+    follow_up: null,
     ...overrides,
   }
 }

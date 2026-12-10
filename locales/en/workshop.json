@@ -230,6 +230,13 @@
       "openOnly": "Open tasks only",
       "all": "Hand over all"
     },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Overload +{{hours}} h",
+      "aria": "Workload: {{planned}} of {{target}} hours",
+      "ariaPlannedOnly": "Planned: {{planned}} hours"
+    },
     "completed": {
       "title": "Done – ready for pickup",
       "emptyTitle": "No finished cars",
@@ -534,6 +541,7 @@
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
+    "laborHours": "{{hours}} h planned",
     "progress": "{{done}}/{{total}} tasks",
     "progressAria": "{{done}} of {{total}} tasks done",
     "tasksToggle": "Show or hide tasks",
@@ -607,6 +615,9 @@
     "createSheet": {
       "title": "Schedule workshop order",
       "description": "Search for a customer vehicle and book a bay slot.",
+      "scheduleTitle": "Plan appointment",
+      "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
+      "scheduleButton": "Save appointment",
       "createButton": "+ Workshop Order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
@@ -990,6 +1001,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "plateOrVinRequired": "Enter plate or VIN",
     "emailInvalid": "Valid email address required",
     "yearPlaceholder": "e.g. 2018",
     "yearRequired": "Enter the year",
@@ -1007,7 +1019,7 @@
     "useExisting": "Use this vehicle",
     "changeOwner": "Change owner",
     "match": {
-      "title": "Customer with this email exists",
+      "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
     }
@@ -1017,8 +1029,10 @@
     "forVehicle": "For {{vehicle}}",
     "odometer": "Odometer (km)",
     "fuelLevel": "Fuel level (%)",
-    "notes": "Intake notes",
-    "notesPlaceholder": "Customer description of issue",
+    "reportedIssue": "Reported issue / customer request",
+    "reportedIssuePlaceholder": "E.g. front brakes squeak",
+    "notes": "Internal note (optional)",
+    "notesPlaceholder": "Internal only",
     "required": "Required",
     "fuelRange": "0–100 required",
     "creating": "Creating order...",
@@ -1115,7 +1129,9 @@
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
       "overdueSince": "Overdue since {{date}}",
-      "occupiedSince": "Occupied since {{date}}"
+      "occupiedSince": "Occupied since {{date}}",
+      "hoursAppointment": "per appointment",
+      "noLaborTime": "No labour time set"
     },
     "page": {
       "title": "Workshop Capacity",
@@ -1393,6 +1409,10 @@
       "SUPPRESSED": "The email with {{dative}} was not sent",
       "default": "{{nominative}} by email"
     },
+    "handover": {
+      "plain": "{{nominative}} was handed over without email",
+      "by": "{{nominative}} was handed over without email (by {{actor}})"
+    },
     "approval": {
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
@@ -1647,6 +1667,11 @@
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
     "pdfDownload": "Download PDF",
+    "previewAction": "Preview",
+    "previewTitle": "Preview · version {{version}}",
+    "previewLoading": "Creating preview…",
+    "previewError": "Preview unavailable.",
+    "previewFrameTitle": "Estimate preview version {{version}}",
     "versionLabel": "Version {{version}}",
     "approvalNote": " · Note: {{note}}",
     "recordDecision": "Record confirmation",
@@ -1678,6 +1703,11 @@
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "nextSteps": {
+      "label": "Next steps",
+      "planAppointment": "Plan appointment",
+      "toBilling": "Go to billing"
+    },
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
@@ -2077,10 +2107,12 @@
       "number": "Number",
       "order": "Work order",
       "customer": "Customer",
+      "phone": "Phone",
       "plate": "Plate",
       "status": "Status",
       "sentAt": "Sent at",
       "validUntil": "Valid until",
+      "followUp": "Follow-up",
       "total": "Gross",
       "deviation": "Current / deviation"
     },
@@ -2102,7 +2134,8 @@
       "rangeHint": "The range applies once both days are set and “from” is not after “to”."
     },
     "actions": {
-      "open": "Open estimate"
+      "open": "Open estimate",
+      "followUp": "Follow up"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",
@@ -2111,6 +2144,12 @@
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
     "loadErrorFallback": "Estimates could not be loaded.",
+    "expiry": {
+      "expired": "expired",
+      "today": "expires today",
+      "tomorrow": "expires tomorrow",
+      "inDays": "expires in {{count}} days"
+    },
     "newEstimate": "New estimate"
   },
   "orderPicker": {
@@ -2268,7 +2307,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "infoText": "Accepting creates a scheduled order. Customer and vehicle are preselected and can be changed in the dialog; creating a new record is an explicit choice.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are preselected and can be changed in the dialog; creating a new record is an explicit choice. If the vehicle already has an open order, “Add to order” appends the request as a note, closes it and releases the hold.",
     "type": "Type",
     "slot": "Slot",
     "bay": "Bay",
@@ -2315,6 +2354,13 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
+    "existingOrder": "Open order {{orderNumber}}",
+    "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
+    "attach": "Add to order",
+    "attachTitle": "Add to order?",
+    "attachConfirm": "Add",
+    "attached": "Added to order {{orderNumber}}",
+    "openOrderAction": "Open order",
     "customerSection": "Customer",
     "vehicleSection": "Vehicle",
     "createNew": "Create new",
@@ -2355,7 +2401,9 @@
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",
-    "historyNoMatch": "No matches"
+    "historyNoMatch": "No matches",
+    "dashboardTitle": "Online requests",
+    "dashboardNextExpiry": "Expires: {{time}}"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

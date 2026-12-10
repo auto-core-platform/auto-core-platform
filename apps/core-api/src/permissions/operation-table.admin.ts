@@ -496,6 +496,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'OnlineBookingRequestsController.summary': op(
+    'online_booking.request.read',
+    BACK_OFFICE,
+    'site',
+  ),
   'OnlineBookingRequestsController.match': op(
     'online_booking.request.read',
     BACK_OFFICE,

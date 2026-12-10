@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
@@ -36,8 +37,16 @@ import {
   WorkshopEstimatesCappedCountQueryDto,
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
+import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.js';
+import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
+import { FollowUpService } from '../follow-up/follow-up.service.js';
+import {
+  FollowUpEntryResponseDto,
+  FollowUpHistoryResponseDto,
+  RecordEstimateFollowUpDto,
+} from '../follow-up/follow-up.dto.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
@@ -92,6 +101,7 @@ export class WorkshopEstimateController {
     private readonly mechanicFindings: WorkshopMechanicFindingService,
     private readonly siteVersionList: WorkshopEstimateSiteVersionListService,
     private readonly estimateList: WorkshopEstimateListService,
+    private readonly followUps: FollowUpService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -177,8 +187,8 @@ export class WorkshopEstimateController {
         cursor: query.cursor,
       });
     return {
-      data: rows.map((row) =>
-        toEstimateListRowDto(row, deviations.get(row.id)),
+      data: await this.estimateList.withContact(
+        rows.map((row) => toEstimateListRowDto(row, deviations.get(row.id))),
       ),
       meta: { page_size: pageSize, next_cursor: nextCursor },
     };
@@ -188,6 +198,22 @@ export class WorkshopEstimateController {
   @ApiOkResponse({ type: WorkshopEstimateVersionDetailDto })
   getVersion(@Param('versionId') versionId: string) {
     return this.estimates.getVersion(versionId);
+  }
+
+  /** Follow-up history of a sent estimate version (who, when, result, note), newest first (AUT-1929). */
+  @Get('estimates/:versionId/follow-ups')
+  @ApiOkResponse({ type: FollowUpHistoryResponseDto })
+  followUpHistory(@Param('versionId', ParseUUIDPipe) versionId: string) {
+    return this.followUps.historyForEstimateVersion(versionId);
+  }
+
+  @Post('estimates/:versionId/follow-ups')
+  @ApiCreatedResponse({ type: FollowUpEntryResponseDto })
+  recordFollowUp(
+    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Body() body: RecordEstimateFollowUpDto,
+  ) {
+    return this.followUps.recordForEstimateVersion(versionId, body);
   }
 
   @Post('estimates/:versionId/send')
@@ -257,5 +283,13 @@ export class WorkshopEstimateController {
     @Res() res: Response,
   ) {
     await servePdfDownload(this.estimates, versionId, res);
+  }
+
+  /** Watermarked HTML preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
+  @Get('estimates/:versionId/preview')
+  @UseGuards(WorkshopEstimatePreviewThrottlerGuard)
+  @ApiOkResponse({ type: WorkshopEstimatePreviewDto })
+  getPreview(@Param('versionId', ParseUUIDPipe) versionId: string) {
+    return this.estimates.getDraftPreview(versionId);
   }
 }

@@ -15,6 +15,7 @@ describe('mcp-wave2-read.mapper', () => {
       occurred_at: '2026-10-01T10:00:00.000Z',
       status: 'SENT',
       decision: null,
+      actor_name: null,
     });
     expect(row.recipient_masked).toBeNull();
     expect(row.template_id).toBeNull();

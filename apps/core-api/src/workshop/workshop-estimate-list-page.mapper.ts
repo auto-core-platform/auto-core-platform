@@ -1,5 +1,5 @@
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.js';
-import type { WorkshopEstimateListRowDto } from './dto/workshop-estimate-list-page.dto.js';
+import type { WorkshopEstimateListBaseRow } from './dto/workshop-estimate-list-page.dto.js';
 import {
   NO_ESTIMATE_DEVIATION,
   type EstimateListDeviation,
@@ -26,7 +26,7 @@ function customerName(
 export function toEstimateListRowDto(
   row: SiteEstimateVersionListRow,
   deviation: EstimateListDeviation = NO_ESTIMATE_DEVIATION,
-): WorkshopEstimateListRowDto {
+): WorkshopEstimateListBaseRow {
   const order = row.estimate.workshop_order;
   return {
     version_id: row.id,
