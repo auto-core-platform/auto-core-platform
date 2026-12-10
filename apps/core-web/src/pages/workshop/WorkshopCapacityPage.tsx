@@ -1,13 +1,11 @@
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { useMySites, useSetActiveSite } from '@/api/sites'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { DateField } from '@/components/ui/date-field'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import {
   Select,
@@ -18,22 +16,9 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
+import { CapacityWeekToolbar } from '@/components/workshop/capacity/CapacityWeekToolbar'
 import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
-import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
-import { startOfWeekMonday } from '@/lib/format'
-
-const WEEK_PARAM = 'week'
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-
-/** Reads `?week=YYYY-MM-DD` and snaps it to that week's Monday; invalid values fall back to the current week. */
-function readWeekParam(raw: string | null): string | undefined {
-  if (!raw || !ISO_DATE.test(raw)) return undefined
-  try {
-    return startOfWeekMonday(raw)
-  } catch {
-    return undefined
-  }
-}
+import { useCapacityWeekParam } from '@/features/workshop/capacity-week-param'
 
 function CapacityOverbookedInfoPopover() {
   const { t } = useTranslation('workshop')
@@ -46,19 +31,7 @@ function CapacityOverbookedInfoPopover() {
 
 export default function WorkshopCapacityPage() {
   const { t } = useTranslation('workshop')
-  const [searchParams, setSearchParams] = useSearchParams()
-  const anchorWeek = readWeekParam(searchParams.get(WEEK_PARAM))
-  const setAnchorWeek = (next: string | undefined) => {
-    setSearchParams(
-      (current) => {
-        const params = new URLSearchParams(current)
-        if (next) params.set(WEEK_PARAM, next)
-        else params.delete(WEEK_PARAM)
-        return params
-      },
-      { replace: true },
-    )
-  }
+  const [anchorWeek, setAnchorWeek] = useCapacityWeekParam()
   const capacity = useWorkshopCapacityWeek(anchorWeek)
   const session = useAuthSession()
   const sites = useMySites()
@@ -69,10 +42,6 @@ export default function WorkshopCapacityPage() {
   const siteList = sites.data ?? []
   const activeSiteId = session.data?.activeSiteId ?? null
   const activeSite = siteList.find((site) => site.id === activeSiteId)
-
-  const shiftWeek = (days: number) => {
-    if (shownWeekStart) setAnchorWeek(addLocalDays(shownWeekStart, days))
-  }
 
   return (
     <div className="space-y-6">
@@ -104,45 +73,7 @@ export default function WorkshopCapacityPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('capacity.page.previousWeek')}
-            disabled={!shownWeekStart}
-            onClick={() => shiftWeek(-7)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button variant="outline" onClick={() => setAnchorWeek(undefined)}>
-            {t('capacity.page.thisWeek')}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('capacity.page.nextWeek')}
-            disabled={!shownWeekStart}
-            onClick={() => shiftWeek(7)}
-          >
-            <ChevronRight />
-          </Button>
-          {week ? (
-            <p className="ml-2 text-sm font-medium text-foreground">
-              {formatDateLabel(week.weekStart, week.timezone)} –{' '}
-              {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
-            </p>
-          ) : null}
-          <DateField
-            value={shownWeekStart ?? ''}
-            onChange={(iso) => {
-              if (iso) setAnchorWeek(startOfWeekMonday(iso))
-            }}
-            disabled={!shownWeekStart}
-            aria-label={t('capacity.page.jumpToDate')}
-            className="w-44 max-md:min-h-11"
-            data-testid="capacity-jump-date"
-          />
-        </div>
+        <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
         <CapacityOverbookedInfoPopover />
       </div>
 
