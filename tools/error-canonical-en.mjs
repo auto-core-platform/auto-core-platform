@@ -62,6 +62,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
   LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
@@ -589,6 +590,12 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_RECIPIENT_INVALID:
+    'The recipient e-mail address is missing or invalid.',
+  PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
+    'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
+  PURCHASE_ORDER_PDF_UNAVAILABLE:
+    'The purchase order PDF could not be generated. Please try again later.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_YEAR_OUT_OF_RANGE:

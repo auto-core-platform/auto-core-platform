@@ -18,7 +18,7 @@ import {
   type PickerlContactChannel,
   type PickerlContactOutcome,
 } from './PickerlContactCell'
-import { DEFAULT_OLDER_THAN_DAYS, type ContactedFilter } from './PickerlDueFilters'
+import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
   id: string
@@ -53,6 +53,7 @@ export type PickerlHiddenInfo = {
 export type PickerlDueQueryParams = {
   window?: 30 | 60 | 90
   status?: string
+  exclude_unknown?: 'true'
   contacted?: ContactedFilter
   contactedDays?: number
   followUp?: 'due'
@@ -61,6 +62,9 @@ export type PickerlDueQueryParams = {
   page?: number
   pageSize?: number
 }
+
+/** Default work list = dashboard card. Applied by the page only when the URL carries no filter at all, so older links and saved views keep their meaning. */
+export const PICKERL_DEFAULT_FILTERS: ColumnFiltersState = [{ id: 'window', value: '30' }]
 
 export function buildPickerlDueQueryParams(
   tableQueryParams: { page?: number; pageSize?: number; search?: string },
@@ -74,13 +78,17 @@ export function buildPickerlDueQueryParams(
   if (search) {
     params.search = search
   }
-  const windowFilter = columnFilters.find((f) => f.id === 'window')
-  if (windowFilter?.value) {
-    params.window = Number(windowFilter.value) as 30 | 60 | 90
-  }
   const statusFilter = columnFilters.find((f) => f.id === 'status')
   if (statusFilter?.value) {
     params.status = statusFilter.value as string
+  }
+  const windowFilter = columnFilters.find((f) => f.id === 'window')
+  if (windowFilter?.value && windowFilter.value !== WINDOW_ALL) {
+    params.window = Number(windowFilter.value) as 30 | 60 | 90
+  }
+  if (!params.status) {
+    // Vehicles without Pickerl data are a data-maintenance task: only the status filter "Unbekannt" lists them.
+    params.exclude_unknown = 'true'
   }
   if (columnFilters.some((f) => f.id === 'hidden' && f.value === 'only')) {
     params.hidden = 'only'

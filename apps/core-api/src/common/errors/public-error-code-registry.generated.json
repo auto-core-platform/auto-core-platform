@@ -2024,6 +2024,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_CUSTOMER_OWNED": {
+      "public": true,
+      "params": [
+        "ownerName"
+      ]
+    },
     "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
@@ -2496,7 +2502,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_PDF_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -2505,6 +2519,10 @@
       "params": [
         "max"
       ]
+    },
+    "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
       "public": true,

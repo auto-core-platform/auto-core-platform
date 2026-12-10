@@ -674,7 +674,10 @@ describe('VehicleSaleService', () => {
     );
     expect(prisma.vehicleSale.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ days_to_sell_snapshot: 30 }),
+        data: expect.objectContaining({
+          days_to_sell_snapshot: 30,
+          inventory_role_snapshot: VehicleInventoryRole.USED,
+        }),
       }),
     );
     expect(prisma.vehicleSale.updateMany).toHaveBeenCalledWith(

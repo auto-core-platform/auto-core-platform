@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
@@ -20,7 +20,8 @@ import { cn } from '@/lib/utils'
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
-import { isPlannableOnOpenOrder, useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
+import { CampaignBulkDone, CampaignResolveDialog, CampaignRowActions, useOpenCampaignActions, type OpenCampaignActionState } from './OpenCampaignActions'
+import { useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
 
@@ -95,15 +96,15 @@ function CampaignDue({ row }: { row: OpenCampaignRow }) {
 
 type Planning = ReturnType<typeof useCampaignPlanning>
 
-function usePlanningActions(planning: Planning) {
+function usePlanningActions(planning: Planning, state: OpenCampaignActionState) {
   const { t } = useTranslation('vehicles')
-  const ctx = { onAddOne: planning.addOne, onSelectAll: planning.toggleAll, onAddSelected: planning.addChosen }
+  const ctx = { onAddOne: planning.addOne, onSelectAll: state.toggleAll, onAddSelected: planning.addChosen }
   return { actions: createOpenCampaignsPlanningActions(t), ctx }
 }
 
-function OpenOrderInfo({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
+function OpenOrderInfo({ row, planning, state }: { row: OpenCampaignRow; planning: Planning; state: OpenCampaignActionState }) {
   const { t } = useTranslation('vehicles')
-  const { actions, ctx } = usePlanningActions(planning)
+  const { actions, ctx } = usePlanningActions(planning, state)
   const action = actions.addToOrder
   const order = row.open_order
   if (!order || row.workshop_order_id || row.status !== 'OPEN') return null
@@ -131,16 +132,15 @@ function OpenOrderInfo({ row, planning }: { row: OpenCampaignRow; planning: Plan
   )
 }
 
-function CampaignRow({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
+function CampaignRow({ row, planning, state }: { row: OpenCampaignRow; planning: Planning; state: OpenCampaignActionState }) {
   const { t } = useTranslation('vehicles')
-  const selectable = planning.canPlan && isPlannableOnOpenOrder(row)
   return (
     <li className='flex items-start gap-2 rounded-md border p-3 text-sm'>
-      {selectable ? (
+      {state.isSelectable(row) ? (
         <Checkbox
           className='mt-1 shrink-0 max-sm:size-11 max-sm:rounded-md'
-          checked={planning.isSelected(row.id)}
-          onCheckedChange={() => planning.toggle(row.id)}
+          checked={state.selected.has(row.id)}
+          onCheckedChange={() => state.toggle(row.id)}
           aria-label={t('openCampaigns.selectRow', { title: row.title })}
         />
       ) : null}
@@ -169,16 +169,17 @@ function CampaignRow({ row, planning }: { row: OpenCampaignRow; planning: Planni
             </Link>
           ) : null}
         </div>
-        <OpenOrderInfo row={row} planning={planning} />
+        <OpenOrderInfo row={row} planning={planning} state={state} />
+        {state.canResolve(row) ? <CampaignRowActions row={row} state={state} /> : null}
       </div>
     </li>
   )
 }
 
-function BulkPlanningBar({ planning }: { planning: Planning }) {
+function BulkPlanningBar({ planning, state }: { planning: Planning; state: OpenCampaignActionState }) {
   const { t } = useTranslation('vehicles')
-  const { actions, ctx } = usePlanningActions(planning)
-  if (!planning.canPlan || planning.plannableCount === 0) return null
+  const { actions, ctx } = usePlanningActions(planning, state)
+  if (state.selectableCount === 0) return null
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <Button
@@ -189,14 +190,17 @@ function BulkPlanningBar({ planning }: { planning: Planning }) {
       >
         {t('openCampaigns.selectAll')}
       </Button>
-      <Button
-        className='min-h-11'
-        data-action-id={actions.addSelected.id}
-        disabled={planning.isPending || planning.chosen.length === 0}
-        onClick={() => void actions.addSelected.run(null, ctx)}
-      >
-        {t('openCampaigns.addSelected', { count: planning.chosen.length })}
-      </Button>
+      {planning.canPlan && planning.plannableCount > 0 ? (
+        <Button
+          className='min-h-11'
+          data-action-id={actions.addSelected.id}
+          disabled={planning.isPending || planning.chosen.length === 0}
+          onClick={() => void actions.addSelected.run(null, ctx)}
+        >
+          {t('openCampaigns.addSelected', { count: planning.chosen.length })}
+        </Button>
+      ) : null}
+      <CampaignBulkDone state={state} />
     </div>
   )
 }
@@ -245,6 +249,7 @@ function useCampaignFilters() {
   const [actionRef, setActionRef] = useState<string | undefined>()
   const [state, setState] = useState<OpenCampaignStateFilter>()
   const [page, setPage] = useState(1)
+  const clampPage = useCallback((pageCount: number) => setPage((current) => Math.min(current, pageCount)), [])
   const [seenCode, setSeenCode] = useState(code)
   if (seenCode !== code) {
     setSeenCode(code)
@@ -281,6 +286,7 @@ function useCampaignFilters() {
     make,
     page,
     filters,
+    clampPage,
     actionRef,
     state,
     onAction: (ref: string | undefined) => {
@@ -292,6 +298,12 @@ function useCampaignFilters() {
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
   }
+}
+
+function useClampedPage(settled: boolean, pageCount: number, clampPage: (pageCount: number) => void) {
+  useEffect(() => {
+    if (settled) clampPage(pageCount)
+  }, [settled, pageCount, clampPage])
 }
 
 function CampaignsStatus({
@@ -324,57 +336,75 @@ function CampaignsStatus({
   ) : null
 }
 
+type CampaignFilterState = ReturnType<typeof useCampaignFilters>
+
+function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+      <FilterField id='open-campaigns-search' label={t('openCampaigns.filters.search')} value={f.search} onChange={f.onSearch} />
+      <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={f.code} onChange={f.onCode} />
+      <MakeSelect value={f.make} onChange={f.onMake} />
+      <StateSelect value={f.state} onChange={f.onState} />
+    </div>
+  )
+}
+
+function CampaignsTotal({ total }: { total: number | undefined }) {
+  const { t } = useTranslation('vehicles')
+  if (total === undefined) return null
+  return (
+    <p className='text-sm text-muted-foreground' data-testid='open-campaigns-total'>
+      {t('openCampaigns.total', { count: total })}
+    </p>
+  )
+}
+
+function isFiltered(f: CampaignFilterState) {
+  return f.state !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
+}
+
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */
 export default function OpenCampaignsList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const { search, onSearch, code, make, page, filters, actionRef, state, onAction, onState, onCode, onMake, onPage } = useCampaignFilters()
-  const query = useOpenVehicleNotices(filters)
+  const f = useCampaignFilters()
+  const query = useOpenVehicleNotices(f.filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
-  const planning = useCampaignPlanning(rows, canOpenBackOfficeDetail(useAccess()))
+  useClampedPage(query.isSuccess && !query.isPlaceholderData, pageCount, f.clampPage)
+  const canPlan = canOpenBackOfficeDetail(useAccess())
+  const state = useOpenCampaignActions(rows, canPlan)
+  const planning = useCampaignPlanning(rows, canPlan, state)
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
+      <CampaignResolveDialog state={state} />
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
-      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-        <FilterField
-          id='open-campaigns-search'
-          label={t('openCampaigns.filters.search')}
-          value={search}
-          onChange={onSearch}
-        />
-        <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
-        <MakeSelect value={make} onChange={onMake} />
-        <StateSelect value={state} onChange={onState} />
-      </div>
+      <CampaignFilterGrid f={f} />
       <OpenCampaignsSummary
         actions={query.data?.actions ?? []}
         actionsTotal={query.data?.actions_total ?? 0}
-        selectedRef={actionRef}
-        onSelect={onAction}
+        selectedRef={f.actionRef}
+        onSelect={f.onAction}
       />
-      {query.isSuccess ? (
-        <p className='text-sm text-muted-foreground' data-testid='open-campaigns-total'>
-          {t('openCampaigns.total', { count: query.data.total })}
-        </p>
-      ) : null}
+      <CampaignsTotal total={query.data?.total} />
       <CampaignsStatus
         isError={query.isError}
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
-        filtered={state !== undefined || actionRef !== undefined || [search, code, make].some((value) => value.trim() !== '')}
+        filtered={isFiltered(f)}
         onRetry={() => void query.refetch()}
       />
-      <BulkPlanningBar planning={planning} />
+      <BulkPlanningBar planning={planning} state={state} />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
-          <CampaignRow key={row.id} row={row} planning={planning} />
+          <CampaignRow key={row.id} row={row} planning={planning} state={state} />
         ))}
       </ul>
-      {pageCount > 1 ? <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} /> : null}
+      {pageCount > 1 ? <CampaignsPager page={f.page} pageCount={pageCount} onPage={f.onPage} /> : null}
     </div>
   )
 }

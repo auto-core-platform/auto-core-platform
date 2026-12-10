@@ -144,6 +144,68 @@ describe("PickerlDueList", () => {
     });
   });
 
+  it("defaults to the 30-day window without URL parameters", async () => {
+    renderList();
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(
+        expect.objectContaining({ window: 30, exclude_unknown: "true" }),
+      );
+    });
+  });
+
+  it.each([
+    ["/vehicles/pickerl-due?filter_window=60", { window: 60, exclude_unknown: "true" }, ["status"]],
+    ["/vehicles/pickerl-due?filter_window=30&filter_status=UNKNOWN", { window: 30, status: "UNKNOWN" }, ["exclude_unknown"]],
+  ])("keeps vehicles without Pickerl data out of windowed %s only without a status", async (url, expected, absentKeys) => {
+    renderList(url);
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining(expected));
+    });
+    for (const [params] of vi.mocked(vehiclesApi.usePickerlDueList).mock.calls) {
+      if (params.status === "UNKNOWN" && params.pageSize === 1) continue;
+      for (const key of absentKeys) expect(params).not.toHaveProperty(key);
+    }
+  });
+
+  it.each([
+    ["/vehicles/pickerl-due?filter_window=ALL", { exclude_unknown: "true" }, ["window", "status"]],
+    ["/vehicles/pickerl-due?filter_status=UNKNOWN", { status: "UNKNOWN" }, ["window", "exclude_unknown"]],
+    ["/vehicles/pickerl-due?filter_contacted=no", { contacted: "no", exclude_unknown: "true" }, ["window", "status"]],
+    ["/vehicles/pickerl-due?filter_status=OK", { status: "OK" }, ["window", "exclude_unknown"]],
+  ])("sends the legacy meaning of %s", async (url, expected, absentKeys) => {
+    renderList(url);
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining(expected));
+    });
+    for (const [params] of vi.mocked(vehiclesApi.usePickerlDueList).mock.calls) {
+      if (params.status === "UNKNOWN" && params.pageSize === 1) continue;
+      for (const key of absentKeys) expect(params).not.toHaveProperty(key);
+    }
+  });
+
+  it("shows the unknown hint with count and switches to the UNKNOWN status filter", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { data: [], meta: { total: 17, page: 1, pageSize: 25, pageCount: 1 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("17 Fahrzeuge ohne Pickerl-Daten");
+    fireEvent.click(screen.getByRole("button", { name: "Nachpflegen" }));
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
+      expect(screen.queryByTestId("pickerl-unknown-hint")).not.toBeInTheDocument();
+    });
+  });
+
+  it("uses the singular hint text for one vehicle", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { data: [], meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("1 Fahrzeug ohne Pickerl-Daten");
+  });
+
   it("requests CSV export from the API", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({
       ok: true,
@@ -158,7 +220,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?",
+        "/api/vehicles/pickerl-due/export?window=30&exclude_unknown=true",
       );
     });
   });
@@ -215,7 +277,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?search=W-PK20",
+        "/api/vehicles/pickerl-due/export?window=30&exclude_unknown=true&search=W-PK20",
       );
     });
   });

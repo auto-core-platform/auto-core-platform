@@ -226,6 +226,9 @@
       "followUpWeek": "In 1 week",
       "followUpClear": "Clear"
     },
+    "unknownHint_one": "{{count}} vehicle without Pickerl data",
+    "unknownHint_other": "{{count}} vehicles without Pickerl data",
+    "unknownHintAction": "Complete data",
     "followUpAria": "Filter follow-up",
     "followUpAll": "Follow-up: All",
     "followUpDue": "Follow-up due",
@@ -532,6 +535,14 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "selected": "{{count}} selected",
+    "bulk": {
+      "markDone": "Mark selected done",
+      "partial_one": "The notice could not be closed.",
+      "partial_other": "{{failed}} of {{count}} notices could not be closed.",
+      "done_one": "{{count}} notice closed.",
+      "done_other": "{{count}} notices closed."
+    },
     "openOrder": "Open order {{number}} ({{status}})",
     "addToOrder": "Add to order",
     "addSelected": "Add selected ({{count}})",

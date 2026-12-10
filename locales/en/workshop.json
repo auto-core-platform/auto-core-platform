@@ -1072,7 +1072,19 @@
     "checkInLater": "Check-in later",
     "successCheckInLater": "Service started. Check-in later on tablet.",
     "success": "Service started",
-    "error": "Failed to start service"
+    "error": "Failed to start service",
+    "loaner": {
+      "needed": "Loaner needed",
+      "loading": "Loading loaners…",
+      "loadError": "Could not load loaners",
+      "empty": "No loaners available",
+      "listAria": "Loaners today",
+      "today": "Today",
+      "free": "Free",
+      "occupied": "Booked",
+      "pickHint": "Pick a free loaner, otherwise none is booked.",
+      "bookFailed": "Order created, loaner not booked"
+    }
   },
   "inspection": {
     "catalogueRef": {
@@ -1145,7 +1157,10 @@
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} free · {{percent}}",
       "totalHigh": "High utilization",
-      "inactiveBay": "inactive"
+      "inactiveBay": "inactive",
+      "mechanic": "Mechanic",
+      "unassignedMechanic": "No mechanic",
+      "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
     "dayView": {
       "days": "Days of the week"
@@ -1159,7 +1174,13 @@
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
-      "meterValue": "{{booked}} of {{capacity}}"
+      "meterValue": "{{booked}} of {{capacity}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Day off",
+      "absence": {
+        "LEAVE": "Leave"
+      },
+      "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
       "day": "Day {{index}}/{{count}}",
@@ -1187,7 +1208,8 @@
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
-      "openBaySettings": "Open bay settings"
+      "openBaySettings": "Open bay settings",
+      "noMechanics": "No mechanics or orders this week."
     },
     "slots": {
       "title": "Find free slot",
@@ -1514,6 +1536,20 @@
     "searchVehicle": "Search vehicle",
     "searchVehiclePlaceholder": "Plate, VIN, model…",
     "selected": "Selected: {{label}}",
+    "customerVehiclesHidden_one": "{{count}} customer vehicle hidden",
+    "customerVehiclesHidden_other": "{{count}} customer vehicles hidden",
+    "noHouseVehicleFound": "No house vehicle found.",
+    "newVehicle": {
+      "open": "Create new house vehicle",
+      "backToSearch": "Back to search",
+      "plate": "Licence plate",
+      "vin": "VIN",
+      "make": "Make",
+      "model": "Model",
+      "year": "Year",
+      "required": "Required",
+      "yearInvalid": "Year between 1900 and 2100"
+    },
     "displayName": "Display name",
     "displayNamePlaceholder": "e.g. Golf loaner",
     "newBookingTitle": "New booking",
@@ -1917,7 +1953,7 @@
     "return": "Return",
     "time": "Time",
     "odometer": "Odometer",
-    "fuel": "Fuel (%)",
+    "fuel": "Fuel",
     "licenceChecked": "Driver licence checked",
     "damageNotes": "Damage / notes",
     "signatureHandover": "Customer signature (handover)",
@@ -1925,7 +1961,17 @@
     "bookingNotes": "Booking notes",
     "yes": "Yes",
     "no": "No",
-    "emDash": "—"
+    "emDash": "—",
+    "plate": "Licence plate",
+    "vin": "VIN",
+    "address": "Address",
+    "phone": "Phone",
+    "termsSection": "Terms",
+    "dailyRate": "Daily rate",
+    "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
+    "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
+    "signatureDatePlace": "Date, place",
+    "licenceCheckedBy": "Yes, checked by {{name}}"
   },
   "checkIn": {
     "flowLabel": "Vehicle check-in",
@@ -2381,7 +2427,7 @@
     "candidateBlocked": "Blocked",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
-    "openOrder": "Open order",
+    "openOrder": "Open order {{number}}",
     "order": "Order",
     "rejectTitle": "Reject request?",
     "rejectConfirm": "Reject",
@@ -2447,7 +2493,6 @@
       "EXPIRED": "Expired"
     },
     "decidedAt": "Decided",
-    "openOrder": "Open order {{number}}",
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",
