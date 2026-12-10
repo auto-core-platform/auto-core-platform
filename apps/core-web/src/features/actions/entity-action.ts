@@ -101,6 +101,7 @@ export const ENTITY_ACTION_IDS = {
   agentProposalBatchApprove: 'agentProposal.batchApprove',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   bookingRequestAccept: 'bookingRequest.accept',
+  bookingRequestReschedule: 'bookingRequest.reschedule',
   bookingRequestReject: 'bookingRequest.reject',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',

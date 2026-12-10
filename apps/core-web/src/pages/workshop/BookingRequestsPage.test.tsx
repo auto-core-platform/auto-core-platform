@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
 import * as onlineBookingApi from '@/api/online-booking'
+import * as freeSlotsApi from '@/api/workshop-free-slots'
 import type { BookingRequestItem } from '@/api/online-booking'
 import { deWorkshop } from '@/test/de-workshop'
 import BookingRequestsPage from './BookingRequestsPage'
@@ -18,6 +19,7 @@ vi.mock('@/features/actions/use-action-access', async () => {
   return { useActionAccess: () => forRole(accessRole.current) }
 })
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/api/workshop-free-slots', () => ({ useWorkshopFreeSlots: vi.fn() }))
 vi.mock('@/api/online-booking', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/online-booking')>()),
   useBookingRequests: vi.fn(),
@@ -76,7 +78,7 @@ describe('BookingRequestsPage', () => {
   })
   afterEach(cleanup)
 
-  it('lists a held request with its slot and both decision buttons', () => {
+  it('lists a held request with its slot and accept, reschedule and reject buttons', () => {
     mockList({ data: [request] })
     mockMutations()
     renderPage()
@@ -84,7 +86,7 @@ describe('BookingRequestsPage', () => {
     expect(card.textContent).toContain('Erika Muster')
     expect(card.textContent).toContain('W 123 AB · VW Golf')
     expect(card.textContent).toContain('Bremsen quietschen')
-    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.accept, copy.reject])
+    expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.accept, copy.reschedule, copy.reject])
   })
 
   it('shows the empty state without requests', () => {
@@ -185,6 +187,51 @@ describe('BookingRequestsPage', () => {
     expect(within(dialog).queryByTestId('booking-request-candidates')).toBeNull()
     fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
     await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-2' }))
+  })
+
+  it('AUT-1887: accepts with the chosen other slot and bay and sends them with the accept', async () => {
+    mockList({ data: [request] })
+    const { accept } = mockMutations()
+    vi.mocked(freeSlotsApi.useWorkshopFreeSlots).mockReturnValue({
+      data: {
+        timezone: 'Europe/Vienna',
+        durationMinutes: 60,
+        slots: [{ bayId: 'bay-2', bayName: 'Bühne 2', startAt: '2026-12-11T09:00:00.000Z', endAt: '2026-12-11T10:00:00.000Z' }],
+      },
+      isError: false,
+    } as unknown as ReturnType<typeof freeSlotsApi.useWorkshopFreeSlots>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.reschedule }))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: copy.rescheduleConfirm })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(within(within(dialog).getByTestId('booking-request-slots')).getByRole('radio'))
+    expect((confirm as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({
+        id: 'req-1',
+        data: { bayId: 'bay-2', scheduledStartAt: '2026-12-11T09:00:00.000Z', scheduledEndAt: '2026-12-11T10:00:00.000Z' },
+      }),
+    )
+  })
+
+  it('AUT-1887: shows the empty and the error state of the free-slot search', async () => {
+    mockList({ data: [request] })
+    mockMutations()
+    const slots = vi.mocked(freeSlotsApi.useWorkshopFreeSlots)
+    slots.mockReturnValue({
+      data: { timezone: 'Europe/Vienna', durationMinutes: 60, slots: [] },
+      isError: false,
+    } as unknown as ReturnType<typeof freeSlotsApi.useWorkshopFreeSlots>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.reschedule }))
+    expect(await screen.findByText(copy.slotsEmpty)).toBeTruthy()
+    slots.mockReturnValue({ data: undefined, isError: true } as unknown as ReturnType<typeof freeSlotsApi.useWorkshopFreeSlots>)
+    cleanup()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.reschedule }))
+    expect((await screen.findByRole('alert')).textContent).toBe(copy.slotsError)
   })
 
   it('rejects with the preselected reason', async () => {

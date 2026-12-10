@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -117,6 +118,44 @@ function splitName(name: string): { first: string; last: string } {
   return { first, last: rest.join(' ') || '-' };
 }
 
+/** AUT-1887: start and end move together; a half window is a client error, never a silent fallback. */
+function assertWindowPair(dto: AcceptBookingRequestDto): void {
+  if (Boolean(dto.scheduledStartAt) !== Boolean(dto.scheduledEndAt)) {
+    throw new BadRequestException(
+      'scheduledStartAt and scheduledEndAt must be sent together.',
+    );
+  }
+}
+
+type WindowOverride = {
+  bay_id: string;
+  scheduled_start_at: Date;
+  scheduled_end_at: Date;
+};
+
+/** AUT-1887: the window the advisor chose, or null when the reserved one stays. */
+function resolveWindow(
+  request: HeldRequest,
+  dto: AcceptBookingRequestDto,
+): WindowOverride | null {
+  if (!dto.bayId && !dto.scheduledStartAt) {
+    return null;
+  }
+  const next = {
+    bay_id: dto.bayId ?? request.bay_id,
+    scheduled_start_at: dto.scheduledStartAt
+      ? new Date(dto.scheduledStartAt)
+      : request.scheduled_start_at,
+    scheduled_end_at: dto.scheduledEndAt
+      ? new Date(dto.scheduledEndAt)
+      : request.scheduled_end_at,
+  };
+  if (next.scheduled_end_at <= next.scheduled_start_at) {
+    throw new BadRequestException('The end must be after the start.');
+  }
+  return next;
+}
+
 function isHeld<T extends WorkshopBookingRequest>(
   row: T,
 ): row is T & HeldRequest {
@@ -184,14 +223,22 @@ export class OnlineBookingDecisionService {
     dto: AcceptBookingRequestDto,
     now = new Date(),
   ): Promise<BookingRequestDecisionResponseDto> {
+    assertWindowPair(dto);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const outcome = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
-      const request = await this.claim(tx, tenantId, siteId, requestId, now, {
+      const claimed = await this.claim(tx, tenantId, siteId, requestId, now, {
         status: WorkshopBookingRequestStatus.ACCEPTED,
         reason: null,
       });
+      const request = await this.applyWindowOverride(
+        tx,
+        tenantId,
+        siteId,
+        claimed,
+        dto,
+      );
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
       const vehicleId = await this.resolveVehicle(
         tx,
@@ -252,6 +299,49 @@ export class OnlineBookingDecisionService {
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
     return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
+  }
+
+  /**
+   * AUT-1887: staff may confirm another slot or bay. The request row carries the final window, so the order and the
+   * confirmation mail (which reads the request) name the new time. Conflicts surface from the booking guard as 409.
+   */
+  private async applyWindowOverride(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    request: HeldRequest,
+    dto: AcceptBookingRequestDto,
+  ): Promise<HeldRequest> {
+    const next = resolveWindow(request, dto);
+    if (!next) {
+      return request;
+    }
+    await this.storeWindow(tx, tenantId, siteId, request.id, next);
+    return { ...request, ...next };
+  }
+
+  private async storeWindow(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    requestId: string,
+    next: WindowOverride,
+  ): Promise<void> {
+    try {
+      await tx.workshopBookingRequest.updateMany({
+        where: { id: requestId, tenant_id: tenantId, site_id: siteId },
+        data: next,
+      });
+    } catch (error) {
+      // A bay unknown to the tenant violates the request's bay relation; same answer as a taken slot.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw slotTaken();
+      }
+      throw error;
+    }
   }
 
   async reject(
