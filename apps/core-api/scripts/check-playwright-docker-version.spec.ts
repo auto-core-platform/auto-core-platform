@@ -27,7 +27,7 @@ const VERIFY_SCRIPT_PATH = path.join(
   'verify-pdf-worker-node.sh',
 );
 const NODE_SLIM_DIGEST =
-  'sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389';
+  'sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818';
 
 interface PackageManifest {
   engines?: {
@@ -215,18 +215,6 @@ describe('Production image version pins (AUT-167)', () => {
     const cloudBuild = fs.readFileSync(CLOUDBUILD_PATH, 'utf8');
     const cloudBuildStaging = fs.readFileSync(CLOUDBUILD_STAGING_PATH, 'utf8');
     const verifyScript = fs.readFileSync(VERIFY_SCRIPT_PATH, 'utf8');
-    const builderPin = dockerfile.match(
-      /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS builder$/m,
-    );
-    const workerPin = dockerfile.match(
-      /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS worker$/m,
-    );
-    const apiPin = dockerfile.match(
-      /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS api$/m,
-    );
-    expect(builderPin?.[1]).toBe(expected);
-    expect(workerPin?.[1]).toBe(expected);
-    expect(apiPin?.[1]).toBe(expected);
     expect(worker).toMatch(/COPY \.nvmrc /);
     expect(worker).toMatch(/verify-pdf-worker-node\.sh/);
     const cursorNodeArgs = [
@@ -243,35 +231,14 @@ describe('Production image version pins (AUT-167)', () => {
     expect(verifyScript).toMatch(/process\.versions\.node !== expected/);
   });
 
-  it('requires digest-pinned node stages for builder, worker, and api (AUT-975, AUT-1038)', () => {
+  it('requires every Docker stage to use the verified Node image for .nvmrc (AUT-2434)', () => {
     const expected = readNvmrcVersion();
     const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
-
-    expect(dockerfile).toMatch(
-      /^FROM node:[0-9.]+-slim@sha256:[a-f0-9]{64} AS builder$/m,
+    expect(dockerfile.match(/^[ \t]*FROM\b.*$/gim)).toEqual(
+      ['builder', 'prod-deps', 'worker', 'api'].map(
+        (stage) => `FROM node:${expected}-slim@${NODE_SLIM_DIGEST} AS ${stage}`,
+      ),
     );
-    expect(dockerfile).toMatch(
-      /^FROM node:[0-9.]+-slim@sha256:[a-f0-9]{64} AS worker$/m,
-    );
-    expect(dockerfile).toMatch(
-      /^FROM node:[0-9.]+-slim@sha256:[a-f0-9]{64} AS api$/m,
-    );
-    expect(dockerfile).toContain(NODE_SLIM_DIGEST);
-    expect(dockerfile).not.toMatch(
-      /^FROM node:[0-9.]+-slim AS (builder|worker|api)$/m,
-    );
-    const builderPin = dockerfile.match(
-      /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS builder$/m,
-    );
-    const workerPin = dockerfile.match(
-      /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS worker$/m,
-    );
-    const apiPin = dockerfile.match(
-      /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS api$/m,
-    );
-    expect(builderPin?.[1]).toBe(expected);
-    expect(workerPin?.[1]).toBe(expected);
-    expect(apiPin?.[1]).toBe(expected);
   });
 
   it('installs Chromium-only Playwright headless shell and boots in pdf worker mode (AUT-1038)', () => {
