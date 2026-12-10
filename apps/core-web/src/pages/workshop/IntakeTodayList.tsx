@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopPlanner, useWorkshopSettings } from '@/api/workshop'
 import { Badge } from '@/components/ui/badge'
+import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { computePlannerQueryRange } from '@/features/workshop/planner/planner-page-layout'
@@ -30,18 +31,61 @@ function useMinuteClock() {
   return now
 }
 
-function rowHref(row: IntakeTodayRow) {
-  const route = row.state === 'accepted' ? APP_ROUTE_PATHS.workshopOrderDetail : APP_ROUTE_PATHS.workshopOrderCheckIn
-  return route.replace(':id', row.orderId)
+const ROW_CLASS = 'flex min-h-11 w-full flex-wrap items-center gap-x-4 gap-y-1 py-2 text-left hover:bg-muted/50'
+
+const BADGE_VARIANT: Record<IntakeTodayState, 'secondary' | 'destructive' | 'default'> = {
+  expected: 'secondary',
+  overdue: 'destructive',
+  accepted: 'default',
 }
 
-function IntakeTodaySection({ title, rows, emptyText }: { title: string; rows: IntakeTodayRow[]; emptyText: string }) {
+function IntakeTodayRowContent({ row }: { row: IntakeTodayRow }) {
   const { t } = useTranslation('workshop')
-  const badgeVariant: Record<IntakeTodayState, 'secondary' | 'destructive' | 'default'> = {
-    expected: 'secondary',
-    overdue: 'destructive',
-    accepted: 'default',
-  }
+  return (
+    <>
+      <span className="w-14 font-semibold tabular-nums">{row.time}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{row.customerName}</span>
+        <span className="block truncate text-sm text-muted-foreground">
+          {row.plate} · {row.vehicle}
+        </span>
+      </span>
+      <Badge variant={BADGE_VARIANT[row.state]}>{t(`intakeDashboard.today.state.${row.state}`)}</Badge>
+    </>
+  )
+}
+
+/** An open appointment is accepted via the service dialog (SCHEDULED -> INTAKE); everything else opens the order. */
+function IntakeTodayRowItem({ row, onAccept }: { row: IntakeTodayRow; onAccept?: (row: IntakeTodayRow) => void }) {
+  const { t } = useTranslation('workshop')
+  const label = [row.time, row.customerName, row.plate, t(`intakeDashboard.today.state.${row.state}`)].join(' ')
+  const orderHref = APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', row.orderId)
+  return (
+    <li>
+      {onAccept ? (
+        <button type="button" aria-label={label} className={ROW_CLASS} onClick={() => onAccept(row)}>
+          <IntakeTodayRowContent row={row} />
+        </button>
+      ) : (
+        <Link to={orderHref} aria-label={label} className={ROW_CLASS}>
+          <IntakeTodayRowContent row={row} />
+        </Link>
+      )}
+    </li>
+  )
+}
+
+function IntakeTodaySection({
+  title,
+  rows,
+  emptyText,
+  onAccept,
+}: {
+  title: string
+  rows: IntakeTodayRow[]
+  emptyText: string
+  onAccept?: (row: IntakeTodayRow) => void
+}) {
   return (
     <Card>
       <CardHeader>
@@ -55,21 +99,7 @@ function IntakeTodaySection({ title, rows, emptyText }: { title: string; rows: I
         ) : (
           <ul className="divide-y">
             {rows.map((row) => (
-              <li key={row.orderId}>
-                <Link
-                  to={rowHref(row)}
-                  className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 py-2 hover:bg-muted/50"
-                >
-                  <span className="w-14 font-semibold tabular-nums">{row.time}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{row.customerName}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      {row.plate} · {row.vehicle}
-                    </span>
-                  </span>
-                  <Badge variant={badgeVariant[row.state]}>{t(`intakeDashboard.today.state.${row.state}`)}</Badge>
-                </Link>
-              </li>
+              <IntakeTodayRowItem key={row.orderId} row={row} onAccept={row.customerId ? onAccept : undefined} />
             ))}
           </ul>
         )}
@@ -81,10 +111,14 @@ function IntakeTodaySection({ title, rows, emptyText }: { title: string; rows: I
 /** Today's appointments of the active site, narrowed by the search text; only for members who may read the planner. */
 export function IntakeTodayList({ search }: { search: string }) {
   const access = useAccess()
-  return can(access, 'workshop.planner.read') ? <IntakeTodayListBody search={search} /> : null
+  return can(access, 'workshop.planner.read') ? (
+    <IntakeTodayListBody search={search} canAccept={can(access, 'workshop.order.create')} />
+  ) : null
 }
 
-function IntakeTodayListBody({ search }: { search: string }) {
+function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept: boolean }) {
+  const navigate = useNavigate()
+  const [accepting, setAccepting] = useState<IntakeTodayRow | null>(null)
   const { t } = useTranslation('workshop')
   const { data: settings } = useWorkshopSettings()
   const timeZone = settings?.timezone ?? DEFAULT_TIME_ZONE
@@ -94,8 +128,8 @@ function IntakeTodayListBody({ search }: { search: string }) {
   const now = useMinuteClock()
 
   const rows = useMemo(
-    () => filterIntakeTodayRows(buildIntakeTodayRows(data?.bookings ?? [], now, data?.timezone ?? timeZone), search),
-    [data, now, timeZone, search],
+    () => filterIntakeTodayRows(buildIntakeTodayRows(data?.bookings ?? [], now, data?.timezone ?? timeZone, { fromMs: Date.parse(from), toMs: Date.parse(to) }), search),
+    [data, now, timeZone, from, to, search],
   )
 
   if (isLoading) {
@@ -109,8 +143,18 @@ function IntakeTodayListBody({ search }: { search: string }) {
   const accepted = rows.filter((row) => row.state === 'accepted')
   return (
     <div className="space-y-6">
-      <IntakeTodaySection title={t('intakeDashboard.today.expectedTitle')} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} />
+      <IntakeTodaySection title={t('intakeDashboard.today.expectedTitle')} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} onAccept={canAccept ? setAccepting : undefined} />
       <IntakeTodaySection title={t('intakeDashboard.today.acceptedTitle')} rows={accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} />
+      {accepting && accepting.customerId && (
+        <StartServiceDialog
+          open
+          onOpenChange={(open) => !open && setAccepting(null)}
+          customerId={accepting.customerId}
+          vehicleId={accepting.vehicleId}
+          vehicleDescription={`${accepting.vehicle} ${accepting.plate}`.trim()}
+          onCreated={(order) => navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', order.id))}
+        />
+      )}
     </div>
   )
 }

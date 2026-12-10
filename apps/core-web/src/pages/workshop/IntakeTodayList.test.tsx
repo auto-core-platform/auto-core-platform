@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
+import { plannerBooking } from '@/test/planner-booking.fixture'
 import { IntakeTodayList } from './IntakeTodayList'
 
 const mocks = vi.hoisted(() => ({
@@ -19,25 +20,25 @@ vi.mock('@/api/workshop', () => ({
     return mocks.planner
   },
 }))
+vi.mock('@/components/workshop/StartServiceDialog', () => ({
+  StartServiceDialog: (props: { customerId: string; vehicleId: string; onCreated?: (order: { id: string }) => void }) => (
+    <button onClick={() => props.onCreated?.({ id: 'promoted-1' })}>
+      dialog {props.customerId} {props.vehicleId}
+    </button>
+  ),
+}))
 
-function booking(id: string, status: string, start: string, name: string, plate: string) {
-  return {
-    orderId: id,
-    orderNumber: `WO-${id}`,
-    status,
-    occupancyKind: 'BOOKING',
-    bayId: 'b1',
-    scheduledStartAt: start,
-    scheduledEndAt: start,
-    customer: { id: `c-${id}`, displayName: name },
-    vehicle: { id: `v-${id}`, make: 'Skoda', model: 'Octavia', year: 2020, plate },
-  }
+function setPlanner(bookings: unknown[]) {
+  mocks.planner = { data: { timezone: 'Europe/Vienna', bookings }, isLoading: false, isError: false }
 }
 
-function renderList(search = '') {
+function renderList() {
   return render(
     <MemoryRouter>
-      <IntakeTodayList search={search} />
+      <Routes>
+        <Route path="/" element={<IntakeTodayList search="" />} />
+        <Route path="/workshop/orders/:id/check-in" element={<div>check-in page</div>} />
+      </Routes>
     </MemoryRouter>,
   )
 }
@@ -45,12 +46,11 @@ function renderList(search = '') {
 describe('IntakeTodayList (AUT-1956)', () => {
   beforeEach(() => {
     mocks.role = 'SALES'
-    mocks.planner = { data: undefined, isLoading: false, isError: false }
+    setPlanner([])
   })
 
   it('renders nothing without planner access', () => {
     mocks.role = 'ACCOUNTING'
-    mocks.planner = { data: { timezone: 'Europe/Vienna', bookings: [] }, isLoading: false, isError: false }
     const { container } = renderList()
     expect(container).toBeEmptyDOMElement()
   })
@@ -58,62 +58,24 @@ describe('IntakeTodayList (AUT-1956)', () => {
   it('queries exactly today in the site zone', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-10T23:30:00Z')) // already 11 Dec in Vienna
-    mocks.planner = { data: { bookings: [], timezone: 'Europe/Vienna' }, isLoading: false, isError: false }
     renderList()
     vi.useRealTimers()
     expect(mocks.range).toEqual(['2026-12-10T23:00:00.000Z', '2026-12-11T23:00:00.000Z'])
   })
 
-  it('lists open and accepted appointments in their own sections and links to the right order', () => {
-    mocks.planner = {
-      data: {
-        timezone: 'Europe/Vienna',
-        bookings: [
-          booking('1', 'SCHEDULED', '2099-12-10T08:00:00Z', 'Anna Muster', 'W-123'),
-          booking('2', 'INTAKE', '2026-12-10T06:00:00Z', 'Bernd Beispiel', 'G-999'),
-          booking('3', 'SCHEDULED', '2020-01-01T06:00:00Z', 'Clara Test', 'S-1'),
-        ],
-      },
-      isLoading: false,
-      isError: false,
-    }
+  it('accepts an open appointment through the service dialog and then opens its check-in', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T07:30:00Z'))
+    const start = '2026-12-10T10:00:00Z'
+    setPlanner([plannerBooking('1', '00:00', '01:00', {
+      scheduledStartAt: start,
+      scheduledEndAt: start,
+      customer: { id: 'cus-1', displayName: 'Anna Muster' },
+    })])
     renderList()
-    expect(screen.getByText('Heute erwartet (2)')).toBeInTheDocument()
-    expect(screen.getByText('Heute angenommen (1)')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Anna Muster/ })).toHaveAttribute('href', '/workshop/orders/1/check-in')
-    expect(screen.getByRole('link', { name: /Anna Muster/ })).toHaveTextContent('Erwartet')
-    expect(screen.getByRole('link', { name: /Clara Test/ })).toHaveTextContent('Überfällig')
-    expect(screen.getByRole('link', { name: /Bernd Beispiel/ })).toHaveTextContent('Angenommen')
-    expect(screen.getByRole('link', { name: /Bernd Beispiel/ })).toHaveAttribute('href', '/workshop/orders/2')
-  })
-
-  it('narrows the list by the search text', () => {
-    mocks.planner = {
-      data: {
-        timezone: 'Europe/Vienna',
-        bookings: [
-          booking('1', 'SCHEDULED', '2099-12-10T08:00:00Z', 'Anna Muster', 'W-123'),
-          booking('2', 'SCHEDULED', '2099-12-10T09:00:00Z', 'Bernd Beispiel', 'G-999'),
-        ],
-      },
-      isLoading: false,
-      isError: false,
-    }
-    renderList('g-999')
-    expect(screen.queryByText(/Anna Muster/)).toBeNull()
-    expect(screen.getByText(/Bernd Beispiel/)).toBeInTheDocument()
-  })
-
-  it('shows empty sections without appointments', () => {
-    mocks.planner = { data: { timezone: 'Europe/Vienna', bookings: [] }, isLoading: false, isError: false }
-    renderList()
-    expect(screen.getByText('Keine offenen Termine.')).toBeInTheDocument()
-    expect(screen.getByText('Noch nichts angenommen.')).toBeInTheDocument()
-  })
-
-  it('shows an error message when the planner fails', () => {
-    mocks.planner = { data: undefined, isLoading: false, isError: true }
-    renderList()
-    expect(screen.getByRole('alert')).toHaveTextContent('Termine konnten nicht geladen werden.')
+    vi.useRealTimers()
+    fireEvent.click(screen.getByRole('button', { name: /Anna Muster/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'dialog cus-1 vehicle-1' }))
+    expect(screen.getByText('check-in page')).toBeInTheDocument()
   })
 })

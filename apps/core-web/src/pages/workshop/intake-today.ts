@@ -7,7 +7,9 @@ export interface IntakeTodayRow {
   orderId: string
   orderNumber: string
   time: string
+  customerId: string | null
   customerName: string
+  vehicleId: string
   plate: string
   vehicle: string
   state: IntakeTodayState
@@ -19,20 +21,26 @@ function stateOf(booking: PlannerBooking, now: number): IntakeTodayState {
   return Date.parse(booking.scheduledStartAt) < now ? 'overdue' : 'expected'
 }
 
-/** Today's booked orders by start time; floor occupancy without an appointment is left out. */
+/** Today's appointments by start time. Floor occupancy and bookings that merely overlap today (started before `fromMs`) are left out. */
 export function buildIntakeTodayRows(
   bookings: PlannerBooking[],
   now: number,
   timeZone: string,
+  range: { fromMs: number; toMs: number },
 ): IntakeTodayRow[] {
   return bookings
-    .filter((booking) => booking.occupancyKind === 'BOOKING')
+    .filter((booking) => {
+      const start = Date.parse(booking.scheduledStartAt)
+      return booking.occupancyKind === 'BOOKING' && start >= range.fromMs && start < range.toMs
+    })
     .sort((a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt))
     .map((booking) => ({
       orderId: booking.orderId,
       orderNumber: booking.orderNumber,
       time: formatTimeInZone(booking.scheduledStartAt, timeZone) ?? '',
+      customerId: booking.customer?.id ?? null,
       customerName: booking.customer?.displayName ?? '',
+      vehicleId: booking.vehicle.id,
       plate: booking.vehicle.plate ?? '',
       vehicle: `${booking.vehicle.make} ${booking.vehicle.model}`,
       state: stateOf(booking, now),

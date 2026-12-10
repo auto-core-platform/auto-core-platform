@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1956: the intake page lists today's appointments before any search. */
 const HOUR = 3_600_000
@@ -73,11 +74,11 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     const range = await open(page, DAY)
     await expect(page.getByRole('heading', { name: /Heute erwartet \(2\)/ })).toBeVisible()
     await expect(page.getByRole('heading', { name: /Heute angenommen \(1\)/ })).toBeVisible()
-    const open1 = page.getByRole('link', { name: /Anna Muster/ })
+    const open1 = page.getByRole('button', { name: /Anna Muster/ })
     await expect(open1).toContainText(/\d\d:\d\d/)
     await expect(open1).toContainText('W-1956A')
     await expect(open1).toContainText('Erwartet')
-    await expect(page.getByRole('link', { name: /Clara Verspätet/ })).toContainText('Überfällig')
+    await expect(page.getByRole('button', { name: /Clara Verspätet/ })).toContainText('Überfällig')
     await expect(page.getByRole('link', { name: /Bernd Angenommen/ })).toContainText('Angenommen')
     expect(range()).toContain('from=')
     expect(errors).toEqual([])
@@ -87,7 +88,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
   test('WHEN opened on a phone THEN rows fit 375px with 44px targets', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await open(page, DAY, { width: 375, height: 800 })
-    const row = page.getByRole('link', { name: /Anna Muster/ })
+    const row = page.getByRole('button', { name: /Anna Muster/ })
     await expect(row).toBeVisible()
     expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -97,21 +98,58 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
 
   test('WHEN typing a plate THEN the day list narrows first', async ({ page }, testInfo) => {
     await open(page, DAY)
-    await expect(page.getByRole('link', { name: /Anna Muster/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toBeVisible()
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
       route.fulfill({ json: { data: { vehicles: [], customers: [] } } }),
     )
     await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('S-1956C')
-    await expect(page.getByRole('link', { name: /Clara Verspätet/ })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Anna Muster/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Clara Verspätet/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: /Heute erwartet \(1\)/ })).toBeVisible()
     await testInfo.attach('aut-1956-intake-today-search-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
-  test('WHEN clicking an open appointment THEN its check-in opens without a search', async ({ page }, testInfo) => {
+  test('WHEN accepting an open appointment THEN the order moves to intake and the check-in opens', async ({ page }, testInfo) => {
+    const checkIn = {
+      id: '51500000-0000-4000-8000-000000001956',
+      workshop_order_id: '1001',
+      status: 'DRAFT',
+      revision: 1,
+      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      damage_markers_json: [],
+      items_left: '',
+      key_count: 0,
+      warning_lights: [],
+      odometer: 88000,
+      fuel_level: 60,
+      inspection_id: null,
+      content_sha256: null,
+      completed_at: null,
+      pdf_sha256: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    let created: Record<string, unknown> | undefined
     await open(page, DAY)
-    await page.getByRole('link', { name: /Anna Muster/ }).click()
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001/notices'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      created = route.request().postDataJSON() as Record<string, unknown>
+      return route.fulfill({ status: 201, json: createMockWorkshopOrder({ id: '1001', status: 'INTAKE' }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/1001'), (route) =>
+      route.fulfill({ json: createMockWorkshopOrder({ id: '1001', order_number: 'WO-1001', status: 'INTAKE' }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/1001/check-in'), (route) =>
+      route.fulfill({ status: route.request().method() === 'POST' ? 201 : 200, json: checkIn }),
+    )
+    await page.getByRole('button', { name: /Anna Muster/ }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Kilometerstand (km)').fill('88000')
+    await dialog.getByLabel('Tankfüllung (%)').fill('60')
+    await dialog.getByRole('button', { name: 'Service starten' }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/1001\/check-in$/)
+    await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+    expect(created).toMatchObject({ customerId: 'cus-1001', vehicleId: 'veh-1001' })
     await testInfo.attach('aut-1956-intake-today-click-checkin-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
