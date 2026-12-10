@@ -41963,6 +41963,15 @@
             ],
             "nullable": true
           },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
