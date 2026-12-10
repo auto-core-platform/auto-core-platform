@@ -2295,6 +2295,11 @@
       "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
+    "openSearchLabel": "Anfragen durchsuchen",
+    "openSearchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
+    "noMatch": "Keine Anfrage passt zur Suche",
+    "openHint": "Offene Online-Anfrage für {{date}}",
+    "openHintLabel": "Offene Online-Anfrage",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",

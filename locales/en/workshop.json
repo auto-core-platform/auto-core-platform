@@ -2294,6 +2294,11 @@
       "EXPIRED": "No decision in time",
       "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
+    "openSearchLabel": "Search requests",
+    "openSearchPlaceholder": "Name, plate, email, phone",
+    "noMatch": "No request matches the search",
+    "openHint": "Open online request for {{date}}",
+    "openHintLabel": "Open online request",
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
