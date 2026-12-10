@@ -2,6 +2,7 @@ import type {
   EstimateApprovalChannel,
   EstimateApprovalDecision,
   EstimateNotificationChannel,
+  EstimateSendChannel,
   NotificationOutboxStatus,
 } from '@prisma/client';
 import type {
@@ -62,6 +63,8 @@ export interface SentVersionRecord {
   id: string;
   version: number;
   sent_at: Date;
+  /** How the send was made. Null for rows from before the channel was stored. */
+  sent_channel: EstimateSendChannel | null;
   actor_name: string | null;
 }
 
@@ -141,7 +144,11 @@ export function buildWorkshopOrderCommunications({
   const emailedVersionIds = new Set(emails.map((row) => row.source_entity_id));
   const entries: TimedEntry[] = [
     ...sentVersions
-      .filter((row) => !emailedVersionIds.has(row.id))
+      .filter((row) =>
+        row.sent_channel === null
+          ? !emailedVersionIds.has(row.id)
+          : row.sent_channel === 'IN_PERSON',
+      )
       .map((row): TimedEntry => ({
         id: row.id,
         at: row.sent_at,

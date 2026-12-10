@@ -180,6 +180,18 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
   })
 
   test('a version sent without email shows as a handover with sender and time in the timeline', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (message) => {
+      // Unmocked shell endpoints answer 502 in this spec; only the flow's own errors count.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('response', (response) => {
+      const flowCall = /\/api\/workshop\/orders\/[^/?]+(\/communications|\/estimates)?$|\/api\/customers\//.test(new URL(response.url()).pathname)
+      if (flowCall && response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`)
+    })
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS' })
     const customer = createMockCustomer()
@@ -191,7 +203,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
           kind: 'ESTIMATE_HANDOVER',
           channel: null,
           version: 2,
-          occurred_at: '2026-12-06T06:16:00.000Z',
+          occurred_at: SENT_AT,
           status: null,
           decision: null,
           actor_name: 'Anna Berger',
@@ -225,7 +237,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
 
     const entry = page.getByText('Der Kostenvoranschlag (Version 2) wurde ohne E-Mail übergeben (von Anna Berger)')
     await expect(entry).toBeVisible()
-    await expect(page.getByText('06.12.2026, 07:16')).toBeVisible()
+    await expect(page.getByText('10.10.2026, 10:05', { exact: true }).last()).toBeVisible()
     await entry.scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-handover-without-email-de-1280', {
       body: await page.screenshot(),
@@ -239,6 +251,8 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(failedResponses, 'failed API responses').toEqual([])
+    expect(consoleErrors, 'console errors').toEqual([])
   })
 
   test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }) => {

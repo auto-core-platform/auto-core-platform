@@ -10,6 +10,7 @@ import {
   draftVersionRow,
   HARNESS_ESTIMATE_ID,
   HARNESS_ORDER_ID,
+  HARNESS_TENANT_ID,
   HARNESS_VERSION_ID,
   laborLineOrder,
   readyAtLegalEntity,
@@ -259,7 +260,7 @@ describe('WorkshopEstimateService characterization', () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
       tx.workshopEstimateVersion.findMany.mockResolvedValue([
-        { id: HARNESS_VERSION_ID, version: 1, sent_at: null, sent_by_user: null },
+        { id: HARNESS_VERSION_ID, version: 1, sent_at: null, sent_channel: null, sent_by_user: null },
       ]);
       tx.notificationOutbox.findMany.mockResolvedValue([]);
 
@@ -277,6 +278,7 @@ describe('WorkshopEstimateService characterization', () => {
           id: HARNESS_VERSION_ID,
           version: 2,
           sent_at: new Date('2026-12-06T07:16:00.000Z'),
+          sent_channel: 'IN_PERSON',
           sent_by_user: { firstName: 'Anna', lastName: 'Berger' },
         },
       ]);
@@ -294,7 +296,7 @@ describe('WorkshopEstimateService characterization', () => {
       ]);
       expect(tx.workshopEstimateVersion.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ tenant_id: expect.any(String) }),
+          where: expect.objectContaining({ tenant_id: HARNESS_TENANT_ID }),
         }),
       );
     });

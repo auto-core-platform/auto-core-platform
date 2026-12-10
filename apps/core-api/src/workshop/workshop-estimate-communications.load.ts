@@ -36,6 +36,7 @@ export async function loadWorkshopOrderCommunications(
       id: true,
       version: true,
       sent_at: true,
+      sent_channel: true,
       sent_by_user: { select: { firstName: true, lastName: true } },
     },
   });
@@ -119,6 +120,7 @@ export async function loadWorkshopOrderCommunications(
             id: version.id,
             version: version.version,
             sent_at: version.sent_at,
+            sent_channel: version.sent_channel,
             actor_name: actorName(version.sent_by_user),
           },
         ],

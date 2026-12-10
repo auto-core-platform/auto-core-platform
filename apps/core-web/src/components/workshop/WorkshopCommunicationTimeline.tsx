@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Mail, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Handshake, Mail, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrderCommunications } from '@/api/workshop-communications'
 import type { WorkshopOrderCommunication } from '@/api/workshop-communications'
@@ -129,7 +129,10 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
 }
 
 function TimelineIcon({ entry }: { entry: WorkshopOrderCommunication }) {
-  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'ESTIMATE_HANDOVER' || entry.kind === 'READY_EMAIL') {
+  if (entry.kind === 'ESTIMATE_HANDOVER') {
+    return <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+  }
+  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'READY_EMAIL') {
     return <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   }
   if (entry.kind === 'OVERRUN_DETECTED' || entry.kind === 'OVERRUN_NOTIFICATION') {

@@ -41,7 +41,7 @@ export type WorkshopCommunicationDecision =
 export class WorkshopOrderCommunicationDto {
   @ApiProperty({
     description:
-      'Outbox row id for an estimate email, approval id for a customer decision, overrun record id for an overrun notice.',
+      'Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice.',
   })
   id!: string;
 

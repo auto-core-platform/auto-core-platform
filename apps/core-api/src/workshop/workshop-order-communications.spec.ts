@@ -323,10 +323,16 @@ describe('buildWorkshopOrderCommunications for sent versions (AUT-1922)', () => 
     ['v1', 1],
     ['v2', 2],
   ]);
-  const sent = (id: string, version: number, actor: string | null) => ({
+  const sent = (
+    id: string,
+    version: number,
+    actor: string | null,
+    channel: 'EMAIL' | 'IN_PERSON' | null = 'IN_PERSON',
+  ) => ({
     id,
     version,
     sent_at: new Date('2026-12-06T07:16:00.000Z'),
+    sent_channel: channel,
     actor_name: actor,
   });
 
@@ -353,7 +359,10 @@ describe('buildWorkshopOrderCommunications for sent versions (AUT-1922)', () => 
 
   it('keeps a handover without a known sender and skips versions that have an email entry', () => {
     const result = buildWorkshopOrderCommunications({
-      sentVersions: [sent('v1', 1, null), sent('v2', 2, 'Anna Berger')],
+      sentVersions: [
+        sent('v1', 1, null, null),
+        sent('v2', 2, 'Anna Berger', null),
+      ],
       emails: [
         {
           id: 'outbox-a',
@@ -372,6 +381,18 @@ describe('buildWorkshopOrderCommunications for sent versions (AUT-1922)', () => 
       ['ESTIMATE_HANDOVER', 1],
     ]);
     expect(result[1].actor_name).toBeNull();
+  });
+
+  it('shows no handover for an email send whose email was blocked and has no outbox row', () => {
+    const result = buildWorkshopOrderCommunications({
+      sentVersions: [sent('v2', 2, 'Anna Berger', 'EMAIL')],
+      emails: [],
+      readyEmails: [],
+      approvals: [],
+      versionNumbers,
+    });
+
+    expect(result).toEqual([]);
   });
 });
 
