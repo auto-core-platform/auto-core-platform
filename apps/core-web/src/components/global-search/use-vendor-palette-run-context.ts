@@ -5,6 +5,7 @@ import { useDeleteVendor, useUpdateVendor } from '@/api/vendors'
 import type { VendorDetailActionContext, VendorStatusActionContext } from '@/features/actions/purchasing-vendor-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
+import { vendorDeleteErrorMessage } from '@/pages/vendors/vendor-delete-error'
 
 /** Run context of the vendor palette actions: open pages, delete, deactivate and reactivate (AUT-1835). */
 export function useVendorPaletteRunContext(tFinance: TFunction<'finance'>): VendorDetailActionContext & VendorStatusActionContext {
@@ -30,7 +31,7 @@ export function useVendorPaletteRunContext(tFinance: TFunction<'finance'>): Vend
           navigate(APP_ROUTE_PATHS.vendors)
         }
       } catch (error: unknown) {
-        toast.error(getErrorMessage(error, tFinance('vendors.list.deleteFailed')))
+        toast.error(vendorDeleteErrorMessage(error, tFinance))
       }
     },
   }

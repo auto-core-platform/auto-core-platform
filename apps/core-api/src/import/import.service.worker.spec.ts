@@ -5,9 +5,7 @@ import {
   setupImportHarness,
 } from './import.service.spec.support.js';
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
-import {
-  IMPORT_WORKER_POISON_ATTEMPTS_WITHOUT_PROGRESS,
-} from './import-worker-handoff.constants.js';
+import { IMPORT_WORKER_POISON_ATTEMPTS_WITHOUT_PROGRESS } from './import-worker-handoff.constants.js';
 import { p2034 } from './import-runner.spec.support.js';
 
 describe('ImportService.recoverStaleImportJobs', () => {

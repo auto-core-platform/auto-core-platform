@@ -56,7 +56,11 @@ describe('real storage client media reads', () => {
           : named
             ? decodeURIComponent(named)
             : '';
-      if (request.method === 'GET' && objectName && url.searchParams.get('alt') !== 'media') {
+      if (
+        request.method === 'GET' &&
+        objectName &&
+        url.searchParams.get('alt') !== 'media'
+      ) {
         const body = objects.get(objectName);
         if (!body) {
           response.writeHead(404);
@@ -79,7 +83,9 @@ describe('real storage client media reads', () => {
           response.end();
           return;
         }
-        const match = /^bytes=(\d+)-(\d*)$/.exec(String(request.headers.range ?? ''));
+        const match = /^bytes=(\d+)-(\d*)$/.exec(
+          String(request.headers.range ?? ''),
+        );
         if (!match) {
           response.writeHead(200);
           response.end(body);

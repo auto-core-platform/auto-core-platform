@@ -22,7 +22,8 @@
     "addLine": "Add line",
     "confirmReceipt": "Confirm receipt",
     "saveVendor": "Save vendor",
-    "saveAsDraft": "Save as draft"
+    "saveAsDraft": "Save as draft",
+    "send": "Send by e-mail"
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
@@ -91,6 +92,7 @@
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
     "creditQty": "Credit qty",
+    "taxCode": "Tax code",
     "deliveryDate": "Delivery date"
   },
   "accountingExportReadiness": {
@@ -320,7 +322,8 @@
       "deleteConfirmTitle": "Delete purchase order",
       "deleteConfirm": "Are you sure you want to delete this purchase order?",
       "deleted": "Purchase order deleted",
-      "deleteFailed": "Failed to delete purchase order"
+      "deleteFailed": "Failed to delete purchase order",
+      "shortages": "Missing parts"
     },
     "create": {
       "title": "Create purchase order",
@@ -426,6 +429,9 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "toTote": "→ Job tote {{code}}",
+        "toStock": "→ Stock",
+        "noTote": "No job tote – receipt not possible",
         "receiveAll": "Receive all",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter at least one quantity",
@@ -450,6 +456,17 @@
         "rejected_one": "{{count}} unit returned to vendor",
         "rejected_other": "{{count}} units returned to vendor"
       },
+      "send": {
+        "title": "Send order {{orderNumber}}",
+        "recipient": "Recipient (e-mail)",
+        "preview": "View PDF",
+        "submit": "Send",
+        "markOnly": "Only mark as sent",
+        "previewFailed": "PDF could not be generated",
+        "sent": "Order sent to {{email}}",
+        "sendFailed": "Order could not be sent"
+      },
+      "forOrder": "for",
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
       "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
@@ -597,6 +614,12 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "taxCode": {
+      "DOMESTIC": "Domestic",
+      "INTRA_COMMUNITY": "Intra-EU acquisition",
+      "REVERSE_CHARGE": "Reverse charge",
+      "THIRD_COUNTRY": "Third country"
+    },
     "skonto": {
       "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
       "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
@@ -658,6 +681,15 @@
       "brandFilter": "Brand",
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
+      "linkPurchaseOrders_one": "{{count}} purchase order",
+      "linkPurchaseOrders_other": "{{count}} purchase orders",
+      "linkPurchaseInvoices_one": "{{count}} bill",
+      "linkPurchaseInvoices_other": "{{count}} bills",
+      "linkVehiclePurchases_one": "{{count}} vehicle purchase",
+      "linkVehiclePurchases_other": "{{count}} vehicle purchases",
+      "linkVendorArticles_one": "{{count}} article mapping",
+      "linkVendorArticles_other": "{{count}} article mappings",
+      "deleteBlockedLinks": "Cannot delete: {{links}}. Remove links first.",
       "deleted": "Vendor deleted",
       "deleteFailed": "Failed to delete vendor",
       "showInactive": "Show inactive",
@@ -682,14 +714,14 @@
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
-      "accountNumberLabel": "Account #:",
-      "accountNumberPlaceholder": "Account number",
-      "addAccountNumber": "Add account number",
-      "accountNumberAria": "Vendor account number",
+      "accountNumberLabel": "Creditor #:",
+      "accountNumberPlaceholder": "Creditor number",
+      "addAccountNumber": "Add creditor number",
+      "accountNumberAria": "Vendor creditor number",
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Account number"
+        "account_number": "Creditor number"
       },
       "tabs": {
         "activeOrders": "Orders",
@@ -700,6 +732,11 @@
       "openOrderAria": "Open purchase order {{number}}",
       "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
+      "allSites": "All sites",
+      "siteFilterAria": "Filter by site",
+      "ordersLoadFailed": "Could not load orders",
+      "ordersTotal_one": "{{count}} open order",
+      "ordersTotal_other": "{{count}} open orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
       "brandsHint": "Changes are saved automatically. Selected brands will be available for parts procurement from this vendor.",
@@ -790,7 +827,9 @@
     },
     "dialog": {
       "title": "Add vendor",
-      "accountNumber": "Account number",
+      "accountNumber": "Creditor number (accounting)",
+      "accountNumberHintLabel": "About the creditor number",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -802,7 +841,8 @@
         "nameTooLong": "Name must be at most {{max}} characters",
         "accountNumberTooLong": "Account number must be at most {{max}} characters"
       },
-      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
+      "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
       "duplicateMatchName": "same name",
       "duplicateMatchEmail": "same email",
       "openExisting": "Open"
@@ -1156,5 +1196,23 @@
     "label": "Customer credit",
     "noteLabel": "Credit info",
     "note": "Record the refund or offset outside ACP."
+  },
+  "shortages": {
+    "title": "Open parts requests",
+    "loadFailed": "Parts requests could not be loaded.",
+    "empty": "No open parts requests.",
+    "noPlate": "no plate",
+    "appointment": "Appt. {{date}}",
+    "selectLine": "Select {{item}}",
+    "missing": "Missing: {{quantity}}",
+    "noCatalogItem": "No catalog item assigned.",
+    "noBrand": "Vehicle make unknown.",
+    "noVendors": "No vendor for this make.",
+    "vendorPlaceholder": "Choose vendor",
+    "order": "Order",
+    "ordered": "Purchase order {{orderNumber}} created",
+    "requisitionFailed": "Parts request could not be created.",
+    "orderFailed": "Purchase order could not be created.",
+    "pendingNotice": "Order failed – order again"
   }
 }

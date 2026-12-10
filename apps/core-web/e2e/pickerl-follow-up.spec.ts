@@ -25,6 +25,10 @@ async function mockPickerl(page: Page, opts: { today: string; postStatus?: numbe
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/export')) return route.continue()
+    // The "vehicles without Pickerl data" hint asks for its own count: it is not part of the list under test.
+    if (url.searchParams.get('status') === 'UNKNOWN') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([], 0)) })
+    }
     const followUp = url.searchParams.get('followUp')
     state.followUpParams.push(followUp)
     const followUpOn = state.row.follow_up_on as string | null

@@ -192,8 +192,8 @@ export class VehicleStockMarginReportRowDto {
   @ApiProperty() make!: string;
   @ApiProperty() model!: string;
   @ApiProperty() year!: number;
-  @ApiProperty({ enum: ['USED', 'NEW', 'DEMO'] })
-  inventory_role!: VehicleInventoryRole;
+  @ApiProperty({ enum: ['USED', 'NEW', 'DEMO'], nullable: true })
+  inventory_role!: VehicleInventoryRole | null;
   @ApiProperty() invoice_id!: string;
   @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
   @ApiProperty() invoice_date!: string;
@@ -271,6 +271,11 @@ export class VehicleStockMarginReportTotalsDto {
   @ApiProperty({ type: String, nullable: true }) gross_margin_percent_average!:
     string | null;
   @ApiProperty() sale_price_total!: string;
+  @ApiProperty({ type: String, nullable: true }) sale_price_average!:
+    string | null;
+  @ApiProperty() cost_basis_total!: string;
+  @ApiProperty({ type: String, nullable: true }) cost_basis_average!:
+    string | null;
   @ApiProperty({ type: String, nullable: true }) days_to_sell_average!:
     string | null;
   // prettier-ignore

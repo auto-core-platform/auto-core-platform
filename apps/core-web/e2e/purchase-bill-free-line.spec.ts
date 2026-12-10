@@ -108,6 +108,7 @@ test.describe('Free text line on purchase bill (AUT-1527)', () => {
       await expect(page.getByText(/11,88/).first()).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await row.getByRole('spinbutton').nth(1).scrollIntoViewIfNeeded()
       await expectUncovered(row.getByRole('spinbutton').nth(1))
       await shot(page, testInfo, `free-line-added-de-${width}`)
 

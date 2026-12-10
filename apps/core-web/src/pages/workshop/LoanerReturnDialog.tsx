@@ -28,7 +28,7 @@ import {
 } from './loaner-return-cost'
 
 type Props = {
-  booking: LoanerBooking | null
+  booking: Pick<LoanerBooking, 'id'> | null
   onClose: () => void
 }
 

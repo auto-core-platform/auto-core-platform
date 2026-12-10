@@ -10,6 +10,7 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  * with WARRANTY_CLAIM_ERROR_CODES in warranty-claim.rules.ts.
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
+  'PICKERL_ORDER_AT_OTHER_SITE',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
@@ -107,6 +108,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_ON_LOAN',
   'LOANER_FLEET_DELETE_BLOCKED',
   'LOANER_FLEET_NOT_BOOKABLE',
+  'LOANER_VEHICLE_CUSTOMER_OWNED',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
@@ -215,6 +217,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
   'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
   'PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE',
+  'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
   'PURCHASE_RECEIPT_EXCEEDS_REMAINING',
   'WEBHOOK_ENDPOINT_REVOKED',
   'EMPLOYEE_USER_ALREADY_LINKED',
@@ -458,6 +461,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'RECEIPT_WAREHOUSE_REQUIRED',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
   'PURCHASE_ORDER_COMPLETED_READ_ONLY',
+  'PURCHASE_ORDER_RECIPIENT_INVALID',
+  'PURCHASE_ORDER_EMAIL_NOT_DELIVERED',
+  'PURCHASE_ORDER_PDF_UNAVAILABLE',
   'PURCHASE_ORDER_NO_ITEMS',
   'FISCAL_REGISTER_MISSING',
   'SETTLEMENT_NOT_IN_SLICE',
@@ -652,7 +658,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
   'IMPORT_VENDOR_NAME_REQUIRED',
   'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
-  'IMPORT_VENDOR_PLACEHOLDER_EMAIL',
   'IMPORT_VIN_CHECK_DIGIT',
   'IMPORT_VIN_INVALID',
   'IMPORT_VIN_REQUIRED',
@@ -856,6 +861,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'orderNumber',
     'scheduledStartAt',
   ],
+  PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
@@ -955,6 +961,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
+  // Names the customer holding the vehicle that cannot join the loaner fleet.
+  LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],

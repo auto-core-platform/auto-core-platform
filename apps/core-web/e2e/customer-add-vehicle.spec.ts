@@ -131,7 +131,7 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
       notes: 'Kunde wartet im Haus',
     });
     await expect(page).toHaveURL(/\/workshop\/orders\/order-1937/);
-    await expect(page.getByText(workshopDe.startService.success, { exact: true })).toBeVisible();
+    await expect(page.getByText(workshopDe.startService.success.replace('{{orderNumber}}', 'WO-2026-1937'), { exact: true })).toBeVisible();
     await expect(dialog).toBeHidden();
     expect(problems).toEqual([]);
   });

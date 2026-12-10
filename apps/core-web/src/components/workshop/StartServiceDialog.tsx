@@ -16,6 +16,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
 import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-choice'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
+import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
+import { IntakeLoanerSection } from './IntakeLoanerSection'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
@@ -133,7 +135,8 @@ function StartServiceDialogForm({
     const mutation = useCreateWorkshopOrder()
     const noticeTasks = useIntakeNoticeTasks(vehicleId)
     const navigate = useNavigate()
-    const busy = [mutation.isPending, noticeTasks.attaching].some(Boolean)
+    const loaner = useIntakeLoaner(customerId)
+    const busy = [mutation.isPending, noticeTasks.attaching, loaner.pending].some(Boolean)
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
     const decision = useScheduledOrderDecision(vehicleId)
 
@@ -154,11 +157,18 @@ function StartServiceDialogForm({
         mutation.mutate(data, {
             onSuccess: async (order) => {
                 toast.success(
-                    offerCheckIn && later
-                        ? t('startService.successCheckInLater')
-                        : t(decision.successKey, { orderNumber: order.order_number }),
+                    t(offerCheckIn && later ? 'startService.successCheckInLater' : decision.successKey, {
+                        orderNumber: order.order_number,
+                    }),
+                    {
+                        action: {
+                            label: t('startService.openOrder'),
+                            onClick: () => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', order.id)),
+                        },
+                    },
                 )
                 await noticeTasks.attach(order.id)
+                await loaner.book(order.id, t('startService.loaner.bookFailed'))
                 onOpenChange(false)
                 reset()
                 onCreated?.(order)
@@ -228,6 +238,8 @@ function StartServiceDialogForm({
                 </div>
 
                 <ScheduledOrderChoiceField decision={decision} />
+
+                <IntakeLoanerSection loaner={loaner} />
 
                 <ExistingOrderConflictAlert conflict={conflict} onOpen={openConflictOrder} />
 

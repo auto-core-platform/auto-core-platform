@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { toast } from 'sonner'
@@ -11,6 +11,7 @@ import { deWorkshop } from '@/test/de-workshop'
 import deCommon from '../../../../../locales/de/common.json'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import * as initI18n from '@/lib/i18n/init-i18n'
+import { intakeLoanerWindow } from '@/features/workshop/intake-loaner'
 import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 
 const ss = deWorkshop.startService
@@ -52,16 +53,37 @@ async function fillAndSubmit() {
   fireEvent.click(screen.getByRole('button', { name: ss.submit }))
 }
 
-async function submitWithOdometer() {
+async function fillIntake(props: { onOpenChange?: () => void; onCreated?: () => void } = {}) {
   render(
-    <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />,
+    <StartServiceDialog
+      open
+      onOpenChange={props.onOpenChange ?? vi.fn()}
+      onCreated={props.onCreated}
+      customerId="c1"
+      vehicleId="v1"
+      vehicleDescription="VW Golf"
+    />,
   )
   fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
   fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+}
+
+async function submitWithOdometer() {
+  await fillIntake()
   fireEvent.click(screen.getByRole('button', { name: ss.submit }))
 }
 
 vi.mock('@/api/workshop')
+const loanerMock = vi.hoisted(() => ({
+  permissions: new Set<string>(),
+  availability: { data: undefined as unknown, isLoading: false, isError: false },
+  book: vi.fn(),
+}))
+vi.mock('@/api/loaner-vehicles', () => ({
+  useLoanerAvailability: () => loanerMock.availability,
+  useCreateLoanerBooking: () => ({ mutateAsync: loanerMock.book, isPending: false }),
+}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ permissions: loanerMock.permissions }) }))
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', () => ({
@@ -86,6 +108,8 @@ describe('StartServiceDialog', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    loanerMock.permissions = new Set<string>()
+    loanerMock.availability = { data: undefined, isLoading: false, isError: false }
     ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
@@ -206,6 +230,26 @@ describe('StartServiceDialog', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-9')
   })
 
+  it('success toasts the order number with an open action and reports the created order', async () => {
+    const order = { id: 'o-10', order_number: 'WO-2026-0010' }
+    const mutate = vi.fn((_data: unknown, opts: { onSuccess: (o: typeof order) => Promise<void> }) => opts.onSuccess(order))
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    const onCreated = vi.fn()
+    render(
+      <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" onCreated={onCreated} />,
+    )
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '87450' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '25' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+
+    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith(order))
+    const [message, options] = vi.mocked(toast.success).mock.calls[0]
+    expect(message).toBe(ss.success.replace('{{orderNumber}}', 'WO-2026-0010'))
+    expect(options?.action).toMatchObject({ label: ss.openOrder })
+    act(() => (options!.action as unknown as { onClick: () => void }).onClick())
+    expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-10')
+  })
+
   it('sends the reported issue and the internal note as separate fields', async () => {
     const mutate = vi.fn()
     ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
@@ -272,7 +316,7 @@ describe('StartServiceDialog', () => {
       await fillAndSubmit()
       await waitFor(() => expect(mutate).toHaveBeenCalled())
       expect(mutate.mock.calls[0][0]).toMatchObject({ scheduledOrderId: 'wo-1' })
-      expect(toast.success).toHaveBeenCalledWith(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'))
+      expect(toast.success).toHaveBeenCalledWith(ss.successTaken.replace('{{orderNumber}}', 'WO-2026-0001'), expect.anything())
     })
 
     it('sends createSeparate for a new order', async () => {
@@ -301,9 +345,61 @@ describe('StartServiceDialog', () => {
     })
   })
 
+  describe('loaner at intake (AUT-1953)', () => {
+    const lo = ss.loaner
+    const availableOf = (data: unknown[]) => ({ data: { data }, isLoading: false, isError: false })
+
+    function mockOrderCreated() {
+      const mutate = vi.fn((_d: unknown, opts: { onSuccess: (o: { id: string, order_number: string }) => Promise<void> }) => opts.onSuccess({ id: 'order-1', order_number: 'WO-2026-0010' }))
+      ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    }
+
+    beforeEach(() => {
+      loanerMock.permissions = new Set(['loaner.booking.create', 'loaner.vehicle.availability.read'])
+      loanerMock.book.mockResolvedValue({ id: 'booking-1' })
+      mockOrderCreated()
+    })
+
+    it('books nothing when no loaner is requested', async () => {
+      loanerMock.availability = availableOf([{ vehicle: { id: 'l1', displayName: 'W-ERS1UA' }, available: true }])
+      await submitWithOdometer()
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(ss.success.replace('{{orderNumber}}', 'WO-2026-0010'), expect.anything()))
+      expect(loanerMock.book).not.toHaveBeenCalled()
+    })
+
+    it('shows the empty state when the site has no loaners', async () => {
+      loanerMock.availability = availableOf([])
+      await fillIntake()
+      fireEvent.click(screen.getByLabelText(lo.needed))
+      expect(screen.getByText(lo.empty)).toBeInTheDocument()
+    })
+
+    it('shows an error when availability fails to load', async () => {
+      loanerMock.availability = { data: undefined, isLoading: false, isError: true }
+      await fillIntake()
+      fireEvent.click(screen.getByLabelText(lo.needed))
+      expect(screen.getByRole('alert')).toHaveTextContent(lo.loadError)
+    })
+
+    it('keeps the order and tells the user when the booking fails', async () => {
+      loanerMock.book.mockRejectedValue(new Error('Konflikt'))
+      loanerMock.availability = availableOf([{ vehicle: { id: 'l1', displayName: 'W-ERS1UA' }, available: true }])
+      const onOpenChange = vi.fn()
+      const onCreated = vi.fn()
+      await fillIntake({ onOpenChange, onCreated })
+      fireEvent.click(screen.getByLabelText(lo.needed))
+      fireEvent.click(screen.getByLabelText(/W-ERS1UA/))
+      fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(lo.bookFailed, { description: deErrors.generic.unexpected }))
+      expect(toast.success).toHaveBeenCalledWith(ss.success.replace('{{orderNumber}}', 'WO-2026-0010'), expect.anything())
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(onCreated).toHaveBeenCalledWith({ id: 'order-1', order_number: 'WO-2026-0010' })
+    })
+  })
+
   describe('offerCheckIn (AUT-1952)', () => {
     function mockSuccessfulCreate() {
-      const mutate = vi.fn((_d: unknown, opts: { onSuccess: (o: { id: string }) => Promise<void> }) => opts.onSuccess({ id: 'order-9' }))
+      const mutate = vi.fn((_d: unknown, opts: { onSuccess: (o: { id: string, order_number: string }) => Promise<void> }) => opts.onSuccess({ id: 'order-9', order_number: 'WO-2026-0010' }))
       ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
     }
 
@@ -325,7 +421,7 @@ describe('StartServiceDialog', () => {
     it('stays on the page with Check-in später', async () => {
       mockSuccessfulCreate()
       await fillAndClick(ss.checkInLater)
-      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(ss.successCheckInLater))
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(ss.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-0010'), expect.anything()))
       expect(screen.getByTestId('location').textContent).toBe('/')
     })
 
@@ -334,5 +430,21 @@ describe('StartServiceDialog', () => {
       await screen.findByLabelText(ss.odometer)
       expect(screen.queryByRole('button', { name: ss.checkInLater })).toBeNull()
     })
+  })
+})
+
+describe('intakeLoanerWindow', () => {
+  it('spans from now to the end of the same local day', () => {
+    const now = new Date(2026, 11, 10, 9, 30)
+    const { from, to } = intakeLoanerWindow(now)
+    expect(from).toBe(now.toISOString())
+    const end = new Date(to)
+    expect([end.getFullYear(), end.getMonth(), end.getDate(), end.getHours()]).toEqual([2026, 11, 10, 23])
+  })
+
+  it('stays at least one hour long late in the evening', () => {
+    const now = new Date(2026, 11, 10, 23, 45)
+    const { from, to } = intakeLoanerWindow(now)
+    expect(new Date(to).getTime() - new Date(from).getTime()).toBe(60 * 60 * 1000)
   })
 })

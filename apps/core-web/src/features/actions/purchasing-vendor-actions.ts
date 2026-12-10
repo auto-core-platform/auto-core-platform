@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Clock, FileUp, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+import { Clock, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -30,6 +30,7 @@ export type PurchaseOrderDetailActionRecord = Pick<
 export type PurchaseOrderActionContext = {
   navigate: NavigateFunction
   onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
+  onSend: (po: PurchaseOrderDetailActionRecord) => void
   onReceive: (po: PurchaseOrderDetailActionRecord) => void
   onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
   onEdit: (po: PurchaseOrderDetailActionRecord) => void
@@ -44,6 +45,8 @@ export type PurchaseOrderListActionContext = {
 }
 
 export type VendorActionRecord = Pick<Vendor, 'id' | 'name'> & Partial<Pick<Vendor, 'is_active'>>
+
+export type VendorDeleteRecord = VendorActionRecord & Pick<Vendor, 'linked_records_count'>
 
 export type VendorListActionContext = {
   navigate: NavigateFunction
@@ -126,6 +129,17 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
     whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
+  }
+
+  const send: EntityActionDefinition<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderSend,
+    kind: 'dialog',
+    label: t('actions.send'),
+    icon: Mail,
+    isAllowed: canSendPurchaseOrder,
+    isEnabled: (po) => po.status === 'DRAFT' && po.items.length > 0,
+    whenUnavailable: (po) => (po.status === 'DRAFT' ? 'disable' : 'hide'),
+    run: (po, { onSend }) => onSend(po),
   }
 
   const createBill: EntityActionDefinition<
@@ -236,7 +250,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
 
-  return { markAsSent, createBill, receive, quickAdd, edit, deleteItem, remove }
+  return { markAsSent, send, createBill, receive, quickAdd, edit, deleteItem, remove }
 }
 
 export function createVendorListActions(t: TFunction<'finance'>) {
@@ -250,7 +264,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
     run: (_record, { onOpenCreate }) => onOpenCreate(),
   }
 
-  const remove: EntityActionDefinition<VendorActionRecord, Pick<VendorListActionContext, 'onDelete'>> = {
+  const remove: EntityActionDefinition<VendorDeleteRecord, Pick<VendorListActionContext, 'onDelete'>> = {
     id: ENTITY_ACTION_IDS.vendorDelete,
     kind: 'run',
     label: t('actions.delete'),
@@ -262,7 +276,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
       confirmLabel: t('actions.delete'),
     },
     isAllowed: canDeleteVendor,
-    isEnabled: () => true,
+    isEnabled: (vendor) => !vendor.linked_records_count,
     run: (vendor, { onDelete }) => {
       void onDelete(vendor.id)
     },
