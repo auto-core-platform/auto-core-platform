@@ -50,7 +50,8 @@
     "draftAge_other": "angelegt vor {{count}} Tagen",
     "draftAgeToday": "heute angelegt",
     "draftStale": "Aufräumen",
-    "draftDelete": "Entwurf löschen"
+    "draftDelete": "Entwurf löschen",
+    "reservationExpiredFilter": "Reservierung abgelaufen"
   },
   "stockDetail": {
     "keyFigures": "Eckdaten",
@@ -588,6 +589,42 @@
       "service": "Service",
       "pickerl": "§57a-Begutachtung",
       "repairs": "Reparaturen laut Ankaufsprotokoll"
+    }
+  },
+  "reservation": {
+    "none": "Nicht reserviert",
+    "reserve": "Reservieren",
+    "change": "Umreservieren",
+    "release": "Aufheben",
+    "dialogTitle": "Fahrzeug reservieren",
+    "customer": "Kunde",
+    "until": "Gültig bis",
+    "note": "Notiz",
+    "deposit": "Anzahlung (€)",
+    "save": "Reservieren",
+    "cancel": "Abbrechen",
+    "expired": "Abgelaufen",
+    "summaryUntil": "{{name}} bis {{date}}",
+    "by": "(von {{name}})",
+    "untilShort": "bis {{date}}",
+    "depositLine": "Anzahlung {{amount}}",
+    "history": "Verlauf",
+    "events": {
+      "RESERVED": "Reserviert für {{name}}",
+      "RESERVATION_CHANGED": "Umreserviert von {{previous}} auf {{name}}",
+      "RESERVATION_RELEASED": "Reservierung aufgehoben ({{previous}})"
+    },
+    "confirm": {
+      "change": {
+        "title": "Umreservieren?",
+        "question": "Wird ersetzt und protokolliert.",
+        "action": "Umreservieren"
+      },
+      "release": {
+        "title": "Reservierung aufheben?",
+        "question": "Fahrzeug wird frei. Wird protokolliert.",
+        "action": "Aufheben"
+      }
     }
   }
 }

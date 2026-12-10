@@ -920,6 +920,191 @@ test.describe('Pickerl erfasst: suggested next plaque (AUT-1803)', () => {
   })
 })
 
+/** AUT-1810: hide a vehicle from the Pickerl due list with a reason, list it under "Ausgeblendet", show it again. */
+test.describe('Pickerl due list: hide vehicles (AUT-1810)', () => {
+  type HideRow = { id: string; plate: string; hidden: boolean }
+
+  async function mockHideApi(page: Page, options: { hideStatus?: number } = {}) {
+    const rows: HideRow[] = [
+      { id: 'v-pk01', plate: 'W-PK01', hidden: false },
+      { id: 'v-pk30', plate: 'W-PK30', hidden: false },
+    ]
+    const hideBodies: Array<{ reason?: string; note?: string }> = []
+    const unhidden: string[] = []
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/export')) return route.continue()
+      const onlyHidden = url.searchParams.get('hidden') === 'only'
+      const data = rows
+        .filter((row) => row.hidden === onlyHidden)
+        .map((row) => ({
+          id: row.id,
+          make: 'VW',
+          model: 'Golf',
+          plate: row.plate,
+          customer: { first_name: 'Max', last_name: 'Mustermann', type: 'PRIVATE' },
+          pickerl_due: { status: 'OVERDUE', due_month: '2019-03', warnings: [] },
+          pickerl_hidden: row.hidden
+            ? { reason: 'DEREGISTERED', note: 'abgemeldet', hidden_at: '2026-12-09T10:00:00.000Z', hidden_by: 'Max Berater' }
+            : null,
+        }))
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse(data, data.length)),
+      })
+    })
+
+    for (const row of rows) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${row.id}/pickerl-hide`), async (route) => {
+        if (route.request().method() === 'POST') {
+          if (options.hideStatus && options.hideStatus >= 400) {
+            return route.fulfill({ status: options.hideStatus, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+          }
+          hideBodies.push(route.request().postDataJSON() as { reason?: string; note?: string })
+          row.hidden = true
+          return route.fulfill({
+            status: 201,
+            contentType: 'application/json',
+            body: JSON.stringify({ reason: 'DEREGISTERED', note: 'abgemeldet', hidden_at: '2026-12-09T10:00:00.000Z', hidden_by: 'Max Berater' }),
+          })
+        }
+        unhidden.push(row.id)
+        row.hidden = false
+        return route.fulfill({ status: 204 })
+      })
+    }
+    return { hideBodies, unhidden }
+  }
+
+  test('hides a vehicle with a required reason, lists it under Ausgeblendet and shows it again', async ({ page }, testInfo) => {
+    const { hideBodies, unhidden } = await mockHideApi(page)
+    const browserErrors = collectBrowserErrors(page)
+
+    await page.goto('/dashboard')
+    await page.waitForLoadState('networkidle')
+    const dashboardCard = page
+      .getByRole('link', { name: /Pickerl.*30 Tagen/ })
+      .locator('xpath=ancestor::div[contains(@class, "rounded-xl")][1]')
+    await expect(dashboardCard).toHaveText(/Tagen\s*2$/)
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+    const pk01 = page.locator('tr', { hasText: 'W-PK01' })
+    await expect(pk01).toBeVisible()
+
+    await pk01.getByRole('button', { name: 'Nicht mehr erinnern' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Ausblenden', exact: true })).toBeDisabled()
+    await testInfo.attach('pickerl-hide-dialog-reason-required-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('combobox', { name: 'Grund' }).click()
+    await page.getByRole('option', { name: 'Abgemeldet' }).click()
+    await dialog.getByLabel('Notiz (optional)').fill('abgemeldet')
+    await dialog.getByRole('button', { name: 'Ausblenden', exact: true }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Fahrzeug ausgeblendet.')).toBeVisible()
+    await expect(page.getByText('W-PK01')).toHaveCount(0)
+    await expect(page.getByText('W-PK30').first()).toBeVisible()
+    expect(hideBodies).toEqual([{ reason: 'DEREGISTERED', note: 'abgemeldet' }])
+    await testInfo.attach('pickerl-hidden-removed-from-list-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.goto('/dashboard')
+    await page.waitForLoadState('networkidle')
+    await expect(dashboardCard).toHaveText(/Tagen\s*1$/)
+    await testInfo.attach('pickerl-dashboard-count-after-hide-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+    await page.getByRole('combobox', { name: 'Ansicht' }).click()
+    await page.getByRole('option', { name: 'Ausgeblendet' }).click()
+    await expect(page).toHaveURL(/filter_hidden=only/)
+    const hiddenRow = page.locator('tr', { hasText: 'W-PK01' })
+    await expect(hiddenRow).toBeVisible()
+    await expect(hiddenRow.getByText('Abgemeldet', { exact: true })).toBeVisible()
+    await expect(hiddenRow.getByText(/Max Berater/)).toBeVisible()
+    await expect(hiddenRow.getByText(/09\.12\.2026/)).toBeVisible()
+    await expect(page.getByText('W-PK30')).toHaveCount(0)
+    await testInfo.attach('pickerl-hidden-view-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await hiddenRow.getByRole('button', { name: 'Wieder einblenden' }).click()
+    await expect(page.getByText('Fahrzeug wieder eingeblendet.')).toBeVisible()
+    await expect(page.getByText(DE_COMMON.dataTable.noResults).first()).toBeVisible()
+    expect(unhidden).toEqual(['v-pk01'])
+    await testInfo.attach('pickerl-hidden-view-empty-after-unhide-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('combobox', { name: 'Ansicht' }).click()
+    await page.getByRole('option', { name: 'Aktiv' }).click()
+    await expect(page.getByText('W-PK01').first()).toBeVisible()
+    await expect(page.getByText('W-PK30').first()).toBeVisible()
+    expect(browserErrors).toEqual([])
+    await testInfo.attach('pickerl-unhidden-back-in-list-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('a failed hide keeps the dialog open and the row in the list', async ({ page }, testInfo) => {
+    await mockHideApi(page, { hideStatus: 500 })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+    await page.locator('tr', { hasText: 'W-PK01' }).getByRole('button', { name: 'Nicht mehr erinnern' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: 'Grund' }).click()
+    await page.getByRole('option', { name: 'Kunde lehnt ab' }).click()
+    await dialog.getByRole('button', { name: 'Ausblenden', exact: true }).click()
+
+    await expect(page.getByText('Das Fahrzeug konnte nicht ausgeblendet werden. Bitte versuchen Sie es erneut.')).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await expect(page.getByText('W-PK01').first()).toBeVisible()
+    await testInfo.attach('pickerl-hide-error-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('hide action and dialog stay usable at 375px with 44px targets', async ({ page }, testInfo) => {
+    await mockHideApi(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+
+    await page.goto('/vehicles/pickerl-due')
+    await page.waitForLoadState('networkidle')
+    const hideButton = page.getByRole('button', { name: 'Nicht mehr erinnern' }).first()
+    await expect(hideButton).toBeVisible()
+    expect((await hideButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await hideButton.click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const submit = dialog.getByRole('button', { name: 'Ausblenden', exact: true })
+    expect((await submit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect((await dialog.getByRole('combobox', { name: 'Grund' }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('pickerl-hide-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Pickerl grace period (AUT-1809)', () => {
   const graceRows = [
     { id: 'v-grace', plate: 'W-PK05', status: 'IN_GRACE', due_month: '2026-08', latest_valid_until: '2026-12-31', days_remaining: 25 },

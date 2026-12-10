@@ -175,7 +175,8 @@
       "lastInspection": "Letzte Überprüfung",
       "lastContact": "Kontaktiert am / über",
       "phone": "Telefon",
-      "email": "E-Mail"
+      "email": "E-Mail",
+      "hidden": "Ausgeblendet"
     },
     "contactDialog": {
       "title": "Kontakt erfassen",
@@ -213,7 +214,32 @@
     },
     "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
     "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
-    "unknownHintAction": "Nachpflegen"
+    "unknownHintAction": "Nachpflegen",
+    "hideAction": "Nicht mehr erinnern",
+    "unhideAction": "Wieder einblenden",
+    "viewAria": "Ansicht",
+    "viewActive": "Aktiv",
+    "viewHidden": "Ausgeblendet",
+    "hideDialog": {
+      "title": "Nicht mehr erinnern",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund auswählen",
+      "reasonHint": "Das Fahrzeug erscheint wieder bei neuer Plakette oder Halterwechsel.",
+      "reasonHintAria": "Hinweis zum Grund",
+      "reasons": {
+        "DEREGISTERED": "Abgemeldet",
+        "SOLD_OR_OTHER_KEEPER": "Verkauft / anderer Halter",
+        "OTHER_WORKSHOP": "Pickerl bei anderer Werkstatt",
+        "CUSTOMER_DECLINED": "Kunde lehnt ab"
+      },
+      "note": "Notiz (optional)",
+      "submit": "Ausblenden",
+      "saveSuccess": "Fahrzeug ausgeblendet.",
+      "saveError": "Das Fahrzeug konnte nicht ausgeblendet werden. Bitte versuchen Sie es erneut."
+    },
+    "unhideSuccess": "Fahrzeug wieder eingeblendet.",
+    "unhideError": "Das Fahrzeug konnte nicht eingeblendet werden. Bitte versuchen Sie es erneut.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -224,7 +250,7 @@
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
-    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde, Frist",
+    "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
@@ -490,6 +516,16 @@
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}",
+    "openOrder": "Offener Auftrag {{number}} ({{status}})",
+    "addToOrder": "Zum Auftrag hinzufügen",
+    "addSelected": "Markierte hinzufügen ({{count}})",
+    "selectRow": "{{title}} auswählen",
+    "selectAll": "Alle auswählbaren markieren",
+    "added": "Zum Auftrag hinzugefügt.",
+    "addedCount_one": "{{count}} Aufgabe hinzugefügt.",
+    "addedCount_other": "{{count}} Aufgaben hinzugefügt.",
+    "addFailed": "Aufgabe konnte nicht hinzugefügt werden.",
+    "addFailedCount": "{{count}} nicht hinzugefügt.",
     "summaryTitle": "Je Aktion",
     "total": "Treffer: {{count}}",
     "noRef": "Ohne Code",
@@ -520,6 +556,49 @@
       "today": "Heute fällig",
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
+    }
+  },
+  "followUp": {
+    "title": "Nachfassen",
+    "action": "Nachfassen",
+    "outcome": "Ergebnis",
+    "outcomePlaceholder": "Ergebnis wählen",
+    "note": "Notiz",
+    "followUpOn": "Wiedervorlage am",
+    "followUpOnPast": "Der Tag darf nicht in der Vergangenheit liegen.",
+    "saveSuccess": "Nachfassen gespeichert.",
+    "saveError": "Nachfassen konnte nicht gespeichert werden.",
+    "resubmission": "Wiedervorlage {{date}}",
+    "workOrder": "Auftrag {{number}}",
+    "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "filterLabel": "Stand",
+    "filterAria": "Stand filtern",
+    "columns": {
+      "stand": "Stand"
+    },
+    "stand": {
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt"
+    },
+    "filter": {
+      "ACTIVE": "Offen und in Bearbeitung",
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt",
+      "ALL": "Alle"
+    },
+    "outcomes": {
+      "REACHED": "Erreicht",
+      "NO_ANSWER": "Nicht erreicht",
+      "APPOINTMENT_BOOKED": "Termin vereinbart",
+      "DECLINED": "Kein Interesse"
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Verlauf wird geladen.",
+      "error": "Verlauf konnte nicht geladen werden.",
+      "empty": "Noch kein Eintrag."
     }
   },
   "customerContact": {

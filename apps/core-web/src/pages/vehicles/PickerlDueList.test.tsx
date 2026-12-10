@@ -64,6 +64,10 @@ describe("PickerlDueList", () => {
       mutateAsync: vi.fn(),
       isPending: false,
     } as unknown as ReturnType<typeof vehiclesApi.useRecordPickerlContact>);
+    vi.mocked(vehiclesApi.useUnhidePickerlVehicle).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof vehiclesApi.useUnhidePickerlVehicle>);
   });
 
   afterEach(() => cleanup());
