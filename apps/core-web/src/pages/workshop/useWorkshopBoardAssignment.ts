@@ -33,12 +33,11 @@ interface PendingHandover {
   request: BoardHandoverRequest
 }
 
-/** A rejected move names its reason: the order closed, the mechanic or bay is gone, the role does not fit. */
-const BOARD_REJECTION_STATUSES: readonly number[] = [403, 404, 409, 422]
-
+/** A rejected move names its reason when the server sent a domain code (order closed, mechanic inactive, ...); a 403 gets the permission copy. */
 export function getBoardAssignErrorMessage(error: unknown, fallback: string, orderNumber: string | undefined) {
-  const status = getErrorStatus(error)
-  if (status === null || !BOARD_REJECTION_STATUSES.includes(status)) return fallback
+  const code = getErrorCode(error)
+  const hasDomainCode = code !== undefined && !code.startsWith('HTTP_')
+  if (getErrorStatus(error) !== 403 && !hasDomainCode) return fallback
   return getErrorMessage(error, fallback, { orderNumber })
 }
 
