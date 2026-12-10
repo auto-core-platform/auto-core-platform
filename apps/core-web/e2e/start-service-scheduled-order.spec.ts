@@ -33,6 +33,7 @@ function scheduledOrder(offsetMs: number) {
 async function openDialog(page: Page, orders: unknown[], create: { status: number; body: unknown }) {
   const posted: Record<string, unknown>[] = []
   await mockVehicleDetailRoutes(page, vehicle)
+  await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/workshop/orders', { data: orders, meta: { total: orders.length, page: 1, limit: 50, pageCount: 1 } })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
