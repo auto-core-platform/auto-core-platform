@@ -9,6 +9,7 @@ import type { AssignBoardDto } from './dto/assign-board.dto.js';
 import { PartsStatus } from './dto/board-response.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  InvoiceStatus,
   LaborPauseReason,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
@@ -41,11 +42,19 @@ import {
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
 
+const DONE_ORDER_STATUSES: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.COMPLETED,
+  WorkshopOrderStatus.INVOICED,
+];
+
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+/** Cap for the "ready for pickup" list so a backlog of uncollected orders cannot bloat the board payload. */
+const COMPLETED_BOARD_LIMIT = 50;
 
 const STARTED_TASK_STATUSES: WorkshopTaskStatus[] = [
   WorkshopTaskStatus.IN_PROGRESS,
@@ -136,9 +145,10 @@ export class WorkshopBoardService {
 
   /**
    * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
-   * floor and unplanned orders. Later appointments are left out.
+   * floor and unplanned orders. Later appointments are left out. `includeDone` (status view) also returns orders
+   * completed or invoiced on that day, never the history.
    */
-  async getBoardActive(date?: string) {
+  async getBoardActive(date?: string, includeDone = false) {
     const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
     if (!isValidIsoDate(day)) {
       throw new BadRequestException('date must be a valid YYYY-MM-DD date');
@@ -149,17 +159,35 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
+    const activeScope = {
+      status: { in: ACTIVE_ORDER_STATUSES },
+      OR: [
+        { status: { not: WorkshopOrderStatus.SCHEDULED } },
+        { scheduled_start_at: null },
+        { scheduled_start_at: { lt: dayEnd } },
+      ],
+    };
+    const scope = includeDone
+      ? {
+          OR: [
+            activeScope,
+            {
+              status: { in: DONE_ORDER_STATUSES },
+              updatedAt: {
+                gte: endOfBoardDayUtc(addIsoDays(day, -1)),
+                lt: dayEnd,
+              },
+            },
+          ],
+        }
+      : activeScope;
+
     // Query 1: all active workshop orders with their tasks and line items
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        status: { in: ACTIVE_ORDER_STATUSES },
-        OR: [
-          { status: { not: WorkshopOrderStatus.SCHEDULED } },
-          { scheduled_start_at: null },
-          { scheduled_start_at: { lt: dayEnd } },
-        ],
+        ...scope,
       },
       include: {
         customer: true,
@@ -349,7 +377,67 @@ export class WorkshopBoardService {
       };
     });
 
-    return { data };
+    const completed = await this.getCompletedUninvoiced(tenantId, siteId);
+
+    return { data, completed };
+  }
+
+  /**
+   * Completed orders of the site that have no live invoice yet ("ready for pickup"). Kept apart
+   * from the draggable `data` list: they cannot be assigned. `completedAt` is the last order
+   * update, the closest available stamp of the COMPLETED transition. Independent of the board day
+   * filter on purpose: it is the current yard status, not a day plan.
+   */
+  private async getCompletedUninvoiced(tenantId: string, siteId: string) {
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopOrderStatus.COMPLETED,
+        invoices: { none: { status: { not: InvoiceStatus.CANCELLED } } },
+      },
+      select: {
+        id: true,
+        order_number: true,
+        updatedAt: true,
+        customer: {
+          select: {
+            id: true,
+            type: true,
+            first_name: true,
+            last_name: true,
+            company_name: true,
+          },
+        },
+        vehicle: {
+          select: {
+            id: true,
+            make: true,
+            model: true,
+            year: true,
+            plate: true,
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: COMPLETED_BOARD_LIMIT,
+    });
+
+    return orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.order_number,
+      customer: order.customer
+        ? {
+            id: order.customer.id,
+            type: order.customer.type,
+            firstName: order.customer.first_name,
+            lastName: order.customer.last_name,
+            companyName: order.customer.company_name,
+          }
+        : null,
+      vehicle: order.vehicle,
+      completedAt: order.updatedAt,
+    }));
   }
 
   async assignBoard(dto: AssignBoardDto) {

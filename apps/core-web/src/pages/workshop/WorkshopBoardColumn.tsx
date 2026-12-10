@@ -13,7 +13,13 @@ import { findForeignTaskMechanicNames } from './workshop-board-handover'
 import { boardSearchMatchOf } from './workshop-board-search'
 import type { BoardPresence } from './workshop-board-presence'
 import { WorkshopBoardPresenceLine } from './WorkshopBoardPresenceLine'
-import { boardColumnStateClassName } from './workshop-board-column-styles'
+import {
+  boardColumnStateClassName,
+  workshopBoardCountBadgeClassName,
+  workshopBoardUnassignedColumnClassName,
+} from './workshop-board-column-styles'
+
+const WORKSHOP_BOARD_WAITING_COLUMN_ID = 'waiting'
 
 function boardColumnTestId(id: string) {
   if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
@@ -21,17 +27,63 @@ function boardColumnTestId(id: string) {
   return id
 }
 
+function ColumnOrderCards({
+  orders,
+  activeId,
+  matchingIds,
+  canAssign,
+  quickAssignTargets,
+  pendingMoves,
+  mechanicNameById,
+  onQuickAssign,
+  onQuickUnassign,
+}: {
+  orders: BoardOrder[]
+  activeId: string | null
+  matchingIds: ReadonlySet<string> | null
+  canAssign: boolean
+  quickAssignTargets: BoardAssignmentTarget[]
+  pendingMoves: PendingBoardMoves
+  mechanicNameById: ReadonlyMap<string, string>
+  onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      {orders.map((order) => (
+        <WorkshopOrderCard
+          key={order.id}
+          order={order}
+          isPlaceholder={order.id === activeId}
+          canAssign={canAssign}
+          isMoving={pendingMoves.has(order.id)}
+          searchMatch={boardSearchMatchOf(matchingIds, order.id)}
+          quickAssignTargets={quickAssignTargets}
+          taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
+          onQuickAssign={(target) => onQuickAssign(order.id, target)}
+          onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
+        />
+      ))}
+    </>
+  )
+}
+
 function WorkshopBoardColumnHeader({
   label,
   presence,
   count,
   isReassign,
+  isUnassigned,
+  isWaiting,
   isMoveTarget,
 }: {
   label: string
   presence?: BoardPresence
   count: number
   isReassign: boolean
+  isUnassigned: boolean
+  isWaiting: boolean
   isMoveTarget: boolean
 }) {
   const { t } = useTranslation('workshop')
@@ -46,8 +98,16 @@ function WorkshopBoardColumnHeader({
           {t('board.reassign.info')}
         </InfoHint>
       )}
+      {isWaiting && (
+        <InfoHint label={t('board.statusWaitingHintAria')} side="bottom">
+          {t('board.statusWaitingHint')}
+        </InfoHint>
+      )}
       {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
-      <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
+      <span
+        data-testid={isUnassigned ? 'board-unassigned-count' : undefined}
+        className={workshopBoardCountBadgeClassName(isUnassigned && count > 0)}
+      >
         {count}
       </span>
     </div>
@@ -65,6 +125,7 @@ export function WorkshopBoardColumn({
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
+  onQuickUnassign,
   canAssign,
 }: {
   id: string
@@ -78,6 +139,7 @@ export function WorkshopBoardColumn({
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
   canAssign: boolean
 }) {
   const { t } = useTranslation('workshop')
@@ -88,6 +150,7 @@ export function WorkshopBoardColumn({
 
   const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
+  const isUnassigned = id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
   const onLeave = presence?.presenceStatus === 'ON_LEAVE'
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
@@ -95,30 +158,32 @@ export function WorkshopBoardColumn({
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={boardColumnStateClassName({ isReassign, isOver, onLeave })}
+      className={`${boardColumnStateClassName({ isReassign, isOver, onLeave })}${
+        isUnassigned ? ` ${workshopBoardUnassignedColumnClassName}` : ''
+      }`}
     >
       <WorkshopBoardColumnHeader
         label={label}
         presence={presence}
         count={orders.length}
         isReassign={isReassign}
+        isUnassigned={isUnassigned}
+        isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
-        {orders.map((order) => (
-          <WorkshopOrderCard
-            key={order.id}
-            order={order}
-            isPlaceholder={order.id === activeId}
-            canAssign={canAssign}
-            isMoving={pendingMoves.has(order.id)}
-            searchMatch={boardSearchMatchOf(matchingIds, order.id)}
-            quickAssignTargets={quickAssignTargets}
-            taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
-            onQuickAssign={(target) => onQuickAssign(order.id, target)}
-          />
-        ))}
+        <ColumnOrderCards
+          orders={orders}
+          activeId={activeId}
+          matchingIds={matchingIds}
+          canAssign={canAssign}
+          quickAssignTargets={quickAssignTargets}
+          pendingMoves={pendingMoves}
+          mechanicNameById={mechanicNameById}
+          onQuickAssign={onQuickAssign}
+          onQuickUnassign={onQuickUnassign}
+        />
         {orders.length === 0 && isDragging && isOver && (
           <div
             data-testid="board-drop-slot"
