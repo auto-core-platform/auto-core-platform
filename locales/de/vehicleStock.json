@@ -425,7 +425,15 @@
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
       "marginTaxation": "Margenbesteuerung"
-    }
+    },
+    "sortBy": "Sortieren nach {{column}}",
+    "searchLabel": "Fahrzeug suchen",
+    "searchPlaceholder": "Kennzeichen, FIN, Marke",
+    "searchNoResults": "Kein Fahrzeug passt zur Suche.",
+    "sortLabel": "Sortierung",
+    "sortDefault": "Standardreihenfolge",
+    "sortHighest": "{{column}}: höchste zuerst",
+    "sortLowest": "{{column}}: niedrigste zuerst"
   },
   "listing": {
     "title": "Inserat bearbeiten",
