@@ -150,7 +150,8 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
 
     expect(results).toHaveLength(2);
     expect(results.filter((r) => r.action === 'CREATE')).toHaveLength(2);
-    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(2);
+    // Only the row without email warns (placeholder address); addresses are stored now.
+    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(1);
   });
 
   it('matches expected part CREATE and warning counts', () => {
