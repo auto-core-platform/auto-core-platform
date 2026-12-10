@@ -256,6 +256,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const order = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId, tenant_id: tenantId },
     });
+    expect(res.body).toMatchObject({ orderNumber: order.order_number });
     expect(order).toMatchObject({
       status: 'SCHEDULED',
       bay_id: bayId,

@@ -18831,6 +18831,7 @@ export interface components {
             /** @enum {string} */
             status: "ACCEPTED" | "REJECTED";
             orderId: string | null;
+            orderNumber: string | null;
         };
         RejectBookingRequestDto: {
             /** @enum {string} */

@@ -62163,12 +62163,17 @@
           "orderId": {
             "type": "string",
             "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "requestId",
           "status",
-          "orderId"
+          "orderId",
+          "orderNumber"
         ]
       },
       "RejectBookingRequestDto": {

@@ -357,9 +357,12 @@ export default function BookingRequestsPage() {
       const decision = await accept.mutateAsync(
         customerId ? { id: acceptTarget.id, data: { customerId } } : { id: acceptTarget.id },
       )
-      const { orderId } = decision
+      const { orderId, orderNumber } = decision
       toast.success(
-        t('bookingRequests.acceptedAt', { when: formatDateTime(acceptTarget.slotStartAt) }),
+        t('bookingRequests.acceptedAt', {
+          number: orderNumber ?? t('bookingRequests.order'),
+          when: formatDateTime(acceptTarget.slotStartAt),
+        }),
         orderId
           ? {
               action: {

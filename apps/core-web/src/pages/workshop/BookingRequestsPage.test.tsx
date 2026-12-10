@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { formatDateTime } from '@/lib/format'
 
 import * as onlineBookingApi from '@/api/online-booking'
 import type { BookingRequestItem } from '@/api/online-booking'
@@ -48,7 +49,7 @@ function mockList(state: { data?: BookingRequestItem[]; isError?: boolean }) {
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequests>)
 }
 
-function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1' }), reject = vi.fn().mockResolvedValue({})) {
+function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }), reject = vi.fn().mockResolvedValue({})) {
   vi.mocked(onlineBookingApi.useAcceptBookingRequest).mockReturnValue({
     mutateAsync: accept,
     isPending: false,
@@ -58,6 +59,10 @@ function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1' }
     isPending: false,
   } as unknown as ReturnType<typeof onlineBookingApi.useRejectBookingRequest>)
   return { accept, reject }
+}
+
+function acceptedText(number: string) {
+  return copy.acceptedAt.replace('{{number}}', number).replace('{{when}}', formatDateTime(request.slotStartAt))
 }
 
 function renderPage(initialEntry = '/workshop/booking-requests') {
@@ -112,19 +117,19 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1' }))
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        expect.stringMatching(/^Auftrag für .+ angelegt$/),
+        acceptedText('WO-2026-0010'),
         { action: { label: copy.openOrder, onClick: expect.any(Function) } },
       ),
     )
   })
 
   it('offers no order action when the answer carries no orderId', async () => {
-    mockMutations(vi.fn().mockResolvedValue({ orderId: null }))
+    mockMutations(vi.fn().mockResolvedValue({ orderId: null, orderNumber: null }))
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: copy.accept }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Auftrag für .+ angelegt$/), undefined),
+      expect(toast.success).toHaveBeenCalledWith(acceptedText(copy.order), undefined),
     )
   })
 
@@ -154,7 +159,7 @@ describe('BookingRequestsPage', () => {
         ],
       },
     })
-    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({ orderId: 'order-1' }))
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }))
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: copy.accept }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
@@ -168,7 +173,7 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: { customerId: 'c-1' } }))
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        expect.stringMatching(/^Auftrag für .+ angelegt$/),
+        acceptedText('WO-2026-0010'),
         { action: { label: copy.openOrder, onClick: expect.any(Function) } },
       ),
     )
@@ -186,7 +191,7 @@ describe('BookingRequestsPage', () => {
         ],
       },
     })
-    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({ orderId: 'order-1' }))
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }))
     const view = renderPage()
     fireEvent.click(screen.getAllByRole('button', { name: copy.accept })[0])
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
