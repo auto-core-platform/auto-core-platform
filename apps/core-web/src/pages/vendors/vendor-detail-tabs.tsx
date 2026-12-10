@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Mail, Tags } from 'lucide-react'
@@ -10,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
+import { describeVendorEmailError, vendorEmailSchema } from './vendor-email-field'
 import type { PurchaseInvoiceStatus, PurchaseOrderStatus, Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
 
@@ -87,6 +89,9 @@ export function VendorContactCard({
   onDismissField: (field: VendorField) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
+  const emailInvalid = t('vendors.detail.emailInvalid', { ns: 'finance' })
+  const emailSchema = useMemo(() => vendorEmailSchema(emailInvalid), [emailInvalid])
+  const describeEmailError = useMemo(() => describeVendorEmailError(emailInvalid), [emailInvalid])
 
   return (
     <Card className='lg:col-span-1'>
@@ -122,6 +127,8 @@ export function VendorContactCard({
           <InlineEdit
             value={vendor.email}
             onSave={(nextValue) => onSaveField('email', nextValue)}
+            schema={emailSchema}
+            describeSaveError={describeEmailError}
             placeholder={t('vendors.detail.emailPlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addEmail', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorEmailAria', { ns: 'finance' })}
