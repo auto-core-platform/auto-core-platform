@@ -33,6 +33,8 @@ export type PickerlDueRow = {
   lastContactedAt: string | null
   lastContactChannel: PickerlContactChannel | null
   lastContactBy: string | null
+  lastContactNote: string | null
+  followUpOn: string | null
   lastContactOutcome: PickerlContactOutcome | null
   phoneConsentAllowed: boolean
   phone: string
@@ -53,6 +55,7 @@ export type PickerlDueQueryParams = {
   status?: string
   contacted?: ContactedFilter
   contactedDays?: number
+  followUp?: 'due'
   hidden?: 'only'
   search?: string
   page?: number
@@ -94,6 +97,9 @@ export function buildPickerlDueQueryParams(
           : DEFAULT_OLDER_THAN_DAYS
     }
   }
+  if (columnFilters.some((f) => f.id === 'followUp' && f.value === 'due')) {
+    params.followUp = 'due'
+  }
   return params
 }
 
@@ -105,6 +111,30 @@ function formatCustomerName(
     return customer.company_name
   }
   return `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()
+}
+
+function mapLastContact(vehicle: components['schemas']['VehicleResponseDto']) {
+  return {
+    lastContactedAt: vehicle.last_contacted_at ?? null,
+    lastContactChannel:
+      (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
+    lastContactBy: vehicle.last_contact_by ?? null,
+    lastContactNote: vehicle.last_contact_note ?? null,
+    followUpOn: vehicle.follow_up_on ?? null,
+    lastContactOutcome: vehicle.last_contact_outcome ?? null,
+  }
+}
+
+function mapHiddenInfo(
+  hidden: components['schemas']['VehicleResponseDto']['pickerl_hidden'],
+): PickerlHiddenInfo | null {
+  if (!hidden) return null
+  return {
+    reason: hidden.reason,
+    note: hidden.note,
+    hiddenAt: formatDate(hidden.hidden_at),
+    hiddenBy: hidden.hidden_by,
+  }
 }
 
 export function mapPickerlDueRow(
@@ -129,23 +159,12 @@ export function mapPickerlDueRow(
     lastInspection: lastInspectedOn
       ? format(new Date(`${lastInspectedOn}T00:00:00.000Z`), 'PP')
       : null,
-    lastContactedAt: vehicle.last_contacted_at ?? null,
-    lastContactChannel:
-      (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
-    lastContactBy: vehicle.last_contact_by ?? null,
-    lastContactOutcome: vehicle.last_contact_outcome ?? null,
+    ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
-    hidden: vehicle.pickerl_hidden
-      ? {
-          reason: vehicle.pickerl_hidden.reason,
-          note: vehicle.pickerl_hidden.note,
-          hiddenAt: formatDate(vehicle.pickerl_hidden.hidden_at),
-          hiddenBy: vehicle.pickerl_hidden.hidden_by,
-        }
-      : null,
+    hidden: mapHiddenInfo(vehicle.pickerl_hidden),
   }
 }
 
@@ -279,7 +298,7 @@ export function buildPickerlDueColumns({
     {
       id: 'lastContact',
       enableSorting: false,
-      meta: { mobile: 'subtitle' },
+      meta: { mobile: 'details' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.lastContact')} />
       ),
@@ -288,6 +307,8 @@ export function buildPickerlDueColumns({
           contactedAt={row.original.lastContactedAt}
           channel={row.original.lastContactChannel}
           actorName={row.original.lastContactBy}
+          note={row.original.lastContactNote}
+          followUpOn={row.original.followUpOn}
           outcome={row.original.lastContactOutcome}
           emDash={emDash}
           dimmed={!row.original.phoneConsentAllowed}
