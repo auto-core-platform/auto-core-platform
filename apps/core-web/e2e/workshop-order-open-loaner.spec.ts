@@ -49,7 +49,7 @@ async function openOrder(
   page: Page,
   options: { status: string; loaner: Record<string, unknown> | null; returnStatus?: number },
 ) {
-  const state = { returned: false }
+  const state = { loanerClosed: false }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   // App shell and side panels of the order page: empty answers, so an unmocked 5xx cannot hide in the error check.
   const emptyPaths = [
@@ -78,7 +78,7 @@ async function openOrder(
     const order = {
       ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0006' }),
       status: options.status,
-      loanerBooking: state.returned ? null : options.loaner,
+      loanerBooking: state.loanerClosed ? null : options.loaner,
     }
     return route.fulfill(json(order))
   })
@@ -92,13 +92,13 @@ async function openOrder(
   )
   for (const action of ['no-show', 'cancel']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/${action}`), (route) => {
-      state.returned = true
+      state.loanerClosed = true
       return route.fulfill(json({ id: BOOKING_ID, status: action === 'cancel' ? 'CANCELLED' : 'NO_SHOW' }, 201))
     })
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return`), (route) => {
     if (options.returnStatus && options.returnStatus >= 400) return route.fulfill(json({ message: 'Rückgabe fehlgeschlagen' }, options.returnStatus))
-    state.returned = true
+    state.loanerClosed = true
     return route.fulfill(json({ id: BOOKING_ID, status: 'RETURNED', feeOutcome: 'ORDER_INVOICED' }, 201))
   })
   await page.goto(`/workshop/orders/${ORDER_ID}`)
