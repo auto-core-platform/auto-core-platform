@@ -459,4 +459,20 @@ export class VehiclePersistenceService {
       },
     });
   }
+
+  async findPickerlHiddenVehicles(tenantId: string, vehicleIds: string[]) {
+    if (vehicleIds.length === 0) {
+      return [];
+    }
+    return this.prisma.pickerlHiddenVehicle.findMany({
+      where: { tenant_id: tenantId, vehicle_id: { in: vehicleIds } },
+      include: {
+        hidden_by_member: {
+          include: {
+            user: { select: { firstName: true, lastName: true, email: true } },
+          },
+        },
+      },
+    });
+  }
 }
