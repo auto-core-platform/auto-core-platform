@@ -160,7 +160,7 @@ export default function VendorList() {
     const data = list.vendors
     const pending = useVendorPendingCreate(data, list.dataUpdatedAt)
     const hasPendingRows = pending.rows.length !== data.length
-    const { data: payables } = useVendorPayablesByVendor()
+    const { data: payables, error: payablesError } = useVendorPayablesByVendor()
     const brands = useBrands()
     const brandOptions = useMemo(
         () => (brands.data ?? []).map((brand) => ({ value: String(brand.id), label: brand.name })),
@@ -183,6 +183,11 @@ export default function VendorList() {
                     className="max-sm:min-h-11"
                 />
             </div>
+            {payablesError && (
+                <p role="alert" className="text-sm text-destructive" data-testid="vendor-list-payables-error">
+                    {getErrorMessage(payablesError)}
+                </p>
+            )}
 
             <DataTable
                 columns={columns}

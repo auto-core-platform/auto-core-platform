@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, type QueryClient, useQuery } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
@@ -9,6 +9,16 @@ export type VendorPayables = components['schemas']['VendorPayablesDto']
 export type VendorPayablesRow = components['schemas']['VendorPayablesRowDto']
 export type VendorInvoiceRow = components['schemas']['VendorInvoiceRowDto']
 export type VendorInvoicePage = components['schemas']['VendorInvoicePageDto']
+
+/**
+ * Bill create, post, pay, cancel or delete changes supplier balances and bill history:
+ * refetch the detail header, the history pages and the list columns (AUT-1841).
+ */
+export function invalidateVendorPayables(queryClient: QueryClient) {
+    queryClient.invalidateQueries({ queryKey: [...vendorKeys.all, 'payables'] })
+    queryClient.invalidateQueries({ queryKey: [...vendorKeys.all, 'invoices'] })
+    queryClient.invalidateQueries({ queryKey: vendorKeys.payablesByVendor() })
+}
 
 /** Open and overdue amount of one supplier over all of its bills (AUT-1841). */
 export function useVendorPayables(vendorId: string) {

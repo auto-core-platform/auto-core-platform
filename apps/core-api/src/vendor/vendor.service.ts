@@ -411,7 +411,6 @@ export class VendorService {
     Prisma.VendorGetPayload<{
       include: {
         supportedBrands: true;
-        purchase_invoices: true;
       };
     }> & { linked_records_count: number }
   > {
@@ -421,10 +420,6 @@ export class VendorService {
       include: {
         _count: { select: VENDOR_LINKED_COUNT_SELECT },
         supportedBrands: true,
-        purchase_invoices: {
-          orderBy: { createdAt: 'desc' },
-          take: 20,
-        },
       },
     });
     if (!vendor) {

@@ -9,22 +9,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
-import type { PurchaseInvoiceStatus, Vendor } from '@/api/types'
+import type { Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
-export type VendorPurchaseInvoiceSummary = {
-  id: string
-  invoice_number?: string | null
-  vendor_invoice_number: string
-  status: PurchaseInvoiceStatus
-  invoice_date: string
-  total_amount: string | number
-}
-
-export type VendorDetailResponse = Vendor & {
-  purchase_invoices?: VendorPurchaseInvoiceSummary[]
-}
+/** Bills are no longer embedded: the Rechnungen tab pages them from /vendors/:id/invoices (AUT-1841). */
+export type VendorDetailResponse = Vendor
 
 type VendorArticle = NonNullable<ReturnType<typeof useVendorArticles>['data']>[number]
 
