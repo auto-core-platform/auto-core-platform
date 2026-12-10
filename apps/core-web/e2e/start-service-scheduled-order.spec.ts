@@ -50,21 +50,27 @@ async function openDialog(page: Page, orders: unknown[], create: { status: numbe
   const posted: Record<string, unknown>[] = []
   await mockVehicleDetailRoutes(page, vehicle)
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
-  await mockJson(page, '/api/workshop/orders', { data: orders, meta: { total: orders.length, page: 1, limit: 50, pageCount: 1 } })
+  // Once the create succeeded the appointment is no longer scheduled, so the list stops returning it (like the API).
+  let listed = orders
+  await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ json: { data: listed, meta: { total: listed.length, page: 1, limit: 50, pageCount: 1 } } })
+    }
     posted.push(route.request().postDataJSON())
+    if (create.status < 400) listed = []
     return route.fulfill({ status: create.status, contentType: 'application/json', body: JSON.stringify(create.body) })
   })
   const detail = createMockWorkshopOrder({ id: 'order-0001', order_number: 'WO-2026-0001', status: 'INTAKE' })
   await mockJson(page, '/api/workshop/orders/order-0001', detail)
+  await mockJson(page, '/api/workshop/orders/order-0001/**', [])
   for (const sub of ['check-in', 'communications', 'estimates', 'mechanic-findings']) {
     await mockJson(page, `/api/workshop/orders/order-0001/${sub}`, sub === 'check-in' ? null : [])
   }
-  await mockJson(page, '/api/workshop/resources', { data: [] })
+  await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })
   await mockJson(page, '/api/tyre-sets/by-vehicle/veh-123', [])
-  await mockJson(page, '/api/workshop-orders/order-0001/tyre-measurements', [])
-  await mockJson(page, '/api/workshop-orders/order-0001/tyre-measurements/media', [])
+  await mockJson(page, '/api/workshop-orders/order-0001/tyre-measurements', { data: [] })
+  await mockJson(page, '/api/workshop-orders/order-0001/tyre-measurements/media', { data: [] })
   const emptyPage = { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } }
   await mockJson(page, '/api/vehicles/veh-123', createMockVehicle({ id: 'veh-123' }))
   await mockJson(page, '/api/vehicles/veh-123/notices', { data: [], open_count: 0 })
@@ -89,7 +95,6 @@ async function settledToast(page: Page, text: string) {
   await expect(toast).toBeVisible()
   await expect(toast).toHaveAttribute('data-mounted', 'true')
   await expect(toast).toHaveCSS('opacity', '1')
-  await page.waitForTimeout(400)
 }
 
 const created = { ...createMockWorkshopOrder({ id: 'order-0001', order_number: 'WO-2026-0001', status: 'INTAKE' }) }
@@ -115,7 +120,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     await dialog.getByRole('radio', { name: oi.scheduled.take }).check()
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     const takenText = oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001')
-    await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0001' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0001' })).toBeVisible({ timeout: 20_000 })
     await settledToast(page, takenText)
     expect(posted).toHaveLength(1)
     expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001', odometer: 45000 })
@@ -138,6 +143,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
   })
 
   test('an appointment of today is pre-selected', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     const { dialog, posted } = await openDialog(page, [scheduledOrder(0)], { status: 201, body: created })
     await expect(dialog.getByRole('radio', { name: oi.scheduled.take })).toBeChecked()
     await dialog.getByRole('group', { name: /WO-2026-0001/ }).scrollIntoViewIfNeeded()
@@ -145,9 +151,11 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     await dialog.getByRole('button', { name: oi.createOrder }).click()
     await expect(page.getByText(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     expect(posted[0]).toMatchObject({ scheduledOrderId: 'order-0001' })
+    expect(problems).toEqual([])
   })
 
   test('without an appointment there is no choice and the order is created as before', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     const { dialog, posted } = await openDialog(page, [], { status: 201, body: created })
     await expect(dialog.getByRole('radio')).toHaveCount(0)
     await testInfo.attach('aut1955-no-appointment-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -155,6 +163,7 @@ test.describe('Service starten with an appointment (AUT-1955)', () => {
     await expect(page.getByText(oi.toastOrderCreated, { exact: true })).toBeVisible()
     expect(posted[0]).not.toHaveProperty('scheduledOrderId')
     expect(posted[0]).not.toHaveProperty('createSeparate')
+    expect(problems).toEqual([])
   })
 
   test('409 SCHEDULED_ORDER_DECISION_REQUIRED shows the localized error and keeps the dialog', async ({ page }, testInfo) => {
