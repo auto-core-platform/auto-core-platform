@@ -1037,6 +1037,9 @@
       "dayBooked": "{{hours}} gebucht",
       "inactiveBay": "inaktiv"
     },
+    "dayView": {
+      "days": "Tage der Woche"
+    },
     "cell": {
       "closed": "Geschlossen",
       "closedWithOrdersOne": "Geschlossen, {{count}} Auftrag eingeplant",
