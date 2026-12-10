@@ -226,6 +226,16 @@
       "over": "Überlast +{{hours}} h",
       "aria": "Auslastung: {{planned}} von {{target}} Stunden",
       "ariaPlannedOnly": "Vorgabe: {{planned}} Stunden"
+    },
+    "search": {
+      "label": "Board durchsuchen",
+      "placeholder": "Kennzeichen, Kunde, Auftrag",
+      "partsWaiting": "Teile wartend",
+      "overdue": "Überfällig",
+      "clear": "Zurücksetzen",
+      "noMatches": "Keine Treffer",
+      "matches_one": "{{count}} Treffer",
+      "matches_other": "{{count}} Treffer"
     }
   },
   "mechanic": {
