@@ -8,6 +8,7 @@ import {
 import { EmployeeRole, WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import {
@@ -19,6 +20,7 @@ import {
 import {
   findOccupyingHolds,
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
 } from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -280,6 +282,13 @@ export class WorkshopScheduleService {
     await this.assertBayFree({ db: tx, ...input });
   }
 
+  private callerMayReadOnlineRequests(): boolean {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return legacyAccessOfRole(role).permissions.has(
+      'online_booking.request.read',
+    );
+  }
+
   /** A verified hold on the bay blocks staff and public bookings alike (ADR-0041 §6.1). */
   private async assertNoHoldOverlap(input: {
     db: Prisma.TransactionClient | PrismaService;
@@ -300,14 +309,22 @@ export class WorkshopScheduleService {
     });
     const [hold] = holds;
     if (hold) {
-      throw new ConflictException({
-        code: WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+      const window = {
         message: 'Bay is already held by an online booking request',
-        bookingRequestId: hold.id,
-        customerName: hold.customerName,
         startAt: hold.start.toISOString(),
         endAt: hold.end.toISOString(),
-      });
+      };
+      // The requester's name and id follow online_booking.request.read, like the request list itself.
+      throw new ConflictException(
+        this.callerMayReadOnlineRequests()
+          ? {
+              ...window,
+              code: WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+              bookingRequestId: hold.id,
+              customerName: hold.customerName,
+            }
+          : { ...window, code: WORKSHOP_BAY_HELD_NO_DETAILS_CODE },
+      );
     }
   }
 

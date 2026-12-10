@@ -557,7 +557,7 @@ describe('WorkshopPlannerService', () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
         userId: 'u-2',
         tenantId: TENANT_ID,
-        role: 'BACK_OFFICE_DEMO',
+        role: 'DEMO',
       });
 
       const result = await service.getPlanner(range);

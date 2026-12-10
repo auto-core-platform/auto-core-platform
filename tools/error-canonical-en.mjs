@@ -26,6 +26,8 @@ export const CANONICAL_EN_MESSAGES = {
     "This email already belongs to a customer with another name.",
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST:
     "This bay is held by an online request from {{customerName}}.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
+    "This bay is held by an online request.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:

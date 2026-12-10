@@ -14,6 +14,9 @@ describe('online-request-conflict', () => {
   it('WHEN the code differs or the id is missing THEN there is no request to link', () => {
     expect(heldByOnlineRequestId({ status: 409, data: { code: 'HTTP_409' } })).toBeNull()
     expect(heldByOnlineRequestId(heldError({ bookingRequestId: undefined }))).toBeNull()
+    expect(
+      heldByOnlineRequestId({ status: 409, data: { code: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS' } }),
+    ).toBeNull()
   })
 
   it('WHEN the request is linked THEN the href opens the accept dialog of that request', () => {

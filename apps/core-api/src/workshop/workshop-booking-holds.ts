@@ -4,6 +4,10 @@ import { WorkshopBookingRequestStatus, type Prisma } from '@prisma/client';
 export const WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE =
   'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST';
 
+/** AUT-1895: same conflict for callers without online_booking.request.read: no requester name, no request id. */
+export const WORKSHOP_BAY_HELD_NO_DETAILS_CODE =
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS';
+
 export type BookingHoldWindow = {
   id: string;
   bayId: string;
