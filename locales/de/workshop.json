@@ -973,6 +973,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "required": "Pflichtfeld",
+    "plateOrVinRequired": "Kennzeichen oder FIN angeben",
     "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
     "yearInvalid": "Gültiges Baujahr erforderlich",
     "registering": "Wird registriert…",

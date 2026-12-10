@@ -13,18 +13,37 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 type RegisterIntakeContext = {
   customerId?: string;
+  vin?: unknown;
+  plate?: unknown;
 };
 
-export class RegisterIntakeDto {
-  @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  vin!: string;
+const isBlank = (value: unknown): boolean =>
+  typeof value !== 'string' || value.trim() === '';
 
-  @ApiProperty()
+// A walk-in without registration papers gives the plate only: plate OR VIN is enough (AUT-1948).
+const vinNeedsCheck = (o: RegisterIntakeContext) =>
+  isBlank(o.plate) || !isBlank(o.vin);
+const plateNeedsCheck = (o: RegisterIntakeContext) =>
+  isBlank(o.vin) || !isBlank(o.plate);
+
+export class RegisterIntakeDto {
+  @ApiPropertyOptional({ description: 'Required when plate is missing' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @ValidateIf(vinNeedsCheck)
   @IsString()
-  @IsNotEmpty()
-  plate!: string;
+  @IsNotEmpty({ message: 'vin or plate must be provided' })
+  vin?: string;
+
+  @ApiPropertyOptional({ description: 'Required when vin is missing' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @ValidateIf(plateNeedsCheck)
+  @IsString()
+  @IsNotEmpty({ message: 'plate or vin must be provided' })
+  plate?: string;
 
   @ApiProperty()
   @IsString()

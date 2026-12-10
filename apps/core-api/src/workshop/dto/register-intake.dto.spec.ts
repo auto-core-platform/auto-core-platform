@@ -43,3 +43,33 @@ describe('RegisterIntakeDto optional contact fields', () => {
     expect(errors.map((e) => e.property)).toEqual(['email']);
   });
 });
+
+describe('RegisterIntakeDto vehicle identity (AUT-1948)', () => {
+  const { vin: _vin, plate: _plate, ...rest } = base;
+
+  it('accepts a plate without a VIN', async () => {
+    const dto = plainToInstance(RegisterIntakeDto, {
+      ...rest,
+      plate: 'W-778NEU',
+    });
+    await expect(validate(dto)).resolves.toEqual([]);
+  });
+
+  it('accepts a VIN without a plate', async () => {
+    const dto = plainToInstance(RegisterIntakeDto, {
+      ...rest,
+      vin: base.vin,
+      plate: ' ',
+    });
+    await expect(validate(dto)).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['both missing', {}],
+    ['both blank', { vin: ' ', plate: '' }],
+  ])('rejects %s', async (_label, extra) => {
+    const dto = plainToInstance(RegisterIntakeDto, { ...rest, ...extra });
+    const errors = await validate(dto);
+    expect(errors.map((e) => e.property).sort()).toEqual(['plate', 'vin']);
+  });
+});

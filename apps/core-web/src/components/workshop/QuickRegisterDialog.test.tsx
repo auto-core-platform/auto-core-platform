@@ -33,9 +33,12 @@ describe('QuickRegisterDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: qr.register }))
 
     await screen.findAllByText(qr.required)
-    for (const label of [qr.vin, qr.plate, qr.make, qr.model, qr.firstName, qr.lastName]) {
+    for (const label of [qr.make, qr.model, qr.firstName, qr.lastName]) {
       expectFieldErrorLinked(screen.getByLabelText(label), qr.required)
     }
+    // Plate or VIN: one message, linked from both inputs.
+    expectFieldErrorLinked(screen.getByLabelText(qr.plate), qr.plateOrVinRequired)
+    expect(screen.getByLabelText(qr.vin)).toHaveAttribute('aria-invalid', 'true')
     expectFieldValid(screen.getByLabelText(qr.year))
   })
 
@@ -79,6 +82,57 @@ describe('QuickRegisterDialog', () => {
     expect(payload).not.toHaveProperty('email')
     expect(payload).not.toHaveProperty('phone')
     expect(payload.firstName).toBe('Erika')
+  })
+
+  it('registers with the plate only and sends no VIN', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutate,
+      isPending: false,
+    })
+    render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+    fillRequired()
+    fireEvent.change(screen.getByLabelText(qr.vin), { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+    const payload = mutate.mock.calls[0][0]
+    expect(payload).not.toHaveProperty('vin')
+    expect(payload.plate).toBe('W-778NEU')
+  })
+
+  it('registers with the VIN only and sends no plate', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutate,
+      isPending: false,
+    })
+    render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+    fillRequired()
+    fireEvent.change(screen.getByLabelText(qr.plate), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+    expect(mutate.mock.calls[0][0]).not.toHaveProperty('plate')
+  })
+
+  it('rejects an empty plate and VIN and clears the error once the VIN is typed', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutate,
+      isPending: false,
+    })
+    render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+    fillRequired()
+    fireEvent.change(screen.getByLabelText(qr.plate), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(qr.vin), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await screen.findByText(qr.plateOrVinRequired)
+    expect(mutate).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(qr.vin), { target: { value: 'W0L0AHL4877000778' } })
+    await waitFor(() => expect(screen.queryByText(qr.plateOrVinRequired)).toBeNull())
   })
 
   it('shows an invalid email at the field and keeps the input', async () => {

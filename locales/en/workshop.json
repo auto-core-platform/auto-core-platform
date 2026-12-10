@@ -973,6 +973,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "plateOrVinRequired": "Enter plate or VIN",
     "emailInvalid": "Valid email address required",
     "yearInvalid": "Valid year required",
     "registering": "Registering...",
