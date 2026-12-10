@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsISO8601, IsIn, IsOptional, IsUUID } from 'class-validator';
 
 /** The reasons staff may pick (ADR-0041 §8). `EXPIRED` and `ONLINE_BOOKING_DISABLED` are system reasons. */
 export const STAFF_REJECT_REASONS = [
@@ -95,6 +95,32 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsUUID()
   attachToOrderId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',
+  })
+  @IsOptional()
+  @IsUUID()
+  bayId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledStartAt?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Other end than the reserved one; requires scheduledStartAt.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledEndAt?: string;
 }
 
 export class RejectBookingRequestDto {

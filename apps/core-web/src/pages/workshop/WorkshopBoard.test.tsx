@@ -414,6 +414,21 @@ describe('WorkshopBoard', () => {
       expect(screen.getByTestId('workshop-order-card-order-1')).not.toHaveAttribute('aria-busy', 'true')
       expect(toast.error).toHaveBeenCalledWith(message)
     })
+
+    it.each([
+      ['order closed (422)', 422, 'WORKSHOP_BOARD_ORDER_NOT_ACTIVE'],
+      ['order gone (404)', 404, 'WORKSHOP_BOARD_ORDER_NOT_FOUND'],
+      ['mechanic inactive (404)', 404, 'WORKSHOP_BOARD_MECHANIC_INACTIVE'],
+      ['employee not a mechanic (422)', 422, 'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE'],
+    ] as const)('names order and reason for a rejected move: %s', async (_name, status, code) => {
+      const { failMove } = dropOnMechanic()
+
+      await act(async () => {
+        failMove(Object.assign(new Error('rejected'), { status, data: { code } }))
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(errorsDe.codes[code].replace('{{orderNumber}}', 'WO-2026-0001'))
+    })
   })
 
   it('announces drag events with the order number and column label instead of ids', () => {

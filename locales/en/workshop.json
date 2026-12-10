@@ -167,6 +167,11 @@
     "title": "Workshop Board",
     "description": "Drag & drop orders to assign mechanics and bays.",
     "loading": "Loading board…",
+    "day": {
+      "previous": "Previous day",
+      "today": "Today",
+      "next": "Next day"
+    },
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
@@ -496,7 +501,27 @@
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
-    "scheduleWindowAria": "Scheduled {{window}}"
+    "scheduleWindowAria": "Scheduled {{window}}",
+    "progress": "{{done}}/{{total}} tasks",
+    "progressAria": "{{done}} of {{total}} tasks done",
+    "tasksToggle": "Show or hide tasks",
+    "runningSince": "Running since {{time}} ({{name}})",
+    "paused": "Paused: {{reason}}",
+    "pauseReasons": {
+      "WAITING_PARTS": "waiting for parts",
+      "WAITING_CUSTOMER": "waiting for customer",
+      "AUTO_SHIFT_CLOSE": "shift end",
+      "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
+      "OTHER": "other"
+    },
+    "taskStatus": {
+      "NOT_STARTED": "Open",
+      "IN_PROGRESS": "In progress",
+      "WAITING_PARTS": "Waiting for parts",
+      "WAITING_CUSTOMER": "Waiting for customer",
+      "PAUSED": "Paused",
+      "DONE": "Done"
+    }
   },
   "planner": {
     "viewMode": {
@@ -798,6 +823,10 @@
     "notSet": "Not set",
     "unassigned": "Unassigned",
     "loanerUntil": "Loaner: {{label}} until {{date}}",
+    "onlineRequest": "Online request from {{date}}",
+    "onlineRequestType": "Appointment type: {{type}}",
+    "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "printJobCard": "Print job card",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1027,6 +1056,9 @@
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
       "inactiveBay": "inactive"
+    },
+    "dayView": {
+      "days": "Days of the week"
     },
     "cell": {
       "closed": "Closed",
@@ -1923,6 +1955,7 @@
       "CHECK_IN_MEDIA_INVALID": "At least one photo is not valid for this check-in.",
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
+      "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
       "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media."
     },
     "inspection": {
@@ -2059,6 +2092,7 @@
     "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
+    "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
     "loanerExtend": "Extend loaner vehicle loan"
@@ -2178,8 +2212,20 @@
     "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created. If the vehicle already has an open order, “Add to order” appends the request as a note, closes it and releases the hold.",
     "type": "Type",
     "slot": "Slot",
+    "bay": "Bay",
     "holdUntil": "Held until",
     "accept": "Accept",
+    "reschedule": "Other time",
+    "rescheduleTitle": "Accept with another time?",
+    "rescheduleConfirm": "Accept this time",
+    "slotsTitle": "Free times",
+    "slotsHintLabel": "Info on free times",
+    "slotsHint": "The customer gets the confirmation with the new time. The reserved time is released.",
+    "slotsHours": "Length (h)",
+    "slotsFrom": "From date",
+    "slotsSearch": "Search",
+    "slotsEmpty": "No free times",
+    "slotsError": "Times could not be loaded",
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
