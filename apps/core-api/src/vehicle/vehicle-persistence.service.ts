@@ -272,6 +272,11 @@ export class VehiclePersistenceService {
         sales: {
           where: { site_id: { in: authorizedSiteIds } },
           orderBy: { createdAt: 'desc' },
+          include: {
+            invoice: {
+              select: { id: true, invoice_number: true, tax_mode: true },
+            },
+          },
         },
         invoices: invoicesHistorySlice(historySlice),
         inspection_records: {

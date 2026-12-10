@@ -27,6 +27,7 @@ export type VehiclePickerlQuery =
 export interface VehiclePickerlDueSummary {
   status: string;
   due_month?: string | null;
+  latest_valid_until?: string | null;
 }
 
 /** Shortest / longest first inspection interval across all rule sets. */
@@ -126,8 +127,8 @@ export class VehiclePickerlQueryBuilder {
       return true;
     }
 
-    // OVERDUE is always included when filtering by any window.
-    if (pickerlDue.status === 'OVERDUE') {
+    // OVERDUE and IN_GRACE are always included when filtering by any window.
+    if (pickerlDue.status === 'OVERDUE' || pickerlDue.status === 'IN_GRACE') {
       return true;
     }
 
@@ -145,9 +146,16 @@ export class VehiclePickerlQueryBuilder {
     lastContactedAt: string | Date | null | undefined,
     query: VehiclePickerlQuery,
     today: Date,
+    lastContactOutcome?: string | null,
   ): boolean {
     if (!query.contacted) {
       return true;
+    }
+    if (query.contacted === 'no_answer') {
+      return lastContactOutcome === 'NO_ANSWER';
+    }
+    if (query.contacted === 'declined') {
+      return lastContactOutcome === 'DECLINED';
     }
     if (query.contacted === 'yes') {
       return Boolean(lastContactedAt);
@@ -173,7 +181,10 @@ export class VehiclePickerlQueryBuilder {
     return true;
   }
 
-  /** Sort: OVERDUE first, then by due_month ascending, then UNKNOWN. */
+  /**
+   * Sort: OVERDUE, IN_GRACE (soonest grace end first), DUE_SOON, OK, UNKNOWN;
+   * by due_month ascending within a status.
+   */
   static compareRows(
     left: { pickerl_due: VehiclePickerlDueSummary },
     right: { pickerl_due: VehiclePickerlDueSummary },
@@ -182,6 +193,13 @@ export class VehiclePickerlQueryBuilder {
       rankPickerlStatus(left.pickerl_due.status) -
       rankPickerlStatus(right.pickerl_due.status);
     if (rankDiff !== 0) return rankDiff;
+
+    if (left.pickerl_due.status === 'IN_GRACE') {
+      const graceDiff = (
+        left.pickerl_due.latest_valid_until ?? '9999-12-31'
+      ).localeCompare(right.pickerl_due.latest_valid_until ?? '9999-12-31');
+      if (graceDiff !== 0) return graceDiff;
+    }
 
     const leftMonth = left.pickerl_due.due_month || '9999-99';
     const rightMonth = right.pickerl_due.due_month || '9999-99';
@@ -282,13 +300,13 @@ export class VehiclePickerlQueryBuilder {
 }
 
 function rankPickerlStatus(status: string): number {
-  return status === 'OVERDUE'
-    ? 1
-    : status === 'DUE_SOON'
-      ? 2
-      : status === 'OK'
-        ? 3
-        : 4;
+  const ranks: Record<string, number> = {
+    OVERDUE: 1,
+    IN_GRACE: 2,
+    DUE_SOON: 3,
+    OK: 4,
+  };
+  return ranks[status] ?? 5;
 }
 
 function validUntilOnOrBeforeMonth(year: number, month: number) {

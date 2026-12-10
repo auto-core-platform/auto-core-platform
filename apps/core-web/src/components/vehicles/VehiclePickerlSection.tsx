@@ -12,7 +12,7 @@ import { useOpenPickerlWorkshopOrder } from '@/api/vehicles'
 import { useAccess } from '@/access/use-access'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
-import { StatusBadge } from '@/components/status/StatusBadge'
+import { PickerlStatusBadge } from '@/components/vehicles/PickerlStatusBadge'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -159,7 +159,7 @@ export function VehiclePickerlSection({
         <span className='text-muted-foreground'>{t('pickerlSection.dueLabel')}</span>
         <span className='font-medium' data-testid='pickerl-due-month'>{formatDueMonth(pickerlDue?.due_month)}</span>
         {shouldShowPickerlStatus(pickerlDue?.status) ? (
-          <StatusBadge status={pickerlDue.status} />
+          <PickerlStatusBadge status={pickerlDue.status} />
         ) : null}
       </div>
 

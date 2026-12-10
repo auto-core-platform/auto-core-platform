@@ -52,7 +52,11 @@ function buildService(role: string | undefined = 'OWNER') {
   };
   const prisma = {
     vehicle: { findFirst: jest.fn().mockResolvedValue({ id: vehicleId }) },
-    vehicleNotice: { findMany: jest.fn(), count: jest.fn() },
+    vehicleNotice: {
+      findMany: jest.fn(),
+      count: jest.fn(),
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
     $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
   };
   const tenantContext = {
@@ -137,7 +141,14 @@ describe('VehicleNoticeService', () => {
         { external_ref: 'asc' },
         { id: 'asc' },
       ]);
-      expect(result).toEqual({ data: [], total: 0, page: 2, limit: 10 });
+      expect(result).toEqual({
+        data: [],
+        total: 0,
+        page: 2,
+        limit: 10,
+        actions: [],
+        actions_total: 0,
+      });
     });
 
     it('combines make and search inside the tenant', async () => {
@@ -213,6 +224,174 @@ describe('VehicleNoticeService', () => {
       const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
       expect(args.skip).toBe(0);
       expect(args.take).toBe(50);
+    });
+  });
+
+  describe('listOpen states and action summary', () => {
+    const base = {
+      tenant_id: tenantId,
+      type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+    };
+
+    it.each([
+      ['DONE', { status: VehicleNoticeStatus.DONE }],
+      ['DISMISSED', { status: VehicleNoticeStatus.DISMISSED }],
+      [
+        'PLANNED',
+        {
+          status: VehicleNoticeStatus.OPEN,
+          resolved_workshop_order_id: { not: null },
+        },
+      ],
+      [
+        'OPEN',
+        { status: VehicleNoticeStatus.OPEN, resolved_workshop_order_id: null },
+      ],
+    ] as const)('filters the list by state %s', async (state, expected) => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+      prisma.vehicleNotice.count.mockResolvedValue(0);
+
+      await service.listOpen({ state, action_ref: 'UIA-30X1' });
+
+      const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        ...base,
+        external_ref: 'UIA-30X1',
+        ...expected,
+      });
+      expect(prisma.vehicleNotice.count.mock.calls[0][0].where).toEqual(
+        args.where,
+      );
+    });
+
+    it('aggregates counts per action in the database with the tenant scope', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+      prisma.vehicleNotice.count.mockResolvedValue(0);
+      const key = {
+        external_ref: 'UIA-30X1',
+        type: VehicleNoticeType.CAMPAIGN,
+        title: 'Brake line',
+      };
+      prisma.vehicleNotice.groupBy.mockImplementation(
+        (args: { by: string[] }) =>
+          Promise.resolve(
+            args.by.includes('status')
+              ? [
+                  {
+                    ...key,
+                    status: VehicleNoticeStatus.OPEN,
+                    _count: { _all: 22 },
+                    _min: { due_date: new Date('2026-12-31T00:00:00.000Z') },
+                  },
+                  {
+                    ...key,
+                    status: VehicleNoticeStatus.DONE,
+                    _count: { _all: 1 },
+                    _min: { due_date: null },
+                  },
+                  {
+                    ...key,
+                    status: VehicleNoticeStatus.DISMISSED,
+                    _count: { _all: 1 },
+                    _min: { due_date: null },
+                  },
+                ]
+              : [{ ...key, _count: { _all: 2 } }],
+          ),
+      );
+
+      const result = await service.listOpen({ make: 'VW' });
+
+      expect(result.actions).toEqual([
+        {
+          ...key,
+          due_date: '2026-12-31',
+          total: 24,
+          open: 20,
+          planned: 2,
+          done: 1,
+          dismissed: 1,
+        },
+      ]);
+      for (const call of prisma.vehicleNotice.groupBy.mock.calls) {
+        expect(call[0].where).toMatchObject({
+          tenant_id: tenantId,
+          vehicle: { make: { equals: 'VW', mode: 'insensitive' } },
+        });
+      }
+    });
+  });
+
+  describe('listOpen summary scope', () => {
+    const finished = {
+      external_ref: 'OLD-1',
+      type: VehicleNoticeType.RECALL,
+      title: 'Finished recall',
+    };
+    const running = {
+      external_ref: 'RUN-1',
+      type: VehicleNoticeType.CAMPAIGN,
+      title: 'Running campaign',
+    };
+    const mockGroups = (prisma: ReturnType<typeof buildService>['prisma']) => {
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+      prisma.vehicleNotice.count.mockResolvedValue(0);
+      prisma.vehicleNotice.groupBy.mockImplementation(
+        (args: { by: string[] }) =>
+          Promise.resolve(
+            args.by.includes('status')
+              ? [
+                  {
+                    ...finished,
+                    status: VehicleNoticeStatus.DONE,
+                    _count: { _all: 4 },
+                    _min: { due_date: null },
+                  },
+                  {
+                    ...running,
+                    status: VehicleNoticeStatus.OPEN,
+                    _count: { _all: 2 },
+                    _min: { due_date: null },
+                  },
+                ]
+              : [],
+          ),
+      );
+    };
+
+    it('leaves a fully resolved action out of the default summary', async () => {
+      const { service, prisma } = buildService();
+      mockGroups(prisma);
+
+      const result = await service.listOpen({});
+
+      expect(result.actions.map((a) => a.external_ref)).toEqual(['RUN-1']);
+      expect(result.actions_total).toBe(1);
+    });
+
+    it('includes resolved actions when done cases are requested', async () => {
+      const { service, prisma } = buildService();
+      mockGroups(prisma);
+
+      const result = await service.listOpen({ state: 'DONE' });
+
+      expect(result.actions.map((a) => a.external_ref)).toEqual(['OLD-1']);
+    });
+
+    it('keeps the other actions in the summary when one action is selected', async () => {
+      const { service, prisma } = buildService();
+      mockGroups(prisma);
+
+      await service.listOpen({ action_ref: 'RUN-1' });
+
+      expect(prisma.vehicleNotice.findMany.mock.calls[0][0].where).toMatchObject(
+        { external_ref: 'RUN-1' },
+      );
+      for (const call of prisma.vehicleNotice.groupBy.mock.calls) {
+        expect(call[0].where).not.toHaveProperty('external_ref');
+      }
     });
   });
 

@@ -1179,6 +1179,12 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
 
 test.describe('AUT-1114: Invoice detail loading skeleton & transition without empty gap', () => {
   const INVOICE_ID = 'inv-aut-1114';
+  // The route skeleton can be in the DOM twice for a moment, and that is expected. While the
+  // sales/finance locale bundle loads, LazyNamespaceLayout renders a DetailSkeleton, and React
+  // commits it. When the bundle is ready, the lazy page chunk suspends. The route Suspense boundary
+  // then hides the committed skeleton with display: none and shows its own DetailSkeleton fallback.
+  // The user and the accessibility tree see only one, so the tests check the visible one.
+  const ROUTE_SKELETON_SELECTOR = '#main-content [role="status"][aria-busy="true"]';
 
   const sampleInvoice = {
     id: INVOICE_ID,
@@ -1298,8 +1304,9 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     await openLink.click();
     await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}`));
 
-    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]');
-    await expect(skeleton).toBeVisible();
+    const skeleton = page.locator(ROUTE_SKELETON_SELECTOR);
+    const visibleSkeleton = skeleton.filter({ visible: true });
+    await expect(visibleSkeleton).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
 
@@ -1309,7 +1316,7 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(skeleton).toBeVisible();
+    await expect(visibleSkeleton).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
     await testInfo.attach('aut-1114-invoice-detail-skeleton-de-375', {
       body: await page.screenshot(),
@@ -1365,7 +1372,7 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
 
-    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]');
+    const skeleton = page.locator(ROUTE_SKELETON_SELECTOR).filter({ visible: true });
     await expect(skeleton).toBeVisible();
     await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
 
