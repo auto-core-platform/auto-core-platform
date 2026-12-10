@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@/lib/i18n'
-import { boardPresenceText, isBoardPresenceAbsent } from './workshop-board-presence'
+import { boardAbsentAssignedMessage, boardPresenceText, isBoardPresenceAbsent } from './workshop-board-presence'
 
 const t = i18n.getFixedT('de', 'workshop')
 
@@ -23,6 +23,16 @@ describe('workshop-board-presence (AUT-1868)', () => {
     expect(isBoardPresenceAbsent({ presenceStatus: 'NOT_PRESENT' })).toBe(true)
     expect(isBoardPresenceAbsent({ presenceStatus: 'PRESENT' })).toBe(false)
     expect(isBoardPresenceAbsent({ presenceStatus: 'PAUSED' })).toBe(false)
+    expect(isBoardPresenceAbsent({ presenceStatus: 'UNKNOWN' })).toBe(false)
     expect(isBoardPresenceAbsent(undefined)).toBe(false)
+  })
+
+  it('builds the absence warning only for absent mechanics', () => {
+    const base = { presentSince: null, leaveUntil: null }
+    expect(boardAbsentAssignedMessage(t, 'Cem', { ...base, presenceStatus: 'NOT_PRESENT' })).toBe(
+      'Cem ist abwesend (noch nicht da). Zugewiesen.',
+    )
+    expect(boardAbsentAssignedMessage(t, 'Cem', { ...base, presenceStatus: 'PRESENT' })).toBeNull()
+    expect(boardAbsentAssignedMessage(t, 'Cem', undefined)).toBeNull()
   })
 })

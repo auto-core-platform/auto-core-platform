@@ -9,6 +9,8 @@ export enum BoardPresenceStatus {
   AT_DOCTOR = 'AT_DOCTOR',
   ON_LEAVE = 'ON_LEAVE',
   NOT_PRESENT = 'NOT_PRESENT',
+  /** Caller may not read attendance (hr.attendance.read) and the mechanic is not on leave. */
+  UNKNOWN = 'UNKNOWN',
 }
 
 export type BoardPresence = {
@@ -18,6 +20,13 @@ export type BoardPresence = {
 };
 
 type PresenceEvent = { type: AttendanceEventType; occurred_at: Date };
+
+/** Mirrors the ADMINS gate of hr.attendance.read (operation-table.people.ts). */
+export function canReadBoardAttendance(role: string | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN';
+}
+
+type PresenceEventRow = PresenceEvent & { employee_id: string };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,21 +64,25 @@ export async function loadBoardPresence(
   tenantId: string,
   employeeIds: string[],
   today: Date,
+  canReadAttendance: boolean,
 ): Promise<Map<string, BoardPresence>> {
   const result = new Map<string, BoardPresence>();
   if (employeeIds.length === 0) return result;
 
   const [events, leaves] = await Promise.all([
-    prisma.attendanceEvent.findMany({
-      where: {
-        tenant_id: tenantId,
-        employee_id: { in: employeeIds },
-        occurred_at: { gte: new Date(today.getTime() - DAY_MS) },
-        ...EFFECTIVE_ATTENDANCE_WHERE,
-      },
-      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-      select: { employee_id: true, type: true, occurred_at: true },
-    }),
+    // Attendance (clock-in time, pause, doctor) is HR data: only callers with hr.attendance.read get it.
+    !canReadAttendance
+      ? Promise.resolve<PresenceEventRow[]>([])
+      : prisma.attendanceEvent.findMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: { in: employeeIds },
+            occurred_at: { gte: new Date(today.getTime() - DAY_MS) },
+            ...EFFECTIVE_ATTENDANCE_WHERE,
+          },
+          orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+          select: { employee_id: true, type: true, occurred_at: true },
+        }),
     prisma.leaveRequest.findMany({
       where: {
         tenant_id: tenantId,
@@ -97,8 +110,18 @@ export async function loadBoardPresence(
   }
 
   for (const id of employeeIds) {
-    const attendance = derivePresenceFromEvents(eventsByEmployee.get(id) ?? []);
     const end = leaveUntil.get(id);
+    if (!canReadAttendance) {
+      result.set(id, {
+        presenceStatus: end
+          ? BoardPresenceStatus.ON_LEAVE
+          : BoardPresenceStatus.UNKNOWN,
+        presentSince: null,
+        leaveUntil: end ? end.toISOString().slice(0, 10) : null,
+      });
+      continue;
+    }
+    const attendance = derivePresenceFromEvents(eventsByEmployee.get(id) ?? []);
     const onLeave =
       end !== undefined &&
       attendance.presenceStatus === BoardPresenceStatus.NOT_PRESENT;

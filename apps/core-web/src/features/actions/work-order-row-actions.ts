@@ -121,6 +121,8 @@ export function sanitizeActionIdSegment(raw: string): string {
 export interface AssignMechanicNames {
   /** Display name of the mechanic the order moves to; null when the order becomes unassigned. */
   to: string | null
+  /** Warning for a mechanic who is on leave or not clocked in today; shown instead of the plain success toast. */
+  absentHint?: string | null
 }
 
 type AssignMechanicPayload = { orderId: string; mechanicId: string | null; handover?: BoardHandoverMode }
@@ -147,6 +149,10 @@ export async function runAssignWorkshopOrderMechanic(
       })
       if (!handover) return
       await mutateAssign({ orderId, mechanicId, handover })
+    }
+    if (mechanicId && names.absentHint) {
+      toast.warning(names.absentHint)
+      return
     }
     toast.success(
       mechanicId

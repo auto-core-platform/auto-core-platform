@@ -41797,7 +41797,8 @@
           "PAUSED",
           "AT_DOCTOR",
           "ON_LEAVE",
-          "NOT_PRESENT"
+          "NOT_PRESENT",
+          "UNKNOWN"
         ]
       },
       "WorkshopMechanicDto": {

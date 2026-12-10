@@ -27,7 +27,18 @@ export function boardPresenceText(t: TFunction<'workshop'>, presence: BoardPrese
   }
 }
 
+/** Warning shown after assigning to an absent mechanic; null when no hint applies. Shared by board and Cmd+K. */
+export function boardAbsentAssignedMessage(
+  t: TFunction<'workshop'>,
+  name: string,
+  presence: BoardPresence | undefined,
+): string | null {
+  if (!presence || !isBoardPresenceAbsent(presence)) return null
+  return t('board.presence.absentAssigned', { name, status: boardPresenceText(t, presence) })
+}
+
 const DOT_CLASS: Record<BoardPresence['presenceStatus'], string> = {
+  UNKNOWN: 'bg-muted-foreground/60',
   PRESENT: 'bg-success',
   PAUSED: 'bg-warning',
   AT_DOCTOR: 'bg-warning',

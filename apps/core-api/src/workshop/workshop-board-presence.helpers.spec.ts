@@ -2,6 +2,7 @@ import { AttendanceEventType } from '@prisma/client';
 import {
   BoardPresenceStatus,
   derivePresenceFromEvents,
+  canReadBoardAttendance,
   loadBoardPresence,
 } from './workshop-board-presence.helpers.js';
 
@@ -18,9 +19,18 @@ describe('derivePresenceFromEvents (AUT-1868)', () => {
 
   it('keeps the first clock-in of the open run as "since" across a pause', () => {
     const result = derivePresenceFromEvents([
-      { type: AttendanceEventType.CLOCK_IN, occurred_at: at('2026-12-10T06:02:00Z') },
-      { type: AttendanceEventType.PAUSE, occurred_at: at('2026-12-10T09:00:00Z') },
-      { type: AttendanceEventType.CLOCK_IN, occurred_at: at('2026-12-10T09:15:00Z') },
+      {
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: at('2026-12-10T06:02:00Z'),
+      },
+      {
+        type: AttendanceEventType.PAUSE,
+        occurred_at: at('2026-12-10T09:00:00Z'),
+      },
+      {
+        type: AttendanceEventType.CLOCK_IN,
+        occurred_at: at('2026-12-10T09:15:00Z'),
+      },
     ]);
     expect(result).toEqual({
       presenceStatus: BoardPresenceStatus.PRESENT,
@@ -29,17 +39,26 @@ describe('derivePresenceFromEvents (AUT-1868)', () => {
   });
 
   it('reports pause and doctor as their own states', () => {
-    const clockIn = { type: AttendanceEventType.CLOCK_IN, occurred_at: at('2026-12-10T06:00:00Z') };
+    const clockIn = {
+      type: AttendanceEventType.CLOCK_IN,
+      occurred_at: at('2026-12-10T06:00:00Z'),
+    };
     expect(
       derivePresenceFromEvents([
         clockIn,
-        { type: AttendanceEventType.PAUSE, occurred_at: at('2026-12-10T09:00:00Z') },
+        {
+          type: AttendanceEventType.PAUSE,
+          occurred_at: at('2026-12-10T09:00:00Z'),
+        },
       ]).presenceStatus,
     ).toBe(BoardPresenceStatus.PAUSED);
     expect(
       derivePresenceFromEvents([
         clockIn,
-        { type: AttendanceEventType.DOCTOR, occurred_at: at('2026-12-10T09:00:00Z') },
+        {
+          type: AttendanceEventType.DOCTOR,
+          occurred_at: at('2026-12-10T09:00:00Z'),
+        },
       ]).presenceStatus,
     ).toBe(BoardPresenceStatus.AT_DOCTOR);
   });
@@ -47,10 +66,19 @@ describe('derivePresenceFromEvents (AUT-1868)', () => {
   it('is not present after clock-out', () => {
     expect(
       derivePresenceFromEvents([
-        { type: AttendanceEventType.CLOCK_IN, occurred_at: at('2026-12-09T06:00:00Z') },
-        { type: AttendanceEventType.CLOCK_OUT, occurred_at: at('2026-12-09T15:00:00Z') },
+        {
+          type: AttendanceEventType.CLOCK_IN,
+          occurred_at: at('2026-12-09T06:00:00Z'),
+        },
+        {
+          type: AttendanceEventType.CLOCK_OUT,
+          occurred_at: at('2026-12-09T15:00:00Z'),
+        },
       ]),
-    ).toEqual({ presenceStatus: BoardPresenceStatus.NOT_PRESENT, presentSince: null });
+    ).toEqual({
+      presenceStatus: BoardPresenceStatus.NOT_PRESENT,
+      presentSince: null,
+    });
   });
 });
 
@@ -65,8 +93,10 @@ describe('loadBoardPresence (AUT-1868)', () => {
 
   it('scopes both queries to the tenant and the requested mechanics', async () => {
     const prisma = build([], []);
-    await loadBoardPresence(prisma as never, 'tenant-1', ['m1'], today);
-    expect(prisma.attendanceEvent.findMany.mock.calls[0][0].where).toMatchObject({
+    await loadBoardPresence(prisma as never, 'tenant-1', ['m1'], today, true);
+    expect(
+      prisma.attendanceEvent.findMany.mock.calls[0][0].where,
+    ).toMatchObject({
       tenant_id: 'tenant-1',
       employee_id: { in: ['m1'] },
     });
@@ -79,14 +109,26 @@ describe('loadBoardPresence (AUT-1868)', () => {
 
   it('marks booked leave as ON_LEAVE with the end date, clocked-in wins over leave', async () => {
     const prisma = build(
-      [{ employee_id: 'in', type: 'CLOCK_IN', occurred_at: at('2026-12-10T06:02:00Z') }],
+      [
+        {
+          employee_id: 'in',
+          type: 'CLOCK_IN',
+          occurred_at: at('2026-12-10T06:02:00Z'),
+        },
+      ],
       [
         { employee_id: 'leave', end_on: new Date('2026-12-10T00:00:00Z') },
         { employee_id: 'leave', end_on: new Date('2026-12-12T00:00:00Z') },
         { employee_id: 'in', end_on: new Date('2026-12-11T00:00:00Z') },
       ],
     );
-    const result = await loadBoardPresence(prisma as never, 't', ['leave', 'in', 'none'], today);
+    const result = await loadBoardPresence(
+      prisma as never,
+      't',
+      ['leave', 'in', 'none'],
+      today,
+      true,
+    );
     expect(result.get('leave')).toMatchObject({
       presenceStatus: BoardPresenceStatus.ON_LEAVE,
       leaveUntil: '2026-12-12',
@@ -101,7 +143,59 @@ describe('loadBoardPresence (AUT-1868)', () => {
 
   it('skips queries without mechanics', async () => {
     const prisma = build([], []);
-    expect((await loadBoardPresence(prisma as never, 't', [], today)).size).toBe(0);
+    expect(
+      (await loadBoardPresence(prisma as never, 't', [], today, true)).size,
+    ).toBe(0);
     expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
+    expect(prisma.leaveRequest.findMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps clock-in time, pause and doctor away from callers without hr.attendance.read', async () => {
+    const prisma = build(
+      [
+        {
+          employee_id: 'in',
+          type: 'CLOCK_IN',
+          occurred_at: at('2026-12-10T06:02:00Z'),
+        },
+        {
+          employee_id: 'in',
+          type: 'DOCTOR',
+          occurred_at: at('2026-12-10T08:00:00Z'),
+        },
+      ],
+      [{ employee_id: 'leave', end_on: new Date('2026-12-12T00:00:00Z') }],
+    );
+    const result = await loadBoardPresence(
+      prisma as never,
+      't',
+      ['in', 'leave'],
+      today,
+      false,
+    );
+    expect(prisma.attendanceEvent.findMany).not.toHaveBeenCalled();
+    expect(result.get('in')).toEqual({
+      presenceStatus: BoardPresenceStatus.UNKNOWN,
+      presentSince: null,
+      leaveUntil: null,
+    });
+    expect(result.get('leave')).toEqual({
+      presenceStatus: BoardPresenceStatus.ON_LEAVE,
+      presentSince: null,
+      leaveUntil: '2026-12-12',
+    });
+  });
+});
+
+describe('canReadBoardAttendance (AUT-1868)', () => {
+  it.each([
+    ['OWNER', true],
+    ['ADMIN', true],
+    ['SALES', false],
+    ['DEMO', false],
+    ['MECHANIC', false],
+    [undefined, false],
+  ])('%s -> %s', (role, expected) => {
+    expect(canReadBoardAttendance(role)).toBe(expected);
   });
 });

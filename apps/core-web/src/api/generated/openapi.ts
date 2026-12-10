@@ -12649,7 +12649,7 @@ export interface components {
             meta: components["schemas"]["WorkshopSearchMetaDto"];
         };
         /** @enum {string} */
-        BoardPresenceStatus: "PRESENT" | "PAUSED" | "AT_DOCTOR" | "ON_LEAVE" | "NOT_PRESENT";
+        BoardPresenceStatus: "PRESENT" | "PAUSED" | "AT_DOCTOR" | "ON_LEAVE" | "NOT_PRESENT" | "UNKNOWN";
         WorkshopMechanicDto: {
             id: string;
             name: string;

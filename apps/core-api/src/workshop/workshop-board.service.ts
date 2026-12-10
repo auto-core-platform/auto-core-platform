@@ -29,6 +29,7 @@ import {
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import {
+  canReadBoardAttendance,
   loadBoardPresence,
   type BoardPresence,
 } from './workshop-board-presence.helpers.js';
@@ -111,6 +112,8 @@ export class WorkshopBoardService {
       tenantId,
       mechanics.map((m) => m.id),
       today,
+      // Same gate as HrController.getAttendance (hr.attendance.read, ADMINS): SALES and DEMO only learn about leave.
+      canReadBoardAttendance(this.tenantContext.getAuthenticatedUser()?.role),
     );
 
     return {

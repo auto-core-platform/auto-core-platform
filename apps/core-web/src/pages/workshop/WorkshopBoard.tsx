@@ -18,7 +18,7 @@ import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
-import { buildQuickAssignTargets, buildWorkshopBoardColumns, pickBoardResources } from './workshop-board-model'
+import { buildQuickAssignTargets, buildWorkshopBoardColumns, pickBoardResources, withoutBoardPresence } from './workshop-board-model'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
 import { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
@@ -65,7 +65,14 @@ export default function WorkshopBoard() {
   }, [viewMode])
 
   const boardDay = useBoardDay()
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(boardDay.date)
+  const { resourcesData: allDaysResourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
+    boardDay.date,
+  )
+  // Presence is today's state (clock events, leave today): on another day's board it would be wrong, so it is dropped.
+  const resourcesData = React.useMemo(
+    () => (boardDay.isToday ? allDaysResourcesData : withoutBoardPresence(allDaysResourcesData)),
+    [allDaysResourcesData, boardDay.isToday],
+  )
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
