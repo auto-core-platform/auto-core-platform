@@ -100,6 +100,7 @@ export class VendorService {
       paymentTermDays?: number | null;
       skontoDays?: number | null;
       skontoPercent?: number | null;
+      isActive?: boolean;
     } & VendorAddressInput,
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -140,6 +141,7 @@ export class VendorService {
           payment_term_days: data.paymentTermDays,
           skonto_days: data.skontoDays,
           skonto_percent: data.skontoPercent,
+          is_active: data.isActive,
           ...address,
           supportedBrands: data.brandIds?.length
             ? {
@@ -282,11 +284,17 @@ export class VendorService {
       .slice(0, DUPLICATE_CANDIDATE_LIMIT);
   }
 
-  async findAll(params?: Prisma.VendorFindManyArgs): Promise<{
+  async findAll(
+    params?: Prisma.VendorFindManyArgs,
+    includeInactive = false,
+  ): Promise<{
     data: Prisma.VendorGetPayload<{ include: { supportedBrands: true } }>[];
     total: number;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
+    const activeOnly: Prisma.VendorWhereInput = includeInactive
+      ? {}
+      : { is_active: true };
     // return type any to support paginated response
     if (
       params &&
@@ -295,20 +303,28 @@ export class VendorService {
       const [data, total] = await Promise.all([
         this.prisma.vendor.findMany({
           ...params,
-          where: { ...(params.where ?? {}), tenant_id: tenantId },
+          where: {
+            ...(params.where ?? {}),
+            ...activeOnly,
+            tenant_id: tenantId,
+          },
           include: {
             supportedBrands: true,
           },
         }),
         this.prisma.vendor.count({
-          where: { ...(params.where ?? {}), tenant_id: tenantId },
+          where: {
+            ...(params.where ?? {}),
+            ...activeOnly,
+            tenant_id: tenantId,
+          },
         }),
       ]);
       return { data, total };
     }
 
     const result = await this.prisma.vendor.findMany({
-      where: { tenant_id: tenantId },
+      where: { ...activeOnly, tenant_id: tenantId },
       include: {
         supportedBrands: true,
       },
@@ -366,6 +382,7 @@ export class VendorService {
       paymentTermDays?: number | null;
       skontoDays?: number | null;
       skontoPercent?: number | null;
+      isActive?: boolean;
     } & VendorAddressInput,
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -426,6 +443,7 @@ export class VendorService {
           payment_term_days: data.paymentTermDays,
           skonto_days: data.skontoDays,
           skonto_percent: data.skontoPercent,
+          is_active: data.isActive,
           ...address,
           supportedBrands: data.brandIds
             ? {

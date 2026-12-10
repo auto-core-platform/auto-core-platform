@@ -1,7 +1,7 @@
-import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkshopBoard from './WorkshopBoard'
 import * as workshopApi from '@/api/workshop'
@@ -118,6 +118,7 @@ describe('WorkshopBoard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     accessMock.current = accessForRole('OWNER')
     capturedOnDragEnd = null
     capturedOnDragStart = null
@@ -183,6 +184,45 @@ describe('WorkshopBoard', () => {
     cleanup()
   })
 
+  it('lists completed uninvoiced orders in a separate, non-draggable section with the completion time (AUT-1861)', () => {
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        data: [],
+        completed: [
+          {
+            id: 'order-done',
+            orderNumber: 'WO-2026-0005',
+            customer: { id: 'c', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+            vehicle: { id: 'v', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+            completedAt: new Date().toISOString(),
+          },
+        ],
+      },
+      isLoading: false,
+    })
+    renderBoard()
+
+    const section = screen.getByTestId('board-column-completed')
+    expect(within(section).getByText(deWorkshop.board.completed.title)).toBeInTheDocument()
+    expect(within(section).getByText('MD-818UA')).toBeInTheDocument()
+    expect(within(section).getByText(/fertig seit \d{2}:\d{2}/)).toBeInTheDocument()
+    expect(within(section).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-done')
+    expect(within(section).queryByRole('button', { name: /verschieben/ })).toBeNull()
+    expect(screen.getByTestId('board-column-unassigned')).not.toHaveTextContent('WO-2026-0005')
+  })
+
+  it('shows the empty state of the completed section when nothing is waiting for pickup', () => {
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { data: [], completed: [] },
+      isLoading: false,
+    })
+    renderBoard()
+
+    expect(
+      within(screen.getByTestId('board-column-completed')).getByText(deWorkshop.board.completed.emptyTitle),
+    ).toBeInTheDocument()
+  })
+
   it('shows orders on an inactive mechanic in the Neu zuweisen column with a quick-assign path', () => {
     ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
@@ -223,6 +263,40 @@ describe('WorkshopBoard', () => {
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Demo Mechanic A' }))
     expect(assignMutate).toHaveBeenCalledWith({ orderId: 'order-9', mechanicId: 'mech-2' })
+  })
+
+  it('WHEN ?view=status THEN five status lanes show, waiting holds the parts-waiting order, nothing is assignable', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={['/workshop/board?view=status']}>
+          <WorkshopBoard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus })).toBeChecked()
+    for (const id of ['scheduled', 'intake', 'inProgress', 'waiting', 'done']) {
+      expect(screen.getByTestId(`board-column-${id}`)).toBeInTheDocument()
+    }
+    const waiting = screen.getByTestId('board-column-waiting')
+    expect(within(waiting).getByText('WO-2026-0001')).toBeInTheDocument()
+    expect(within(screen.getByTestId('board-column-intake')).queryByText('WO-2026-0001')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Zuweisen/ })).toBeNull()
+    expect(screen.queryByTestId('board-column-unassigned')).toBeNull()
+    expect(assignMutate).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the status toggle is clicked THEN the status view and its lanes show', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopBoard />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus }))
+    expect(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byStatus })).toBeChecked()
+    expect(screen.getByTestId('board-column-waiting')).toBeInTheDocument()
   })
 
   it('opens a visible Assign menu for the order and sends the chosen mechanic id', () => {
@@ -487,7 +561,7 @@ describe('WorkshopBoard', () => {
   // AUT-952: Kompakte Texte — cards with NO_PARTS do not show a repeated "Keine Teile" chip.
   it('WHEN a board card has partsStatus NO_PARTS THEN no Keine Teile chip is rendered', () => {
     const queryClient = createQueryClient()
-    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
         data: [
           {

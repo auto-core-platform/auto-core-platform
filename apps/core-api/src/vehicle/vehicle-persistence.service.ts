@@ -407,6 +407,39 @@ export class VehiclePersistenceService {
   }
 
   /**
+   * Vehicle/due month pairs whose latest contact carries a follow-up day up to `day` (Vienna day,
+   * YYYY-MM-DD) (AUT-1813).
+   */
+  async findPickerlFollowUpDueMatches(
+    tenantId: string,
+    day: string,
+  ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
+    const dueUntil = new Date(`${day}T00:00:00.000Z`);
+    const withFollowUp = await this.prisma.pickerlContactLog.findMany({
+      where: { tenant_id: tenantId, follow_up_on: { lte: dueUntil } },
+      distinct: ['vehicle_id'],
+      select: { vehicle_id: true },
+    });
+    if (withFollowUp.length === 0) {
+      return [];
+    }
+    const latest = await this.prisma.pickerlContactLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: { in: withFollowUp.map((row) => row.vehicle_id) },
+      },
+      orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
+      distinct: ['vehicle_id', 'due_month'],
+      select: { vehicle_id: true, due_month: true, follow_up_on: true },
+    });
+    return latest
+      .filter(
+        (row) => row.follow_up_on !== null && row.follow_up_on <= dueUntil,
+      )
+      .map((row) => ({ vehicleId: row.vehicle_id, dueMonth: row.due_month }));
+  }
+
+  /**
    * One page of the Pickerl due list, ranked, filtered and counted in the database (AUT-1820): the
    * list order is split into status buckets, each counted, and only the buckets the page overlaps are read.
    */

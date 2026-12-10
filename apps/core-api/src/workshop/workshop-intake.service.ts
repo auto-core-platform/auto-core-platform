@@ -102,6 +102,18 @@ export class WorkshopIntakeService {
     return normalizeWorkshopOrder(order);
   }
 
+  /** AUT-1918: INTAKE order for an estimate; odometer and fuel level stay unset. */
+  async createForEstimate(dto: CreateWorkshopOrderDto) {
+    const order = await executeCreateWorkshopOrder(
+      this.getServices(),
+      dto,
+      (tx) => this.generateOrderNumber(tx),
+      undefined,
+      true,
+    );
+    return normalizeWorkshopOrder(order);
+  }
+
   async createAtSite(dto: CreateWorkshopOrderDto, siteId: string) {
     const order = await executeCreateWorkshopOrder(
       this.getServices(),

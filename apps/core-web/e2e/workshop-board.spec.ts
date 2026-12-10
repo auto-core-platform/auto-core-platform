@@ -198,6 +198,71 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(/Maria Müller/i)).toBeVisible()
   })
 
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 800 },
+  ]) {
+    test(`AUT-1861 Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await page.setViewportSize(viewport)
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ...mockBoardActiveResponse,
+            completed: [
+              {
+                id: 'ws-done-005',
+                orderNumber: 'WO-2026-0005',
+                customer: { id: 'cust-5', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+                vehicle: { id: 'veh-5', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+                completedAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        })
+      })
+      await corePage.navigate('/workshop/board')
+
+      const section = page.getByTestId('board-column-completed')
+      await section.scrollIntoViewIfNeeded()
+      await expect(section.getByText(DE_WORKSHOP.board.completed.title)).toBeVisible()
+      await expect(section.getByText('MD-818UA')).toBeVisible()
+      await expect(section.getByText(/fertig seit \d{2}:\d{2}/)).toBeVisible()
+      await expect(section.getByRole('link', { name: /WO-2026-0005/ })).toHaveAttribute('href', '/workshop/orders/ws-done-005')
+      await expect(page.getByTestId('board-column-unassigned')).not.toContainText('WO-2026-0005')
+
+      await testInfo.attach(`board-completed-section-de-${viewport.width}`, {
+        body: await section.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors, 'no console or network errors').toEqual([])
+    })
+  }
+
+  test('AUT-1861 Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+    await setupBoardRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await corePage.navigate('/workshop/board')
+
+    const section = page.getByTestId('board-column-completed')
+    await section.scrollIntoViewIfNeeded()
+    await expect(section.getByText(DE_WORKSHOP.board.completed.emptyTitle)).toBeVisible()
+    await testInfo.attach('board-completed-section-empty-de-1280', {
+      body: await section.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors, 'no console or network errors').toEqual([])
+  })
+
   test('Board renders bay swimlane columns when switching to Bay view', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
@@ -217,6 +282,129 @@ test.describe('Blueprint: Workshop Board', () => {
 
     // Unassigned column is still visible
     await expect(page.getByTestId('board-column-unassigned')).toBeVisible()
+  })
+
+  test.describe('Status view (AUT-1863)', () => {
+    // All five lanes fit side by side, so each screenshot shows every lane header, count and card.
+    test.use({ viewport: { width: 1920, height: 1080 } })
+
+    const statusOrder = (id: string, orderNumber: string, patch: Record<string, unknown>) => ({
+      ...mockUnassignedOrder,
+      id,
+      orderNumber,
+      ...patch,
+    })
+    const statusOrders = [
+      statusOrder('st-1', 'WO-2026-0001', { status: 'SCHEDULED' }),
+      statusOrder('st-2', 'WO-2026-0002', { status: 'INTAKE' }),
+      statusOrder('st-3', 'WO-2026-0003', { status: 'IN_PROGRESS', partsStatus: 'WAITING' }),
+      statusOrder('st-4', 'WO-2026-0004', { status: 'INTAKE', partsStatus: 'SHORTAGE' }),
+      statusOrder('st-5', 'WO-2026-0005', {
+        status: 'IN_PROGRESS',
+        tasks: [{ id: 't-1', title: 'Service', status: 'IN_PROGRESS', mechanicId: null, lineItems: [] }],
+      }),
+      statusOrder('st-9', 'WO-2026-0009', {
+        status: 'IN_PROGRESS',
+        tasks: [{ id: 't-9', title: 'Bremsen', status: 'WAITING_CUSTOMER', mechanicId: null, lineItems: [] }],
+      }),
+      statusOrder('st-6', 'WO-2026-0006', { status: 'COMPLETED' }),
+      statusOrder('st-7', 'WO-2026-0007', { status: 'INVOICED', partsStatus: 'WAITING' }),
+    ]
+
+    /** Like the real API: finished orders only come back when `includeDone=true` is asked for (status view). */
+    async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
+      const boardUrls: string[] = []
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        boardUrls.push(route.request().url())
+        if (failBoard) {
+          await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+          return
+        }
+        const includeDone = route.request().url().includes('includeDone=true')
+        const data = empty
+          ? []
+          : statusOrders.filter((order) => includeDone || !['COMPLETED', 'INVOICED'].includes(order.status as string))
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+      })
+      return boardUrls
+    }
+
+    test('WHEN "Nach Status" is chosen THEN the URL carries view=status and Wartet lists parts and approval waits', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.addInitScript(() => window.localStorage.removeItem('workshop-board-view-mode'))
+      const boardUrls = await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+      expect(boardUrls.every((url) => !url.includes('includeDone'))).toBe(true)
+
+      await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus }).click()
+      await expect(page).toHaveURL(/[?&]view=status/)
+
+      const waiting = page.getByTestId('board-column-waiting')
+      await expect(waiting.getByText('WO-2026-0003')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0004')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0009')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0005')).toHaveCount(0)
+      await expect(page.getByTestId('board-column-inProgress').getByText('WO-2026-0005')).toBeVisible()
+      // Finished orders come from includeDone=true; the other views never ask for them.
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0006')).toBeVisible()
+      await expect(page.getByTestId('board-column-done').getByText('WO-2026-0007')).toBeVisible()
+      await expect(waiting.getByText('WO-2026-0007')).toHaveCount(0)
+      expect(boardUrls.some((url) => url.includes('includeDone=true'))).toBe(true)
+      await expect(page.getByTestId('board-column-unassigned')).toHaveCount(0)
+      await waiting.scrollIntoViewIfNeeded()
+      expect(errors).toEqual([])
+      await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN /workshop/board?view=status is opened THEN the status view is selected', async ({ page }, testInfo) => {
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      await expect(page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus })).toBeChecked()
+      await expect(page.getByTestId('board-column-scheduled')).toBeVisible()
+      await testInfo.attach('status-view-url-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      const card = page.getByTestId('workshop-order-card-st-3')
+      await expect(card).toBeVisible()
+      await expect(card.getByRole('button')).toHaveCount(0)
+      await testInfo.attach('status-view-readonly-de-1920', {
+        body: await page.getByTestId('board-column-waiting').screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN the board has no orders THEN all five lanes show the empty text', async ({ page }, testInfo) => {
+      await setup(page, false, true)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      for (const lane of ['scheduled', 'intake', 'inProgress', 'waiting', 'done']) {
+        await expect(page.getByTestId(`board-column-${lane}`).getByText(DE_WORKSHOP.board.emptyColumn)).toBeVisible()
+      }
+      await testInfo.attach('status-view-empty-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN loading the board fails THEN the load error shows in the status view', async ({ page }, testInfo) => {
+      await setup(page, true)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      await expect(page.getByText(DE_WORKSHOP.board.loadError.title)).toBeVisible()
+      await testInfo.attach('status-view-error-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('WHEN the status view is opened at 375px THEN the toggle fits and the page does not scroll sideways', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await setup(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+      const status = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus })
+      await expect(status).toBeVisible()
+      expect((await status.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await expectNoPageScroll(page)
+      await testInfo.attach('status-view-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 
   test('View mode persists across page refreshes via localStorage', async ({ page }) => {

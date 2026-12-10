@@ -517,7 +517,8 @@
         "returned": "Returned",
         "outstanding": "Open",
         "sourceBin": "Source bin",
-        "destBin": "Dest bin"
+        "destBin": "Dest bin",
+        "available": "Available"
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
@@ -577,6 +578,19 @@
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
         "enterReturnQty": "Enter return quantity for at least one line",
         "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
+      },
+      "availability": {
+        "binsLabel": "Available per bin",
+        "none": "No stock",
+        "short": "Only {{available}} of {{requested}} available"
+      },
+      "approveShortfall": {
+        "title": "Not enough stock",
+        "line": "{{sku}}: {{available}} of {{requested}} available",
+        "partial": "Approve available only",
+        "force": "Approve anyway",
+        "back": "Back",
+        "lead": "Less available than requested."
       },
       "history": {
         "title": "History",

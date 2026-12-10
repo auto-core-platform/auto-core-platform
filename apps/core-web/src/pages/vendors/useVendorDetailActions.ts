@@ -67,7 +67,19 @@ export function useVendorDetailActions(vendor: Vendor | undefined) {
     }
   }
 
+  /** Deactivate or reactivate (AUT-1835); inactive vendors leave the pickers for new documents. */
+  const setActive = async (isActive: boolean) => {
+    if (!vendor) return
+    try {
+      await updateVendor.mutateAsync({ id: vendor.id, data: { isActive } })
+      toast.success(t(isActive ? 'vendors.detail.toast.activated' : 'vendors.detail.toast.deactivated', { ns: 'finance' }))
+    } catch (statusError: unknown) {
+      errorToast(statusError, t('vendors.detail.toast.statusFailed', { ns: 'finance' }))
+    }
+  }
+
   return {
+    setActive,
     brandIds,
     saveField,
     changeBrands,

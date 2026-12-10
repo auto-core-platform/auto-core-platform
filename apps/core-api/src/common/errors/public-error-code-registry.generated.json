@@ -2324,6 +2324,10 @@
       "public": true,
       "params": []
     },
+    "PICKERL_FOLLOW_UP_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "PICKERL_NO_CONSENT_REASON_REQUIRED": {
       "public": false,
       "params": []
@@ -3501,6 +3505,14 @@
       "public": true,
       "params": []
     },
+    "VENDOR_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
@@ -3585,6 +3597,22 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+      "public": true,
+      "params": [
+        "bookingRequestId",
+        "customerName",
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
+      "public": true,
+      "params": [
+        "startAt",
+        "endAt"
+      ]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
