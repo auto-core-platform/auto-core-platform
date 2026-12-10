@@ -123,11 +123,26 @@ test.describe('Booking requests (AUT-1153)', () => {
       await card.getByRole('button', { name: de.accept }).click()
       await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
+      await expect(page.getByText(/^Auftrag für .+ angelegt$/)).toBeVisible()
+      await expect(page.getByRole('button', { name: de.openOrder })).toBeVisible()
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-accepted-de-${width}`)
     }
     expect(decisions.length).toBe(2)
     expect(decisions[0]?.url).toContain('/requests/req-1/accept')
+  })
+
+  test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    const action = page.getByRole('button', { name: de.openOrder })
+    await expect(action).toBeVisible()
+    await attach(page, testInfo, 'booking-requests-accepted-toast-action-de-1280')
+    await action.click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/order-1$/)
   })
 
   test('WHEN the phone matches an existing customer THEN the advisor picks the customer and accept sends customerId without console errors', async ({ page }, testInfo) => {

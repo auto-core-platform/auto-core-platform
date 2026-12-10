@@ -2189,6 +2189,8 @@
     "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "accepted": "Anfrage angenommen",
+    "acceptedAt": "Auftrag für {{when}} angelegt",
+    "openOrder": "Auftrag öffnen",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",

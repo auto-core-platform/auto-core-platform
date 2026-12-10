@@ -48,7 +48,7 @@ function mockList(state: { data?: BookingRequestItem[]; isError?: boolean }) {
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequests>)
 }
 
-function mockMutations(accept = vi.fn().mockResolvedValue({}), reject = vi.fn().mockResolvedValue({})) {
+function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1' }), reject = vi.fn().mockResolvedValue({})) {
   vi.mocked(onlineBookingApi.useAcceptBookingRequest).mockReturnValue({
     mutateAsync: accept,
     isPending: false,
@@ -110,7 +110,22 @@ describe('BookingRequestsPage', () => {
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1' }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(copy.accepted))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        expect.stringMatching(/^Auftrag für .+ angelegt$/),
+        { action: { label: copy.openOrder, onClick: expect.any(Function) } },
+      ),
+    )
+  })
+
+  it('offers no order action when the answer carries no orderId', async () => {
+    mockMutations(vi.fn().mockResolvedValue({ orderId: null }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Auftrag für .+ angelegt$/), undefined),
+    )
   })
 
   it('shows the client-safe error of a 409 and closes the dialog', async () => {
@@ -139,7 +154,7 @@ describe('BookingRequestsPage', () => {
         ],
       },
     })
-    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({}))
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({ orderId: 'order-1' }))
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: copy.accept }))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
@@ -151,7 +166,12 @@ describe('BookingRequestsPage', () => {
     fireEvent.click(within(picker).getByRole('radio'))
     fireEvent.click(confirm)
     await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: { customerId: 'c-1' } }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(copy.accepted))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        expect.stringMatching(/^Auftrag für .+ angelegt$/),
+        { action: { label: copy.openOrder, onClick: expect.any(Function) } },
+      ),
+    )
   })
 
   it('does not carry the candidates or the chosen customer of a gone request over to the next accept', async () => {
@@ -166,7 +186,7 @@ describe('BookingRequestsPage', () => {
         ],
       },
     })
-    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({}))
+    const { accept } = mockMutations(vi.fn().mockRejectedValueOnce(conflict).mockResolvedValue({ orderId: 'order-1' }))
     const view = renderPage()
     fireEvent.click(screen.getAllByRole('button', { name: copy.accept })[0])
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))

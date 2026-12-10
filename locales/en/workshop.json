@@ -2189,6 +2189,8 @@
     "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "accepted": "Request accepted",
+    "acceptedAt": "Order created for {{when}}",
+    "openOrder": "Open order",
     "rejectTitle": "Reject request?",
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",

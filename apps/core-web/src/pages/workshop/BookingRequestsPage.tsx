@@ -354,10 +354,21 @@ export default function BookingRequestsPage() {
   const confirmAccept = async () => {
     if (!acceptTarget) return
     try {
-      await accept.mutateAsync(
+      const decision = await accept.mutateAsync(
         customerId ? { id: acceptTarget.id, data: { customerId } } : { id: acceptTarget.id },
       )
-      toast.success(t('bookingRequests.accepted'))
+      const { orderId } = decision
+      toast.success(
+        t('bookingRequests.acceptedAt', { when: formatDateTime(acceptTarget.slotStartAt) }),
+        orderId
+          ? {
+              action: {
+                label: t('bookingRequests.openOrder'),
+                onClick: () => navigate(`/workshop/orders/${orderId}`),
+              },
+            }
+          : undefined,
+      )
       closeAccept()
     } catch (error: unknown) {
       const found = getCustomerCandidates(error)
