@@ -993,6 +993,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "plateOrVinRequired": "Enter plate or VIN",
     "emailInvalid": "Valid email address required",
     "yearPlaceholder": "e.g. 2018",
     "yearRequired": "Enter the year",

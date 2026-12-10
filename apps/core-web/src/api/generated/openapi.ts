@@ -12563,8 +12563,10 @@ export interface components {
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
-            vin: string;
-            plate: string;
+            /** @description Required when plate is missing */
+            vin?: string;
+            /** @description Required when vin is missing */
+            plate?: string;
             make: string;
             model: string;
             year: number;

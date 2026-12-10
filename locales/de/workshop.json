@@ -993,6 +993,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "required": "Pflichtfeld",
+    "plateOrVinRequired": "Kennzeichen oder FIN angeben",
     "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
     "yearPlaceholder": "z. B. 2018",
     "yearRequired": "Baujahr angeben",

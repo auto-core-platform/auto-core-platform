@@ -41444,10 +41444,12 @@
         "type": "object",
         "properties": {
           "vin": {
-            "type": "string"
+            "type": "string",
+            "description": "Required when plate is missing"
           },
           "plate": {
-            "type": "string"
+            "type": "string",
+            "description": "Required when vin is missing"
           },
           "make": {
             "type": "string"
@@ -41481,8 +41483,6 @@
           }
         },
         "required": [
-          "vin",
-          "plate",
           "make",
           "model",
           "year"
