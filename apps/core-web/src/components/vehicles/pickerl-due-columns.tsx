@@ -298,7 +298,7 @@ export function buildPickerlDueColumns({
     {
       id: 'lastContact',
       enableSorting: false,
-      meta: { mobile: 'subtitle' },
+      meta: { mobile: 'details' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.lastContact')} />
       ),

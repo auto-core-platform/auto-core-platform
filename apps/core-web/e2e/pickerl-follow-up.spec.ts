@@ -82,6 +82,9 @@ for (const viewport of [
       expect(state.bodies).toEqual([{ channel: 'PHONE', note: 'Kunde ruft nach dem Urlaub zurück', follow_up_on: '2026-12-10' }])
       await expect(page.getByTestId('pickerl-contact-note').first()).toHaveText('Kunde ruft nach dem Urlaub zurück')
       await expect(page.getByTestId('pickerl-contact-follow-up').first()).toHaveText('Wiedervorlage 10.12.2026')
+      // The success toast would cover the card at 375px: wait until it is gone, then bring the row into view.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+      await page.getByTestId('pickerl-contact-follow-up').first().scrollIntoViewIfNeeded()
       await testInfo.attach(`pickerl-contact-row-note-follow-up-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       // Today: not due yet.
@@ -90,11 +93,13 @@ for (const viewport of [
       await expect.poll(() => state.followUpParams.at(-1)).toBe('due')
       await expect(page.getByText('W-PK05')).toHaveCount(0)
 
-      // Next day: the case is due.
+      // Next day: the case is due. The filter lives in the URL (written after a debounce), so open it directly.
       state.today = '2026-12-10'
       await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'))
-      await page.reload()
+      await page.goto('/vehicles/pickerl-due?filter_followUp=due')
       await page.waitForLoadState('networkidle')
+      expect(state.followUpParams.at(-1)).toBe('due')
+      await expect(page.getByRole('combobox', { name: 'Wiedervorlage filtern' })).toContainText('Wiedervorlage fällig')
       await expect(page.getByText('W-PK05').first()).toBeVisible()
       await expect(page.getByTestId('pickerl-contact-follow-up').first()).toBeVisible()
       await testInfo.attach(`pickerl-follow-up-filter-due-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
