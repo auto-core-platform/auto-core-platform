@@ -39,16 +39,21 @@ test.describe('AUT-1868: Workshop board presence', () => {
     updatedAt: '2026-01-15T05:00:00.000Z',
   }
 
+  // The board reloads after an assign: the mock answers with the new state so the card sits in the chosen column.
+  let assignedMechanicId: string | null = null
+
   async function setup(page: Page) {
+    assignedMechanicId = null
     await page.addInitScript(() => window.localStorage.setItem('workshop-board-view-mode', 'mechanic'))
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: resources }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
-      route.fulfill({ json: { data: [order] } }),
+      route.fulfill({ json: { data: [{ ...order, mechanicId: assignedMechanicId }] } }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), async (route) => {
       const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, string>
+      assignedMechanicId = body['mechanicId'] ?? null
       await route.fulfill({
         json: { id: body['orderId'], mechanicId: body['mechanicId'] ?? null, bayId: null, updatedAt: new Date().toISOString() },
       })
@@ -68,6 +73,10 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await expect(page.getByTestId('board-column-unassigned').getByTestId('board-column-presence')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1868-presence-headers-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    // At 1280px the leave column sits right of the fold: scroll it in so its red status and dimming are on the image.
+    await page.getByTestId('board-column-m-leave').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('board-column-m-leave')).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-1868-presence-leave-column-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN an order is assigned to a mechanic on leave THEN a hint names the absence', async ({ page }, testInfo) => {
@@ -75,7 +84,11 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await setup(page)
     await page.getByTestId('workshop-order-card-o1').getByRole('button', { name: workshopOrderAssignAria('WO-1') }).click()
     await page.getByTestId('assign-mechanic-m-leave').click()
-    await expect(page.getByText('Dora Urlaub ist abwesend (Urlaub bis 12.12.2026). Zugewiesen.')).toBeVisible()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Dora Urlaub ist abwesend (Urlaub bis 12.12.2026). Zugewiesen.' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    await page.getByTestId('board-column-m-leave').scrollIntoViewIfNeeded()
+    await expect(page.getByTestId('board-column-m-leave')).toContainText('WO-1')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1868-assign-absent-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -87,6 +100,9 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await page.getByTestId('assign-mechanic-m-in').click()
     await expect(page.getByTestId('board-column-m-in')).toContainText('WO-1')
     await expect(page.getByText('ist abwesend')).toHaveCount(0)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Mechaniker zugewiesen' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1868-assign-present-no-hint-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
