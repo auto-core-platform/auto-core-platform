@@ -6,6 +6,12 @@ import { BoardHandoverHost } from './BoardHandoverHost'
 import { useWorkOrderActionRunContext } from './use-work-order-action-run-context'
 
 const assignMutateAsync = vi.fn()
+const MECHANICS = [
+  { id: 'mech-2', name: 'Florian Brandl', isActive: true, presenceStatus: 'PRESENT', presentSince: null, leaveUntil: null },
+  { id: 'mech-3', name: 'Dora Urlaub', isActive: true, presenceStatus: 'ON_LEAVE', presentSince: null, leaveUntil: '2026-12-12' },
+  { id: 'mech-4', name: 'Cem Spaet', isActive: true, presenceStatus: 'NOT_PRESENT', presentSince: null, leaveUntil: null },
+  { id: 'mech-5', name: 'Uwe Unbekannt', isActive: true, presenceStatus: 'UNKNOWN', presentSince: null, leaveUntil: null },
+]
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
 vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
@@ -15,10 +21,10 @@ vi.mock('@/api/workshop', () => ({
   useUpdateWorkshopOrder: () => ({ mutateAsync: vi.fn() }),
   useUpdateWorkshopTask: () => ({ mutateAsync: vi.fn() }),
   useWorkshopResources: () => ({
-    data: { mechanics: [{ id: 'mech-2', name: 'Florian Brandl', isActive: true }], bays: [] },
+    data: { mechanics: MECHANICS, bays: [] },
   }),
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }))
 
 const conflict = () =>
   Object.assign(new Error('confirm'), {
@@ -63,5 +69,28 @@ describe('work order action run context: assign mechanic (Cmd+K and peek)', () =
     expect(assignMutateAsync).toHaveBeenCalledTimes(1)
     expect(toast.success).not.toHaveBeenCalled()
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['mech-3', 'Dora Urlaub ist abwesend (Urlaub bis 12.12.2026). Zugewiesen.'],
+    ['mech-4', 'Cem Spaet ist abwesend (noch nicht da). Zugewiesen.'],
+  ])('warns after assigning to the absent mechanic %s', async (mechanicId, message) => {
+    assignMutateAsync.mockResolvedValue({})
+    const { result } = renderHook(() => useWorkOrderActionRunContext())
+
+    await result.current.assignMechanic?.('order-1', mechanicId, 'mech-1')
+
+    expect(toast.warning).toHaveBeenCalledWith(message)
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it.each(['mech-2', 'mech-5'])('shows only the success toast for the present or unknown mechanic %s', async (id) => {
+    assignMutateAsync.mockResolvedValue({})
+    const { result } = renderHook(() => useWorkOrderActionRunContext())
+
+    await result.current.assignMechanic?.('order-1', id, 'mech-1')
+
+    expect(toast.success).toHaveBeenCalledTimes(1)
+    expect(toast.warning).not.toHaveBeenCalled()
   })
 })

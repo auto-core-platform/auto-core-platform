@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { cn } from '@/lib/utils'
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { CapacityCell } from './CapacityCell'
+import { CapacityGridHeader } from './CapacityGridHeader'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
-import { formatHours } from '@/features/workshop/capacity/capacity-format'
+import { CapacityTotalsRow } from './CapacityTotalsRow'
 
 type CapacityWeekGridProps = {
   week: WorkshopCapacityWeek
@@ -20,43 +20,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <Table fixed className="min-w-[980px] border-separate border-spacing-0">
         <TableCaption className="sr-only">{t('capacity.weekGrid.caption')}</TableCaption>
-        <TableHeader>
-          <TableRow className="border-0 hover:bg-transparent">
-            <TableHead
-              scope="col"
-              className="sticky left-0 z-10 h-auto w-28 border-b border-border bg-card px-3 py-2 font-semibold text-foreground"
-            >
-              {t('capacity.weekGrid.bay')}
-            </TableHead>
-            {week.days.map((day) => (
-              <TableHead
-                key={day.date}
-                scope="col"
-                data-today={day.date === week.today ? 'true' : undefined}
-                className={cn(
-                  'h-auto border-b border-border px-2 py-2 align-top font-semibold text-foreground',
-                  day.date === week.today && 'bg-primary/10',
-                  day.date < week.today && 'text-muted-foreground',
-                )}
-              >
-                <span className="block">{formatDateLabel(day.date, week.timezone)}</span>
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {day.isClosed
-                    ? (day.holidayName ?? t('planner.grid.closed'))
-                    : `${day.openTime} – ${day.closeTime}`}
-                </span>
-                {day.bookedHours > 0 ? (
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
-                  </span>
-                ) : null}
-                {day.date === week.today ? (
-                  <span className="block text-xs font-semibold text-primary">{t('capacity.weekGrid.today')}</span>
-                ) : null}
-              </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
+        <CapacityGridHeader week={week} firstColumn={t('capacity.weekGrid.bay')} />
         <TableBody>
           {hasUnassigned ? (
             <TableRow className="border-0 hover:bg-transparent" data-testid="capacity-unassigned-row">
@@ -106,6 +70,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
             )
           })}
         </TableBody>
+        <CapacityTotalsRow week={week} />
       </Table>
     </div>
   )

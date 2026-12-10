@@ -107,10 +107,17 @@
       "service": "Service"
     },
     "changeCustomerDialog": {
-      "title": "Change vehicle customer",
-      "save": "Save",
+      "title": "Change of owner",
+      "save": "Save owner change",
       "cancel": "Cancel",
       "unassign": "Unassign",
+      "validFrom": "Valid from",
+      "summary": "{{from}} until {{date}} → {{to}} from {{date}}",
+      "summaryNoPrevious": "{{to}} from {{date}}",
+      "noOwner": "no owner",
+      "dateRequired": "Pick a date",
+      "dateInFuture": "Not in the future",
+      "dateBeforeOwnerStart": "After the current owner started",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
@@ -219,6 +226,9 @@
       "followUpWeek": "In 1 week",
       "followUpClear": "Clear"
     },
+    "unknownHint_one": "{{count}} vehicle without Pickerl data",
+    "unknownHint_other": "{{count}} vehicles without Pickerl data",
+    "unknownHintAction": "Complete data",
     "followUpAria": "Filter follow-up",
     "followUpAll": "Follow-up: All",
     "followUpDue": "Follow-up due",

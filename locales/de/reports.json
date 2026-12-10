@@ -45,12 +45,13 @@
       "title": "Lagerumschlag",
       "summary": "Verbrauchskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",
       "unvaluedStock": "Nicht bewertete Lagerpositionen: {{count}}",
-      "slowMoversTitle": "Teile ohne Werkstattverbrauch in den letzten 90 Tagen",
+      "slowMoversTitle": "Teile ohne Werkstattverbrauch, länger als 90 Tage am Lager",
       "columns": {
         "article": "Artikel",
         "quantity": "Menge",
         "stockValue": "Lagerwert",
-        "daysSinceIssue": "Tage seit Verbrauch"
+        "stockedSince": "Am Lager seit",
+        "daysSinceIssue": "Letzter Abgang (Tage)"
       },
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
@@ -88,6 +89,15 @@
         "slowMover": "Langsamläufer",
         "reportInfo": "Berichtsinfo"
       }
+    },
+    "tiles": {
+      "title": "Kennzahlen Gesamt",
+      "utilisation": "Auslastung",
+      "productivity": "Leistungsgrad",
+      "sold": "Fakturierte Stunden",
+      "laborNet": "Arbeit netto",
+      "orders": "Aufträge",
+      "error": "Nicht geladen"
     }
   }
 }

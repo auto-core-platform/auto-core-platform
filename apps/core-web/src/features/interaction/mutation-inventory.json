@@ -149,6 +149,13 @@
       "serverConfirmedReason": "Purchase-order creation assigns the order number and stores line prices. Numbering and prices stay server-confirmed, and there is no deduplication contract. The list shows a pending row without an order number, price or status until the server answers."
     },
     {
+      "operationId": "purchase-order.send",
+      "owningHook": "useSendPurchaseOrder",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
+    },
+    {
       "operationId": "purchase-order.mark-sent",
       "owningHook": "useMarkPOSent",
       "sourceFile": "api/purchase-orders.ts",
@@ -161,6 +168,13 @@
       "sourceFile": "api/purchase-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
+    },
+    {
+      "operationId": "parts-requisition.order-shortages",
+      "owningHook": "useOrderShortages",
+      "sourceFile": "api/parts-requisitions.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ordering raises a requisition, reserves parts for the jobs and creates the purchase order with its number. The page opens the created order only after the server answers."
     },
     {
       "operationId": "purchase-order.item.add",

@@ -1838,6 +1838,91 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/send": {
+      "post": {
+        "operationId": "PurchaseController_send",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendPurchaseOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "E-mail the purchase order PDF to the vendor and mark it sent",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/pdf": {
+      "get": {
+        "operationId": "PurchaseController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Purchase order PDF (letterhead, lines, totals)",
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
     "/api/purchase-orders/capped-count": {
       "get": {
         "operationId": "PurchaseController_cappedCount",
@@ -3744,6 +3829,347 @@
         ]
       }
     },
+    "/api/notifications/outbox/replay": {
+      "post": {
+        "operationId": "NotificationOutboxReplayController_replayFailed",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationOutboxReplayRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOutboxReplayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/customers/{id}/communication-preferences": {
+      "get": {
+        "operationId": "CustomerConsentController_getPreferences",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunicationPreferencesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
+    "/api/customers/{id}/communication-history": {
+      "get": {
+        "operationId": "CustomerConsentController_getHistory",
+        "parameters": [
+          {
+            "name": "controller_legal_entity_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunicationHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
+    "/api/customers/{id}/communication-events": {
+      "post": {
+        "operationId": "CustomerConsentController_recordEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCommunicationEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunicationEventResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "CustomerConsent"
+        ]
+      }
+    },
+    "/api/public/consent-unsubscribe/{token}": {
+      "post": {
+        "operationId": "PublicCustomerConsentUnsubscribeController_unsubscribe",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Generic success even for unknown or replayed tokens."
+          }
+        },
+        "tags": [
+          "PublicCustomerConsentUnsubscribe"
+        ]
+      }
+    },
+    "/api/v1/me/push/devices": {
+      "get": {
+        "operationId": "PushController_listDevices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PushDeviceDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List my active push devices",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "description": "Call only after the user pressed a button and granted the browser permission. An existing token is taken over by the caller.",
+        "operationId": "PushController_registerDevice",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPushDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDeviceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Register this browser for push",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/push/devices/{id}": {
+      "delete": {
+        "operationId": "PushController_revokeDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove one of my push devices",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/push/preferences": {
+      "get": {
+        "operationId": "PushController_getPreferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushPreferencesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "My push events and quiet hours",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "operationId": "PushController_updatePreferences",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushPreferencesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushPreferencesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Replace my push events and quiet hours",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/push/test": {
+      "post": {
+        "description": "Limited to 5 per hour. 409 when no device is registered.",
+        "operationId": "PushController_sendTest",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a test push to my own devices",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/vendors": {
       "post": {
         "operationId": "VendorController_create",
@@ -4147,6 +4573,62 @@
                   "items": {
                     "$ref": "#/components/schemas/VendorArticleResponseDto"
                   }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/open-orders": {
+      "get": {
+        "operationId": "VendorController_getOpenOrders",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorOpenOrdersResponseDto"
                 }
               }
             }
@@ -5391,161 +5873,6 @@
         "summary": "Download the first-page PNG preview of a source asset",
         "tags": [
           "Document branding"
-        ]
-      }
-    },
-    "/api/customers/{id}/communication-preferences": {
-      "get": {
-        "operationId": "CustomerConsentController_getPreferences",
-        "parameters": [
-          {
-            "name": "controller_legal_entity_id",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommunicationPreferencesResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "CustomerConsent"
-        ]
-      }
-    },
-    "/api/customers/{id}/communication-history": {
-      "get": {
-        "operationId": "CustomerConsentController_getHistory",
-        "parameters": [
-          {
-            "name": "controller_legal_entity_id",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommunicationHistoryResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "CustomerConsent"
-        ]
-      }
-    },
-    "/api/customers/{id}/communication-events": {
-      "post": {
-        "operationId": "CustomerConsentController_recordEvent",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordCommunicationEventDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommunicationEventResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "CustomerConsent"
-        ]
-      }
-    },
-    "/api/public/consent-unsubscribe/{token}": {
-      "post": {
-        "operationId": "PublicCustomerConsentUnsubscribeController_unsubscribe",
-        "parameters": [
-          {
-            "name": "token",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Generic success even for unknown or replayed tokens."
-          }
-        },
-        "tags": [
-          "PublicCustomerConsentUnsubscribe"
         ]
       }
     },
@@ -9660,6 +9987,15 @@
             }
           },
           {
+            "name": "estimateStates",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -9826,6 +10162,15 @@
             "required": false,
             "in": "query",
             "description": "Same customer restriction as the list (open workshop statuses only).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estimateStates",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
             "schema": {
               "type": "string"
             }
@@ -12798,161 +13143,6 @@
         },
         "tags": [
           "Workshop"
-        ]
-      }
-    },
-    "/api/v1/me/push/devices": {
-      "get": {
-        "operationId": "PushController_listDevices",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PushDeviceDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "List my active push devices",
-        "tags": [
-          "me"
-        ]
-      },
-      "post": {
-        "description": "Call only after the user pressed a button and granted the browser permission. An existing token is taken over by the caller.",
-        "operationId": "PushController_registerDevice",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterPushDeviceDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushDeviceDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Register this browser for push",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/push/devices/{id}": {
-      "delete": {
-        "operationId": "PushController_revokeDevice",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "summary": "Remove one of my push devices",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/push/preferences": {
-      "get": {
-        "operationId": "PushController_getPreferences",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushPreferencesDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "My push events and quiet hours",
-        "tags": [
-          "me"
-        ]
-      },
-      "put": {
-        "operationId": "PushController_updatePreferences",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PushPreferencesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushPreferencesDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Replace my push events and quiet hours",
-        "tags": [
-          "me"
-        ]
-      }
-    },
-    "/api/v1/me/push/test": {
-      "post": {
-        "description": "Limited to 5 per hour. 409 when no device is registered.",
-        "operationId": "PushController_sendTest",
-        "parameters": [],
-        "responses": {
-          "202": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PushTestResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Send a test push to my own devices",
-        "tags": [
-          "me"
         ]
       }
     },
@@ -16306,37 +16496,6 @@
         ]
       }
     },
-    "/api/notifications/outbox/replay": {
-      "post": {
-        "operationId": "NotificationOutboxReplayController_replayFailed",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NotificationOutboxReplayRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotificationOutboxReplayResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "notifications"
-        ]
-      }
-    },
     "/api/credit-notes/capped-count": {
       "get": {
         "operationId": "CreditNotesController_cappedCount",
@@ -18049,6 +18208,18 @@
             }
           },
           {
+            "name": "exclude_unknown",
+            "required": false,
+            "in": "query",
+            "description": "Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "followUp",
             "required": false,
             "in": "query",
@@ -18173,6 +18344,18 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "exclude_unknown",
+            "required": false,
+            "in": "query",
+            "description": "Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -31096,6 +31279,10 @@
             "type": "string",
             "nullable": true
           },
+          "linked_records_count": {
+            "type": "number",
+            "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor"
+          },
           "supportedBrands": {
             "type": "array",
             "items": {
@@ -31130,6 +31317,63 @@
           "COMPLETED"
         ]
       },
+      "PartsReservationStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "ORDERED",
+          "STAGED",
+          "FULFILLED",
+          "CANCELLED"
+        ]
+      },
+      "PurchaseOrderJobReservationDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PartsReservationStatus"
+              }
+            ]
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshopOrderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "toteId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Staging tote of the job; received goods are booked there."
+          },
+          "toteCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "plate",
+          "scheduledStartAt",
+          "toteId",
+          "toteCode"
+        ]
+      },
       "PurchaseOrderItemResponseDto": {
         "type": "object",
         "properties": {
@@ -31159,6 +31403,16 @@
           "unit_cost": {
             "type": "string",
             "example": "12.50"
+          },
+          "job_reservation": {
+            "nullable": true,
+            "description": "Workshop job this item is reserved for; null for plain stock orders.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderJobReservationDto"
+              }
+            ]
           }
         },
         "required": [
@@ -31371,6 +31625,23 @@
           "lines"
         ]
       },
+      "SendPurchaseOrderDto": {
+        "type": "object",
+        "properties": {
+          "recipientEmail": {
+            "type": "string",
+            "description": "Recipient address. Defaults to the vendor e-mail on the purchase order."
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "default": "de"
+          }
+        }
+      },
       "PurchaseOrderPaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -31574,6 +31845,15 @@
           }
         }
       },
+      "PurchaseTaxCode": {
+        "type": "string",
+        "enum": [
+          "DOMESTIC",
+          "INTRA_COMMUNITY",
+          "REVERSE_CHARGE",
+          "THIRD_COUNTRY"
+        ]
+      },
       "CreatePurchaseInvoiceLineDto": {
         "type": "object",
         "properties": {
@@ -31592,6 +31872,13 @@
           },
           "taxRate": {
             "type": "number"
+          },
+          "taxCode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTaxCode"
+              }
+            ]
           }
         },
         "required": [
@@ -31728,6 +32015,13 @@
           "tax_rate": {
             "type": "number"
           },
+          "tax_code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTaxCode"
+              }
+            ]
+          },
           "line_total": {
             "type": "string",
             "example": "10.00"
@@ -31740,6 +32034,7 @@
           "quantity",
           "unit_price",
           "tax_rate",
+          "tax_code",
           "line_total"
         ]
       },
@@ -32294,6 +32589,29 @@
             "type": "number",
             "nullable": true,
             "description": "Vehicle-make Brand id used to group the requisition sheet."
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Licence plate of the workshop order vehicle."
+          },
+          "scheduledStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Scheduled start of the workshop order."
+          },
+          "catalogItemId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "Catalog item of the line; a line without one cannot be ordered."
+          },
+          "suggestedUnitCost": {
+            "type": "string",
+            "nullable": true,
+            "example": "12.50",
+            "description": "Catalog cost price, offered as a default unit cost."
           }
         },
         "required": [
@@ -32308,7 +32626,11 @@
           "activeCommitment",
           "shortageQuantity",
           "siteId",
-          "vehicleMake"
+          "vehicleMake",
+          "plate",
+          "scheduledStartAt",
+          "catalogItemId",
+          "suggestedUnitCost"
         ]
       },
       "PartsRequisitionItemDto": {
@@ -33394,6 +33716,572 @@
           "activeSiteId"
         ]
       },
+      "NotificationOutboxReplayRequestDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true,
+            "description": "Outbox row ids in FAILED status to send again.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "NotificationOutboxReplayRefusalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "NOT_FOUND",
+              "NOT_FAILED",
+              "BODY_PURGED",
+              "BODY_MISSING",
+              "LINK_REDACTED",
+              "STALE_UNSENT"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ]
+      },
+      "NotificationOutboxReplayResponseDto": {
+        "type": "object",
+        "properties": {
+          "replayed": {
+            "description": "Rows that went back to PENDING. A wake-up that could not be queued is logged, and the recovery sweep wakes the row later.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "refused": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationOutboxReplayRefusalDto"
+            }
+          }
+        },
+        "required": [
+          "replayed",
+          "refused"
+        ]
+      },
+      "ChannelPreferenceDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "effective_status": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "REVOKED",
+              "SOFT_OPT_IN"
+            ],
+            "nullable": true
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "purpose",
+          "effective_status",
+          "allowed",
+          "reason"
+        ]
+      },
+      "CommunicationPreferencesResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "controller_legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "controller_legal_entity_name": {
+            "type": "object",
+            "nullable": true
+          },
+          "revision": {
+            "type": "number"
+          },
+          "processing_status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "RESTRICTED",
+              "ERASURE_PENDING",
+              "TOMBSTONED"
+            ]
+          },
+          "preferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelPreferenceDto"
+            }
+          }
+        },
+        "required": [
+          "customer_id",
+          "controller_legal_entity_id",
+          "revision",
+          "processing_status",
+          "preferences"
+        ]
+      },
+      "CommunicationEventSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "REVOKED",
+              "SOFT_OPT_IN"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "CONTRACT",
+              "LEGAL_OBLIGATION",
+              "CONSENT",
+              "LEGITIMATE_INTEREST"
+            ],
+            "nullable": true
+          },
+          "sequence": {
+            "type": "number"
+          },
+          "recorded_at": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "INTAKE",
+              "PROFILE",
+              "WEB_FORM",
+              "IMPORT",
+              "LEGACY_MIGRATION",
+              "UNSUBSCRIBE",
+              "PROVIDER",
+              "SYSTEM"
+            ]
+          },
+          "revoked_at": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "purpose",
+          "status",
+          "sequence",
+          "recorded_at",
+          "occurred_at",
+          "source"
+        ]
+      },
+      "CommunicationHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommunicationEventSummaryDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "RecordCommunicationEventDto": {
+        "type": "object",
+        "properties": {
+          "controller_legal_entity_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_revision": {
+            "type": "number"
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "REVOKED",
+              "SOFT_OPT_IN"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "CONTRACT",
+              "LEGAL_OBLIGATION",
+              "CONSENT",
+              "LEGITIMATE_INTEREST"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "INTAKE",
+              "PROFILE",
+              "WEB_FORM",
+              "IMPORT",
+              "LEGACY_MIGRATION",
+              "UNSUBSCRIBE",
+              "PROVIDER",
+              "SYSTEM"
+            ]
+          },
+          "contact_address": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "text_version": {
+            "type": "string"
+          },
+          "text_language": {
+            "type": "string",
+            "example": "de"
+          },
+          "text_snapshot": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "expected_revision",
+          "idempotency_key",
+          "channel",
+          "purpose",
+          "status",
+          "source"
+        ]
+      },
+      "CommunicationEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "SMS",
+              "PHONE",
+              "POST"
+            ]
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "ORDER_COMMUNICATION",
+              "INVOICE_DELIVERY",
+              "PICKERL_REMINDER",
+              "SERVICE_REMINDER",
+              "REVIEW_REQUEST",
+              "SEASONAL_OFFERS",
+              "NEWSLETTER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "REVOKED",
+              "SOFT_OPT_IN"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "CONTRACT",
+              "LEGAL_OBLIGATION",
+              "CONSENT",
+              "LEGITIMATE_INTEREST"
+            ],
+            "nullable": true
+          },
+          "sequence": {
+            "type": "number"
+          },
+          "recorded_at": {
+            "type": "string"
+          },
+          "occurred_at": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "INTAKE",
+              "PROFILE",
+              "WEB_FORM",
+              "IMPORT",
+              "LEGACY_MIGRATION",
+              "UNSUBSCRIBE",
+              "PROVIDER",
+              "SYSTEM"
+            ]
+          },
+          "revoked_at": {
+            "type": "object",
+            "nullable": true
+          },
+          "revision": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "purpose",
+          "status",
+          "sequence",
+          "recorded_at",
+          "occurred_at",
+          "source",
+          "revision"
+        ]
+      },
+      "PushPlatform": {
+        "type": "string",
+        "enum": [
+          "IOS",
+          "ANDROID",
+          "DESKTOP"
+        ]
+      },
+      "PushDeviceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "platform": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PushPlatform"
+              }
+            ]
+          },
+          "browser": {
+            "type": "string",
+            "nullable": true
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "platform",
+          "browser",
+          "installed",
+          "lastSeenAt",
+          "createdAt"
+        ]
+      },
+      "RegisterPushDeviceDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "FCM registration token of this browser. Stored, never returned and never logged."
+          },
+          "platform": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PushPlatform"
+              }
+            ]
+          },
+          "browser": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Browser family only, for example \"chrome\"."
+          },
+          "installed": {
+            "type": "boolean",
+            "description": "True when the app runs as an installed PWA."
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ]
+      },
+      "PushUserEventType": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER_ESTIMATE_DECIDED",
+          "WORKSHOP_TASK_WAITING_CUSTOMER",
+          "WORKSHOP_ORDER_READY",
+          "WORKSHOP_PART_REQUESTED"
+        ],
+        "description": "Events this user wants as push. Empty by default."
+      },
+      "PushPreferencesDto": {
+        "type": "object",
+        "properties": {
+          "enabledEvents": {
+            "type": "array",
+            "description": "Events this user wants as push. Empty by default.",
+            "items": {
+              "$ref": "#/components/schemas/PushUserEventType"
+            }
+          },
+          "quietStartMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none."
+          },
+          "quietEndMin": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 1439
+          }
+        },
+        "required": [
+          "enabledEvents",
+          "quietStartMin",
+          "quietEndMin"
+        ]
+      },
+      "PushTestResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Outbox row that carries the test push."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
       "VendorContactDto": {
         "type": "object",
         "properties": {}
@@ -33561,6 +34449,134 @@
           "vendor_article_no",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "VendorOpenOrderSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "VendorOpenOrderItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Decimal as string"
+          },
+          "unit_cost": {
+            "type": "string",
+            "description": "Decimal as string"
+          }
+        },
+        "required": [
+          "id",
+          "quantity",
+          "unit_cost"
+        ]
+      },
+      "VendorOpenOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SENT",
+              "PARTIAL",
+              "COMPLETED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "site": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorOpenOrderSiteDto"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorOpenOrderItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "createdAt",
+          "site",
+          "items"
+        ]
+      },
+      "VendorOpenOrdersMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "pageCount": {
+            "type": "number"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalCount",
+          "pageCount",
+          "hasMore"
+        ]
+      },
+      "VendorOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorOpenOrderResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VendorOpenOrdersMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "VendorBankChangeResponseDto": {
@@ -35812,380 +36828,6 @@
           "completedAt",
           "expiresAt",
           "failureCode"
-        ]
-      },
-      "ChannelPreferenceDto": {
-        "type": "object",
-        "properties": {
-          "channel": {
-            "type": "string",
-            "enum": [
-              "EMAIL",
-              "SMS",
-              "PHONE",
-              "POST"
-            ]
-          },
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "ORDER_COMMUNICATION",
-              "INVOICE_DELIVERY",
-              "PICKERL_REMINDER",
-              "SERVICE_REMINDER",
-              "REVIEW_REQUEST",
-              "SEASONAL_OFFERS",
-              "NEWSLETTER"
-            ]
-          },
-          "effective_status": {
-            "type": "string",
-            "enum": [
-              "GRANTED",
-              "REVOKED",
-              "SOFT_OPT_IN"
-            ],
-            "nullable": true
-          },
-          "allowed": {
-            "type": "boolean"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "channel",
-          "purpose",
-          "effective_status",
-          "allowed",
-          "reason"
-        ]
-      },
-      "CommunicationPreferencesResponseDto": {
-        "type": "object",
-        "properties": {
-          "customer_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "controller_legal_entity_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "controller_legal_entity_name": {
-            "type": "object",
-            "nullable": true
-          },
-          "revision": {
-            "type": "number"
-          },
-          "processing_status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "RESTRICTED",
-              "ERASURE_PENDING",
-              "TOMBSTONED"
-            ]
-          },
-          "preferences": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChannelPreferenceDto"
-            }
-          }
-        },
-        "required": [
-          "customer_id",
-          "controller_legal_entity_id",
-          "revision",
-          "processing_status",
-          "preferences"
-        ]
-      },
-      "CommunicationEventSummaryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "channel": {
-            "type": "string",
-            "enum": [
-              "EMAIL",
-              "SMS",
-              "PHONE",
-              "POST"
-            ]
-          },
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "ORDER_COMMUNICATION",
-              "INVOICE_DELIVERY",
-              "PICKERL_REMINDER",
-              "SERVICE_REMINDER",
-              "REVIEW_REQUEST",
-              "SEASONAL_OFFERS",
-              "NEWSLETTER"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "GRANTED",
-              "REVOKED",
-              "SOFT_OPT_IN"
-            ]
-          },
-          "basis": {
-            "type": "string",
-            "enum": [
-              "CONTRACT",
-              "LEGAL_OBLIGATION",
-              "CONSENT",
-              "LEGITIMATE_INTEREST"
-            ],
-            "nullable": true
-          },
-          "sequence": {
-            "type": "number"
-          },
-          "recorded_at": {
-            "type": "string"
-          },
-          "occurred_at": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "INTAKE",
-              "PROFILE",
-              "WEB_FORM",
-              "IMPORT",
-              "LEGACY_MIGRATION",
-              "UNSUBSCRIBE",
-              "PROVIDER",
-              "SYSTEM"
-            ]
-          },
-          "revoked_at": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "channel",
-          "purpose",
-          "status",
-          "sequence",
-          "recorded_at",
-          "occurred_at",
-          "source"
-        ]
-      },
-      "CommunicationHistoryResponseDto": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CommunicationEventSummaryDto"
-            }
-          },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMetaDto"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ]
-      },
-      "RecordCommunicationEventDto": {
-        "type": "object",
-        "properties": {
-          "controller_legal_entity_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "expected_revision": {
-            "type": "number"
-          },
-          "idempotency_key": {
-            "type": "string"
-          },
-          "channel": {
-            "type": "string",
-            "enum": [
-              "EMAIL",
-              "SMS",
-              "PHONE",
-              "POST"
-            ]
-          },
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "ORDER_COMMUNICATION",
-              "INVOICE_DELIVERY",
-              "PICKERL_REMINDER",
-              "SERVICE_REMINDER",
-              "REVIEW_REQUEST",
-              "SEASONAL_OFFERS",
-              "NEWSLETTER"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "GRANTED",
-              "REVOKED",
-              "SOFT_OPT_IN"
-            ]
-          },
-          "basis": {
-            "type": "string",
-            "enum": [
-              "CONTRACT",
-              "LEGAL_OBLIGATION",
-              "CONSENT",
-              "LEGITIMATE_INTEREST"
-            ]
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "INTAKE",
-              "PROFILE",
-              "WEB_FORM",
-              "IMPORT",
-              "LEGACY_MIGRATION",
-              "UNSUBSCRIBE",
-              "PROVIDER",
-              "SYSTEM"
-            ]
-          },
-          "contact_address": {
-            "type": "string"
-          },
-          "occurred_at": {
-            "type": "string"
-          },
-          "text_version": {
-            "type": "string"
-          },
-          "text_language": {
-            "type": "string",
-            "example": "de"
-          },
-          "text_snapshot": {
-            "type": "string"
-          },
-          "evidence": {
-            "type": "object",
-            "additionalProperties": true
-          }
-        },
-        "required": [
-          "expected_revision",
-          "idempotency_key",
-          "channel",
-          "purpose",
-          "status",
-          "source"
-        ]
-      },
-      "CommunicationEventResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "channel": {
-            "type": "string",
-            "enum": [
-              "EMAIL",
-              "SMS",
-              "PHONE",
-              "POST"
-            ]
-          },
-          "purpose": {
-            "type": "string",
-            "enum": [
-              "ORDER_COMMUNICATION",
-              "INVOICE_DELIVERY",
-              "PICKERL_REMINDER",
-              "SERVICE_REMINDER",
-              "REVIEW_REQUEST",
-              "SEASONAL_OFFERS",
-              "NEWSLETTER"
-            ]
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "GRANTED",
-              "REVOKED",
-              "SOFT_OPT_IN"
-            ]
-          },
-          "basis": {
-            "type": "string",
-            "enum": [
-              "CONTRACT",
-              "LEGAL_OBLIGATION",
-              "CONSENT",
-              "LEGITIMATE_INTEREST"
-            ],
-            "nullable": true
-          },
-          "sequence": {
-            "type": "number"
-          },
-          "recorded_at": {
-            "type": "string"
-          },
-          "occurred_at": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "INTAKE",
-              "PROFILE",
-              "WEB_FORM",
-              "IMPORT",
-              "LEGACY_MIGRATION",
-              "UNSUBSCRIBE",
-              "PROVIDER",
-              "SYSTEM"
-            ]
-          },
-          "revoked_at": {
-            "type": "object",
-            "nullable": true
-          },
-          "revision": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "channel",
-          "purpose",
-          "status",
-          "sequence",
-          "recorded_at",
-          "occurred_at",
-          "source",
-          "revision"
         ]
       },
       "CreateCustomerDto": {
@@ -41305,6 +41947,22 @@
             "example": 6.5,
             "description": "Planned hours of all active orders that day, including orders without a bay."
           },
+          "availableHours": {
+            "type": "number",
+            "example": 28.5,
+            "description": "Site-wide available hours that day: open window times the number of active bays."
+          },
+          "freeHours": {
+            "type": "number",
+            "example": 22,
+            "description": "Site-wide free hours: available minus booked, never below 0."
+          },
+          "utilizationPercent": {
+            "type": "number",
+            "nullable": true,
+            "example": 22.8,
+            "description": "Booked / available in percent (one decimal). Null when nothing is available."
+          },
           "holidayName": {
             "type": "string",
             "nullable": true
@@ -41314,7 +41972,40 @@
           "date",
           "isClosed",
           "capacityHours",
-          "bookedHours"
+          "bookedHours",
+          "availableHours",
+          "freeHours",
+          "utilizationPercent"
+        ]
+      },
+      "WorkshopCapacityTotalsDto": {
+        "type": "object",
+        "properties": {
+          "availableHours": {
+            "type": "number",
+            "example": 171
+          },
+          "bookedHours": {
+            "type": "number",
+            "example": 48.5
+          },
+          "freeHours": {
+            "type": "number",
+            "example": 122.5,
+            "description": "Free hours from today on (past days no longer count), never below 0."
+          },
+          "utilizationPercent": {
+            "type": "number",
+            "nullable": true,
+            "example": 28.4,
+            "description": "Week booked / available in percent. Null when nothing is available."
+          }
+        },
+        "required": [
+          "availableHours",
+          "bookedHours",
+          "freeHours",
+          "utilizationPercent"
         ]
       },
       "WorkshopCapacityOrderDto": {
@@ -41462,6 +42153,76 @@
           "days"
         ]
       },
+      "WorkshopCapacityMechanicCellDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "capacityHours": {
+            "type": "number",
+            "example": 9.5
+          },
+          "bookedHours": {
+            "type": "number",
+            "example": 6.5
+          },
+          "freeHours": {
+            "type": "number",
+            "example": 3
+          },
+          "isOverbooked": {
+            "type": "boolean",
+            "description": "True when booked hours exceed capacity."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityOrderDto"
+            }
+          },
+          "absence": {
+            "type": "string",
+            "enum": [
+              "LEAVE"
+            ],
+            "nullable": true,
+            "description": "Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away."
+          }
+        },
+        "required": [
+          "date",
+          "capacityHours",
+          "bookedHours",
+          "freeHours",
+          "isOverbooked",
+          "orders",
+          "absence"
+        ]
+      },
+      "WorkshopCapacityMechanicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityMechanicCellDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "days"
+        ]
+      },
       "WorkshopCapacityWeekDto": {
         "type": "object",
         "properties": {
@@ -41483,6 +42244,9 @@
               "$ref": "#/components/schemas/WorkshopCapacityDayDto"
             }
           },
+          "totals": {
+            "$ref": "#/components/schemas/WorkshopCapacityTotalsDto"
+          },
           "bays": {
             "type": "array",
             "items": {
@@ -41495,6 +42259,20 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
             }
+          },
+          "mechanics": {
+            "description": "One row per mechanic of the site: hours from the work schedule, leave as absence.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityMechanicDto"
+            }
+          },
+          "unassignedMechanic": {
+            "description": "Active orders without a mechanic, one cell per day (no capacity of their own).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityCellDto"
+            }
           }
         },
         "required": [
@@ -41502,8 +42280,11 @@
           "today",
           "weekStart",
           "days",
+          "totals",
           "bays",
-          "unassigned"
+          "unassigned",
+          "mechanics",
+          "unassignedMechanic"
         ]
       },
       "RegisterIntakeDto": {
@@ -41788,6 +42569,50 @@
           "year"
         ]
       },
+      "WorkshopOrderStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "INTAKE",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "INVOICED"
+        ]
+      },
+      "WorkshopSearchActiveOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderStatus"
+              }
+            ]
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "scheduled_start_at",
+          "updated_at"
+        ]
+      },
       "WorkshopSearchVehicleDto": {
         "type": "object",
         "properties": {
@@ -42013,6 +42838,15 @@
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
+          },
+          "active_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -42020,7 +42854,252 @@
           "make",
           "model",
           "year",
-          "customer"
+          "customer",
+          "active_order"
+        ]
+      },
+      "WorkshopSearchCustomerVehicleDto": {
+        "type": "object",
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "description": "Indicates whether the request was executed in dry-run mode",
+            "example": true
+          },
+          "would_change": {
+            "description": "List of changes that would occur if executed without dry_run",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "legacy_ids": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyIdDto"
+            }
+          },
+          "open_pickerl_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenPickerlOrderDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "engine_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "make_brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "hsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "tsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "identity_keys": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "identity_input_fingerprint": {
+            "type": "string",
+            "nullable": true
+          },
+          "identity_resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "co2_wltp_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "co2_nedc_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "typenschein_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "nova_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "emission_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerResponseDto"
+              }
+            ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
+          },
+          "pickerl_due": {
+            "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "parties": {
+            "description": "Detail only: parties active today, each with role and customer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehiclePartyResponseDto"
+            }
+          },
+          "open_due_dates": {
+            "description": "Detail only: open service-due notices, soonest first (read only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
+            }
+          },
+          "last_contacted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "last_contact_channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "EMAIL",
+              "SMS",
+              "IN_PERSON",
+              "POST"
+            ],
+            "nullable": true
+          },
+          "last_contact_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_contact_outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
+          "phone_consent_allowed": {
+            "type": "boolean"
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "active_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "year",
+          "active_order"
         ]
       },
       "WorkshopSearchCustomerDto": {
@@ -42174,7 +43253,7 @@
           "vehicles": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/VehicleResponseDto"
+              "$ref": "#/components/schemas/WorkshopSearchCustomerVehicleDto"
             }
           }
         },
@@ -42245,6 +43324,17 @@
           "meta"
         ]
       },
+      "BoardPresenceStatus": {
+        "type": "string",
+        "enum": [
+          "PRESENT",
+          "PAUSED",
+          "AT_DOCTOR",
+          "ON_LEAVE",
+          "NOT_PRESENT",
+          "UNKNOWN"
+        ]
+      },
       "WorkshopMechanicDto": {
         "type": "object",
         "properties": {
@@ -42274,6 +43364,23 @@
           "sortOrder": {
             "type": "number"
           },
+          "presenceStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardPresenceStatus"
+              }
+            ]
+          },
+          "presentSince": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "leaveUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "YYYY-MM-DD"
+          },
           "targetHoursOnDay": {
             "type": "number",
             "nullable": true,
@@ -42286,7 +43393,10 @@
           "name",
           "role",
           "isActive",
-          "sortOrder"
+          "sortOrder",
+          "presenceStatus",
+          "presentSince",
+          "leaveUntil"
         ]
       },
       "WorkshopBayDto": {
@@ -42557,6 +43667,19 @@
               "NO_PARTS"
             ]
           },
+          "estimateState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "EXPIRED",
+              "DEVIATES"
+            ],
+            "nullable": true,
+            "description": "KVA state of the newest estimate version (AUT-1927)."
+          },
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
@@ -42696,7 +43819,7 @@
           "STOCK_PREP"
         ]
       },
-      "WorkshopOrderStatus": {
+      "WorkshopOrderCreateStatus": {
         "type": "string",
         "enum": [
           "SCHEDULED",
@@ -42734,7 +43857,7 @@
           "status": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WorkshopOrderStatus"
+                "$ref": "#/components/schemas/WorkshopOrderCreateStatus"
               }
             ]
           },
@@ -43349,6 +44472,19 @@
               "CUSTOMER_REPAIR",
               "STOCK_PREP"
             ]
+          },
+          "estimateState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "EXPIRED",
+              "DEVIATES"
+            ],
+            "nullable": true,
+            "description": "KVA state of the newest estimate version; only set on list rows (AUT-1927)."
           },
           "customer_id": {
             "type": "string",
@@ -44400,6 +45536,9 @@
           "days_since_last_issue": {
             "type": "number",
             "nullable": true
+          },
+          "last_receipt_date": {
+            "type": "string"
           }
         },
         "required": [
@@ -44408,7 +45547,8 @@
           "name",
           "quantity_on_hand",
           "stock_value",
-          "days_since_last_issue"
+          "days_since_last_issue",
+          "last_receipt_date"
         ]
       },
       "WorkshopKpiPartsTurnoverDto": {
@@ -47064,6 +48204,22 @@
           "siteId"
         ]
       },
+      "LoanerBookingWorkshopOrderSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Human-readable order number, e.g. WO-2026-0006."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
       "LoanerBookingResponseDto": {
         "type": "object",
         "properties": {
@@ -47166,6 +48322,9 @@
           },
           "loanerVehicle": {
             "$ref": "#/components/schemas/LoanerBookingVehicleSummaryDto"
+          },
+          "workshopOrder": {
+            "$ref": "#/components/schemas/LoanerBookingWorkshopOrderSummaryDto"
           }
         },
         "required": [
@@ -47368,134 +48527,6 @@
         "required": [
           "odometerIn",
           "fuelIn"
-        ]
-      },
-      "PushPlatform": {
-        "type": "string",
-        "enum": [
-          "IOS",
-          "ANDROID",
-          "DESKTOP"
-        ]
-      },
-      "PushDeviceDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "platform": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PushPlatform"
-              }
-            ]
-          },
-          "browser": {
-            "type": "string",
-            "nullable": true
-          },
-          "installed": {
-            "type": "boolean"
-          },
-          "lastSeenAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "platform",
-          "browser",
-          "installed",
-          "lastSeenAt",
-          "createdAt"
-        ]
-      },
-      "RegisterPushDeviceDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "maxLength": 4096,
-            "description": "FCM registration token of this browser. Stored, never returned and never logged."
-          },
-          "platform": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PushPlatform"
-              }
-            ]
-          },
-          "browser": {
-            "type": "string",
-            "maxLength": 32,
-            "description": "Browser family only, for example \"chrome\"."
-          },
-          "installed": {
-            "type": "boolean",
-            "description": "True when the app runs as an installed PWA."
-          }
-        },
-        "required": [
-          "token",
-          "platform"
-        ]
-      },
-      "PushUserEventType": {
-        "type": "string",
-        "enum": [
-          "CUSTOMER_ESTIMATE_DECIDED",
-          "WORKSHOP_TASK_WAITING_CUSTOMER",
-          "WORKSHOP_ORDER_READY",
-          "WORKSHOP_PART_REQUESTED"
-        ],
-        "description": "Events this user wants as push. Empty by default."
-      },
-      "PushPreferencesDto": {
-        "type": "object",
-        "properties": {
-          "enabledEvents": {
-            "type": "array",
-            "description": "Events this user wants as push. Empty by default.",
-            "items": {
-              "$ref": "#/components/schemas/PushUserEventType"
-            }
-          },
-          "quietStartMin": {
-            "type": "number",
-            "nullable": true,
-            "minimum": 0,
-            "maximum": 1439,
-            "description": "Quiet hours start, minutes after midnight in the site timezone. Null together with the end means none."
-          },
-          "quietEndMin": {
-            "type": "number",
-            "nullable": true,
-            "minimum": 0,
-            "maximum": 1439
-          }
-        },
-        "required": [
-          "enabledEvents",
-          "quietStartMin",
-          "quietEndMin"
-        ]
-      },
-      "PushTestResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Outbox row that carries the test push."
-          }
-        },
-        "required": [
-          "id"
         ]
       },
       "DomainEventEnvelopeResponseDto": {
@@ -48447,7 +49478,8 @@
               "USED",
               "NEW",
               "DEMO"
-            ]
+            ],
+            "nullable": true
           },
           "invoice_id": {
             "type": "string"
@@ -48533,6 +49565,17 @@
           "sale_price_total": {
             "type": "string"
           },
+          "sale_price_average": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_basis_total": {
+            "type": "string"
+          },
+          "cost_basis_average": {
+            "type": "string",
+            "nullable": true
+          },
           "days_to_sell_average": {
             "type": "string",
             "nullable": true
@@ -48552,6 +49595,9 @@
           "gross_margin_average",
           "gross_margin_percent_average",
           "sale_price_total",
+          "sale_price_average",
+          "cost_basis_total",
+          "cost_basis_average",
           "days_to_sell_average",
           "by_inventory_role"
         ]
@@ -51104,70 +52150,6 @@
           "auditEntries",
           "logsTruncated",
           "auditEntriesTruncated"
-        ]
-      },
-      "NotificationOutboxReplayRequestDto": {
-        "type": "object",
-        "properties": {
-          "ids": {
-            "minItems": 1,
-            "maxItems": 50,
-            "uniqueItems": true,
-            "description": "Outbox row ids in FAILED status to send again.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        },
-        "required": [
-          "ids"
-        ]
-      },
-      "NotificationOutboxReplayRefusalDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string",
-            "enum": [
-              "NOT_FOUND",
-              "NOT_FAILED",
-              "BODY_PURGED",
-              "BODY_MISSING",
-              "LINK_REDACTED",
-              "STALE_UNSENT"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "code"
-        ]
-      },
-      "NotificationOutboxReplayResponseDto": {
-        "type": "object",
-        "properties": {
-          "replayed": {
-            "description": "Rows that went back to PENDING. A wake-up that could not be queued is logged, and the recovery sweep wakes the row later.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "refused": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NotificationOutboxReplayRefusalDto"
-            }
-          }
-        },
-        "required": [
-          "replayed",
-          "refused"
         ]
       },
       "CreditNoteStatus": {
@@ -53812,6 +54794,11 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "owner_valid_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
           },
           "custom_fields": {
             "type": "object",
@@ -62674,6 +63661,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "vehicle_notice",
               "employee",
               "user",
               "legal_entity",
@@ -62682,7 +63670,7 @@
           },
           "id": {
             "type": "string",
-            "format": "uuid"
+            "description": "Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77)."
           },
           "title": {
             "type": "string"
@@ -62759,6 +63747,7 @@
               "purchase_order",
               "purchase_invoice",
               "stock_transfer",
+              "vehicle_notice",
               "employee",
               "user",
               "legal_entity",

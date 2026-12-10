@@ -11,6 +11,7 @@ import {
   useUpdateWorkshopTask,
   useWorkshopResources,
 } from '@/api/workshop'
+import { boardAbsentAssignedMessage } from '@/pages/workshop/workshop-board-presence'
 import {
   runAssignWorkshopOrderMechanic,
   runRescheduleWorkshopOrder,
@@ -42,14 +43,20 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
     () =>
       workshopResourcesQuery?.data?.mechanics
         ?.filter((mechanic) => mechanic.isActive)
-        .map((mechanic) => ({ id: mechanic.id, name: mechanic.name })) ?? [],
-    [workshopResourcesQuery?.data],
+        .map((mechanic) => ({
+          id: mechanic.id,
+          name: mechanic.name,
+          absentHint: boardAbsentAssignedMessage(t, mechanic.name, mechanic),
+        })) ?? [],
+    [workshopResourcesQuery?.data, t],
   )
 
   const assignMechanic = useCallback(
     async (orderId: string, mechanicId: string | null, currentMechanicId: string | null) => {
+      const target = mechanics.find((mechanic) => mechanic.id === mechanicId)
       await runAssignWorkshopOrderMechanic(orderId, mechanicId, currentMechanicId, assignBoard.mutateAsync, t, {
-        to: mechanics.find((mechanic) => mechanic.id === mechanicId)?.name ?? null,
+        to: target?.name ?? null,
+        absentHint: target?.absentHint ?? null,
       })
     },
     [assignBoard, mechanics, t],

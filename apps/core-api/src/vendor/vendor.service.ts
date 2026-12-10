@@ -6,7 +6,11 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Vendor, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  buildHistoryMeta,
+  resolveHistoryPagination,
+} from '../common/utils/history-pagination.util.js';
 import {
   accountNumberTaken,
   isUniqueViolation,
@@ -79,6 +83,28 @@ function assertValidPaymentTerms(terms: {
       'Skonto days must be shorter than the payment term',
     );
   }
+}
+
+/** Link types that block deleting a vendor (tenant-wide). */
+export const VENDOR_LINKED_COUNT_SELECT = {
+  purchase_orders: true,
+  purchase_invoices: true,
+  vehicle_purchases: true,
+  vendorArticles: true,
+} as const;
+
+export function sumLinkedRecords(count: {
+  purchase_orders: number;
+  purchase_invoices: number;
+  vehicle_purchases: number;
+  vendorArticles: number;
+}): number {
+  return (
+    count.purchase_orders +
+    count.purchase_invoices +
+    count.vehicle_purchases +
+    count.vendorArticles
+  );
 }
 
 export type VendorContactInput = {
@@ -378,27 +404,16 @@ export class VendorService {
     Prisma.VendorGetPayload<{
       include: {
         supportedBrands: true;
-        purchase_orders: {
-          include: { items: true };
-        };
         purchase_invoices: true;
       };
-    }>
+    }> & { linked_records_count: number }
   > {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
+        _count: { select: VENDOR_LINKED_COUNT_SELECT },
         supportedBrands: true,
-        purchase_orders: {
-          where: { site_id: siteId },
-          orderBy: { createdAt: 'desc' },
-          take: 20,
-          include: {
-            items: true,
-          },
-        },
         purchase_invoices: {
           orderBy: { createdAt: 'desc' },
           take: 20,
@@ -408,7 +423,50 @@ export class VendorService {
     if (!vendor) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
-    return vendor;
+    const { _count, ...rest } = vendor;
+    return { ...rest, linked_records_count: sumLinkedRecords(_count) };
+  }
+
+  /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */
+  async getOpenOrders(
+    id: string,
+    options?: { page?: number; limit?: number; siteId?: string },
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vendor = await this.prisma.vendor.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vendor) {
+      throw new NotFoundException(`Vendor ${id} not found`);
+    }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const pagination = resolveHistoryPagination(options);
+    const where: Prisma.PurchaseOrderWhereInput = {
+      tenant_id: tenantId,
+      vendor_id: id,
+      status: { not: 'COMPLETED' },
+      // A requested site only narrows the authorized ones, never widens them.
+      site_id: {
+        in: options?.siteId
+          ? authorizedSiteIds.filter((siteId) => siteId === options.siteId)
+          : authorizedSiteIds,
+      },
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.purchaseOrder.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: pagination.skip,
+        take: pagination.limit,
+        include: {
+          items: true,
+          site: { select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.purchaseOrder.count({ where }),
+    ]);
+    return { data, meta: buildHistoryMeta(pagination, total) };
   }
 
   async update(

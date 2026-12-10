@@ -19,6 +19,12 @@ import {
   customerNameTermWhere,
   splitSearchTerms,
 } from './workshop-customer-name-search.helpers.js';
+import {
+  buildEstimateStatesWhere,
+  parseEstimateStates,
+  ORDER_ESTIMATE_STATE_INCLUDE,
+  orderEstimateState,
+} from './workshop-order-estimate-state.js';
 
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
@@ -39,6 +45,24 @@ export const ORDER_WITH_RELATIONS = {
     },
   },
 } as const;
+
+/** List rows also carry the KVA-Stand of the newest estimate version (AUT-1927). */
+export const ORDER_LIST_INCLUDE = {
+  ...ORDER_WITH_RELATIONS,
+  ...ORDER_ESTIMATE_STATE_INCLUDE,
+} as const;
+
+export function mapWorkshopOrderListRow(
+  order: WorkshopOrderWithRelations & {
+    estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
+  },
+) {
+  const { estimates, ...rest } = order;
+  return {
+    ...normalizeWorkshopOrder(rest),
+    estimateState: orderEstimateState({ estimates }),
+  };
+}
 
 export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   id: true,
@@ -132,6 +156,8 @@ export interface FindAllWorkshopOrdersParams {
   scheduledFrom?: string;
   /** Orders scheduled before this instant (ISO 8601). */
   scheduledBefore?: string;
+  /** KVA-Stand filter (AUT-1927). */
+  estimateStates?: string;
 }
 
 const WORKSHOP_ORDER_STATUS_VALUES = new Set<string>(
@@ -247,8 +273,13 @@ export function buildWorkshopOrderListWhere(
     | 'statuses'
     | 'scheduledFrom'
     | 'scheduledBefore'
+    | 'estimateStates'
   >,
 ): Prisma.WorkshopOrderWhereInput {
+  const estimateStates = parseEstimateStates(params.estimateStates);
+  const estimateFilter = estimateStates
+    ? buildEstimateStatesWhere({ tenantId, siteId }, estimateStates)
+    : {};
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
   const statuses = hasLiveFilter
@@ -265,6 +296,7 @@ export function buildWorkshopOrderListWhere(
       ? { status: { in: statuses } }
       : {}),
     ...buildScheduledStartFilter(params),
+    ...estimateFilter,
   };
 }
 
@@ -388,7 +420,7 @@ export async function executeFindAllWorkshopOrders(
   const [data, total] = await Promise.all([
     prisma.workshopOrder.findMany({
       where: buildWorkshopOrderListWhere(tenantId, siteId, params),
-      include: ORDER_WITH_RELATIONS,
+      include: ORDER_LIST_INCLUDE,
       skip,
       take: pageSize,
       orderBy,
@@ -400,7 +432,7 @@ export async function executeFindAllWorkshopOrders(
 
   return {
     data: data.map((order) =>
-      normalizeWorkshopOrder(order as WorkshopOrderWithRelations),
+      mapWorkshopOrderListRow(order as WorkshopOrderWithRelations),
     ),
     meta: {
       total,
@@ -429,9 +461,79 @@ export async function executeFindOneWorkshopOrder(
   return normalizeWorkshopOrder(order);
 }
 
+const ACTIVE_ORDER_RANK: Record<string, number> = {
+  [WorkshopOrderStatus.IN_PROGRESS]: 0,
+  [WorkshopOrderStatus.INTAKE]: 1,
+  [WorkshopOrderStatus.SCHEDULED]: 2,
+};
+
+export interface SearchActiveOrder {
+  id: string;
+  order_number: string;
+  status: WorkshopOrderStatus;
+  scheduled_start_at: Date | null;
+  updatedAt: Date;
+}
+
+/**
+ * AUT-1954: one live order per vehicle (tenant + site scoped). A started order wins over a scheduled
+ * one; among scheduled orders the closest appointment wins, as `tryPromoteScheduledOrder` does.
+ */
+export async function findActiveOrdersByVehicle(
+  prisma: PrismaService,
+  tenantId: string,
+  siteId: string,
+  vehicleIds: string[],
+): Promise<Map<string, SearchActiveOrder>> {
+  const result = new Map<string, SearchActiveOrder>();
+  if (vehicleIds.length === 0) return result;
+  const orders = await prisma.workshopOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      vehicle_id: { in: vehicleIds },
+      status: { in: LIVE_ORDER_STATUSES },
+    },
+    select: {
+      id: true,
+      order_number: true,
+      status: true,
+      vehicle_id: true,
+      scheduled_start_at: true,
+      updatedAt: true,
+    },
+  });
+  const now = Date.now();
+  const distance = (order: SearchActiveOrder) =>
+    order.scheduled_start_at
+      ? Math.abs(order.scheduled_start_at.getTime() - now)
+      : Number.MAX_SAFE_INTEGER;
+  const compare = (left: SearchActiveOrder, right: SearchActiveOrder) =>
+    ACTIVE_ORDER_RANK[left.status] - ACTIVE_ORDER_RANK[right.status] ||
+    distance(left) - distance(right);
+  for (const { vehicle_id, ...order } of orders) {
+    const current = result.get(vehicle_id);
+    if (!current || compare(order, current) < 0) result.set(vehicle_id, order);
+  }
+  return result;
+}
+
+function toActiveOrderPayload(order: SearchActiveOrder | undefined) {
+  return order
+    ? {
+        id: order.id,
+        order_number: order.order_number,
+        status: order.status,
+        scheduled_start_at: order.scheduled_start_at,
+        updated_at: order.updatedAt,
+      }
+    : null;
+}
+
 export async function executeSearchWorkshop(
   prisma: PrismaService,
   tenantId: string,
+  siteId: string,
   query: string,
 ) {
   const page = 1;
@@ -463,6 +565,19 @@ export async function executeSearchWorkshop(
   ]);
 
   const total = vehicleTotal + customerTotal;
+  const activeOrders = await findActiveOrdersByVehicle(
+    prisma,
+    tenantId,
+    siteId,
+    [
+      ...new Set([
+        ...vehicles.map((vehicle) => vehicle.id),
+        ...customers.flatMap((customer) =>
+          (customer.vehicles ?? []).map((vehicle) => vehicle.id),
+        ),
+      ]),
+    ],
+  );
 
   return {
     data: {
@@ -471,12 +586,14 @@ export async function executeSearchWorkshop(
         customer: vehicle.customer
           ? omitCustomFields(vehicle.customer)
           : vehicle.customer,
+        active_order: toActiveOrderPayload(activeOrders.get(vehicle.id)),
       })),
       customers: customers.map((customer) => ({
         ...omitCustomFields(customer),
-        vehicles: customer.vehicles?.map((vehicle) =>
-          omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
-        ),
+        vehicles: customer.vehicles?.map((vehicle) => ({
+          ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
+          active_order: toActiveOrderPayload(activeOrders.get(vehicle.id)),
+        })),
       })),
     },
     meta: {
