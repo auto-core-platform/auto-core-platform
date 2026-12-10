@@ -65,7 +65,7 @@ export function IntakeVehicleAction({
   }
   return (
     <IntakeWriteGate allowed={canCreateOrder}>
-      <Button size="sm" variant={variant} className={buttonClass} onClick={onStart} disabled={disabled}>
+      <Button data-action-id="vehicle.startService" size="sm" variant={variant} className={buttonClass} onClick={onStart} disabled={disabled}>
         {order ? null : <Wrench className="mr-2 h-3 w-3" />}
         {order ? t('intakeDashboard.acceptAppointment') : idleLabel}
       </Button>
