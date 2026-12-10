@@ -251,11 +251,14 @@ async function warehouseRootOf(
 ): Promise<string | undefined> {
   let id: string | null = locationId;
   for (let depth = 0; id && depth < 16; depth += 1) {
-    const location: { id: string; type: LocationType; parent_id: string | null } | null =
-      await tx.storageLocation.findFirst({
-        where: { id, tenant_id: tenantId, site_id: siteId, deletedAt: null },
-        select: { id: true, type: true, parent_id: true },
-      });
+    const location: {
+      id: string;
+      type: LocationType;
+      parent_id: string | null;
+    } | null = await tx.storageLocation.findFirst({
+      where: { id, tenant_id: tenantId, site_id: siteId, deletedAt: null },
+      select: { id: true, type: true, parent_id: true },
+    });
     if (!location) return undefined;
     if (location.type === LocationType.warehouse) return location.id;
     id = location.parent_id;
