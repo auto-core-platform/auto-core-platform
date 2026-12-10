@@ -689,10 +689,10 @@
         "account_number": "Creditor number"
       },
       "tabs": {
-        "activeOrders": "Active orders",
-        "invoiceHistory": "Invoice history",
-        "supportedBrands": "Supported brands",
-        "vendorArticles": "Vendor article numbers"
+        "activeOrders": "Orders",
+        "invoiceHistory": "Invoices",
+        "supportedBrands": "Brands",
+        "vendorArticles": "Articles"
       },
       "openOrderAria": "Open purchase order {{number}}",
       "noActiveOrders": "No active purchase orders",
