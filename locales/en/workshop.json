@@ -526,6 +526,23 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
+    "DRAFT": "Estimate draft",
+    "PENDING": "Estimate pending",
+    "APPROVED": "Estimate approved",
+    "DECLINED": "Estimate declined",
+    "EXPIRED": "Estimate expired",
+    "DEVIATES": "Estimate deviates",
+    "filterTitle": "Estimate status"
+  },
   "orderCard": {
     "move": "Move {{orderNumber}}",
     "assign": "Assign",
@@ -770,6 +787,7 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
+        "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
       }
@@ -864,6 +882,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
     "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
@@ -1037,6 +1056,8 @@
     "fuelRange": "0–100 required",
     "creating": "Creating order...",
     "submit": "Start service",
+    "checkInLater": "Check-in later",
+    "successCheckInLater": "Service started. Check-in later on tablet.",
     "success": "Service started",
     "error": "Failed to start service",
     "successTaken": "Service started, appointment {{orderNumber}} accepted",

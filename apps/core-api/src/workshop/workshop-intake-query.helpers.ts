@@ -19,6 +19,12 @@ import {
   customerNameTermWhere,
   splitSearchTerms,
 } from './workshop-customer-name-search.helpers.js';
+import {
+  buildEstimateStatesWhere,
+  parseEstimateStates,
+  ORDER_ESTIMATE_STATE_INCLUDE,
+  orderEstimateState,
+} from './workshop-order-estimate-state.js';
 
 export const DEFAULT_PAGE_SIZE = 25;
 export const MAX_PAGE_SIZE = 100;
@@ -39,6 +45,24 @@ export const ORDER_WITH_RELATIONS = {
     },
   },
 } as const;
+
+/** List rows also carry the KVA-Stand of the newest estimate version (AUT-1927). */
+export const ORDER_LIST_INCLUDE = {
+  ...ORDER_WITH_RELATIONS,
+  ...ORDER_ESTIMATE_STATE_INCLUDE,
+} as const;
+
+export function mapWorkshopOrderListRow(
+  order: WorkshopOrderWithRelations & {
+    estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
+  },
+) {
+  const { estimates, ...rest } = order;
+  return {
+    ...normalizeWorkshopOrder(rest),
+    estimateState: orderEstimateState({ estimates }),
+  };
+}
 
 export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   id: true,
@@ -132,6 +156,8 @@ export interface FindAllWorkshopOrdersParams {
   scheduledFrom?: string;
   /** Orders scheduled before this instant (ISO 8601). */
   scheduledBefore?: string;
+  /** KVA-Stand filter (AUT-1927). */
+  estimateStates?: string;
 }
 
 const WORKSHOP_ORDER_STATUS_VALUES = new Set<string>(
@@ -247,8 +273,13 @@ export function buildWorkshopOrderListWhere(
     | 'statuses'
     | 'scheduledFrom'
     | 'scheduledBefore'
+    | 'estimateStates'
   >,
 ): Prisma.WorkshopOrderWhereInput {
+  const estimateStates = parseEstimateStates(params.estimateStates);
+  const estimateFilter = estimateStates
+    ? buildEstimateStatesWhere({ tenantId, siteId }, estimateStates)
+    : {};
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
   const statuses = hasLiveFilter
@@ -265,6 +296,7 @@ export function buildWorkshopOrderListWhere(
       ? { status: { in: statuses } }
       : {}),
     ...buildScheduledStartFilter(params),
+    ...estimateFilter,
   };
 }
 
@@ -395,7 +427,7 @@ export async function executeFindAllWorkshopOrders(
   const [data, total] = await Promise.all([
     prisma.workshopOrder.findMany({
       where: buildWorkshopOrderListWhere(tenantId, siteId, params),
-      include: ORDER_WITH_RELATIONS,
+      include: ORDER_LIST_INCLUDE,
       skip,
       take: pageSize,
       orderBy,
@@ -407,7 +439,7 @@ export async function executeFindAllWorkshopOrders(
 
   return {
     data: data.map((order) =>
-      normalizeWorkshopOrder(order as WorkshopOrderWithRelations),
+      mapWorkshopOrderListRow(order as WorkshopOrderWithRelations),
     ),
     meta: {
       total,

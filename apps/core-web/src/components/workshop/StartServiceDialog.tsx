@@ -16,6 +16,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
 import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-choice'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 const TEXTAREA_CLASS =
@@ -28,6 +29,8 @@ interface StartServiceDialogProps {
     vehicleId: string
     vehicleDescription: string
     onCreated?: (order: { id: string }) => void
+    /** Intake: open the vehicle check-in after creating (skippable). */
+    offerCheckIn?: boolean
 }
 
 export function StartServiceDialog({ open = true, onOpenChange, ...rest }: StartServiceDialogProps) {
@@ -95,12 +98,29 @@ function ExistingOrderConflictAlert({
     )
 }
 
+function StartServiceActions({ busy, offerCheckIn, onLater }: { busy: boolean; offerCheckIn: boolean; onLater: () => void }) {
+    const { t } = useTranslation('workshop')
+    return (
+        <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
+            {offerCheckIn ? (
+                <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onLater}>
+                    {t('startService.checkInLater')}
+                </Button>
+            ) : null}
+            <Button type="submit" className="min-h-11" disabled={busy}>
+                {busy ? t('startService.creating') : t('startService.submit')}
+            </Button>
+        </div>
+    )
+}
+
 function StartServiceDialogForm({
     onOpenChange,
     customerId,
     vehicleId,
     vehicleDescription,
     onCreated,
+    offerCheckIn = false,
 }: Omit<StartServiceDialogProps, 'open'>) {
     const { t } = useTranslation('workshop')
     const { register, handleSubmit, reset, formState: { errors } } = useForm<CreateWorkshopOrderPayload>({
@@ -122,7 +142,7 @@ function StartServiceDialogForm({
         navigate(`/workshop/orders/${orderId}`)
     }
 
-    const onSubmit = (data: CreateWorkshopOrderPayload) => {
+    const onSubmit = (data: CreateWorkshopOrderPayload, later = false) => {
         setConflict(null)
         data.customerId = customerId
         data.vehicleId = vehicleId
@@ -133,11 +153,18 @@ function StartServiceDialogForm({
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
-                toast.success(t(decision.successKey, { orderNumber: order.order_number }))
+                toast.success(
+                    offerCheckIn && later
+                        ? t('startService.successCheckInLater')
+                        : t(decision.successKey, { orderNumber: order.order_number }),
+                )
                 await noticeTasks.attach(order.id)
                 onOpenChange(false)
                 reset()
                 onCreated?.(order)
+                if (offerCheckIn && !later) {
+                    navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', order.id))
+                }
             },
             onError: (error) => {
                 decision.refetchOnDecisionRequired(error)
@@ -158,7 +185,7 @@ function StartServiceDialogForm({
                 <p className="text-sm text-muted-foreground">{t('startService.forVehicle', { vehicle: vehicleDescription })}</p>
             </DialogHeader>
             <VehicleNoticeBanner vehicleId={vehicleId} taskSelection={noticeTasks.selection} />
-            <form onSubmit={handleSubmit(decision.guard(onSubmit))} className="space-y-4">
+            <form onSubmit={handleSubmit(decision.guard((data) => onSubmit(data)))} className="space-y-4">
                 <div className="space-y-2">
                     <Label htmlFor="odometer">{t('startService.odometer')}</Label>
                     <Input
@@ -204,11 +231,7 @@ function StartServiceDialogForm({
 
                 <ExistingOrderConflictAlert conflict={conflict} onOpen={openConflictOrder} />
 
-                <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={busy}>
-                        {busy ? t('startService.creating') : t('startService.submit')}
-                    </Button>
-                </div>
+                <StartServiceActions busy={busy} offerCheckIn={offerCheckIn} onLater={handleSubmit(decision.guard((data) => onSubmit(data, true)))} />
             </form>
         </>
     )
