@@ -2312,6 +2312,8 @@ model Vendor {
   payment_term_days Int?
   skonto_days       Int?
   skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
+  is_active         Boolean  @default(true)
   /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
   address_street    String?
   address_zip       String?
@@ -4983,8 +4985,9 @@ model WorkshopOrder {
   online_booking_request_id String?
   online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
-  odometer                        Int
-  fuel_level                      Int // 0-100
+  /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
+  odometer                        Int?
+  fuel_level                      Int? // 0-100
   reported_issue                  String?
   notes                           String?
   scheduled_start_at              DateTime?
@@ -5094,6 +5097,7 @@ model WorkshopEstimateVersion {
   legal_entity_id        String?
   legal_entity           LegalEntity?                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   sent_at                DateTime?
+  sent_channel           EstimateSendChannel?
   valid_from             DateTime?
   valid_until            DateTime?
   total_net              Decimal?                             @db.Decimal(10, 2)
@@ -5197,6 +5201,12 @@ enum EstimateNotificationChannel {
   PHONE
   IN_PERSON
   EMAIL
+}
+
+/// How a sent estimate version reached the customer (AUT-1921): emailed link or handed over at the counter.
+enum EstimateSendChannel {
+  EMAIL
+  IN_PERSON
 }
 
 enum EstimateApprovalDecision {
@@ -6161,8 +6171,9 @@ model WorkshopCheckIn {
   items_left              String                @default("")
   key_count               Int                   @default(0)
   warning_lights          String[]              @default([])
-  odometer                Int
-  fuel_level              Int
+  /// AUT-1815: null until the Annahme records it; completing requires both.
+  odometer                Int?
+  fuel_level              Int?
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?

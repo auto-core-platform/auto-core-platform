@@ -285,6 +285,7 @@ export function IntakeOrderFields({
   onOdometerChange,
   onFuelLevelChange,
   onNotesChange,
+  showIntakeValues = true,
 }: {
   t: TFunction<'workshop'>
   odometer: string
@@ -293,11 +294,13 @@ export function IntakeOrderFields({
   onOdometerChange: (value: string) => void
   onFuelLevelChange: (value: string) => void
   onNotesChange: (value: string) => void
+  /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
+  showIntakeValues?: boolean
 }) {
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="order-intake-odometer">{t('orderIntake.odometerPlaceholder')}</Label>
           <Input id="order-intake-odometer" placeholder={t('orderIntake.odometerPlaceholder')} type="number" value={odometer} onChange={(event) => onOdometerChange(event.target.value)} />
@@ -306,7 +309,7 @@ export function IntakeOrderFields({
           <Label htmlFor="order-intake-fuel">{t('orderIntake.fuelPlaceholder')}</Label>
           <Input id="order-intake-fuel" placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
         </div>
-      </div>
+      </div> : null}
       <textarea
         className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         placeholder={t('orderIntake.notesPlaceholder')}

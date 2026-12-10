@@ -1,7 +1,5 @@
-import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -10,7 +8,9 @@ import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeek
 import { CapacitySiteNote, CapacitySiteSelect } from '@/components/workshop/capacity/CapacitySiteSelect'
 import { useCapacitySiteView } from '@/features/workshop/capacity/use-capacity-site-view'
 import { Skeleton } from '@/components/ui/skeleton'
-import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { CapacityWeekToolbar } from '@/components/workshop/capacity/CapacityWeekToolbar'
+import { useCapacityWeekParam } from '@/features/workshop/capacity-week-param'
+import { addLocalDays } from '@/features/workshop/planner/planner-time'
 
 function CapacityOverbookedInfoPopover() {
   const { t } = useTranslation('workshop')
@@ -28,15 +28,11 @@ function CapacityHolidaysHint({ weekStart }: { weekStart: string | undefined }) 
 
 export default function WorkshopCapacityPage() {
   const { t } = useTranslation('workshop')
-  const [anchorWeek, setAnchorWeek] = React.useState<string | undefined>(undefined)
+  const [anchorWeek, setAnchorWeek] = useCapacityWeekParam()
   const siteView = useCapacitySiteView()
   const capacity = useWorkshopCapacityWeek(anchorWeek, siteView.viewSite?.id)
   const week = capacity.data
   const shownWeekStart = anchorWeek ?? week?.weekStart
-
-  const shiftWeek = (days: number) => {
-    if (shownWeekStart) setAnchorWeek(addLocalDays(shownWeekStart, days))
-  }
 
   return (
     <div className="space-y-6">
@@ -49,35 +45,7 @@ export default function WorkshopCapacityPage() {
       <CapacitySiteNote view={siteView} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('capacity.page.previousWeek')}
-            disabled={!shownWeekStart}
-            onClick={() => shiftWeek(-7)}
-          >
-            <ChevronLeft />
-          </Button>
-          <Button variant="outline" onClick={() => setAnchorWeek(undefined)}>
-            {t('capacity.page.thisWeek')}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('capacity.page.nextWeek')}
-            disabled={!shownWeekStart}
-            onClick={() => shiftWeek(7)}
-          >
-            <ChevronRight />
-          </Button>
-          {week ? (
-            <p className="ml-2 text-sm font-medium text-foreground">
-              {formatDateLabel(week.weekStart, week.timezone)} –{' '}
-              {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
-            </p>
-          ) : null}
-        </div>
+        <CapacityWeekToolbar shownWeekStart={shownWeekStart} week={week} onWeekChange={setAnchorWeek} />
         <CapacityOverbookedInfoPopover />
       </div>
 
