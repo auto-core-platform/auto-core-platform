@@ -318,14 +318,14 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
-  test('AUT-1905: WHEN viewed at 375px THEN the totals row stays reachable and the week total fits', async ({ page }, testInfo) => {
+  test('AUT-1905: WHEN viewed at 375px THEN the day total and the week total fit', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await setupCapacityRoutes(page, [])
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
     await expect(page.getByTestId('capacity-week-total')).toBeVisible()
-    await expect(page.getByTestId('capacity-totals-row')).toBeAttached()
+    await expect(page.getByTestId('capacity-day-total')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
     await testInfo.attach('capacity-totals-de-375', {
