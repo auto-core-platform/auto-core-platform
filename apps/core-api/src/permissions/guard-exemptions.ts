@@ -33,8 +33,6 @@ export const UNGUARDED_PROTECTED_CONTROLLERS: readonly string[] = [
   'InventoryRevaluationController',
   'InvoiceCreditNotesController',
   'LegacyDocumentController',
-  'LoanerBookingsController',
-  'LoanerVehiclesController',
   'MarginRuleController',
   'NotificationOutboxReplayController',
   'OnlineBookingController',

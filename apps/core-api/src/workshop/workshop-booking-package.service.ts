@@ -100,7 +100,7 @@ export class WorkshopBookingPackageService {
         : undefined;
 
     if (packageInput.loaner) {
-      await this.loanerAuthorization.assertWriteAccess();
+      this.loanerAuthorization.assertWriteAccess();
     }
 
     const dto: CreateWorkshopOrderDto = {
