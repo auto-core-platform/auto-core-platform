@@ -227,6 +227,9 @@
       "followUpWeek": "In 1 week",
       "followUpClear": "Clear"
     },
+    "unknownHint_one": "{{count}} vehicle without Pickerl data",
+    "unknownHint_other": "{{count}} vehicles without Pickerl data",
+    "unknownHintAction": "Complete data",
     "followUpAria": "Filter follow-up",
     "followUpAll": "Follow-up: All",
     "followUpDue": "Follow-up due",

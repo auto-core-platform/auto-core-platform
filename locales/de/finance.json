@@ -22,7 +22,8 @@
     "addLine": "Position hinzufügen",
     "confirmReceipt": "Wareneingang bestätigen",
     "saveVendor": "Lieferant speichern",
-    "saveAsDraft": "Als Entwurf speichern"
+    "saveAsDraft": "Als Entwurf speichern",
+    "send": "Per E-Mail senden"
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
@@ -454,6 +455,16 @@
         "accepted_other": "{{count}} Stück Mehrlieferung angenommen",
         "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
         "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
+      },
+      "send": {
+        "title": "Bestellung {{orderNumber}} senden",
+        "recipient": "Empfänger (E-Mail)",
+        "preview": "PDF ansehen",
+        "submit": "Senden",
+        "markOnly": "Nur als gesendet markieren",
+        "previewFailed": "PDF konnte nicht erstellt werden",
+        "sent": "Bestellung an {{email}} gesendet",
+        "sendFailed": "Bestellung konnte nicht gesendet werden"
       },
       "forOrder": "für",
       "onOrderSuggestion": "{{qty}} bestellt",
