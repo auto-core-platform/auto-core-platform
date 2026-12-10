@@ -8,7 +8,7 @@ import {
   type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
-import { getErrorCode, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 import type { BoardHandoverRequest } from './BoardHandoverDialog'
 import {
@@ -31,6 +31,15 @@ interface PendingHandover {
   target: BoardAssignmentTarget | null
   payload: AssignBoardPayload
   request: BoardHandoverRequest
+}
+
+/** A rejected move names its reason: the order closed, the mechanic or bay is gone, the role does not fit. */
+const BOARD_REJECTION_STATUSES: readonly number[] = [403, 404, 409, 422]
+
+export function getBoardAssignErrorMessage(error: unknown, fallback: string, orderNumber: string | undefined) {
+  const status = getErrorStatus(error)
+  if (status === null || !BOARD_REJECTION_STATUSES.includes(status)) return fallback
+  return getErrorMessage(error, fallback, { orderNumber })
 }
 
 const NO_HANDOVER_CONTEXT: BoardHandoverContext = { orders: [], mechanicNameById: new Map() }
@@ -99,7 +108,8 @@ export function useWorkshopBoardAssignment(
             })
             return
           }
-          toast.error(getPermissionAwareErrorMessage(error, t('board.assignError')))
+          const orderNumber = orders.find((candidate) => candidate.id === orderId)?.orderNumber
+          toast.error(getBoardAssignErrorMessage(error, t('board.assignError'), orderNumber))
         })
         .finally(() => {
           inFlight.current.delete(orderId)
@@ -110,7 +120,7 @@ export function useWorkshopBoardAssignment(
           })
         })
     },
-    [buildHandoverRequest, mutateAsync, t, viewMode],
+    [buildHandoverRequest, mutateAsync, orders, t, viewMode],
   )
 
   const assign = React.useCallback(
