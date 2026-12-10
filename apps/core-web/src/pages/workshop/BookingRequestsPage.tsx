@@ -1,14 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { toast } from 'sonner'
 
 import {
   BOOKING_REQUEST_REJECT_REASONS,
-  useAcceptBookingRequest,
   useBookingRequests,
-  getCustomerCandidates,
-  useRejectBookingRequest,
   type BookingCustomerCandidate,
   type BookingRequestItem,
   type BookingRequestRejectReason,
@@ -41,8 +37,8 @@ import {
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { useBookingRequestDecisions } from './useBookingRequestDecisions'
 import { BookingRequestSearchField, useBookingRequestSearch } from './booking-request-search'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
@@ -114,22 +110,6 @@ function RequestCard({
 }
 
 type RequestItem = NonNullable<ReturnType<typeof useBookingRequests>['data']>[number]
-
-async function runDecision(
-  target: RequestItem | undefined,
-  mutate: (id: string) => Promise<unknown>,
-  messages: { ok: string; failed: string; done: () => void },
-) {
-  if (!target) return
-  try {
-    await mutate(target.id)
-    toast.success(messages.ok)
-  } catch (error: unknown) {
-    toast.error(getErrorMessage(error, messages.failed))
-  } finally {
-    messages.done()
-  }
-}
 
 function RequestList({
   requests,
@@ -308,88 +288,22 @@ function RejectDialog({
   )
 }
 
-async function runAccept(
-  target: RequestItem | undefined,
-  customerId: string | null,
-  mutate: (payload: { id: string; data?: { customerId: string } }) => Promise<unknown>,
-  messages: { ok: string; failed: string; done: () => void; pick: (found: BookingCustomerCandidate[]) => void },
-) {
-  if (!target) return
-  try {
-    await mutate(customerId ? { id: target.id, data: { customerId } } : { id: target.id })
-    toast.success(messages.ok)
-    messages.done()
-  } catch (error: unknown) {
-    const found = getCustomerCandidates(error)
-    if (found.length > 0) return messages.pick(found)
-    toast.error(getErrorMessage(error, messages.failed))
-    messages.done()
-  }
-}
-
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const access = useActionAccess()
   const requests = useBookingRequests()
-  const accept = useAcceptBookingRequest()
-  const reject = useRejectBookingRequest()
-  const [acceptId, setAcceptId] = useState<string | null>(null)
-  const [candidates, setCandidates] = useState<BookingCustomerCandidate[]>([])
-  const [customerId, setCustomerId] = useState<string | null>(null)
-  const [rejectId, setRejectId] = useState<string | null>(null)
-  const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
-
   const items = useMemo(() => requests.data ?? [], [requests.data])
+  const decisions = useBookingRequestDecisions(items)
   const { query, setQuery, visibleItems, searching } = useBookingRequestSearch(items)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
     requests: items.map((item) => ({ id: item.id, label: bookingRequestLabel(item) })),
   }
-  const runContext: BookingRequestActionContext = {
-    navigate,
-    page: {
-      // Picker state belongs to one request: a new accept never inherits another request's candidates or choice.
-      accept: (id) => {
-        setCandidates([])
-        setCustomerId(null)
-        setAcceptId(id)
-      },
-      reject: (id) => {
-        setReason('NO_CAPACITY')
-        setRejectId(id)
-      },
-    },
-  }
+  const runContext: BookingRequestActionContext = { navigate, page: decisions.pageHandlers }
   // A Cmd+K link waits for the list, so the id finds its request.
   useRegistryActionParam(actions, requests.data ? record : null, runContext, access)
-
-  const acceptTarget = items.find((item) => item.id === acceptId)
-  const rejectTarget = items.find((item) => item.id === rejectId)
-
-  const closeAccept = () => {
-    setAcceptId(null)
-    setCandidates([])
-    setCustomerId(null)
-  }
-  // A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
-  const confirmAccept = () =>
-    runAccept(acceptTarget, customerId, (payload) => accept.mutateAsync(payload), {
-      ok: t('bookingRequests.accepted'),
-      failed: t('bookingRequests.acceptFailed'),
-      done: closeAccept,
-      pick: (found) => {
-        setCandidates(found)
-        setCustomerId(null)
-      },
-    })
-  const confirmReject = () =>
-    runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
-      ok: t('bookingRequests.rejected'),
-      failed: t('bookingRequests.rejectFailed'),
-      done: () => setRejectId(null),
-    })
 
   const buttonProps: ButtonProps = {
     definitions: actions,
@@ -415,23 +329,8 @@ export default function BookingRequestsPage() {
 
       <RequestList requests={requests} items={visibleItems} searching={searching} buttonProps={buttonProps} />
 
-      <AcceptDialog
-        target={acceptTarget}
-        pending={accept.isPending}
-        candidates={candidates}
-        selectedId={customerId}
-        onSelect={setCustomerId}
-        onCancel={closeAccept}
-        onConfirm={() => void confirmAccept()}
-      />
-      <RejectDialog
-        target={rejectTarget}
-        pending={reject.isPending}
-        reason={reason}
-        onReason={setReason}
-        onCancel={() => setRejectId(null)}
-        onConfirm={() => void confirmReject()}
-      />
+      <AcceptDialog {...decisions.acceptDialog} />
+      <RejectDialog {...decisions.rejectDialog} />
     </div>
   )
 }
