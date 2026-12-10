@@ -29,7 +29,7 @@ const reportData: WorkshopKpiReport = {
   parts_turnover: {
     issued_cost: '40.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
-    slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120 }],
+    slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
   },
 }
 
@@ -156,6 +156,9 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     for (const table of tables) expect(table.closest('[role="region"]')).not.toBeNull()
     expect(within(regions[0]).getByText('Müller')).toBeInTheDocument()
     expect(within(regions[1]).getByText(/FILTER-1/)).toBeInTheDocument()
+    expect(within(regions[1]).getByText('Am Lager seit')).toBeInTheDocument()
+    expect(within(regions[1]).getByText('15.01.2026')).toBeInTheDocument()
+    expect(within(regions[1]).getByText('120')).toBeInTheDocument()
   })
 
   it('WHEN a row belongs to an inactive mechanic THEN the inaktiv badge is shown only on that row', () => {

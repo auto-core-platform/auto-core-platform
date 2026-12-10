@@ -13632,6 +13632,7 @@ export interface components {
             quantity_on_hand: string;
             stock_value: string | null;
             days_since_last_issue: number | null;
+            last_receipt_date: string;
         };
         WorkshopKpiPartsTurnoverDto: {
             issued_cost: string;
