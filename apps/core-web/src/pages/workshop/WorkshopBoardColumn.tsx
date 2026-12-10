@@ -4,6 +4,8 @@ import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
+import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
+import { computeBoardLoad } from './workshop-board-load'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -28,6 +30,8 @@ export function WorkshopBoardColumn({
   mechanicNameById,
   onQuickAssign,
   canAssign,
+  showLoad = false,
+  targetHours = null,
 }: {
   id: string
   label: string
@@ -38,6 +42,9 @@ export function WorkshopBoardColumn({
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
   canAssign: boolean
+  /** Mechanic columns only: planned vs. target hours in the header. */
+  showLoad?: boolean
+  targetHours?: number | null
 }) {
   const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
@@ -73,6 +80,7 @@ export function WorkshopBoardColumn({
           {orders.length}
         </span>
       </div>
+      {showLoad && <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} load={computeBoardLoad(orders, targetHours)} />}
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => (

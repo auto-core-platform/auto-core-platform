@@ -294,7 +294,7 @@ function spreadAcrossDays(
   }));
 }
 
-function sumPlannedLaborHours(
+export function sumPlannedLaborHours(
   tasks: CapacitySourceOrder['tasks'],
 ): Prisma.Decimal {
   return tasks.reduce(
@@ -304,6 +304,23 @@ function sumPlannedLaborHours(
         total,
       ),
     ZERO,
+  );
+}
+
+/** Total LABOR hours of an order's tasks, as the capacity grid counts them (one source). */
+export function plannedLaborHoursOf(
+  tasks: {
+    line_items: { type: string; quantity: Prisma.Decimal | number | string }[];
+  }[],
+): number {
+  return roundHours(
+    sumPlannedLaborHours(
+      tasks.map((task) => ({
+        line_items: task.line_items
+          .filter((item) => item.type === 'LABOR')
+          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+      })),
+    ),
   );
 }
 

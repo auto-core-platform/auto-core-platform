@@ -151,3 +151,101 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
     expect(select.orderBy).toEqual({ effective_from: 'desc' });
   });
 });
+
+describe('WorkshopBoardService workload hours (AUT-1867)', () => {
+  const service = (prisma: object) =>
+    new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+
+  const labor = (quantity: number) => ({
+    id: `li-${quantity}`,
+    type: 'LABOR',
+    item_no: 'L',
+    description: 'Arbeit',
+    quantity,
+    unit_price: 90,
+    part_execution_status: null,
+  });
+
+  it('sums only LABOR quantities of all tasks as plannedLaborHours', async () => {
+    const part = { ...labor(9), type: 'PART', item_no: 'P1' };
+    const prisma = {
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'o1',
+            order_number: 'WO-1',
+            status: 'INTAKE',
+            customer: null,
+            vehicle: { id: 'v', make: 'a', model: 'b', year: 2020, plate: null },
+            mechanic_id: 'm1',
+            bay_id: null,
+            staging_location_id: null,
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+            tasks: [
+              { id: 't1', title: 'A', status: 'OPEN', mechanic_id: null, line_items: [labor(1.5), part] },
+              { id: 't2', title: 'B', status: 'OPEN', mechanic_id: null, line_items: [labor(2)] },
+            ],
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ]),
+      },
+      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+
+    const result = await service(prisma).getBoardActive();
+
+    expect(result.data[0].plannedLaborHours).toBe(3.5);
+  });
+
+  it('returns net target hours of today per mechanic, 0 on a day off, null without schedule', async () => {
+    const todayWeekday = (() => {
+      const day = new Date().getUTCDay();
+      return day === 0 ? 7 : day;
+    })();
+    const day = (isWorking: boolean) => ({
+      weekday: todayWeekday,
+      is_working: isWorking,
+      start_time: isWorking ? '07:30' : null,
+      end_time: isWorking ? '16:30' : null,
+      break_minutes: isWorking ? 78 : 0,
+    });
+    const row = (id: string, workSchedules: object[]) => ({
+      id,
+      name: id,
+      role: 'MECHANIC',
+      is_active: true,
+      sort_order: 0,
+      workSchedules,
+    });
+    const prisma = {
+      employee: {
+        findMany: jest.fn().mockResolvedValue([
+          row('works', [{ site_id: null, days: [day(true)] }]),
+          row('off', [{ site_id: null, days: [day(false)] }]),
+          row('none', []),
+        ]),
+      },
+      site: {
+        findFirst: jest.fn().mockResolvedValue({ timezone: 'UTC' }),
+      },
+      bay: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+
+    const result = await service(prisma).getBoardResources();
+
+    expect(result.mechanics.map((m) => [m.id, m.targetHoursToday])).toEqual([
+      ['works', 7.7],
+      ['off', 0],
+      ['none', null],
+    ]);
+    const select = prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
+    expect(select.select.days).toBeDefined();
+  });
+});

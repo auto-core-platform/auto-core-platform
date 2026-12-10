@@ -12566,6 +12566,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            /**
+             * @description Net working hours of today from the mechanic's schedule; 0 on a day off, null without a usable schedule.
+             * @example 7.7
+             */
+            targetHoursToday?: number | null;
         };
         WorkshopBayDto: {
             id: string;
@@ -12625,6 +12630,11 @@ export interface components {
             stagingLocationId?: string | null;
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
+            /**
+             * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
+             * @example 2.5
+             */
+            plannedLaborHours?: number;
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
             scheduledStartAt?: string | null;

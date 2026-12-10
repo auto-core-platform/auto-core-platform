@@ -14,8 +14,10 @@ import {
   assertAssignableBoardResources,
   currentScheduleSelect,
   resolveSiteToday,
+  targetHoursForDay,
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
+import { plannedLaborHoursOf } from './workshop-capacity.helpers.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -81,6 +83,7 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
+        targetHoursToday: targetHoursForDay(m.workSchedules, today),
       })),
       bays: bays.map((b) => ({
         id: b.id,
@@ -222,6 +225,7 @@ export class WorkshopBoardService {
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
+        plannedLaborHours: plannedLaborHoursOf(order.tasks),
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,

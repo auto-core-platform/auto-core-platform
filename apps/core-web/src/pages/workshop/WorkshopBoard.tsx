@@ -63,6 +63,10 @@ export default function WorkshopBoard() {
     () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
     [resourcesData],
   )
+  const targetHoursById = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.targetHoursToday ?? null])),
+    [resourcesData],
+  )
   const handoverContext = React.useMemo(() => ({ orders, mechanicNameById }), [orders, mechanicNameById])
   const {
     assign: performBoardAssign,
@@ -140,6 +144,8 @@ export default function WorkshopBoard() {
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
                   canAssign={canAssign}
+                  showLoad={viewMode === 'mechanic' && targetHoursById.has(col.id)}
+                  targetHours={targetHoursById.get(col.id) ?? null}
                 />
               ))}
             </HorizontalScrollArea>

@@ -41388,6 +41388,12 @@
           },
           "sortOrder": {
             "type": "number"
+          },
+          "targetHoursToday": {
+            "type": "number",
+            "nullable": true,
+            "example": 7.7,
+            "description": "Net working hours of today from the mechanic's schedule; 0 on a day off, null without a usable schedule."
           }
         },
         "required": [
@@ -41642,6 +41648,11 @@
               "WAITING",
               "NO_PARTS"
             ]
+          },
+          "plannedLaborHours": {
+            "type": "number",
+            "example": 2.5,
+            "description": "Sum of the LABOR hours of all tasks, counted like the capacity grid."
           },
           "tasks": {
             "type": "array",

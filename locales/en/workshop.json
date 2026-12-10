@@ -214,6 +214,13 @@
       "cancel": "Cancel",
       "openOnly": "Open tasks only",
       "all": "Hand over all"
+    },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Overload +{{hours}} h",
+      "aria": "Workload: {{planned}} of {{target}} hours",
+      "ariaPlannedOnly": "Planned: {{planned}} hours"
     }
   },
   "mechanic": {
@@ -496,7 +503,8 @@
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
-    "scheduleWindowAria": "Scheduled {{window}}"
+    "scheduleWindowAria": "Scheduled {{window}}",
+    "laborHours": "{{hours}} h planned"
   },
   "planner": {
     "viewMode": {
