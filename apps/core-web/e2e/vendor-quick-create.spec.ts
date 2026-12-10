@@ -10,6 +10,11 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function openDialog(page: Page, posts: Array<Record<string, unknown>>) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/capped-count'), (route) =>
+    route.fulfill(json({ count: 0, isCapped: false })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill(json(createMockListResponse([]))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), async (route) => {
     if (route.request().method() === 'POST') {
