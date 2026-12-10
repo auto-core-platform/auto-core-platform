@@ -7,7 +7,8 @@ const VENDOR_ID = 'vendor-links-1'
 // Real pointer click at the cell's position (the stretched link overlays the row, so a locator click would wait on it).
 async function clickCell(page: Page, row: RegExp, text: string) {
   const cell = page.getByRole('row', { name: row }).getByText(text)
-  await cell.scrollIntoViewIfNeeded() // narrow screens scroll the wider table sideways
+  // Narrow screens scroll the wider table sideways and carry a fixed bottom nav: centre the cell in the viewport.
+  await cell.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
   const box = await cell.boundingBox()
   await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2)
 }
