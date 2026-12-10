@@ -7,6 +7,7 @@ import { withPhoneDigits } from '../src/customer/customer-phone.util.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
+import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
 import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
@@ -1214,6 +1215,105 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       where: { id, tenant_id: tenantId },
     });
     expect(stored.status).toBe('HELD');
+  });
+
+  it('AUT-1885: WHEN requests are open THEN the summary counts only open holds of the active site with the soonest expiry', async () => {
+    await heldRequest({ holdExpiresInMs: 2 * HOUR_MS });
+    await heldRequest({ holdExpiresInMs: 9 * HOUR_MS });
+    await heldRequest({ holdExpiresInMs: -HOUR_MS });
+    await heldRequest({ status: 'ACCEPTED' });
+    const open = await prisma.workshopBookingRequest.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: 'HELD',
+        hold_expires_at: { gt: new Date() },
+      },
+      orderBy: { hold_expires_at: 'asc' },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/online-booking/requests/summary')
+      .set(headers(salesToken))
+      .expect(200);
+    expect(res.body).toEqual({
+      count: open.length,
+      nextExpiresAt: open[0].hold_expires_at?.toISOString(),
+    });
+    const list = await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(salesToken))
+      .expect(200);
+    expect((list.body as { items: unknown[] }).items).toHaveLength(open.length);
+  });
+
+  it('AUT-1885: WHEN a mechanic or a disabled tenant asks for the summary THEN 403', async () => {
+    await request(app.getHttpServer())
+      .get('/api/online-booking/requests/summary')
+      .set(headers(techToken))
+      .expect(403);
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: false },
+    });
+    try {
+      const res = await request(app.getHttpServer())
+        .get('/api/online-booking/requests/summary')
+        .set(headers(salesToken))
+        .expect(403);
+      expect(res.body.code).toBe('ONLINE_BOOKING_DISABLED');
+    } finally {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { online_booking_enabled: true },
+      });
+    }
+  });
+
+  it('AUT-1885: WHEN a request is accepted or rejected THEN a site-scoped realtime event follows, and none on a failed decision', async () => {
+    const emit = jest.spyOn(
+      app.get(DashboardRealtimeService),
+      'emitEntityUpdated',
+    );
+    try {
+      const accepted = await heldRequest();
+      const rejected = await heldRequest();
+      await post(salesToken, `${accepted.id}/accept`).expect(200);
+      await post(salesToken, `${rejected.id}/reject`, {
+        reason: 'OTHER',
+      }).expect(200);
+      await post(salesToken, `${rejected.id}/reject`, {
+        reason: 'OTHER',
+      }).expect(409);
+      const events = emit.mock.calls.filter(
+        ([, input]) =>
+          input.type === 'WORKSHOP_BOOKING_REQUEST' && input.siteId === siteId,
+      );
+      expect(events.map(([tid, input]) => [tid, input])).toEqual([
+        [
+          tenantId,
+          {
+            type: 'WORKSHOP_BOOKING_REQUEST',
+            action: 'UPDATED',
+            entityId: accepted.id,
+            siteId,
+            status: 'ACCEPTED',
+          },
+        ],
+        [
+          tenantId,
+          {
+            type: 'WORKSHOP_BOOKING_REQUEST',
+            action: 'UPDATED',
+            entityId: rejected.id,
+            siteId,
+            status: 'REJECTED',
+          },
+        ],
+      ]);
+    } finally {
+      emit.mockRestore();
+    }
   });
 
   it('Feature flag: WHEN online_booking is off THEN list, accept and reject are denied', async () => {

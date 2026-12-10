@@ -26375,6 +26375,28 @@
         ]
       }
     },
+    "/api/online-booking/requests/summary": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count and soonest expiry of the open booking requests",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/online-booking/requests/{id}/match": {
       "get": {
         "operationId": "OnlineBookingRequestsController_match",
@@ -63301,6 +63323,24 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "BookingRequestSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Open requests of the active site."
+          },
+          "nextExpiresAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Soonest hold expiry among the open requests."
+          }
+        },
+        "required": [
+          "count",
+          "nextExpiresAt"
         ]
       },
       "BookingMatchCustomerDto": {

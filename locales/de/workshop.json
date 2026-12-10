@@ -2390,7 +2390,9 @@
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",
-    "historyNoMatch": "Keine Treffer"
+    "historyNoMatch": "Keine Treffer",
+    "dashboardTitle": "Online-Anfragen",
+    "dashboardNextExpiry": "Läuft ab: {{time}}"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",
