@@ -1,0 +1,40 @@
+import type { BookingRequestItem } from '@/api/online-booking'
+
+/** Contact data of a customer or vehicle that an online request can be matched with. */
+export type BookingRequestMatcher = {
+  email?: string | null
+  phone?: string | null
+  plate?: string | null
+}
+
+const plateKey = (value: string) => value.replace(/[\s-]+/g, '').toUpperCase()
+const digitsKey = (value: string) => value.replace(/\D/g, '')
+const textKey = (value: string) => value.trim().toLowerCase()
+
+/** A request belongs to the record when email, phone digits or plate agree. */
+export function matchesBookingRequest(request: BookingRequestItem, matcher: BookingRequestMatcher): boolean {
+  if (matcher.email && textKey(request.email) === textKey(matcher.email)) return true
+  if (matcher.plate && plateKey(request.plate) === plateKey(matcher.plate)) return true
+  const phone = matcher.phone ? digitsKey(matcher.phone) : ''
+  return phone.length >= 6 && request.phone != null && digitsKey(request.phone) === phone
+}
+
+const PHONE_WORD = /^[+\d()/.-]{3,}$/
+
+function wordMatches(item: BookingRequestItem, word: string, haystack: string): boolean {
+  if (haystack.includes(word) || haystack.includes(plateKey(word).toLowerCase())) return true
+  return PHONE_WORD.test(word) && digitsKey(item.phone ?? '').includes(digitsKey(word))
+}
+
+/** Page filter: every word of the query must occur in name, email, phone, plate or vehicle label. */
+export function filterBookingRequests(items: BookingRequestItem[], query: string): BookingRequestItem[] {
+  const words = textKey(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return items
+  return items.filter((item) => {
+    const haystack = [item.customerName, item.email, item.phone, item.plate, plateKey(item.plate), item.vehicleLabel]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+    return words.every((word) => wordMatches(item, word, haystack))
+  })
+}

@@ -11,6 +11,7 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LIST_CURSOR_INVALID',
+  'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
   'LIST_CURSOR_STOCK_FILTER_REQUIRED',
   'LIST_CURSOR_PARAM_FORBIDDEN',
@@ -63,8 +64,19 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
   'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+  // AUT-1895: staff scheduling onto a bay that a verified online request holds.
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
+  'VEHICLE_COST_ENTRY_NOT_FOUND',
+  'VEHICLE_COST_ALREADY_REVERSED',
+  'VEHICLE_COST_NOT_ALLOWED',
+  'VEHICLE_PURCHASE_VIN_INVALID',
+  'VEHICLE_PURCHASE_MAKE_REQUIRED',
+  'VEHICLE_PURCHASE_MODEL_REQUIRED',
+  'VEHICLE_PURCHASE_YEAR_INVALID',
+  'VEHICLE_PURCHASE_VIN_IN_STOCK',
   'HUMAN_ONLY_EXCLUDED',
   'WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED',
   'WORKSHOP_PICK_STAGING_INCOMPLETE',
@@ -79,6 +91,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WORKSHOP_PICK_TOTE_MISMATCH',
   'WORKSHOP_PICK_CHANGED_CONCURRENTLY',
   'CREDIT_DATE_BEFORE_INVOICE',
+  'PICKERL_CONTACT_IN_FUTURE',
+  'PICKERL_CONTACT_TOO_OLD',
+  'PICKERL_DUE_MONTH_INVALID',
   'INTENT_INCOMPLETE',
   'LOANER_NOT_PERMITTED',
   // Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline.
@@ -107,6 +122,19 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE',
   'PURCHASE_PAYMENT_NOT_FOUND',
   'VENDOR_HAS_LINKED_RECORDS',
+  'VENDOR_VAT_ID_INVALID',
+  'VENDOR_COUNTRY_INVALID',
+  // AUT-1828: the vendor payment card shows each bank field issue at its field.
+  'VENDOR_VALIDATION_FAILED',
+  'VENDOR_IBAN_INVALID',
+  'VENDOR_BIC_INVALID',
+  // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
+  'VENDOR_FIELD_BLANK',
+  'VENDOR_FIELD_TOO_LONG',
+  // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
+  'WORKSHOP_REGISTER_VALIDATION_FAILED',
+  'WORKSHOP_REGISTER_FIELD_BLANK',
+  'WORKSHOP_REGISTER_FIELD_TOO_LONG',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
@@ -136,6 +164,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HTTP_503',
   'HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE',
   'SALES_ORDER_TAX_RATE_NOT_ALLOWED',
+  'SALES_ORDER_LINE_DISCOUNT_INVALID',
   'IMPORT_STORAGE_UNAVAILABLE',
   'IMPORT_TYRE_AMBIGUOUS_BIN',
   'IMPORT_TYRE_BIN_LABEL_ONLY',
@@ -155,8 +184,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVOICE_PAYMENT_TERMS_MISSING',
   'INVOICE_ITEM_DESCRIPTION_REQUIRED',
   'INVOICE_ITEM_QUANTITY_INVALID',
+  'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED',
   'INVOICE_TOTAL_NEGATIVE',
+  'INVOICE_DRAFT_STALE',
+  'INVOICE_DRAFT_COST_BEARER_MISSING',
   'SALES_ORDER_HAS_INVOICE',
+  'SALES_ORDER_NO_ITEMS',
   'BRAND_EXTRACTION_UNAVAILABLE',
   'DRY_RUN_NOT_SUPPORTED',
   // Scanner integration type-3 errors (ADR-0044). The SOAP adapter maps them to A309xx status codes.
@@ -173,6 +206,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SCANNER_SITE_NOT_ALLOWED',
   'API_KEYS_NOT_CONFIGURED',
   'API_KEY_SCOPE_EXCEEDS_CREATOR',
+  'PUBLIC_API_KEY_REQUIRED',
   'PUBLIC_API_WRITE_DISABLED',
   'WEBHOOK_URL_NOT_ALLOWED',
   'WEBHOOK_EVENT_TYPE_UNKNOWN',
@@ -207,6 +241,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_LINE_ALREADY_CLAIMED',
   'WARRANTY_CLAIM_STATE_CHANGED',
   'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
+  'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
+  'WORKSHOP_BOARD_ORDER_NOT_FOUND',
+  'WORKSHOP_BOARD_ORDER_NOT_ACTIVE',
+  'WORKSHOP_BOARD_MECHANIC_NOT_FOUND',
+  'WORKSHOP_BOARD_MECHANIC_INACTIVE',
+  'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE',
+  'WORKSHOP_BOARD_BAY_NOT_FOUND',
+  'WORKSHOP_BOARD_BAY_INACTIVE',
   'NOT_A_CATALOG_LINE',
   // ADR-0037 guarded parts price (AUT-929).
   'GUARDED_REQUEST_INVALID',
@@ -225,12 +267,36 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_MOVE_CROSS_SITE',
   // AUT-1444: bin corrections. The adjust dialog shows the message at the quantity field.
   'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+  // AUT-1674: stock transfer approve/ship/receive/return failures name part number and bin code.
+  'STOCK_TRANSFER_INSUFFICIENT_STOCK',
+  'STOCK_TRANSFER_DEST_BIN_FROZEN',
+  'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+  'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
+  'STOCK_TRANSFER_SOURCE_BIN_INVALID',
+  'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+  'STOCK_TRANSFER_DEST_BIN_INVALID',
+  'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
+  'STOCK_TRANSFER_NOTHING_SHIPPED',
+  'STOCK_TRANSFER_APPROVED_QTY_INVALID',
+  'STOCK_TRANSFER_SHIP_NO_APPROVED_LINES',
+  'STOCK_TRANSFER_SHIP_LINE_MISSING',
+  'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
+  'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+  'STOCK_TRANSFER_DUPLICATE_LINE',
+  'STOCK_TRANSFER_SITE_INACTIVE',
+  'STOCK_TRANSFER_CROSS_LEGAL_ENTITY',
+  'STOCK_TRANSFER_NO_TRANSIT_LOCATION',
   'STOCK_ADJUST_ZERO_QUANTITY',
+  // AUT-1466: unit outside the fixed list. The item dialogs show the message as a toast.
+  'INVENTORY_UNIT_INVALID',
+  // AUT-1467: piece-counted items accept whole quantities only. Dialogs show it at the quantity field.
+  'STOCK_QUANTITY_NOT_WHOLE',
   'STOCK_QUANTITY_TOO_LARGE',
   'STOCK_ADJUST_COUNT_CONFLICT',
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
   'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
@@ -249,6 +315,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
+  // Selling a reserved vehicle to someone else: the sale page names the reserving customer.
+  'VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
   // Picking a part line found too little free stock at the site; the pick drawer names the missing quantity.
@@ -288,11 +356,14 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_IS_BILL_TO',
   'CUSTOMER_NAME_REQUIRED',
   'ATTENDANCE_SEQUENCE_INVALID',
+  'MECHANIC_ATTENDANCE_REQUIRED',
   'ATTENDANCE_NOTE_REQUIRED',
   'ATTENDANCE_EVENT_NOT_FOUND',
   'ATTENDANCE_EVENT_ALREADY_CANCELLED',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
+  'VEHICLE_VIN_DUPLICATE',
+  'VENDOR_ACCOUNT_NUMBER_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -300,6 +371,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
   'ESTIMATE_APPROVAL_UNAVAILABLE',
+  'ESTIMATE_APPROVAL_EXPIRED',
+  'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',
@@ -314,6 +387,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog
   // maps these codes too.
   'ESTIMATE_NOT_DRAFT',
+  'ESTIMATE_PREVIEW_NOT_DRAFT',
   'ESTIMATE_NO_LINES',
   'ESTIMATE_CUSTOMER_REQUIRED',
   'ESTIMATE_CUSTOMER_INCOMPLETE',
@@ -358,6 +432,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_PERIOD_LOCKED',
   'FISCAL_LOCK_DATE_CANNOT_REWIND',
   'FISCAL_LOCK_DATE_MUST_BE_PAST',
+  'INVOICE_PREFIX_INVALID',
+  'INVOICE_NEXT_NUMBER_TOO_LOW',
   // Accounting-export HTTP gates (AUT-1101). Row-level blocker codes stay out.
   'EXPORT_BLOCKED',
   'EXPORT_EMPTY_PERIOD',
@@ -374,6 +450,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'EXPORT_SCOPE_INCOMPLETE',
   'EXPORT_SERIALIZER_UNSUPPORTED',
   'ACP_RKSV_UNAVAILABLE',
+  'LEGAL_ENTITY_NAME_TAKEN',
+  'LEGAL_ENTITY_HAS_ACTIVE_SITES',
+  'VEHICLE_YEAR_OUT_OF_RANGE',
   'FISCAL_PATH_DISABLED',
   'RECEIPT_WAREHOUSE_REQUIRED',
   'PURCHASE_RECEIPT_ACCEPT_RESERVED',
@@ -413,6 +492,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CHECK_IN_ZONE_INVALID',
   'CHECK_IN_DAMAGE_TYPE_INVALID',
   'CHECK_IN_SIGNATURE_REQUIRED',
+  'CHECK_IN_VEHICLE_VALUES_REQUIRED',
   'CHECK_IN_MEDIA_UPLOADER_REQUIRED',
   'UPLOAD_ID_REUSED',
   // Vehicle listing export (AUT-569).
@@ -569,7 +649,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_UNKNOWN_SUPERSESSION_TARGET',
   'IMPORT_UNKNOWN_VENDOR',
   'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
-  'IMPORT_VENDOR_ADDRESS_NOT_STORED',
   'IMPORT_VENDOR_NAME_REQUIRED',
   'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
   'IMPORT_VENDOR_PLACEHOLDER_EMAIL',
@@ -661,6 +740,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'DASHBOARD_WIDGET_INVALID',
   // Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field.
   'PURCHASE_INVOICE_DUPLICATE_NUMBER',
+  // Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog.
+  'PURCHASE_INVOICE_NOT_CANCELLABLE',
+  'PURCHASE_INVOICE_HAS_PAYMENTS',
+  'PURCHASE_INVOICE_CANCEL_REASON_REQUIRED',
+  'PURCHASE_INVOICE_NOT_COPYABLE',
   // Bill total differs from the document total at posting (AUT-1534). The bill page asks for confirmation.
   'PURCHASE_INVOICE_TOTAL_MISMATCH',
   // Legal entity master data (AUT-1638). The settings form shows each field issue at its field.
@@ -754,6 +838,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   VEHICLE_LISTING_NOT_READY: ['field_issues'],
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
+  VENDOR_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**
@@ -763,7 +848,9 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
 export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
+  VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.
   EMPLOYEE_HAS_WORKSHOP_ORDERS: ['employeeName', 'count', 'isActive'],
@@ -773,6 +860,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // AUT-1895: names the online request that holds the bay, so the client can link it.
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
+    'bookingRequestId',
+    'customerName',
+    'startAt',
+    'endAt',
+  ],
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
@@ -790,7 +885,13 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   // Names the customer of the same tenant that already uses the email (AUT-1238).
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
+  // Names the vehicle of the same tenant that already has the VIN (AUT-1747).
+  VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
+  // Names the vendor of the same tenant that already uses the account number (AUT-1833).
+  VENDOR_ACCOUNT_NUMBER_TAKEN: ['existingVendorId', 'existingVendorName'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
+  // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
+  INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],
   // Month number (1-12) the fiscal year starts in, so the text can name the boundary.
   EXPORT_RANGE_CROSSES_FISCAL_YEAR: ['fiscalYearStartMonth'],
   PICK_STOCK_SHORTAGE: [
@@ -810,6 +911,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
     'currentModel',
     'newModel',
   ],
+  // The VIN already belongs to an active dealer-stock vehicle: its id lets the client link to it.
+  VEHICLE_PURCHASE_VIN_IN_STOCK: ['vehicleId'],
   // Parts pick: names the part and the requested/available quantity; lineId marks the drawer row.
   WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: [
     'lineId',
@@ -819,6 +922,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   ],
   STOCK_QUANTITY_TOO_LARGE: ['max'],
   PART_REQUEST_QTY_TOO_LARGE: ['max'],
+  // 1-based position of the invalid line and the comma-joined rates allowed for the legal entity.
+  INVOICE_ITEM_TAX_RATE_NOT_ALLOWED: ['line', 'rates'],
   PURCHASE_INVOICE_QTY_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE: ['max'],
   PURCHASE_INVOICE_TOTAL_TOO_LARGE: ['max'],
@@ -876,6 +981,25 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the SKU and the item that already holds it, so the client can link to it.
   INVENTORY_ITEM_SKU_EXISTS: ['sku', 'itemId'],
   PURCHASE_RECEIPT_EXCEEDS_REMAINING: ['sku', 'remaining'],
+  // AUT-1674: lineId marks the affected position in the transfer detail.
+  STOCK_TRANSFER_INSUFFICIENT_STOCK: [
+    'lineId',
+    'sku',
+    'locationCode',
+    'available',
+    'requested',
+  ],
+  STOCK_TRANSFER_DEST_BIN_FROZEN: ['lineId', 'sku', 'locationCode'],
+  STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING: ['lineId', 'sku', 'outstanding'],
+  STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED: ['lineId', 'sku', 'outstanding'],
+  STOCK_TRANSFER_SOURCE_BIN_FROZEN: ['lineId', 'sku'],
+  STOCK_TRANSFER_LINE_NOT_IN_TRANSFER: ['lineId'],
+  STOCK_TRANSFER_NOTHING_SHIPPED: ['lineId', 'sku'],
+  STOCK_TRANSFER_APPROVED_QTY_INVALID: ['lineId', 'sku', 'requested'],
+  STOCK_TRANSFER_SHIP_LINE_MISSING: ['lineId', 'sku'],
+  STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED: ['lineId', 'sku'],
+  STOCK_TRANSFER_SHIP_SOURCE_REQUIRED: ['lineId', 'sku'],
+  STOCK_TRANSFER_DUPLICATE_LINE: ['lineId'],
   // Names how many lines still have no count entry.
   INVENTORY_COUNT_UNCOUNTED_LINES: ['uncountedCount'],
   INVENTORY_COUNT_POSTING_ALREADY_BOOKED: [

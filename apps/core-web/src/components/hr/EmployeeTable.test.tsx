@@ -21,13 +21,15 @@ vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
 // Matches apps/core-api/test/tenant-test-utils.ts
 const HR_TEST_ANNUAL_LEAVE_MINUTES = 12875
-const HR_TEST_ALLOWANCE_30_MINUTES = 15450
 const HR_TEST_CARRYOVER_3_MINUTES = 1545
+const HR_TEST_CARRYOVER_3_DAYS = 3
 const HR_TEST_CARRYOVER_4_MINUTES = 2060
+const HR_TEST_CARRYOVER_4_DAYS = 4
 const HR_TEST_REMAINING_22_MINUTES = 11330
 const HR_TEST_AVG_WORKDAY_MINUTES = 515
 
-const remainingChip = deHr.employees.minSuffix.replace('{{count}}', String(HR_TEST_REMAINING_22_MINUTES))
+const daysText = (days: number) => deHr.leaveMinutes.days_other.replace('{{days}}', String(days))
+const remainingChip = daysText(22)
 
 const scheduleDays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -50,6 +52,7 @@ const employeeFixture: Employee = {
   carryoverMinutes: HR_TEST_CARRYOVER_3_MINUTES,
   leaveBalanceYear: 2025,
   remainingLeaveMinutes: HR_TEST_REMAINING_22_MINUTES,
+  averageWorkdayMinutes: HR_TEST_AVG_WORKDAY_MINUTES,
   createdAt: '2024-03-01T00:00:00.000Z',
   updatedAt: '2024-03-01T00:00:00.000Z',
 }
@@ -197,6 +200,7 @@ beforeEach(() => {
     isPending: false,
   } as unknown as ReturnType<typeof useUpdateEmployee>)
   vi.mocked(useEmployeeWorkSchedule).mockReturnValue({
+    isSuccess: true,
     data: {
       current: {
         id: 'schedule-1',
@@ -243,27 +247,48 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(deHr.employees.columns.name)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.role)).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: new RegExp(deHr.employees.columns.active) })).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.columns.remainingMin)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.remainingDays)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
     expect(screen.queryByText(deHr.employees.columns.motherLanguage)).not.toBeInTheDocument()
     expect(screen.queryByText(deHr.employees.columns.sortOrder)).not.toBeInTheDocument()
     expect(screen.queryByText(deHr.employees.columns.hireDate)).not.toBeInTheDocument()
-    expect(screen.queryByText(deHr.employees.columns.leaveMin)).not.toBeInTheDocument()
+    expect(screen.queryByText(deHr.employees.columns.leaveDays)).not.toBeInTheDocument()
   })
 
   it('renders the extended employee roster columns and values', () => {
     renderEmployeeTable('OWNER')
 
     expect(screen.getByText(deHr.employees.columns.hireDate)).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.columns.leaveMin)).toBeInTheDocument()
-    expect(screen.getByText(deHr.employees.columns.remainingMin)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.leaveDays)).toBeInTheDocument()
+    expect(screen.getByText(deHr.employees.columns.remainingDays)).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.login)).toBeInTheDocument()
     expect(screen.getByText('2024-03-01')).toBeInTheDocument()
-    expect(screen.getByText(String(HR_TEST_ANNUAL_LEAVE_MINUTES))).toBeInTheDocument()
+    expect(screen.getByText(daysText(25))).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.roles.MECHANIC)).toBeInTheDocument()
-    expect(screen.getByText(/11330/)).toBeInTheDocument()
+    expect(screen.getByText(remainingChip)).toBeInTheDocument()
+    expect(screen.queryByText(/11330|12875/)).not.toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace (ada@example.com)')).toBeInTheDocument()
     expect(screen.queryByText('user-uuid-1')).not.toBeInTheDocument()
+  })
+
+  it('shows only active employees by default and queries without inactive ones', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [employeeFixture, { ...employeeFixture, id: 'emp-gone', name: 'Gone Person', isActive: false }],
+        meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('OWNER')
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.queryByText('Gone Person')).not.toBeInTheDocument()
+    expect(vi.mocked(useEmployees)).toHaveBeenCalledWith(
+      expect.objectContaining({ includeInactive: false, fetchAll: true }),
+    )
+    expect(screen.getByTestId('employee-filter-status')).toBeInTheDocument()
+    expect(screen.getByTestId('employee-filter-role')).toBeInTheDocument()
   })
 
   it('shows a visible hint for a mechanic without a linked account', () => {
@@ -411,7 +436,7 @@ describe('EmployeeTable', () => {
       },
       isLoading: false,
     } as ReturnType<typeof useEmployees>)
-    renderEmployeeTable(role)
+    renderEmployeeTable(role, '/?filter_status=all')
     fireEvent.contextMenu(screen.getByText('Ada Lovelace'))
     expect(screen.queryByText(deHr.employees.deletePermanently) !== null).toBe(canDelete)
     expect(screen.queryByText(deHr.employees.deactivate)).not.toBeInTheDocument()
@@ -538,19 +563,18 @@ describe('EmployeeTable', () => {
     fireEvent.click(screen.getByText(remainingChip))
     const allowanceInput = await screen.findByLabelText(deHr.employees.detailSheet.allowanceDays)
     const detailSheet = screen.getByTestId('employee-detail-sheet')
-    expect(detailSheet.textContent).toContain(String(HR_TEST_REMAINING_22_MINUTES))
+    expect(detailSheet.textContent).toContain(remainingChip)
 
     fireEvent.change(allowanceInput, { target: { value: '30' } })
     fireEvent.click((await findLeaveSaveButton()))
 
-    const expectedRemaining = HR_TEST_REMAINING_22_MINUTES + HR_TEST_ALLOWANCE_30_MINUTES - HR_TEST_ANNUAL_LEAVE_MINUTES
+    // 22 days remaining, allowance 25 -> 30 days: 27 days.
+    const expectedRemaining = daysText(27)
     await waitFor(() => {
       expect(updateEmployee).toHaveBeenCalledTimes(1)
-      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(String(expectedRemaining))
+      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(expectedRemaining)
     })
-    expect(screen.getByTestId('employee-detail-sheet').textContent).not.toContain(
-      String(HR_TEST_REMAINING_22_MINUTES),
-    )
+    expect(screen.getByTestId('employee-detail-sheet').textContent).not.toContain(remainingChip)
   })
 
   it.each(['OWNER', 'ADMIN'] as const)('%s can save current-year carryover from the employee sheet', async (role) => {
@@ -558,7 +582,7 @@ describe('EmployeeTable', () => {
 
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
-    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_MINUTES) } })
+    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_DAYS) } })
     fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
@@ -577,7 +601,7 @@ describe('EmployeeTable', () => {
 
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
-    expect(carryoverInput).toHaveValue(HR_TEST_CARRYOVER_3_MINUTES)
+    expect(carryoverInput).toHaveValue(HR_TEST_CARRYOVER_3_DAYS)
 
     fireEvent.click((await findLeaveSaveButton()))
 
@@ -591,22 +615,22 @@ describe('EmployeeTable', () => {
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
     const detailSheet = screen.getByTestId('employee-detail-sheet')
 
-    expect(within(detailSheet).getByText(/11330/)).toBeInTheDocument()
+    expect(within(detailSheet).getAllByText(remainingChip).length).toBeGreaterThan(0)
 
-    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_MINUTES) } })
+    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_4_DAYS) } })
     fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(1)
-      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain('11845')
+      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(daysText(23))
     })
 
-    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_3_MINUTES) } })
+    fireEvent.change(carryoverInput, { target: { value: String(HR_TEST_CARRYOVER_3_DAYS) } })
     fireEvent.click((await findLeaveSaveButton()))
 
     await waitFor(() => {
       expect(patchLeaveBalance).toHaveBeenCalledTimes(2)
-      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain('11330')
+      expect(screen.getByTestId('employee-detail-sheet').textContent).toContain(remainingChip)
     })
     expect(patchLeaveBalance).toHaveBeenLastCalledWith({
       employeeId: employeeFixture.id,
@@ -631,6 +655,39 @@ describe('EmployeeTable', () => {
     fireEvent.click(screen.getByText(remainingChip))
 
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toHaveValue(0)
+  })
+
+  it('sorts the days columns by days, not by minutes, when workdays differ', async () => {
+    // 26 days at 400 min = 10400 min; 25 days at 515 min = 12875 min.
+    const partTime: Employee = { ...employeeFixture, id: 'employee-p', name: 'Part Timer', annualLeaveMinutes: 26 * 400, remainingLeaveMinutes: 26 * 400, averageWorkdayMinutes: 400 }
+    const fullTime: Employee = { ...employeeFixture, id: 'employee-f', name: 'Full Timer', annualLeaveMinutes: 25 * 515, remainingLeaveMinutes: 25 * 515 }
+    vi.mocked(useEmployees).mockReturnValue({
+      data: { data: [partTime, fullTime], meta: { total: 2, page: 1, limit: 100, totalPages: 1 } },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+
+    renderEmployeeTable('SALES')
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.columns.remainingDays }))
+
+    await waitFor(() => {
+      const names = screen.getAllByRole('button', { name: /Timer/ }).map((button) => button.textContent)
+      expect(names).toEqual(['Full Timer', 'Part Timer'])
+    })
+  })
+
+  it('finds days by the German decimal comma shown in the table', () => {
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [{ ...employeeFixture, remainingLeaveMinutes: 9960, averageWorkdayMinutes: 480 }],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      },
+      isLoading: false,
+    } as ReturnType<typeof useEmployees>)
+    renderEmployeeTable('SALES')
+
+    fireEvent.change(screen.getByPlaceholderText(deHr.employees.searchPlaceholder), { target: { value: '20,8' } })
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
   })
 
   it('searches missing hire dates as Not set', () => {

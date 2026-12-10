@@ -38,9 +38,9 @@
     "unknownItem": "Unknown item",
     "processing": "Processing…",
     "generating": "Generating…",
-    "creating": "Creating…",
     "saving": "Saving…",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "creating": "Creating…"
   },
   "columns": {
     "document": "Document",
@@ -90,7 +90,8 @@
     "catalogItem": "Catalog item",
     "lastCost": "Last cost",
     "lastRrp": "Last RRP",
-    "creditQty": "Credit qty"
+    "creditQty": "Credit qty",
+    "deliveryDate": "Delivery date"
   },
   "accountingExportReadiness": {
     "title": "Accounting export readiness",
@@ -323,13 +324,17 @@
     },
     "create": {
       "title": "Create purchase order",
-      "stepBrand": "Step 1: Select brand",
-      "stepVendor": "Step 2: Select vendor",
-      "vendorsForBrand": "Showing vendors for {{brand}}",
-      "noVendorsForBrand": "No vendors found for this brand.",
       "createFailed": "Failed to create PO",
       "createUnconfirmed": "Purchase order not confirmed. Check the order list before creating it again.",
       "created": "Purchase order created",
+      "searchLabel": "Vendor",
+      "searchPlaceholder": "Name, account number or brand",
+      "recent": "Recently used",
+      "allVendors": "All vendors",
+      "brandFilter": "Filter by brand",
+      "brandAll": "All brands",
+      "noVendors": "No vendors yet.",
+      "noMatch": "No vendor found.",
       "createButton": "Create purchase order"
     },
     "detail": {
@@ -421,6 +426,9 @@
         "receiveNow": "Receive now",
         "warehouse": "Target warehouse",
         "warehousePlaceholder": "Select warehouse",
+        "receiveAll": "Receive all",
+        "takeRest": "Take remaining",
+        "quantityRequired": "Enter at least one quantity",
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
@@ -430,7 +438,11 @@
           "pickDecision": "Choose for extra units",
           "excess_one": "{{count}} unit more than ordered",
           "excess_other": "{{count}} units more than ordered"
-        }
+        },
+        "deliveryNoteNumber": "Delivery note no.",
+        "receivedOn": "Delivery date",
+        "note": "Note",
+        "notePlaceholder": "e.g. box damaged"
       },
       "overDelivery": {
         "accepted_one": "{{count}} unit over-delivery accepted",
@@ -440,7 +452,27 @@
       },
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
-      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})"
+      "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Goods receipts",
+        "empty": "No goods receipt booked yet.",
+        "loadError": "Goods receipts could not be loaded",
+        "noDeliveryNote": "—",
+        "colDate": "Date",
+        "colDeliveryNote": "Delivery note",
+        "colQuantities": "Quantities",
+        "colBy": "By",
+        "colNote": "Note"
+      }
+    },
+    "delivery": {
+      "none": "–",
+      "sentAt": "Sent on",
+      "date": "Delivery date",
+      "saved": "Delivery date saved",
+      "failed": "Could not save the delivery date",
+      "filterOverdue": "Overdue",
+      "notSent": "Not sent yet"
     }
   },
   "purchaseBills": {
@@ -503,6 +535,8 @@
       "searchPartsPlaceholder": "Search part number or name…",
       "selectVendorFirst": "Select a vendor first",
       "noMatchingItems": "No matching items.",
+      "vendorBrandGroup": "Vendor brand items",
+      "otherPartsGroup": "Other items",
       "addFreeLine": "Add “{{text}}” as free line (Enter)",
       "quickCost": {
         "freight": "Freight",
@@ -563,6 +597,27 @@
         "reasonRequired": "Enter a reason."
       }
     },
+    "skonto": {
+      "summary": "Skonto until {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto until {{date}}: {{percent}}"
+    },
+    "cancel": {
+      "action": "Cancel bill",
+      "title": "Cancel bill",
+      "effect": "Order quantities become available again. Then: Copy as draft.",
+      "reason": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "confirm": "Cancel bill",
+      "done": "Bill cancelled",
+      "failed": "Could not cancel the bill",
+      "copyAsDraft": "Copy as draft",
+      "copied": "Draft created",
+      "copyFailed": "Could not create the draft",
+      "history": "History",
+      "cancelledBy": "Cancelled on {{date}} by {{user}}",
+      "paidHintLabel": "Note on cancelling",
+      "paidHint": "With payments: cancel the payments first, then the bill."
+    },
     "document": {
       "title": "Original document",
       "retention": "PDF, JPG or PNG up to 10 MB. Replaceable until posting, locked afterwards. Retained like outgoing invoices.",
@@ -600,15 +655,22 @@
       "create": "Vendor",
       "saveViewTitle": "Vendors",
       "searchPlaceholder": "Search vendors…",
+      "brandFilter": "Brand",
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
       "deleted": "Vendor deleted",
-      "deleteFailed": "Failed to delete vendor"
+      "deleteFailed": "Failed to delete vendor",
+      "showInactive": "Show inactive",
+      "statusInactive": "Inactive",
+      "deactivateInstead": "Deactivate instead",
+      "deactivated": "Vendor deactivated",
+      "deactivateFailed": "Failed to deactivate vendor"
     },
     "detail": {
       "loading": "Loading vendor details…",
       "loadFailed": "Failed to load vendor: {{message}}",
-      "notFound": "Vendor not found.",
+      "notFound": "Vendor not found (maybe deleted).",
+      "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
       "idLabel": "ID: {{idShort}}",
       "importPriceList": "+ Import price list",
@@ -619,9 +681,7 @@
       "vendorNamePlaceholder": "Vendor name",
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
-      "emailPlaceholder": "vendor@example.com",
-      "addEmail": "Add email",
-      "vendorEmailAria": "Vendor email",
+      "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Account #:",
       "accountNumberPlaceholder": "Account number",
       "addAccountNumber": "Add account number",
@@ -629,16 +689,16 @@
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "email": "Email",
         "account_number": "Account number"
       },
       "tabs": {
-        "activeOrders": "Active orders",
-        "invoiceHistory": "Invoice history",
-        "supportedBrands": "Supported brands",
-        "vendorArticles": "Vendor article numbers"
+        "activeOrders": "Orders",
+        "invoiceHistory": "Invoices",
+        "supportedBrands": "Brands",
+        "vendorArticles": "Articles"
       },
       "openOrderAria": "Open purchase order {{number}}",
+      "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
@@ -650,7 +710,82 @@
         "updated": "Vendor updated",
         "updateFailed": "Failed to update vendor",
         "brandsUpdated": "Supported brands updated",
-        "brandsUpdateFailed": "Failed to update brands"
+        "brandsUpdateFailed": "Failed to update brands",
+        "deactivated": "Vendor deactivated",
+        "activated": "Vendor activated",
+        "statusFailed": "Failed to change status"
+      },
+      "paymentTerms": {
+        "title": "Payment terms",
+        "netDays": "Net days",
+        "netDaysHint": "Empty = 30 days",
+        "skontoDays": "Skonto days",
+        "skontoPercent": "Skonto %",
+        "save": "Save",
+        "saved": "Payment terms saved",
+        "saveFailed": "Payment terms not saved",
+        "errors": {
+          "number": "Enter a whole number from 0",
+          "percent": "Enter a percent from 0 to 100",
+          "skontoPair": "Skonto days and % go together",
+          "skontoWindow": "Skonto days must be below net days"
+        }
+      },
+      "contacts": {
+        "email": "Email",
+        "phone": "Phone (switchboard)",
+        "noPhone": "No phone on file",
+        "persons": "Contact persons",
+        "personPhone": "Phone",
+        "personEmail": "Email",
+        "none": "No contact persons",
+        "edit": "Edit contact details",
+        "dialogTitle": "Edit contact details",
+        "personN": "Contact person {{n}}",
+        "name": "Name",
+        "role": "Role",
+        "rolePlaceholder": "Role, e.g. field sales",
+        "add": "Add contact person",
+        "remove": "Remove",
+        "saved": "Contact details saved",
+        "saveFailed": "Could not save contact details"
+      },
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "inactiveBadge": "Inactive",
+      "inactiveHintLabel": "About inactive vendors",
+      "inactiveHint": "Inactive vendors are missing from the picker for new orders, bills and vehicle purchases. Existing documents stay unchanged.",
+      "address": {
+        "title": "Address and VAT ID",
+        "street": "Street",
+        "zip": "ZIP",
+        "city": "City",
+        "country": "Country (ISO)",
+        "vatId": "VAT ID",
+        "save": "Save",
+        "saved": "Address saved",
+        "saveFailed": "Address not saved"
+      },
+      "bank": {
+        "title": "Payment",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bicHint": "Optional",
+        "ibanPlaceholder": "AT61 1904 3002 3457 3201",
+        "save": "Save",
+        "saved": "Bank details saved",
+        "saveFailed": "Bank details not saved",
+        "auditInfo": "Bank details are fraud-relevant. Every change is logged with user and time.",
+        "historyTitle": "Changes",
+        "historyEmpty": "No changes yet",
+        "historyLoadFailed": "History unavailable",
+        "empty": "empty",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC"
+        },
+        "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
+        "unknownActor": "unknown"
       }
     },
     "dialog": {
@@ -660,7 +795,17 @@
       "saveVendor": "Save vendor",
       "created": "Vendor created",
       "createFailed": "Failed to create vendor",
-      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again."
+      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
+      "errors": {
+        "nameRequired": "Name must not be blank",
+        "accountNumberRequired": "Account number must not be blank",
+        "nameTooLong": "Name must be at most {{max}} characters",
+        "accountNumberTooLong": "Account number must be at most {{max}} characters"
+      },
+      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateMatchName": "same name",
+      "duplicateMatchEmail": "same email",
+      "openExisting": "Open"
     }
   },
   "purchaseInvoices": {
@@ -841,6 +986,23 @@
       "amountLabel": "Amount (€)",
       "amountInvalid": "Enter a valid amount.",
       "amountTooHigh": "Maximum {{max}} (transfer remainder or open amount)."
+    },
+    "openSummary_one": "Open: {{count}} transaction · {{amount}}",
+    "openSummary_other": "Open: {{count}} transactions · {{amount}}",
+    "filter": {
+      "searchLabel": "Search transactions",
+      "searchPlaceholder": "Name, reference, bank ref or amount",
+      "dateFrom": "Booking date from",
+      "dateTo": "Booking date to",
+      "clear": "Reset filters",
+      "noResultsTitle": "No matches",
+      "noResultsDescription": "Adjust the search or the period.",
+      "preset": {
+        "month": "This month",
+        "previousMonth": "Last month",
+        "quarter": "Quarter",
+        "all": "All"
+      }
     },
     "ignoreDialog": {
       "title": "Reason for ignoring",

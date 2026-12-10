@@ -236,6 +236,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.createQuote': op(
+    'workshop.estimate.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.create': op(
     'workshop.estimate.create',
     BACK_OFFICE,
@@ -276,6 +282,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.followUpHistory': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'WorkshopEstimateController.recordFollowUp': op(
+    'workshop.estimate.send',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopEstimateController.send': op(
     'workshop.estimate.send',
     BACK_OFFICE,
@@ -301,6 +317,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.getPdf': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.getPreview': op(
     'workshop.estimate.read',
     BACK_OFFICE,
     'site',

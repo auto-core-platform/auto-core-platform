@@ -16,6 +16,8 @@ import { ApiBody, ApiConsumes, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   BankImportAccountsResponseDto,
   BankStatementImportResponseDto,
+  BankTransactionFilterQueryDto,
+  BankTransactionSummaryDto,
   ListBankStatementImportsQueryDto,
   ListBankStatementImportsResponseDto,
   ListBankTransactionsQueryDto,
@@ -109,6 +111,14 @@ export class BankReconciliationController {
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<BankStatementImportResponseDto> {
     return this.bankReconciliation.importStatement(file);
+  }
+
+  @Get('transactions/summary')
+  @ApiOkResponse({ type: BankTransactionSummaryDto })
+  transactionSummary(
+    @Query() query: BankTransactionFilterQueryDto,
+  ): Promise<BankTransactionSummaryDto> {
+    return this.bankReconciliation.transactionSummary(query);
   }
 
   @Get('transactions')

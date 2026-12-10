@@ -157,6 +157,14 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     clearUndoEligibleEntry()
     mockFetchWithAuth.mockReset()
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/bank-reconciliation/transactions/summary')) {
+        return jsonResponse({
+          unmatchedCount: 5,
+          unmatchedOpenAmount: '2326.80',
+          matchedCount: 7,
+          ignoredCount: 1,
+        })
+      }
       if (url.startsWith('/api/bank-reconciliation/transactions?') || url === '/api/bank-reconciliation/transactions') {
         return jsonResponse({ data: [TX_1, TX_2], meta: { nextCursor: null, hasNextPage: false } })
       }
@@ -384,6 +392,41 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       expect(getBankUndoEligibleEntry()).toBeNull()
       expect(screen.queryByText('Max Mustermann')).not.toBeInTheDocument()
       expect(screen.getByText(deFinance.bankReconciliation.emptyTitle)).toBeInTheDocument()
+    })
+  })
+
+  describe('search, tab counts and open sum (AUT-1327)', () => {
+    const bankUrls = () => mockFetchWithAuth.mock.calls.map(([url]) => String(url))
+
+    it('shows tab counts and the open sum next to the list', async () => {
+      renderPage()
+
+      expect(await screen.findByTestId('bank-open-summary')).toHaveTextContent(/Offen: 5 Umsätze/)
+      expect(screen.getByTestId('bank-open-summary')).toHaveTextContent(/2\.326,80/)
+      expect(screen.getByRole('tab', { name: /Offen\s*5/ })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: /Zugeordnet\s*7/ })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: /Ignoriert\s*1/ })).toBeInTheDocument()
+    })
+
+    it('sends the search to list and summary and reads it from the URL on load', async () => {
+      render(
+        <QueryClientProvider client={createTestQueryClient()}>
+          <MemoryRouter initialEntries={['/finance/bank-reconciliation?q=huber&from=2026-11-01&to=2026-11-30']}>
+            <BankReconciliationPage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+
+      await screen.findAllByText('Max Mustermann')
+      expect(screen.getByRole('searchbox', { name: deFinance.bankReconciliation.filter.searchLabel })).toHaveValue('huber')
+      const params = ['transactions?', 'transactions/summary?'].map((prefix) =>
+        bankUrls().find((url) => url.includes(prefix)),
+      )
+      for (const url of params) {
+        expect(url).toContain('q=huber')
+        expect(url).toContain('dateFrom=2026-11-01')
+        expect(url).toContain('dateTo=2026-11-30')
+      }
     })
   })
 

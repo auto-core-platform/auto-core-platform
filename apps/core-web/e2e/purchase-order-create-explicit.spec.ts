@@ -35,6 +35,7 @@ async function mockFlow(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), json(createMockListResponse([vendor])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), json(createMockListResponse([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json([]))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${order.id}/receipts`), json([]))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${order.id}`), json(order))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/capped-count'), json({ count: 0, isCapped: false }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), async (route) => {
@@ -51,11 +52,10 @@ async function mockFlow(page: Page) {
 test.describe('AUT-1556: vendor pick is only a selection', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('picking a vendor sends no POST; Back leaves no order', async ({ page }, testInfo) => {
+  test('picking a vendor sends no POST', async ({ page }, testInfo) => {
     const { posts, errors } = await mockFlow(page)
     await page.goto('/purchase-orders/new')
-    await page.getByRole('button', { name: 'Mahle' }).click()
-    await page.getByRole('button', { name: /Mahle Parts Direct/ }).click()
+    await page.getByRole('option', { name: /Mahle Parts Direct/ }).click()
     await page.waitForTimeout(3000)
 
     await expect(page).toHaveURL(/\/purchase-orders\/new$/)
@@ -63,19 +63,13 @@ test.describe('AUT-1556: vendor pick is only a selection', () => {
     expect(posts).toHaveLength(0)
     await testInfo.attach('po-create-vendor-picked-no-post-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: 'Zurück' }).click()
-    await page.waitForTimeout(1500)
-    await expect(page).toHaveURL(/\/purchase-orders\/new$/)
-    expect(posts).toHaveLength(0)
     expect(errors).toEqual([])
-    await testInfo.attach('po-create-back-no-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('"Bestellung anlegen" creates once and lands in the detail with focus in the part search', async ({ page }, testInfo) => {
     const { posts, errors } = await mockFlow(page)
     await page.goto('/purchase-orders/new')
-    await page.getByRole('button', { name: 'Mahle' }).click()
-    await page.getByRole('button', { name: /Mahle Parts Direct/ }).click()
+    await page.getByRole('option', { name: /Mahle Parts Direct/ }).click()
     await page.getByRole('button', { name: 'Bestellung anlegen' }).click()
 
     await expect(page).toHaveURL(/\/purchase-orders\/po-new/)

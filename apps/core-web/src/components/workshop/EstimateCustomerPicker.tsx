@@ -13,10 +13,12 @@ type EstimateCustomerPickerProps = {
   customerId: string
   customerName: string
   onChange: (customer: { id: string; name: string } | null) => void
+  /** Button text while no customer is chosen; the list filter says "all customers". */
+  emptyLabel?: string
 }
 
 /** Searches customers on the server while typing; the chosen one is shown by name and can be cleared. */
-export function EstimateCustomerPicker({ customerId, customerName, onChange }: EstimateCustomerPickerProps) {
+export function EstimateCustomerPicker({ customerId, customerName, onChange, emptyLabel }: EstimateCustomerPickerProps) {
   const { t } = useTranslation('workshop')
   const [open, setOpen] = useState(false)
   const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open)
@@ -32,7 +34,7 @@ export function EstimateCustomerPicker({ customerId, customerName, onChange }: E
             aria-label={t('estimateList.filters.customer')}
             className="min-w-0 flex-1 justify-between max-sm:min-h-11 sm:w-56 sm:flex-none"
           >
-            <span className="truncate">{customerId ? customerName : t('estimateList.filters.customerAll')}</span>
+            <span className="truncate">{customerId ? customerName : (emptyLabel ?? t('estimateList.filters.customerAll'))}</span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>

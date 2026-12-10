@@ -61,6 +61,12 @@ describe('SalesService', () => {
     customer: {
       findFirst: jest.fn(),
     },
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue({ country_iso: 'AT' }),
+    },
+    site: {
+      findFirst: jest.fn(),
+    },
     catalogItem: {
       findMany: jest.fn(),
     },
@@ -142,6 +148,37 @@ describe('SalesService', () => {
 
     expect(result.vehicle).not.toHaveProperty('identity_resolution_generation');
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
+  });
+
+  it('AUT-1629: findOne loads invoice lines in document order and returns them unchanged', async () => {
+    const lines = ['E', 'D', 'C', 'B', 'A'].map((id, position) => ({
+      id,
+      position,
+    }));
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      vehicle: null,
+      items: lines,
+    });
+
+    const result = await service.findOne('invoice-1');
+
+    expect(mockPrisma.invoice.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          items: {
+            orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+          },
+        }),
+      }),
+    );
+    expect(result.items.map((item: { id: string }) => item.id)).toEqual([
+      'E',
+      'D',
+      'C',
+      'B',
+      'A',
+    ]);
   });
 
   it('returns 409 when finalizing a stale DRAFT invoice', async () => {
@@ -290,7 +327,13 @@ describe('SalesService', () => {
         status: InvoiceStatus.DRAFT,
         sales_order_id: 'so-1',
         total_gross: new Prisma.Decimal('-60'),
-        items: [{ description: '  ', quantity: new Prisma.Decimal('1') }],
+        items: [
+          {
+            description: '  ',
+            quantity: new Prisma.Decimal('1'),
+            tax_rate: new Prisma.Decimal('20'),
+          },
+        ],
       };
       mockPrisma.invoice.findFirst.mockResolvedValue(draft);
       await expectCode(
@@ -299,9 +342,38 @@ describe('SalesService', () => {
       );
 
       draft.items = [
-        { description: 'Labor', quantity: new Prisma.Decimal('1') },
+        {
+          description: 'Labor',
+          quantity: new Prisma.Decimal('1'),
+          tax_rate: new Prisma.Decimal('20'),
+        },
       ];
       await expectCode(service.finalize('inv-1'), 'INVOICE_TOTAL_NEGATIVE');
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a stored 33 % rate on finalize with the line number (AUT-1607)', async () => {
+      mockPrisma.invoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        status: InvoiceStatus.DRAFT,
+        sales_order_id: 'so-1',
+        total_gross: new Prisma.Decimal('60'),
+        items: [
+          {
+            description: 'A',
+            quantity: new Prisma.Decimal('1'),
+            tax_rate: new Prisma.Decimal('20'),
+          },
+          {
+            description: 'B',
+            quantity: new Prisma.Decimal('1'),
+            tax_rate: new Prisma.Decimal('33'),
+          },
+        ],
+      });
+      await expect(service.finalize('inv-1')).rejects.toMatchObject({
+        response: { code: 'INVOICE_ITEM_TAX_RATE_NOT_ALLOWED', line: 2 },
+      });
       expect(tx.invoice.updateMany).not.toHaveBeenCalled();
     });
   });

@@ -19,12 +19,16 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
-import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
-import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
+import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { reloadInvoiceForResponse } from './invoice-reload.helpers.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import {
+  assertDraftMatchesOrder,
+  loadLockedOrderForDraft,
+} from './invoice-draft-staleness.helpers.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
@@ -105,7 +109,7 @@ export async function executeIssueInvoice(
   const initialInvoice = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId },
     include: {
-      items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,
@@ -118,6 +122,13 @@ export async function executeIssueInvoice(
 
   assertInvoiceEligibleForIssue(initialInvoice);
 
+  // AUT-2422: task rows are locked first (as in draft creation), then the invoice row.
+  const lockedOrder = await loadLockedOrderForDraft(
+    tx,
+    tenantId,
+    initialInvoice,
+  );
+
   const commitmentContext = await snapshotCommit.lockCommitmentContext(
     tx,
     tenantId,
@@ -129,7 +140,7 @@ export async function executeIssueInvoice(
   const invoice = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId },
     include: {
-      items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
       customer: true,
       vehicle: true,
       workshop_order: true,
@@ -142,6 +153,7 @@ export async function executeIssueInvoice(
 
   assertInvoiceEligibleForIssue(invoice);
   assertInvoicePayerMatchesOrder(invoice);
+  await assertDraftMatchesOrder(tx, tenantId, invoice, lockedOrder);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({
@@ -226,24 +238,5 @@ export async function executeIssueInvoice(
     );
   }
 
-  const updated = await tx.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId },
-    include: {
-      items: { orderBy: { createdAt: 'asc' } },
-      customer: true,
-      vehicle: true,
-      workshop_order: true,
-    },
-  });
-
-  if (!updated) {
-    throw new NotFoundException('Invoice not found');
-  }
-
-  return omitInvoiceSnapshot({
-    ...updated,
-    vehicle: updated.vehicle
-      ? stripVehicleIdentityResolutionState(updated.vehicle)
-      : updated.vehicle,
-  });
+  return reloadInvoiceForResponse(tx, { id: invoiceId, tenant_id: tenantId });
 }

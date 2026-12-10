@@ -1,9 +1,16 @@
+import { jest as esmJest } from '@jest/globals';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, WorkshopOrderStatus } from '@prisma/client';
-import {
-  assertInvoiceEligibleForIssue,
-  executeIssueInvoice,
-} from './invoice-issue.helpers.js';
+
+esmJest.unstable_mockModule('./invoice-draft-staleness.helpers.js', () => ({
+  loadLockedOrderForDraft: async () => ({ id: 'wo-1' }),
+  assertDraftMatchesOrder: async () => undefined,
+  executeRegenerateDraftInvoice: async () => undefined,
+  executeDiscardDraftInvoice: async () => undefined,
+}));
+
+const { assertInvoiceEligibleForIssue, executeIssueInvoice } =
+  await import('./invoice-issue.helpers.js');
 
 describe('invoice-issue.helpers', () => {
   describe('assertInvoiceEligibleForIssue', () => {
@@ -147,6 +154,22 @@ describe('invoice-issue.helpers', () => {
           lockInvoiceRow: false,
         }),
       );
+      for (const call of [1, 2]) {
+        expect(mockTx.invoice.findFirst).toHaveBeenNthCalledWith(
+          call,
+          expect.objectContaining({
+            include: expect.objectContaining({
+              items: {
+                orderBy: [
+                  { position: 'asc' },
+                  { createdAt: 'asc' },
+                  { id: 'asc' },
+                ],
+              },
+            }),
+          }),
+        );
+      }
       expect(mockSnapshotCommit.persistV2Snapshot).toHaveBeenCalled();
       expect(mockTx.invoice.updateMany).toHaveBeenCalledWith({
         where: { id: 'inv-1', tenant_id: 'tenant-1' },

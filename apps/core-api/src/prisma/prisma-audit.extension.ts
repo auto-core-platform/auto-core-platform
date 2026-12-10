@@ -143,6 +143,7 @@ export const AUDITED_MODELS = new Set([
   'VehicleMedia',
   'VehicleInspectionRecord',
   'PickerlContactLog',
+  'PickerlHiddenVehicle',
   'WorkshopOpeningHour',
   'WorkshopHoliday',
   'LegalEntity',
@@ -159,6 +160,7 @@ export const AUDITED_MODELS = new Set([
   'PartsRequisitionLine',
   'LoanerVehicle',
   'LoanerBooking',
+  'StockTransfer',
 ]);
 
 function extractEntityId(value: unknown): string | undefined {

@@ -49,3 +49,15 @@ export function startOfMonthUtc(anchor: YearMonth): Date {
 export function compareUtcDates(a: Date, b: Date): number {
   return a.getTime() - b.getTime();
 }
+
+const VIENNA_DAY_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Vienna',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** Calendar day (YYYY-MM-DD) of an instant in Vienna; used for follow-up dates. */
+export function toViennaDayString(instant: Date): string {
+  return VIENNA_DAY_FORMAT.format(instant);
+}

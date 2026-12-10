@@ -6,6 +6,9 @@ import {
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
+import deCommon from '../../../locales/de/common.json' with { type: 'json' };
+import { trackErrors } from './utils/track-errors';
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 
@@ -25,6 +28,7 @@ import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
  */
 
 const CUSTOMER_ID = 'cust-detail-001';
+const editLabel = (field: string) => deCommon.contactValue.editContact.replace('{{field}}', field);
 
 test.describe('Blueprint: Customer Detail Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -365,7 +369,7 @@ test.describe('Blueprint: Customer Detail Page', () => {
     // Click the displayed email text to enter editing mode.
     // InlineEdit renders a <button> wrapping the display value; the aria-labelled
     // <input> only appears after clicking.
-    await page.getByText('old@example.com').click();
+    await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.email) }).click();
 
     // The InlineEdit now shows an <Input> with aria-label="Customer email"
     const input = page.getByLabel(DE_CUSTOMERS.detail.aria.email);
@@ -424,7 +428,7 @@ test.describe('Customer contact editor on a phone (AUT-883)', () => {
       );
       await page.goto(`/customers/${CUSTOMER_ID}`);
 
-      await page.getByRole('button', { name: '+43 123 456 789' }).click();
+      await page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) }).click();
 
       const editor = page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone });
       expect((await editor.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -1175,6 +1179,12 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
 
 test.describe('AUT-1114: Invoice detail loading skeleton & transition without empty gap', () => {
   const INVOICE_ID = 'inv-aut-1114';
+  // The route skeleton can be in the DOM twice for a moment, and that is expected. While the
+  // sales/finance locale bundle loads, LazyNamespaceLayout renders a DetailSkeleton, and React
+  // commits it. When the bundle is ready, the lazy page chunk suspends. The route Suspense boundary
+  // then hides the committed skeleton with display: none and shows its own DetailSkeleton fallback.
+  // The user and the accessibility tree see only one, so the tests check the visible one.
+  const ROUTE_SKELETON_SELECTOR = '#main-content [role="status"][aria-busy="true"]';
 
   const sampleInvoice = {
     id: INVOICE_ID,
@@ -1294,8 +1304,9 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     await openLink.click();
     await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}`));
 
-    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]');
-    await expect(skeleton).toBeVisible();
+    const skeleton = page.locator(ROUTE_SKELETON_SELECTOR);
+    const visibleSkeleton = skeleton.filter({ visible: true });
+    await expect(visibleSkeleton).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
     await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
 
@@ -1305,7 +1316,7 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(skeleton).toBeVisible();
+    await expect(visibleSkeleton).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
     await testInfo.attach('aut-1114-invoice-detail-skeleton-de-375', {
       body: await page.screenshot(),
@@ -1361,7 +1372,7 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
 
-    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]');
+    const skeleton = page.locator(ROUTE_SKELETON_SELECTOR).filter({ visible: true });
     await expect(skeleton).toBeVisible();
     await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
 
@@ -1643,3 +1654,62 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
   });
 });
 
+
+// AUT-1766: phone and e-mail are links; editing starts only from the pencil button.
+test.describe('Customer contact links (AUT-1766)', () => {
+  for (const width of [375, 1280]) {
+    test(`${width}px: phone is a tel: link, a click opens no editor, only the pencil edits (≥44px at 375)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page);
+      await ensureDefaultScopeContextHandshake(page);
+      // Shell calls this flow does not care about answer empty, so the error check only sees real failures.
+      for (const path of ['/api/me/sites', '/api/saved-views', `/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`, `/api/customers/${CUSTOMER_ID}/notes`, '/api/finance/receivables/summary']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        );
+      }
+      await page.setViewportSize({ width, height: 844 });
+      await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockCustomerDetailResponse({ id: CUSTOMER_ID, phone: '+43 660 1234567', email: 'steiner@example.com' }),
+          ),
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+        }),
+      );
+      await page.goto(`/customers/${CUSTOMER_ID}`);
+
+      const phone = page.locator('a[href^="tel:"]');
+      await expect(phone).toHaveAttribute('href', 'tel:+436601234567');
+      await expect(page.locator('a[href^="mailto:"]')).toHaveAttribute('href', 'mailto:steiner@example.com');
+
+      await phone.evaluate((el) => el.addEventListener('click', (event) => event.preventDefault()));
+      await phone.click();
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
+
+      const pencil = page.getByRole('button', { name: editLabel(DE_CUSTOMERS.detail.aria.phone) });
+      if (width === 375) expect((await pencil.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      await testInfo.attach(`customer-contact-links-de-${width}`, {
+        body: await page.locator('a[href^="tel:"]').locator('xpath=ancestor::div[contains(@class,"space-y-4")][1]').screenshot(),
+        contentType: 'image/png',
+      });
+
+      await pencil.click();
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.detail.aria.phone })).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+  }
+});
