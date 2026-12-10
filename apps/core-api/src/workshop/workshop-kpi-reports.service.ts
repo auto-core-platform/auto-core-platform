@@ -28,6 +28,7 @@ import {
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
 import type {
+  WorkshopKpiOpenLaborEntryDto,
   WorkshopKpiReportQueryDto,
   WorkshopKpiReportResponseDto,
   WorkshopKpiReportRowDto,
@@ -511,20 +512,38 @@ function addClockedHours(
   }
 }
 
+/**
+ * AUT-1970: open entries count in the period of their start, or in the first
+ * period when they started before the range (they are still open then).
+ */
 function addOpenEntries(
   buckets: ReportBuckets,
   entries: ReportData['openEntries'],
-): void {
+  rangeStart: Date,
+): WorkshopKpiOpenLaborEntryDto[] {
+  const listed: WorkshopKpiOpenLaborEntryDto[] = [];
   for (const entry of entries) {
-    if (!buckets.mechanics.has(entry.employee_id)) continue;
+    const mechanic = buckets.mechanics.get(entry.employee_id);
+    if (!mechanic) continue;
     buckets.reportMechanicIds.add(entry.employee_id);
-    const accumulator = bucketFor(
-      buckets,
-      entry.employee_id,
-      periodForInstant(buckets, entry.started_at),
+    const counted = new Date(
+      Math.max(entry.started_at.getTime(), rangeStart.getTime()),
     );
+    const period = periodForInstant(buckets, counted);
+    const accumulator = bucketFor(buckets, entry.employee_id, period);
     if (accumulator) accumulator.openEntries += 1;
+    listed.push({
+      id: entry.id,
+      period,
+      mechanic_id: entry.employee_id,
+      mechanic_name: mechanic.mechanicName,
+      started_at: entry.started_at.toISOString(),
+      task_title: entry.workshop_task.title,
+      workshop_order_id: entry.workshop_task.workshop_order.id,
+      order_number: entry.workshop_task.workshop_order.order_number,
+    });
   }
+  return listed;
 }
 
 function indexLineTypes(tasks: ReportOrder['tasks']): LineTypeIndex {
@@ -894,7 +913,11 @@ export class WorkshopKpiReportsService {
       rangeStart,
       rangeEnd,
     );
-    addOpenEntries(buckets, data.openEntries);
+    const openLaborEntries = addOpenEntries(
+      buckets,
+      data.openEntries,
+      rangeStart,
+    );
     const invoiceTotals = addInvoices(buckets, data.invoices, data.creditNotes);
     addCreditNotes(buckets, data.creditNotes, invoiceTotals);
     const entries = reportEntries(buckets);
@@ -920,6 +943,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
+      open_labor_entries: openLaborEntries,
     };
   }
 
@@ -1020,13 +1044,25 @@ export class WorkshopKpiReportsService {
         where: {
           tenant_id: tenantId,
           ended_at: null,
-          started_at: { gte: rangeStart, lt: rangeEnd },
+          // AUT-1970: forgotten entries started before `from` still run.
+          started_at: { lt: rangeEnd },
           workshop_task: {
             tenant_id: tenantId,
             workshop_order: { tenant_id: tenantId, site_id: query.siteId },
           },
         },
-        select: { employee_id: true, started_at: true },
+        orderBy: { started_at: 'asc' },
+        select: {
+          id: true,
+          employee_id: true,
+          started_at: true,
+          workshop_task: {
+            select: {
+              title: true,
+              workshop_order: { select: { id: true, order_number: true } },
+            },
+          },
+        },
       }),
       this.prisma.invoice.findMany({
         where: {

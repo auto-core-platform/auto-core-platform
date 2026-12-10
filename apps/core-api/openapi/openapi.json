@@ -44048,6 +44048,47 @@
           "slow_movers"
         ]
       },
+      "WorkshopKpiOpenLaborEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "mechanic_id": {
+            "type": "string"
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "task_title": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "period",
+          "mechanic_id",
+          "mechanic_name",
+          "started_at",
+          "task_title",
+          "workshop_order_id",
+          "order_number"
+        ]
+      },
       "WorkshopKpiReportResponseDto": {
         "type": "object",
         "properties": {
@@ -44065,13 +44106,21 @@
           },
           "parts_turnover": {
             "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+          },
+          "open_labor_entries": {
+            "description": "Labor entries without end that started before the range end, including entries started before `from`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiOpenLaborEntryDto"
+            }
           }
         },
         "required": [
           "data",
           "meta",
           "totals",
-          "parts_turnover"
+          "parts_turnover",
+          "open_labor_entries"
         ]
       },
       "WorkshopMechanicFindingMediaDto": {

@@ -149,10 +149,7 @@ describe('WorkshopKpiReportsService', () => {
           started_at: new Date('2026-01-03T01:00:00.000Z'),
           ended_at: new Date('2026-01-03T07:00:00.000Z'),
         }])
-        .mockResolvedValueOnce([{
-          employee_id: 'employee-1',
-          started_at: new Date('2026-01-03T08:00:00.000Z'),
-        }]) },
+        .mockResolvedValueOnce([openEntry('employee-1', '2026-01-03T08:00:00.000Z')]) },
       invoice: { findMany: jest.fn().mockResolvedValue([
         {
           id: 'invoice-1',
@@ -335,13 +332,15 @@ describe('WorkshopKpiReportsService', () => {
       activeSchedule,
       formerSchedule,
     ]);
-    prisma.laborEntry.findMany.mockResolvedValue([
-      {
-        employee_id: 'former-mechanic',
-        started_at: new Date('2026-01-05T08:00:00.000Z'),
-        ended_at: new Date('2026-01-05T10:00:00.000Z'),
-      },
-    ]);
+    prisma.laborEntry.findMany
+      .mockResolvedValueOnce([
+        {
+          employee_id: 'former-mechanic',
+          started_at: new Date('2026-01-05T08:00:00.000Z'),
+          ended_at: new Date('2026-01-05T10:00:00.000Z'),
+        },
+      ])
+      .mockResolvedValueOnce([]);
 
     const report = await service.getReport({
       siteId: 'site-1',
@@ -399,6 +398,18 @@ type ReportFixture = {
   invoices?: unknown[];
   creditNotes?: unknown[];
 };
+
+function openEntry(employeeId: string, startedAt: string) {
+  return {
+    id: `open-${employeeId}`,
+    employee_id: employeeId,
+    started_at: new Date(startedAt),
+    workshop_task: {
+      title: 'Brake job',
+      workshop_order: { id: 'order-1', order_number: 'WO-1' },
+    },
+  };
+}
 
 function reportService(fixture: ReportFixture) {
   const prisma = {
@@ -595,8 +606,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         { employee_id: 'm1', started_at: new Date('2026-01-30T08:00:00.000Z'), ended_at: null },
       ],
       openEntries: [
-        { employee_id: 'm1', started_at: new Date('2026-02-02T23:30:00.000Z') },
-        { employee_id: 'ghost', started_at: new Date('2026-01-30T08:00:00.000Z') },
+        openEntry('m1', '2026-02-02T23:30:00.000Z'),
+        openEntry('ghost', '2026-01-30T08:00:00.000Z'),
       ],
       invoices: [
         {
@@ -657,6 +668,12 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         closed_orders: 1, average_net_revenue_per_order: '170.00', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      open_labor_entries: [
+        {
+          id: 'open-m1', period: '2026-W06', mechanic_id: 'm1', mechanic_name: 'Mechanic One', started_at: '2026-02-02T23:30:00.000Z',
+          task_title: 'Brake job', workshop_order_id: 'order-1', order_number: 'WO-1',
+        },
+      ],
     });
 
     const rangeStart = new Date('2026-01-28T23:00:00.000Z');
@@ -701,10 +718,21 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       where: {
         tenant_id: 'tenant-1',
         ended_at: null,
-        started_at: { gte: rangeStart, lt: rangeEnd },
+        started_at: { lt: rangeEnd },
         workshop_task: scopedTask,
       },
-      select: { employee_id: true, started_at: true },
+      orderBy: { started_at: 'asc' },
+      select: {
+        id: true,
+        employee_id: true,
+        started_at: true,
+        workshop_task: {
+          select: {
+            title: true,
+            workshop_order: { select: { id: true, order_number: true } },
+          },
+        },
+      },
     });
     expect(prisma.invoice.findMany).toHaveBeenCalledWith({
       where: {
@@ -808,7 +836,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         // Entirely before the range: no hours, but the mechanic is still listed.
         { employee_id: 'm4', started_at: new Date('2026-03-01T20:00:00.000Z'), ended_at: new Date('2026-03-01T21:00:00.000Z') },
       ],
-      openEntries: [{ employee_id: 'm2', started_at: new Date('2026-03-02T09:00:00.000Z') }],
+      openEntries: [openEntry('m2', '2026-03-02T09:00:00.000Z')],
       invoices: [
         {
           id: 'invoice-1',
@@ -906,6 +934,12 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         closed_orders: 2, average_net_revenue_per_order: '172.50', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      open_labor_entries: [
+        {
+          id: 'open-m2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', started_at: '2026-03-02T09:00:00.000Z',
+          task_title: 'Brake job', workshop_order_id: 'order-1', order_number: 'WO-1',
+        },
+      ],
     });
   });
 
@@ -917,7 +951,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         { id: 'o1', name: 'Open only', is_active: true },
       ],
       schedules: [siteSchedule('m1')],
-      openEntries: [{ employee_id: 'o1', started_at: new Date('2026-03-02T09:00:00.000Z') }],
+      openEntries: [openEntry('o1', '2026-03-02T09:00:00.000Z')],
       invoices: [{
         id: 'invoice-1',
         date: new Date('2026-03-02T15:00:00.000Z'),
@@ -964,6 +998,34 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
+  });
+
+  it('AUT-1970: counts and lists an open entry that started before the range, scoped by tenant and site', async () => {
+    const { service, prisma } = reportService({
+      employees: [{ id: 'm1', name: 'Florian', is_active: true }],
+      schedules: [siteSchedule('m1')],
+      openEntries: [openEntry('m1', '2026-10-01T08:00:00.000Z')],
+    });
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-11-07', to: '2026-12-06', groupBy: 'mechanic',
+    });
+
+    expect(report.data[0]).toMatchObject({ mechanic_id: 'm1', open_labor_entry_count: 1 });
+    expect(report.totals.open_labor_entry_count).toBe(1);
+    expect(report.open_labor_entries).toEqual([
+      {
+        id: 'open-m1', period: '2026-11-07–2026-12-06', mechanic_id: 'm1', mechanic_name: 'Florian',
+        started_at: '2026-10-01T08:00:00.000Z', task_title: 'Brake job',
+        workshop_order_id: 'order-1', order_number: 'WO-1',
+      },
+    ]);
+    const where = prisma.laborEntry.findMany.mock.calls
+      .map(([args]) => args.where)
+      .find((w: { ended_at: unknown }) => w.ended_at === null);
+    expect(where.started_at).toEqual({ lt: expect.any(Date) });
+    expect(where.tenant_id).toBe('tenant-1');
+    expect(where.workshop_task.workshop_order).toEqual({ tenant_id: 'tenant-1', site_id: 'site-1' });
   });
 
   describe('availability stops at today', () => {

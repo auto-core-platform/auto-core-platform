@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatNumber } from '@/lib/format'
 import { formatKpiPeriod, money, number } from './workshop-kpi-format'
+import { OpenEntriesCell } from './workshop-kpi-open-entries'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
 
@@ -90,7 +91,7 @@ export function KpiFilters({
 
 type LaborRow = WorkshopKpiReport['data'][number]
 
-function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
+function LaborRowCells({ row, missing, report }: { row: LaborRow; missing: string; report: WorkshopKpiReport }) {
   const { t } = useTranslation(['reports', 'common'])
 
   return (
@@ -111,7 +112,9 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
       <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
-      <TableCell>{row.open_labor_entry_count}</TableCell>
+      <TableCell>
+        <OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />
+      </TableCell>
     </>
   )
 }
@@ -125,7 +128,7 @@ function LaborBody({ report, isLoading, missing }: { report: WorkshopKpiReport |
 
   return rows.map((row) => (
     <TableRow key={row.key}>
-      <LaborRowCells row={row} missing={missing} />
+      <LaborRowCells row={row} missing={missing} report={report} />
     </TableRow>
   ))
 }

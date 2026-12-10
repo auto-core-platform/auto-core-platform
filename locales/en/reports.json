@@ -1,5 +1,11 @@
 {
   "workshopKpi": {
+    "openEntries": {
+      "title": "Open time entries",
+      "trigger": "Show {{count}} open time entries",
+      "since": "running since {{when}}",
+      "stale": "over 24 h"
+    },
     "untilToday": "KPIs up to today ({{date}})",
     "pageTitle": "Workshop KPIs",
     "pageDescription": "Utilisation, productivity, and parts turnover.",
