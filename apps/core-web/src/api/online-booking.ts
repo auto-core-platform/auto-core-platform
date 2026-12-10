@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth, getApiErrorBody } from './api-error'
 import { authSessionKeys } from './auth-session'
@@ -123,8 +123,33 @@ export const BOOKING_REQUEST_REJECT_REASONS: readonly BookingRequestRejectReason
   'OTHER',
 ]
 
+export type BookingRequestHistoryItem = components['schemas']['BookingRequestHistoryItemDto']
+type BookingRequestHistoryPage = components['schemas']['BookingRequestHistoryResponseDto']
+
 export const bookingRequestKeys = {
   all: ['online-booking', 'requests'] as const,
+  history: (q: string) => [...bookingRequestKeys.all, 'history', q] as const,
+}
+
+/** AUT-1891: decided and expired requests, newest first, cursor-paged. */
+export function useBookingRequestHistory(q: string, options?: { enabled?: boolean }) {
+  return useInfiniteQuery({
+    queryKey: bookingRequestKeys.history(q),
+    enabled: options?.enabled ?? true,
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams()
+      if (q) params.set('q', q)
+      if (pageParam) params.set('cursor', pageParam)
+      const query = params.toString()
+      return fetchJsonWithAuth<BookingRequestHistoryPage>(
+        `/api/online-booking/requests/history${query ? `?${query}` : ''}`,
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      )
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  })
 }
 
 export function useBookingRequests(options?: { enabled?: boolean }) {

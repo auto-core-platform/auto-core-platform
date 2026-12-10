@@ -304,6 +304,98 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(decisions[0]?.body).toEqual({ reason: 'NO_CAPACITY' })
   })
 
+  test('AUT-1891: WHEN an advisor rejected a request THEN it is found in the done tab with reason and date, search filters it and the filter stays in the URL', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const rejected = {
+      id: 'req-1',
+      customerName: 'Erika Muster',
+      email: 'erika@example.com',
+      plate: 'W 123 AB',
+      vehicleLabel: 'VW Golf',
+      appointmentTypeName: '§57a-Begutachtung',
+      slotStartAt: '2026-12-10T09:00:00.000Z',
+      status: 'REJECTED',
+      reason: 'NO_CAPACITY',
+      decidedAt: '2026-12-09T08:30:00.000Z',
+      orderId: null,
+      orderNumber: null,
+    }
+    const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
+    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED' }
+    const searches: string[] = []
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') ?? ''
+      searches.push(q)
+      const needle = q.toLowerCase()
+      const items = [rejected, accepted, lapsed].filter(
+        (item) => !needle || `${item.customerName} ${item.plate} ${item.email}`.toLowerCase().includes(needle),
+      )
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items, nextCursor: null, expiredThisWeek: 1 }),
+      })
+    })
+    const consoleErrors: string[] = []
+    // Resource-load lines (unmocked background calls) are judged below by URL and status instead.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    const failedRequests: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
+        failedRequests.push(response.url())
+      }
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('tab', { name: de.tabDone }).click()
+      await expect(page).toHaveURL(/tab=done/)
+      const cards = page.getByTestId('booking-request-history-card')
+      await expect(cards).toHaveCount(3)
+      await expect(cards.first()).toContainText(de.reasons.NO_CAPACITY)
+      await expect(cards.first()).toContainText(de.status.REJECTED)
+      await expect(cards.nth(1).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-7')
+      await expect(page.getByTestId('booking-requests-expired-week')).toContainText('1')
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(page.getByRole('tab', { name: de.tabDone }))
+      await attach(page, testInfo, `booking-requests-done-de-${width}`)
+
+      await page.getByTestId('booking-requests-search').fill('w 777')
+      await expect(page).toHaveURL(/q=w\+777|q=w%20777/)
+      await expect(cards).toHaveCount(1)
+      await expect(cards.first()).toContainText('Lena Huber-Schmid')
+      await attach(page, testInfo, `booking-requests-done-search-de-${width}`)
+
+      await page.reload()
+      await expect(page.getByTestId('booking-requests-search')).toHaveValue('w 777')
+      await expect(cards).toHaveCount(1)
+
+      await page.getByTestId('booking-requests-search').fill('nichts')
+      await expect(page.getByText(de.historyNoMatch)).toBeVisible()
+      await attach(page, testInfo, `booking-requests-done-nomatch-de-${width}`)
+    }
+    expect(searches).toContain('w 777')
+    expect(consoleErrors).toEqual([])
+    expect(failedRequests).toEqual([])
+  })
+
+  test('AUT-1891: WHEN the history cannot be loaded THEN the error message shows', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'x' }) }),
+    )
+    await page.goto('/workshop/booking-requests?tab=done')
+    await expect(page.getByRole('alert')).toContainText(de.loadFailed)
+    await attach(page, testInfo, 'booking-requests-done-error-de-1280')
+  })
+
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
     const mock = await mockRequests(page, {
