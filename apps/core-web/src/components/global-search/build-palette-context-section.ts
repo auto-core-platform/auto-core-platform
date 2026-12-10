@@ -243,7 +243,7 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   const fleetItems = mapRegistryActionsToPalette(
     createLoanerFleetActions(workshop),
     input.access,
-    { vehicle: vehicle ? { id: vehicle.id } : null },
+    { vehicle: vehicle ? { id: vehicle.id, displayName: vehicle.displayName, status: vehicle.status, active: vehicle.active } : null },
     input.runContexts.workshop,
     describe,
   )

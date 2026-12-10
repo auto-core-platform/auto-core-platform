@@ -47014,7 +47014,8 @@
             "nullable": true
           },
           "insuranceNote": {
-            "type": "object"
+            "type": "string",
+            "nullable": true
           },
           "active": {
             "type": "boolean"

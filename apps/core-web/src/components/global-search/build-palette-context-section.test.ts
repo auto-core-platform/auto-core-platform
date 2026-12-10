@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
-import type { LoanerBooking } from '@/api/loaner-vehicles'
+import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { Invoice, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
@@ -667,6 +667,62 @@ describe('loaner booking protocol print in Cmd+K', () => {
     } finally {
       printSpy.mockRestore()
     }
+  })
+})
+
+describe('loaner fleet vehicle maintenance in Cmd+K', () => {
+  const fleet = [
+    { id: 'loaner-1', displayName: 'Scala', status: 'AVAILABLE', active: true },
+    { id: 'loaner-2', displayName: 'Golf', status: 'MAINTENANCE', active: true },
+  ] as unknown as LoanerVehicle[]
+
+  function fleetSection(role: FixtureRole, id: string) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'loaner_vehicle', id },
+      accessForRole(role),
+      '',
+      { loanerFleet: fleet, loanerBookings: [] },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { ids: section?.items.map((item) => item.id) ?? [], items: section?.items ?? [], navigate }
+  }
+
+  // WHEN an advisor opens Cmd+K on a bookable loaner THEN workshop, retire, edit and remove are offered and open the page action.
+  it('offers the fleet maintenance actions and opens the loaner page with the action id', () => {
+    const { ids, items, navigate } = fleetSection('SALES', 'loaner-1')
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        ENTITY_ACTION_IDS.loanerVehicleEdit,
+        ENTITY_ACTION_IDS.loanerVehicleMaintenance,
+        ENTITY_ACTION_IDS.loanerVehicleRetire,
+        ENTITY_ACTION_IDS.loanerVehicleRemove,
+      ]),
+    )
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerVehicleAvailable)
+    items.find((item) => item.id === ENTITY_ACTION_IDS.loanerVehicleMaintenance)?.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerVehicle.maintenance')
+  })
+
+  it('offers "available again" instead of "in workshop" for a vehicle in the workshop', () => {
+    const { ids } = fleetSection('ADMIN', 'loaner-2')
+    expect(ids).toContain(ENTITY_ACTION_IDS.loanerVehicleAvailable)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerVehicleMaintenance)
+  })
+
+  it('withholds the maintenance actions from a technician', () => {
+    const { ids } = fleetSection('TECH', 'loaner-1')
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerVehicleEdit)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerVehicleRemove)
   })
 })
 
