@@ -5,7 +5,7 @@ import { useAccess } from '@/access/use-access'
 import {
   canCreateBillFromPurchaseOrder,
   canCreatePurchaseOrder,
-  canUpdateVendor,
+  canOpenDataImport,
 } from '@/features/actions/action-role-predicates'
 import { Button } from '@/components/ui/button'
 
@@ -15,7 +15,7 @@ export function VendorDetailActions({ vendorId }: { vendorId: string }) {
   const access = useAccess()
   return (
     <>
-      {canUpdateVendor(access) && (
+      {canOpenDataImport(access) && (
         <Button variant='outline' className='max-sm:min-h-11' asChild>
           <Link
             to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendorId}`}

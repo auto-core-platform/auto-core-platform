@@ -56,6 +56,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   let siteId: string;
   let typeId: string;
   let bayId: string;
+  let otherSiteId: string;
+  let foreignBayId: string;
+  let foreignTenantId: string | undefined;
   let adminToken: string;
   let salesToken: string;
   let techToken: string;
@@ -118,9 +121,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         plate: 'W 123 AB',
         plate_normalized: `W${id.slice(0, 6).toUpperCase()}`,
         // Unique per request: customers created by earlier accepts must not match later requests by phone.
-        phone:
-          options.phone ??
-          `+43 660 ${(phoneCounter += 1)}`,
+        phone: options.phone ?? `+43 660 ${(phoneCounter += 1)}`,
         vehicle_label: 'VW Golf',
         message: 'Brake noise',
         locale: 'de',
@@ -206,6 +207,35 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         },
       })
     ).id;
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { id: siteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    otherSiteId = (
+      await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: 'AUT1887-2',
+          name: 'Second site',
+          timezone: 'Europe/Vienna',
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+      })
+    ).id;
+    const foreignTenant = await createTestTenant(basePrisma, 'aut1887b');
+    foreignTenantId = foreignTenant.tenantId;
+    foreignBayId = (
+      await createTenantAwarePrisma(basePrisma, foreignTenantId).bay.create({
+        data: {
+          tenant_id: foreignTenantId,
+          site_id: await resolveTestMainSiteId(basePrisma, foreignTenantId),
+          name: 'Foreign bay',
+          sort_order: 1,
+        },
+      })
+    ).id;
     const authService = app.get(AuthService);
     adminToken = createTestAuthToken(authService, tenant, { role: 'ADMIN' });
     salesToken = await createMemberBearer(
@@ -238,6 +268,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   });
 
   afterAll(async () => {
+    if (foreignTenantId) {
+      await cleanupTestTenantGraph(basePrisma, foreignTenantId);
+    }
     if (tenantId) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
@@ -262,6 +295,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       bay_id: bayId,
       site_id: siteId,
       online_booking_request_id: id,
+      // AUT-1815: nobody measured km or fuel yet, so they are not captured (null), not 0.
+      odometer: null,
+      fuel_level: null,
     });
     expect(order.scheduled_start_at?.toISOString()).toBe(
       window.start.toISOString(),
@@ -296,6 +332,90 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       select: { vehicle: true },
     });
     expect(order.vehicle).toMatchObject({ make: '', model: '', year: 0 });
+  });
+
+  it('AUT-1884: WHEN a request is accepted THEN the order has a task named after the appointment type with its duration and the detail shows the online origin', async () => {
+    const { id } = await heldRequest();
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (res.body as { orderId: string }).orderId;
+    const tasks = await prisma.workshopTask.findMany({
+      where: { workshop_order_id: orderId, tenant_id: tenantId },
+    });
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ title: 'Hour', mechanic_notes: '60 min' });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(headers(salesToken))
+      .expect(200);
+    expect(detail.body.onlineBookingRequest).toMatchObject({
+      appointmentTypeName: 'Hour',
+      message: 'Brake noise',
+      vehicleLabel: 'VW Golf',
+    });
+    expect(typeof detail.body.onlineBookingRequest.receivedAt).toBe('string');
+  });
+
+  it('AUT-1884: WHEN a §57a request is accepted THEN the order gets the same §57a task and checklist as the Pickerl path', async () => {
+    const template =
+      (await prisma.inspectionTemplate.findFirst({
+        where: {
+          tenant_id: tenantId,
+          code: 'PICKERL_57A_PREP',
+          version: 1,
+          is_active: true,
+        },
+      })) ??
+      (await prisma.inspectionTemplate.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'PICKERL_57A_PREP',
+          title: '§57a preparation',
+          version: 1,
+          is_active: true,
+          items: {
+            create: [
+              {
+                code: 'LIGHTS',
+                label: 'Lights',
+                response_type: 'PASS_FAIL',
+                sort_order: 1,
+                is_required: true,
+                is_active: true,
+              },
+            ],
+          },
+        },
+      }));
+    const type57a = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: '§57a-Begutachtung',
+        seed_key: 'inspection_57a',
+        default_duration_minutes: 60,
+        is_online_bookable: true,
+      },
+    });
+    const { id } = await heldRequest();
+    await prisma.workshopBookingRequest.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: { appointment_type_id: type57a.id },
+    });
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (res.body as { orderId: string }).orderId;
+    const tasks = await prisma.workshopTask.findMany({
+      where: { workshop_order_id: orderId, tenant_id: tenantId },
+    });
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({
+      title: '§57a Begutachtung',
+      mechanic_notes: '60 min',
+    });
+    const inspections = await prisma.workshopInspection.findMany({
+      where: { workshop_task_id: tasks[0].id, tenant_id: tenantId },
+    });
+    expect(inspections).toHaveLength(1);
+    expect(inspections[0].inspection_template_id).toBe(template.id);
   });
 
   it('Scenario 2: WHEN an advisor rejects a hold THEN no order is created and the slot is free again', async () => {
@@ -390,6 +510,164 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         where: { tenant_id: tenantId, email: `hold-${id}@example.com` },
       }),
     ).toBe(0);
+  });
+
+  async function createBay(
+    name: string,
+    options: { siteId?: string; active?: boolean } = {},
+  ): Promise<string> {
+    return (
+      await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: options.siteId ?? siteId,
+          name,
+          sort_order: 9,
+          is_active: options.active ?? true,
+        },
+      })
+    ).id;
+  }
+
+  const otherSlot = (window: { start: Date; end: Date }) => ({
+    start: new Date(window.start.getTime() + 2 * DAY_MS),
+    end: new Date(window.end.getTime() + 2 * DAY_MS + HOUR_MS),
+  });
+
+  it('AUT-1887: WHEN an advisor accepts with another slot and bay THEN the order, the request and the mail carry the new window and the old hold is free', async () => {
+    const { id, window } = await heldRequest();
+    const otherBayId = await createBay('Bay 2');
+    const other = otherSlot(window);
+
+    const res = await post(salesToken, `${id}/accept`, {
+      bayId: otherBayId,
+      scheduledStartAt: other.start.toISOString(),
+      scheduledEndAt: other.end.toISOString(),
+    }).expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (res.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order).toMatchObject({
+      status: 'SCHEDULED',
+      bay_id: otherBayId,
+      site_id: siteId,
+      online_booking_request_id: id,
+    });
+    expect(order.scheduled_start_at?.toISOString()).toBe(
+      other.start.toISOString(),
+    );
+    expect(order.scheduled_end_at?.toISOString()).toBe(other.end.toISOString());
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored).toMatchObject({ status: 'ACCEPTED', bay_id: otherBayId });
+    expect(stored.scheduled_start_at?.toISOString()).toBe(
+      other.start.toISOString(),
+    );
+    expect(await slotIsFree(window)).toBe(true);
+
+    const mail = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, source_entity_id: id },
+    });
+    expect(mail.event_type).toBe('ONLINE_BOOKING_ACCEPTED');
+    const newDay = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      dateStyle: 'full',
+    }).format(other.start);
+    expect(mail.body).toContain(newDay);
+    const newTime = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      timeStyle: 'short',
+    }).format(other.start);
+    expect(mail.body).toContain(newTime);
+  });
+
+  it('AUT-1887: WHEN the chosen slot is occupied THEN accept answers 409 with the slot-taken code, creates no order and the request stays HELD on its original slot', async () => {
+    const { id, window } = await heldRequest();
+    const blocker = await heldRequest({ window: otherSlot(window) });
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`, {
+      bayId,
+      scheduledStartAt: otherSlot(window).start.toISOString(),
+      scheduledEndAt: otherSlot(window).end.toISOString(),
+    }).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+    expect(stored.scheduled_start_at?.toISOString()).toBe(
+      window.start.toISOString(),
+    );
+    await expectStatus(blocker.id, 'HELD');
+  });
+
+  it.each([
+    [
+      'only a start',
+      (w: { start: Date; end: Date }) => ({
+        scheduledStartAt: w.start.toISOString(),
+      }),
+    ],
+    [
+      'a reversed window',
+      (w: { start: Date; end: Date }) => ({
+        scheduledStartAt: w.end.toISOString(),
+        scheduledEndAt: w.start.toISOString(),
+      }),
+    ],
+  ])(
+    'AUT-1887: WHEN %s is sent THEN accept answers 400 and the request stays HELD',
+    async (_name, body) => {
+      const { id, window } = await heldRequest();
+      await post(salesToken, `${id}/accept`, body(window)).expect(400);
+      await expectStatus(id, 'HELD');
+    },
+  );
+
+  it.each(['unknown', 'other-site', 'other-tenant', 'inactive'] as const)(
+    'AUT-1887: WHEN the chosen bay is %s THEN accept answers 409 slot-taken, creates no order and the request stays HELD on its window',
+    async (kind) => {
+      const { id, window } = await heldRequest();
+      const bays = {
+        unknown: async () => randomUUID(),
+        'other-site': () =>
+          createBay(`Other site ${randomUUID()}`, { siteId: otherSiteId }),
+        'other-tenant': async () => foreignBayId,
+        inactive: () =>
+          createBay(`Inactive ${randomUUID()}`, { active: false }),
+      };
+      const chosenBayId = await bays[kind]();
+      const before = await orderCount();
+      const res = await post(salesToken, `${id}/accept`, {
+        bayId: chosenBayId,
+        scheduledStartAt: window.start.toISOString(),
+        scheduledEndAt: window.end.toISOString(),
+      }).expect(409);
+      expect(res.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+      expect(await orderCount()).toBe(before);
+      const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+      });
+      expect(stored).toMatchObject({ status: 'HELD', bay_id: bayId });
+      expect(stored.scheduled_start_at?.toISOString()).toBe(
+        window.start.toISOString(),
+      );
+    },
+  );
+
+  it('AUT-1887: WHEN a mechanic sends another slot THEN 403 and the request is untouched', async () => {
+    const { id, window } = await heldRequest();
+    await post(techToken, `${id}/accept`, {
+      scheduledStartAt: otherSlot(window).start.toISOString(),
+      scheduledEndAt: otherSlot(window).end.toISOString(),
+    }).expect(403);
+    await expectStatus(id, 'HELD');
   });
 
   it('Anti-criterion: WHEN the customer is blocked for orders THEN accept is refused, no order is created and the request stays HELD', async () => {

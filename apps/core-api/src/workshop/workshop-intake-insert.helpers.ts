@@ -114,8 +114,8 @@ export async function tryPromoteScheduledOrder(
     },
     data: {
       status: WorkshopOrderStatus.INTAKE,
-      odometer: dto.odometer ?? 0,
-      fuel_level: dto.fuelLevel ?? 0,
+      odometer: dto.odometer ?? null,
+      fuel_level: dto.fuelLevel ?? null,
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
     },
@@ -244,8 +244,8 @@ export async function insertWorkshopOrder(
         ? { bill_to_customer_id: params.billToCustomerId }
         : {}),
       vehicle_id: dto.vehicleId,
-      odometer: dto.odometer ?? 0,
-      fuel_level: dto.fuelLevel ?? 0,
+      odometer: dto.odometer ?? null,
+      fuel_level: dto.fuelLevel ?? null,
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...resolveOrderScheduleFields(booked, dto),
