@@ -4,6 +4,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import type { WorkshopSearchResponse } from '@/api/types'
 import { IntakeWriteGate } from './IntakeWriteGate'
+import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
 
 type SearchCustomer = WorkshopSearchResponse['data']['customers'][number]
 
@@ -43,19 +44,20 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
           <div className="mt-2 pl-2 border-l-2 space-y-2">
             <div className="text-sm font-medium">{t('intakeDashboard.vehiclesLabel')}</div>
             {customer.vehicles.map(v => (
-              <div key={v.id} className="text-sm flex justify-between items-center bg-card p-2 rounded border">
-                <span>{v.make} {v.model} ({v.plate})</span>
-                <IntakeWriteGate allowed={canCreateOrder}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    data-action-id={ENTITY_ACTION_IDS.customerStartService}
-                    className="h-7"
-                    onClick={() => onService({ id: v.id, description: `${v.make} ${v.model}`, customerId: customer.id })}
-                  >
-                    {t('intakeDashboard.service')}
-                  </Button>
-                </IntakeWriteGate>
+              <div key={v.id} className="text-sm flex flex-wrap justify-between items-center gap-2 bg-card p-2 rounded border">
+                <div className="min-w-0">
+                  <span>{v.make} {v.model} ({v.plate})</span>
+                  <IntakeActiveOrderLine order={v.active_order} />
+                </div>
+                <IntakeVehicleAction
+                  order={v.active_order}
+                  canCreateOrder={canCreateOrder}
+                  idleLabel={t('intakeDashboard.service')}
+                  variant="outline"
+                  className="h-7"
+                  actionId={ENTITY_ACTION_IDS.customerStartService}
+                  onStart={() => onService({ id: v.id, description: `${v.make} ${v.model}`, customerId: customer.id })}
+                />
               </div>
             ))}
           </div>

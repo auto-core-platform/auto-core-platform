@@ -1112,6 +1112,10 @@
       "today": "Today",
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
+      "total": "Total",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} free · {{percent}}",
+      "totalHigh": "High utilization",
       "inactiveBay": "inactive"
     },
     "dayView": {
@@ -1147,6 +1151,8 @@
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
+      "weekTotal": "Week total",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
       "loadError": "Could not load the capacity week.",
@@ -1233,7 +1239,11 @@
     "service": "Service",
     "noResults": "No results found.",
     "registerNew": "Register new vehicle",
-    "addVehicle": "+ Vehicle"
+    "addVehicle": "+ Vehicle",
+    "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
+    "openOrder": "Open order",
+    "acceptAppointment": "Accept appointment"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
