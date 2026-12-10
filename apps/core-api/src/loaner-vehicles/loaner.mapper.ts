@@ -1,5 +1,6 @@
 import type {
   Customer,
+  LegalEntity,
   LoanerBooking,
   LoanerBookingStatus,
   LoanerVehicle,
@@ -12,9 +13,42 @@ type LoanerVehicleWithVehicle = LoanerVehicle & {
 };
 
 type LoanerBookingWithRelations = LoanerBooking & {
-  customer?: Pick<Customer, 'id' | 'first_name' | 'last_name' | 'company_name'>;
-  loaner_vehicle?: Pick<LoanerVehicle, 'id' | 'display_name' | 'site_id'>;
+  customer?: Pick<
+    Customer,
+    'id' | 'first_name' | 'last_name' | 'company_name'
+  > &
+    Partial<
+      Pick<
+        Customer,
+        | 'phone'
+        | 'address_street'
+        | 'address_zip'
+        | 'address_city'
+        | 'address_country'
+      >
+    >;
+  licence_checked_by?: { id: string; name: string } | null;
+  loaner_vehicle?: Pick<LoanerVehicle, 'id' | 'display_name' | 'site_id'> &
+    Partial<Pick<LoanerVehicle, 'daily_rate_cents' | 'insurance_note'>> & {
+      vehicle?: Pick<
+        Vehicle,
+        'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'
+      >;
+      site?: { legal_entity: LoanerLegalEntityRow } | null;
+    };
 };
+
+type LoanerLegalEntityRow = Pick<
+  LegalEntity,
+  | 'name'
+  | 'address_street'
+  | 'address_line2'
+  | 'address_zip'
+  | 'address_city'
+  | 'phone'
+  | 'email'
+  | 'vat_id'
+>;
 
 export type LoanerVehicleResponse = {
   id: string;
@@ -64,11 +98,36 @@ export type LoanerBookingResponse = {
     firstName: string;
     lastName: string;
     companyName: string | null;
+    phone: string | null;
+    addressStreet: string | null;
+    addressZip: string | null;
+    addressCity: string | null;
+    addressCountry: string | null;
   };
+  licenceCheckedByName: string | null;
   loanerVehicle?: {
     id: string;
     displayName: string;
     siteId: string;
+    dailyRateCents: number | null;
+    insuranceNote: string | null;
+    vehicle: {
+      make: string;
+      model: string;
+      year: number;
+      plate: string | null;
+      vin: string | null;
+    } | null;
+    legalEntity: {
+      name: string;
+      addressStreet: string | null;
+      addressLine2: string | null;
+      addressZip: string | null;
+      addressCity: string | null;
+      phone: string | null;
+      email: string | null;
+      vatId: string | null;
+    } | null;
   };
 };
 
@@ -98,6 +157,22 @@ export function mapLoanerVehicle(
           },
         }
       : {}),
+  };
+}
+
+function mapLoanerLegalEntity(
+  entity: LoanerLegalEntityRow | undefined,
+): NonNullable<LoanerBookingResponse['loanerVehicle']>['legalEntity'] {
+  if (!entity) return null;
+  return {
+    name: entity.name,
+    addressStreet: entity.address_street,
+    addressLine2: entity.address_line2,
+    addressZip: entity.address_zip,
+    addressCity: entity.address_city,
+    phone: entity.phone,
+    email: entity.email,
+    vatId: entity.vat_id,
   };
 }
 
@@ -132,15 +207,35 @@ export function mapLoanerBooking(
             firstName: row.customer.first_name,
             lastName: row.customer.last_name,
             companyName: row.customer.company_name,
+            phone: row.customer.phone ?? null,
+            addressStreet: row.customer.address_street ?? null,
+            addressZip: row.customer.address_zip ?? null,
+            addressCity: row.customer.address_city ?? null,
+            addressCountry: row.customer.address_country ?? null,
           },
         }
       : {}),
+    licenceCheckedByName: row.licence_checked_by?.name ?? null,
     ...(row.loaner_vehicle
       ? {
           loanerVehicle: {
             id: row.loaner_vehicle.id,
             displayName: row.loaner_vehicle.display_name,
             siteId: row.loaner_vehicle.site_id,
+            dailyRateCents: row.loaner_vehicle.daily_rate_cents ?? null,
+            insuranceNote: row.loaner_vehicle.insurance_note ?? null,
+            vehicle: row.loaner_vehicle.vehicle
+              ? {
+                  make: row.loaner_vehicle.vehicle.make,
+                  model: row.loaner_vehicle.vehicle.model,
+                  year: row.loaner_vehicle.vehicle.year,
+                  plate: row.loaner_vehicle.vehicle.plate,
+                  vin: row.loaner_vehicle.vehicle.vin,
+                }
+              : null,
+            legalEntity: mapLoanerLegalEntity(
+              row.loaner_vehicle.site?.legal_entity,
+            ),
           },
         }
       : {}),

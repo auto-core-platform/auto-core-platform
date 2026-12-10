@@ -77,10 +77,48 @@ const LOANER_BOOKING_INCLUDE = {
       first_name: true,
       last_name: true,
       company_name: true,
+      phone: true,
+      address_street: true,
+      address_zip: true,
+      address_city: true,
+      address_country: true,
     },
   },
+  licence_checked_by: { select: { id: true, name: true } },
   loaner_vehicle: {
-    select: { id: true, display_name: true, site_id: true },
+    select: {
+      id: true,
+      display_name: true,
+      site_id: true,
+      daily_rate_cents: true,
+      insurance_note: true,
+      vehicle: {
+        select: {
+          id: true,
+          make: true,
+          model: true,
+          year: true,
+          plate: true,
+          vin: true,
+        },
+      },
+      site: {
+        select: {
+          legal_entity: {
+            select: {
+              name: true,
+              address_street: true,
+              address_line2: true,
+              address_zip: true,
+              address_city: true,
+              phone: true,
+              email: true,
+              vat_id: true,
+            },
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -695,9 +733,10 @@ export class LoanerVehiclesService {
         'Driver licence must be checked before handover.',
       );
     }
-    if (dto.licenceCheckedById) {
-      await this.assertEmployeeInTenant(tenantId, dto.licenceCheckedById);
-    }
+    const licenceCheckedById = await this.resolveLicenceChecker(
+      tenantId,
+      dto.licenceCheckedById,
+    );
 
     const fleetVehicle = await this.findFleetVehicleOrThrow(
       tenantId,
@@ -722,7 +761,7 @@ export class LoanerVehiclesService {
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
-            licence_checked_by_id: dto.licenceCheckedById ?? null,
+            licence_checked_by_id: licenceCheckedById,
             damage_notes_out: dto.damageNotesOut ?? null,
           },
         });
@@ -1448,6 +1487,26 @@ export class LoanerVehiclesService {
     if (!employee) {
       throw new NotFoundException(`Employee ${employeeId} not found`);
     }
+  }
+
+  /** Explicit employee, else the employee linked to the signed-in user (AUT-2010). */
+  private async resolveLicenceChecker(
+    tenantId: string,
+    explicitId: string | undefined,
+  ): Promise<string | null> {
+    if (explicitId) {
+      await this.assertEmployeeInTenant(tenantId, explicitId);
+      return explicitId;
+    }
+    const authUser = this.tenantContext.getAuthenticatedUser();
+    if (!authUser?.userId) return null;
+    const userId = await this.resolveInternalUserId(authUser.userId, tenantId);
+    if (!userId) return null;
+    const employee = await this.prisma.employee.findFirst({
+      where: { tenant_id: tenantId, user_id: userId, is_active: true },
+      select: { id: true },
+    });
+    return employee?.id ?? null;
   }
 
   private async resolveInternalUserId(

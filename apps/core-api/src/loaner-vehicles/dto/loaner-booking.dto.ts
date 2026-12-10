@@ -207,6 +207,64 @@ export class LoanerBookingCustomerSummaryDto {
 
   @ApiProperty({ type: String, nullable: true })
   companyName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressStreet!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressZip!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressCity!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressCountry!: string | null;
+}
+
+export class LoanerBookingFleetVehicleDto {
+  @ApiProperty()
+  make!: string;
+
+  @ApiProperty()
+  model!: string;
+
+  @ApiProperty()
+  year!: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  plate!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vin!: string | null;
+}
+
+export class LoanerBookingLegalEntityDto {
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressStreet!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressLine2!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressZip!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  addressCity!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  phone!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vatId!: string | null;
 }
 
 export class LoanerBookingVehicleSummaryDto {
@@ -218,6 +276,18 @@ export class LoanerBookingVehicleSummaryDto {
 
   @ApiProperty()
   siteId!: string;
+
+  @ApiProperty({ type: Number, nullable: true })
+  dailyRateCents!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  insuranceNote!: string | null;
+
+  @ApiProperty({ type: () => LoanerBookingFleetVehicleDto, nullable: true })
+  vehicle!: LoanerBookingFleetVehicleDto | null;
+
+  @ApiProperty({ type: () => LoanerBookingLegalEntityDto, nullable: true })
+  legalEntity!: LoanerBookingLegalEntityDto | null;
 }
 
 export class LoanerBookingResponseDto {
@@ -271,6 +341,9 @@ export class LoanerBookingResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   licenceCheckedById!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  licenceCheckedByName!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   notes!: string | null;

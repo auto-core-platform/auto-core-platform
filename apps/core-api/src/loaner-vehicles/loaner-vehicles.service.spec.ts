@@ -622,4 +622,63 @@ describe('LoanerVehiclesService', () => {
       ).toBe(LOANER_VEHICLE_OVERDUE);
     });
   });
+
+  describe('licence checker at handover (AUT-2010)', () => {
+    type Resolver = {
+      resolveLicenceChecker(
+        tenantId: string,
+        explicitId: string | undefined,
+      ): Promise<string | null>;
+    };
+
+    function build(opts: { userId?: string; employeeId?: string | null }) {
+      const employeeFindFirst = jest
+        .fn()
+        .mockResolvedValue(opts.employeeId ? { id: opts.employeeId } : null);
+      const prisma = {
+        user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+        employee: { findFirst: employeeFindFirst },
+      };
+      const svc = new LoanerVehiclesService(
+        prisma as never,
+        {
+          getAuthenticatedUser: jest
+            .fn()
+            .mockReturnValue(opts.userId ? { userId: opts.userId } : undefined),
+        } as never,
+        {} as never,
+        {} as never,
+      );
+      return { resolver: svc as unknown as Resolver, employeeFindFirst };
+    }
+
+    it('keeps an explicit employee', async () => {
+      const { resolver } = build({ employeeId: 'emp-explicit' });
+      await expect(resolver.resolveLicenceChecker('t1', 'emp-explicit')).resolves.toBe(
+        'emp-explicit',
+      );
+    });
+
+    it('falls back to the employee of the signed-in user', async () => {
+      const { resolver, employeeFindFirst } = build({
+        userId: 'fb-1',
+        employeeId: 'emp-me',
+      });
+      await expect(resolver.resolveLicenceChecker('t1', undefined)).resolves.toBe('emp-me');
+      expect(employeeFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ user_id: 'u1', tenant_id: 't1' }),
+        }),
+      );
+    });
+
+    it('is null without an employee or without a user', async () => {
+      await expect(
+        build({ userId: 'fb-1', employeeId: null }).resolver.resolveLicenceChecker('t1', undefined),
+      ).resolves.toBeNull();
+      await expect(
+        build({}).resolver.resolveLicenceChecker('t1', undefined),
+      ).resolves.toBeNull();
+    });
+  });
 });
