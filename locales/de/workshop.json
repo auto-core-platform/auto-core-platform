@@ -489,6 +489,15 @@
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
+  "estimateState": {
+    "DRAFT": "KVA Entwurf",
+    "PENDING": "KVA ausstehend",
+    "APPROVED": "KVA freigegeben",
+    "DECLINED": "KVA abgelehnt",
+    "EXPIRED": "KVA abgelaufen",
+    "DEVIATES": "KVA weicht ab",
+    "filterTitle": "KVA-Stand"
+  },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
     "assign": "Zuweisen",
@@ -722,6 +731,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
+        "estimate": "KVA",
         "opened": "Eröffnet",
         "status": "Status"
       }

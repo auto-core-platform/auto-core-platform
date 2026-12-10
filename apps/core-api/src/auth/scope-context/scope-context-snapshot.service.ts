@@ -43,6 +43,7 @@ type CursorListTable =
   | 'vehicleSale'
   | 'vehicle'
   | 'vendor'
+  | 'workshopEstimate'
   | 'workshopEstimateVersion'
   | 'workshopOrder';
 type CursorListReader = {

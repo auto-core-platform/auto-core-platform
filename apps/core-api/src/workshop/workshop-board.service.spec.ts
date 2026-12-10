@@ -63,6 +63,45 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('adds the KVA state of the newest estimate version in the same query', async () => {
+    const { service, findMany } = build(
+      jest.fn().mockResolvedValue([
+        {
+          ...baseOrder,
+          scheduled_start_at: null,
+          scheduled_end_at: null,
+          estimates: [
+            {
+              versions: [
+                { status: 'APPROVED', valid_until: null, overruns: [] },
+              ],
+            },
+          ],
+        },
+        {
+          ...baseOrder,
+          id: 'o2',
+          scheduled_start_at: null,
+          scheduled_end_at: null,
+        },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data.map((order) => order.estimateState)).toEqual([
+      'APPROVED',
+      null,
+    ]);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(
+      findMany.mock.calls[0][0].include.estimates.select.versions,
+    ).toMatchObject({
+      take: 1,
+      orderBy: { version: 'desc' },
+    });
+  });
+
   it('adds the running mechanic, start and pause reason per task (tenant scoped)', async () => {
     const since = new Date('2026-12-07T07:12:00.000Z');
     const task = (id: string, status: string) => ({
@@ -137,7 +176,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
             scheduled_start_at: null,
             scheduled_end_at: null,
             tasks: [
-              { id: 't1', title: 't1', status, mechanic_id: null, line_items: [] },
+              {
+                id: 't1',
+                title: 't1',
+                status,
+                mechanic_id: null,
+                line_items: [],
+              },
             ],
           },
         ]),
@@ -309,7 +354,8 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
       'all-sites',
       'no-schedule',
     ]);
-    const select = prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
+    const select =
+      prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
     expect(select.take).toBe(1);
     expect(select.orderBy).toEqual({ effective_from: 'desc' });
   });

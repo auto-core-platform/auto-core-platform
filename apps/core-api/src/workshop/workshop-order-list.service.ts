@@ -5,8 +5,10 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import {
-  ORDER_WITH_RELATIONS,
+  ORDER_LIST_INCLUDE,
   buildWorkshopOrderListWhere,
+  mapWorkshopOrderListRow,
+  resolveEstimateStateOrderIds,
 } from './workshop-intake-query.helpers.js';
 import {
   WORKSHOP_ORDER_CURSOR_ENDPOINT,
@@ -16,10 +18,7 @@ import {
   workshopOrderListFilterContext,
   type WorkshopOrderCursorQuery,
 } from './workshop-order-list-cursor.js';
-import {
-  normalizeWorkshopOrder,
-  type WorkshopOrderWithRelations,
-} from './workshop-order.helpers.js';
+import { type WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 
 /**
  * Cursor list and capped count of the workshop order list (ADR-0035), both behind the Scope Context
@@ -36,8 +35,13 @@ export class WorkshopOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.findAll' },
-      ({ tx, siteId, tenantId, scopeContextDigest }) => {
+      async ({ tx, siteId, tenantId, scopeContextDigest }) => {
         assertNoOffsetParams(query);
+        const estimateOrderIds = await resolveEstimateStateOrderIds(
+          tx,
+          { tenantId, siteId },
+          query.estimateStates,
+        );
         const { field, direction, config } = resolveWorkshopOrderCursorSort(
           query.sortField,
           query.sortDirection,
@@ -54,7 +58,10 @@ export class WorkshopOrderListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveWorkshopOrderCursorLimit(query.limit),
-            baseWhere: buildWorkshopOrderListWhere(tenantId, siteId, query),
+            baseWhere: buildWorkshopOrderListWhere(tenantId, siteId, {
+              ...query,
+              estimateOrderIds,
+            }),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -62,12 +69,12 @@ export class WorkshopOrderListService {
                 where: {
                   AND: [where, { tenant_id: tenantId, site_id: siteId }],
                 },
-                include: ORDER_WITH_RELATIONS,
+                include: ORDER_LIST_INCLUDE,
                 orderBy,
                 take,
               }),
             mapRow: (order) =>
-              normalizeWorkshopOrder(order as WorkshopOrderWithRelations),
+              mapWorkshopOrderListRow(order as WorkshopOrderWithRelations),
             readSortValue: (order, prismaField) =>
               order[prismaField as keyof typeof order],
           },
@@ -86,17 +93,25 @@ export class WorkshopOrderListService {
       | 'statuses'
       | 'scheduledFrom'
       | 'scheduledBefore'
+      | 'estimateStates'
     >,
     scopeContextHeader: string | undefined,
   ) {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.cappedCount' },
-      ({ tx, siteId, tenantId }) =>
+      async ({ tx, siteId, tenantId }) =>
         cappedWorkshopOrderListCount(
           tx,
           { tenantId, siteId },
-          buildWorkshopOrderListWhere(tenantId, siteId, query),
+          buildWorkshopOrderListWhere(tenantId, siteId, {
+            ...query,
+            estimateOrderIds: await resolveEstimateStateOrderIds(
+              tx,
+              { tenantId, siteId },
+              query.estimateStates,
+            ),
+          }),
         ),
     );
   }

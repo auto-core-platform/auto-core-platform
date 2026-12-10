@@ -9595,6 +9595,15 @@
             }
           },
           {
+            "name": "estimateStates",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -9761,6 +9770,15 @@
             "required": false,
             "in": "query",
             "description": "Same customer restriction as the list (open workshop statuses only).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estimateStates",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
             "schema": {
               "type": "string"
             }
@@ -42021,6 +42039,19 @@
               "NO_PARTS"
             ]
           },
+          "estimateState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "EXPIRED",
+              "DEVIATES"
+            ],
+            "nullable": true,
+            "description": "KVA-Stand of the newest estimate version (AUT-1927)."
+          },
           "tasks": {
             "type": "array",
             "items": {
@@ -42761,6 +42792,19 @@
               "CUSTOMER_REPAIR",
               "STOCK_PREP"
             ]
+          },
+          "estimateState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "EXPIRED",
+              "DEVIATES"
+            ],
+            "nullable": true,
+            "description": "KVA-Stand of the newest estimate version; only set on list rows (AUT-1927)."
           },
           "customer_id": {
             "type": "string",

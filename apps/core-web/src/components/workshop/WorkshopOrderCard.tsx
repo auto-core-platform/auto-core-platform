@@ -22,6 +22,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { EstimateStateBadge } from './EstimateStateBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -319,6 +320,7 @@ export function WorkshopOrderCardContent({
             label={formatStatusLabel(order.partsStatus)}
           />
         ) : null}
+        <EstimateStateBadge state={order.estimateState} orderId={order.id} />
         <QuickAssignMenu
           orderNumber={order.orderNumber}
           targets={quickAssignTargets}

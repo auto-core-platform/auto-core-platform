@@ -4,6 +4,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { WorkshopOrderListPendingRow } from '@/components/workshop/workshop-order-intake-create'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
@@ -19,6 +20,7 @@ export function useWorkshopOrderListColumns(
   tCommon: TFunction<'common'>,
   pendingActions: PendingColumnActions,
 ): ColumnDef<WorkshopOrderListRow>[] {
+  const estimateText = useEstimateStateText()
   return useMemo(
     () => [
       {
@@ -76,6 +78,20 @@ export function useWorkshopOrderListColumns(
         ),
       },
       {
+        accessorKey: 'estimate_state',
+        meta: {
+          mobile: 'details',
+          label: estimateText.columnTitle,
+          filter: { type: 'faceted', title: estimateText.filterTitle, options: estimateText.options },
+        },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={estimateText.columnTitle} />,
+        enableSorting: false,
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <EstimateStateBadge state={row.original.estimateState} orderId={row.original.id} />
+          ),
+      },
+      {
         accessorKey: 'openedAt',
         meta: { label: t('orders.list.columns.opened') },
         header: ({ column }) => (
@@ -96,6 +112,6 @@ export function useWorkshopOrderListColumns(
           isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />,
       },
     ],
-    [pendingActions, t, tCommon],
+    [pendingActions, t, tCommon, estimateText],
   )
 }
