@@ -172,6 +172,27 @@ describe('executeUpdateOrder', () => {
     expect(services.scheduleService.rescheduleOrder).not.toHaveBeenCalled();
   });
 
+  it('sets and clears the promised pickup time without touching the schedule (AUT-1962)', async () => {
+    const { services, prisma } = buildServices(persistedOrder);
+
+    await executeUpdateOrder(services, 'wo-1', {
+      pickupPromisedAt: '2026-12-10T16:00:00.000Z',
+    });
+    expect(prisma.workshopOrder.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      data: expect.objectContaining({
+        pickup_promised_at: new Date('2026-12-10T16:00:00.000Z'),
+      }),
+    });
+
+    await executeUpdateOrder(services, 'wo-1', { pickupPromisedAt: null });
+    expect(prisma.workshopOrder.updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      data: expect.objectContaining({ pickup_promised_at: null }),
+    });
+    expect(services.scheduleService.rescheduleOrder).not.toHaveBeenCalled();
+  });
+
   it('routes a bay change through the reschedule path inside a transaction', async () => {
     const { services, prisma, tx, updatedOrder } =
       buildServices(persistedOrder);

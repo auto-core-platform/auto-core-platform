@@ -14,6 +14,7 @@ import { Alert, AlertDescription } from '../ui/alert'
 import { conflictFromError, type ExistingOrderConflict } from '@/features/workshop/intake-form'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 interface StartServiceDialogProps {
@@ -67,6 +68,37 @@ function fuelErrorKey(type: string): 'startService.required' | 'startService.fue
     return type === 'required' ? 'startService.required' : 'startService.fuelRange'
 }
 
+function ConflictAlert({
+    conflict,
+    onOpenChange,
+}: {
+    conflict: ExistingOrderConflict
+    onOpenChange: (open: boolean) => void
+}) {
+    const { t } = useTranslation('workshop')
+    const navigate = useNavigate()
+    return (
+        <Alert>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{conflict.message}</span>
+                <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto min-h-11 p-0"
+                    onClick={() => {
+                        onOpenChange(false)
+                        navigate(`/workshop/orders/${conflict.orderId}`)
+                    }}
+                >
+                    {conflict.orderNumber
+                        ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
+                        : t('orderIntake.openExistingOrder')}
+                </Button>
+            </AlertDescription>
+        </Alert>
+    )
+}
+
 function StartServiceDialogForm({
     onOpenChange,
     customerId,
@@ -83,13 +115,16 @@ function StartServiceDialogForm({
     })
 
     const mutation = useCreateWorkshopOrder()
+    const commitments = useIntakeCommitments(customerId)
     const noticeTasks = useIntakeNoticeTasks(vehicleId)
-    const navigate = useNavigate()
     const busy = [mutation.isPending, noticeTasks.attaching].some(Boolean)
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
 
     const onSubmit = (data: CreateWorkshopOrderPayload) => {
         setConflict(null)
+        const commitment = commitments.build()
+        if (!commitment) return
+        Object.assign(data, commitment)
         data.customerId = customerId
         data.vehicleId = vehicleId
         data.odometer = Number(data.odometer)
@@ -153,27 +188,9 @@ function StartServiceDialogForm({
                         {...register('notes')}
                     />
                 </div>
+                <IntakeCommitmentFields commitments={commitments} />
 
-                {conflict ? (
-                    <Alert>
-                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{conflict.message}</span>
-                            <Button
-                                type="button"
-                                variant="link"
-                                className="h-auto min-h-11 p-0"
-                                onClick={() => {
-                                    onOpenChange(false)
-                                    navigate(`/workshop/orders/${conflict.orderId}`)
-                                }}
-                            >
-                                {conflict.orderNumber
-                                    ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
-                                    : t('orderIntake.openExistingOrder')}
-                            </Button>
-                        </AlertDescription>
-                    </Alert>
-                ) : null}
+                {conflict ? <ConflictAlert conflict={conflict} onOpenChange={onOpenChange} /> : null}
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={busy}>

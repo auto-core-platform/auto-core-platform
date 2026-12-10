@@ -39,6 +39,10 @@ async function submitWithOdometer() {
 }
 
 vi.mock('@/api/workshop')
+const customerPhone = vi.hoisted(() => ({ value: '+43 660 1111111' as string | null }))
+vi.mock('@/api/customers', () => ({
+  useCustomer: () => ({ data: { phone: customerPhone.value } }),
+}))
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', () => ({
@@ -107,6 +111,50 @@ describe('StartServiceDialog', () => {
     await screen.findByText(ss.fuelRange)
     expectFieldErrorLinked(screen.getByLabelText(ss.fuelLevel), ss.fuelRange)
     expectFieldValid(screen.getByLabelText(ss.odometer))
+  })
+
+  it('prefills the callback number from the customer and submits pickup, callback and limit (AUT-1962)', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+
+    expect(await screen.findByLabelText(ss.callbackPhone)).toHaveValue('+43 660 1111111')
+    fireEvent.change(screen.getByLabelText(ss.callbackPhone), { target: { value: '+43 660 2222222' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '2099-12-10T17:00' } })
+    fireEvent.change(screen.getByLabelText(ss.approvalLimit), { target: { value: '200' } })
+    fireEvent.change(screen.getByLabelText(ss.odometer), { target: { value: '12000' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalled())
+    expect(mutate.mock.calls[0][0]).toMatchObject({
+      pickupPromisedAt: '2099-12-10T16:00:00.000Z',
+      callbackPhone: '+43 660 2222222',
+      approvalLimitCents: 20000,
+    })
+  })
+
+  it('fills the pickup field from the today quick pick', async () => {
+    render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+    fireEvent.click(await screen.findByRole('button', { name: ss.pickup.tomorrow }))
+    expect((screen.getByLabelText(ss.pickup.label) as HTMLInputElement).value).toMatch(/T17:00$/)
+  })
+
+  it('rejects a pickup in the past and an invalid limit without creating the order (AUT-1962)', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    render(<StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />)
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '2001-01-01T10:00' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+    expect(await screen.findByText(ss.pickup.past)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(ss.pickup.label), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(ss.approvalLimit), { target: { value: 'abc' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+    expect(await screen.findByText(ss.limitInvalid)).toBeInTheDocument()
+    expect(mutate).not.toHaveBeenCalled()
   })
 
   it('shows German start service copy when open after the workshop bundle loads', async () => {

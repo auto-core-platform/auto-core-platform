@@ -34,6 +34,9 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   async function submitWithExistingVin(page: Page, bodies: Record<string, unknown>[]) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${EXISTING.ownerCustomerId}`), (route) =>
+      route.fulfill({ status: 200, json: { id: EXISTING.ownerCustomerId, phone: null } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${EXISTING.vehicleId}/notices`), (route) =>
       route.fulfill({ status: 200, json: { data: [], open_count: 0 } }),
     )

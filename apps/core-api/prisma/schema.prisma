@@ -4996,6 +4996,12 @@ model WorkshopOrder {
   notes                           String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
+  /// AUT-1962: pickup time promised to the customer at intake (not the bay slot end).
+  pickup_promised_at              DateTime?
+  /// AUT-1962: number to call before extra work; prefilled from the customer phone at intake.
+  callback_phone                  String?
+  /// AUT-1962: extra work up to this amount (cents) may proceed without a callback.
+  approval_limit_cents            Int?
   inspections                     WorkshopInspection[]
   media                           WorkshopMedia[]
   check_in                        WorkshopCheckIn?

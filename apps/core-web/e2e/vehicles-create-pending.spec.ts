@@ -111,6 +111,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       ['/api/inspection-source-connections', { data: [] }],
       [`/api/tyre-sets/by-vehicle/${created.id}`, []],
       [`/api/tyre-sets/by-customer/${customer.id}`, []],
+      [`/api/customers/${customer.id}`, customer],
     ] as const) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
         route.request().method() === 'GET' ? route.fulfill({ json: body }) : route.fallback(),

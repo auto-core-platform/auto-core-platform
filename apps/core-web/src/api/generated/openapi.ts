@@ -12797,6 +12797,11 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /** @description Pickup time promised to the customer (ISO 8601). */
+            pickupPromisedAt?: string;
+            callbackPhone?: string;
+            /** @description Extra work up to this amount (cents) needs no callback. */
+            approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
             reportedIssue?: string;
@@ -12960,6 +12965,9 @@ export interface components {
             reported_issue?: string | null;
             reportedIssue?: string | null;
             notes?: string | null;
+            pickup_promised_at?: string | null;
+            callback_phone?: string | null;
+            approval_limit_cents?: number | null;
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
@@ -12995,6 +13003,8 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
+            pickupPromisedAt?: string | null;
             /**
              * Format: uuid
              * @description Payer; null clears it. Rejected once the order is invoiced.

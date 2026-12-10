@@ -7,7 +7,7 @@ import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { formatDateShort, formatOdometerKm } from '@/lib/format'
+import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
@@ -15,7 +15,7 @@ import type { InlineEditPickerOption } from '@/components/inline-edit/InlineEdit
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
 import type { CatalogProviderOemConcern, WorkshopOrder } from '@/api/types'
-import { isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
+import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
@@ -24,6 +24,7 @@ import type { CatalogSearchSession } from '@/features/workshop/catalog-source-co
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
+import { OrderPickupField } from './OrderPickupField'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -174,6 +175,11 @@ export function OrderTopBar({
                     })
                   : t('orderHeader.noScheduleOrAssignment')}
               </p>
+              {order.pickup_promised_at ? (
+                <p className='min-w-0 break-words text-sm font-medium' data-testid='order-pickup-meta'>
+                  {t('orderHeader.pickup.meta', { when: formatDateTime(String(order.pickup_promised_at)) })}
+                </p>
+              ) : null}
               <OrderOnlineRequestBadge order={order} />
               <OrderTopBarLoanerBadge order={order} />
               <OrderTopBarCatalogBanners
@@ -293,6 +299,31 @@ function AssignedTechField({
   )
 }
 
+/** Callback number and approval limit given at intake; shown only when captured. */
+function CallbackCommitments({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const limitCents = order.approval_limit_cents
+  return (
+    <>
+      {order.callback_phone ? (
+        <div>
+          <div className='text-muted-foreground mb-1'>{t('orderHeader.callbackPhone')}</div>
+          <a className='font-medium flex items-center min-h-11' href={`tel:${normalizePhone(order.callback_phone)}`}>
+            <Phone className='w-4 h-4 mr-1.5 text-muted-foreground' />
+            {order.callback_phone}
+          </a>
+        </div>
+      ) : null}
+      {typeof limitCents === 'number' ? (
+        <div>
+          <div className='text-muted-foreground mb-1'>{t('orderHeader.approvalLimit')}</div>
+          <div className='font-medium'>{formatCurrency(limitCents / 100)}</div>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 export function CustomerVehicleInfo({
   order,
   assignedTechName,
@@ -359,6 +390,11 @@ export function CustomerVehicleInfo({
                 ariaLabel={t('orderHeader.promisedTime')}
               />
             </div>
+            <div>
+              <div className='text-muted-foreground mb-1'>{t('orderHeader.pickup.label')}</div>
+              <OrderPickupField order={order} canEdit={!isWorkshopOrderLockedStatus(order.status)} />
+            </div>
+            <CallbackCommitments order={order} />
             <div>
               <div className='text-muted-foreground mb-1'>{t('orderHeader.keyTag')}</div>
               <div className='font-medium flex items-center'>
