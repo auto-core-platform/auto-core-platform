@@ -975,7 +975,8 @@ function applyMove(source: DemoOrders, orderId: string, patch: { bayId: string; 
 
 async function setupMoveRoutes(page: Page, patches: Record<string, unknown>[], patchStatus = 200) {
   let source: DemoOrders = DEMO_ORDERS
-  await setupCapacityRoutes(page, [], true, undefined, undefined, () => source)
+  // Today is the Sunday before the week so no move lands on "today" (which would clamp the start to the real clock).
+  await setupCapacityRoutes(page, [], true, undefined, '2026-10-11', () => source)
   await page.route(/\/api\/workshop\/orders\/demo-\d+(\?.*)?$/, async (route) => {
     const orderId = new URL(route.request().url()).pathname.split('/').pop() ?? ''
     const order = MOVE_ORDERS[orderId]
@@ -1077,9 +1078,9 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
 
   test('WHEN a move target day is chosen THEN start and end shift by whole days and the week shows it there', async ({ page }, testInfo) => {
     const errors = await moveWhere(page, {
-      pick: { name: /Do\., 15\. Okt/ },
-      patch: { bayId: 'bay-demo-2', scheduledStartAt: '2026-10-15T07:00:00.000Z', scheduledEndAt: '2026-10-15T10:30:00.000Z' },
-      cell: /Bay 2, Do\., 15\. Okt/,
+      pick: { name: /Mo\., 12\. Okt/ },
+      patch: { bayId: 'bay-demo-2', scheduledStartAt: '2026-10-12T07:00:00.000Z', scheduledEndAt: '2026-10-12T10:30:00.000Z' },
+      cell: /Bay 2, Mo\., 12\. Okt/,
     })
     await attach(page, testInfo, 'capacity-move-to-day-done-de-1280')
     expect(errors).toEqual([])

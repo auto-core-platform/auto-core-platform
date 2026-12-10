@@ -132,15 +132,47 @@ describe('capacity move helpers', () => {
     expect(options.days).toEqual([])
   })
 
-  it('ignores untimed and multi-day orders and the order itself when checking overlap', () => {
+  it('ignores untimed orders on other days and the order itself when checking overlap', () => {
     const cells = {
       ...week,
       bays: [
         { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 3, [MOVER])] },
-        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 4, [order('floor', null, 2), order('multi', '2026-12-04T07:00:00.000Z', 2, { dayCount: 3 })])] },
+        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 4, [order('floor', null, 2, { occupancyKind: 'BOOKING' })])] },
       ],
     } as unknown as WorkshopCapacityWeek
     expect(buildMoveOptions(cells, 'b1', '2026-12-07', MOVER).bays).toEqual([{ bayId: 'b2', name: 'Bay 2' }])
+  })
+
+  it('leaves out cells held by a multi-day order (rest of its first day, all later days)', () => {
+    const multi = (dayIndex: number, startAt: string) =>
+      order('multi', startAt, 2, { dayCount: 3, dayIndex, status: 'IN_PROGRESS' })
+    const cells = {
+      ...week,
+      bays: [
+        { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 3, [MOVER]), cell('2026-12-08', 9.5, 2, [multi(2, '2026-12-07T05:00:00.000Z')]), cell('2026-12-09', 9.5, 2, [multi(3, '2026-12-07T05:00:00.000Z')])] },
+        // Day one of the multi-day order starts 08:00 and runs on: the mover at 07:00-10:00 overlaps, an earlier one would not.
+        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 2, [multi(1, '2026-12-07T08:00:00.000Z')])] },
+        { id: 'b3', name: 'Bay 3', isActive: true, days: [cell('2026-12-07', 9.5, 2, [multi(1, '2026-12-07T11:00:00.000Z')])] },
+      ],
+    } as unknown as WorkshopCapacityWeek
+    const options = buildMoveOptions(cells, 'b1', '2026-12-07', MOVER)
+    expect(options.days).toEqual([])
+    expect(options.bays.map((bay) => bay.bayId)).toEqual(['b3'])
+  })
+
+  it('leaves out today when a walk-in on the floor holds the bay', () => {
+    const floor = order('floor', null, 2, { occupancyKind: 'UNSCHEDULED_ON_FLOOR', status: 'INTAKE' })
+    const cells = {
+      ...week,
+      bays: [
+        { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 3, [MOVER]), cell('2026-12-08', 9.5, 2, [floor])] },
+        { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 2, [floor])] },
+      ],
+    } as unknown as WorkshopCapacityWeek
+    const options = buildMoveOptions(cells, 'b1', '2026-12-07', MOVER)
+    expect(options.bays).toEqual([])
+    // The same walk-in on a later day is not "today": it does not hold that day.
+    expect(options.days).toEqual([{ date: '2026-12-08' }])
   })
 
   it('lands a carried-over order on the cell day when checking a bay target', () => {

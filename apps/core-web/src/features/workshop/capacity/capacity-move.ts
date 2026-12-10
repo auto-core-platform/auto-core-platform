@@ -56,19 +56,41 @@ function windowOf(order: WorkshopCapacityOrder): TimeWindow | null {
   return { start, end: start + order.plannedLaborHours * HOUR_MS }
 }
 
-/** True when the order, shifted by `offsetMs`, overlaps a timed single-day order already in the target cell. */
-function collidesIn(cell: WorkshopCapacityCell | undefined, order: WorkshopCapacityOrder, offsetMs: number): boolean {
+function holdsWholeDay(other: WorkshopCapacityOrder, cellDate: string, today: string): boolean {
+  // A multi-day order blocks its middle and last days entirely; a walk-in on the floor blocks today.
+  if (other.dayCount > 1 && other.dayIndex > 1) return true
+  return other.occupancyKind === 'UNSCHEDULED_ON_FLOOR' && other.status !== 'SCHEDULED' && cellDate === today
+}
+
+/**
+ * True when the order, shifted by `offsetMs`, would collide with an order in the target cell: a timed order that
+ * overlaps its window, the rest of the day after a multi-day order starts, or a day held whole (see holdsWholeDay).
+ */
+function collidesIn(
+  cell: WorkshopCapacityCell | undefined,
+  order: WorkshopCapacityOrder,
+  offsetMs: number,
+  today: string,
+): boolean {
+  if (!cell) return false
   const own = windowOf(order)
-  if (!own || !cell) return false
   return cell.orders.some((other) => {
-    if (other.orderId === order.orderId || other.dayCount > 1) return false
+    if (other.orderId === order.orderId) return false
+    if (holdsWholeDay(other, cell.date, today)) return true
     const window = windowOf(other)
-    return !!window && window.start < own.end + offsetMs && own.start + offsetMs < window.end
+    if (!own || !window) return false
+    const otherEnd = other.dayCount > 1 ? Number.POSITIVE_INFINITY : window.end
+    return window.start < own.end + offsetMs && own.start + offsetMs < otherEnd
   })
 }
 
-function isFreeFor(cell: WorkshopCapacityCell | undefined, order: WorkshopCapacityOrder, offsetMs: number): boolean {
-  return isOpenWithRoom(cell) && !collidesIn(cell, order, offsetMs)
+function isFreeFor(
+  cell: WorkshopCapacityCell | undefined,
+  order: WorkshopCapacityOrder,
+  offsetMs: number,
+  today: string,
+): boolean {
+  return isOpenWithRoom(cell) && !collidesIn(cell, order, offsetMs, today)
 }
 
 /**
@@ -88,10 +110,10 @@ export function buildMoveOptions(
   // A bay move keeps the order's day, except for carried-over orders, which land on this cell's day.
   const bayOffset = order.carriedOverFrom ? offsetTo(date) : 0
   const bays = week.bays
-    .filter((bay) => bay.id !== bayId && bay.isActive !== false && isFreeFor(cellOn(bay, date), order, bayOffset))
+    .filter((bay) => bay.id !== bayId && bay.isActive !== false && isFreeFor(cellOn(bay, date), order, bayOffset, week.today))
     .map((bay) => ({ bayId: bay.id, name: bay.name }))
   const days = (ownBay?.days ?? [])
-    .filter((day) => day.date !== date && day.date >= week.today && isFreeFor(day, order, offsetTo(day.date)))
+    .filter((day) => day.date !== date && day.date >= week.today && isFreeFor(day, order, offsetTo(day.date), week.today))
     .map((day) => ({ date: day.date }))
   return { bays, days }
 }
