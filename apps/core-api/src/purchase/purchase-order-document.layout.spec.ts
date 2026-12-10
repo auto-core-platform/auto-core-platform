@@ -87,6 +87,7 @@ describe('purchase order document data (AUT-1568)', () => {
   const base = {
     order_number: 'PO-1',
     createdAt: new Date('2026-03-02T10:00:00Z'),
+    expected_delivery_date: null,
     vendor: { name: 'V', email: 'v@example.test', account_number: 'A' },
     items: [
       {
