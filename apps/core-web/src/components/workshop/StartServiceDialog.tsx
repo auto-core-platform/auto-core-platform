@@ -97,7 +97,12 @@ function StartServiceDialogForm({
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
-                toast.success(t('startService.success'))
+                toast.success(t('startService.success', { orderNumber: order.order_number }), {
+                    action: {
+                        label: t('startService.openOrder'),
+                        onClick: () => navigate(`/workshop/orders/${order.id}`),
+                    },
+                })
                 await noticeTasks.attach(order.id)
                 onOpenChange(false)
                 reset()

@@ -1009,7 +1009,8 @@
     "fuelRange": "0–100 erforderlich",
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
-    "success": "Service gestartet",
+    "success": "Auftrag {{orderNumber}} angelegt",
+    "openOrder": "Öffnen",
     "error": "Service konnte nicht gestartet werden"
   },
   "inspection": {

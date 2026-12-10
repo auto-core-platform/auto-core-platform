@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
@@ -22,7 +24,19 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopSearch: () => ({ isLoading: false, data: { data: mocks.result } }),
 }))
 vi.mock('@/components/workshop/QuickRegisterDialog', () => ({ QuickRegisterDialog: () => null }))
-vi.mock('@/components/workshop/StartServiceDialog', () => ({ StartServiceDialog: () => null }))
+vi.mock('@/components/workshop/StartServiceDialog', () => ({
+  StartServiceDialog: ({ onCreated }: { onCreated?: (order: { id: string }) => void }) => (
+    <button type="button" onClick={() => onCreated?.({ id: 'o-10' })}>mock-created</button>
+  ),
+}))
+
+function render(ui: ReactElement) {
+  return rtlRender(<MemoryRouter>{ui}<LocationProbe /></MemoryRouter>)
+}
+
+function LocationProbe() {
+  return <div data-testid="location">{useLocation().pathname}</div>
+}
 
 async function search(term: string) {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: term } })
@@ -65,5 +79,13 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
     expect(screen.getByText('Anna Muster')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Service' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Service starten/ })).toBeNull()
+  })
+
+  it('opens the created order after starting a service (AUT-1951)', async () => {
+    mocks.result = WITH_CUSTOMER
+    render(<IntakeDashboard />)
+    fireEvent.click(screen.getByRole('button', { name: /Service starten/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'mock-created' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-10')
   })
 })

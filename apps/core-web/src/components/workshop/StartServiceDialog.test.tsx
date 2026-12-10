@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as rtlRender, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { toast } from 'sonner'
@@ -180,6 +180,26 @@ describe('StartServiceDialog', () => {
     expect(toast.error).not.toHaveBeenCalled()
     fireEvent.click(link)
     expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-9')
+  })
+
+  it('success toasts the order number with an open action and reports the created order', async () => {
+    const order = { id: 'o-10', order_number: 'WO-2026-0010' }
+    const mutate = vi.fn((_data: unknown, opts: { onSuccess: (o: typeof order) => Promise<void> }) => opts.onSuccess(order))
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    const onCreated = vi.fn()
+    render(
+      <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" onCreated={onCreated} />,
+    )
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '87450' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '25' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+
+    await vi.waitFor(() => expect(onCreated).toHaveBeenCalledWith(order))
+    const [message, options] = vi.mocked(toast.success).mock.calls[0]
+    expect(message).toBe(ss.success.replace('{{orderNumber}}', 'WO-2026-0010'))
+    expect(options?.action).toMatchObject({ label: ss.openOrder })
+    act(() => (options!.action as unknown as { onClick: () => void }).onClick())
+    expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-10')
   })
 
   it('other errors toast the translated error message', async () => {

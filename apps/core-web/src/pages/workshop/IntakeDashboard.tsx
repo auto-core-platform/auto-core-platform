@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
 import { QuickRegisterDialog } from '@/components/workshop/QuickRegisterDialog'
+import { useNavigate } from 'react-router-dom'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import { Plus, Wrench } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -17,6 +18,7 @@ import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 
 export function IntakeDashboard() {
   const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
   const access = useAccess()
   const canRegister = can(access, 'workshop.order.register')
   const canCreateOrder = can(access, 'workshop.order.create')
@@ -167,6 +169,7 @@ export function IntakeDashboard() {
           customerId={selectedVehicle.customerId}
           vehicleId={selectedVehicle.id}
           vehicleDescription={selectedVehicle.description}
+          onCreated={(order) => navigate(`/workshop/orders/${order.id}`)}
         />
       )}
     </div>

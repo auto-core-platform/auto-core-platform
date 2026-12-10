@@ -1,0 +1,57 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
+import { createMockWorkshopOrder } from './utils/mock-factories'
+
+/** AUT-1951: after "Service starten" the advisor lands in the created order. */
+const ORDER_ID = 'order-aut1951'
+const SEARCH_RESULT = {
+  data: {
+    vehicles: [
+      {
+        id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-12345AB',
+        customer: { id: 'cus-1', first_name: 'Anna', last_name: 'Muster' },
+      },
+    ],
+    customers: [],
+  },
+}
+
+async function startService(page: Page, viewport: { width: number; height: number }) {
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0010' })
+  await page.setViewportSize(viewport)
+  await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), [
+    'customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create',
+  ])
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: SEARCH_RESULT }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 201, json: order })
+      : route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 20, totalPages: 0 } } }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
+  await page.goto('/workshop/intake')
+  await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('W-12345AB')
+  await page.getByRole('button', { name: 'Service starten' }).click()
+  await page.getByLabel('Kilometerstand (km)').fill('87450')
+  await page.getByLabel('Tankfüllung (%)').fill('25')
+  await page.getByRole('dialog').getByRole('button', { name: 'Service starten' }).click()
+}
+
+test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
+  for (const [width, height] of [[1280, 800], [375, 800]]) {
+    test(`WHEN the advisor starts a service THEN the order opens with a toast naming the number (${width})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await startService(page, { width, height })
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+      await expect(page.getByText('Auftrag WO-2026-0010 angelegt')).toBeVisible()
+      await expect(page.getByText('Service gestartet')).toHaveCount(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-1951-start-service-order-opened-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
