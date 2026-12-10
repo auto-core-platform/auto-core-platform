@@ -229,6 +229,16 @@
       "hintAria": "About “Done – ready for pickup”",
       "info": "Completed, not yet invoiced. Cannot be assigned.",
       "open": "Open"
+    },
+    "search": {
+      "label": "Search board",
+      "placeholder": "Plate, customer, order",
+      "partsWaiting": "Parts waiting",
+      "overdue": "Overdue",
+      "clear": "Reset",
+      "noMatches": "No matches",
+      "matches_one": "{{count}} match",
+      "matches_other": "{{count}} matches"
     }
   },
   "mechanic": {

@@ -229,6 +229,16 @@
       "hintAria": "Hinweis zu „Fertig – abholbereit“",
       "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
       "open": "Öffnen"
+    },
+    "search": {
+      "label": "Board durchsuchen",
+      "placeholder": "Kennzeichen, Kunde, Auftrag",
+      "partsWaiting": "Teile wartend",
+      "overdue": "Überfällig",
+      "clear": "Zurücksetzen",
+      "noMatches": "Keine Treffer",
+      "matches_one": "{{count}} Treffer",
+      "matches_other": "{{count}} Treffer"
     }
   },
   "mechanic": {
