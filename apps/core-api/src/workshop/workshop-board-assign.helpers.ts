@@ -68,17 +68,24 @@ async function assertAssignableMechanic(
   });
 
   if (!mechanic) {
-    throw new NotFoundException(`Employee ${mechanicId} not found`);
+    throw new NotFoundException({
+      code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_FOUND,
+      message: `Employee ${mechanicId} not found`,
+    });
   }
 
   if (mechanic.role !== 'MECHANIC') {
-    throw new UnprocessableEntityException(
-      `Employee ${mechanicId} is not a MECHANIC (role: ${mechanic.role})`,
-    );
+    throw new UnprocessableEntityException({
+      code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_WRONG_ROLE,
+      message: `Employee ${mechanicId} is not a MECHANIC (role: ${mechanic.role})`,
+    });
   }
 
   if (!mechanic.is_active) {
-    throw new NotFoundException(`Employee ${mechanicId} is inactive`);
+    throw new NotFoundException({
+      code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_INACTIVE,
+      message: `Employee ${mechanicId} is inactive`,
+    });
   }
 
   if (!worksAtSite(mechanic.workSchedules, siteId)) {
@@ -101,11 +108,17 @@ async function assertAssignableBay(
   });
 
   if (!bay) {
-    throw new NotFoundException(`Bay ${bayId} not found`);
+    throw new NotFoundException({
+      code: WORKSHOP_BOARD_ERROR_CODES.BAY_NOT_FOUND,
+      message: `Bay ${bayId} not found`,
+    });
   }
 
   if (!bay.is_active) {
-    throw new NotFoundException(`Bay ${bayId} is inactive`);
+    throw new NotFoundException({
+      code: WORKSHOP_BOARD_ERROR_CODES.BAY_INACTIVE,
+      message: `Bay ${bayId} is inactive`,
+    });
   }
 }
 

@@ -29,18 +29,21 @@ export function useVehicleStockFieldSaves(vehicleId: string) {
     failureMessage: t('stockDetail.saveFailed'),
   })
 
-  const saveServerConfirmed = async (patch: PatchVehicleStockInput) => {
+  const saveServerConfirmed = async (patch: PatchVehicleStockInput): Promise<boolean> => {
     try {
       await patchStock.mutateAsync(patch)
       toast.success(t('shared.saved'))
+      return true
     } catch (error) {
       toast.error(getErrorMessage(error, t('stockDetail.saveFailed')))
+      return false
     }
   }
-  const reserve = async (customerId: string | null) => {
+  /** Reservation write (customer, validity, note, deposit, or a release); resolves to whether the server saved it. */
+  const reserve = async (patch: PatchVehicleStockInput): Promise<boolean> => {
     setReserving(true)
     try {
-      await saveServerConfirmed({ reserved_for_customer_id: customerId })
+      return await saveServerConfirmed(patch)
     } finally {
       setReserving(false)
     }
