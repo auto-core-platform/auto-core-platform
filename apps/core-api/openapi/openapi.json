@@ -9497,6 +9497,19 @@
               "example": "2026-12-07",
               "type": "string"
             }
+          },
+          {
+            "name": "includeDone",
+            "required": false,
+            "in": "query",
+            "description": "Also return orders completed or invoiced on the board day, for the status view.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ],
         "responses": {

@@ -175,8 +175,18 @@
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
-      "byBay": "By Bay"
+      "byBay": "By Bay",
+      "byStatus": "By Status"
     },
+    "statusColumns": {
+      "scheduled": "Scheduled",
+      "intake": "Check-in",
+      "inProgress": "In progress",
+      "waiting": "Waiting",
+      "done": "Done"
+    },
+    "statusWaitingHintAria": "Waiting hint",
+    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
     "unassigned": "Unassigned",
     "loadError": {
       "title": "Could not load board"
