@@ -1,14 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
   BOOKING_REQUEST_REJECT_REASONS,
-  useAcceptBookingRequest,
   useBookingRequests,
-  getCustomerCandidates,
   useRejectBookingRequest,
   type BookingCustomerCandidate,
   type BookingRequestItem,
@@ -43,9 +40,13 @@ import {
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import { useAcceptFlow } from '@/features/workshop/booking-requests/use-accept-flow'
+import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
+import { type RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
+import { contactHref } from '@/components/contact/contact-href'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
   return `${request.customerName} · ${request.plate} · ${formatDateTime(request.slotStartAt)}`
@@ -57,6 +58,29 @@ type ButtonProps = {
   runContext: BookingRequestActionContext
   access: Access
   showIcon: false
+}
+
+const CONTACT_LINK_CLASS =
+  'inline-flex min-h-11 min-w-0 items-center break-all text-primary hover:underline pointer-coarse:min-h-11 md:min-h-6'
+
+function RequestContact({ request }: { request: Pick<BookingRequestItem, 'phone' | 'email'> }) {
+  const phone = request.phone?.trim()
+  const email = request.email?.trim()
+  if (!phone && !email) return null
+  return (
+    <div className="flex flex-wrap gap-x-4 text-sm" data-testid="booking-request-contact">
+      {phone ? (
+        <a href={contactHref('phone', phone)} className={CONTACT_LINK_CLASS}>
+          {phone}
+        </a>
+      ) : null}
+      {email ? (
+        <a href={contactHref('email', email)} className={CONTACT_LINK_CLASS}>
+          {email}
+        </a>
+      ) : null}
+    </div>
+  )
 }
 
 function RequestCard({
@@ -77,6 +101,7 @@ function RequestCard({
             {[request.plate, request.vehicleLabel].filter(Boolean).join(' · ')}
           </p>
         </div>
+        <RequestContact request={request} />
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.type')}</dt>
@@ -88,6 +113,12 @@ function RequestCard({
               {formatDateTime(request.slotStartAt)} – {formatDateTime(request.slotEndAt)}
             </dd>
           </div>
+          {request.bayName ? (
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-muted-foreground">{t('bookingRequests.bay')}</dt>
+              <dd>{request.bayName}</dd>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.holdUntil')}</dt>
             <dd>{formatDateTime(request.holdExpiresAt)}</dd>
@@ -101,6 +132,13 @@ function RequestCard({
             variant="default"
             className="max-md:min-h-11"
             label={t('bookingRequests.accept')}
+          />
+          <RegistryActionByIdButton
+            {...shared}
+            actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReschedule, request.id)}
+            variant="outline"
+            className="max-md:min-h-11"
+            label={t('bookingRequests.reschedule')}
           />
           <RegistryActionByIdButton
             {...shared}
@@ -130,34 +168,6 @@ async function runDecision(
     toast.error(getErrorMessage(error, messages.failed))
   } finally {
     messages.done()
-  }
-}
-
-// A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
-async function runAccept(
-  target: RequestItem | undefined,
-  customerId: string | null,
-  ctx: {
-    mutate: (variables: { id: string; data?: { customerId: string } }) => Promise<unknown>
-    ok: string
-    failed: string
-    close: () => void
-    pickCustomer: (found: BookingCustomerCandidate[]) => void
-  },
-) {
-  if (!target) return
-  try {
-    await ctx.mutate(customerId ? { id: target.id, data: { customerId } } : { id: target.id })
-    toast.success(ctx.ok)
-    ctx.close()
-  } catch (error: unknown) {
-    const found = getCustomerCandidates(error)
-    if (found.length > 0) {
-      ctx.pickCustomer(found)
-      return
-    }
-    toast.error(getErrorMessage(error, ctx.failed))
-    ctx.close()
   }
 }
 
@@ -234,8 +244,63 @@ function CandidatePicker({
   )
 }
 
+function confirmKey(
+  hasCandidates: boolean,
+  reschedule: boolean,
+): 'bookingRequests.candidateConfirm' | 'bookingRequests.rescheduleConfirm' | 'bookingRequests.acceptConfirm' {
+  if (hasCandidates) return 'bookingRequests.candidateConfirm'
+  return reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm'
+}
+
+function AcceptFooter({
+  pending,
+  hasCandidates,
+  selectedId,
+  reschedule,
+  slot,
+  onCancel,
+  onConfirm,
+}: {
+  pending: boolean
+  hasCandidates: boolean
+  selectedId: string | null
+  reschedule: boolean
+  slot: RescheduleSlot | null
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  const missingChoice = hasCandidates ? selectedId === null : reschedule && slot === null
+  return (
+    <DialogFooter className="gap-2">
+      <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+        {t('bookingRequests.cancel')}
+      </Button>
+      <Button className="max-md:min-h-11" disabled={pending || missingChoice} onClick={onConfirm}>
+        {t(confirmKey(hasCandidates, reschedule))}
+      </Button>
+    </DialogFooter>
+  )
+}
+
+function SlotSection({
+  target,
+  slot,
+  onSlot,
+}: {
+  target: RequestItem | undefined
+  slot: RescheduleSlot | null
+  onSlot: (slot: RescheduleSlot | null) => void
+}) {
+  if (!target) return null
+  return <RescheduleSlotPicker key={target.id} request={target} selected={slot} onSelect={onSlot} />
+}
+
 function AcceptDialog({
   target,
+  reschedule,
+  slot,
+  onSlot,
   pending,
   candidates,
   selectedId,
@@ -244,6 +309,9 @@ function AcceptDialog({
   onConfirm,
 }: {
   target: RequestItem | undefined
+  reschedule: boolean
+  slot: RescheduleSlot | null
+  onSlot: (slot: RescheduleSlot | null) => void
   pending: boolean
   candidates: BookingCustomerCandidate[]
   selectedId: string | null
@@ -256,7 +324,7 @@ function AcceptDialog({
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
+          <DialogTitle>{t(reschedule ? 'bookingRequests.rescheduleTitle' : 'bookingRequests.acceptTitle')}</DialogTitle>
           <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
           <p aria-hidden="true" className="text-sm font-medium">
             {target ? bookingRequestLabel(target) : ''}
@@ -264,19 +332,18 @@ function AcceptDialog({
         </DialogHeader>
         {candidates.length > 0 ? (
           <CandidatePicker candidates={candidates} selectedId={selectedId} onSelect={onSelect} />
-        ) : null}
-        <DialogFooter className="gap-2">
-          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
-            {t('bookingRequests.cancel')}
-          </Button>
-          <Button
-            className="max-md:min-h-11"
-            disabled={pending || (candidates.length > 0 && selectedId === null)}
-            onClick={onConfirm}
-          >
-            {candidates.length > 0 ? t('bookingRequests.candidateConfirm') : t('bookingRequests.acceptConfirm')}
-          </Button>
-        </DialogFooter>
+        ) : (
+          <SlotSection target={reschedule ? target : undefined} slot={slot} onSlot={onSlot} />
+        )}
+        <AcceptFooter
+          pending={pending}
+          hasCandidates={candidates.length > 0}
+          selectedId={selectedId}
+          reschedule={reschedule}
+          slot={slot}
+          onCancel={onCancel}
+          onConfirm={onConfirm}
+        />
       </DialogContent>
     </Dialog>
   )
@@ -336,95 +403,54 @@ function RejectDialog({
   )
 }
 
-/** Accept/reject dialog state of the open list; the registry actions (Cmd+K, buttons) open the dialogs through `page`. */
-function useDecisionDialogs(items: RequestItem[], t: TFunction<'workshop'>) {
-  const accept = useAcceptBookingRequest()
-  const reject = useRejectBookingRequest()
-  const [acceptId, setAcceptId] = useState<string | null>(null)
-  const [candidates, setCandidates] = useState<BookingCustomerCandidate[]>([])
-  const [customerId, setCustomerId] = useState<string | null>(null)
-  const [rejectId, setRejectId] = useState<string | null>(null)
-  const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
-
-  const acceptTarget = items.find((item) => item.id === acceptId)
-  const rejectTarget = items.find((item) => item.id === rejectId)
-  const closeAccept = () => {
-    setAcceptId(null)
-    setCandidates([])
-    setCustomerId(null)
-  }
-  const page: BookingRequestActionContext['page'] = {
-    // Picker state belongs to one request: a new accept never inherits another request's candidates or choice.
-    accept: (id) => {
-      setCandidates([])
-      setCustomerId(null)
-      setAcceptId(id)
-    },
-    reject: (id) => {
-      setReason('NO_CAPACITY')
-      setRejectId(id)
-    },
-  }
-  const confirmAccept = () =>
-    runAccept(acceptTarget, customerId, {
-      mutate: accept.mutateAsync,
-      ok: t('bookingRequests.accepted'),
-      failed: t('bookingRequests.acceptFailed'),
-      close: closeAccept,
-      pickCustomer: (found) => {
-        setCandidates(found)
-        setCustomerId(null)
-      },
-    })
-  const confirmReject = () =>
-    runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
-      ok: t('bookingRequests.rejected'),
-      failed: t('bookingRequests.rejectFailed'),
-      done: () => setRejectId(null),
-    })
-  return {
-    page,
-    dialogs: (
-      <>
-        <AcceptDialog
-          target={acceptTarget}
-          pending={accept.isPending}
-          candidates={candidates}
-          selectedId={customerId}
-          onSelect={setCustomerId}
-          onCancel={closeAccept}
-          onConfirm={() => void confirmAccept()}
-        />
-        <RejectDialog
-          target={rejectTarget}
-          pending={reject.isPending}
-          reason={reason}
-          onReason={setReason}
-          onCancel={() => setRejectId(null)}
-          onConfirm={() => void confirmReject()}
-        />
-      </>
-    ),
-  }
-}
-
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
   const view = useHistoryView()
   const navigate = useNavigate()
   const access = useActionAccess()
   const requests = useBookingRequests()
+  const flow = useAcceptFlow()
+  const reject = useRejectBookingRequest()
+  const [rejectId, setRejectId] = useState<string | null>(null)
+  const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
+
   const items = useMemo(() => requests.data ?? [], [requests.data])
-  const { page, dialogs } = useDecisionDialogs(items, t)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
     requests: items.map((item) => ({ id: item.id, label: bookingRequestLabel(item) })),
   }
-  const runContext: BookingRequestActionContext = { navigate, page }
+  const runContext: BookingRequestActionContext = {
+    navigate,
+    page: {
+      accept: flow.openAccept,
+      reschedule: flow.openReschedule,
+      reject: (id) => {
+        setReason('NO_CAPACITY')
+        setRejectId(id)
+      },
+    },
+  }
   // A Cmd+K link waits for the list, so the id finds its request.
   useRegistryActionParam(actions, requests.data ? record : null, runContext, access)
-  const buttonProps: ButtonProps = { definitions: actions, record, runContext, access, showIcon: false as const }
+
+  const acceptTarget = items.find((item) => item.id === flow.acceptId)
+  const rejectTarget = items.find((item) => item.id === rejectId)
+
+  const confirmReject = () =>
+    runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
+      ok: t('bookingRequests.rejected'),
+      failed: t('bookingRequests.rejectFailed'),
+      done: () => setRejectId(null),
+    })
+
+  const buttonProps: ButtonProps = {
+    definitions: actions,
+    record,
+    runContext,
+    access,
+    showIcon: false as const,
+  }
 
   return (
     <div className="space-y-6">
@@ -455,7 +481,26 @@ export default function BookingRequestsPage() {
         </TabsContent>
       </Tabs>
 
-      {dialogs}
+      <AcceptDialog
+        target={acceptTarget}
+        reschedule={flow.reschedule}
+        slot={flow.slot}
+        onSlot={flow.setSlot}
+        pending={flow.pending}
+        candidates={flow.candidates}
+        selectedId={flow.customerId}
+        onSelect={flow.setCustomerId}
+        onCancel={flow.close}
+        onConfirm={() => void flow.confirm()}
+      />
+      <RejectDialog
+        target={rejectTarget}
+        pending={reject.isPending}
+        reason={reason}
+        onReason={setReason}
+        onCancel={() => setRejectId(null)}
+        onConfirm={() => void confirmReject()}
+      />
     </div>
   )
 }

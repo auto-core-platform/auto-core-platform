@@ -3,6 +3,7 @@ import { WorkshopBookingRequestReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsIn,
+  IsISO8601,
   IsInt,
   IsOptional,
   IsString,
@@ -157,6 +158,32 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsUUID()
   vehicleId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',
+  })
+  @IsOptional()
+  @IsUUID()
+  bayId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledStartAt?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Other end than the reserved one; requires scheduledStartAt.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledEndAt?: string;
 }
 
 export class RejectBookingRequestDto {

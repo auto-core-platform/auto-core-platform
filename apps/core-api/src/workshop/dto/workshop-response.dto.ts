@@ -14,6 +14,20 @@ import {
   WorkshopVehicleSummaryDto,
 } from './workshop-order-nested-response.dto.js';
 
+export class WorkshopOrderOnlineBookingRequestDto {
+  @ApiProperty({ type: String, format: 'date-time' })
+  receivedAt!: Date;
+
+  @ApiProperty()
+  appointmentTypeName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  message!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vehicleLabel!: string | null;
+}
+
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   id!: string;
@@ -36,11 +50,11 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   vehicle_id!: string;
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
-  @ApiProperty()
-  fuel_level!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  fuel_level!: number | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reported_issue?: string | null;
@@ -77,6 +91,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: [WorkshopTaskResponseDto] })
   tasks!: WorkshopTaskResponseDto[];
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: () => WorkshopOrderOnlineBookingRequestDto,
+    description:
+      'AUT-1884: set when the order came from an accepted online booking request.',
+  })
+  onlineBookingRequest?: WorkshopOrderOnlineBookingRequestDto | null;
 
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;
