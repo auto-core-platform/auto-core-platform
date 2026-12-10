@@ -11,8 +11,9 @@ export function orderHref(orderId: string): string {
 }
 
 /** The live order of the requested plate, shown before staff decide. */
-export function OpenOrderNotice({ order }: { order: OpenOrder }) {
+export function OpenOrderNotice({ order }: { order: OpenOrder | null | undefined }) {
   const { t } = useTranslation('workshop')
+  if (!order) return null
   const text = order.scheduledStartAt
     ? t('bookingRequests.openOrderOn', {
         orderNumber: order.orderNumber,

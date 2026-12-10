@@ -124,7 +124,7 @@ function RequestCard({
           </div>
           {request.message ? <dd className="break-words">{request.message}</dd> : null}
         </dl>
-        {request.openOrder ? <OpenOrderNotice order={request.openOrder} /> : null}
+        <OpenOrderNotice order={request.openOrder} />
         <div className="flex flex-wrap gap-2">
           <RegistryActionByIdButton
             {...shared}
@@ -306,6 +306,13 @@ function SlotSection({
   return <RescheduleSlotPicker key={target.id} request={target} selected={slot} onSelect={onSlot} />
 }
 
+function acceptDialogMode(reschedule: boolean, openOrder: RequestItem['openOrder'] | undefined) {
+  if (reschedule) return { titleKey: 'bookingRequests.rescheduleTitle', attach: false } as const
+  return openOrder
+    ? ({ titleKey: 'bookingRequests.attachTitle', attach: true } as const)
+    : ({ titleKey: 'bookingRequests.acceptTitle', attach: false } as const)
+}
+
 function AcceptDialog({
   target,
   reschedule,
@@ -330,19 +337,18 @@ function AcceptDialog({
   onConfirm: () => void
 }) {
   const { t } = useTranslation('workshop')
-  const openOrder = target?.openOrder ?? null
-  const plainKey = openOrder ? 'bookingRequests.attachTitle' : 'bookingRequests.acceptTitle'
+  const { titleKey, attach } = acceptDialogMode(reschedule, target?.openOrder)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t(reschedule ? 'bookingRequests.rescheduleTitle' : plainKey)}</DialogTitle>
+          <DialogTitle>{t(titleKey)}</DialogTitle>
           <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
           <p aria-hidden="true" className="text-sm font-medium">
             {target ? bookingRequestLabel(target) : ''}
           </p>
         </DialogHeader>
-        {openOrder ? <OpenOrderNotice order={openOrder} /> : null}
+        <OpenOrderNotice order={target?.openOrder} />
         {candidates.length > 0 ? (
           <CandidatePicker candidates={candidates} selectedId={selectedId} onSelect={onSelect} />
         ) : (
@@ -353,7 +359,7 @@ function AcceptDialog({
           hasCandidates={candidates.length > 0}
           selectedId={selectedId}
           reschedule={reschedule}
-          attach={openOrder !== null}
+          attach={attach}
           slot={slot}
           onCancel={onCancel}
           onConfirm={onConfirm}
