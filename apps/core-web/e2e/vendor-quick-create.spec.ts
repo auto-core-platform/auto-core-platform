@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse } from './utils/mock-factories'
+import { createMockListResponse, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
@@ -21,7 +21,10 @@ async function openDialog(page: Page, posts: Array<Record<string, unknown>>) {
       posts.push(route.request().postDataJSON() as Record<string, unknown>)
       return route.fulfill(json({ id: 'vendor-new' }, 201))
     }
-    return route.fulfill(json(createMockListResponse([])))
+    const created = posts.length > 0
+      ? [createMockVendor({ id: 'vendor-new', name: 'Händler ums Eck', email: null, account_number: null })]
+      : []
+    return route.fulfill(json(createMockListResponse(created)))
   })
   const corePage = new AutoCorePage(page, deFinance.vendors.list.create)
   await corePage.navigate('/vendors')
@@ -47,6 +50,8 @@ test.describe('Vendor quick create (AUT-1832)', () => {
     await expect.poll(() => posts.length).toBe(1)
     expect(posts[0]).toMatchObject({ name: 'Händler ums Eck', email: null, accountNumber: null })
     await expect(dialog).toBeHidden()
+    await expect(page.getByText(deFinance.vendors.dialog.created)).toBeVisible()
+    await expect(page.getByText('Händler ums Eck').first()).toBeVisible()
     await testInfo.attach('vendor-quick-create-saved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
