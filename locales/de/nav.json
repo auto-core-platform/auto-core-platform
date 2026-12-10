@@ -158,6 +158,7 @@
       "workshopOrder": "Werkstattaufträge",
       "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
+      "bookingRequest": "Online-Anfragen",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
       "vehicleSale": "Fahrzeugverkäufe",
@@ -241,6 +242,10 @@
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
+      },
+      "createEstimate": {
+        "label": "Neuer Kostenvoranschlag",
+        "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
       }
     }
   },

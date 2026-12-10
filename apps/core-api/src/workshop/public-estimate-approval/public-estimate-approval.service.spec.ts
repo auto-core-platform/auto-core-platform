@@ -112,14 +112,21 @@ function build() {
       findFirst: jest.fn().mockResolvedValue(versionRow()),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    workshopEstimateApproval: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
   };
   const lookup = {
     findByTokenHash: jest.fn().mockResolvedValue(tokenRow()),
   };
   const tenantContext = { setPublicEstimateApprovalTenant: jest.fn() };
-  const audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+  const audit = {
+    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+  };
   const domainEventStore = {
-    appendInTx: jest.fn().mockResolvedValue({ eventId: 'event-1', sequence: BigInt(1) }),
+    appendInTx: jest
+      .fn()
+      .mockResolvedValue({ eventId: 'event-1', sequence: BigInt(1) }),
   };
   const estimateDecidedConsumer = {
     processTenantBatch: jest.fn().mockResolvedValue(1),
@@ -230,24 +237,141 @@ describe('PublicEstimateApprovalService.read', () => {
     );
   });
 
-  it.each(['SUPERSEDED', 'EXPIRED'])(
-    'answers gone when the version is %s',
-    async (status) => {
+  it.each([
+    ['SUPERSEDED', 'ESTIMATE_APPROVAL_SUPERSEDED'],
+    ['EXPIRED', 'ESTIMATE_APPROVAL_EXPIRED'],
+  ])(
+    'answers gone with its own code when the version is %s',
+    async (status, code) => {
       const { service, prisma } = build();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
         versionRow({ status }),
       );
 
-      await expect(service.read(TOKEN, NOW)).rejects.toBeInstanceOf(
-        GoneException,
-      );
+      const error = await failureOf(service.read(TOKEN, NOW));
+
+      expect(error).toBeInstanceOf(GoneException);
+      expect((error as GoneException).getResponse()).toMatchObject({ code });
     },
   );
 
-  it('answers conflict when the version is already decided by another route', async () => {
+  it('tells a superseded version from an invalidated token', async () => {
+    const { service, prisma, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ invalidated_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'SUPERSEDED' }),
+    );
+
+    const error = await failureOf(service.read(TOKEN, NOW));
+
+    expect((error as GoneException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_APPROVAL_SUPERSEDED',
+    });
+  });
+
+  it('answers with the expired code once the link outlives its validity', async () => {
+    const { service, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(
+      tokenRow({ expires_at: new Date('2026-10-19T00:00:00Z') }),
+    );
+
+    const error = await failureOf(service.read(TOKEN, NOW));
+
+    expect((error as GoneException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_APPROVAL_EXPIRED',
+    });
+  });
+
+  it.each([
+    ['APPROVED', 'APPROVED'],
+    ['DECLINED', 'DECLINED'],
+  ])(
+    'keeps a used link readable after the customer %s the estimate',
+    async (status, decision) => {
+      const { service, prisma, lookup } = build();
+      const decidedAt = new Date('2026-10-20T09:12:00.000Z');
+      lookup.findByTokenHash.mockResolvedValue(
+        tokenRow({ consumed_at: decidedAt }),
+      );
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        versionRow({ status }),
+      );
+      prisma.workshopEstimateApproval.findFirst.mockResolvedValue({
+        decision,
+        decided_at: decidedAt,
+      });
+
+      const view = await service.read(TOKEN, NOW);
+
+      expect(view.document.estimate_number).toBe('KV-2026-0001');
+      expect(view.decision).toEqual({
+        decision,
+        decided_at: '2026-10-20T09:12:00.000Z',
+      });
+    },
+  );
+
+  it('answers expired for a decided link once the token ended', async () => {
+    const { service, prisma, lookup } = build();
+    const later = new Date('2026-11-05T10:00:00.000Z');
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'APPROVED' }),
+    );
+
+    const error = await failureOf(service.read(TOKEN, later));
+
+    expect(error).toBeInstanceOf(GoneException);
+    expect((error as GoneException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_APPROVAL_EXPIRED',
+    });
+    expect(prisma.workshopEstimateApproval.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('reads the decision evidence of this link only', async () => {
+    const { service, prisma, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'APPROVED' }),
+    );
+    prisma.workshopEstimateApproval.findFirst.mockResolvedValue({
+      decision: 'APPROVED',
+      decided_at: NOW,
+    });
+
+    await service.read(TOKEN, NOW);
+
+    expect(prisma.workshopEstimateApproval.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ approval_token_id: 'token-1' }),
+      }),
+    );
+  });
+
+  it('has no decision on a link that can still be decided', async () => {
+    const { service, prisma } = build();
+
+    const view = await service.read(TOKEN, NOW);
+
+    expect(view.decision).toBeNull();
+    expect(prisma.workshopEstimateApproval.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('answers conflict when the version was decided without evidence of this link', async () => {
     const { service, prisma } = build();
     prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
       versionRow({ status: 'APPROVED' }),
+    );
+
+    await expect(service.read(TOKEN, NOW)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('answers conflict when the version is neither sent nor decided', async () => {
+    const { service, prisma } = build();
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'DRAFT' }),
     );
 
     await expect(service.read(TOKEN, NOW)).rejects.toBeInstanceOf(
@@ -446,6 +570,20 @@ describe('PublicEstimateApprovalService.decide', () => {
     },
   );
 
+  it('refuses a second decision on a link that already decided', async () => {
+    const { service, prisma, lookup, tx } = build();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'APPROVED' }),
+    );
+
+    await expect(
+      service.decide(TOKEN, approval(), REQUEST, NOW),
+    ).rejects.toBeInstanceOf(GoneException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.workshopEstimateApproval.create).not.toHaveBeenCalled();
+  });
+
   it('answers gone and writes no evidence when the token was consumed in the meantime', async () => {
     const { service, tx } = build();
     tx.workshopEstimateApprovalToken.updateMany.mockResolvedValue({ count: 0 });
@@ -623,4 +761,3 @@ describe('PublicEstimateApprovalService.decide', () => {
     });
   });
 });
-
