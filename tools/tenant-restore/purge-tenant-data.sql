@@ -189,7 +189,6 @@ VALUES
   ('vehicle_sales'),
   ('warranty_claims'),
   ('workshop_estimates'),
-  ('follow_up_entries'),
   ('inspection_measurement_imports'),
   ('invoices'),
   ('registration_intake_byte_purges'),
@@ -201,6 +200,7 @@ VALUES
   ('workshop_estimate_versions'),
   ('workshop_tasks'),
   ('credit_notes'),
+  ('follow_up_entries'),
   ('inspection_measurements'),
   ('invoice_brand_asset_references'),
   ('invoice_dunning_states'),
@@ -386,6 +386,7 @@ VALUES
   ('follow_up_entries', 'tenant_members', 'tenant_id,actor_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('follow_up_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('follow_up_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('follow_up_entries', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('import_job_rows', 'import_jobs', 'tenant_id,import_job_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('import_job_rows', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('import_jobs', 'migration_runs', 'tenant_id,migration_run_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1120,6 +1121,8 @@ DELETE FROM public."invoice_brand_asset_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."follow_up_entries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."credit_notes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_tasks"
@@ -1141,8 +1144,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_imports"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."follow_up_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimates"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -2085,10 +2085,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2108,7 +2110,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2117,6 +2120,12 @@
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
     "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    },
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {

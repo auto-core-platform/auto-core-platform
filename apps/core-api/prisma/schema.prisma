@@ -451,12 +451,12 @@ model TenantMember {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
 
-  roleAssignments    TenantMemberRoleAssignment[]
-  siteMemberships    SiteMembership[]
-  pickerlContactLogs PickerlContactLog[]
-  followUpEntries    FollowUpEntry[]
+  roleAssignments       TenantMemberRoleAssignment[]
+  siteMemberships       SiteMembership[]
+  pickerlContactLogs    PickerlContactLog[]
+  followUpEntries       FollowUpEntry[]
   pickerlHiddenVehicles PickerlHiddenVehicle[]
-  customerNotes      CustomerNote[]
+  customerNotes         CustomerNote[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, user_id])
@@ -3559,28 +3559,28 @@ enum VehicleNoticeResolutionReason {
 }
 
 model VehicleNotice {
-  id                         String              @id @default(uuid())
+  id                         String                         @id @default(uuid())
   tenant_id                  String
-  tenant                     Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant                     Tenant                         @relation(fields: [tenant_id], references: [id])
   vehicle_id                 String
-  vehicle                    Vehicle             @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle                    Vehicle                        @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
   type                       VehicleNoticeType
   title                      String
   body                       String?
-  status                     VehicleNoticeStatus @default(OPEN)
-  due_date                   DateTime?           @db.Date
+  status                     VehicleNoticeStatus            @default(OPEN)
+  due_date                   DateTime?                      @db.Date
   due_mileage                Int?
   external_ref               String?
-  source                     VehicleRecordSource @default(MANUAL)
+  source                     VehicleRecordSource            @default(MANUAL)
   created_by_user_id         String?
   resolved_at                DateTime?
   resolved_by_user_id        String?
   resolved_workshop_order_id String?
-  resolved_workshop_order    WorkshopOrder?      @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  resolved_workshop_order    WorkshopOrder?                 @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   resolution_reason          VehicleNoticeResolutionReason?
   resolution_note            String?
-  createdAt                  DateTime            @default(now())
-  updatedAt                  DateTime            @updatedAt
+  createdAt                  DateTime                       @default(now())
+  updatedAt                  DateTime                       @updatedAt
 
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
@@ -5127,6 +5127,7 @@ model WorkshopEstimateVersion {
   approval_tokens        WorkshopEstimateApprovalToken[]
   approvals              WorkshopEstimateApproval[]
   overruns               WorkshopEstimateOverrun[]
+  follow_up_entries      FollowUpEntry[]
   createdAt              DateTime                             @default(now())
   updatedAt              DateTime                             @updatedAt
 
@@ -7474,6 +7475,7 @@ model InventoryCountEntry {
 
 enum FollowUpSubjectType {
   GEWAEHRLEISTUNG_SALE
+  ESTIMATE_VERSION
 }
 
 enum FollowUpOutcome {
@@ -7491,23 +7493,28 @@ enum FollowUpStatus {
 /// AUT-1769: generic follow-up history of due lists (Gewährleistung now; Pickerl and campaigns add a subject type
 /// and a nullable subject FK). Append-only; `is_current` marks the latest entry of a subject, which sets its stand.
 model FollowUpEntry {
-  id              String              @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant              @relation(fields: [tenant_id], references: [id])
-  subject_type    FollowUpSubjectType
-  vehicle_sale_id String?
-  vehicle_sale    VehicleSale?        @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
-  outcome         FollowUpOutcome
-  status          FollowUpStatus
-  is_current      Boolean             @default(true)
-  note            String?             @db.VarChar(500)
-  follow_up_on    DateTime?           @db.Date
-  actor_member_id String?
-  actor_member    TenantMember?       @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
-  created_at      DateTime            @default(now())
+  id                           String                   @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                   @relation(fields: [tenant_id], references: [id])
+  subject_type                 FollowUpSubjectType
+  vehicle_sale_id              String?
+  vehicle_sale                 VehicleSale?             @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  /// AUT-1929: estimate version followed up in the "Gesendet" list of the Kostenvoranschläge.
+  workshop_estimate_version_id String?
+  workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_estimate_version_fkey")
+  outcome                      FollowUpOutcome
+  status                       FollowUpStatus
+  is_current                   Boolean                  @default(true)
+  note                         String?                  @db.VarChar(500)
+  follow_up_on                 DateTime?                @db.Date
+  actor_member_id              String?
+  actor_member                 TenantMember?            @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at                   DateTime                 @default(now())
 
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_sale_id, created_at])
   @@index([tenant_id, vehicle_sale_id, is_current])
+  @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
+  @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
   @@map("follow_up_entries")
 }

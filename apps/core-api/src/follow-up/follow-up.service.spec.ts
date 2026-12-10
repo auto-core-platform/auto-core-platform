@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from '@jest/globals';
-import { assertPlausibleFollowUpDay } from './follow-up.service.js';
+import { FollowUpSubjectType } from '@prisma/client';
+import {
+  assertPlausibleFollowUpDay,
+  FollowUpService,
+} from './follow-up.service.js';
 
 // 2026-12-09 12:00 UTC is the Vienna day 2026-12-09; the check never reads the real clock.
 const NOW = new Date('2026-12-09T12:00:00.000Z');
@@ -27,5 +31,30 @@ describe('assertPlausibleFollowUpDay', () => {
     expect(() => assertPlausibleFollowUpDay('2026-12-09', lateUtc)).toThrow(
       BadRequestException,
     );
+  });
+});
+
+describe('FollowUpService generic route (AUT-1929)', () => {
+  it('refuses the estimate subject: it has its own permission-checked route', async () => {
+    const service = new FollowUpService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.record({
+        subject_type: FollowUpSubjectType.ESTIMATE_VERSION,
+        subject_id: '00000000-0000-4000-8000-000000000001',
+        outcome: 'REACHED',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.history({
+        subject_type: FollowUpSubjectType.ESTIMATE_VERSION,
+        subject_id: '00000000-0000-4000-8000-000000000001',
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

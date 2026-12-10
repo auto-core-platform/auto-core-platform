@@ -2085,10 +2085,12 @@
       "number": "Number",
       "order": "Work order",
       "customer": "Customer",
+      "phone": "Phone",
       "plate": "Plate",
       "status": "Status",
       "sentAt": "Sent at",
       "validUntil": "Valid until",
+      "followUp": "Follow-up",
       "total": "Gross"
     },
     "filters": {
@@ -2108,7 +2110,8 @@
       "rangeHint": "The range applies once both days are set and “from” is not after “to”."
     },
     "actions": {
-      "open": "Open estimate"
+      "open": "Open estimate",
+      "followUp": "Follow up"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",
@@ -2117,6 +2120,12 @@
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
     "loadErrorFallback": "Estimates could not be loaded.",
+    "expiry": {
+      "expired": "expired",
+      "today": "expires today",
+      "tomorrow": "expires tomorrow",
+      "inDays": "expires in {{count}} days"
+    },
     "newEstimate": "New estimate"
   },
   "orderPicker": {

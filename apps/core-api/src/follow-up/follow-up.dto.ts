@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   FollowUpOutcome,
   FollowUpStatus,
@@ -45,6 +45,12 @@ export class RecordFollowUpDto {
   })
   follow_up_on?: string | null;
 }
+
+/** Body of the estimate-version follow-up route: the subject is the path parameter. */
+export class RecordEstimateFollowUpDto extends OmitType(RecordFollowUpDto, [
+  'subject_type',
+  'subject_id',
+] as const) {}
 
 export class FollowUpHistoryQueryDto {
   @ApiProperty({ enum: FollowUpSubjectType })
