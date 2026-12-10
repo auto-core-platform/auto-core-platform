@@ -1629,6 +1629,7 @@
     },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
+    "overrunPendingLine": "Version {{version}} ({{amount}}) sent on {{date}}, customer reply pending",
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
