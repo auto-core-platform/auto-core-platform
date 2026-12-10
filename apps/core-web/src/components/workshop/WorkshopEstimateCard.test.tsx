@@ -276,13 +276,6 @@ describe('WorkshopEstimateCard', () => {
     )
   })
 
-  it('offers no create control on a closed order', () => {
-    renderCard('COMPLETED')
-
-    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
-    expect(screen.getByText('Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.')).toBeTruthy()
-  })
-
   it('keeps an invoiced order read-only: old versions stay downloadable, nothing new can be created', () => {
     store.versions = [sentVersion('v1', 1)]
     renderCard('INVOICED', true)
@@ -313,6 +306,26 @@ describe('WorkshopEstimateCard', () => {
       'Auftrag abgeschlossen – KVA nicht mehr versendbar',
     )
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
+  })
+
+  // AUT-1919
+  it('offers the create button on a scheduled order', () => {
+    store.versions = null
+    renderCard('SCHEDULED')
+
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
+    expect(screen.getByTestId('estimate-empty-state').textContent).toBe('Noch kein Kostenvoranschlag für diesen Auftrag.')
+  })
+
+  it.each([
+    ['COMPLETED', 'Auftrag abgeschlossen – kein neuer KVA möglich'],
+    ['INVOICED', 'Auftrag abgerechnet – kein neuer KVA möglich'],
+  ])('names the reason on an empty %s order', (status, text) => {
+    store.versions = null
+    renderCard(status)
+
+    expect(screen.getByTestId('estimate-empty-state').textContent).toBe(text)
+    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
   })
 
   it('shows no closed-order note while the order is still open', () => {

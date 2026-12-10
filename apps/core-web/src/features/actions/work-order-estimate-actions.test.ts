@@ -165,6 +165,14 @@ describe('work order estimate registry actions', () => {
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun)
   })
 
+  it.each([
+    ['SCHEDULED', true],
+    ['COMPLETED', false],
+  ])('offers estimate creation on a %s order: %s', (orderStatus, offered) => {
+    const ids = visibleIds('OWNER', makeRecord({ orderStatus }))
+    expect(ids.includes(ENTITY_ACTION_IDS.workOrderCreateEstimate)).toBe(offered)
+  })
+
   it('keeps only PDF download on a locked or invoiced order', () => {
     const lockedRecord = makeRecord({
       orderStatus: 'INVOICED',
