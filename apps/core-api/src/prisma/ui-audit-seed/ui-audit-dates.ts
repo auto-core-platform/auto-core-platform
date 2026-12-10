@@ -47,6 +47,41 @@ export function viennaDay(offsetDays: number, now = new Date()): Date {
   return new Date(`${viennaDate(offsetDays, now)}T00:00:00.000Z`);
 }
 
+function isWeekend(offsetDays: number, now: Date): boolean {
+  return [0, 6].includes(viennaDay(offsetDays, now).getUTCDay());
+}
+
+/**
+ * Day offsets `from`/`to` of `weekdays` Mon–Fri days, starting at the first weekday on or after
+ * `startOffset`. A leave range built from it always holds working days, whatever weekday the seed
+ * runs on (leave without chargeable minutes is rejected with `LEAVE_NO_WORKDAYS`).
+ */
+export function weekdayRange(
+  startOffset: number,
+  weekdays: number,
+  now = new Date(),
+): { from: number; to: number } {
+  let from = startOffset;
+  while (isWeekend(from, now)) from += 1;
+  let to = from;
+  for (let counted = 1; counted < weekdays; counted += 1) {
+    to += 1;
+    while (isWeekend(to, now)) to += 1;
+  }
+  return { from, to };
+}
+
+/**
+ * Day offset of the next `hour:00` Vienna slot that has not started yet: today while it is
+ * still ahead, otherwise the next weekday. A seeded booking never starts in the past (AUT-2274).
+ */
+export function upcomingSlotDay(hour: number, now = new Date()): number {
+  if (viennaDateTime(0, hour, 0, now).getTime() > now.getTime()) return 0;
+  let day = 1;
+  while (isWeekend(day, now)) day += 1;
+  return day;
+}
+
 const TWO_HOURS_MS = 2 * 60 * 60_000;
 const FIVE_MINUTES_MS = 5 * 60_000;
 
