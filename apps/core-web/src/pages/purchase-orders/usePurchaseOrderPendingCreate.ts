@@ -37,6 +37,7 @@ function buildPendingOrder(localId: string, payload: PurchaseOrderCreateRequest)
       name: payload.vendorName,
       email: '',
       account_number: '',
+      is_active: true,
       createdAt: '',
       updatedAt: '',
     },
