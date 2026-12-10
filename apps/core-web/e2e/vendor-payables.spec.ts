@@ -84,7 +84,7 @@ async function shotPanel(page: Page, testInfo: TestInfo, name: string, rightColu
 
 async function openInvoices(page: Page) {
   await page.goto(`/vendors/${VENDOR_ID}`)
-  await page.getByRole('tab', { name: 'Rechnungsverlauf' }).click()
+  await page.getByRole('tab', { name: 'Rechnungen', exact: true }).click()
 }
 
 test.describe('Vendor payables (AUT-1841)', () => {
