@@ -4,37 +4,49 @@
  * backend authorization remains authoritative.
  */
 
-import type { SalesOrder } from '@/api/types'
-import { can, canAny, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
+import type { SalesOrder } from "@/api/types";
+import {
+  can,
+  canAny,
+  hasNoAccess,
+  isMechanicProfile,
+  type Access,
+} from "@/access/access";
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
-export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.order.create')
+export function canCreateWorkshopEntry(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "workshop.order.create");
 }
 
 /**
  * Command mode in Cmd+K mirrors the roles the command API accepts for interpret
  * (OWNER/ADMIN/SALES). Techs and demo members keep the plain palette.
  */
-export function canUseWorkshopCommand(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.command.interpret')
+export function canUseWorkshopCommand(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "workshop.command.interpret");
 }
 
 /**
  * Proposing and applying workshop command booking packages requires supervisor write access (OWNER/ADMIN),
  * matching the backend PROPOSE_ROLES in WorkshopCommandService.
  */
-export function canApplyWorkshopCommand(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.command.propose')
+export function canApplyWorkshopCommand(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "workshop.command.propose");
 }
 
 /** Setting a bill-to customer or a workshop order bill-to: whoever may update customers (TECH gets 403 from the API). */
 export function canEditBillTo(access: Access | null | undefined): boolean {
-  return can(access, 'customer.update')
+  return can(access, "customer.update");
 }
 
 export function canOpenCustomer(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return isSignedInMember(access);
 }
 
 /**
@@ -42,122 +54,168 @@ export function canOpenCustomer(access: Access | null | undefined): boolean {
  * a loaded answer that grants something, whatever the permission set.
  */
 function isSignedInMember(access: Access | null | undefined): boolean {
-  return Boolean(access?.ready) && !hasNoAccess(access)
+  return Boolean(access?.ready) && !hasNoAccess(access);
 }
 
 /** Mirrors backend `customer.note.read` / `customer.note.manage` (OWNER, ADMIN, SALES; excludes ACCOUNTING, TECH, DEMO). */
-export function canReadCustomerNotes(access: Access | null | undefined): boolean {
-  return can(access, 'customer.note.read')
+export function canReadCustomerNotes(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "customer.note.read");
 }
 
-export function canManageCustomerNotes(access: Access | null | undefined): boolean {
-  return can(access, 'customer.note.manage')
+export function canManageCustomerNotes(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "customer.note.manage");
 }
 
-export function canLiftCustomerLegacyRestriction(access: Access | null | undefined): boolean {
-  return can(access, 'customer.update') && can(access, 'invoice.issue')
+export function canLiftCustomerLegacyRestriction(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "customer.update") && can(access, "invoice.issue");
 }
 
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
-export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+export function canDeleteCustomerFromList(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access);
 }
 
 /** Mirrors backend `sales.order.create`: reading orders alone offers no "new order" entry (AUT-1615). */
-export function canCreateSalesOrder(access: Access | null | undefined): boolean {
-  return can(access, 'sales.order.create')
+export function canCreateSalesOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "sales.order.create");
 }
 
 /** Mirrors backend `sales.order.invoice`: creating or opening the invoice draft from an order (AUT-1615). */
-export function canInvoiceSalesOrder(access: Access | null | undefined): boolean {
-  return can(access, 'sales.order.invoice')
+export function canInvoiceSalesOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "sales.order.invoice");
 }
 
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
-export function canDeleteSalesOrder(access: Access | null | undefined): boolean {
-  return can(access, 'sales.order.delete')
+export function canDeleteSalesOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "sales.order.delete");
 }
 
 export function isSalesOrderDraftDeletable(
-  order: Pick<SalesOrder, 'status' | 'invoice'>,
+  order: Pick<SalesOrder, "status" | "invoice">,
 ): boolean {
-  return order.status === 'DRAFT' && !order.invoice
+  return order.status === "DRAFT" && !order.invoice;
 }
 
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
-export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
-  return can(access, 'sales.order.update')
+export function canUpdateSalesOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "sales.order.update");
 }
 
 /** True while at least one line still holds picked stock on the pick location. */
-export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+export function hasSalesOrderPicks(
+  order: Pick<SalesOrder, "status" | "items">,
+): boolean {
+  return (
+    order.status !== "INVOICED" &&
+    order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  );
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
-export function canEditInventoryItems(access: Access | null | undefined): boolean {
-  return can(access, 'stock.item.update')
+export function canEditInventoryItems(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "stock.item.update");
 }
 
 /** Mirrors the backend `stock.receive` permission (opening stock on create; the server still decides per request). */
-export function canReceiveInventoryStock(access: Access | null | undefined): boolean {
-  return can(access, 'stock.receive')
+export function canReceiveInventoryStock(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "stock.receive");
 }
 
 /** Mirrors the backend `stock.move` permission (OWNER, ADMIN, SALES; the server still decides per request). */
 export function canMoveStock(access: Access | null | undefined): boolean {
-  return can(access, 'stock.move')
+  return can(access, "stock.move");
 }
 
 /** Mirrors the backend `vehicle.create` permission (the server still decides per request). */
 export function canCreateVehicle(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle.create')
+  return can(access, "vehicle.create");
 }
 
 /** Mirrors the backend `vehicle.read` permission (list and detail; the server still decides per request). */
 export function canOpenVehicle(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle.read')
+  return can(access, "vehicle.read");
 }
 
 /** Mirrors the backend `vehicle.update` permission (the server still decides per request). */
 export function canEditVehicle(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle.update')
+  return can(access, "vehicle.update");
 }
 
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
 export function canOpenEstimate(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.estimate.read')
+  return can(access, "workshop.estimate.read");
 }
 
-export function canOpenWorkshopOrder(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+/** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */
+export function canFollowUpEstimate(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "workshop.estimate.send");
+}
+
+export function canOpenWorkshopOrder(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access);
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles can open invoices, vehicle stock, and inventory details (consistent with canOpenCustomer/Vehicle/WorkshopOrder). */
-export function canOpenBackOfficeDetail(access: Access | null | undefined): boolean {
-  return can(access, 'invoice.read')
+export function canOpenBackOfficeDetail(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "invoice.read");
 }
 
 /** Vehicle stock reports: the report read permission of the catalogue. */
-export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle_stock.report.read')
+export function canViewVehicleStockReports(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "vehicle_stock.report.read");
 }
 
 /** Vehicle stock list, detail and their actions: `vehicle_stock.read` (the server still decides per request). */
-export function canOpenVehicleStock(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle_stock.read')
+export function canOpenVehicleStock(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "vehicle_stock.read");
 }
 
-export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+export function canCheckInWorkshopOrder(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access);
 }
 
-export function canGenerateWorkshopJobCardPdf(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+export function canGenerateWorkshopJobCardPdf(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access);
 }
 
-export function canAssignWorkshopOrderMechanic(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+export function canAssignWorkshopOrderMechanic(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access);
 }
 
 /**
@@ -166,29 +224,43 @@ export function canAssignWorkshopOrderMechanic(access: Access | null | undefined
  * (demo sessions write workshop tasks exactly like workshop orders). TECH keeps its
  * execution path on the mechanic routes.
  */
-export function canManageWorkshopTasks(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.task.update')
+export function canManageWorkshopTasks(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "workshop.task.update");
 }
 
-export function canRecordTyreMeasurement(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.measurement.create')
+export function canRecordTyreMeasurement(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "tyre.measurement.create");
 }
 
-export function isWorkshopCheckInOpenStatus(status: string | null | undefined): boolean {
-  return status === 'INTAKE' || status === 'IN_PROGRESS'
+export function isWorkshopCheckInOpenStatus(
+  status: string | null | undefined,
+): boolean {
+  return status === "INTAKE" || status === "IN_PROGRESS";
 }
 
-export function isWorkshopTechAssignableStatus(status: string | null | undefined): boolean {
-  return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
+export function isWorkshopTechAssignableStatus(
+  status: string | null | undefined,
+): boolean {
+  return (
+    status === "SCHEDULED" || status === "INTAKE" || status === "IN_PROGRESS"
+  );
 }
 
-export function isWorkshopOrderLockedStatus(status: string | null | undefined): boolean {
-  return status === 'INVOICED'
+export function isWorkshopOrderLockedStatus(
+  status: string | null | undefined,
+): boolean {
+  return status === "INVOICED";
 }
 
 /** Import history and job actions mirror the tenant-admin gate on GET /api/imports (OWNER/ADMIN only). */
-export function canManageImportJobs(access: Access | null | undefined): boolean {
-  return can(access, 'import.job.read')
+export function canManageImportJobs(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "import.job.read");
 }
 
 /**
@@ -197,145 +269,175 @@ export function canManageImportJobs(access: Access | null | undefined): boolean 
  * generating one over POST stays OWNER/ADMIN (`canManageCreditNotes`).
  */
 export function canPrintCreditNote(access: Access | null | undefined): boolean {
-  return can(access, 'credit_note.read')
+  return can(access, "credit_note.read");
 }
 
 /** Mirrors backend `views.shared.manage` permission (OWNER, ADMIN). */
-export function canManageSharedSavedViews(access: Access | null | undefined): boolean {
-  return can(access, 'views.shared.manage')
+export function canManageSharedSavedViews(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "views.shared.manage");
 }
 
 /** Same roles the party endpoints accept for writes. */
-export function canManageVehicleParties(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle.party.manage')
+export function canManageVehicleParties(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "vehicle.party.manage");
 }
 
 /** Same roles as the customer consent ledger. */
-export function canManageCustomerConsent(access: Access | null | undefined): boolean {
-  return can(access, 'customer.consent.record')
+export function canManageCustomerConsent(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "customer.consent.record");
 }
 
 /** Creating an employee follows `employee.create`, independent of leave management. */
 export function canCreateEmployee(access: Access | null | undefined): boolean {
-  return can(access, 'employee.create')
+  return can(access, "employee.create");
 }
 
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
 export function canManageHr(access: Access | null | undefined): boolean {
-  return can(access, 'hr.leave.update')
+  return can(access, "hr.leave.update");
 }
 
 /** Team leave calendar and month navigation are visible to OWNER, ADMIN, and SALES. */
 export function canViewTeamLeave(access: Access | null | undefined): boolean {
-  return can(access, 'hr.schedule.read')
+  return can(access, "hr.schedule.read");
 }
 
 /** Any signed-in member with an employee record can book leave. */
 export function canBookLeave(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return isSignedInMember(access);
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
-export function canManagePurchaseOrders(access: Access | null | undefined): boolean {
-  return isSignedInMember(access) && !isMechanicProfile(access)
+export function canManagePurchaseOrders(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access) && !isMechanicProfile(access);
 }
 
 /** Purchase order actions follow their own permission; reading alone offers no action button (AUT-1554). */
-export function canCreatePurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.create')
+export function canCreatePurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.order.create");
 }
 
-export function canReadPurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.read')
+export function canReadPurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.order.read");
 }
 
-export function canUpdatePurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.update')
+export function canUpdatePurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.order.update");
 }
 
-export function canDeletePurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.delete')
+export function canDeletePurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.order.delete");
 }
 
-export function canSendPurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.send')
+export function canSendPurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.order.send");
 }
 
-export function canReceivePurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.receive')
+export function canReceivePurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.order.receive");
 }
 
 /** "Create bill" on an order opens the bill form, which needs the bill permission (not the order one). */
-export function canCreateBillFromPurchaseOrder(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.invoice.create')
+export function canCreateBillFromPurchaseOrder(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "purchase.invoice.create");
 }
 
 /** Mirrors backend `vendor.create` (AUT-1827): reading vendors alone offers no "new vendor" entry. */
 export function canCreateVendor(access: Access | null | undefined): boolean {
-  return can(access, 'vendor.create')
+  return can(access, "vendor.create");
 }
 
 /** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
 export function canUpdateVendor(access: Access | null | undefined): boolean {
-  return can(access, 'vendor.update')
+  return can(access, "vendor.update");
 }
 
 /** Mirrors backend `vendor.delete`. */
 export function canDeleteVendor(access: Access | null | undefined): boolean {
-  return can(access, 'vendor.delete')
+  return can(access, "vendor.delete");
 }
 
 /** The data import lives in the admin-only settings tab; offer its entry points only to members who can open it (AUT-1844). */
 export function canOpenDataImport(access: Access | null | undefined): boolean {
-  return can(access, 'member.update')
+  return can(access, "member.update");
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
 export function canWriteTyreSet(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.update')
+  return can(access, "tyre.set.update");
 }
 
 /** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
 export function canCreateTyreSet(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
+  return can(access, "tyre.set.create") && can(access, "tyre.set.check_in");
 }
 
 /** Sign and generate the Einlagerungsschein (same permission as Einlagern). */
-export function canGenerateTyreReceipt(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.check_in')
+export function canGenerateTyreReceipt(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "tyre.set.check_in");
 }
 
 /** Download and reprint of a generated Einlagerungsschein, also for TECH. */
 export function canReadTyreReceipt(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.detail.read')
+  return can(access, "tyre.set.detail.read");
 }
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */
 export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return isSignedInMember(access);
 }
 
 /** Scanning a tyre label needs the same sign-in as reading tyre sets; the API (resolve) enforces the rest. */
 export function canScanTyreLabel(access: Access | null | undefined): boolean {
-  return isSignedInMember(access)
+  return isSignedInMember(access);
 }
 
 /** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
-export function canCreateStockTransfer(access: Access | null | undefined): boolean {
-  return isSignedInMember(access) && !isMechanicProfile(access)
+export function canCreateStockTransfer(
+  access: Access | null | undefined,
+): boolean {
+  return isSignedInMember(access) && !isMechanicProfile(access);
 }
 
 /** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */
-export function canApproveOrRejectStockTransferRole(access: Access | null | undefined): boolean {
-  return can(access, 'stock.transfer.approve')
+export function canApproveOrRejectStockTransferRole(
+  access: Access | null | undefined,
+): boolean {
+  return can(access, "stock.transfer.approve");
 }
 
 /** Tick and untick in "Reifen vorbereiten" reuse the backend permission `tyre.set.inspect`. */
 export function canPrepareTyreSet(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.inspect')
+  return can(access, "tyre.set.inspect");
 }
 
 /** The backend lets TECH (inspect, no tyre.set.read) read the prepare list, so either permission opens it. */
-export function canOpenTyrePrepareList(access: Access | null | undefined): boolean {
-  return canAny(access, ['tyre.set.read', 'tyre.set.inspect'])
+export function canOpenTyrePrepareList(
+  access: Access | null | undefined,
+): boolean {
+  return canAny(access, ["tyre.set.read", "tyre.set.inspect"]);
 }

@@ -155,6 +155,7 @@ describe('Workshop estimates list (e2e)', () => {
           first_name: 'Anna',
           last_name: 'Beispiel',
           email: `kvl-${Date.now()}@example.com`,
+          phone: '+43 660 1234567',
           type: 'PRIVATE',
           address_street: 'Hauptstraße 2',
           address_zip: '8010',
@@ -334,6 +335,75 @@ describe('Workshop estimates list (e2e)', () => {
     await list({ customerId: 'not-a-uuid' }).expect(400);
   });
 
+  it('carries the phone of the customer, no call permission without consent and no follow-up yet (AUT-1929)', async () => {
+    const response = await list().expect(200);
+
+    expect(response.body.data[0]).toMatchObject({
+      version_id: versionIds.A,
+      customer_phone: '+43 660 1234567',
+      phone_consent_allowed: false,
+      follow_up: null,
+    });
+  });
+
+  it('records a follow-up per estimate version: current entry on the list, history with who and when (AUT-1929)', async () => {
+    const route = `/api/workshop/estimates/${versionIds.B}/follow-ups`;
+
+    const first = await api()
+      .post(route)
+      .set(adminAuth())
+      .send({ outcome: 'NO_ANSWER', note: 'Mailbox' })
+      .expect(201);
+    expect(first.body).toMatchObject({
+      outcome: 'NO_ANSWER',
+      status: 'IN_PROGRESS',
+      note: 'Mailbox',
+      is_current: true,
+    });
+    await api()
+      .post(route)
+      .set(adminAuth())
+      .send({ outcome: 'DECLINED' })
+      .expect(201);
+
+    const row = (await list().expect(200)).body.data.find(
+      (entry: { version_id: string }) => entry.version_id === versionIds.B,
+    );
+    expect(row.follow_up).toMatchObject({
+      outcome: 'DECLINED',
+      status: 'DONE',
+      is_current: true,
+    });
+    const history = await api().get(route).set(adminAuth()).expect(200);
+    expect(
+      history.body.data.map((entry: { outcome: string }) => entry.outcome),
+    ).toEqual(['DECLINED', 'NO_ANSWER']);
+    expect(history.body.data[1].is_current).toBe(false);
+  });
+
+  it('refuses a follow-up in the past, for an unknown version and via the vehicle route (AUT-1929)', async () => {
+    const route = `/api/workshop/estimates/${versionIds.A}/follow-ups`;
+    await api()
+      .post(route)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED', follow_up_on: siteLocalDay(5) })
+      .expect(400);
+    await api()
+      .post(`/api/workshop/estimates/${randomUUID()}/follow-ups`)
+      .set(adminAuth())
+      .send({ outcome: 'REACHED' })
+      .expect(404);
+    await api()
+      .post('/api/follow-ups')
+      .set(adminAuth())
+      .send({
+        subject_type: 'ESTIMATE_VERSION',
+        subject_id: versionIds.A,
+        outcome: 'REACHED',
+      })
+      .expect(400);
+  });
+
   it('refuses a TECH session like the other estimate routes', async () => {
     const techFirebaseUid = `kvl-tech-${randomUUID()}`;
     const techEmail = `${techFirebaseUid}@example.com`;
@@ -354,6 +424,10 @@ describe('Workshop estimates list (e2e)', () => {
     });
 
     await list({}, { Authorization: `Bearer ${techToken}` }).expect(403);
+    const tech = { Authorization: `Bearer ${techToken}` };
+    const route = `/api/workshop/estimates/${versionIds.A}/follow-ups`;
+    await api().get(route).set(tech).expect(403);
+    await api().post(route).set(tech).send({ outcome: 'REACHED' }).expect(403);
   });
 
   it('does not list the estimates of another tenant', async () => {

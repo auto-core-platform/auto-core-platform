@@ -2031,10 +2031,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2062,7 +2064,13 @@
     "loadMore": "Weitere laden",
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
-    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden."
+    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    }
   },
   "orderPicker": {
     "label": "Werkstattauftrag",

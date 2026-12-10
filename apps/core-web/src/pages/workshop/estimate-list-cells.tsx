@@ -1,0 +1,99 @@
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/status/StatusBadge";
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
+import type { EstimateListRow } from "@/features/actions/estimate-row-actions";
+import { formatDate, formatLocalDateInZone } from "@/lib/format";
+import { daysUntil, viennaToday } from "@/lib/remaining-days";
+import { FollowUpStandCell } from "@/pages/vehicles/gewaehrleistung-follow-up";
+
+const EMPTY_CELL = "—";
+/** A sent estimate that runs out within this many days is highlighted. */
+export const ESTIMATE_URGENT_DAYS = 3;
+
+/** Whole days until the validity of an estimate ends, counted on the Vienna calendar day. */
+export function estimateDaysLeft(
+  validUntil: string,
+  today: string = viennaToday(),
+): number {
+  return daysUntil(
+    formatLocalDateInZone(new Date(validUntil), "Europe/Vienna"),
+    today,
+  );
+}
+
+/** "Gültig bis" with the time left of a sent estimate ("läuft in 2 Tagen ab"), red up to 3 days, and a mark once expired. */
+export function EstimateValidUntilCell({
+  row,
+  today,
+}: {
+  row: EstimateListRow;
+  today?: string;
+}) {
+  const { t } = useTranslation("workshop");
+  if (!row.valid_until) return <span>{EMPTY_CELL}</span>;
+  const date = formatDate(row.valid_until);
+  if (row.status === "EXPIRED") {
+    return (
+      <span className="font-medium text-destructive">
+        {date}
+        <span className="ml-2 text-xs">{t("estimateList.expiry.expired")}</span>
+      </span>
+    );
+  }
+  if (row.status !== "SENT") return <span>{date}</span>;
+  const days = estimateDaysLeft(row.valid_until, today);
+  const urgent = days <= ESTIMATE_URGENT_DAYS;
+  const label =
+    days <= 0
+      ? t("estimateList.expiry.today")
+      : days === 1
+        ? t("estimateList.expiry.tomorrow")
+        : t("estimateList.expiry.inDays", { count: days });
+  return (
+    <div
+      className="space-y-0.5"
+      data-testid="estimate-expiry"
+      data-urgent={urgent}
+    >
+      <div>{date}</div>
+      {urgent ? (
+        <StatusBadge status="GEWAEHRLEISTUNG_EXPIRED" label={label} />
+      ) : (
+        <div className="text-xs text-muted-foreground">{label}</div>
+      )}
+    </div>
+  );
+}
+
+/** "Stand" of the follow-up with, given the permission, the button that opens the dialog. */
+export function EstimateFollowUpCell({
+  row,
+  canFollowUp,
+  onFollowUp,
+}: {
+  row: EstimateListRow;
+  canFollowUp: boolean;
+  onFollowUp: (row: EstimateListRow) => void;
+}) {
+  const { t } = useTranslation("vehicles");
+  return (
+    <div className="space-y-2">
+      <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
+      {canFollowUp ? (
+        <div role="presentation" onClick={(event) => event.stopPropagation()}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-sm:min-h-11"
+            data-action-id={ENTITY_ACTION_IDS.estimateFollowUp}
+            onClick={() => onFollowUp(row)}
+          >
+            {t("followUp.action")}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -1,55 +1,84 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { FixtureRole } from '@/access/role-permissions'
-import { accessForRole } from '@/access/test-access'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FixtureRole } from "@/access/role-permissions";
+import { accessForRole } from "@/access/test-access";
 
-import * as cursorListApi from '@/api/cursor-list'
-import * as estimateApi from '@/api/workshop-estimates'
-import type { WorkshopEstimateListRow } from '@/api/workshop-estimates'
-import { mockListLayout } from '@/components/data-table/data-table-infinite-test-utils'
-import { toEstimateListRow } from '@/features/actions/estimate-row-actions'
-import { deWorkshop } from '@/test/de-workshop'
-import WorkshopEstimateList from './WorkshopEstimateList'
+import * as cursorListApi from "@/api/cursor-list";
+import * as estimateApi from "@/api/workshop-estimates";
+import type { WorkshopEstimateListRow } from "@/api/workshop-estimates";
+import { mockListLayout } from "@/components/data-table/data-table-infinite-test-utils";
+import { toEstimateListRow } from "@/features/actions/estimate-row-actions";
+import { deVehicles } from "@/test/de-vehicles";
+import { deWorkshop } from "@/test/de-workshop";
+import WorkshopEstimateList from "./WorkshopEstimateList";
 
-const text = deWorkshop.estimateList
+const text = deWorkshop.estimateList;
 
-const authState = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
+const authState = vi.hoisted(() => ({ role: "SALES" as FixtureRole }));
 
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authState.role) }))
-vi.mock('@/api/cursor-list', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/api/cursor-list')>()
-  return { ...actual, useCursorList: vi.fn() }
-})
-vi.mock('@/api/workshop-estimates', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/api/workshop-estimates')>()
-  return { ...actual, useWorkshopEstimateList: vi.fn() }
-})
-vi.mock('@/api/customers', () => ({ useCustomers: () => ({ data: { data: [] }, isLoading: false }) }))
+vi.mock("@/access/use-access", () => ({
+  useAccess: () => accessForRole(authState.role),
+}));
+vi.mock("@/api/cursor-list", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/cursor-list")>();
+  return { ...actual, useCursorList: vi.fn() };
+});
+vi.mock("@/api/workshop-estimates", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/api/workshop-estimates")>();
+  return { ...actual, useWorkshopEstimateList: vi.fn() };
+});
+vi.mock("@/api/follow-up", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/follow-up")>()),
+  useFollowUpHistory: () => ({
+    data: { data: [] },
+    isLoading: false,
+    isError: false,
+  }),
+  useRecordFollowUp: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@/api/customers", () => ({
+  useCustomers: () => ({ data: { data: [] }, isLoading: false }),
+}));
 
-function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListRow {
+function row(
+  overrides: Partial<WorkshopEstimateListRow>,
+): WorkshopEstimateListRow {
   return {
-    version_id: 'ver-1',
-    estimate_number: 'KV-2026-0001',
+    version_id: "ver-1",
+    estimate_number: "KV-2026-0001",
     version: 2,
-    status: 'SENT',
-    order_id: 'order-1',
-    order_number: 'WO-2026-0007',
-    customer_id: 'cust-1',
-    customer_name: 'Muster GmbH',
-    vehicle_plate: 'W-123AB',
-    sent_at: '2026-10-01T08:00:00.000Z',
-    valid_until: '2026-10-15T08:00:00.000Z',
+    status: "SENT",
+    order_id: "order-1",
+    order_number: "WO-2026-0007",
+    customer_id: "cust-1",
+    customer_name: "Muster GmbH",
+    vehicle_plate: "W-123AB",
+    sent_at: "2026-10-01T08:00:00.000Z",
+    valid_until: "2026-10-15T08:00:00.000Z",
     decided_at: null,
-    total_gross: '1234.50',
+    total_gross: "1234.50",
+    customer_phone: null,
+    phone_consent_allowed: false,
+    follow_up: null,
     ...overrides,
-  }
+  };
 }
 
-const fetchNextPage = vi.fn()
+const fetchNextPage = vi.fn();
 
-function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unknown> = {}) {
+function mockList(
+  rows: WorkshopEstimateListRow[],
+  overrides: Record<string, unknown> = {},
+) {
   vi.mocked(cursorListApi.useCursorList).mockReturnValue({
     rows: rows.map(toEstimateListRow),
     dataUpdatedAt: 0,
@@ -63,7 +92,7 @@ function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unk
       hasUsableData: rows.length > 0,
       scopeOffsetLatch: false,
       infinite: {
-        queryKey: ['workshop', 'estimates', 'list', 'cursor'],
+        queryKey: ["workshop", "estimates", "list", "cursor"],
         hasNextPage: Boolean(overrides.hasNextPage),
         isFetchingNextPage: false,
         isFetchNextPageError: false,
@@ -73,10 +102,12 @@ function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unk
         retryCount: vi.fn(),
       },
     },
-  } as unknown as ReturnType<typeof cursorListApi.useCursorList>)
+  } as unknown as ReturnType<typeof cursorListApi.useCursorList>);
 
   vi.mocked(estimateApi.useWorkshopEstimateList).mockReturnValue({
-    data: { pages: [{ data: rows, meta: { page_size: 25, next_cursor: null } }] },
+    data: {
+      pages: [{ data: rows, meta: { page_size: 25, next_cursor: null } }],
+    },
     isLoading: false,
     isError: false,
     error: null,
@@ -84,180 +115,363 @@ function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unk
     isFetchingNextPage: false,
     fetchNextPage,
     ...overrides,
-  } as unknown as ReturnType<typeof estimateApi.useWorkshopEstimateList>)
+  } as unknown as ReturnType<typeof estimateApi.useWorkshopEstimateList>);
 }
 
 function LocationProbe() {
-  const location = useLocation()
-  return <div data-testid="location">{`${location.pathname}${location.hash}`}</div>
+  const location = useLocation();
+  return (
+    <div data-testid="location">{`${location.pathname}${location.hash}`}</div>
+  );
 }
 
-function renderList(path = '/workshop/estimates') {
+function renderList(path = "/workshop/estimates") {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <LocationProbe />
         <Routes>
-          <Route path="/workshop/estimates" element={<WorkshopEstimateList />} />
+          <Route
+            path="/workshop/estimates"
+            element={<WorkshopEstimateList />}
+          />
           <Route path="/workshop/orders/:id" element={<h1>Work order</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
-  )
+  );
 }
 
-describe('WorkshopEstimateList', () => {
-  let restoreLayout: () => void
+describe("WorkshopEstimateList", () => {
+  let restoreLayout: () => void;
 
   beforeEach(() => {
-    vi.clearAllMocks()
-    restoreLayout = mockListLayout()
-    authState.role = 'SALES'
-  })
+    vi.clearAllMocks();
+    restoreLayout = mockListLayout();
+    authState.role = "SALES";
+  });
   afterEach(() => {
-    restoreLayout()
-    cleanup()
-  })
+    restoreLayout();
+    cleanup();
+  });
 
-  it('asks for SENT by default and omits the repeated row status badge', () => {
-    mockList([row({})])
-    renderList()
+  it("asks for SENT by default and omits the repeated row status badge", () => {
+    mockList([row({})]);
+    renderList();
 
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenCalledWith(
       expect.objectContaining({
         enabled: true,
-        params: expect.objectContaining({ status: 'SENT', pagination: 'cursor' }),
+        params: expect.objectContaining({
+          status: "SENT",
+          pagination: "cursor",
+        }),
       }),
-    )
-    expect(screen.getByText('KV-2026-0001')).toBeInTheDocument()
-    expect(screen.getByText('WO-2026-0007')).toBeInTheDocument()
-    expect(screen.getByText('Muster GmbH')).toBeInTheDocument()
-    expect(screen.getByText('W-123AB')).toBeInTheDocument()
-    expect(screen.getAllByText('Gesendet')).toHaveLength(1) // only the filter chip, not repeated per row
-  })
+    );
+    expect(screen.getByText("KV-2026-0001")).toBeInTheDocument();
+    expect(screen.getByText("WO-2026-0007")).toBeInTheDocument();
+    expect(screen.getByText("Muster GmbH")).toBeInTheDocument();
+    expect(screen.getByText("W-123AB")).toBeInTheDocument();
+    expect(screen.getAllByText("Gesendet")).toHaveLength(1); // only the filter chip, not repeated per row
+  });
 
-  it('shows row status badges when unfiltered (ALL) so mixed statuses remain distinguishable', () => {
+  it("shows row status badges when unfiltered (ALL) so mixed statuses remain distinguishable", () => {
     mockList([
-      row({ version_id: 'ver-1', estimate_number: 'KV-2026-0001', status: 'SENT' }),
-      row({ version_id: 'ver-2', estimate_number: 'KV-2026-0002', status: 'APPROVED' }),
-    ])
-    renderList('/workshop/estimates?status=ALL')
+      row({
+        version_id: "ver-1",
+        estimate_number: "KV-2026-0001",
+        status: "SENT",
+      }),
+      row({
+        version_id: "ver-2",
+        estimate_number: "KV-2026-0002",
+        status: "APPROVED",
+      }),
+    ]);
+    renderList("/workshop/estimates?status=ALL");
 
-    expect(screen.getAllByText('Gesendet')).toHaveLength(2) // filter chip + row badge
-    expect(screen.getAllByText('Freigegeben')).toHaveLength(2) // filter chip + row badge
-  })
+    expect(screen.getAllByText("Gesendet")).toHaveLength(2); // filter chip + row badge
+    expect(screen.getAllByText("Freigegeben")).toHaveLength(2); // filter chip + row badge
+  });
 
-  it('opens the work order at the estimate version when a row is clicked', () => {
-    mockList([row({})])
-    renderList()
+  it("opens the work order at the estimate version when a row is clicked", () => {
+    mockList([row({})]);
+    renderList();
 
-    fireEvent.click(screen.getByText('W-123AB'))
+    fireEvent.click(screen.getByText("W-123AB"));
 
-    expect(screen.getByRole('heading', { name: 'Work order' })).toBeInTheDocument()
-    expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/order-1#estimate-version-2')
-  })
+    expect(
+      screen.getByRole("heading", { name: "Work order" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("location")).toHaveTextContent(
+      "/workshop/orders/order-1#estimate-version-2",
+    );
+  });
 
-  it('offers the open action with its registry id in the row menu', () => {
-    mockList([row({})])
-    renderList()
+  it("offers the open action with its registry id in the row menu", () => {
+    mockList([row({})]);
+    renderList();
 
-    fireEvent.contextMenu(screen.getByText('W-123AB'))
+    fireEvent.contextMenu(screen.getByText("W-123AB"));
 
-    expect(document.querySelector('[data-action-id="estimate.open"]')).not.toBeNull()
-  })
+    expect(
+      document.querySelector('[data-action-id="estimate.open"]'),
+    ).not.toBeNull();
+  });
 
-  it('offers no open action to a role that cannot manage estimates', () => {
-    authState.role = 'TECH'
-    mockList([row({})])
-    renderList()
+  it("offers no open action to a role that cannot manage estimates", () => {
+    authState.role = "TECH";
+    mockList([row({})]);
+    renderList();
 
-    fireEvent.contextMenu(screen.getByText('W-123AB'))
+    fireEvent.contextMenu(screen.getByText("W-123AB"));
 
-    expect(document.querySelector('[data-action-id="estimate.open"]')).toBeNull()
-  })
+    expect(
+      document.querySelector('[data-action-id="estimate.open"]'),
+    ).toBeNull();
+  });
 
-  it('sends the chosen status, and SUPERSEDED once older versions are shown', () => {
-    mockList([row({})])
-    renderList()
+  it("sends the chosen status, and SUPERSEDED once older versions are shown", () => {
+    mockList([row({})]);
+    renderList();
 
-    fireEvent.click(screen.getByTestId('estimate-status-chip-APPROVED'))
+    fireEvent.click(screen.getByTestId("estimate-status-chip-APPROVED"));
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        params: expect.objectContaining({ status: 'APPROVED', pagination: 'cursor' }),
+        params: expect.objectContaining({
+          status: "APPROVED",
+          pagination: "cursor",
+        }),
       }),
-    )
+    );
 
-    fireEvent.click(screen.getByTestId('estimate-filters-toggle'))
-    fireEvent.click(screen.getByRole('checkbox', { name: text.filters.showOlder }))
+    fireEvent.click(screen.getByTestId("estimate-filters-toggle"));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: text.filters.showOlder }),
+    );
     expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        params: expect.objectContaining({ status: 'SUPERSEDED', pagination: 'cursor' }),
+        params: expect.objectContaining({
+          status: "SUPERSEDED",
+          pagination: "cursor",
+        }),
       }),
-    )
-    expect(screen.getByTestId('estimate-status-chip-ALL')).toBeDisabled()
-  })
+    );
+    expect(screen.getByTestId("estimate-status-chip-ALL")).toBeDisabled();
+  });
 
-  it('shows the empty state', () => {
-    mockList([])
-    renderList()
+  it("shows the empty state", () => {
+    mockList([]);
+    renderList();
 
-    expect(screen.getByText(text.empty)).toBeInTheDocument()
-  })
+    expect(screen.getByText(text.empty)).toBeInTheDocument();
+  });
 
-  it('loads the next page only when asked on an ineligible sort (legacy Load more)', () => {
-    mockList([row({})], { hasNextPage: true })
-    renderList('/workshop/estimates?sortField=estimate_number&sortDirection=asc')
+  it("loads the next page only when asked on an ineligible sort (legacy Load more)", () => {
+    mockList([row({})], { hasNextPage: true });
+    renderList(
+      "/workshop/estimates?sortField=estimate_number&sortDirection=asc",
+    );
 
-    fireEvent.click(screen.getByRole('button', { name: text.loadMore }))
+    fireEvent.click(screen.getByRole("button", { name: text.loadMore }));
 
-    expect(fetchNextPage).toHaveBeenCalledTimes(1)
-  })
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
 
-  it('says that search and sort cover the loaded entries while more can be loaded on an ineligible sort', () => {
-    mockList([row({})], { hasNextPage: true })
-    renderList('/workshop/estimates?sortField=estimate_number&sortDirection=asc&search=KV')
-    expect(screen.getByText(text.partialHint)).toBeInTheDocument()
-    cleanup()
+  it("says that search and sort cover the loaded entries while more can be loaded on an ineligible sort", () => {
+    mockList([row({})], { hasNextPage: true });
+    renderList(
+      "/workshop/estimates?sortField=estimate_number&sortDirection=asc&search=KV",
+    );
+    expect(screen.getByText(text.partialHint)).toBeInTheDocument();
+    cleanup();
 
-    mockList([row({})], { hasNextPage: true })
-    renderList('/workshop/estimates?sortField=estimate_number&sortDirection=asc')
-    expect(screen.getByText(text.partialHint)).toBeInTheDocument()
-  })
+    mockList([row({})], { hasNextPage: true });
+    renderList(
+      "/workshop/estimates?sortField=estimate_number&sortDirection=asc",
+    );
+    expect(screen.getByText(text.partialHint)).toBeInTheDocument();
+  });
 
-  it('hides the load-more button on the last page and marks an expired validity', () => {
-    mockList([row({ status: 'EXPIRED' })])
-    renderList('/workshop/estimates?status=EXPIRED')
+  it("hides the load-more button on the last page and marks an expired validity", () => {
+    mockList([row({ status: "EXPIRED" })]);
+    renderList("/workshop/estimates?status=EXPIRED");
 
-    expect(screen.queryByRole('button', { name: text.loadMore })).toBeNull()
-    const cell = screen.getAllByText('15.10.2026')[0]!
-    expect(cell.className).toContain('text-destructive')
-    expect(within(screen.getByTestId('estimate-list-filters')).getByTestId('estimate-status-chip-EXPIRED')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-  })
+    expect(screen.queryByRole("button", { name: text.loadMore })).toBeNull();
+    const cell = screen.getAllByText("15.10.2026")[0]!;
+    expect(cell.className).toContain("text-destructive");
+    expect(
+      within(screen.getByTestId("estimate-list-filters")).getByTestId(
+        "estimate-status-chip-EXPIRED",
+      ),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
 
-  it('toggles secondary filters and displays active filter count on the mobile toggle', () => {
-    mockList([row({})])
-    renderList('/workshop/estimates?sentFrom=2026-10-01&older=1')
+  it("toggles secondary filters and displays active filter count on the mobile toggle", () => {
+    mockList([row({})]);
+    renderList("/workshop/estimates?sentFrom=2026-10-01&older=1");
 
-    const toggle = screen.getByTestId('estimate-filters-toggle')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(toggle).toHaveTextContent('(2)')
+    const toggle = screen.getByTestId("estimate-filters-toggle");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("(2)");
 
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(document.getElementById('estimate-secondary-filters')).toBeInTheDocument()
-  })
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(
+      document.getElementById("estimate-secondary-filters"),
+    ).toBeInTheDocument();
+  });
 
-  it('WHEN /workshop/estimates opens THEN the secondary filter form is collapsed on all viewports', () => {
-    mockList([row({})])
-    renderList()
+  it("WHEN /workshop/estimates opens THEN the secondary filter form is collapsed on all viewports", () => {
+    mockList([row({})]);
+    renderList();
 
-    const toggle = screen.getByTestId('estimate-filters-toggle')
-    expect(toggle).not.toHaveClass('sm:hidden')
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    expect(document.getElementById('estimate-secondary-filters')).toBeNull()
-  })
-})
+    const toggle = screen.getByTestId("estimate-filters-toggle");
+    expect(toggle).not.toHaveClass("sm:hidden");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("estimate-secondary-filters")).toBeNull();
+  });
+  describe("follow-up of sent estimates (AUT-1929)", () => {
+    const DAY = 86_400_000;
+    const inDays = (days: number) =>
+      new Date(Date.now() + days * DAY).toISOString();
 
+    it("WHEN the customer has a phone and call consent THEN the row has a tel: link and a customer link", () => {
+      mockList([
+        row({ customer_phone: "+43 660 1234567", phone_consent_allowed: true }),
+      ]);
+      renderList();
+
+      expect(
+        screen.getByRole("link", { name: "+43 660 1234567" }),
+      ).toHaveAttribute("href", "tel:+43 660 1234567");
+      expect(screen.getByTestId("customer-name-link")).toHaveAttribute(
+        "href",
+        "/customers/cust-1",
+      );
+    });
+
+    it("WHEN the customer has no call consent THEN the phone is plain text with a do-not-call badge", () => {
+      mockList([
+        row({
+          customer_phone: "+43 660 1234567",
+          phone_consent_allowed: false,
+        }),
+      ]);
+      renderList();
+
+      expect(
+        screen.queryByRole("link", { name: "+43 660 1234567" }),
+      ).toBeNull();
+      expect(screen.getByTestId("customer-no-call-badge")).toBeInTheDocument();
+    });
+
+    it('WHEN a sent estimate runs out within 3 days THEN it says "läuft in 2 Tagen ab" and is highlighted', () => {
+      mockList([row({ valid_until: inDays(2) })]);
+      renderList();
+
+      expect(
+        screen.getByText(text.expiry.inDays.replace("{{count}}", "2")),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("estimate-expiry")).toHaveAttribute(
+        "data-urgent",
+        "true",
+      );
+    });
+
+    it("WHEN a sent estimate has more than 3 days left THEN the time left shows without highlight", () => {
+      mockList([row({ valid_until: inDays(10) })]);
+      renderList();
+
+      expect(
+        screen.getByText(text.expiry.inDays.replace("{{count}}", "10")),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("estimate-expiry")).toHaveAttribute(
+        "data-urgent",
+        "false",
+      );
+    });
+
+    it('WHEN an estimate is expired THEN the validity is red with "abgelaufen"', () => {
+      mockList([row({ status: "EXPIRED", valid_until: inDays(-1) })]);
+      renderList("/workshop/estimates?status=EXPIRED");
+
+      expect(screen.getByText(text.expiry.expired)).toBeInTheDocument();
+    });
+
+    it("WHEN the list is sorted by expiry THEN the estimate that runs out first comes first", () => {
+      mockList([
+        row({
+          version_id: "late",
+          estimate_number: "KV-LATE",
+          valid_until: inDays(20),
+        }),
+        row({
+          version_id: "soon",
+          estimate_number: "KV-SOON",
+          valid_until: inDays(1),
+        }),
+      ]);
+      renderList("/workshop/estimates?sortField=valid_until&sortDirection=asc");
+
+      const numbers = screen
+        .getAllByText(/^KV-(SOON|LATE)/)
+        .map((node) => node.textContent?.slice(0, 7));
+      expect(numbers).toEqual(["KV-SOON", "KV-LATE"]);
+    });
+
+    it('WHEN nobody has followed up THEN the row is "Offen"; with an entry it shows result, who, when and note', () => {
+      mockList([
+        row({ version_id: "a", estimate_number: "KV-A" }),
+        row({
+          version_id: "b",
+          estimate_number: "KV-B",
+          follow_up: {
+            id: "f1",
+            outcome: "NO_ANSWER",
+            status: "IN_PROGRESS",
+            note: "Mailbox besprochen",
+            follow_up_on: null,
+            actor_name: "Max Muster",
+            created_at: "2026-12-09T10:00:00.000Z",
+            is_current: true,
+          },
+        }),
+      ]);
+      renderList();
+
+      expect(
+        screen.getByText(deVehicles.followUp.stand.OPEN),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(deVehicles.followUp.stand.IN_PROGRESS),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Max Muster/)).toBeInTheDocument();
+      expect(screen.getByText("Mailbox besprochen")).toBeInTheDocument();
+    });
+
+    it('WHEN "Nachfassen" is clicked THEN the follow-up dialog opens for the estimate without opening the order', () => {
+      mockList([row({})]);
+      renderList();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: deVehicles.followUp.action }),
+      );
+
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        `${deVehicles.followUp.title} · KV-2026-0001`,
+      );
+      expect(screen.queryByRole("heading", { name: "Work order" })).toBeNull();
+    });
+
+    it("GIVEN a role without estimate access THEN there is no follow-up button", () => {
+      authState.role = "TECH";
+      mockList([row({})]);
+      renderList();
+
+      expect(
+        screen.queryByRole("button", { name: deVehicles.followUp.action }),
+      ).toBeNull();
+    });
+  });
+});
