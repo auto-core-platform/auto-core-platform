@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
-import { IsISO8601, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsIn,
+  IsISO8601,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 /** The reasons staff may pick (ADR-0041 §8). `EXPIRED` and `ONLINE_BOOKING_DISABLED` are system reasons. */
 export const STAFF_REJECT_REASONS = [
@@ -65,6 +76,85 @@ export class BookingRequestSummaryResponseDto {
   nextExpiresAt!: string | null;
 }
 
+export const BOOKING_REQUEST_HISTORY_STATUSES = [
+  'ACCEPTED',
+  'REJECTED',
+  'EXPIRED',
+] as const;
+
+export class BookingRequestHistoryQueryDto {
+  @ApiPropertyOptional({ description: 'Name, plate or email.', maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
+
+  @ApiPropertyOptional({ description: 'Cursor of the previous page.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
+}
+
+export class BookingRequestHistoryItemDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty()
+  plate!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  vehicleLabel!: string | null;
+
+  @ApiProperty()
+  appointmentTypeName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  slotStartAt!: string | null;
+
+  @ApiProperty({ enum: BOOKING_REQUEST_HISTORY_STATUSES })
+  status!: (typeof BOOKING_REQUEST_HISTORY_STATUSES)[number];
+
+  @ApiProperty({ nullable: true, enum: WorkshopBookingRequestReason })
+  reason!: WorkshopBookingRequestReason | null;
+
+  @ApiProperty({
+    description: 'Decision time; the hold expiry for a lapsed hold.',
+  })
+  decidedAt!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderNumber!: string | null;
+}
+
+export class BookingRequestHistoryResponseDto {
+  @ApiProperty({ type: [BookingRequestHistoryItemDto] })
+  items!: BookingRequestHistoryItemDto[];
+
+  @ApiProperty({ nullable: true, type: String })
+  nextCursor!: string | null;
+
+  @ApiProperty({ description: 'Requests that lapsed since Monday 00:00 UTC.' })
+  expiredThisWeek!: number;
+}
+
 export class AcceptBookingRequestDto {
   @ApiPropertyOptional({
     description:
@@ -123,4 +213,7 @@ export class BookingRequestDecisionResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderNumber!: string | null;
 }

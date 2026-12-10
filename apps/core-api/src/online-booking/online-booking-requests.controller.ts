@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Query,
   ParseUUIDPipe,
   Post,
   UseGuards,
@@ -14,6 +15,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
+  BookingRequestHistoryQueryDto,
+  BookingRequestHistoryResponseDto,
   BookingRequestListResponseDto,
   BookingRequestSummaryResponseDto,
   RejectBookingRequestDto,
@@ -41,6 +44,15 @@ export class OnlineBookingRequestsController {
   @ApiOkResponse({ type: BookingRequestSummaryResponseDto })
   summary() {
     return this.decisions.summary();
+  }
+
+  @Get('history')
+  @ApiOperation({
+    summary: 'Decided and expired booking requests of the active site',
+  })
+  @ApiOkResponse({ type: BookingRequestHistoryResponseDto })
+  history(@Query() query: BookingRequestHistoryQueryDto) {
+    return this.decisions.history(query);
   }
 
   @Post(':id/accept')

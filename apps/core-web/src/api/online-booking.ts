@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth, getApiErrorBody } from './api-error'
 import { authSessionKeys } from './auth-session'
+import { workshopKeys } from './workshop'
 import { i18n } from '@/lib/i18n'
 
 export type OnlineBookingSettings = components['schemas']['OnlineBookingSettingsResponseDto']
@@ -123,9 +124,13 @@ export const BOOKING_REQUEST_REJECT_REASONS: readonly BookingRequestRejectReason
   'OTHER',
 ]
 
+export type BookingRequestHistoryItem = components['schemas']['BookingRequestHistoryItemDto']
+type BookingRequestHistoryPage = components['schemas']['BookingRequestHistoryResponseDto']
+
 export const bookingRequestKeys = {
   all: ['online-booking', 'requests'] as const,
   summary: () => [...bookingRequestKeys.all, 'summary'] as const,
+  history: (q: string) => [...bookingRequestKeys.all, 'history', q] as const,
 }
 
 export type BookingRequestSummary = components['schemas']['BookingRequestSummaryResponseDto']
@@ -143,6 +148,27 @@ export function useBookingRequestSummary(options?: { enabled?: boolean }) {
         i18n.t('workshop:bookingRequests.loadFailed'),
         { signal },
       ),
+  })
+}
+
+/** AUT-1891: decided and expired requests, newest first, cursor-paged. */
+export function useBookingRequestHistory(q: string, options?: { enabled?: boolean }) {
+  return useInfiniteQuery({
+    queryKey: bookingRequestKeys.history(q),
+    enabled: options?.enabled ?? true,
+    initialPageParam: '',
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams()
+      if (q) params.set('q', q)
+      if (pageParam) params.set('cursor', pageParam)
+      const query = params.toString()
+      return fetchJsonWithAuth<BookingRequestHistoryPage>(
+        `/api/online-booking/requests/history${query ? `?${query}` : ''}`,
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      )
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
 }
 
@@ -174,6 +200,8 @@ export function useAcceptBookingRequest() {
       ),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+      // The accepted request creates an order and a planner slot: refresh order list, planner and board.
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   })
 }

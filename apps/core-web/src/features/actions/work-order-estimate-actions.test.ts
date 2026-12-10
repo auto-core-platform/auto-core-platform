@@ -27,6 +27,7 @@ function makeVersion(
     version: 1,
     status: 'DRAFT',
     sent_at: null,
+    sent_channel: null,
     valid_from: null,
     valid_until: null,
     total_net: null,
