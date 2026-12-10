@@ -966,51 +966,12 @@
     "reportLink": "Zum Workshop-Bericht"
   },
   "quickRegister": {
-    "title": "Fahrzeug schnell anlegen",
-    "vin": "FIN",
-    "plate": "Kennzeichen",
-    "make": "Marke",
-    "model": "Modell",
-    "year": "Baujahr",
-    "newCustomer": "Neuer Kunde",
-    "firstName": "Vorname",
-    "lastName": "Nachname",
-    "email": "E-Mail",
-    "phone": "Telefon",
-    "required": "Pflichtfeld",
-    "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
-    "yearInvalid": "Gültiges Baujahr erforderlich",
-    "registering": "Wird registriert…",
-    "register": "Registrieren",
-    "success": "Fahrzeug erfolgreich registriert",
     "error": "Fahrzeug konnte nicht registriert werden",
-    "existingTitle": "Fahrzeug existiert bereits",
-    "existingHintLabel": "Hinweis zum Halterwechsel",
-    "existingHint": "Halter wechseln überschreibt Halter und Kennzeichen ab heute. Der bisherige Halter bleibt im Verlauf. Offene Vorgänge bleiben beim bisherigen Halter.",
-    "existingVehicle": "Fahrzeug",
-    "existingOwner": "Halter",
-    "existingOwnerLine": "Halter: {{name}}",
-    "useExisting": "Dieses Fahrzeug verwenden",
-    "changeOwner": "Halter wechseln",
     "match": {
       "title": "Kunde mit dieser E-Mail vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
-  },
-  "startService": {
-    "title": "Service starten",
-    "forVehicle": "Für {{vehicle}}",
-    "odometer": "Kilometerstand (km)",
-    "fuelLevel": "Tankfüllung (%)",
-    "notes": "Annahmenotizen",
-    "notesPlaceholder": "Kundenbeschreibung des Problems",
-    "required": "Pflichtfeld",
-    "fuelRange": "0–100 erforderlich",
-    "creating": "Auftrag wird erstellt…",
-    "submit": "Service starten",
-    "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden"
   },
   "inspection": {
     "catalogueRef": {
@@ -2266,7 +2227,7 @@
     "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
-    "openOrder": "Auftrag öffnen",
+    "openOrder": "Auftrag {{number}} öffnen",
     "order": "Auftrag",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
@@ -2294,7 +2255,6 @@
       "EXPIRED": "Abgelaufen"
     },
     "decidedAt": "Entschieden",
-    "openOrder": "Auftrag {{number}} öffnen",
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",

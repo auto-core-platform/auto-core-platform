@@ -44,6 +44,7 @@ import {
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import {
@@ -59,6 +60,9 @@ interface WorkshopOrderIntakeDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialVehicleId?: string
+  /** Entry point context: opens on this tab (new vehicle starts with a new customer). */
+  initialTab?: IntakeTab
+  initialVin?: string
   pickerlMode?: boolean
   listPendingMode?: boolean
   onPendingOrder?: (row: WorkshopOrderListPendingRow, meta: { localId: string }) => void
@@ -70,6 +74,8 @@ export function WorkshopOrderIntakeDialog({
   open,
   onOpenChange,
   initialVehicleId,
+  initialTab,
+  initialVin,
   pickerlMode = false,
   listPendingMode = false,
   onPendingOrder,
@@ -117,6 +123,8 @@ export function WorkshopOrderIntakeDialog({
     if (!open || workshopNamespaceReady) return
     void ensureNamespaceLoaded('workshop').then(() => setWorkshopNamespaceReady(true))
   }, [open, workshopNamespaceReady])
+
+  useIntakeDialogPrefill({ open, initialTab, initialVin, setActiveTab, setCustomerMode, setNewVehicle })
 
   useEffect(() => {
     if (!open || !initialVehicleQuery.data) return
@@ -367,7 +375,7 @@ export function WorkshopOrderIntakeDialog({
                 <Button
                   type="button"
                   variant="link"
-                  className="h-auto p-0"
+                  className="h-auto min-h-11 p-0"
                   onClick={() => handleOpenExistingOrder(activeConflict.orderId)}
                 >
                   {activeConflict.orderNumber

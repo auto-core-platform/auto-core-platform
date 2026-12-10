@@ -99,28 +99,9 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
     </div>
   ),
 }))
-vi.mock('@/components/workshop/StartServiceDialog', () => ({
-  StartServiceDialog: ({
-    open,
-    customerId,
-    vehicleId,
-    vehicleDescription,
-    onCreated,
-  }: {
-    open: boolean
-    customerId: string
-    vehicleId: string
-    vehicleDescription: string
-    onCreated: (order: { id: string }) => void
-  }) =>
-    open ? (
-      <div data-testid='start-service'>
-        <span>{`${customerId}|${vehicleId}|${vehicleDescription}`}</span>
-        <button type='button' onClick={() => onCreated({ id: 'wo-created' })}>
-          service-created
-        </button>
-      </div>
-    ) : null,
+vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
+  WorkshopOrderIntakeDialog: ({ open, initialVehicleId }: { open: boolean; initialVehicleId?: string }) =>
+    open ? <div data-testid='start-service'>{initialVehicleId}</div> : null,
 }))
 
 const d = deVehicles.detail
@@ -623,29 +604,11 @@ describe('VehicleDetail', () => {
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
     })
 
-    it('opens the start-service dialog with the vehicle description incl. plate', () => {
+    it('opens the shared intake dialog for the vehicle', () => {
       renderVehicle()
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: d.serviceOrder }))
-      expect(screen.getByTestId('start-service')).toHaveTextContent(
-        'cust-1|veh-12345678-abcd|2019 Audi A4 (W-12345X)',
-      )
-    })
-
-    it('describes a vehicle without plate without brackets', () => {
-      renderVehicle({ plate: null })
-      fireEvent.click(screen.getByRole('button', { name: d.serviceOrder }))
-      expect(screen.getByTestId('start-service')).toHaveTextContent(
-        'cust-1|veh-12345678-abcd|2019 Audi A4',
-      )
-      expect(screen.getByTestId('start-service')).not.toHaveTextContent('(')
-    })
-
-    it('navigates to the created workshop order', () => {
-      renderVehicle()
-      fireEvent.click(screen.getByRole('button', { name: d.serviceOrder }))
-      fireEvent.click(screen.getByRole('button', { name: 'service-created' }))
-      expect(navigateMock).toHaveBeenCalledWith('/workshop/orders/wo-created')
+      expect(screen.getByTestId('start-service')).toHaveTextContent('veh-12345678-abcd')
     })
   })
 

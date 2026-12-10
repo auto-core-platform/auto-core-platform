@@ -82,25 +82,12 @@ vi.mock('./CustomerConsentPanel', () => ({
     <div data-testid='consent-panel'>{JSON.stringify(props)}</div>
   ),
 }))
-vi.mock('@/components/workshop/StartServiceDialog', () => ({
-  StartServiceDialog: (props: {
-    customerId: string
-    vehicleId: string
-    vehicleDescription: string
-    onOpenChange: (open: boolean) => void
-    onCreated: (order: { id: string }) => void
-  }) => (
+vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
+  WorkshopOrderIntakeDialog: (props: { initialVehicleId?: string; onOpenChange: (open: boolean) => void }) => (
     <div data-testid='start-service'>
-      <span data-testid='start-service-props'>
-        {JSON.stringify({
-          customerId: props.customerId,
-          vehicleId: props.vehicleId,
-          vehicleDescription: props.vehicleDescription,
-        })}
-      </span>
+      <span data-testid='start-service-props'>{JSON.stringify({ vehicleId: props.initialVehicleId })}</span>
       <button type='button' onClick={() => props.onOpenChange(true)}>keep-open</button>
       <button type='button' onClick={() => props.onOpenChange(false)}>close-service</button>
-      <button type='button' onClick={() => props.onCreated({ id: 'wo-new' })}>created-service</button>
     </div>
   ),
 }))
@@ -826,9 +813,7 @@ describe('CustomerDetail characterization', () => {
       fireEvent.click(screen.getByRole('button', { name: 'save-vehicle' }))
 
       expect(JSON.parse(screen.getByTestId('start-service-props').textContent ?? '')).toEqual({
-        customerId: '12345678-aaaa-bbbb',
         vehicleId: 'veh-new',
-        vehicleDescription: '2021 Skoda Fabia',
       })
     })
 
@@ -843,36 +828,23 @@ describe('CustomerDetail characterization', () => {
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
     })
 
-    it('starts the service dialog directly for a single vehicle, describing it with its plate', () => {
+    it('starts the service dialog directly for a single vehicle', () => {
       renderDetail(baseCustomer({ vehicles: [audi] }))
 
       fireEvent.click(screen.getByRole('button', { name: detail.startService }))
 
       expect(screen.queryByText(detail.selectVehicleTitle)).not.toBeInTheDocument()
       expect(JSON.parse(screen.getByTestId('start-service-props').textContent ?? '')).toEqual({
-        customerId: '12345678-aaaa-bbbb',
         vehicleId: 'veh-1',
-        vehicleDescription: '2020 Audi A3 (W-1234AB)',
       })
     })
 
-    it('describes a single vehicle without plate without parentheses', () => {
-      renderDetail(baseCustomer({ vehicles: [bmwNoPlate] }))
-
-      fireEvent.click(screen.getByRole('button', { name: detail.startService }))
-
-      expect(JSON.parse(screen.getByTestId('start-service-props').textContent ?? '').vehicleDescription).toBe('2018 BMW 320d')
-    })
-
-    it('closes the service dialog on close and navigates to the created order', () => {
+    it('keeps the service dialog open until it closes', () => {
       renderDetail(baseCustomer({ vehicles: [audi] }))
       fireEvent.click(screen.getByRole('button', { name: detail.startService }))
 
       fireEvent.click(screen.getByRole('button', { name: 'keep-open' }))
       expect(screen.getByTestId('start-service')).toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('button', { name: 'created-service' }))
-      expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-new')
 
       fireEvent.click(screen.getByRole('button', { name: 'close-service' }))
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
@@ -905,9 +877,7 @@ describe('CustomerDetail characterization', () => {
 
       await waitFor(() => expect(screen.queryByText(detail.selectVehicleTitle)).not.toBeInTheDocument())
       expect(JSON.parse(screen.getByTestId('start-service-props').textContent ?? '')).toEqual({
-        customerId: '12345678-aaaa-bbbb',
         vehicleId: 'veh-2',
-        vehicleDescription: '2018 BMW 320d',
       })
     })
   })

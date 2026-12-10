@@ -21,8 +21,7 @@ vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: ()
 vi.mock('@/api/workshop', () => ({
   useWorkshopSearch: () => ({ isLoading: false, data: { data: mocks.result } }),
 }))
-vi.mock('@/components/workshop/QuickRegisterDialog', () => ({ QuickRegisterDialog: () => null }))
-vi.mock('@/components/workshop/StartServiceDialog', () => ({ StartServiceDialog: () => null }))
+vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({ WorkshopOrderIntakeDialog: () => null }))
 
 async function search(term: string) {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: term } })

@@ -966,51 +966,12 @@
     "reportLink": "Open workshop report"
   },
   "quickRegister": {
-    "title": "Quick register vehicle",
-    "vin": "VIN",
-    "plate": "Plate",
-    "make": "Make",
-    "model": "Model",
-    "year": "Year",
-    "newCustomer": "New customer",
-    "firstName": "First name",
-    "lastName": "Last name",
-    "email": "Email",
-    "phone": "Phone",
-    "required": "Required",
-    "emailInvalid": "Valid email address required",
-    "yearInvalid": "Valid year required",
-    "registering": "Registering...",
-    "register": "Register",
-    "success": "Vehicle registered successfully",
     "error": "Failed to register vehicle",
-    "existingTitle": "Vehicle already exists",
-    "existingHintLabel": "Owner change note",
-    "existingHint": "Changing the owner overwrites owner and plate as of today. The previous owner stays in the history. Open items stay with the previous owner.",
-    "existingVehicle": "Vehicle",
-    "existingOwner": "Owner",
-    "existingOwnerLine": "Owner: {{name}}",
-    "useExisting": "Use this vehicle",
-    "changeOwner": "Change owner",
     "match": {
       "title": "Customer with this email exists",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
     }
-  },
-  "startService": {
-    "title": "Start service",
-    "forVehicle": "For {{vehicle}}",
-    "odometer": "Odometer (km)",
-    "fuelLevel": "Fuel level (%)",
-    "notes": "Intake notes",
-    "notesPlaceholder": "Customer description of issue",
-    "required": "Required",
-    "fuelRange": "0–100 required",
-    "creating": "Creating order...",
-    "submit": "Start service",
-    "success": "Service started",
-    "error": "Failed to start service"
   },
   "inspection": {
     "catalogueRef": {
@@ -2266,7 +2227,7 @@
     "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
-    "openOrder": "Open order",
+    "openOrder": "Open order {{number}}",
     "order": "Order",
     "rejectTitle": "Reject request?",
     "rejectConfirm": "Reject",
@@ -2294,7 +2255,6 @@
       "EXPIRED": "Expired"
     },
     "decidedAt": "Decided",
-    "openOrder": "Open order {{number}}",
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",

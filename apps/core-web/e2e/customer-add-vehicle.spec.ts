@@ -64,7 +64,7 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     });
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
 
-    await expect(page.getByRole('dialog', { name: workshopDe.startService.title })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: workshopDe.orderIntake.title })).toBeVisible();
     expect(bodies).toEqual([expect.objectContaining({ make: 'Skoda', model: 'Fabia', customer_id: CUSTOMER_ID })]);
     await expect(page).toHaveURL(new RegExp(`/customers/${CUSTOMER_ID}`));
     await testInfo.attach('aut1237-start-service-after-create-de-1280', {
@@ -97,7 +97,7 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
 
     await expect(page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })).toBeHidden();
-    await expect(page.getByRole('dialog', { name: workshopDe.startService.title })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: workshopDe.orderIntake.title })).toBeHidden();
     expect(bodies).toHaveLength(1);
     await testInfo.attach('aut1237-vehicles-tab-after-create-de-375', {
       body: await page.screenshot(),
@@ -118,6 +118,6 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
 
     await expect(dialog).toBeVisible();
-    await expect(page.getByRole('dialog', { name: workshopDe.startService.title })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: workshopDe.orderIntake.title })).toBeHidden();
   });
 });

@@ -1,55 +1,36 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { openQuickRegisterDialog, watchForErrors } from './helpers/quick-register'
+import { openIntakeNewVehicleDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
-const qr = deWorkshop.quickRegister
+const oi = deWorkshop.orderIntake
 
-async function openDialog(page: Page) {
-  return openQuickRegisterDialog(page, deWorkshop.intakeDashboard.quickRegister, {
-    [qr.vin]: 'W0L0AHL4877000778',
-    [qr.plate]: 'W-778NEU',
-    [qr.make]: 'Opel',
-    [qr.model]: 'Astra',
-    [qr.firstName]: 'Erika',
-    [qr.lastName]: 'Neukundin',
-    [qr.phone]: '0676 5550001',
-  })
-}
-
-test.describe('AUT-1941: Schnellanlage ohne E-Mail', () => {
+test.describe('AUT-1941/AUT-1961: Annahme ohne E-Mail', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('registers without email and sends no empty string', async ({ page }, testInfo) => {
+  test('registers the new vehicle without email and sends no empty string', async ({ page }, testInfo) => {
     let body: Record<string, unknown> | undefined
     const problems = watchForErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
       body = route.request().postDataJSON() as Record<string, unknown>
-      await route.fulfill({ status: 201, json: { id: 'veh-1' } })
+      await route.fulfill({ status: 201, json: { id: 'veh-1', customer: { id: 'cust-1' } } })
     })
-    const dialog = await openDialog(page)
-    await dialog.getByRole('button', { name: qr.register }).click()
-
-    const toast = page.getByText(qr.success)
-    await expect(toast).toBeVisible()
-    await expect(toast).toHaveCSS('opacity', '1')
-    expect(body).toBeDefined()
-    expect(body).not.toHaveProperty('email')
-    expect(problems, 'console, page and network errors').toEqual([])
-    await testInfo.attach('quick-register-no-email-success-de-375', {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 201, json: { id: 'wo-1' } }),
+    )
+    const dialog = await openIntakeNewVehicleDialog(page, deWorkshop.intakeDashboard.quickRegister, shopFormValues(oi, false))
+    await testInfo.attach('intake-new-vehicle-no-email-form-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
-  })
+    await dialog.getByRole('button', { name: oi.createOrder }).click()
 
-  test('invalid email shows the field error and keeps input', async ({ page }, testInfo) => {
-    const dialog = await openDialog(page)
-    await dialog.getByLabel(qr.email, { exact: true }).fill('max@')
-    await dialog.getByRole('button', { name: qr.register }).click()
-
-    await expect(dialog.getByText(qr.emailInvalid)).toBeVisible()
-    await expect(dialog.getByLabel(qr.vin, { exact: true })).toHaveValue('W0L0AHL4877000778')
-    await testInfo.attach('quick-register-invalid-email-de-375', {
+    await expect.poll(() => body).toBeDefined()
+    expect(body).not.toHaveProperty('email')
+    expect(body).toMatchObject({ firstName: 'Susanne', lastName: 'Andere' })
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-1$/)
+    expect(problems.filter((problem) => !/wo-1/.test(problem)), 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-new-vehicle-no-email-created-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

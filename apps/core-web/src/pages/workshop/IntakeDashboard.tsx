@@ -9,8 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
-import { QuickRegisterDialog } from '@/components/workshop/QuickRegisterDialog'
-import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
+import { IntakeDashboardDialog } from './IntakeDashboardDialog'
 import { Plus, Wrench } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
@@ -153,22 +152,15 @@ export function IntakeDashboard() {
         </Empty>
       )}
 
-      <QuickRegisterDialog
-        open={isRegisterOpen}
-        onOpenChange={setIsRegisterOpen}
-        defaultVin={search.length === 17 ? search : undefined}
-        onUseExistingVehicle={setSelectedVehicle}
+      <IntakeDashboardDialog
+        registerOpen={isRegisterOpen}
+        selectedVehicle={selectedVehicle}
+        search={search}
+        onClose={() => {
+          setIsRegisterOpen(false)
+          setSelectedVehicle(null)
+        }}
       />
-
-      {selectedVehicle && (
-        <StartServiceDialog
-          open={!!selectedVehicle}
-          onOpenChange={(open) => !open && setSelectedVehicle(null)}
-          customerId={selectedVehicle.customerId}
-          vehicleId={selectedVehicle.id}
-          vehicleDescription={selectedVehicle.description}
-        />
-      )}
     </div>
   )
 }

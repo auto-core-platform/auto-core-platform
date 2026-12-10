@@ -13,7 +13,7 @@ import {
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
-import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
+import { parseExistingVehicle } from './parse-existing-vehicle'
 
 type ExistingVehicle = {
   id: string

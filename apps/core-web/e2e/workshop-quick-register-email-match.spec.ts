@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { openQuickRegisterDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
+import { openIntakeNewVehicleDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
@@ -21,19 +21,22 @@ async function mockRegister(page: Page, bodies: Record<string, unknown>[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
     bodies.push(route.request().postDataJSON() as Record<string, unknown>)
     if (bodies.length === 1) await route.fulfill({ status: 409, json: conflictBody })
-    else await route.fulfill({ status: 201, json: { id: 'veh-1' } })
+    else await route.fulfill({ status: 201, json: { id: 'veh-1', customer: { id: 'cust-max' } } })
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill({ status: 201, json: { id: 'wo-1' } }),
+  )
 }
 
 async function submitWithSharedEmail(page: Page, locale: 'de' | 'en') {
-  const copy = (locale === 'de' ? deWorkshop : enWorkshop).quickRegister
-  const open = (locale === 'de' ? deWorkshop : enWorkshop).intakeDashboard.quickRegister
-  const dialog = await openQuickRegisterDialog(page, open, shopFormValues(copy, true))
-  await dialog.getByRole('button', { name: copy.register }).click()
+  const workshop = locale === 'de' ? deWorkshop : enWorkshop
+  const copy = { ...workshop.orderIntake, match: workshop.quickRegister.match }
+  const dialog = await openIntakeNewVehicleDialog(page, workshop.intakeDashboard.quickRegister, shopFormValues(copy, true))
+  await dialog.getByRole('button', { name: copy.createOrder }).click()
   return { dialog, copy }
 }
 
-test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
+test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   test('asks before using the existing customer and keeps the input', async ({ page }, testInfo) => {
@@ -49,8 +52,8 @@ test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
     await expect(match.getByRole('button', { name: copy.match.createNew })).toBeInViewport({ ratio: 1 })
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('customerId')
-    await expect(dialog.getByLabel(copy.firstName, { exact: true })).toHaveValue('Susanne')
-    await expect(dialog.getByLabel(copy.phone, { exact: true })).toHaveValue('0699 1111111')
+    await expect(dialog.getByPlaceholder(copy.firstName, { exact: true })).toHaveValue('Susanne')
+    await expect(dialog.getByPlaceholder(copy.phone, { exact: true })).toHaveValue('0699 1111111')
     expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
     await testInfo.attach('quick-register-email-match-de-375', {
       body: await page.screenshot(),
@@ -64,7 +67,7 @@ test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
     const { dialog, copy } = await submitWithSharedEmail(page, 'de')
     await dialog.getByRole('button', { name: copy.match.useExisting }).click()
 
-    await expect(page.getByText(copy.success)).toBeVisible()
+    await expect.poll(() => bodies.length).toBe(2)
     expect(bodies[1]).toMatchObject({ customerId: 'cust-max' })
   })
 
@@ -74,7 +77,7 @@ test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
     const { dialog, copy } = await submitWithSharedEmail(page, 'de')
     await dialog.getByRole('button', { name: copy.match.createNew }).click()
 
-    await expect(page.getByText(copy.success)).toBeVisible()
+    await expect.poll(() => bodies.length).toBe(2)
     expect(bodies[1]).toMatchObject({ createNewCustomer: true, firstName: 'Susanne' })
     expect(bodies[1]).not.toHaveProperty('customerId')
   })
@@ -83,7 +86,7 @@ test.describe('AUT-1943: Schnellanlage mit vorhandener E-Mail', () => {
     await mockRegister(page, [])
     const { dialog, copy } = await submitWithSharedEmail(page, 'de')
     await expect(dialog.getByTestId('customer-match')).toBeVisible()
-    await dialog.getByLabel(copy.email, { exact: true }).fill('susanne@example.at')
+    await dialog.getByPlaceholder(copy.email, { exact: true }).fill('susanne@example.at')
     await expect(dialog.getByTestId('customer-match')).toBeHidden()
   })
 })
