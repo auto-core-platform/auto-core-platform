@@ -25917,6 +25917,59 @@
         ]
       }
     },
+    "/api/online-booking/requests/history": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_history",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Cursor of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, plate or email.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decided and expired booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/online-booking/requests/{id}/accept": {
       "post": {
         "operationId": "OnlineBookingRequestsController_accept",
@@ -61971,6 +62024,104 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "BookingRequestHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "slotStartAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED",
+              "EXPIRED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER",
+              "EXPIRED",
+              "ONLINE_BOOKING_DISABLED"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "description": "Decision time; the hold expiry for a lapsed hold."
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "vehicleLabel",
+          "appointmentTypeName",
+          "slotStartAt",
+          "status",
+          "reason",
+          "decidedAt",
+          "orderId",
+          "orderNumber"
+        ]
+      },
+      "BookingRequestHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestHistoryItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiredThisWeek": {
+            "type": "number",
+            "description": "Requests that lapsed since Monday 00:00 UTC."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "expiredThisWeek"
         ]
       },
       "AcceptBookingRequestDto": {

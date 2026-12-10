@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -27,9 +27,11 @@ import {
 } from '@/components/ui/dialog'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { InfoHint } from '@/components/ui/info-hint'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   bookingRequestActionId,
@@ -43,6 +45,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { BookingRequestHistory } from './BookingRequestHistory'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
   return `${request.customerName} · ${request.plate} · ${formatDateTime(request.slotStartAt)}`
@@ -305,8 +308,45 @@ function RejectDialog({
   )
 }
 
+const SEARCH_DEBOUNCE_MS = 300
+
+/** AUT-1891: tab (`tab=done`) and search (`q`) live in the URL, so a view can be bookmarked and survives reload. */
+function useHistoryView() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'done' ? 'done' : 'open'
+  const q = searchParams.get('q') ?? ''
+  const [draft, setDraft] = useState(q)
+  useEffect(() => {
+    if (draft === q) return undefined
+    const timer = window.setTimeout(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (draft.trim()) next.set('q', draft.trim())
+          else next.delete('q')
+          return next
+        },
+        { replace: true },
+      )
+    }, SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [draft, q, setSearchParams])
+  const setTab = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value === 'done') next.set('tab', 'done')
+        else next.delete('tab')
+        return next
+      },
+      { replace: true },
+    )
+  return { tab, q, draft, setDraft, setTab }
+}
+
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
+  const view = useHistoryView()
   const navigate = useNavigate()
   const access = useActionAccess()
   const requests = useBookingRequests()
@@ -397,7 +437,31 @@ export default function BookingRequestsPage() {
         }
       />
 
-      <RequestList requests={requests} items={items} buttonProps={buttonProps} />
+      <Tabs value={view.tab} onValueChange={view.setTab}>
+        <TabsList>
+          <TabsTrigger value="open" className="max-md:min-h-11">
+            {t('bookingRequests.tabOpen')}
+          </TabsTrigger>
+          <TabsTrigger value="done" className="max-md:min-h-11">
+            {t('bookingRequests.tabDone')}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="open" className="mt-4">
+          <RequestList requests={requests} items={items} buttonProps={buttonProps} />
+        </TabsContent>
+        <TabsContent value="done" className="mt-4 space-y-4">
+          <Input
+            type="search"
+            value={view.draft}
+            onChange={(event) => view.setDraft(event.target.value)}
+            placeholder={t('bookingRequests.searchPlaceholder')}
+            aria-label={t('bookingRequests.searchLabel')}
+            maxLength={120}
+            data-testid="booking-requests-search"
+          />
+          <BookingRequestHistory q={view.q} />
+        </TabsContent>
+      </Tabs>
 
       <AcceptDialog
         target={acceptTarget}

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
 import * as onlineBookingApi from '@/api/online-booking'
-import type { BookingRequestItem } from '@/api/online-booking'
+import type { BookingRequestHistoryItem, BookingRequestItem } from '@/api/online-booking'
 import { deWorkshop } from '@/test/de-workshop'
 import BookingRequestsPage from './BookingRequestsPage'
 
@@ -23,6 +23,7 @@ vi.mock('@/api/online-booking', async (importOriginal) => ({
   useBookingRequests: vi.fn(),
   useAcceptBookingRequest: vi.fn(),
   useRejectBookingRequest: vi.fn(),
+  useBookingRequestHistory: vi.fn(),
 }))
 
 const request: BookingRequestItem = {
@@ -215,5 +216,93 @@ describe('BookingRequestsPage', () => {
     expect(screen.getByText('Erika Muster').textContent).toBe('Erika Muster')
     expect(screen.queryByRole('button', { name: copy.accept })).toBeNull()
     expect(screen.queryByRole('button', { name: copy.reject })).toBeNull()
+  })
+})
+
+describe('BookingRequestsPage done tab (AUT-1891)', () => {
+  const done = (patch: Partial<BookingRequestHistoryItem>): BookingRequestHistoryItem => ({
+    id: 'h-1',
+    customerName: 'Lena Huber-Schmid',
+    email: 'lena@example.com',
+    plate: 'W 777 LH',
+    vehicleLabel: null,
+    appointmentTypeName: 'Service',
+    slotStartAt: '2026-12-11T09:00:00.000Z',
+    status: 'REJECTED',
+    reason: 'NO_CAPACITY',
+    decidedAt: '2026-12-09T08:00:00.000Z',
+    orderId: null,
+    orderNumber: null,
+    ...patch,
+  })
+
+  function mockHistory(state: {
+    items?: BookingRequestHistoryItem[]
+    isError?: boolean
+    hasNextPage?: boolean
+    expiredThisWeek?: number
+  }) {
+    const fetchNextPage = vi.fn()
+    vi.mocked(onlineBookingApi.useBookingRequestHistory).mockReturnValue({
+      data: state.isError
+        ? undefined
+        : { pages: [{ items: state.items ?? [], nextCursor: null, expiredThisWeek: state.expiredThisWeek ?? 0 }] },
+      isError: state.isError ?? false,
+      hasNextPage: state.hasNextPage ?? false,
+      isFetchingNextPage: false,
+      fetchNextPage,
+    } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequestHistory>)
+    return fetchNextPage
+  }
+
+  beforeEach(() => {
+    accessRole.current = 'OWNER'
+    mockList({ data: [] })
+    mockMutations()
+  })
+  afterEach(cleanup)
+
+  it('shows status, reason, decision date and the order link of done requests', () => {
+    mockHistory({
+      items: [
+        done({}),
+        done({ id: 'h-2', status: 'ACCEPTED', reason: null, orderId: 'order-9', orderNumber: 'WO-9' }),
+        done({ id: 'h-3', status: 'EXPIRED', reason: 'EXPIRED' }),
+      ],
+      expiredThisWeek: 1,
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const cards = screen.getAllByTestId('booking-request-history-card')
+    expect(cards).toHaveLength(3)
+    expect(cards[0]?.textContent).toContain('Lena Huber-Schmid')
+    expect(cards[0]?.textContent).toContain(copy.reasons.NO_CAPACITY)
+    const link = within(cards[1] as HTMLElement).getByRole('link')
+    expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
+    expect(cards[2]?.textContent).toContain(copy.reasons.EXPIRED)
+    expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
+  })
+
+  it('passes the search from the URL to the history query', () => {
+    mockHistory({ items: [] })
+    renderPage('/workshop/booking-requests?tab=done&q=W777')
+    expect(onlineBookingApi.useBookingRequestHistory).toHaveBeenCalledWith('W777')
+    expect(screen.getByText(copy.historyNoMatch).textContent).toBe(copy.historyNoMatch)
+  })
+
+  it('shows the empty state, the error state and loads more pages', () => {
+    mockHistory({ items: [] })
+    const first = renderPage('/workshop/booking-requests?tab=done')
+    expect(screen.getByText(copy.historyEmpty).textContent).toBe(copy.historyEmpty)
+    first.unmount()
+
+    mockHistory({ isError: true })
+    const second = renderPage('/workshop/booking-requests?tab=done')
+    expect(screen.getByRole('alert').textContent).toContain(copy.loadFailed)
+    second.unmount()
+
+    const fetchNextPage = mockHistory({ items: [done({})], hasNextPage: true })
+    renderPage('/workshop/booking-requests?tab=done')
+    fireEvent.click(screen.getByRole('button', { name: copy.loadMore }))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 })

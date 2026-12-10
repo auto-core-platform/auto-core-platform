@@ -2197,12 +2197,30 @@
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
       "CONTACT_US": "Bitte anrufen",
-      "OTHER": "Sonstiges"
+      "OTHER": "Sonstiges",
+      "EXPIRED": "Keine Entscheidung rechtzeitig",
+      "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
-    "rejectFailed": "Ablehnen fehlgeschlagen"
+    "rejectFailed": "Ablehnen fehlgeschlagen",
+    "tabOpen": "Offen",
+    "tabDone": "Erledigt",
+    "searchLabel": "Erledigte Anfragen durchsuchen",
+    "searchPlaceholder": "Name, Kennzeichen oder E-Mail",
+    "status": {
+      "ACCEPTED": "Angenommen",
+      "REJECTED": "Abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    },
+    "decidedAt": "Entschieden",
+    "openOrder": "Auftrag {{number}} öffnen",
+    "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
+    "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
+    "historyEmpty": "Noch keine erledigten Anfragen",
+    "historyNoMatch": "Keine Treffer",
+    "loadMore": "Mehr laden"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

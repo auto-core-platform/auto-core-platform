@@ -2197,12 +2197,30 @@
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",
       "CONTACT_US": "Please call us",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "EXPIRED": "No decision in time",
+      "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
-    "rejectFailed": "Reject failed"
+    "rejectFailed": "Reject failed",
+    "tabOpen": "Open",
+    "tabDone": "Done",
+    "searchLabel": "Search done requests",
+    "searchPlaceholder": "Name, plate or email",
+    "status": {
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Rejected",
+      "EXPIRED": "Expired"
+    },
+    "decidedAt": "Decided",
+    "openOrder": "Open order {{number}}",
+    "expiredThisWeek_one": "{{count}} request expired this week",
+    "expiredThisWeek_other": "{{count}} requests expired this week",
+    "historyEmpty": "No done requests yet",
+    "historyNoMatch": "No matches",
+    "loadMore": "Load more"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

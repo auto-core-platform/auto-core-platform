@@ -38,6 +38,9 @@ import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.j
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
+  BookingRequestHistoryItemDto,
+  BookingRequestHistoryQueryDto,
+  BookingRequestHistoryResponseDto,
   BookingRequestListResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
@@ -117,6 +120,61 @@ function splitName(name: string): { first: string; last: string } {
   return { first, last: rest.join(' ') || '-' };
 }
 
+const HISTORY_PAGE_SIZE = 20;
+const DECIDED_STATUSES = [
+  WorkshopBookingRequestStatus.ACCEPTED,
+  WorkshopBookingRequestStatus.REJECTED,
+  WorkshopBookingRequestStatus.EXPIRED,
+];
+
+function parseHistoryCursor(
+  raw: string | undefined,
+): { updatedAt: Date; id: string } | null {
+  const [time, id] = raw?.split('|') ?? [];
+  const updatedAt = time ? new Date(time) : null;
+  if (!updatedAt || Number.isNaN(updatedAt.getTime()) || !id) return null;
+  return { updatedAt, id };
+}
+
+type HistoryRow = WorkshopBookingRequest & {
+  appointment_type: { name: string };
+  order: { id: string; order_number: string } | null;
+};
+
+function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
+  // A hold that ran out before the cron wrote it still reads as expired.
+  const lapsed = row.status === WorkshopBookingRequestStatus.HELD;
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    email: row.email,
+    plate: row.plate,
+    vehicleLabel: row.vehicle_label,
+    appointmentTypeName: row.appointment_type.name,
+    slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
+    status: lapsed
+      ? WorkshopBookingRequestStatus.EXPIRED
+      : (row.status as BookingRequestHistoryItemDto['status']),
+    reason: lapsed ? WorkshopBookingRequestReason.EXPIRED : row.reason,
+    decidedAt: (
+      row.decided_at ??
+      row.hold_expires_at ??
+      row.updatedAt
+    ).toISOString(),
+    orderId: row.order?.id ?? null,
+    orderNumber: row.order?.order_number ?? null,
+  };
+}
+
+/** Monday 00:00 UTC of the week of `now`. */
+function startOfWeekUtc(now: Date): Date {
+  const day = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day;
+}
+
 function isHeld<T extends WorkshopBookingRequest>(
   row: T,
 ): row is T & HeldRequest {
@@ -171,6 +229,85 @@ export class OnlineBookingDecisionService {
           row.hold_expires_at ?? row.scheduled_start_at
         ).toISOString(),
       })),
+    };
+  }
+
+  /**
+   * AUT-1891: everything decided or lapsed, newest change first. A `HELD` row whose hold already ran out counts as
+   * `EXPIRED` even before the cron wrote it (same rule as the open list). Keyset cursor on `(updatedAt, id)`.
+   */
+  async history(
+    query: BookingRequestHistoryQueryDto,
+    now = new Date(),
+  ): Promise<BookingRequestHistoryResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const limit = query.limit ?? HISTORY_PAGE_SIZE;
+    const and: Prisma.WorkshopBookingRequestWhereInput[] = [
+      {
+        OR: [
+          { status: { in: DECIDED_STATUSES } },
+          {
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { lte: now },
+          },
+        ],
+      },
+    ];
+    const term = query.q?.trim();
+    if (term) {
+      const plate = normalizePlate(term);
+      and.push({
+        OR: [
+          { customer_name: { contains: term, mode: 'insensitive' } },
+          { email_normalized: { contains: term.toLowerCase() } },
+          ...(plate ? [{ plate_normalized: { contains: plate } }] : []),
+        ],
+      });
+    }
+    const cursor = parseHistoryCursor(query.cursor);
+    if (cursor) {
+      and.push({
+        OR: [
+          { updatedAt: { lt: cursor.updatedAt } },
+          { updatedAt: cursor.updatedAt, id: { lt: cursor.id } },
+        ],
+      });
+    }
+    const rows = await this.prisma.workshopBookingRequest.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, AND: and },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: {
+        appointment_type: { select: { name: true } },
+        order: { select: { id: true, order_number: true } },
+      },
+    });
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    const expiredThisWeek = await this.prisma.workshopBookingRequest.count({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        OR: [
+          {
+            status: WorkshopBookingRequestStatus.EXPIRED,
+            decided_at: { gte: startOfWeekUtc(now) },
+          },
+          {
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { gte: startOfWeekUtc(now), lte: now },
+          },
+        ],
+      },
+    });
+    return {
+      items: page.map(toHistoryItem),
+      nextCursor:
+        rows.length > limit && last
+          ? `${last.updatedAt.toISOString()}|${last.id}`
+          : null,
+      expiredThisWeek,
     };
   }
 
