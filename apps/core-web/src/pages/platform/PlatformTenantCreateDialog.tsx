@@ -11,6 +11,8 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { TenantSlugField } from './TenantSlugField'
+import type { SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantSimilarWarning } from './PlatformTenantSimilarWarning'
 import { useSimilarTenantGuard } from './similar-tenants'
 
@@ -20,9 +22,10 @@ type Props = {
   open: boolean
   onOpenChange: (open: boolean) => void
   form: TenantCreateForm
+  slugTaken: SlugTaken | null
+  onSlugEdited: () => void
   onFormChange: (patch: Partial<TenantCreateForm>) => void
   isPending: boolean
-  tenants: PlatformTenant[]
   onCreate: () => Promise<void>
   onOpenSimilar: (tenant: PlatformTenant) => void
 }
@@ -30,7 +33,7 @@ type Props = {
 export function PlatformTenantCreateDialog(props: Props) {
   const { t } = useTranslation('platform')
   const { form, onFormChange, isPending, onCreate } = props
-  const { similarTenants, clear, confirmThen } = useSimilarTenantGuard(props.tenants, form.name)
+  const { similarTenants, checking, clear, confirmThen } = useSimilarTenantGuard(form.name)
   const create = async () => {
     await onCreate()
     clear()
@@ -58,16 +61,17 @@ export function PlatformTenantCreateDialog(props: Props) {
             />
           </div>
 
-          <div className='space-y-2'>
-            <Label htmlFor='tenant-slug'>{t('tenants.form.slug')}</Label>
-            <Input
-              id='tenant-slug'
-              value={form.slug}
-              onChange={(event) => onFormChange({ slug: event.target.value })}
-              placeholder={t('tenants.createDialog.slugPlaceholder')}
-              required
-            />
-          </div>
+          <TenantSlugField
+            id='tenant-slug'
+            value={form.slug}
+            suggestFrom={form.name}
+            placeholder={t('tenants.createDialog.slugPlaceholder')}
+            taken={props.slugTaken}
+            onChange={(slug) => {
+              props.onSlugEdited()
+              onFormChange({ slug })
+            }}
+          />
 
           <div className='space-y-2'>
             <Label htmlFor='tenant-admin-email'>{t('tenants.createDialog.adminEmail')}</Label>
@@ -92,7 +96,7 @@ export function PlatformTenantCreateDialog(props: Props) {
             />
           ) : (
             <DialogFooter>
-              <Button type='submit' disabled={isPending}>
+              <Button type='submit' disabled={isPending || checking}>
                 {t('tenants.createDialog.submit')}
               </Button>
             </DialogFooter>

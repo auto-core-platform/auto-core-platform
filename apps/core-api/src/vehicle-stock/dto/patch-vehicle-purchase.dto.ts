@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsDateString,
   IsEnum,
   IsInt,
   IsNumber,
@@ -10,8 +11,16 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { VehiclePurchaseSellerType } from '@prisma/client';
+
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
+const normalizeVin = ({ value }: { value: unknown }) =>
+  typeof value === 'string'
+    ? value.replace(/[\s-]+/g, '').toUpperCase()
+    : value;
 
 export class PatchVehiclePurchaseDto {
   @ApiPropertyOptional({ enum: VehiclePurchaseSellerType })
@@ -33,16 +42,19 @@ export class PatchVehiclePurchaseDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(normalizeVin)
   @IsString()
   vin?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trim)
   @IsString()
   make?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Transform(trim)
   @IsString()
   model?: string;
 
@@ -85,6 +97,24 @@ export class PatchVehiclePurchaseDto {
   @IsOptional()
   @IsString()
   registration_certificate_no?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'date' })
+  @IsOptional()
+  @IsDateString()
+  first_registration_date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  fuel_type?: string;
+
+  @ApiPropertyOptional()
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2000)
+  power_kw?: number;
 
   @ApiPropertyOptional()
   @Type(() => Number)

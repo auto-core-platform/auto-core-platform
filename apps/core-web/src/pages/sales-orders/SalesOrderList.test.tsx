@@ -217,7 +217,7 @@ describe('SalesOrderList infinite mode', () => {
     renderList('/sales-orders?filter_status=CONFIRMED')
 
     await screen.findByText('SO-2026-0001')
-    expect(screen.getByTestId('status-filter-chip-CONFIRMED')).toHaveTextContent('Bestätigt')
+    expect(screen.getByTestId('sales-order-quick-filter-CONFIRMED')).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getAllByText('Bestätigt')).toHaveLength(1)
     expect(screen.queryByRole('columnheader', { name: deSales.orders.list.columns.status })).not.toBeInTheDocument()
 
@@ -230,6 +230,7 @@ describe('SalesOrderList infinite mode', () => {
 
     await screen.findByText('SO-2026-0001')
     expect(screen.getByRole('columnheader', { name: deSales.orders.list.columns.status })).toBeInTheDocument()
+    // Quick filter button plus row badge each.
     expect(screen.getAllByText('Bestätigt')).toHaveLength(2)
     expect(screen.getAllByText('Entwurf')).toHaveLength(2)
 
@@ -237,7 +238,47 @@ describe('SalesOrderList infinite mode', () => {
     renderList('/sales-orders')
 
     await screen.findByText('SO-2026-0001')
-    expect(screen.getByText('Bestätigt')).toBeInTheDocument()
-    expect(screen.getByText('Entwurf')).toBeInTheDocument()
+    expect(screen.getAllByText('Bestätigt')).toHaveLength(2)
+    expect(screen.getAllByText('Entwurf')).toHaveLength(2)
+  })
+
+  it('WHEN the Offen quick filter is clicked THEN all non-invoiced statuses are requested and kept in the URL', async () => {
+    renderList()
+    fireEvent.click(await screen.findByTestId('sales-order-quick-filter-open'))
+
+    await waitFor(() => expect(screen.getByTestId('sales-order-quick-filter-open')).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => expect(decodeURIComponent(screen.getByTestId('loc').textContent ?? '')).toContain('filter_status=DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED'))
+    await waitFor(() => {
+      const last = new URL(salesOrderRequests().at(-1) ?? '', 'http://acp.test')
+      expect(last.searchParams.get('status')).toBe('DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED')
+    })
+  })
+
+  it('WHEN two single statuses are selected THEN both are sent, and clicking one again removes it', async () => {
+    renderList()
+    fireEvent.click(await screen.findByTestId('sales-order-quick-filter-CONFIRMED'))
+    fireEvent.click(screen.getByTestId('sales-order-quick-filter-IN_PROGRESS'))
+
+    await waitFor(() => expect(decodeURIComponent(screen.getByTestId('loc').textContent ?? '')).toContain('filter_status=CONFIRMED,IN_PROGRESS'))
+    fireEvent.click(screen.getByTestId('sales-order-quick-filter-CONFIRMED'))
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('filter_status=IN_PROGRESS'))
+    expect(screen.getByTestId('sales-order-quick-filter-CONFIRMED')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('WHEN the Zurücksetzen action is used THEN the status filter leaves the URL', async () => {
+    renderList('/sales-orders?filter_status=CONFIRMED,DRAFT')
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.reset }))
+
+    await waitFor(() => expect(screen.getByTestId('loc')).not.toHaveTextContent('filter_status'))
+    expect(screen.getByTestId('sales-order-quick-filter-CONFIRMED')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('WHEN no order matches the status filter THEN the empty state shows and the filter stays removable', async () => {
+    orders = []
+    renderList('/sales-orders?filter_status=INVOICED')
+
+    expect(await screen.findByText(deCommon.dataTable.noResults)).toBeInTheDocument()
+    expect(screen.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'true')
   })
 })

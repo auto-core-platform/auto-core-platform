@@ -41,6 +41,7 @@ describe('InventoryItemForm', () => {
           cost_price: 6,
           status: 'IN_STOCK',
           quantity_available: 3,
+          unit: 'pcs',
           warehouse_location: 'Bin A',
           revision: 42,
         }}
@@ -59,5 +60,65 @@ describe('InventoryItemForm', () => {
       })
     })
     expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('revision')
+  })
+
+  it('keeps a stored unit outside the list when only the price changes (AUT-1466)', async () => {
+    render(
+      <EditInventoryItemDialog
+        open
+        onOpenChange={vi.fn()}
+        item={{
+          id: 'item-1',
+          sku: 'SKU-1',
+          name: 'Filter',
+          brand: 'OEM',
+          price: 12.5,
+          cost_price: 6,
+          status: 'IN_STOCK',
+          quantity_available: 2.5,
+          unit: 'L',
+          warehouse_location: 'Bin A',
+          revision: 42,
+        }}
+      />,
+    )
+
+    expect(screen.getByTestId('inventory-unit-select')).toHaveTextContent('L')
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice), { target: { value: '13' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ retail_price: 13 })
+    expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('unit')
+  })
+
+  it('shows field errors and sends no update for whitespace-only name and SKU', async () => {
+    render(
+      <EditInventoryItemDialog
+        open
+        onOpenChange={vi.fn()}
+        item={{
+          id: 'item-1',
+          sku: 'SKU-1',
+          name: 'Filter',
+          brand: 'OEM',
+          price: 12.5,
+          cost_price: 6,
+          status: 'IN_STOCK',
+          quantity_available: 3,
+          unit: 'pcs',
+          warehouse_location: 'Bin A',
+          revision: 42,
+        }}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.sku), { target: { value: '   ' } })
+    fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.name), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    expect(await screen.findAllByText(deInventory.addItemDialog.errors.required)).toHaveLength(2)
+    expect(screen.getByLabelText(deInventory.dialogs.editItem.name).getAttribute('aria-invalid')).toBe('true')
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 })

@@ -1,18 +1,21 @@
 import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { Plus } from 'lucide-react'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { formatInvoiceCustomerName, splitInvoiceStatusFilter, useInvoiceListState } from '@/api/invoice-list'
 import { invoiceDetailQueryOptions } from '@/api/sales'
 import type { Invoice } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
-  DataTableStatusFilterChips,
+  DataTableStatusQuickFilters,
+  statusesWithoutQuickFilter,
+  toggleQuickFilter,
+} from '@/components/data-table/data-table-status-quick-filters'
+import {
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -28,13 +31,17 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
   InvoiceCustomerCell,
   InvoiceDateCell,
+  InvoiceDueDateCell,
   InvoiceNumberCell,
   InvoiceOutstandingCell,
   InvoicePaidCell,
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
+import { NewInvoiceButton } from './InvoiceOrderPickerDialog'
+import { InvoiceBacklogPanel } from './InvoiceBacklogPanel'
 import { useInvoicePendingCreate } from './useInvoicePendingCreate'
+import { InvoiceStatusFilterChips, isStatusImpliedByFilter } from './InvoiceStatusBadge'
 
 function UnknownStatusFilterNotice({ values }: { values: string[] }) {
   const { t } = useTranslation('sales')
@@ -69,15 +76,23 @@ export default function InvoiceListPage() {
 
   const { unknown: unknownStatuses, chipValue: statusFilter, single: singleStatusFilter } = splitInvoiceStatusFilter(queryParams.filters)
   const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
-    isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+    isDataTablePendingRow(row) || (isStatusImpliedByFilter(row, singleStatusFilter) && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0) && getInvoiceOverdueDays(row) === 0)
   ))
+
+  // "Open" and "overdue" are derived by the API: issued or finalized with a remaining balance (overdue: due date passed).
+  const quickFilterOptions = [
+    { key: 'draft', label: t('invoices.list.quickFilters.draft'), statuses: ['DRAFT'] },
+    { key: 'open', label: t('invoices.list.quickFilters.open'), statuses: ['OPEN'] },
+    { key: 'overdue', label: t('invoices.list.quickFilters.overdue'), statuses: ['OVERDUE'] },
+    { key: 'paid', label: t('invoices.list.quickFilters.paid'), statuses: ['PAID'] },
+  ]
 
   const allColumns: ColumnDef<Invoice>[] = [
     {
       accessorKey: 'invoice_number',
       meta: { mobile: 'title' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.invoiceNumber')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.invoiceNumber')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceNumberCell invoice={row.original} />,
     },
@@ -85,16 +100,24 @@ export default function InvoiceListPage() {
       accessorKey: 'date',
       meta: { mobile: 'details' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.date')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.date')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceDateCell invoice={row.original} />,
+    },
+    {
+      accessorKey: 'due_date',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.dueDate')} compact="wide" />
+      ),
+      cell: ({ row }) => <InvoiceDueDateCell invoice={row.original} />,
     },
     {
       id: 'customer',
       meta: { mobile: 'subtitle' },
       accessorFn: (row) => formatInvoiceCustomerName(row),
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.customer')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceCustomerCell invoice={row.original} onDismiss={pending.dismiss} />,
     },
@@ -102,14 +125,15 @@ export default function InvoiceListPage() {
       accessorKey: 'status',
       meta: { mobile: 'status' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceStatusCell invoice={row.original} filteredStatus={singleStatusFilter} />,
     },
     {
       accessorKey: 'paid_amount',
       enableSorting: false,
-      meta: { mobile: 'hidden' },
+      // AUT-1587: hidden by CSS below 2xl so Fällig am and Summe fit at 1280px; ?cols=, saved views and the CSV are unchanged.
+      meta: { mobile: 'hidden', hideBelow2xl: true },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.paid')} className="text-right" />
       ),
@@ -128,7 +152,7 @@ export default function InvoiceListPage() {
       accessorKey: 'total_gross',
       meta: { mobile: 'trailing' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.total')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.total')} compact="wide" />
       ),
       cell: ({ row }) => <InvoiceTotalCell invoice={row.original} />,
     },
@@ -144,12 +168,10 @@ export default function InvoiceListPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('invoices.list.title')}</h1>
         </div>
-        <Button asChild>
-          <Link to={APP_ROUTE_PATHS.salesInvoiceNew}>
-            <Plus className="mr-2 h-4 w-4" /> {t('invoices.list.newInvoice')}
-          </Link>
-        </Button>
+        <NewInvoiceButton submit={pending.submit} />
       </div>
+
+      <InvoiceBacklogPanel />
 
       <UnknownStatusFilterNotice values={unknownStatuses} />
 
@@ -162,12 +184,21 @@ export default function InvoiceListPage() {
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
         toolbarFilters={
-          <DataTableStatusFilterChips
-            statusFilter={statusFilter}
-            onRemoveStatus={(status) =>
-              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
-            }
-          />
+          <>
+            <DataTableStatusQuickFilters
+              statusFilter={statusFilter}
+              options={quickFilterOptions}
+              groupLabel={t('invoices.list.quickFilters.label')}
+              testIdPrefix="invoice-quick-filter"
+              onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
+            />
+            <InvoiceStatusFilterChips
+              statusFilter={statusesWithoutQuickFilter(statusFilter, quickFilterOptions)}
+              onRemoveStatus={(status) =>
+                tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+              }
+            />
+          </>
         }
         rowBehaviour={{
           getRowContextActions: (row) => isDataTablePendingRow(row)

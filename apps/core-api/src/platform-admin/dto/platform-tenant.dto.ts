@@ -7,12 +7,12 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TenantMemberRole } from '@prisma/client';
+import { PLATFORM_ONBOARDING_STEP_IDS } from '../platform-tenant-onboarding.js';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -31,6 +31,16 @@ function parseOptionalBoolean(value: unknown): unknown {
   if (value === false || value === 'false') return false;
   return value;
 }
+
+export const PLATFORM_TENANT_SORT_FIELDS = [
+  'name',
+  'slug',
+  'memberCount',
+  'isActive',
+  'createdAt',
+] as const;
+export type PlatformTenantSortField =
+  (typeof PLATFORM_TENANT_SORT_FIELDS)[number];
 
 export class ListPlatformTenantsQueryDto {
   @ApiPropertyOptional({ description: 'Search by tenant name or slug' })
@@ -58,6 +68,19 @@ export class ListPlatformTenantsQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+
+  @ApiPropertyOptional({
+    enum: PLATFORM_TENANT_SORT_FIELDS,
+    description: 'Sort field; default is creation order',
+  })
+  @IsOptional()
+  @IsIn(PLATFORM_TENANT_SORT_FIELDS)
+  sortField?: PlatformTenantSortField;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
 }
 
 export class CreatePlatformTenantDto {
@@ -72,8 +95,6 @@ export class CreatePlatformTenantDto {
   })
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug!: string;
 }
 
@@ -108,8 +129,6 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @IsNotEmpty()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   slug?: string;
 
   @ApiPropertyOptional()
@@ -126,6 +145,41 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @IsBoolean()
   publicApiWriteEnabled?: boolean;
+}
+
+export class PlatformTenantOnboardingStepsDto {
+  @ApiProperty()
+  adminInvited!: boolean;
+
+  @ApiProperty()
+  legalEntity!: boolean;
+
+  @ApiProperty()
+  site!: boolean;
+
+  @ApiProperty()
+  financeSettings!: boolean;
+
+  @ApiProperty()
+  firstData!: boolean;
+}
+
+export class PlatformTenantOnboardingDto {
+  @ApiProperty({ type: PlatformTenantOnboardingStepsDto })
+  steps!: PlatformTenantOnboardingStepsDto;
+
+  @ApiProperty()
+  doneCount!: number;
+
+  @ApiProperty()
+  totalCount!: number;
+
+  @ApiProperty({
+    enum: PLATFORM_ONBOARDING_STEP_IDS,
+    nullable: true,
+    description: 'First open setup step, null when setup is complete',
+  })
+  nextStep!: (typeof PLATFORM_ONBOARDING_STEP_IDS)[number] | null;
 }
 
 export class PlatformTenantResponseDto {
@@ -149,6 +203,9 @@ export class PlatformTenantResponseDto {
 
   @ApiProperty()
   memberCount!: number;
+
+  @ApiProperty({ type: PlatformTenantOnboardingDto })
+  onboarding!: PlatformTenantOnboardingDto;
 
   @ApiProperty()
   createdAt!: Date;

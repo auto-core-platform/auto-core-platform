@@ -1,3 +1,4 @@
+import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus, Prisma } from '@prisma/client';
 import type { FormattedInvoiceItem } from './invoice-line-items.helpers.js';
@@ -12,6 +13,8 @@ export async function reconcileDraftInvoiceItems(
       vehicle_id?: string | null;
       notes?: string | null;
       internal_notes?: string | null;
+      supply_date_from?: Date | null;
+      supply_date_to?: Date | null;
       total_net: Prisma.Decimal | number;
       total_tax: Prisma.Decimal | number;
       total_gross: Prisma.Decimal | number;
@@ -43,7 +46,7 @@ export async function reconcileDraftInvoiceItems(
 
   const updated = await tx.invoice.findFirst({
     where: { id: params.invoiceId, tenant_id: params.tenantId },
-    include: { items: true },
+    include: { items: { orderBy: [...DOCUMENT_LINE_ORDER] } },
   });
   if (!updated) {
     throw new NotFoundException('Invoice not found');

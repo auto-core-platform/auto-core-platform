@@ -19,18 +19,29 @@ import type { GewaehrleistungStatus } from '@/lib/vehicle-sale-warranty'
 type VehicleStockCursorFilters = { search?: string; stock_status?: string }
 type VehicleStockCursorParams = VehicleStockCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
-/** Statuses of the filter select. ON_ORDER also lists the draft purchases, which only the offset list can merge in. */
-export const VEHICLE_STOCK_STATUS_OPTIONS = ['IN_STOCK', 'RESERVED', 'IN_PREP', 'SOLD', 'ON_ORDER'] as const
+/** Statuses of the filter select. PURCHASE_DRAFT lists the unfinished purchase drafts (offset paging only); the others are vehicle statuses. SOLD is absent on purpose: finalizing a sale clears the status (sold vehicles live in the sales report, AUT-1696). */
+export const PURCHASE_DRAFT_STATUS = 'PURCHASE_DRAFT'
+export const RESERVATION_EXPIRED_FILTER = 'RESERVATION_EXPIRED'
+export const VEHICLE_STOCK_STATUS_OPTIONS = [
+  'IN_STOCK',
+  'RESERVED',
+  RESERVATION_EXPIRED_FILTER,
+  'IN_PREP',
+  'ON_ORDER',
+  'PURCHASE_DRAFT',
+] as const
 export const VEHICLE_STOCK_SEARCH_FILTER_FIELDS = ['vin', 'plate', 'make', 'model', 'color']
-const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set(['make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'updatedAt'])
+const VEHICLE_STOCK_CURSOR_SORT_FIELDS = new Set([
+  'make', 'model', 'year', 'vin', 'plate', 'color', 'stock_status', 'mileage', 'stock_days', 'updatedAt',
+])
 
 /**
- * Cursor paging needs a status that excludes the draft purchases and a whitelisted sort (ADR-0035, AUT-888);
- * "all statuses" and every other sort stay on offset paging.
+ * Cursor paging needs a vehicle status (the draft filter lists purchase drafts, which the API pages by offset only)
+ * and a whitelisted sort (ADR-0035, AUT-888); "all statuses" and every other sort stay on offset paging.
  */
 export function isVehicleStockCursorMode({ stockStatus, sortField }: { stockStatus?: string; sortField?: string }): boolean {
   const statusExcludesDrafts =
-    VEHICLE_STOCK_STATUS_OPTIONS.some((status) => status === stockStatus) && stockStatus !== 'ON_ORDER'
+    VEHICLE_STOCK_STATUS_OPTIONS.some((status) => status === stockStatus) && stockStatus !== PURCHASE_DRAFT_STATUS
   return statusExcludesDrafts && (!sortField || VEHICLE_STOCK_CURSOR_SORT_FIELDS.has(sortField))
 }
 
@@ -53,9 +64,13 @@ export const vehicleStockKeys = {
     [...vehicleStockKeys.all, 'reports', 'margin', filters] as const,
 }
 
+/** Stand filter of the warranty-due list (the API filter `followUpStand`; ACTIVE hides finished cases). */
+export type GewaehrleistungFollowUpStand = 'ALL' | 'ACTIVE' | 'OPEN' | 'IN_PROGRESS' | 'DONE'
+
 export const vehicleGewaehrleistungKeys = {
   all: ['vehicle-gewaehrleistung'] as const,
-  due: (days: 30 | 60 | 90) => ['vehicle-gewaehrleistung', 'due', days] as const,
+  due: (days: GewaehrleistungDueWindow, stand: GewaehrleistungFollowUpStand) =>
+    ['vehicle-gewaehrleistung', 'due', days, stand] as const,
   /** Cursor chain, separate from the unpaged list so one mode never restarts the other. */
   cursorLists: () => [...vehicleGewaehrleistungKeys.all, 'cursor'] as const,
   cursorList: (params: CursorListQueryParams) => [...vehicleGewaehrleistungKeys.cursorLists(), params] as const,
@@ -68,12 +83,25 @@ type CreateVehicleSaleDto = components['schemas']['CreateVehicleSaleDto']
 type PatchVehicleSaleDto = components['schemas']['PatchVehicleSaleDto']
 export type VehicleSaleTradeInInput = components['schemas']['UpsertVehicleSaleTradeInDto']
 
-export function useGewaehrleistungDueList(days: 30 | 60 | 90, { enabled = true }: { enabled?: boolean } = {}) {
+/** Upcoming windows in days, or the Basisfrist that expired in the last 30 days. */
+export type GewaehrleistungDueWindow = 30 | 60 | 90 | 'expired'
+
+export function gewaehrleistungDueRangeParam(window: GewaehrleistungDueWindow): Record<string, string> {
+  return window === 'expired' ? { expiredWithinDays: '30' } : { endsWithinDays: String(window) }
+}
+
+export function useGewaehrleistungDueList(
+  days: GewaehrleistungDueWindow,
+  stand: GewaehrleistungFollowUpStand,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useQuery<GewaehrleistungDueResponse>({
-    queryKey: vehicleGewaehrleistungKeys.due(days),
+    queryKey: vehicleGewaehrleistungKeys.due(days, stand),
     enabled,
     queryFn: async () => {
-      const response = await fetchWithAuth(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=${days}`)
+      const response = await fetchWithAuth(
+        `/api/vehicle-stock/gewaehrleistung-due?${new URLSearchParams({ ...gewaehrleistungDueRangeParam(days), followUpStand: stand })}`,
+      )
       if (!response.ok) throw new Error('Gewährleistungsfälligkeiten konnten nicht geladen werden')
       return response.json() as Promise<GewaehrleistungDueResponse>
     },
@@ -88,12 +116,18 @@ export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
   bucket?: VehicleStockAgeBucket
+  /** Site UUID or ALL; omitted = active site. */
+  siteId?: string
+  sort?: string
+  q?: string
   page?: number
   limit?: number
 }
 export type VehicleStockMarginReportFilters = {
   from: string
   to: string
+  siteId?: string
+  sort?: string
   page?: number
   limit?: number
 }
@@ -139,6 +173,44 @@ export function useVehicleStockMarginReport(filters: VehicleStockMarginReportFil
   })
 }
 
+const REPORT_EXPORT_PAGE_SIZE = 100
+
+type ReportPage<Row> = { data: Row[]; meta: { pageCount: number } }
+
+/** Loads page after page (API maximum 100 rows) until the last page or `maxRows`; `capped` tells that rows were left out. */
+async function fetchAllReportRows<Row>(
+  fetchPage: (page: number, limit: number) => Promise<ReportPage<Row>>,
+  maxRows: number,
+): Promise<{ rows: Row[]; capped: boolean }> {
+  const rows: Row[] = []
+  let page = 1
+  let pageCount = 1
+  while (page <= pageCount && rows.length < maxRows) {
+    const result = await fetchPage(page, REPORT_EXPORT_PAGE_SIZE)
+    rows.push(...result.data)
+    pageCount = result.meta.pageCount
+    page += 1
+  }
+  const capped = rows.length > maxRows || page <= pageCount
+  return { rows: rows.slice(0, maxRows), capped }
+}
+
+export function fetchAllVehicleStockAgeRows(filters: Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockAgeReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/stock-age?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch stock age report')
+    return response.json()
+  }, maxRows)
+}
+
+export function fetchAllVehicleStockMarginRows(filters: Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>, maxRows: number) {
+  return fetchAllReportRows<VehicleStockMarginReportRow>(async (page, limit) => {
+    const response = await fetchWithAuth(`/api/vehicle-stock/reports/margin?${reportQuery({ ...filters, page, limit })}`)
+    if (!response.ok) throw new Error('Failed to fetch vehicle margin report')
+    return response.json()
+  }, maxRows)
+}
+
 export type VehicleStockRow = {
   id: string
   make: string
@@ -150,7 +222,14 @@ export type VehicleStockRow = {
   stock_status: string | null
   inventory_role: string
   mileage: number | null
+  /** Receipt date; "Standtage" count from it. Null for draft purchases. */
+  stock_received_at?: string | null
+  /** Gross asking price of the newest listing. */
+  listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
+  /** Draft purchase rows only: VP number and creation time (null on vehicles). */
+  purchase_number?: string | null
+  created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
   location?: { id: string; name: string } | null
@@ -160,6 +239,10 @@ export type VehicleStockRow = {
     last_name: string
     company_name?: string | null
   } | null
+  /** Last valid day of the reservation (`yyyy-MM-dd` or ISO timestamp). */
+  reserved_until?: string | null
+  reservation_note?: string | null
+  reserved_by?: { id: string; firstName: string | null; lastName: string | null; email: string } | null
 }
 
 export type VehicleStockListResponse = {
@@ -178,7 +261,29 @@ export type VehicleLedgerEntry = {
   amount: string | number
   posting_date: string
   notes: string | null
+  /** Set on externally booked cost (AUT-1706). */
+  cost_category?: VehicleCostCategory | null
+  supplier?: string | null
+  document_reference?: string | null
+  /** Set on the entry that cancels another one. */
+  reversal_of_id?: string | null
 }
+
+export type VehicleReservationEvent = 'RESERVED' | 'RESERVATION_CHANGED' | 'RESERVATION_RELEASED'
+
+export type VehicleReservationEntry = {
+  id: string
+  occurred_at: string
+  event: VehicleReservationEvent | null
+  actor_email: string | null
+  customer_name: string | null
+  previous_customer_name: string | null
+  reserved_until: string | null
+  note: string | null
+}
+
+export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
+export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
 
 export type VehicleStockDetail = VehicleStockRow & {
   cost_basis: string | number
@@ -191,9 +296,19 @@ export type VehicleStockDetail = VehicleStockRow & {
   nova_class?: string | null
   emission_class?: string | null
   reserved_for_customer_id: string | null
+  reservation_deposit?: string | number | null
+  reserved_at?: string | null
+  reservation_history?: VehicleReservationEntry[]
   location_id: string | null
   ledger_entries: VehicleLedgerEntry[]
-  purchases: Array<{ id: string; purchase_number: string; status: string }>
+  stock_received_at?: string | null
+  purchases: Array<{
+    id: string
+    purchase_number: string
+    status: string
+    vendor?: { id: string; name: string } | null
+    customer?: { id: string; first_name: string; last_name: string; company_name?: string | null } | null
+  }>
   sales: Array<{ id: string; sale_number: string; status: string }>
   workshop_orders: Array<{ id: string; order_number: string; status: string; purpose: string }>
 }
@@ -215,6 +330,9 @@ export type VehiclePurchase = {
   mileage: number | null
   key_number: string | null
   registration_certificate_no: string | null
+  first_registration_date: string | null
+  fuel_type: string | null
+  power_kw: number | null
   purchase_price: string | number
   location_id: string | null
   vehicle_id: string | null
@@ -300,6 +418,9 @@ export type CreateVehiclePurchaseInput = {
   mileage?: number
   key_number?: string
   registration_certificate_no?: string
+  first_registration_date?: string
+  fuel_type?: string
+  power_kw?: number
   purchase_price: number
   location_id?: string
 }
@@ -309,6 +430,9 @@ export type PatchVehiclePurchaseInput = Partial<CreateVehiclePurchaseInput>
 export type PatchVehicleStockInput = {
   location_id?: string | null
   reserved_for_customer_id?: string | null
+  reserved_until?: string | null
+  reservation_note?: string | null
+  reservation_deposit?: number | null
   mileage?: number
   color?: string
   key_number?: string
@@ -436,6 +560,38 @@ export function usePatchVehicleStock(vehicleId: string) {
   return { ...mutation, mutateAsync: (patch: PatchVehicleStockInput) => mutateAsync({ vehicleId, patch }) }
 }
 
+export function useCreateVehicleCost(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'cost', 'create'],
+    mutationFn: async (input: CreateVehicleCostInput) => {
+      const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/costs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) await parseError(response, 'Failed to book vehicle cost')
+      return response.json()
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all }),
+  })
+}
+
+export function useReverseVehicleCost(vehicleId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'cost', 'reverse'],
+    mutationFn: async (entryId: string) => {
+      const response = await fetchWithAuth(`/api/vehicle-stock/${vehicleId}/costs/${entryId}/reverse`, {
+        method: 'POST',
+      })
+      if (!response.ok) await parseError(response, 'Failed to cancel vehicle cost')
+      return response.json()
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all }),
+  })
+}
+
 export function vehiclePurchaseDetailQueryOptions(id: string) {
   return {
     queryKey: vehicleStockKeys.purchase(id),
@@ -454,6 +610,15 @@ export function useVehiclePurchase(id: string) {
     ...vehiclePurchaseDetailQueryOptions(id),
     enabled: !!id && id !== 'new',
   })
+}
+
+export type PurchaseVinCheck = { inStock: boolean; vehicleId: string | null }
+
+/** Asks whether the VIN already belongs to an active stock vehicle of the tenant. */
+export async function checkPurchaseVin(vin: string): Promise<PurchaseVinCheck> {
+  const response = await fetchWithAuth(`/api/vehicle-purchases/vin-check?vin=${encodeURIComponent(vin)}`)
+  if (!response.ok) await parseError(response, 'Failed to check VIN')
+  return response.json() as Promise<PurchaseVinCheck>
 }
 
 export function useCreateVehiclePurchase() {

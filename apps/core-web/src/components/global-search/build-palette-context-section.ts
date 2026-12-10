@@ -26,6 +26,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
+import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
@@ -38,10 +39,11 @@ import {
   type PurchaseOrderActionContext,
   type PurchaseOrderDetailActionRecord,
   type VendorDetailActionContext,
+  type VendorStatusActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
-import { createInvoiceDownloadAction } from '@/features/actions/invoice-actions'
+import { createInvoiceDownloadAction, invoiceOpenWorkshopOrderAction } from '@/features/actions/invoice-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
@@ -53,10 +55,11 @@ import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-ac
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
-import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import {
+  createVehicleCostActions,
   createVehicleStockDetailActions,
   type VehicleStockDetailActionContext,
+  type VehicleStockDetailRecord,
 } from '@/features/actions/vehicle-stock-actions'
 import {
   buildCreditNotePaletteContextActions,
@@ -82,9 +85,9 @@ type PaletteContextRunContexts = {
   creditNote: CreditNoteRowActionContext
   salesOrder: SalesOrderRowActionContext
   purchaseOrder?: PurchaseOrderActionContext
-  vendor?: VendorDetailActionContext
-  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
-  vehicleStock?: VehicleStockDetailActionContext
+  vendor?: VendorDetailActionContext & VendorStatusActionContext
+  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown>; navigate: NavigateFunction }
+  vehicleStock?: VehicleStockDetailActionContext & { openCostDialog: () => void }
 }
 
 type PaletteRecords = {
@@ -109,7 +112,7 @@ type PaletteRecords = {
   purchaseOrder?: PurchaseOrderDetailActionRecord
   vendor?: Vendor
   invoice?: Invoice
-  vehicleStock?: VehicleStockDetail
+  vehicleStock?: VehicleStockDetailRecord
 }
 
 type PaletteSectionInput = {
@@ -193,6 +196,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
       orderStatus: order.status,
       isLocked: isWorkshopOrderLockedStatus(order.status),
       estimate: input.records.workOrderEstimate ?? null,
+      vehicleId: order.vehicle_id,
       waitingCustomerTaskCount: (order.tasks ?? []).filter(
         (task) => task.status === 'WAITING_CUSTOMER',
       ).length,
@@ -446,13 +450,17 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicleStock || !runContext) return []
   const { back, listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
-  return mapRegistryActionsToPalette(
-    [back, listing, stockPrep, sell],
-    input.access,
-    vehicleStock,
-    runContext,
-    () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label }),
-  )
+  const group = () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label })
+  return [
+    ...mapRegistryActionsToPalette([back, listing, stockPrep, sell], input.access, vehicleStock, runContext, group),
+    ...mapRegistryActionsToPalette(
+      [createVehicleCostActions(input.translations.vehicleStock).add],
+      input.access,
+      vehicleStock,
+      { openDialog: runContext.openCostDialog },
+      group,
+    ),
+  ]
 }
 
 function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -476,10 +484,10 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vendor = input.records.vendor
   const runContext = input.runContexts.vendor
   if (!vendor || !runContext) return []
-  const detail = createVendorDetailActions(input.translations.finance)
+  const detail = createVendorDetailActions(input.translations.finance, vendor.is_active)
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
-    [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, list.remove],
+    [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
     input.access,
     vendor,
     runContext,
@@ -513,7 +521,7 @@ const PALETTE_ITEMS: Record<
   invoice: ({ records, access, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(
-      [createInvoiceDownloadAction(translations.sales)],
+      [createInvoiceDownloadAction(translations.sales), invoiceOpenWorkshopOrderAction(translations.sales)],
       access,
       records.invoice,
       runContexts.invoice,

@@ -73,6 +73,11 @@ export class InvoicePaymentTermsDto {
   text!: string;
 }
 
+export class InvoiceOrderRefDto {
+  @ApiProperty({ example: 'SO-2026-1001' })
+  order_number!: string;
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -86,11 +91,36 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
   status!: InvoiceStatus;
 
+  @ApiProperty({
+    type: [Number],
+    required: false,
+    example: [20, 13, 10, 0],
+    description:
+      'VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.',
+  })
+  allowed_tax_rates?: number[];
+
   @ApiProperty({ type: String, required: false, nullable: true })
   sales_order_id?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   workshop_order_id?: string | null;
+
+  @ApiProperty({
+    type: () => InvoiceOrderRefDto,
+    required: false,
+    nullable: true,
+    description: 'Origin sales order number, searchable in the list.',
+  })
+  sales_order?: InvoiceOrderRefDto | null;
+
+  @ApiProperty({
+    type: () => InvoiceOrderRefDto,
+    required: false,
+    nullable: true,
+    description: 'Origin workshop order number, searchable in the list.',
+  })
+  workshop_order?: InvoiceOrderRefDto | null;
 
   @ApiProperty({
     enum: CostBearer,
@@ -114,6 +144,23 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty()
   due_date!: Date;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30T00:00:00.000Z',
+    description:
+      'Supply (service) date or start of the supply period; PDF falls back to the invoice date when empty.',
+  })
+  supply_date_from?: Date | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    example: '2026-11-30T00:00:00.000Z',
+    description: 'End of the supply period (equals the start for one day).',
+  })
+  supply_date_to?: Date | null;
 
   @ApiProperty({ type: String, example: '100.00' })
   total_net!: string;

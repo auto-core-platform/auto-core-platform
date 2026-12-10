@@ -56,6 +56,8 @@ const EDITABLE_FIELDS = [
   readonly [keyof typeof deCustomers.detail.aria, CustomerField]
 >
 
+const editLabel = (field: string) => deCommon.contactValue.editContact.replace('{{field}}', field)
+
 function mockUpdate(result: { mutateAsync: ReturnType<typeof vi.fn> }) {
   vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
     mutateAsync: result.mutateAsync,
@@ -73,12 +75,49 @@ describe('CustomerContactCard', () => {
     cleanup()
   })
 
+  it('renders phone and e-mail as tel:/mailto: links and opens no editor on click', () => {
+    render(<CustomerContactCard customer={CUSTOMER as never} />)
+
+    const phone = screen.getByRole('link', { name: /\+43 660 1234567/ })
+    expect(phone).toHaveAttribute('href', 'tel:+436601234567')
+    expect(screen.getByRole('link', { name: /max@example.test/ })).toHaveAttribute('href', 'mailto:max@example.test')
+
+    fireEvent.click(phone)
+    expect(screen.queryByLabelText(deCustomers.detail.aria.phone)).not.toBeInTheDocument()
+  })
+
+  it('edits the phone only through the explicit edit button', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    mockUpdate({ mutateAsync })
+    render(<CustomerContactCard customer={CUSTOMER as never} />)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.phone) }),
+    )
+    const input = screen.getByLabelText(deCustomers.detail.aria.phone)
+    fireEvent.change(input, { target: { value: '+43 1 5550000' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' } }))
+  })
+
+  it('shows the add prompt for an empty phone', () => {
+    render(<CustomerContactCard customer={{ ...CUSTOMER, phone: '' } as never} />)
+
+    expect(screen.queryByRole('link', { name: /Anrufen/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deCustomers.detail.empty.phone })).toBeInTheDocument()
+  })
+
   it('caps every editable field at the length the API accepts', () => {
     render(<CustomerContactCard customer={CUSTOMER as never} />)
 
     for (const [ariaKey, field] of EDITABLE_FIELDS) {
       const label = deCustomers.detail.aria[ariaKey]
-      fireEvent.click(screen.getByRole('button', { name: CUSTOMER[field] }))
+      const trigger =
+        field === 'email' || field === 'phone'
+          ? screen.getByRole('button', { name: editLabel(label) })
+          : screen.getByRole('button', { name: CUSTOMER[field] })
+      fireEvent.click(trigger)
       expect(screen.getByLabelText(label)).toHaveAttribute(
         'maxLength',
         String(CUSTOMER_FIELD_MAX_LENGTH[field]),
@@ -156,7 +195,9 @@ describe('CustomerContactCard', () => {
       mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to update customer')) })
       render(<CustomerContactCard customer={CUSTOMER as never} />)
 
-      fireEvent.click(screen.getByRole('button', { name: 'max@example.test' }))
+      fireEvent.click(
+        screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.email) }),
+      )
       const email = screen.getByLabelText(deCustomers.detail.aria.email)
       fireEvent.change(email, { target: { value: 'new@example.test' } })
       fireEvent.keyDown(email, { key: 'Enter' })

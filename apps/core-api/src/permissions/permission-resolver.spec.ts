@@ -4,6 +4,7 @@ import type { LegacyRole, ProtectedOperation } from './operation-types.js';
 import {
   PermissionResolver,
   isMcpToolAllowed,
+  isMemberAllowed,
   isOperationAllowed,
   legacyAccess,
 } from './permission-resolver.js';
@@ -158,5 +159,14 @@ describe('permission resolver (legacy adapter)', () => {
     );
 
     expect(mismatches).toEqual([]);
+  });
+
+  it('never admits a member session on an API-key route, whatever the role (AUT-2421)', () => {
+    const route = OPERATION_TABLE['PublicCustomersController.list'];
+    const request = { method: 'GET', path: '/public/v1/customers' };
+
+    expect(route.kind).toBe('api_key');
+    expect(isMemberAllowed(route, legacyAccess('OWNER'), request)).toBe(false);
+    expect(isMemberAllowed(route, legacyAccess('ADMIN'), request)).toBe(false);
   });
 });

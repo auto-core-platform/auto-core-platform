@@ -1,5 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, StockTransferStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
 import { attachLineBins } from './stock-transfer-bins.js';
@@ -8,6 +13,7 @@ import {
   SerializedStockTransfer,
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
+import { attachLineAvailability } from './stock-transfer-availability.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 
 @Injectable()
@@ -40,8 +46,35 @@ export class StockTransferQueryService {
     return transfers.map((transfer) =>
       serializeStockTransfer(transfer, {
         includeSourceBin: access.accessBySite.has(transfer.from_site_id),
+        viewerUserId: access.userId,
       }),
     );
+  }
+
+  /**
+   * Steps waiting for the caller at one site (AUT-1682), counted in the database: approve/reject (OWNER/ADMIN)
+   * and ship at the source site, receive at the destination site. 403 without a membership on the site.
+   */
+  async countOpenSteps(siteId: string): Promise<{ count: number }> {
+    const access = await this.accessService.loadCallerAccess();
+    if (!access.accessBySite.has(siteId)) {
+      throw new ForbiddenException(
+        'Counting open transfer steps requires an active membership on the site.',
+      );
+    }
+    const sourceStatuses: StockTransferStatus[] = access.isAdmin
+      ? [StockTransferStatus.REQUESTED, StockTransferStatus.APPROVED]
+      : [StockTransferStatus.APPROVED];
+    const count = await this.prisma.stockTransfer.count({
+      where: {
+        tenant_id: access.tenantId,
+        OR: [
+          { from_site_id: siteId, status: { in: sourceStatuses } },
+          { to_site_id: siteId, status: StockTransferStatus.SHIPPED },
+        ],
+      },
+    });
+    return { count };
   }
 
   async detail(id: string): Promise<SerializedStockTransfer> {
@@ -68,7 +101,17 @@ export class StockTransferQueryService {
       throw new NotFoundException('Stock transfer not found');
     }
     await attachLineBins(this.prisma, access.tenantId, [transfer]);
-    return serializeStockTransfer(transfer, { includeSourceBin });
+    const serialized = serializeStockTransfer(transfer, {
+      includeSourceBin,
+      viewerUserId: access.userId,
+    });
+    await attachLineAvailability(
+      this.prisma,
+      access.tenantId,
+      serialized,
+      includeSourceBin,
+    );
+    return serialized;
   }
 
   /** Response reads resolve line bins in one extra query (AUT-909). */

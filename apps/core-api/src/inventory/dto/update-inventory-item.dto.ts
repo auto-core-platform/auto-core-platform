@@ -9,6 +9,9 @@ import {
   Min,
 } from 'class-validator';
 import { trimSku } from '../catalog-item-sku.js';
+import { TrimText } from '../../common/validation/trimmed-text.js';
+
+import { INVENTORY_UNITS } from '../inventory-unit.js';
 
 export class UpdateInventoryItemDto {
   @ApiProperty()
@@ -18,6 +21,7 @@ export class UpdateInventoryItemDto {
   sku!: string;
 
   @ApiProperty()
+  @TrimText()
   @IsString()
   @IsNotEmpty()
   name!: string;
@@ -31,6 +35,14 @@ export class UpdateInventoryItemDto {
   @IsNumber()
   @Min(0)
   retail_price!: number;
+
+  @ApiPropertyOptional({
+    enum: INVENTORY_UNITS,
+    description: 'Unit of measure; omitted keeps the current unit.',
+  })
+  @IsString()
+  @IsOptional()
+  unit?: string;
 
   @ApiPropertyOptional({ type: 'integer' })
   @IsInt()

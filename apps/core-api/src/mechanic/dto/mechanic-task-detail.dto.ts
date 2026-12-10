@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  AgentProposalStatus,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -63,6 +64,20 @@ export class MechanicTaskLineItemDto {
   blocksCompletion!: boolean;
 }
 
+export class MechanicLatestFindingDto {
+  @ApiProperty({ format: 'uuid' })
+  proposalId!: string;
+
+  @ApiProperty({ enum: AgentProposalStatus })
+  status!: AgentProposalStatus;
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ description: 'Trimmed finding text that was sent.' })
+  text!: string;
+}
+
 export class MechanicRunningTaskDto {
   @ApiProperty()
   taskId!: string;
@@ -97,6 +112,21 @@ export class MechanicTaskDetailDto {
   hasOpenLaborEntry!: boolean;
 
   @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      "Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any.",
+  })
+  laborStartedAt?: string | null;
+
+  @ApiProperty({
+    description:
+      'Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs.',
+  })
+  laborMinutesTotal!: number;
+
+  @ApiProperty({
     type: () => MechanicRunningTaskDto,
     required: false,
     nullable: true,
@@ -117,8 +147,8 @@ export class MechanicTaskDetailDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
   @ApiProperty({ type: () => MechanicTaskVehicleDto })
   vehicle!: MechanicTaskVehicleDto;
@@ -142,8 +172,25 @@ export class MechanicTaskDetailDto {
   })
   blockedByParts!: boolean;
 
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'Ids of the media this mechanic uploaded for the task; a finding without explicit media_ids carries all of them.',
+  })
+  mediaIds?: string[];
+
   @ApiProperty({ type: [MechanicTaskLineItemDto] })
   lineItems!: MechanicTaskLineItemDto[];
+
+  @ApiProperty({
+    type: () => MechanicLatestFindingDto,
+    required: false,
+    nullable: true,
+    description:
+      'Latest finding sent to the advisor for this task (any status), or null.',
+  })
+  latestFinding?: MechanicLatestFindingDto | null;
 
   @ApiProperty()
   createdAt!: Date;

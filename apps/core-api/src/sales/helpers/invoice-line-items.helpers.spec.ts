@@ -17,9 +17,10 @@ describe('invoice-line-items.helpers', () => {
       findMany: jest.fn(),
     },
   };
-  const scoped = fakePrisma<
-    Pick<PrismaService, 'catalogItem' | 'workshopTaskLineItem'>
-  >(prisma);
+  const scoped =
+    fakePrisma<Pick<PrismaService, 'catalogItem' | 'workshopTaskLineItem'>>(
+      prisma,
+    );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -45,7 +46,7 @@ describe('invoice-line-items.helpers', () => {
       },
     ]);
 
-    const result = await buildFormattedInvoiceItems(scoped,'tenant-1', [
+    const result = await buildFormattedInvoiceItems(scoped, 'tenant-1', [
       {
         catalogItemId: 'catalog-1',
         description: 'Oil filter',
@@ -73,6 +74,31 @@ describe('invoice-line-items.helpers', () => {
         catalog_item_id: undefined,
         revenue_group_name: null,
       }),
+    ]);
+  });
+
+  it('AUT-1629: numbers formatted lines by their payload index', async () => {
+    prisma.catalogItem.findMany.mockResolvedValue([]);
+
+    const result = await buildFormattedInvoiceItems(
+      scoped,
+      'tenant-1',
+      ['E', 'D', 'C', 'B', 'A'].map((description) => ({
+        description,
+        quantity: 1,
+        unitPrice: 1,
+        taxRate: 20,
+      })),
+    );
+
+    expect(
+      result.formattedItems.map((item) => [item.description, item.position]),
+    ).toEqual([
+      ['E', 0],
+      ['D', 1],
+      ['C', 2],
+      ['B', 3],
+      ['A', 4],
     ]);
   });
 
@@ -282,10 +308,7 @@ describe('invoice-line-items.helpers', () => {
       const result = await buildFormattedInvoiceItems(
         scoped,
         'tenant-1',
-        [
-          labor,
-          { ...labor, description: 'Kleinmaterial', unitPrice: 8 },
-        ],
+        [labor, { ...labor, description: 'Kleinmaterial', unitPrice: 8 }],
         { existingItems },
       );
 

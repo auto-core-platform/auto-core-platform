@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedWorkshopEstimateListCount,
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
+import { attachEstimateListContact } from './workshop-estimate-list-contact.js';
+import type { WorkshopEstimateListBaseRow } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
 import {
   WORKSHOP_ESTIMATE_CURSOR_ENDPOINT,
@@ -29,7 +34,20 @@ export class WorkshopEstimateListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
     private readonly workshopSettings: WorkshopSettingsService,
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly consent: CustomerConsentService,
   ) {}
+
+  /** Contact and follow-up of a page of the legacy Load more list (the cursor list attaches them inside its snapshot). */
+  async withContact(rows: WorkshopEstimateListBaseRow[]) {
+    return attachEstimateListContact(
+      this.prisma,
+      this.consent,
+      await this.tenantContext.getTenantId(),
+      rows,
+    );
+  }
 
   async listWithCursor(
     query: WorkshopEstimateCursorQuery,
@@ -55,7 +73,7 @@ export class WorkshopEstimateListService {
           settings.timezone,
           now,
         );
-        return fetchKeysetListPage(
+        const page = await fetchKeysetListPage(
           {
             endpoint: WORKSHOP_ESTIMATE_CURSOR_ENDPOINT,
             tenantId,
@@ -88,6 +106,15 @@ export class WorkshopEstimateListService {
               row[prismaField as keyof typeof row],
           },
         );
+        return {
+          ...page,
+          data: await attachEstimateListContact(
+            tx,
+            this.consent,
+            tenantId,
+            page.data,
+          ),
+        };
       },
     );
   }

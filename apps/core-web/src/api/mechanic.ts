@@ -247,10 +247,17 @@ const startTaskOptimistic = mechanicQueueLifecycleOptimistic(() => "IN_PROGRESS"
 export function useStartTask() {
   return useMutation({
     ...startTaskOptimistic,
-    mutationFn: async ({ taskId }: { taskId: string }) => {
+    mutationFn: async ({ taskId, clockIn }: { taskId: string; clockIn?: boolean }) => {
+      // AUT-1492: clockIn also books "Kommen" in the same request when the mechanic is not clocked in.
       const response = await fetchWithAuth(
         `/api/mechanic/tasks/${encodeURIComponent(taskId)}/start`,
-        { method: "POST" },
+        clockIn
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ clockIn: true }),
+            }
+          : { method: "POST" },
       );
       if (!response.ok) {
         return throwHttpError(response, i18n.t('common:apiErrors.workshop.mechanic.startTaskFailed'));
@@ -399,6 +406,8 @@ export type SubmitMechanicFindingResponse = {
   proposalId: string;
   traceId: string;
   actionType: string;
+  status: string;
+  createdAt: string;
 };
 
 export function useSubmitMechanicFinding() {

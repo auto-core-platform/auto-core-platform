@@ -8,9 +8,9 @@ import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
   type PlatformTenant,
+  type UpdatePlatformTenantPayload,
   useCreatePlatformTenant,
   useInvitePlatformTenantAdmin,
-  usePlatformTenants,
   useUpdatePlatformTenant,
 } from '@/api/platform-tenants'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -28,14 +28,25 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { PageLoader } from '@/components/ui/PageLoader'
-import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
-import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TenantStatusAction } from '@/components/platform/TenantStatusAction'
+import { formatDateTime } from '@/lib/format'
+import { TenantFeaturesSection, type TenantFeatureKey } from '@/components/platform/TenantFeaturesSection'
+import {
+  OnboardingChecklist,
+  OnboardingOpenFilter,
+  OnboardingProgressCell,
+} from './PlatformTenantOnboarding'
+import { formatDateUtcMedium } from '@/lib/format/display'
+import { PlatformTenantHistorySection } from './PlatformTenantHistorySection'
 import { PlatformTenantPeopleSections } from './PlatformTenantPeopleSections'
+import { TenantSlugField } from './TenantSlugField'
+import { parseSlugTaken, type SlugTaken } from './tenant-slug-taken'
 import { PlatformTenantCreateDialog } from './PlatformTenantCreateDialog'
+import { useTenantList } from './useTenantList'
 
 type TenantFormState = {
   name: string
@@ -49,101 +60,12 @@ const defaultTenantFormState: TenantFormState = {
   adminEmail: '',
 }
 
-function normalizeSearch(value: string) {
-  return value.trim().toLowerCase()
-}
-
-function matchesTenantSearch(tenant: PlatformTenant, term: string) {
-  if (!term) return true
-
-  const haystack = [
-    tenant.name,
-    tenant.slug,
-    String(tenant.memberCount),
-    tenant.isActive ? translateEnum('status', 'ACTIVE') : translateEnum('status', 'INACTIVE'),
-  ]
-
-  return haystack.some((entry) => entry.toLowerCase().includes(term))
-}
-
-function sortTenants(
-  tenants: PlatformTenant[],
-  sortField?: string,
-  sortDirection: 'asc' | 'desc' = 'asc',
-) {
-  if (!sortField) return tenants
-
-  const direction = sortDirection === 'desc' ? -1 : 1
-
-  return [...tenants].sort((left, right) => {
-    if (sortField === 'name') {
-      return direction * left.name.localeCompare(right.name)
-    }
-
-    if (sortField === 'slug') {
-      return direction * left.slug.localeCompare(right.slug)
-    }
-
-    if (sortField === 'memberCount') {
-      return direction * (left.memberCount - right.memberCount)
-    }
-
-    if (sortField === 'isActive') {
-      return direction * (Number(left.isActive) - Number(right.isActive))
-    }
-
-    return 0
-  })
-}
-
 function toEditFormState(tenant: PlatformTenant): TenantFormState {
   return {
     name: tenant.name,
     slug: tenant.slug,
     adminEmail: '',
   }
-}
-
-type TenantTableQuery = {
-  search?: string
-  sortField?: string
-  sortDirection?: 'asc' | 'desc'
-  pageSize: number
-  page: number
-}
-
-function usePagedTenants(
-  tenants: PlatformTenant[],
-  queryParams: TenantTableQuery,
-  setPagination: React.Dispatch<React.SetStateAction<{ pageIndex: number; pageSize: number }>>,
-) {
-  const filteredTenants = React.useMemo(() => {
-    const term = normalizeSearch(queryParams.search ?? '')
-    return tenants.filter((tenant) => matchesTenantSearch(tenant, term))
-  }, [tenants, queryParams.search])
-
-  const sortedTenants = React.useMemo(
-    () => sortTenants(filteredTenants, queryParams.sortField, queryParams.sortDirection),
-    [filteredTenants, queryParams.sortDirection, queryParams.sortField],
-  )
-
-  const pageSize = queryParams.pageSize
-  const pageCount = Math.max(1, Math.ceil(sortedTenants.length / pageSize))
-  const currentPage = Math.min(queryParams.page, pageCount)
-
-  React.useEffect(() => {
-    if (queryParams.page <= pageCount) return
-
-    setPagination((previous) => ({
-      ...previous,
-      pageIndex: pageCount - 1,
-    }))
-  }, [pageCount, queryParams.page, setPagination])
-
-  const pageStart = (currentPage - 1) * pageSize
-  const pagedTenants = sortedTenants.slice(pageStart, pageStart + pageSize)
-
-  return { pagedTenants, pageCount }
 }
 
 function TenantStatusRow({
@@ -217,11 +139,20 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   }, [])
 
   const { sessionLoading, platformRole, activeTenantId } = usePageSession(platformSession)
-  const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
-    includeInactive: true,
-    limit: 100,
-  })
+  const {
+    setPagination,
+    handleGlobalFilterChange,
+    tableState,
+    onlyOpenSetup,
+    toggleOnlyOpenSetup,
+    loadedTenants,
+    tenants,
+    pageCount,
+    checkedLimit,
+    error,
+    isLoading,
+    refetch,
+  } = useTenantList()
   const createMutation = useCreatePlatformTenant()
   const updateMutation = useUpdatePlatformTenant()
   const inviteMutation = useInvitePlatformTenantAdmin()
@@ -230,17 +161,17 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const [createFormState, setCreateFormState] = React.useState<TenantFormState>(defaultTenantFormState)
   const [selectedTenant, setSelectedTenant] = React.useState<PlatformTenant | null>(null)
   const [editFormState, setEditFormState] = React.useState<TenantFormState>(defaultTenantFormState)
+  const [createSlugTaken, setCreateSlugTaken] = React.useState<SlugTaken | null>(null)
+  const [editSlugTaken, setEditSlugTaken] = React.useState<SlugTaken | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
-  const tenants = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
-  const detailTenant = resolveDetailTenant(tenants, selectedTenant)
-
-  const { pagedTenants, pageCount } = usePagedTenants(tenants, queryParams, setPagination)
+  const detailTenant = resolveDetailTenant(loadedTenants, selectedTenant)
 
   const columns = React.useMemo<ColumnDef<PlatformTenant>[]>(
     () => [
       {
         accessorKey: 'name',
+        meta: { mobile: 'title' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.name')} />,
         cell: ({ row }) => (
           <div>
@@ -251,14 +182,38 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       },
       {
         accessorKey: 'memberCount',
+        meta: { mobile: 'trailing' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.members')} />,
       },
       {
+        id: 'onboarding',
+        enableSorting: false,
+        meta: { mobile: 'status' },
+        accessorFn: (tenant) => tenant.onboarding.doneCount,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.onboarding')} />,
+        cell: ({ row }) => <OnboardingProgressCell onboarding={row.original.onboarding} />,
+      },
+      {
+        accessorKey: 'createdAt',
+        meta: { mobile: 'subtitle' },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.createdAt')} />,
+        cell: ({ row }) => formatDateUtcMedium(row.original.createdAt),
+      },
+      {
         accessorKey: 'isActive',
+        meta: { mobile: 'additional' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.status')} />,
         cell: ({ row }) => (
           <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
         ),
+      },
+      {
+        accessorKey: 'updatedAt',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('tenants.columns.updatedAt')} />,
+        cell: ({ row }) => formatDateTime(row.original.updatedAt),
+        // The list API sorts by name, slug, members and status only.
+        enableSorting: false,
+        meta: { mobile: 'details' },
       },
     ],
     [t],
@@ -290,6 +245,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(t('tenants.toast.created'))
       const adminEmail = createFormState.adminEmail.trim()
       setCreateFormState(defaultTenantFormState)
+      setCreateSlugTaken(null)
       setCreateOpen(false)
       setSelectedTenant(created)
       setEditFormState(toEditFormState(created))
@@ -298,6 +254,11 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         await inviteFirstAdmin(created.id, adminEmail)
       }
     } catch (createError: unknown) {
+      const taken = parseSlugTaken(createError, t('tenants.toast.createFailed'))
+      if (taken) {
+        setCreateSlugTaken(taken)
+        return
+      }
       toast.error(getErrorMessage(createError, t('tenants.toast.createFailed')))
     }
   }
@@ -305,12 +266,13 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
   const openSimilarTenant = (tenant: PlatformTenant) => {
     setCreateOpen(false)
     setSelectedTenant(tenant)
+    setEditSlugTaken(null)
     setEditFormState(toEditFormState(tenant))
     setSheetOpen(true)
   }
 
   const saveTenant = async (
-    data: { name?: string; slug?: string; isActive?: boolean },
+    data: UpdatePlatformTenantPayload,
     successMessage: string,
   ) => {
     if (!selectedTenant) return false
@@ -321,8 +283,14 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       toast.success(successMessage)
       setSelectedTenant(updatedTenant)
       setEditFormState(toEditFormState(updatedTenant))
+      setEditSlugTaken(null)
       return true
     } catch (updateError: unknown) {
+      const taken = parseSlugTaken(updateError, t('tenants.toast.updateFailed'))
+      if (taken) {
+        setEditSlugTaken(taken)
+        return false
+      }
       toast.error(getErrorMessage(updateError, t('tenants.toast.updateFailed')))
       return false
     }
@@ -342,6 +310,9 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
       nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
     )
 
+  const handleFeatureChange = (feature: TenantFeatureKey, enabled: boolean) =>
+    saveTenant({ [feature]: enabled }, t('tenants.toast.featuresUpdated'))
+
   return (
     <div className='space-y-6'>
       <PageHeader
@@ -358,14 +329,23 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
 
       <DataTable
         columns={columns}
-        data={pagedTenants}
+        data={tenants}
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('tenants.searchPlaceholder')}
+        toolbarFilters={
+          <OnboardingOpenFilter
+            active={onlyOpenSetup}
+            onToggle={toggleOnlyOpenSetup}
+            checkedLimit={checkedLimit}
+          />
+        }
         setPagination={setPagination}
+        setGlobalFilter={handleGlobalFilterChange}
         rowBehaviour={{
           onRowClick: (tenant) => {
             setSelectedTenant(tenant)
+            setEditSlugTaken(null)
             setEditFormState(toEditFormState(tenant))
             setSheetOpen(true)
           },
@@ -377,14 +357,21 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
         open={createOpen}
         onOpenChange={setCreateOpen}
         form={createFormState}
+        slugTaken={createSlugTaken}
+        onSlugEdited={() => setCreateSlugTaken(null)}
         onFormChange={(patch) => setCreateFormState((previous) => ({ ...previous, ...patch }))}
         isPending={createMutation.isPending}
-        tenants={tenants}
         onCreate={createTenant}
         onOpenSimilar={openSimilarTenant}
       />
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+      <Sheet
+        open={sheetOpen}
+        onOpenChange={(open) => {
+          setSheetOpen(open)
+          if (!open) setEditSlugTaken(null)
+        }}
+      >
         <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
           <SheetHeader className='mb-6'>
             <SheetTitle>{t('tenants.editSheet.title')}</SheetTitle>
@@ -408,22 +395,21 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
                 />
               </div>
 
-              <div className='space-y-2'>
-                <Label htmlFor='tenant-edit-slug'>{t('tenants.form.slug')}</Label>
-                <Input
-                  id='tenant-edit-slug'
-                  value={editFormState.slug}
-                  onChange={(event) => setEditFormState((previous) => ({
-                    ...previous,
-                    slug: event.target.value,
-                  }))}
-                  required
-                />
-              </div>
+              <TenantSlugField
+                id='tenant-edit-slug'
+                value={editFormState.slug}
+                taken={editSlugTaken}
+                onChange={(slug) => {
+                  setEditSlugTaken(null)
+                  setEditFormState((previous) => ({ ...previous, slug }))
+                }}
+              />
 
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: detailTenant.memberCount })}
               </div>
+
+              <OnboardingChecklist onboarding={detailTenant.onboarding} />
 
               <SheetFooter>
                 <Button type='submit' disabled={updateMutation.isPending}>
@@ -441,7 +427,17 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
               onConfirm={handleStatusChange}
             />
           ) : null}
-          {detailTenant ? <PlatformTenantPeopleSections tenant={detailTenant} /> : null}
+          {detailTenant ? (
+            <>
+              <PlatformTenantPeopleSections tenant={detailTenant} />
+              <TenantFeaturesSection
+                tenant={detailTenant}
+                isPending={updateMutation.isPending}
+                onConfirm={handleFeatureChange}
+              />
+              <PlatformTenantHistorySection tenantId={detailTenant.id} />
+            </>
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>

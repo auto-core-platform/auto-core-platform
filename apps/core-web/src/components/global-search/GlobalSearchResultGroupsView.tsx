@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { SearchGroup, SearchResult } from '@/api/search'
 import type { MeSite } from '@/api/sites'
+import { isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Badge } from '@/components/ui/badge'
 import { CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command'
@@ -17,7 +18,7 @@ import { buildActionDialogHref } from '@/features/actions/use-action-dialog-para
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
-import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
+import { formatStatusLabel, formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
 import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
 
@@ -27,13 +28,16 @@ const MONEY_PART = /^(-?\d+\.\d{2}) ([A-Z]{3})$/
 
 /** "SKU · 14 Stk. · Regal A, Fach 01": available quantity and bin of the active site, when the API sent them. */
 /** A result row: search hits carry the part stock, recent items do not. */
-type ResultItem = RecentSearchItem & Partial<Pick<SearchResult, 'availableQuantity' | 'binLocation'>>
+type ResultItem = RecentSearchItem & Partial<Pick<SearchResult, 'availableQuantity' | 'binLocation' | 'onOrderQuantity'>>
 
 function formatPartSubtitle(item: ResultItem): string | null {
   const parts = [item.subtitle]
   if (item.availableQuantity !== undefined) {
     parts.push(i18n.t('nav:globalSearch.part.quantity', { quantity: formatNumber(item.availableQuantity) }))
     parts.push(item.binLocation ?? i18n.t('nav:globalSearch.part.noBin'))
+    if (item.onOrderQuantity) {
+      parts.push(i18n.t('nav:globalSearch.part.onOrder', { quantity: formatNumber(item.onOrderQuantity) }))
+    }
   }
   return parts.filter(Boolean).join(' · ') || null
 }
@@ -50,6 +54,11 @@ function formatResultSubtitle(item: ResultItem): string | null {
         return money ? formatCurrency(money[1], money[2]) : part
       })
       .join(' · ')
+  }
+  if (item.type === 'stock_transfer') {
+    // `STATUS · From → To`: only the leading wire status is localized.
+    const [status, ...rest] = item.subtitle.split(' · ')
+    return [formatStatusLabel(status), ...rest].join(' · ')
   }
   if (item.type !== 'tyre_set') return item.subtitle
   return item.subtitle
@@ -174,6 +183,32 @@ export function SearchResultGroup({
   )
 }
 
+/** Similarity hits of every type (probable typos), shown after the exact groups. */
+export function DidYouMeanGroup({
+  results,
+  onSelect,
+}: {
+  results: SearchResult[]
+  onSelect: (result: SearchResult) => void
+}) {
+  const { t } = useTranslation('nav')
+  if (results.length === 0) return null
+
+  return (
+    <CommandGroup heading={t('globalSearch.didYouMean')} data-testid="global-search-did-you-mean">
+      {results.map((result) => (
+        <ResultRow
+          key={`${result.type}:${result.id}`}
+          item={result}
+          value={`fuzzy:${result.type}:${result.id}`}
+          badge={i18n.t(SEARCH_TYPE_REGISTRY[result.type].labelKey)}
+          onSelect={() => onSelect(result)}
+        />
+      ))}
+    </CommandGroup>
+  )
+}
+
 export function RecentItemsGroup({
   items,
   onSelect,
@@ -228,6 +263,31 @@ export function PrefixHelp() {
   )
 }
 
+/** Similarity hits move out of their type group into one "Did you mean" list, best match first. */
+function splitSimilarResults(groups: SearchGroup[]): { exactGroups: SearchGroup[]; similar: SearchResult[] } {
+  const similar = groups.flatMap((group) => group.results.filter((result) => result.fuzzy))
+  similar.sort((a, b) => b.score - a.score)
+  return {
+    exactGroups: groups.map((group) => ({ ...group, results: group.results.filter((result) => !result.fuzzy) })),
+    similar,
+  }
+}
+
+/** "No match" text; a mechanic is pointed at their own tasks, since that is all the search offers them. */
+function SearchEmptyState({ query }: { query: string }) {
+  const { t } = useTranslation('nav')
+  const mechanic = isMechanicProfile(useAccess())
+
+  return (
+    <CommandEmpty>
+      <p>{t(mechanic ? 'globalSearch.emptyMechanic' : 'globalSearch.emptyNoMatch', { query })}</p>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {t(mechanic ? 'globalSearch.emptyMechanicHint' : 'globalSearch.emptyHint')}
+      </p>
+    </CommandEmpty>
+  )
+}
+
 /** Everything under the input once the user has typed: loading, a failed request, per-type groups or "no match". */
 export function SearchResults({
   groups,
@@ -256,19 +316,18 @@ export function SearchResults({
   const showSpinner = useDelayedFlag(isLoading, INTERACTION_LOADING_TIMINGS.refreshIndicatorDelayMs)
   const siteNames = new Map(sites.map((site) => [site.id, site.name]))
   const groupsByType = new Map<string, SearchGroup>(groups.map((group) => [group.type, group]))
-  const orderedGroups = Object.keys(SEARCH_TYPE_REGISTRY)
-    .map((type) => groupsByType.get(type))
-    .filter((group) => group !== undefined)
-  const hasGroups = orderedGroups.some((group) => group.results.length > 0 || group.error)
+  const { exactGroups: orderedGroups, similar } = splitSimilarResults(
+    Object.keys(SEARCH_TYPE_REGISTRY)
+      .map((type) => groupsByType.get(type))
+      .filter((group) => group !== undefined),
+  )
+  const hasGroups = similar.length > 0 || orderedGroups.some((group) => group.results.length > 0 || group.error)
   const isEmpty = !hasGroups && !hasSections && !isSearching && !error
 
   return (
     <>
       {isEmpty ? (
-        <CommandEmpty>
-          <p>{t('globalSearch.emptyNoMatch', { query })}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{t('globalSearch.emptyHint')}</p>
-        </CommandEmpty>
+        <SearchEmptyState query={query} />
       ) : null}
       {error ? <div className="px-2 py-6 text-sm text-destructive">{t('globalSearch.unavailable')}</div> : null}
       {showSpinner ? <Spinner className="mx-3 my-2 text-muted-foreground" /> : null}
@@ -282,6 +341,7 @@ export function SearchResults({
           onNavigate={onNavigate}
         />
       ))}
+      <DidYouMeanGroup results={similar} onSelect={onSelect} />
       {hasGroups || showSpinner || error ? <CommandSeparator /> : null}
     </>
   )

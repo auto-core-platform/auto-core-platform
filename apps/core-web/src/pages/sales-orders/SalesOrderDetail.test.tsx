@@ -50,7 +50,18 @@ const baseOrder = {
     address_city: 'Wien',
     address_country: 'AT',
   },
-  items: [],
+  // The detail page edits the lines until the invoice exists, so the order needs a complete line.
+  items: [
+    {
+      id: 'line-1',
+      description: 'Ölfilter',
+      quantity: '1',
+      unit_price: '18.00',
+      total: '18.00',
+      tax_rate: 20,
+      picked_quantity: '0',
+    },
+  ],
   invoice: null,
 }
 
@@ -93,6 +104,26 @@ describe('SalesOrderDetail create invoice', () => {
 
     expect(screen.getByText(deSales.orders.detail.createInvoiceDraftConfirm)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+  })
+
+  it('disables create invoice with a reason for an order without items (AUT-1630)', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...baseOrder, items: [] },
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const button = screen.getByRole('button', { name: deSales.orders.detail.createInvoice })
+    expect(button).toBeDisabled()
+    expect(screen.getByText(deSales.orders.detail.createInvoiceNoItems)).toBeVisible()
   })
 
   it('hands the draft to the invoice list without posting from the order page', async () => {
@@ -138,7 +169,10 @@ describe('SalesOrderDetail create invoice', () => {
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.createInvoice }))
 
-    expect(screen.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeDisabled()
+    // The editor saves pending lines first, so the hand-off follows asynchronously.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeDisabled(),
+    )
     expect(takeQueuedInvoiceDraftCreate()).toEqual({
       orderId: 'so-1',
       customerName: 'Test Customer',

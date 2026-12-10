@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_INVENTORY } from './helpers/de-inventory';
 import { DE_COMMON } from './helpers/de-common';
@@ -30,7 +31,7 @@ const items = [
   createMockInventoryItem({ id: 'item-0002', sku: 'SKU-0002', name: 'Bremsscheibe hinten' }),
 ];
 
-async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201) {
+async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201, errorCode = 'STOCK_MOVE_INSUFFICIENT_AVAILABLE') {
   await mockCursorList(page, { path: '/api/inventory', rows: items });
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) =>
@@ -41,7 +42,7 @@ async function openParts(page: Page, moveBodies: unknown[], moveStatus = 201) {
     await route.fulfill(
       moveStatus === 201
         ? { status: 201, json: { movementGroupId: 'group-1', quantity: '3' } }
-        : { status: moveStatus, json: { statusCode: moveStatus, code: 'STOCK_MOVE_INSUFFICIENT_AVAILABLE', message: 'too much' } },
+        : { status: moveStatus, json: { statusCode: moveStatus, code: errorCode, message: 'too much' } },
     );
   });
   await new AutoCorePage(page, 'Artikel').navigate('/inventory');
@@ -168,7 +169,7 @@ test.describe('Korrigieren at 375px', () => {
     const errors = trackErrors(page);
     await mockInventoryPageChrome(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) => route.fulfill({ json: items[0] }));
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/history'), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-by-location'), (route) => route.fulfill({ json: stockRows }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001/stock-other-sites'), (route) => route.fulfill({ json: [] }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: binLocations }));
@@ -186,6 +187,32 @@ test.describe('Korrigieren at 375px', () => {
     expect(await pageOverflow(page)).toBe(0);
     expect(errors).toEqual([]);
     await testInfo.attach('korrigieren-current-stock-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Umlagern whole-number hint at 375px (AUT-1467)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('ERROR: WHEN a piece item gets 0,5 THEN the dialog shows the whole-number hint and no other error occurs', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const bodies: unknown[] = [];
+    await mockInventoryPageChrome(page);
+    await openParts(page, bodies, 400, 'STOCK_QUANTITY_NOT_WHOLE');
+
+    const dialog = await selectFirstRow(page, true);
+    await pickBin(page, move.from, 'A1 — Fach A1');
+    await pickBin(page, move.to, 'B2 — Fach B2');
+    await dialog.getByLabel(move.quantity).fill('0,5');
+    await dialog.getByRole('button', { name: move.submit }).click();
+
+    const quantityField = dialog.getByLabel(move.quantity);
+    await expect(quantityField).toHaveAttribute('aria-invalid', 'true');
+    await expect(quantityField).toHaveAttribute('aria-describedby', 'move-quantity-error');
+    await expect(dialog.locator('#move-quantity-error')).toHaveText('Nur ganze Stückzahlen möglich.');
+    expect(bodies).toEqual([{ fromLocationId: 'bin-a', toLocationId: 'bin-b', quantity: 0.5, setAsDefault: false }]);
+    expect(await pageOverflow(page)).toBe(0);
+    expect(errors.filter((entry) => !/^400: |^console: Failed to load resource.*400/.test(entry))).toEqual([]);
+    await testInfo.attach('umlagern-fraction-piece-error-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
 
@@ -282,9 +309,12 @@ test.describe('Einbuchen default bin (AUT-1443, mocked)', () => {
       }),
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}`), (route) => route.fulfill({ json: item }))
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/stock-other-sites`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/adjustment-valuation`), (route) =>
+      route.fulfill({ json: { unitCost: '4.5', valueSource: 'AVG', canOverrideValue: false } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([item]) }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
     await mockInventoryPageChrome(page)

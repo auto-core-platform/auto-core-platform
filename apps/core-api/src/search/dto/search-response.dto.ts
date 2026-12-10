@@ -25,6 +25,13 @@ export class SearchResultDto {
   score!: number;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'True for a similarity hit (probable typo), ranked after all exact hits.',
+  })
+  fuzzy?: true;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description: 'Owning site for site-scoped types.',
   })
@@ -43,6 +50,12 @@ export class SearchResultDto {
       'Parts only: bin with the most available stock at the active site.',
   })
   binLocation?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Parts only: open quantity on order or in transit to the active site.',
+  })
+  onOrderQuantity?: number;
 }
 
 export class SearchGroupDto {

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import { FiskalySignAtFixtureProvider } from '../src/settlement/fiskaly-sign-at-fixture.provider.js';
 import { FiskalySignAtHttpAdapter } from '../src/settlement/fiskaly-sign-at-http.adapter.js';
 import { FISKALY_SIGN_AT_PROVIDER } from '../src/settlement/fiskaly-sign-at.types.js';
@@ -27,6 +28,8 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { grantDemoSignIn } from './helpers/demo-sign-in-grant.js';
+import { createRoleBearer } from './helpers/role-session.js';
 
 describe('Settlement credit-note block (e2e)', () => {
   let app: INestApplication;
@@ -509,6 +512,90 @@ describe('Settlement credit-note block (e2e)', () => {
       .set('Authorization', `Bearer ${salesToken}`)
       .send({ idempotencyKey: randomUUID(), method: 'CASH' })
       .expect(403);
+  });
+
+  it('WHEN ACCOUNTING reads settlement THEN the API returns 200 with the payment state', async () => {
+    const invoice = await createIssuedWorkshopInvoice();
+    const accToken = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.ACCOUNTING,
+    );
+
+    const read = await request(app.getHttpServer())
+      .get(`/api/invoices/${invoice.id}/settlement`)
+      .set('Authorization', `Bearer ${accToken}`)
+      .expect(200);
+    expect(Number(read.body.outstanding)).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['POST', '/api/invoices/:invoice/settlement', { method: 'CASH' }],
+    ['POST', '/api/invoices/:invoice/settlement/reconcile', {}],
+    ['POST', '/api/fiscal-receipts/:invoice/cancellation', { reason: 'x' }],
+  ] as const)(
+    'WHEN ACCOUNTING calls %s %s THEN it stays 403',
+    async (_verb, path, body) => {
+      const invoice = await createIssuedWorkshopInvoice();
+      const accToken = await createRoleBearer(
+        app,
+        prisma,
+        tenant,
+        siteId,
+        TenantMemberRole.ACCOUNTING,
+      );
+      await request(app.getHttpServer())
+        .post(path.replace(':invoice', invoice.id))
+        .set('Authorization', `Bearer ${accToken}`)
+        .send({ idempotencyKey: randomUUID(), ...body })
+        .expect(403);
+    },
+  );
+
+  it.each([TenantMemberRole.SALES, TenantMemberRole.TECH])(
+    'WHEN %s reads settlement THEN the API returns 403',
+    async (role) => {
+      const invoice = await createIssuedWorkshopInvoice();
+      const token = await createRoleBearer(app, prisma, tenant, siteId, role);
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+    },
+  );
+
+  it('WHEN a DEMO session with a sign-in grant reads settlement THEN the API returns 403', async () => {
+    const invoice = await createIssuedWorkshopInvoice();
+    const token = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.DEMO,
+    );
+    const demoUser = await prisma.user.findFirstOrThrow({
+      where: {
+        memberships: {
+          some: { tenant_id: tenant.tenantId, role: TenantMemberRole.DEMO },
+        },
+      },
+      select: { firebaseUid: true },
+    });
+    const cleanup = await grantDemoSignIn(
+      app.get(SystemPrismaService),
+      prisma,
+      demoUser.firebaseUid ?? '',
+    );
+    try {
+      await request(app.getHttpServer())
+        .get(`/api/invoices/${invoice.id}/settlement`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+    } finally {
+      await cleanup();
+    }
   });
 });
 

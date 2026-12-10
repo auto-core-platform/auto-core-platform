@@ -1,3 +1,4 @@
+import { assertInventoryUnit } from './inventory-unit.js';
 import {
   BadRequestException,
   ConflictException,
@@ -7,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
 import {
   findSkuConflict,
   isUniqueViolation,
@@ -29,6 +31,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { assertCanMutateInventoryStock } from './inventory-access.guards.js';
+import { assertQuantityMatchesUnit } from './stock-quantity-unit.js';
 import {
   computeExtendedValue,
   roundUnitCost,
@@ -39,6 +42,8 @@ import {
   STOCK_ENABLED_LOCATION_TYPES,
 } from './ledger.service.js';
 import { AdjustInventoryStockDto } from './dto/adjust-inventory-stock.dto.js';
+import { CreateInventoryItemDto } from './dto/create-inventory-item.dto.js';
+import { InventoryService } from './inventory.service.js';
 import { ReceiveInventoryStockDto } from './dto/receive-inventory-stock.dto.js';
 import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
@@ -64,20 +69,91 @@ export class InventoryItemMutationsService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly valuationService: InventoryValuationService,
+    private readonly inventoryService: InventoryService,
     @Optional()
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
   ) {}
 
+  /**
+   * Creates the catalog item and books its opening stock in one transaction (same ledger path as `receiveStock`).
+   * Needs the stock-mutation right; without `initial_stock` the plain create path is used by the controller.
+   */
+  async createItemWithInitialStock(
+    dto: CreateInventoryItemDto & {
+      initial_stock: { locationId: string; quantity: number };
+    },
+  ) {
+    assertCanMutateInventoryStock(
+      this.tenantContext.getAuthenticatedUser()?.role,
+    );
+    assertStockQuantityWithinLimit(dto.initial_stock.quantity);
+    const { initial_stock: initialStock, ...itemData } = dto;
+    assertQuantityMatchesUnit(itemData.unit, initialStock.quantity);
+    return await this.prisma.$transaction(async (tx) => {
+      const created = await this.inventoryService.createItem(itemData, tx);
+      await this.ledgerService.recordTransactions(
+        [
+          {
+            itemId: created.id,
+            locationId: initialStock.locationId,
+            quantity: initialStock.quantity,
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: MANUAL_RECEIPT_REFERENCE,
+            costBasis: itemData.cost_price,
+          },
+        ],
+        tx,
+      );
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'CATALOG_ITEM',
+          entityId: created.id,
+          action: AuditLogAction.UPDATE,
+          source: 'inventory.manual_receive',
+          after: {
+            locationId: initialStock.locationId,
+            quantity: initialStock.quantity,
+            transactionType: TransactionType.PURCHASE_RECEIPT,
+            referenceId: MANUAL_RECEIPT_REFERENCE,
+            unitCostEntered: null,
+          },
+        },
+        tx,
+      );
+      return created;
+    });
+  }
+
   async receiveStock(itemId: string, dto: ReceiveInventoryStockDto) {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    assertStockQuantityWithinLimit(dto.quantity);
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireCatalogItem(tenantId, itemId);
-    const costBasis = item.cost_price ? Number(item.cost_price) : null;
+    assertQuantityMatchesUnit(item.unit, dto.quantity);
+    const referenceId = dto.reference || MANUAL_RECEIPT_REFERENCE;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      // Same automatic value the receive dialog previews (average, else last EK).
+      let costBasis: number | null = dto.unitCost ?? null;
+      if (dto.unitCost === undefined) {
+        const legalEntityId = await this.resolveLegalEntityForLocation(
+          tx,
+          tenantId,
+          dto.locationId,
+          authorizedSiteIds,
+        );
+        const auto = await this.resolveAutomaticAdjustmentCost(
+          tx,
+          tenantId,
+          legalEntityId,
+          itemId,
+        );
+        costBasis = auto.unitCost ? auto.unitCost.toNumber() : null;
+      }
       await this.ledgerService.recordTransactions(
         [
           {
@@ -85,7 +161,7 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             type: TransactionType.PURCHASE_RECEIPT,
-            referenceId: MANUAL_RECEIPT_REFERENCE,
+            referenceId,
             costBasis,
           },
         ],
@@ -102,6 +178,8 @@ export class InventoryItemMutationsService {
             locationId: dto.locationId,
             quantity: dto.quantity,
             transactionType: TransactionType.PURCHASE_RECEIPT,
+            referenceId,
+            unitCostEntered: dto.unitCost ?? null,
           },
         },
         tx,
@@ -172,7 +250,12 @@ export class InventoryItemMutationsService {
       );
     }
 
-    await this.requireCatalogItem(tenantId, itemId);
+    const adjustItem = await this.requireCatalogItem(tenantId, itemId);
+    // A count is checked on the counted quantity, so a whole count can repair fractional stock.
+    assertQuantityMatchesUnit(
+      adjustItem.unit,
+      (isCount ? dto.countedQuantity : dto.quantity) as number,
+    );
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const createdByUserId = await this.resolveInternalUserId();
 
@@ -338,7 +421,7 @@ export class InventoryItemMutationsService {
           reversal_of_transaction_id: original.id,
         },
         include: {
-          item: { select: { sku: true, name: true } },
+          item: { select: { sku: true, name: true, unit: true } },
           location: { select: { name: true, code: true } },
         },
       });
@@ -391,6 +474,8 @@ export class InventoryItemMutationsService {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
+    const unit =
+      dto.unit === undefined ? undefined : assertInventoryUnit(dto.unit);
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.requireCatalogItem(tenantId, itemId);
 
@@ -428,6 +513,7 @@ export class InventoryItemMutationsService {
             cost_price: dto.cost_price,
             retail_price: dto.retail_price,
             brand_id: dto.brandId ?? null,
+            ...(unit === undefined ? {} : { unit }),
           },
         });
 
@@ -593,6 +679,9 @@ export class InventoryItemMutationsService {
 
   /** Exactly one of `quantity` (signed delta) or `countedQuantity` + `expectedQuantity` (count mode). */
   private assertAdjustmentMode(dto: AdjustInventoryStockDto): boolean {
+    for (const value of [dto.quantity, dto.countedQuantity]) {
+      if (value !== undefined) assertStockQuantityWithinLimit(value);
+    }
     const isCount = dto.countedQuantity !== undefined;
     if (isCount === (dto.quantity !== undefined)) {
       throw new BadRequestException(

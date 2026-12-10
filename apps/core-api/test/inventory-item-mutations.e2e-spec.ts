@@ -9,7 +9,10 @@ import {
 } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { PermissionResolver, legacyAccessOfRole } from '../src/permissions/permission-resolver.js';
+import {
+  PermissionResolver,
+  legacyAccessOfRole,
+} from '../src/permissions/permission-resolver.js';
 import {
   cleanupTestTenantGraph,
   createTestAuthToken,
@@ -32,7 +35,7 @@ describe('Inventory item mutations (e2e)', () => {
   let adminUserId: string;
 
   beforeEach(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     prisma = app.get(PrismaService);
     testTenant = await createTestTenant(prisma, 'inventory-mutations');
@@ -88,6 +91,20 @@ describe('Inventory item mutations (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  const readLedger = (query: Record<string, string> = {}, status = 200) =>
+    request(app.getHttpServer())
+      .get(`/api/inventory/${catalogItemId}/history`)
+      .query(query)
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .expect(status);
+
+  const adjustStock = (body: Record<string, unknown>, status = 204) =>
+    request(app.getHttpServer())
+      .post(`/api/inventory/${catalogItemId}/adjust`)
+      .set('Authorization', `Bearer ${authTokenAdmin}`)
+      .send({ locationId: binLocationId, ...body })
+      .expect(status);
+
   it('receives stock and exposes the ledger entry', async () => {
     await request(app.getHttpServer())
       .post(`/api/inventory/${catalogItemId}/receive`)
@@ -95,15 +112,189 @@ describe('Inventory item mutations (e2e)', () => {
       .send({ locationId: binLocationId, quantity: 3 })
       .expect(204);
 
-    const history = await request(app.getHttpServer())
-      .get(`/api/inventory/${catalogItemId}/history`)
-      .set('Authorization', `Bearer ${authTokenAdmin}`)
-      .expect(200);
+    const history = await readLedger();
 
-    expect(history.body[0]).toMatchObject({
+    expect(history.body.data[0]).toMatchObject({
       type: 'PURCHASE_RECEIPT',
       quantity: '3',
       reference_id: 'manual-receipt',
+      balance_after: '3',
+    });
+    expect(JSON.stringify(history.body)).not.toContain('@');
+  });
+
+  it.each([
+    ['receive', 99_999_999, { quantity: 99_999_999 }],
+    ['receive', 100_000.001, { quantity: 100_000.001 }],
+    [
+      'adjust',
+      99_999_999,
+      { quantity: 99_999_999, reason: StockAdjustmentReason.FOUND },
+    ],
+    [
+      'adjust',
+      -99_999_999,
+      { quantity: -99_999_999, reason: StockAdjustmentReason.SHRINKAGE },
+    ],
+    [
+      'adjust',
+      99_999_999,
+      {
+        countedQuantity: 99_999_999,
+        expectedQuantity: 0,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      },
+    ],
+  ])(
+    'answers %s with quantity %s with 400 STOCK_QUANTITY_TOO_LARGE, not 500',
+    async (route, _quantity, body) => {
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/${route}`)
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({ locationId: binLocationId, ...body })
+        .expect(400)
+        .expect((res) => {
+          expect(res.body).toMatchObject({
+            code: 'STOCK_QUANTITY_TOO_LARGE',
+            max: '100000',
+          });
+        });
+    },
+  );
+
+  describe('AUT-1454 ledger paging', () => {
+    const LEDGER_SIZE = 25;
+    const referenceOf = (n: number) => `REF-${String(n).padStart(2, '0')}`;
+
+    /** 25 bookings; every three of them share one createdAt so the seq tie-break is exercised. */
+    async function seedLedger(itemId: string) {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const base = Date.UTC(2026, 0, 1, 10, 0, 0);
+      for (let n = 1; n <= LEDGER_SIZE; n += 1) {
+        await tenantPrisma.inventoryTransaction.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            item_id: itemId,
+            location_id: binLocationId,
+            quantity: 1,
+            type: TransactionType.PURCHASE_RECEIPT,
+            reference_id: referenceOf(n),
+            createdAt: new Date(base + Math.floor((n - 1) / 3) * 1000),
+          },
+        });
+      }
+    }
+
+    const expectedNewestFirst = Array.from({ length: LEDGER_SIZE }, (_, i) =>
+      referenceOf(LEDGER_SIZE - i),
+    );
+    const referencesOf = (body: { data: { reference_id: string }[] }) =>
+      body.data.map((tx) => tx.reference_id);
+
+    it('pages 25 bookings (with equal timestamps) as 20 + 5, each exactly once and newest first', async () => {
+      await seedLedger(catalogItemId);
+
+      const first = await readLedger();
+      expect(first.body.data).toHaveLength(20);
+      expect(first.body.meta).toMatchObject({ hasNextPage: true, limit: 20 });
+      expect(first.body.meta.nextCursor).toEqual(expect.any(String));
+
+      const second = await readLedger({ cursor: first.body.meta.nextCursor });
+      expect(second.body.data).toHaveLength(5);
+      expect(second.body.meta).toEqual({
+        hasNextPage: false,
+        nextCursor: null,
+        limit: 20,
+      });
+
+      expect([
+        ...referencesOf(first.body),
+        ...referencesOf(second.body),
+      ]).toEqual(expectedNewestFirst);
+    });
+
+    it('honours limit and walks a page size that splits a timestamp group', async () => {
+      await seedLedger(catalogItemId);
+      const collected: string[] = [];
+      let cursor: string | undefined;
+      let pages = 0;
+      do {
+        const page = await readLedger({
+          limit: '4',
+          ...(cursor ? { cursor } : {}),
+        });
+        collected.push(...referencesOf(page.body));
+        cursor = page.body.meta.nextCursor ?? undefined;
+        pages += 1;
+      } while (cursor);
+      expect(pages).toBe(7);
+      expect(collected).toEqual(expectedNewestFirst);
+    });
+
+    it('rejects an invalid limit and a cursor that was not issued for this item', async () => {
+      await seedLedger(catalogItemId);
+      await readLedger({ limit: '0' }, 400);
+      await readLedger({ limit: '101' }, 400);
+      const garbage = await readLedger({ cursor: 'garbage' }, 400);
+      expect(garbage.body.code).toBe('LIST_CURSOR_INVALID');
+
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const other = await tenantPrisma.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku: 'DEMO-PART-002',
+          name: 'Other part',
+          cost_price: 1,
+          retail_price: 2,
+          unit: 'pcs',
+        },
+      });
+      await seedLedger(other.id);
+      const otherFirst = await request(app.getHttpServer())
+        .get(`/api/inventory/${other.id}/history`)
+        .query({ limit: '5' })
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .expect(200);
+      const reused = await readLedger(
+        { cursor: otherFirst.body.meta.nextCursor },
+        400,
+      );
+      expect(reused.body.code).toBe('LIST_CURSOR_INVALID');
+    });
+
+    it('never returns bookings of another item or another tenant', async () => {
+      await seedLedger(catalogItemId);
+      const foreign = await createTestTenant(prisma, 'inventory-history-foreign');
+      try {
+        const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
+        const response = await request(app.getHttpServer())
+          .get(`/api/inventory/${catalogItemId}/history`)
+          .set('Authorization', `Bearer ${foreignToken}`);
+        expect(response.status).toBe(200);
+        expect(response.body.data).toEqual([]);
+        expect(response.body.meta.hasNextPage).toBe(false);
+      } finally {
+        await cleanupTestTenantGraph(prisma, foreign.tenantId);
+      }
+    });
+
+    it.each<{ role: TenantMemberRole; status: number }>([
+      { role: 'OWNER', status: 200 },
+      { role: 'ADMIN', status: 200 },
+      { role: 'SALES', status: 200 },
+      { role: 'ACCOUNTING', status: 200 },
+      { role: 'TECH', status: 403 },
+    ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+      });
+      const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+
+      await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/history`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(status);
     });
   });
 
@@ -123,7 +314,9 @@ describe('Inventory item mutations (e2e)', () => {
           locationName: 'Demo bin A1',
           available: '0',
         });
-        expect(JSON.stringify(res.body)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+        expect(JSON.stringify(res.body)).not.toMatch(
+          /[0-9a-f]{8}-[0-9a-f]{4}-/,
+        );
       });
   });
 
@@ -226,21 +419,181 @@ describe('Inventory item mutations (e2e)', () => {
     { role: 'SALES', status: 403 },
     { role: 'ADMIN', status: 200 },
     { role: 'OWNER', status: 200 },
-  ])('answers PATCH /inventory/:id with $status for role $role', async ({ role, status }) => {
-    await runWithTenantContext(tenantId, async () => {
-      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
+  ])(
+    'answers PATCH /inventory/:id with $status for role $role',
+    async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
+
+      const response = await request(app.getHttpServer())
+        .patch(`/api/inventory/${catalogItemId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          sku: 'DEMO-PART-001',
+          name: 'Demo filter',
+          cost_price: 4.5,
+          retail_price: 10.99,
+        })
+        .expect(status);
+
+      if (status === 200)
+        expect(Number(response.body.retail_price)).toBe(10.99);
+      const stored = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).catalogItem.findFirst({ where: { id: catalogItemId } });
+      expect(Number(stored?.retail_price)).toBe(status === 200 ? 10.99 : 9.99);
+    },
+  );
+
+  // AUT-1464: "+ Artikel" books opening stock with the create; the role gate and the all-or-nothing rule are HTTP-level.
+  describe('POST /inventory with initial_stock (AUT-1464)', () => {
+    const SKU = 'UIA-INV-0001';
+    const body = (locationId: string) => ({
+      sku: SKU,
+      name: 'Bremsscheibe vorne',
+      cost_price: 42,
+      retail_price: 89,
+      initial_stock: { locationId, quantity: 2 },
     });
-    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+    const storedItems = () =>
+      createTenantAwarePrisma(prisma, tenantId).catalogItem.findMany({
+        where: { sku: SKU },
+      });
+    const ledgerRows = (itemId: string) =>
+      createTenantAwarePrisma(prisma, tenantId).inventoryTransaction.findMany({
+        where: { item_id: itemId },
+      });
 
-    const response = await request(app.getHttpServer())
-      .patch(`/api/inventory/${catalogItemId}`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({ sku: 'DEMO-PART-001', name: 'Demo filter', cost_price: 4.5, retail_price: 10.99 })
-      .expect(status);
+    it.each<{ role: TenantMemberRole; status: number }>([
+      { role: 'TECH', status: 403 },
+      { role: 'SALES', status: 403 },
+      { role: 'ADMIN', status: 201 },
+      { role: 'OWNER', status: 201 },
+    ])('answers $status for role $role', async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
 
-    if (status === 200) expect(Number(response.body.retail_price)).toBe(10.99);
-    const stored = await createTenantAwarePrisma(prisma, tenantId).catalogItem.findFirst({ where: { id: catalogItemId } });
-    expect(Number(stored?.retail_price)).toBe(status === 200 ? 10.99 : 9.99);
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body(binLocationId))
+        .expect(status);
+
+      const items = await storedItems();
+      if (status === 403) {
+        expect(items).toHaveLength(0);
+        const rows = await createTenantAwarePrisma(
+          prisma,
+          tenantId,
+        ).inventoryTransaction.findMany({
+          where: { location_id: binLocationId },
+        });
+        expect(rows).toHaveLength(0);
+      } else {
+        expect(items).toHaveLength(1);
+      }
+    });
+
+    it('refuses an opening quantity above the per-booking cap and keeps no item', async () => {
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send({
+          ...body(binLocationId),
+          initial_stock: { locationId: binLocationId, quantity: 100_001 },
+        })
+        .expect(400);
+
+      expect(await storedItems()).toHaveLength(0);
+    });
+
+    it('books the opening receipt with the tenant and the bin site in the same request', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send(body(binLocationId))
+        .expect(201);
+
+      const rows = await ledgerRows(response.body.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        tenant_id: tenantId,
+        site_id: siteId,
+        location_id: binLocationId,
+        type: TransactionType.PURCHASE_RECEIPT,
+        reference_id: 'manual-receipt',
+      });
+      expect(Number(rows[0]?.quantity)).toBe(2);
+    });
+
+    it('keeps no item when the bin belongs to a site the user cannot access', async () => {
+      const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+      const mainSite = await tenantPrisma.site.findFirstOrThrow({
+        where: { id: siteId },
+      });
+      const otherSite = await tenantPrisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: 'OTHER-SITE',
+          name: 'Other site',
+          is_active: true,
+        },
+      });
+      const foreignBin = await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'BIN-OTHER-01',
+          name: 'Other bin',
+          type: LocationType.bin,
+          site_id: otherSite.id,
+        },
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send(body(foreignBin.id))
+        .expect(400);
+
+      expect(await storedItems()).toHaveLength(0);
+    });
+
+    it('keeps no item when the location cannot hold stock', async () => {
+      const warehouse = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).storageLocation.findFirstOrThrow({
+        where: { type: LocationType.warehouse },
+      });
+
+      await request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${authTokenAdmin}`)
+        .send(body(warehouse.id))
+        .expect(400);
+
+      expect(await storedItems()).toHaveLength(0);
+    });
   });
 
   it('forbids TECH users from receiving stock', async () => {
@@ -280,35 +633,16 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 3,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 3, reason: StockAdjustmentReason.FOUND });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: -2,
-          reason: StockAdjustmentReason.BREAKAGE,
-        })
-        .expect(204);
+      await adjustStock({ quantity: -2, reason: StockAdjustmentReason.BREAKAGE });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
-      const minusRow = history.body.find(
+      const minusRow = history.body.data.find(
         (tx: { quantity: string }) => tx.quantity === '-2',
       );
-      const plusRow = history.body.find(
+      const plusRow = history.body.data.find(
         (tx: { quantity: string }) => tx.quantity === '3',
       );
 
@@ -333,7 +667,12 @@ describe('Inventory item mutations (e2e)', () => {
     it('Scenario 2: falls back to same-legal-entity PURCHASE_RECEIPT.cost_basis with value_source LAST_EK when no average exists', async () => {
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const vendor = await tenantPrisma.vendor.create({
-        data: { tenant_id: tenantId, name: 'V1', email: 'v1@example.invalid', account_number: 'V1-ACC' },
+        data: {
+          tenant_id: tenantId,
+          name: 'V1',
+          email: 'v1@example.invalid',
+          account_number: 'V1-ACC',
+        },
       });
       await tenantPrisma.vendorArticle.create({
         data: {
@@ -356,22 +695,11 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.INVENTORY_COUNT });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '7.25',
         value_source: 'LAST_EK',
@@ -381,7 +709,12 @@ describe('Inventory item mutations (e2e)', () => {
     it('Scenario 3: falls back to CatalogItem.cost_price with value_source LAST_EK when no average and no same-LE receipt exist', async () => {
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const vendor = await tenantPrisma.vendor.create({
-        data: { tenant_id: tenantId, name: 'V2', email: 'v2@example.invalid', account_number: 'V2-ACC' },
+        data: {
+          tenant_id: tenantId,
+          name: 'V2',
+          email: 'v2@example.invalid',
+          account_number: 'V2-ACC',
+        },
       });
       await tenantPrisma.vendorArticle.create({
         data: {
@@ -393,22 +726,11 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.FOUND });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '4.5',
         value_source: 'LAST_EK',
@@ -422,7 +744,12 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
       const vendor = await tenantPrisma.vendor.create({
-        data: { tenant_id: tenantId, name: 'V3', email: 'v3@example.invalid', account_number: 'V3-ACC' },
+        data: {
+          tenant_id: tenantId,
+          name: 'V3',
+          email: 'v3@example.invalid',
+          account_number: 'V3-ACC',
+        },
       });
       await tenantPrisma.vendorArticle.create({
         data: {
@@ -434,22 +761,11 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.FOUND });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '6.75',
         value_source: 'LAST_EK',
@@ -463,25 +779,9 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT }, 400);
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: 'Free text reason',
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: 'Free text reason' }, 400);
 
       const count = await tenantPrisma.inventoryTransaction.count({
         where: { tenant_id: tenantId, item_id: catalogItemId },
@@ -496,24 +796,11 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.FOUND,
-          unitCost: 11.25,
-          overrideReason: 'Initial inventory valuation',
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, unitCost: 11.25, overrideReason: 'Initial inventory valuation' });
 
-      const history = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
+      const history = await readLedger();
 
-      expect(history.body[0]).toMatchObject({
+      expect(history.body.data[0]).toMatchObject({
         type: 'ADJUSTMENT',
         cost_basis: '11.25',
         extended_value: '22.5',
@@ -530,43 +817,16 @@ describe('Inventory item mutations (e2e)', () => {
       });
 
       try {
-        await request(app.getHttpServer())
-          .post(`/api/inventory/${catalogItemId}/adjust`)
-          .set('Authorization', `Bearer ${authTokenAdmin}`)
-          .send({
-            locationId: binLocationId,
-            quantity: 1,
-            reason: StockAdjustmentReason.INVENTORY_COUNT,
-            unitCost: 99.0,
-            overrideReason: 'Unauthorized override',
-          })
-          .expect(403);
+        await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 99.0, overrideReason: 'Unauthorized override' }, 403);
 
-        await request(app.getHttpServer())
-          .post(`/api/inventory/${catalogItemId}/adjust`)
-          .set('Authorization', `Bearer ${authTokenAdmin}`)
-          .send({
-            locationId: binLocationId,
-            quantity: 1,
-            reason: StockAdjustmentReason.INVENTORY_COUNT,
-          })
-          .expect(204);
+        await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT });
       } finally {
         spy.mockRestore();
       }
     });
 
     it('Scenario 8: returns 400 when overriding automatic value without overrideReason', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          unitCost: 9.99,
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 9.99 }, 400);
 
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const count = await tenantPrisma.inventoryTransaction.count({
@@ -576,26 +836,9 @@ describe('Inventory item mutations (e2e)', () => {
     });
 
     it('Scenario 9: requires note when reason is OTHER, optional for other reasons', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.OTHER,
-          note: '   ',
-        })
-        .expect(400);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.OTHER, note: '   ' }, 400);
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.SHRINKAGE,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.SHRINKAGE });
     });
 
     it('Scenario 10, 11 & Anti-criterion 4: reverses an adjustment once via Gegenbuchung, restoring stock and valuation without mutating original', async () => {
@@ -609,22 +852,10 @@ describe('Inventory item mutations (e2e)', () => {
         .send({ locationId: binLocationId, quantity: 4 })
         .expect(204);
 
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.FOUND,
-          note: 'Found on shelf B',
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, note: 'Found on shelf B' });
 
-      const historyBefore = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
-      const originalTx = historyBefore.body.find(
+      const historyBefore = await readLedger();
+      const originalTx = historyBefore.body.data.find(
         (tx: { type: string }) => tx.type === 'ADJUSTMENT',
       );
 
@@ -669,9 +900,10 @@ describe('Inventory item mutations (e2e)', () => {
       expect(Number(valuation.average_unit_cost)).toBe(4.5);
 
       // Anti-criterion 4: original row unchanged
-      const originalAfter = await tenantPrisma.inventoryTransaction.findFirstOrThrow({
-        where: { id: originalTx.id, tenant_id: tenantId },
-      });
+      const originalAfter =
+        await tenantPrisma.inventoryTransaction.findFirstOrThrow({
+          where: { id: originalTx.id, tenant_id: tenantId },
+        });
       expect(Number(originalAfter.quantity)).toBe(2);
       expect(Number(originalAfter.cost_basis)).toBe(4.5);
       expect(originalAfter.reason).toBe('FOUND');
@@ -681,17 +913,7 @@ describe('Inventory item mutations (e2e)', () => {
 
       // Reversing an override whose unit cost differs from the prior average
       // also restores both average_unit_cost and valued_quantity (4 @ 4.5 -> +2 @ 10.5 -> 6 @ 6.5 -> reverse -> 4 @ 4.5).
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 2,
-          reason: StockAdjustmentReason.INVENTORY_COUNT,
-          unitCost: 10.5,
-          overrideReason: 'Special batch cost',
-        })
-        .expect(204);
+      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 10.5, overrideReason: 'Special batch cost' });
 
       const valuationAfterOverride =
         await tenantPrisma.inventoryValuation.findFirstOrThrow({
@@ -704,11 +926,8 @@ describe('Inventory item mutations (e2e)', () => {
       expect(Number(valuationAfterOverride.valued_quantity)).toBe(6);
       expect(Number(valuationAfterOverride.average_unit_cost)).toBe(6.5);
 
-      const historyWithOverride = await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .expect(200);
-      const overrideTx = historyWithOverride.body.find(
+      const historyWithOverride = await readLedger();
+      const overrideTx = historyWithOverride.body.data.find(
         (tx: { type: string; value_source: string | null }) =>
           tx.type === 'ADJUSTMENT' && tx.value_source === 'MANUAL',
       );
@@ -727,19 +946,13 @@ describe('Inventory item mutations (e2e)', () => {
           },
         });
       expect(Number(valuationAfterOverrideReversal.valued_quantity)).toBe(4);
-      expect(Number(valuationAfterOverrideReversal.average_unit_cost)).toBe(4.5);
+      expect(Number(valuationAfterOverrideReversal.average_unit_cost)).toBe(
+        4.5,
+      );
     });
 
     it('Scenario 13 & Anti-criteria 2, 5: DB trigger rejects direct UPDATE/DELETE while clean-db purge flag allows cleanup', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/inventory/${catalogItemId}/adjust`)
-        .set('Authorization', `Bearer ${authTokenAdmin}`)
-        .send({
-          locationId: binLocationId,
-          quantity: 1,
-          reason: StockAdjustmentReason.FOUND,
-        })
-        .expect(204);
+      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.FOUND });
 
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const txRow = await tenantPrisma.inventoryTransaction.findFirstOrThrow({

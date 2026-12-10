@@ -81,6 +81,7 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   purchaseOrderItems               PurchaseOrderItem[]
   purchaseOrderSequences           PurchaseOrderSequence[]
+  purchaseInvoiceSequences         PurchaseInvoiceSequence[]
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   customerContactPoints            CustomerContactPoint[]
@@ -93,6 +94,8 @@ model Tenant {
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
   pickerlContactLogs               PickerlContactLog[]
+  followUpEntries                  FollowUpEntry[]
+  pickerlHiddenVehicles            PickerlHiddenVehicle[]
   inspectionSourceConnections      InspectionSourceConnection[]
   inspectionExchangeImports        InspectionExchangeImport[]
   inspectionReportIdentities       InspectionReportIdentity[]
@@ -247,6 +250,8 @@ model Tenant {
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
+  purchaseReceipts                 PurchaseReceipt[]
+  purchaseReceiptLines             PurchaseReceiptLine[]
   putawayLines                     PutawayLine[]
   scannerReceiptReversals          ScannerReceiptReversal[]
   scannerRequestLogs               ScannerRequestLog[]
@@ -379,6 +384,7 @@ model User {
   siteMemberships                   SiteMembership[]
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
+  vehiclesReserved                  Vehicle[]                    @relation("VehicleReservedBy")
   transfersRequested                StockTransfer[]              @relation("StockTransferRequestedBy")
   transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
@@ -394,13 +400,16 @@ model User {
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
   scannerReceipts                   ScannerReceipt[]
+  purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
+  workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
   purchasePaymentsRecorded          PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentRecordedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
+  purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
   tyreMeasurements                  TyreMeasurement[]
@@ -442,10 +451,12 @@ model TenantMember {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
 
-  roleAssignments    TenantMemberRoleAssignment[]
-  siteMemberships    SiteMembership[]
-  pickerlContactLogs PickerlContactLog[]
-  customerNotes      CustomerNote[]
+  roleAssignments       TenantMemberRoleAssignment[]
+  siteMemberships       SiteMembership[]
+  pickerlContactLogs    PickerlContactLog[]
+  followUpEntries       FollowUpEntry[]
+  pickerlHiddenVehicles PickerlHiddenVehicle[]
+  customerNotes         CustomerNote[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, user_id])
@@ -1218,15 +1229,15 @@ model FinanceSettings {
   next_invoice_number            Int       @default(1)
   invoice_prefix                 String    @default("RE-{YYYY}-")
   next_sales_order_number        Int       @default(1001)
-  sales_order_prefix             String    @default("SO-2026-")
+  sales_order_prefix             String    @default("SO-{YYYY}-")
   next_workshop_order_number     Int       @default(1)
   workshop_order_prefix          String
   next_vehicle_purchase_number   Int       @default(1)
-  vehicle_purchase_prefix        String    @default("VP-2026-")
+  vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)
-  vehicle_sale_prefix            String    @default("VS-2026-")
+  vehicle_sale_prefix            String    @default("VS-{YYYY}-")
   next_stock_transfer_number     Int       @default(1)
-  stock_transfer_prefix          String    @default("TR-2026-")
+  stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
   estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
@@ -1490,6 +1501,8 @@ model CatalogItem {
   external_article_id      String?
   ean                      String?
   oem_numbers              Json?
+  // Trigger-maintained (catalog_items_oem_normalized_trg): oem_numbers upper-cased, letters and digits only.
+  oem_normalized           String[]                     @default([])
   specs                    Json?
   superseded_by_id         String?
   superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
@@ -1526,6 +1539,8 @@ model CatalogItem {
   @@index([tenant_id, sku, id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, retail_price, id])
+  @@index([tenant_id, ean], map: "catalog_items_tenant_ean_idx")
+  @@index([oem_normalized], type: Gin, map: "catalog_items_oem_normalized_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
@@ -1749,32 +1764,39 @@ enum StockTransferStatus {
   CANCELLED
 }
 
+enum StockTransferReturnReason {
+  TRANSPORT_DAMAGE
+  NOT_ARRIVED
+  WRONG_DELIVERY
+}
+
 enum StockTransferCommandAction {
   RECEIVE
   RETURN
 }
 
 model StockTransfer {
-  id                   String                 @id @default(uuid())
+  id                   String                     @id @default(uuid())
   tenant_id            String
-  tenant               Tenant                 @relation(fields: [tenant_id], references: [id])
+  tenant               Tenant                     @relation(fields: [tenant_id], references: [id])
   transfer_number      String
   from_site_id         String
-  from_site            Site                   @relation("StockTransferFromSite", fields: [tenant_id, from_site_id], references: [tenant_id, id])
+  from_site            Site                       @relation("StockTransferFromSite", fields: [tenant_id, from_site_id], references: [tenant_id, id])
   to_site_id           String
-  to_site              Site                   @relation("StockTransferToSite", fields: [tenant_id, to_site_id], references: [tenant_id, id])
-  status               StockTransferStatus    @default(REQUESTED)
-  version              Int                    @default(1)
+  to_site              Site                       @relation("StockTransferToSite", fields: [tenant_id, to_site_id], references: [tenant_id, id])
+  status               StockTransferStatus        @default(REQUESTED)
+  version              Int                        @default(1)
   requested_by_user_id String
-  requestedBy          User                   @relation("StockTransferRequestedBy", fields: [requested_by_user_id], references: [id])
+  requestedBy          User                       @relation("StockTransferRequestedBy", fields: [requested_by_user_id], references: [id])
   approved_by_user_id  String?
-  approvedBy           User?                  @relation("StockTransferApprovedBy", fields: [approved_by_user_id], references: [id])
+  approvedBy           User?                      @relation("StockTransferApprovedBy", fields: [approved_by_user_id], references: [id])
   shipped_by_user_id   String?
-  shippedBy            User?                  @relation("StockTransferShippedBy", fields: [shipped_by_user_id], references: [id])
+  shippedBy            User?                      @relation("StockTransferShippedBy", fields: [shipped_by_user_id], references: [id])
   received_by_user_id  String?
-  receivedBy           User?                  @relation("StockTransferReceivedBy", fields: [received_by_user_id], references: [id])
+  receivedBy           User?                      @relation("StockTransferReceivedBy", fields: [received_by_user_id], references: [id])
   reject_reason        String?
   cancel_reason        String?
+  return_reason        StockTransferReturnReason?
   lines                StockTransferLine[]
   commands             StockTransferCommand[]
   ledgerMovements      InventoryTransaction[]
@@ -1837,6 +1859,9 @@ model StockTransferCommand {
   @@map("stock_transfer_commands")
 }
 
+/// SQL-only construct in migration SQL — do not drop via Prisma drift: partial expression index
+/// `audit_logs_po_item_delete_order_idx` on (tenant_id, before #> '{purchase_order_id}') for DELETE rows of
+/// PurchaseOrderItem (AUT-1577, removed lines of the purchase order history).
 model AuditLog {
   id              String         @id @default(uuid())
   tenant_id       String
@@ -2275,13 +2300,31 @@ model DecisionShadowLog {
 }
 
 model Vendor {
-  id              String  @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant  @relation(fields: [tenant_id], references: [id])
-  name            String
-  email           String
-  account_number  String
-  supportedBrands Brand[] @relation("VendorBrands")
+  id                String   @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant   @relation(fields: [tenant_id], references: [id])
+  name              String
+  email             String
+  account_number    String
+  /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
+  iban              String?
+  bic               String?
+  /// AUT-1830 switchboard phone and contact persons: [{ name, role?, phone?, email? }].
+  phone             String?
+  contacts          Json     @default("[]")
+  /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
+  payment_term_days Int?
+  skonto_days       Int?
+  skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
+  is_active         Boolean  @default(true)
+  /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
+  address_street    String?
+  address_zip       String?
+  address_city      String?
+  address_country   String?  @db.VarChar(2)
+  vat_id            String?
+  supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
   purchase_invoices PurchaseInvoice[]
@@ -2294,6 +2337,7 @@ model Vendor {
   @@index([tenant_id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, createdAt, id])
+  // Case-insensitive uniqueness (AUT-1833): raw index vendors_tenant_id_account_number_ci_key on (tenant_id, upper(btrim(account_number))), see migration.
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
   @@index([account_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_account_number_trgm_idx")
@@ -2318,14 +2362,22 @@ model PurchaseOrder {
   status       PurchaseOrderStatus @default(DRAFT)
   order_number String
   items        PurchaseOrderItem[]
+  receipts     PurchaseReceipt[]
+
+  /// Expected delivery day (calendar date, no time). Open orders past it count as overdue.
+  expected_delivery_date DateTime? @db.Date
+  /// Set once when the order is marked as sent.
+  sent_at                DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@index([tenant_id, site_id, createdAt, id])
+  @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
 }
@@ -2352,14 +2404,18 @@ model PurchaseOrderItem {
   catalog_item_id   String
   catalog_item      CatalogItem   @relation(fields: [catalog_item_id], references: [id])
 
-  quantity          Decimal @db.Decimal(10, 3)
-  quantity_received Decimal @default(0) @db.Decimal(10, 3)
-  quantity_invoiced Decimal @default(0) @db.Decimal(10, 3)
-  unit_cost         Decimal @db.Decimal(10, 2)
+  quantity               Decimal @db.Decimal(10, 3)
+  quantity_received      Decimal @default(0) @db.Decimal(10, 3)
+  quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
+  unit_cost              Decimal @db.Decimal(10, 2)
+  // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
+  quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
+  quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
   scanner_receipts       ScannerReceipt[]
+  receipt_lines          PurchaseReceiptLine[]
   putaway_lines          PutawayLine[]
 
   createdAt DateTime @default(now())
@@ -2368,6 +2424,42 @@ model PurchaseOrderItem {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("purchase_order_items")
+}
+
+/// One goods receipt (Wareneingang) of a purchase order: the paper delivery it belongs to (delivery note number,
+/// delivery date, note) and who booked it. Partial deliveries create one receipt each.
+model PurchaseReceipt {
+  id                   String                @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                @relation(fields: [tenant_id], references: [id])
+  purchase_order_id    String
+  purchase_order       PurchaseOrder         @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id])
+  delivery_note_number String?               @db.VarChar(100)
+  received_on          DateTime              @db.Date
+  note                 String?               @db.VarChar(500)
+  received_by_user_id  String?
+  received_by_user     User?                 @relation("PurchaseReceiptReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
+  lines                PurchaseReceiptLine[]
+  createdAt            DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id, createdAt])
+  @@map("purchase_receipts")
+}
+
+model PurchaseReceiptLine {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  receipt_id             String
+  receipt                PurchaseReceipt   @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id], onDelete: Cascade)
+  purchase_order_item_id String
+  purchase_order_item    PurchaseOrderItem @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  quantity               Decimal           @db.Decimal(10, 3)
+
+  @@index([tenant_id, receipt_id])
+  @@index([tenant_id, purchase_order_item_id])
+  @@map("purchase_receipt_lines")
 }
 
 enum CustomerType {
@@ -2701,6 +2793,13 @@ model Vehicle {
   location                        StorageLocation?                @relation("VehicleLot", fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: Restrict)
   reserved_for_customer_id        String?
   reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [tenant_id, reserved_for_customer_id], references: [tenant_id, id], onDelete: SetNull)
+  /// AUT-1703: last day the reservation holds; past it the reservation counts as expired (Vienna day).
+  reserved_until                  DateTime?                       @db.Date
+  reservation_note                String?
+  reservation_deposit             Decimal?                        @db.Decimal(12, 2)
+  reserved_at                     DateTime?
+  reserved_by_user_id             String?
+  reserved_by                     User?                           @relation("VehicleReservedBy", fields: [reserved_by_user_id], references: [id], onDelete: SetNull)
   invoices                        Invoice[]
   sales_orders                    SalesOrder[]
   workshop_orders                 WorkshopOrder[]
@@ -2710,6 +2809,7 @@ model Vehicle {
   loaner_fleet_entry              LoanerVehicle?
   inspection_records              VehicleInspectionRecord[]
   pickerl_contact_logs            PickerlContactLog[]
+  pickerl_hidden                  PickerlHiddenVehicle?
   inspectionReportIdentities      InspectionReportIdentity[]
   inspectionExchangeImports       InspectionExchangeImport[]
   externalInspectionResults       ExternalInspectionResult[]
@@ -2728,6 +2828,14 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
+  pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
+  /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.
+  pickerl_forced_unknown          Boolean                         @default(false) @map("pickerl_forced_unknown")
+  /// AUT-1820: due month index under the legacy 3-2-1 rule set: latest record, else first registration + 3 years. Kept by DB triggers.
+  pickerl_due_idx_legacy          Int?                            @map("pickerl_due_idx_legacy")
+  /// AUT-1820: due month index under the KFG 42 rule set (4-2-2-2-1): latest record, else first registration + 4 years. Kept by DB triggers.
+  pickerl_due_idx_kfg42           Int?                            @map("pickerl_due_idx_kfg42")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2736,6 +2844,8 @@ model Vehicle {
   @@index([tenant_id])
   @@index([tenant_id, national_code])
   @@index([tenant_id, inventory_role, stock_status])
+  @@index([tenant_id, stock_status, reserved_until])
+  @@index([reserved_by_user_id])
   @@index([tenant_id, site_id, stock_received_at])
   @@index([tenant_id, hsn, tsn])
   @@index([tenant_id, site_id])
@@ -2751,6 +2861,8 @@ model Vehicle {
   @@index([tenant_id, site_id, vin, id])
   @@index([tenant_id, site_id, color, id])
   @@index([tenant_id, site_id, stock_status, id])
+  @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
+  @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
   @@map("vehicles")
@@ -3070,6 +3182,14 @@ enum VehicleLedgerEntryType {
   SALE
 }
 
+enum VehicleCostCategory {
+  PAINT
+  TRANSPORT
+  INSPECTION
+  REPAIR
+  OTHER
+}
+
 enum InvoiceTaxMode {
   STANDARD
   MARGIN_SCHEME
@@ -3107,6 +3227,8 @@ model VehiclePurchase {
   key_number                  String?
   registration_certificate_no String?
   first_registration_date     DateTime?                      @map("first_registration_date") @db.Date
+  fuel_type                   String?                        @map("fuel_type")
+  power_kw                    Int?                           @map("power_kw")
   purchase_price              Decimal                        @db.Decimal(12, 2)
   location_id                 String?
   received_at                 DateTime?
@@ -3166,6 +3288,8 @@ model VehicleSale {
   createdAt                            DateTime             @default(now())
   updatedAt                            DateTime             @updatedAt
 
+  follow_up_entries FollowUpEntry[]
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, sale_number])
   @@index([tenant_id])
@@ -3191,8 +3315,15 @@ model VehicleLedgerEntry {
   workshop_order_id   String?
   workshop_order      WorkshopOrder?         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   notes               String?
+  // Manually booked external cost (AUT-1706): kind, supplier and receipt of an ADJUSTMENT entry.
+  cost_category       VehicleCostCategory?
+  supplier            String?
+  document_reference  String?
+  // Set on the negative ADJUSTMENT that cancels (storno) the entry it names; one reversal per entry.
+  reversal_of_id      String?
   createdAt           DateTime               @default(now())
 
+  @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id])
   @@map("vehicle_ledger_entries")
@@ -3262,12 +3393,15 @@ model VehicleInspectionRecord {
   external_inspection_result_id String?                       @map("external_inspection_result_id")
   externalInspectionResult      ExternalInspectionResult?     @relation(fields: [tenant_id, external_inspection_result_id], references: [tenant_id, id], onDelete: Restrict)
   notes                         String?
+  /// AUT-1808: the §57a workshop task this record was captured for (no FK: deleting orders must not be blocked).
+  workshop_task_id              String?                       @map("workshop_task_id")
   created_by_user_id            String?                       @map("created_by_user_id")
   createdAt                     DateTime                      @default(now())
   updatedAt                     DateTime                      @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, external_inspection_result_id])
+  @@index([tenant_id, workshop_task_id], map: "idx_vehicle_inspection_records_workshop_task")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
   @@map("vehicle_inspection_records")
@@ -3308,14 +3442,49 @@ model PickerlContactLog {
   channel           PickerlContactChannel
   outcome           PickerlContactOutcome?
   no_consent_reason PickerlNoConsentReason?
+  /// AUT-1813: free-text note (max 500, trimmed) and follow-up day (Vienna calendar date).
+  note              String?                 @db.VarChar(500)
+  follow_up_on      DateTime?               @db.Date
   actor_member_id   String?
   actor_member      TenantMember?           @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
   created_at        DateTime                @default(now())
 
   @@unique([tenant_id, id])
+  @@index([tenant_id, follow_up_on], map: "idx_pickerl_contact_logs_tenant_follow_up")
   @@index([tenant_id, vehicle_id, due_month, contacted_at], map: "idx_pickerl_contact_logs_vehicle_due_contacted")
   @@index([tenant_id, customer_id], map: "idx_pickerl_contact_logs_tenant_customer")
   @@map("pickerl_contact_logs")
+}
+
+enum PickerlHideReason {
+  DEREGISTERED
+  SOLD_OR_OTHER_KEEPER
+  OTHER_WORKSHOP
+  CUSTOMER_DECLINED
+}
+
+/// Retention class: OPERATIONAL. A vehicle the service advisor no longer wants on the Pickerl due list (AUT-1810).
+/// The hide only counts while the vehicle still has the due_month and customer_id stored here; a new plaque or a
+/// keeper change makes the vehicle show up again without any write. Un-hiding deletes the row (audited).
+model PickerlHiddenVehicle {
+  id                  String            @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant            @relation(fields: [tenant_id], references: [id])
+  vehicle_id          String
+  vehicle             Vehicle           @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  reason              PickerlHideReason
+  note                String?
+  due_month           String?           @db.VarChar(7)
+  customer_id         String?
+  hidden_at           DateTime          @default(now())
+  hidden_by_member_id String?
+  hidden_by_member    TenantMember?     @relation(fields: [tenant_id, hidden_by_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at          DateTime          @default(now())
+  updated_at          DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, vehicle_id])
+  @@map("pickerl_hidden_vehicles")
 }
 
 enum VehiclePartyRole {
@@ -3383,27 +3552,38 @@ model VehicleParty {
 /// SQL-only construct in migration SQL — do not drop via Prisma drift: partial unique index
 /// `vehicle_notices_external_ref_key` on (`tenant_id`, `vehicle_id`, `type`, `external_ref`) where `external_ref` is set.
 /// The workshop order FK is `ON DELETE SET NULL ("resolved_workshop_order_id")` in migration SQL (column list).
+/// Why a campaign or recall was closed without a workshop order (AUT-1795).
+enum VehicleNoticeResolutionReason {
+  OTHER_DEALER
+  VEHICLE_SOLD
+  NOT_AFFECTED
+  CUSTOMER_DECLINED
+  OTHER
+}
+
 model VehicleNotice {
-  id                         String              @id @default(uuid())
+  id                         String                         @id @default(uuid())
   tenant_id                  String
-  tenant                     Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant                     Tenant                         @relation(fields: [tenant_id], references: [id])
   vehicle_id                 String
-  vehicle                    Vehicle             @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle                    Vehicle                        @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Restrict)
   type                       VehicleNoticeType
   title                      String
   body                       String?
-  status                     VehicleNoticeStatus @default(OPEN)
-  due_date                   DateTime?           @db.Date
+  status                     VehicleNoticeStatus            @default(OPEN)
+  due_date                   DateTime?                      @db.Date
   due_mileage                Int?
   external_ref               String?
-  source                     VehicleRecordSource @default(MANUAL)
+  source                     VehicleRecordSource            @default(MANUAL)
   created_by_user_id         String?
   resolved_at                DateTime?
   resolved_by_user_id        String?
   resolved_workshop_order_id String?
-  resolved_workshop_order    WorkshopOrder?      @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
-  createdAt                  DateTime            @default(now())
-  updatedAt                  DateTime            @updatedAt
+  resolved_workshop_order    WorkshopOrder?                 @relation(fields: [tenant_id, resolved_workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  resolution_reason          VehicleNoticeResolutionReason?
+  resolution_note            String?
+  createdAt                  DateTime                       @default(now())
+  updatedAt                  DateTime                       @updatedAt
 
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
@@ -4059,8 +4239,13 @@ model SalesOrderItem {
   description String
   quantity    Decimal @db.Decimal(10, 3)
   unit_price  Decimal @db.Decimal(10, 2)
-  total       Decimal @db.Decimal(10, 2) // quantity * unit_price
+  total       Decimal @db.Decimal(10, 2) // net of the line discount: quantity * unit_price minus discount
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position    Int     @default(0)
+
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?      @db.Decimal(10, 2)
 
   picks SalesOrderItemPick[]
 
@@ -4262,6 +4447,8 @@ model InvoiceItem {
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
   is_shop_supplies    Boolean       @default(false)
+  /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
+  position            Int           @default(0)
 
   credit_note_items CreditNoteItem[]
 
@@ -4351,6 +4538,21 @@ enum PurchaseInvoiceStatus {
   DRAFT
   POSTED
   PAID
+  /// Posted, unpaid bill reversed with a reason (AUT-1539): order quantities are released again.
+  CANCELLED
+}
+
+/// ER-YYYY-NNNN counter per tenant and calendar year, assigned when a purchase invoice is posted (AUT-1540).
+model PurchaseInvoiceSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year])
+  @@index([tenant_id])
+  @@map("purchase_invoice_sequences")
 }
 
 model PurchaseInvoice {
@@ -4366,7 +4568,25 @@ model PurchaseInvoice {
   status                           PurchaseInvoiceStatus @default(DRAFT)
   invoice_date                     DateTime
   due_date                         DateTime
+  /// AUT-1537 snapshot of the vendor's Skonto when the bill was saved: last day and percent. Null = no Skonto.
+  skonto_deadline                  DateTime?             @db.Date
+  skonto_percent                   Decimal?              @db.Decimal(5, 2)
   total_amount                     Decimal               @db.Decimal(10, 2)
+  cancelled_at                     DateTime?
+  cancelled_by_user_id             String?
+  cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
+  cancel_reason                    String?
+  /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
+  document_total                   Decimal?              @db.Decimal(10, 2)
+
+  /// AUT-1538 original supplier document (PDF/JPG/PNG). Replaceable while DRAFT only; the object itself is create-only.
+  document_storage_bucket String?
+  document_storage_key    String?
+  document_sha256         String?
+  document_filename       String?
+  document_content_type   String?
+  document_size_bytes     Int?
+  document_uploaded_at    DateTime?
 
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
@@ -4776,8 +4996,9 @@ model WorkshopOrder {
   online_booking_request_id String?
   online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
-  odometer                        Int
-  fuel_level                      Int // 0-100
+  /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
+  odometer                        Int?
+  fuel_level                      Int? // 0-100
   reported_issue                  String?
   notes                           String?
   scheduled_start_at              DateTime?
@@ -4887,6 +5108,10 @@ model WorkshopEstimateVersion {
   legal_entity_id        String?
   legal_entity           LegalEntity?                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   sent_at                DateTime?
+  /// AUT-1922 advisor who sent the version; null for seed rows and sends without a signed-in user.
+  sent_by_user_id        String?
+  sent_by_user           User?                                @relation("WorkshopEstimateVersionSentBy", fields: [sent_by_user_id], references: [id], onDelete: SetNull)
+  sent_channel           EstimateSendChannel?
   valid_from             DateTime?
   valid_until            DateTime?
   total_net              Decimal?                             @db.Decimal(10, 2)
@@ -4908,6 +5133,7 @@ model WorkshopEstimateVersion {
   approval_tokens        WorkshopEstimateApprovalToken[]
   approvals              WorkshopEstimateApproval[]
   overruns               WorkshopEstimateOverrun[]
+  follow_up_entries      FollowUpEntry[]
   createdAt              DateTime                             @default(now())
   updatedAt              DateTime                             @updatedAt
 
@@ -4990,6 +5216,12 @@ enum EstimateNotificationChannel {
   PHONE
   IN_PERSON
   EMAIL
+}
+
+/// How a sent estimate version reached the customer (AUT-1921): emailed link or handed over at the counter.
+enum EstimateSendChannel {
+  EMAIL
+  IN_PERSON
 }
 
 enum EstimateApprovalDecision {
@@ -5086,6 +5318,14 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
+  /// AUT-1682: stock transfer requested; in-app notice to the source site.
+  STOCK_TRANSFER_REQUESTED
+  /// AUT-1682: stock transfer approved; in-app notice to the requesting site.
+  STOCK_TRANSFER_APPROVED
+  /// AUT-1682: stock transfer rejected; in-app notice to the requesting site.
+  STOCK_TRANSFER_REJECTED
+  /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
+  STOCK_TRANSFER_SHIPPED
 }
 
 enum NotificationChannel {
@@ -5946,8 +6186,9 @@ model WorkshopCheckIn {
   items_left              String                @default("")
   key_count               Int                   @default(0)
   warning_lights          String[]              @default([])
-  odometer                Int
-  fuel_level              Int
+  /// AUT-1815: null until the Annahme records it; completing requires both.
+  odometer                Int?
+  fuel_level              Int?
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?
@@ -7236,4 +7477,50 @@ model InventoryCountEntry {
 
   @@index([tenant_id, line_id, counted_at])
   @@map("inventory_count_entries")
+}
+
+enum FollowUpSubjectType {
+  GEWAEHRLEISTUNG_SALE
+  ESTIMATE_VERSION
+}
+
+enum FollowUpOutcome {
+  REACHED
+  NO_ANSWER
+  APPOINTMENT_BOOKED
+  DECLINED
+}
+
+enum FollowUpStatus {
+  IN_PROGRESS
+  DONE
+}
+
+/// AUT-1769: generic follow-up history of due lists (Gewährleistung now; Pickerl and campaigns add a subject type
+/// and a nullable subject FK). Append-only; `is_current` marks the latest entry of a subject, which sets its stand.
+model FollowUpEntry {
+  id                           String                   @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant                   @relation(fields: [tenant_id], references: [id])
+  subject_type                 FollowUpSubjectType
+  vehicle_sale_id              String?
+  vehicle_sale                 VehicleSale?             @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  /// AUT-1929: estimate version followed up in the "Gesendet" list of the Kostenvoranschläge.
+  workshop_estimate_version_id String?
+  workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_estimate_version_fkey")
+  outcome                      FollowUpOutcome
+  status                       FollowUpStatus
+  is_current                   Boolean                  @default(true)
+  note                         String?                  @db.VarChar(500)
+  follow_up_on                 DateTime?                @db.Date
+  actor_member_id              String?
+  actor_member                 TenantMember?            @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at                   DateTime                 @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, vehicle_sale_id, created_at])
+  @@index([tenant_id, vehicle_sale_id, is_current])
+  @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
+  @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
+  @@map("follow_up_entries")
 }

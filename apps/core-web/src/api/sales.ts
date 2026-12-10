@@ -24,7 +24,7 @@ export const invoiceKeys = {
 }
 
 const KNOWN_INVOICE_CURSOR_SORTS = new Set(['date', 'invoice_number', 'number'])
-const UNPAGED_INVOICE_SORTS = new Set(['customer', 'status', 'total_gross'])
+const UNPAGED_INVOICE_SORTS = new Set(['customer', 'status', 'total_gross', 'due_date'])
 
 /**
  * Known cursor sorts may fall back to the unpaged list via the ADR-0038 offset latch if the server rejects them.
@@ -84,6 +84,9 @@ export interface CreateInvoicePayload {
     }[]
     notes?: string
     internalNotes?: string
+    /** Supply date (period start) as yyyy-MM-dd; null clears it. */
+    supplyDateFrom?: string | null
+    supplyDateTo?: string | null
 }
 
 type UpdateInvoiceVariables = {
