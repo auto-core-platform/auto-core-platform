@@ -25,7 +25,7 @@ Left: the tree. Right: **Add Location**.
 | --- | --- |
 | **Name** | Required. Example: Main Warehouse |
 | **Code (Unique)** | Required |
-| **Type** | Warehouse, Aisle, Shelf, Bin |
+| **Type** | Warehouse, Aisle, Shelf, Bin, **Customer storage**, **Staging tote** |
 | **Parent Location** | Disabled for Warehouse. For other types, pick an existing row |
 
 **Create Location** sits at the bottom of the right card.
@@ -38,6 +38,6 @@ Click a row with children to expand or collapse. Hover shows a red trash on the 
 Delete is allowed only when the location has **no children** and **no stock**. The server message is the source of truth. Soft-delete is used; the name should not come back as a live bin.
 </Warning>
 
-<Accordion title="Types you will not pick here">
-The product also knows customer storage and staging totes for workshop flows. This Settings form only creates warehouse, aisle, shelf, and bin.
+<Accordion title="Customer storage and staging totes">
+**Customer storage** is the type for tyre racks in [tyre storage](/en/workflows/tyre-storage). **Staging tote** sits under a **warehouse** (**Choose a warehouse as parent.**) and is the destination tote in the [parts pick queue](/en/workflows/workshop-pick).
 </Accordion>

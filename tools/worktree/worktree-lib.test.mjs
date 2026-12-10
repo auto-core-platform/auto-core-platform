@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import path from 'node:path'
@@ -12,6 +13,7 @@ import {
   isProtectedPrimaryBranch,
   parseEnvContent,
   redactEnvPreview,
+  resolveLocalBootSecrets,
   rewriteEnvContent,
   sanitizeWorktreeDirectoryName,
   WORKTREES_POSTGRES_CONTAINER,
@@ -97,6 +99,80 @@ DATABASE_URL=postgresql://old
     assert.equal(preview.DATABASE_URL, '(set, redacted)')
     assert.ok(!JSON.stringify(preview).includes('super-secret'))
     assert.ok(!JSON.stringify(preview).includes('postgres:postgres'))
+  })
+})
+
+describe('worktree-lib local boot secrets', () => {
+  const gen = {
+    SECRET_ENCRYPTION_KEY: () => 'gen-a',
+    CATALOG_HIT_HMAC_SECRET: () => 'gen-b',
+    BANK_RECONCILIATION_IBAN_HMAC_SECRET: () => 'gen-c',
+  }
+
+  it('keeps values already set in the worktree .env on a second run', () => {
+    const existing = 'SECRET_ENCRYPTION_KEY=manual-a\nCATALOG_HIT_HMAC_SECRET=manual-b\n'
+    const template = 'SECRET_ENCRYPTION_KEY=\nCATALOG_HIT_HMAC_SECRET=\n'
+    const first = resolveLocalBootSecrets(existing, template, gen)
+    assert.deepEqual(first.overrides, {
+      SECRET_ENCRYPTION_KEY: 'manual-a',
+      CATALOG_HIT_HMAC_SECRET: 'manual-b',
+      BANK_RECONCILIATION_IBAN_HMAC_SECRET: 'gen-c',
+    })
+    assert.deepEqual(first.generatedKeys, ['BANK_RECONCILIATION_IBAN_HMAC_SECRET'])
+    const withBank = resolveLocalBootSecrets(
+      `${existing}BANK_RECONCILIATION_IBAN_HMAC_SECRET=manual-c\n`,
+      template,
+      gen,
+    )
+    assert.equal(withBank.overrides.BANK_RECONCILIATION_IBAN_HMAC_SECRET, 'manual-c')
+    assert.deepEqual(withBank.generatedKeys, [])
+    const out = rewriteEnvContent(template, first.overrides)
+    assert.match(out, /SECRET_ENCRYPTION_KEY=manual-a/)
+    assert.match(out, /CATALOG_HIT_HMAC_SECRET=manual-b/)
+  })
+
+  it('falls back to template values, then generates and reports missing ones', () => {
+    const fromTemplate = resolveLocalBootSecrets(null, 'SECRET_ENCRYPTION_KEY=tpl\nCATALOG_HIT_HMAC_SECRET=\n', gen)
+    assert.equal(fromTemplate.overrides.SECRET_ENCRYPTION_KEY, 'tpl')
+    assert.equal(fromTemplate.overrides.CATALOG_HIT_HMAC_SECRET, 'gen-b')
+    assert.deepEqual(fromTemplate.generatedKeys, [
+      'CATALOG_HIT_HMAC_SECRET',
+      'BANK_RECONCILIATION_IBAN_HMAC_SECRET',
+    ])
+  })
+
+  it('fills every boot-required secret of .env.example in a fresh worktree', () => {
+    const example = fs.readFileSync(
+      new URL('../../apps/core-api/.env.example', import.meta.url),
+      'utf8',
+    )
+    const required = []
+    let requiredComment = false
+    for (const line of example.split(/\r?\n/)) {
+      if (line.startsWith('#')) {
+        requiredComment = requiredComment || /^# Required at boot/.test(line)
+        continue
+      }
+      const match = line.match(/^([A-Z0-9_]+)=$/)
+      if (match && requiredComment && match[1] !== 'DATABASE_URL') required.push(match[1])
+      requiredComment = false
+    }
+    assert.ok(required.includes('BANK_RECONCILIATION_IBAN_HMAC_SECRET'))
+    const { overrides } = resolveLocalBootSecrets(null, example)
+    const parsed = Object.fromEntries(
+      parseEnvContent(rewriteEnvContent(example, overrides))
+        .filter((l) => l.type === 'entry')
+        .map((l) => [l.key, l.value]),
+    )
+    for (const key of required) {
+      assert.ok(parsed[key], `${key} must be filled`)
+    }
+  })
+
+  it('default generator yields a base64 32-byte encryption key', () => {
+    const { overrides } = resolveLocalBootSecrets(null, '')
+    assert.equal(Buffer.from(overrides.SECRET_ENCRYPTION_KEY, 'base64').length, 32)
+    assert.ok(overrides.CATALOG_HIT_HMAC_SECRET.length >= 32)
   })
 })
 

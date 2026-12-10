@@ -189,6 +189,29 @@ async function openSection(page: Page) {
   await expect(page.getByTestId('labor-operations-section')).toBeVisible();
 }
 
+async function expectDialogControlsTouchSized(page: Page, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await mockSettings(page);
+  await mockOperations(page, seeded);
+  await openSection(page);
+  await page
+    .getByTestId('labor-operations-section')
+    .getByRole('button', { name: t.bulk.open })
+    .click();
+  const dialog = page.getByRole('dialog', { name: t.bulk.title });
+  await expect(dialog).toBeVisible();
+  const controls = dialog.locator('button:visible, input:visible');
+  const count = await controls.count();
+  expect(count).toBeGreaterThan(2);
+  for (let index = 0; index < count; index += 1) {
+    const measured = await controls.nth(index).boundingBox();
+    expect(
+      measured?.height,
+      `dialog control ${index} height at ${width}px touch`,
+    ).toBeGreaterThanOrEqual(44);
+  }
+}
+
 test.describe('AUT-2143: labor operations settings', () => {
   test('WHEN BRK-003 is set to 105 € THEN the list shows 105 €', async ({
     page,
@@ -327,6 +350,30 @@ test.describe('AUT-2143: labor operations settings', () => {
     await testInfo.attach('aut-2143-bulk-rate-applied-de-1280', {
       body: await section.screenshot(),
       contentType: 'image/png',
+    });
+  });
+
+  test.describe('coarse pointer on a tablet (AUT-1262)', () => {
+    test.use({ hasTouch: true });
+
+    test('WHEN the bulk rate dialog opens at 768px with touch THEN its buttons and input are at least 44px', async ({
+      page,
+    }, testInfo) => {
+      await expectDialogControlsTouchSized(page, 768);
+      await testInfo.attach('aut-1262-dialog-controls-touch-de-768', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    test('WHEN the bulk rate dialog opens at 1280px with touch THEN its buttons and input are at least 44px', async ({
+      page,
+    }, testInfo) => {
+      await expectDialogControlsTouchSized(page, 1280);
+      await testInfo.attach('aut-1262-dialog-controls-touch-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 

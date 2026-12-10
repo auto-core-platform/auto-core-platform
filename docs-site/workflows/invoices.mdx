@@ -41,4 +41,15 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
     **PDF herunterladen** liefert Text in der Kundensprache (Bevorzugte Sprache am Kunden, sonst Mandanten-Standard). Beträge und Summen auf deutschen Rechnungs-PDFs folgen dem österreichischen Format (Tausenderpunkt, Dezimalkomma); Nettozeilen zeigen konsistente Zeilensummen.
     Bei brutto erfassten Werkstattpreisen kann durch die Umrechnung auf Nettopreise eine Rundungsdifferenz entstehen. Das PDF weist sie vor dem Bruttobetrag als **Rundung** aus. Die Umsatzsteuer wird je Steuersatz aus der Summe der Nettobeträge berechnet.
   </Accordion>
+  <Accordion title="Bezahlt, offen und geteilt">
+    Die Liste zeigt **Bezahlt** und **Offen** (**Bezahlt: … · Offen: …**). Teilzahlung: **Teilweise bezahlt**. Dieselben Beträge stehen im Detail.
+
+    Ist **Geteilte Rechnungen** / **Nach Kostenträger teilen** unter Finanzen an, trägt jede Auftragszeile einen **Kostenträger**. **Rechnung ausstellen** kann mehrere Rechnungen erzeugen (Toast **… Rechnungen erstellt**).
+
+    Vor dem Ausstellen in der Werkstatt-Abrechnung und beim Fahrzeugverkauf kommt eine Rückfrage. In der Abrechnung heißen Titel und Button **Rechnung ausstellen**, mit *Die Rechnungsnummer wird endgültig vergeben.* und **Empfänger**. Beim Verkauf: **Rechnung ausstellen?** und **Ausstellen bestätigen**.
+
+    Auf einer ausgestellten Rechnung aus einem Kundenauftrag zeigt **Abrechnung** die **Zahlungsart** **Bar** oder **Karte**, sofern die fiskalische Abrechnung an ist. Sonst steht **Fiskalische Abrechnung deaktiviert.**
+
+    Ein Link mit Statusfilter öffnet die Liste mit diesem Filter. Unbekannte Werte: **Unbekannter Statusfilter ignoriert:** Gibt es zum Auftrag schon einen Entwurf, öffnet **Rechnungsentwurf öffnen** ihn; der Toast lautet **Zu diesem Auftrag gibt es bereits eine Rechnung. Sie wird jetzt geöffnet.**
+  </Accordion>
 </AccordionGroup>

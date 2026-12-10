@@ -211,14 +211,16 @@ const MOCK_TRANSFER = {
   fromSiteName: 'Zentrale',
   toSiteId: 's2',
   toSiteName: 'Filiale',
-  status: 'PENDING',
+  status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'u1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-11-20T09:00:00.000Z',
   updatedAt: '2026-11-20T09:00:00.000Z',
   lines: [],
@@ -321,6 +323,60 @@ async function mockVehicle(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${MOCK_VEHICLE_ID}/inspection-records`), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${MOCK_VEHICLE_ID}/pickerl-open-order`), (route) => route.fulfill(json(null)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) => route.fulfill(json({ data: [{ id: 'conn-1' }] })))
+}
+
+async function mockWorkshopOrderDetail(page: Page) {
+  const base = createMockWorkshopOrder()
+  const order = createMockWorkshopOrder({
+    id: 'w-detail',
+    tasks: [
+      {
+        ...base.tasks[0],
+        lineItems: [
+          ...base.tasks[0].lineItems,
+          { id: 'line-labor', type: 'LABOR', itemNo: 'ENG-001', description: 'Ölwechsel', qty: 1, unitPrice: 95, standardAw: 0.5, actualHours: null } as (typeof base.tasks)[number]['lineItems'][number],
+        ],
+      },
+    ],
+    order_number: 'WO-2026-0044',
+    notes: 'Ölstand prüfen',
+    reported_issue: 'Ölstand niedrig',
+    customer: {
+      id: 'cust-1',
+      type: 'PRIVATE',
+      first_name: 'Pilot',
+      last_name: 'Customer',
+      company_name: null,
+      email: 'pilot.customer@example.com',
+      phone: '+43 1 234567',
+    },
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) => route.fulfill(json(order)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
+    route.fulfill(json([])),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
+    route.fulfill(json({ data: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+    route.fulfill(json([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }])),
+  )
+  return order
+}
+
+async function mockDashboardWidgets(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: WIDGETS }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+    route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
+  )
 }
 
 test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
@@ -447,37 +503,7 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: PHONE })
 
   test('WHEN a workshop-order detail renders at 375px THEN tabs, call customer and edit pencils are at least 44×44', async ({ page }, testInfo) => {
-    const order = createMockWorkshopOrder({
-      id: 'w-detail',
-      order_number: 'WO-2026-0044',
-      notes: 'Ölstand prüfen',
-      reported_issue: 'Ölstand niedrig',
-      customer: {
-        id: 'cust-1',
-        type: 'PRIVATE',
-        first_name: 'Pilot',
-        last_name: 'Customer',
-        company_name: null,
-        email: 'pilot.customer@example.com',
-        phone: '+43 1 234567',
-      },
-    })
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) => route.fulfill(json(order)))
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
-      route.fulfill(json({ data: [] })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
-      route.fulfill(json({ data: [] })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
-      route.fulfill(json([])),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
-      route.fulfill(json({ data: [] })),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill(json([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }])),
-    )
+    const order = await mockWorkshopOrderDetail(page)
 
     await page.setViewportSize(PHONE)
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
@@ -516,7 +542,8 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     const desktopTab = await box(tabs.first())
     expect(desktopTab.height, 'workshop tab desktop height').toBeLessThan(44)
     const desktopCall = await box(call)
-    expect(Math.round(desktopCall.height), 'call customer desktop height').toBe(32)
+    // AUT-1262: the rule follows the coarse pointer, so a touch device keeps 44px at any width; mouse density is asserted in the non-touch tests.
+    expect(Math.round(desktopCall.height), 'call customer height on a coarse pointer at desktop width').toBeGreaterThanOrEqual(44)
     await call.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'workshop-order-detail-targets-de-1280')
   })
@@ -619,15 +646,6 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     await expect(page.locator('[data-sidebar="menu-button"]').first()).toBeVisible()
   }
 
-  async function mockWidgetGrid(page: Page) {
-    await page.addInitScript((value) => {
-      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
-    }, WIDGETS)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
-      route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
-    )
-  }
-
   test('WHEN the nav drawer is opened at 375 and 390 THEN every menu row and group header is at least 44 px high', async ({ page }, testInfo) => {
     for (const width of WIDTHS) {
       await openNavDrawer(page, width)
@@ -660,7 +678,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
   })
 
   test('WHEN the dashboard chart toggles are measured at 375 and 390 THEN each toggle is at least 44 px high', async ({ page }, testInfo) => {
-    await mockWidgetGrid(page)
+    await mockDashboardWidgets(page)
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/dashboard')
@@ -896,13 +914,18 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       const actions = page.locator('[role="presentation"] button').filter({ hasText: /.+/ })
       const count = await actions.count()
       expect(count, `Pickerl row actions at ${width}px`).toBeGreaterThanOrEqual(3)
-      const boxes: { y: number; x: number; height: number; width: number }[] = []
       for (let index = 0; index < count; index += 1) {
         const action = actions.nth(index)
         const measured = await box(action)
-        boxes.push(measured)
         expect(measured.height, `Pickerl action "${(await action.innerText()).trim()}" at ${width}px`).toBeGreaterThanOrEqual(44)
       }
+      // Measured in one pass: scrolling a lower button into view must not shift the boxes taken before it.
+      const boxes = await actions.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { x, y, width: w, height } = node.getBoundingClientRect()
+          return { x, y, width: w, height }
+        }),
+      )
       for (let index = 1; index < boxes.length; index += 1) {
         const previous = boxes[index - 1]
         const current = boxes[index]
@@ -929,4 +952,71 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     }
     await shot(page, testInfo, 'finance-settings-tabs-de-390')
   })
+})
+
+/** AUT-1262: the 44px rule follows the input type (`pointer: coarse`), not the width, so a touch tablet gets it too. */
+test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('WHEN the dashboard renders at 768x1024 with touch THEN every button and link in main is at least 44px', async ({ page }, testInfo) => {
+    await mockDashboardWidgets(page)
+    await new AutoCorePage(page, '').navigate('/dashboard')
+    await expect(page.getByRole('link', { name: deWorkshop.kpi.reportLink })).toBeVisible()
+    const targets = page.locator('main button:visible, main a:visible, main [role=link]:visible')
+    const count = await targets.count()
+    expect(count).toBeGreaterThan(0)
+    for (let index = 0; index < count; index += 1) {
+      const target = targets.nth(index)
+      const measured = await box(target)
+      const label = ((await target.getAttribute('aria-label')) ?? (await target.innerText())).trim().slice(0, 40)
+      expect(measured.height, `dashboard target "${label}" height at 768px touch`).toBeGreaterThanOrEqual(44)
+    }
+    const remove = page.locator('.dashboard-widgets-grid').getByRole('button', { name: /entfernen|remove/i }).first()
+    const removeBox = await box(remove)
+    expect(removeBox.width, 'widget remove width at 768px touch').toBeGreaterThanOrEqual(44)
+    expect(removeBox.height, 'widget remove height at 768px touch').toBeGreaterThanOrEqual(44)
+    const toggle = page.locator('#main-content').getByRole('button', { name: deCommon.sidebar.toggle })
+    const toggleBox = await box(toggle)
+    expect(toggleBox.width, 'sidebar toggle width at 768px touch').toBeGreaterThanOrEqual(44)
+    expect(toggleBox.height, 'sidebar toggle height at 768px touch').toBeGreaterThanOrEqual(44)
+    const iconButtons = page.locator('main button:visible').filter({ has: page.locator('svg') }).filter({ hasNotText: /\S/ })
+    const iconCount = await iconButtons.count()
+    for (let index = 0; index < iconCount; index += 1) {
+      const icon = iconButtons.nth(index)
+      const label = ((await icon.getAttribute('aria-label')) ?? 'icon button').slice(0, 40)
+      expect((await box(icon)).width, `icon button "${label}" width at 768px touch`).toBeGreaterThanOrEqual(44)
+    }
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await shot(page, testInfo, 'dashboard-touch-targets-de-768')
+  })
+
+  for (const viewport of [{ width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+    test(`WHEN a workshop order detail renders at ${viewport.width}px with touch THEN inputs, selects and the sidebar rows are at least 44px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const order = await mockWorkshopOrderDetail(page)
+      await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
+      await expect(page.getByRole('link', { name: deWorkshop.orderHeader.callCustomer })).toBeVisible()
+      await page.getByRole('button', { expanded: false, name: /General Inspection/ }).first().click()
+      const actualHours = page.getByLabel(deWorkshop.taskLineEditor.actualHoursAria)
+      await expect(actualHours).toBeVisible()
+      const actualBox = await box(actualHours)
+      expect(actualBox.height, `Ist-Stunden height at ${viewport.width}px touch`).toBeGreaterThanOrEqual(44)
+      expect(await actualHours.evaluate((element) => getComputedStyle(element).fontSize), 'Ist-Stunden font size on touch').toBe('16px')
+      await shot(page, testInfo, `task-actual-hours-touch-de-${viewport.width}`)
+      const fields = page.locator('main input:not([type=checkbox]):not([type=radio]):not([type=hidden]):visible, main [role=combobox]:visible, main [aria-haspopup]:visible')
+      const count = await fields.count()
+      expect(count, 'work order detail has fields').toBeGreaterThan(0)
+      for (let index = 0; index < count; index += 1) {
+        const field = fields.nth(index)
+        const label = ((await field.getAttribute('aria-label')) ?? (await field.getAttribute('placeholder')) ?? 'field').slice(0, 40)
+        expect((await box(field)).height, `field "${label}" height at ${viewport.width}px touch`).toBeGreaterThanOrEqual(44)
+      }
+      const rows = page.locator('[data-sidebar="menu-button"]:visible')
+      const rowCount = await rows.count()
+      for (let index = 0; index < rowCount; index += 1) {
+        expect((await box(rows.nth(index))).height, `sidebar row ${index} at ${viewport.width}px touch`).toBeGreaterThanOrEqual(44)
+      }
+      await shot(page, testInfo, `workshop-order-detail-fields-touch-de-${viewport.width}`)
+    })
+  }
 })

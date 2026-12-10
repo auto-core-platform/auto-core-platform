@@ -8,6 +8,8 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
+  MaxLength,
   IsUUID,
   Max,
   Min,
@@ -47,6 +49,32 @@ export class BankStatementImportResponseDto {
 
   @ApiProperty()
   deduplicated!: boolean;
+}
+
+export class BankTransactionAllocationDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Payment id; pass as allocationId to undo.',
+  })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  invoice_id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  invoice_number!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  customer_name!: string | null;
+
+  @ApiProperty({ example: '204.00' })
+  amount!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  confirmed_by_name!: string | null;
+
+  @ApiProperty()
+  confirmed_at!: string;
 }
 
 export class BankTransactionItemDto {
@@ -117,11 +145,82 @@ export class BankTransactionItemDto {
   @ApiProperty({ type: String, nullable: true })
   latest_allocation_invoice_number!: string | null;
 
+  @ApiProperty({ type: [BankTransactionAllocationDto] })
+  allocations!: BankTransactionAllocationDto[];
+
   @ApiProperty()
   createdAt!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Reason given when a credit was manually ignored.',
+  })
+  ignored_reason!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Email of the user who ignored the credit.',
+  })
+  ignored_by!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the credit was ignored (ISO timestamp).',
+  })
+  ignored_at!: string | null;
 }
 
-export class ListBankTransactionsQueryDto {
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Filters shared by the transaction list and its summary. */
+export class BankTransactionFilterQueryDto {
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description:
+      'Name, reference, bank reference or exact amount; terms are ANDed.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-01' })
+  @IsOptional()
+  @Matches(ISO_DATE)
+  dateFrom?: string;
+
+  @ApiPropertyOptional({ example: '2026-11-30' })
+  @IsOptional()
+  @Matches(ISO_DATE)
+  dateTo?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  legal_entity_id?: string;
+}
+
+export class BankTransactionSummaryDto {
+  @ApiProperty()
+  unmatchedCount!: number;
+
+  @ApiProperty({
+    example: '2326.80',
+    description: 'Sum of the credit amounts not yet allocated.',
+  })
+  unmatchedOpenAmount!: string;
+
+  @ApiProperty()
+  matchedCount!: number;
+
+  @ApiProperty()
+  ignoredCount!: number;
+}
+
+export class ListBankTransactionsQueryDto extends BankTransactionFilterQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -145,11 +244,6 @@ export class ListBankTransactionsQueryDto {
   @IsEnum(BankTransactionStatus)
   status?: BankTransactionStatus;
 
-  @ApiPropertyOptional({ format: 'uuid' })
-  @IsOptional()
-  @IsUUID()
-  legal_entity_id?: string;
-
   @ApiPropertyOptional({
     description:
       'With status UNMATCHED: also list MATCHED credits that still have an unallocated remainder.',
@@ -158,6 +252,15 @@ export class ListBankTransactionsQueryDto {
   @Transform(({ value }) => value === true || value === 'true')
   @IsBoolean()
   includePartial?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['CREDIT', 'DEBIT'],
+    description:
+      'Only credits (incoming) or only debits (outgoing, skipped on import).',
+  })
+  @IsOptional()
+  @IsIn(['CREDIT', 'DEBIT'])
+  direction?: 'CREDIT' | 'DEBIT';
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
   @IsOptional()
@@ -171,4 +274,112 @@ export class ListBankTransactionsResponseDto {
 
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
+}
+
+export class BookingPeriodDto {
+  @ApiProperty({ example: '2026-12-01' })
+  from!: string;
+
+  @ApiProperty({ example: '2026-12-05' })
+  to!: string;
+}
+
+export class BankStatementImportItemDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  legal_entity_id!: string;
+
+  @ApiProperty()
+  receiving_iban!: string;
+
+  @ApiProperty()
+  file_name!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  statement_id!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  uploaded_by!: string | null;
+
+  @ApiProperty()
+  imported_count!: number;
+
+  @ApiProperty()
+  duplicate_count!: number;
+
+  @ApiProperty()
+  total_entries!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-01',
+    description: 'Earliest booking date of the import; null without entries.',
+  })
+  booking_from!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-05' })
+  booking_to!: string | null;
+
+  @ApiProperty()
+  createdAt!: string;
+}
+
+export class ListBankStatementImportsQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined || value === '' ? undefined : Number(value),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ description: 'Normalized receiving IBAN.' })
+  @IsOptional()
+  @IsString()
+  receiving_iban?: string;
+}
+
+export class ListBankStatementImportsResponseDto {
+  @ApiProperty({ type: [BankStatementImportItemDto] })
+  data!: BankStatementImportItemDto[];
+
+  @ApiProperty({ type: ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
+}
+
+export class BankImportAccountDto {
+  @ApiProperty({ format: 'uuid' })
+  legal_entity_id!: string;
+
+  @ApiProperty()
+  receiving_iban!: string;
+
+  @ApiProperty({ type: BankStatementImportItemDto })
+  last_import!: BankStatementImportItemDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-12-05',
+    description: 'Latest booking date across all imports of the account.',
+  })
+  booked_until!: string | null;
+
+  @ApiProperty({ type: [BookingPeriodDto] })
+  gaps!: BookingPeriodDto[];
+}
+
+export class BankImportAccountsResponseDto {
+  @ApiProperty({ type: [BankImportAccountDto] })
+  data!: BankImportAccountDto[];
 }

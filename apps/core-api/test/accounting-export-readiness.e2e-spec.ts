@@ -403,6 +403,8 @@ describe('Accounting export readiness (e2e)', () => {
       documentCount: 6,
       exportableCount: 3,
       blockedCount: 3,
+      exportableGross: expect.stringMatching(/^-?\d+\.\d{2}$/),
+      blockedGross: expect.stringMatching(/^-?\d+\.\d{2}$/),
       documentKinds: [
         {
           kind: 'INVOICE',
@@ -418,6 +420,12 @@ describe('Accounting export readiness (e2e)', () => {
         },
         {
           kind: 'STOCK_ADJUSTMENT',
+          documentCount: 0,
+          exportableCount: 0,
+          blockedCount: 0,
+        },
+        {
+          kind: 'PURCHASE_INVOICE',
           documentCount: 0,
           exportableCount: 0,
           blockedCount: 0,
@@ -443,6 +451,40 @@ describe('Accounting export readiness (e2e)', () => {
       lockDate: null,
       exportProfile: { configured: true, canGenerate: true },
     });
+  });
+
+  it('RD-01b: reports the fiscal year start from the profile, else the finance settings', async () => {
+    // Raw SQL: the tenant-isolation extension of the shared client needs a request context.
+    const tenantId = tenantA.tenantId;
+    const setProfileMonth = (month: number | null) =>
+      prisma.$executeRaw`UPDATE "legal_entity_accounting_profiles" SET "fiscal_year_start_month" = ${month} WHERE "tenant_id" = ${tenantId} AND "legal_entity_id" = ${deEntityId}`;
+    const [profileBefore] = await prisma.$queryRaw<
+      { fiscal_year_start_month: number | null }[]
+    >`SELECT "fiscal_year_start_month" FROM "legal_entity_accounting_profiles" WHERE "tenant_id" = ${tenantId} AND "legal_entity_id" = ${deEntityId}`;
+    const settingsBefore = await prisma.$queryRaw<
+      { fiscal_year_start_month: number }[]
+    >`SELECT "fiscal_year_start_month" FROM "finance_settings" WHERE "tenant_id" = ${tenantId}`;
+    const updated =
+      await prisma.$executeRaw`UPDATE "finance_settings" SET "fiscal_year_start_month" = 7 WHERE "tenant_id" = ${tenantId}`;
+    if (updated === 0) {
+      await prisma.$executeRaw`INSERT INTO "finance_settings" ("id", "tenant_id", "fiscal_year_start_month", "workshop_order_prefix", "updatedAt") VALUES (gen_random_uuid()::text, ${tenantId}, 7, 'WA-', now())`;
+    }
+    try {
+      await setProfileMonth(4);
+      const fromProfile = await readinessRequest().expect(200);
+      expect(fromProfile.body.fiscalYearStartMonth).toBe(4);
+
+      await setProfileMonth(null);
+      const fromSettings = await readinessRequest().expect(200);
+      expect(fromSettings.body.fiscalYearStartMonth).toBe(7);
+    } finally {
+      await setProfileMonth(profileBefore.fiscal_year_start_month);
+      if (settingsBefore.length > 0) {
+        await prisma.$executeRaw`UPDATE "finance_settings" SET "fiscal_year_start_month" = ${settingsBefore[0].fiscal_year_start_month} WHERE "tenant_id" = ${tenantId}`;
+      } else {
+        await prisma.$executeRaw`DELETE FROM "finance_settings" WHERE "tenant_id" = ${tenantId}`;
+      }
+    }
   });
 
   it('RD-02: filters by reason and by document type, with a remediable link per document', async () => {
@@ -649,15 +691,86 @@ describe('Accounting export readiness (e2e)', () => {
     expect(own.body.exportProfile).toEqual({
       configured: false,
       canGenerate: false,
+      gaps: [{ code: 'profileMissing' }],
+    });
+  });
+
+  it('RD-06b: counts unmapped source categories from the own tenant only', async () => {
+    const tenantAPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    await tenantAPrisma.revenueGroup.createMany({
+      data: ['rd06b-a1', 'rd06b-a2', 'rd06b-a3'].map((name) => ({
+        tenant_id: tenantA.tenantId,
+        name,
+        tax_rate: 20,
+        account_number: '4000',
+      })),
+    });
+    const tenantBPrisma = createTenantAwarePrisma(prisma, tenantB.tenantId);
+    await tenantBPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'rd06b-b1',
+        tax_rate: 20,
+        account_number: '4000',
+      },
+    });
+    const entityB = await tenantBPrisma.legalEntity.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        name: 'Graz Motors GmbH',
+        country_iso: 'AT',
+        is_active: true,
+        address_street: 'Hauptplatz 1',
+        address_zip: '8010',
+        address_city: 'Graz',
+        tax_number: 'ATU87654321',
+        payment_terms_days: 14,
+        payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+      },
+    });
+    await tenantBPrisma.legalEntityAccountingProfile.create({
+      data: {
+        tenant_id: tenantB.tenantId,
+        legal_entity_id: entityB.id,
+        profile_code: 'ACP-RZL-AT-EUR-1',
+        is_enabled: false,
+        account_length: 5,
+        default_debtor_account: '20000',
+        mapping_rules: [],
+      },
+    });
+
+    const response = await readinessRequest(
+      { legalEntityId: entityB.id },
+      authTokenB,
+    ).expect(200);
+
+    // Tenant B's own revenue groups plus the three fixed categories; tenant A's
+    // groups must not leak in.
+    const ownGroups = await tenantBPrisma.revenueGroup.count();
+    const mappingGap = response.body.exportProfile.gaps.find(
+      (gap: { code: string }) => gap.code === 'missingSourceMappings',
+    );
+    expect(mappingGap).toEqual({
+      code: 'missingSourceMappings',
+      count: ownGroups + 3,
+    });
+    expect(response.body.exportProfile.gaps).toContainEqual({
+      code: 'inactive',
     });
   });
 
   it('RD-07: rejects fiscal-year-spanning periods, unknown filters and oversized pages', async () => {
-    const crossYear = await readinessRequest({
-      dateFrom: '2026-12-01',
-      dateTo: '2027-01-31',
+    const range = { dateFrom: '2026-12-01', dateTo: '2027-01-31' };
+    const crossYear = await readinessRequest(range).expect(422);
+    expect(crossYear.body.code).toBe('EXPORT_RANGE_CROSSES_FISCAL_YEAR');
+    expect(crossYear.body.fiscalYearStartMonth).toBe('1');
+
+    const reversed = await readinessRequest({
+      dateFrom: range.dateTo,
+      dateTo: range.dateFrom,
     }).expect(422);
-    expect(crossYear.body.code).toBe('EXPORT_INVALID_RANGE');
+    expect(reversed.body.code).toBe('EXPORT_RANGE_REVERSED');
 
     await readinessRequest({ reason: 'NOT_A_REASON' }).expect(400);
     await readinessRequest({ limit: 500 }).expect(400);

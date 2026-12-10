@@ -1,0 +1,40 @@
+---
+title: "Receivables"
+description: "See open invoices by due date, filter them, and export CSV."
+---
+
+**Receivables** under **Finance** shows what customers still owe. The subtitle is **As of** with the date. This page is separate from **Legacy open items**.
+
+<Steps>
+  <Step title="Open receivables">
+    Sidebar → **Finance** → **Receivables**.
+  </Step>
+  <Step title="Read the totals">
+    **Open** and **Of which overdue**. Other currencies appear as *… in other currency, not summed* and are left out of the total. **Aging**: **Not due**, **1–30 days**, **31–60 days**, **61–90 days**, **Over 90 days**. Choosing a bucket filters the list.
+  </Step>
+  <Step title="Invoices or customers">
+    Tab **Invoices** or **Customers**.
+  </Step>
+</Steps>
+
+## Invoices
+
+Columns: **Invoice** (a draft without a number: **No number**), **Due**, **Customer**, **Open**, **Days overdue**, **Age**. Flags: **Payment under review**, **Overpayment**.
+
+**Filters**: **Overdue only**, **Open from (€)**, **Due from**, **Due until**, **Customer type** (**All**, **Private**, **Company**). **Customer selected** marks a customer filter. **Reset** clears the filters. Empty: **No open items.** or **No open items for this filter.**
+
+**Download CSV**. If the export is too large: **The export has more than 50,000 open items. Narrow the filters.** Other failures toast **Export failed.**
+
+When bank reconciliation is on for the tenant, **Match in bank reconciliation** opens it. A partial match keeps the invoice on the list; **Open** shows the remainder. The invoice status stays the issued status.
+
+<Warning>
+Credit notes and payments are not listed here as their own overdue documents. They reduce **Open**. A row is overdue only after its due date; otherwise **Days overdue** is a dash and the age is **Not due**.
+</Warning>
+
+## Customers
+
+Columns: **Customer**, **Invoices**, **Oldest due date**, **Overdue**, **Total open**.
+
+On the customer card the badge shows **Open** and, when something is overdue, **of which overdue** — visible with the same receivables access.
+
+Related: [Invoices](/en/workflows/invoices), [Bank reconciliation](/en/workflows/bank-reconciliation), [Credit notes](/en/workflows/credit-notes).

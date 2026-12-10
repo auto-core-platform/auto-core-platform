@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
@@ -8,7 +8,7 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { TFunction } from 'i18next'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
-import { createHrLeaveCancelAction } from '@/features/actions/hr-actions'
+import { createHrLeaveCancelAction, createHrLeaveEditAction } from '@/features/actions/hr-actions'
 import { i18n } from '@/lib/i18n'
 import { LeaveBookingSheet } from './LeaveBookingSheet'
 
@@ -17,9 +17,14 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+  useLeavePreview: vi.fn(),
+  useUpdateLeave: vi.fn(),
 }))
 
 const holidayMocks = vi.hoisted(() => ({ useWorkshopHolidays: vi.fn() }))
+const plannerMocks = vi.hoisted(() => ({ useWorkshopPlannerBookings: vi.fn(), toastWarning: vi.fn() }))
+
+vi.mock('sonner', () => ({ toast: { warning: plannerMocks.toastWarning, success: vi.fn(), error: vi.fn() } }))
 
 const session = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
@@ -30,11 +35,22 @@ vi.mock('@/access/use-access', () => ({
 vi.mock('@/api/hr', () => ({
   useCreateLeave: apiMocks.useCreateLeave,
   useCreateEmployeeLeave: apiMocks.useCreateEmployeeLeave,
+  useLeavePreview: apiMocks.useLeavePreview,
+  useUpdateLeave: apiMocks.useUpdateLeave,
 }))
 
 vi.mock('@/api/workshop', () => ({
   useWorkshopHolidays: holidayMocks.useWorkshopHolidays,
 }))
+
+vi.mock('./usePlannerBookings', () => ({
+  usePlannerBookings: plannerMocks.useWorkshopPlannerBookings,
+}))
+
+function LocationProbe() {
+  const location = useLocation()
+  return <span data-testid='location'>{location.pathname + location.search}</span>
+}
 
 function holidaysResult(data: Array<{ id: string }>) {
   return { isSuccess: true, data: { data } }
@@ -53,8 +69,8 @@ const foreignBooking = {
 }
 
 const employees = [
-  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const },
-  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const },
+  { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' as const, averageWorkdayMinutes: 480 },
+  { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const, averageWorkdayMinutes: 500 },
 ]
 
 function setupMutations() {
@@ -94,7 +110,11 @@ afterEach(() => {
 
 describe('LeaveBookingSheet', () => {
   beforeEach(() => {
+    // Fixed "today" so literal booking dates below stay valid for the self-booking min date.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-06-01T08:00:00.000Z') })
     holidayMocks.useWorkshopHolidays.mockReturnValue(holidaysResult([{ id: 'h-1' }]))
+    plannerMocks.useWorkshopPlannerBookings.mockReturnValue(null)
+    apiMocks.useLeavePreview.mockReturnValue({ data: undefined, isError: false })
   })
 
   it('defaults the date range to the tenant-local date', () => {
@@ -107,6 +127,76 @@ describe('LeaveBookingSheet', () => {
 
     expect(screen.getByLabelText(deHr.leave.bookingSheet.start)).toHaveValue('2026-08-24')
     expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-08-24')
+  })
+
+  it('moves the end to the new start when the start is set after the end', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-08', initialEndOn: '2026-12-08' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-10')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('min', '2026-12-10')
+  })
+
+  it('keeps a later end when the start moves earlier', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-08', initialEndOn: '2026-12-15' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.start), { target: { value: '2026-12-10' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-12-15')
+  })
+
+  it('blocks submit and flags the end field when the end is before the start', () => {
+    const { createLeave } = setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-10', initialEndOn: '2026-12-10' })
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-08' } })
+
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent(deHr.leave.bookingSheet.endBeforeStart)
+    const submit = screen.getByRole('button', { name: deHr.leave.bookLeave })
+    expect(submit).toBeDisabled()
+    fireEvent.click(submit)
+    expect(createLeave).not.toHaveBeenCalled()
+  })
+
+  it('sets today as the minimum start for self-booking and clamps a past initial range', () => {
+    setupMutations()
+
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-05-20', initialEndOn: '2026-05-21', timezone: 'Europe/Vienna' })
+
+    const start = screen.getByLabelText(deHr.leave.bookingSheet.start)
+    expect(start).toHaveAttribute('min', '2026-06-01')
+    expect(start).toHaveValue('2026-06-01')
+    expect(screen.getByLabelText(deHr.leave.bookingSheet.end)).toHaveValue('2026-06-01')
+  })
+
+  it('lets managers back-date: no minimum and the past range is kept', () => {
+    setupMutations()
+
+    session.role = 'ADMIN'
+    renderSheet({ initialStartOn: '2026-05-20', initialEndOn: '2026-05-21', timezone: 'Europe/Vienna' })
+
+    const start = screen.getByLabelText(deHr.leave.bookingSheet.start)
+    expect(start).not.toHaveAttribute('min')
+    expect(start).toHaveValue('2026-05-20')
+  })
+
+  it('announces the split per calendar year only for a range over New Year', () => {
+    setupMutations()
+    session.role = 'SALES'
+    renderSheet({ initialStartOn: '2026-12-28', initialEndOn: '2027-01-08' })
+
+    expect(screen.getByTestId('leave-year-split')).toHaveTextContent('Wird auf 2026 und 2027 aufgeteilt.')
+
+    fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-31' } })
+    expect(screen.queryByTestId('leave-year-split')).not.toBeInTheDocument()
   })
 
   it('submits self leave with the date range and note', async () => {
@@ -220,13 +310,158 @@ describe('LeaveBookingSheet', () => {
     expect(screen.queryByTestId('leave-holidays-missing')).not.toBeInTheDocument()
   })
 
+  describe('preview', () => {
+    const okPart = { year: 2026, workdays: 8, minutesCharged: 4320, remainingBeforeMinutes: 13500, remainingAfterMinutes: 9180, bookable: true }
+    const okPreview = { workdays: 8, minutesCharged: 4320, bookable: true, parts: [okPart] }
+
+    it('shows workdays and remaining days before and after, and requests it for the selected employee', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({ data: okPreview, isError: false })
+
+      session.role = 'ADMIN'
+      renderSheet({ initialEmployeeId: 'employee-2' })
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · Rest 2026: 25 → 17 Tage')
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(
+        { employeeId: 'employee-2', startOn: '2026-12-21', endOn: '2026-12-31' },
+        true,
+      )
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+    })
+
+    it('requests and shows the preview of a range over New Year with one rest per year', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 8,
+          minutesCharged: 4320,
+          bookable: true,
+          parts: [
+            { ...okPart, workdays: 2, minutesCharged: 1080, remainingAfterMinutes: 12420 },
+            { ...okPart, year: 2027, workdays: 6, minutesCharged: 3240, remainingAfterMinutes: 10260 },
+          ],
+        },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet({ initialStartOn: '2026-12-28', initialEndOn: '2027-01-08' })
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.objectContaining({ startOn: '2026-12-28', endOn: '2027-01-08' }), true)
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('8 Arbeitstage · Rest 2026: 25 → 23 Tage · Rest 2027: 25 → 19 Tage')
+    })
+
+    it('previews for the own employee without an employee id for non-managers', () => {
+      setupMutations()
+
+      session.role = 'SALES'
+      renderSheet()
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(
+        { employeeId: undefined, startOn: '2026-12-21', endOn: '2026-12-31' },
+        true,
+      )
+    })
+
+    it('warns and blocks the booking button when the remaining leave is too small', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: {
+          workdays: 2,
+          minutesCharged: 1080,
+          bookable: false,
+          parts: [{ ...okPart, workdays: 2, minutesCharged: 1080, remainingBeforeMinutes: 0, remainingAfterMinutes: -1080, bookable: false }],
+        },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet()
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('Nicht genug Resturlaub')
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeDisabled()
+    })
+
+    it('says so and blocks the booking button when the range has no workday', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({
+        data: { ...okPreview, workdays: 0, minutesCharged: 0, bookable: false },
+        isError: false,
+      })
+
+      session.role = 'ADMIN'
+      renderSheet()
+
+      expect(screen.getByTestId('leave-preview')).toHaveTextContent('Keine Arbeitstage im Zeitraum')
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeDisabled()
+    })
+
+    it('keeps booking possible and shows a short note when the preview fails', () => {
+      setupMutations()
+      apiMocks.useLeavePreview.mockReturnValue({ data: undefined, isError: true })
+
+      session.role = 'ADMIN'
+      renderSheet()
+
+      expect(screen.getByTestId('leave-preview-error')).toHaveTextContent('Vorschau nicht verfügbar')
+      expect(screen.getByRole('button', { name: deHr.leave.bookLeave })).toBeEnabled()
+    })
+
+    it.each([
+      ['an unfinished date', '', '2026-12-08'],
+    ])('does not request a preview for %s', (_name, startOn, endOn) => {
+      setupMutations()
+
+      session.role = 'ADMIN'
+      renderSheet({ initialStartOn: startOn, initialEndOn: endOn })
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.anything(), false)
+      expect(screen.queryByTestId('leave-preview')).not.toBeInTheDocument()
+    })
+
+    it('does not request a preview when the end is edited before the start', () => {
+      setupMutations()
+
+      session.role = 'ADMIN'
+      renderSheet({ initialStartOn: '2026-12-10', initialEndOn: '2026-12-10' })
+      fireEvent.change(screen.getByLabelText(deHr.leave.bookingSheet.end), { target: { value: '2026-12-08' } })
+
+      expect(apiMocks.useLeavePreview).toHaveBeenLastCalledWith(expect.anything(), false)
+      expect(screen.queryByTestId('leave-preview')).not.toBeInTheDocument()
+    })
+  })
+
   it('shows the booking detail without actions when no cancel action is given', () => {
     setupMutations()
     session.role = 'SALES'
-    render(<LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />)
+    render(
+      <MemoryRouter>
+        <LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} />
+      </MemoryRouter>,
+    )
 
     expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
+  })
+
+  it('shows the charged leave of a booking in days with the minutes as tooltip', () => {
+    setupMutations()
+    session.role = 'SALES'
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={employees} booking={foreignBooking} /></MemoryRouter>)
+
+    const details = screen.getByTestId('leave-booking-details')
+    expect(within(details).getByText(deHr.leave.bookingSheet.chargedDays)).toBeInTheDocument()
+    expect(within(details).getByText('10 Tage')).toHaveAttribute('title', '5000 Min.')
+    expect(details).not.toHaveTextContent(/5000(?! Min)/)
+  })
+
+  it('shows minutes when the workday of the booking employee is unknown', () => {
+    setupMutations()
+    session.role = 'ACCOUNTING'
+    const unknown = employees.map(({ averageWorkdayMinutes: _ignored, ...rest }) => rest)
+    render(<MemoryRouter><LeaveBookingSheet open onOpenChange={vi.fn()} employee={unknown[0]} employees={unknown} booking={foreignBooking} /></MemoryRouter>)
+
+    expect(within(screen.getByTestId('leave-booking-details')).getByText('5000 Min.')).toBeInTheDocument()
   })
 
   it('cancels a booking of another employee through the registry action after the confirm', () => {
@@ -235,17 +470,17 @@ describe('LeaveBookingSheet', () => {
     const onCancel = vi.fn()
     const action = createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>)
     render(
-      <>
+      <MemoryRouter>
         <LeaveBookingSheet
           open
           onOpenChange={vi.fn()}
           employee={employees[0]}
           employees={employees}
           booking={foreignBooking}
-          cancel={{ action, record: { id: foreignBooking.id, canCancel: true }, context: { onCancel } }}
+          cancel={{ action, record: { id: foreignBooking.id, canCancel: true, canEdit: true }, context: { onCancel, onEdit: vi.fn() } }}
         />
         <EntityActionConfirmHost />
-      </>,
+      </MemoryRouter>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
@@ -263,6 +498,8 @@ describe('LeaveBookingSheet', () => {
     [400, 'LEAVE_SPANS_TWO_YEARS', {}, 'Zeitraum über Jahreswechsel – bitte aufteilen.'],
     [400, 'LEAVE_END_BEFORE_START', {}, 'Ende liegt vor Beginn.'],
     [400, 'LEAVE_NO_WORKDAYS', {}, 'Keine Arbeitstage im Zeitraum.'],
+    [400, 'LEAVE_START_IN_PAST', {}, 'Beginn frühestens heute.'],
+    [400, 'LEAVE_BEFORE_HIRE_DATE', { hiredOn: '2027-01-04' }, 'Urlaub kann nicht vor dem Eintrittsdatum (2027-01-04) beginnen.'],
   ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
     const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })
     apiMocks.useCreateLeave.mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(failure), isPending: false })
@@ -274,5 +511,118 @@ describe('LeaveBookingSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+  })
+
+  it('leaves the edit form through cancel without saving', () => {
+    setupMutations()
+    apiMocks.useUpdateLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    session.role = 'ADMIN'
+    const onEditingChange = vi.fn()
+    render(
+      <MemoryRouter>
+        <LeaveBookingSheet
+          open
+          onOpenChange={vi.fn()}
+          employee={employees[0]}
+          employees={employees}
+          booking={foreignBooking}
+          cancel={{
+            action: createHrLeaveCancelAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
+            record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+            context: { onCancel: vi.fn(), onEdit: vi.fn() },
+            edit: {
+              action: createHrLeaveEditAction(i18n.getFixedT('de', 'hr') as TFunction<'hr'>),
+              record: { id: foreignBooking.id, canCancel: true, canEdit: true },
+              context: { onCancel: vi.fn(), onEdit: vi.fn() },
+              editing: true,
+              onEditingChange,
+            },
+          }}
+        />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(deHr.leave.bookingSheet.editDescription)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookingSheet.cancelEdit }))
+
+    expect(onEditingChange).toHaveBeenCalledWith(false)
+  })
+
+  describe('planned orders warning', () => {
+    const lukasOrder = {
+      orderId: 'o-1',
+      orderNumber: 'WO-2026-0001',
+      status: 'SCHEDULED',
+      occupancyKind: 'BOOKING',
+      bayId: 'bay-1',
+      mechanicId: 'employee-2',
+      mechanicName: 'Grace Hopper',
+      scheduledStartAt: '2026-12-07T06:00:00.000Z',
+      scheduledEndAt: '2026-12-07T08:00:00.000Z',
+      customer: null,
+      vehicle: {},
+    }
+
+    it('toasts all affected orders after booking and the action opens the planner on the first day', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([
+        lukasOrder,
+        { ...lukasOrder, orderId: 'o-2', orderNumber: 'WO-2026-0002', scheduledStartAt: '2026-12-08T06:00:00.000Z' },
+      ])
+
+      session.role = 'ADMIN'
+      render(
+        <MemoryRouter>
+          <LeaveBookingSheet
+            open
+            onOpenChange={vi.fn()}
+            employee={employees[0]}
+            employees={employees}
+            initialEmployeeId='employee-2'
+            initialStartOn='2026-12-07'
+            initialEndOn='2026-12-08'
+            timezone='Europe/Vienna'
+          />
+          <LocationProbe />
+        </MemoryRouter>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+      await waitFor(() =>
+        expect(createEmployeeLeave).toHaveBeenCalledWith({ employeeId: 'employee-2', startOn: '2026-12-07', endOn: '2026-12-08' }),
+      )
+      await waitFor(() => expect(plannerMocks.toastWarning).toHaveBeenCalledTimes(1))
+      const [message, options] = plannerMocks.toastWarning.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }]
+      expect(message).toBe('Gebucht. 2 geplante Aufträge betroffen (WO-2026-0001, WO-2026-0002).')
+      expect(options.action.label).toBe(deHr.leave.bookingSheet.plannedOrders.replan)
+      options.action.onClick()
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/workshop/planner?date=2026-12-07'))
+    })
+
+    it('shows no warning and no toast without planned orders', async () => {
+      const { createEmployeeLeave } = setupMutations()
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([])
+
+      session.role = 'ADMIN'
+      renderSheet()
+      expect(screen.queryByTestId('leave-planned-orders')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+      await waitFor(() => expect(createEmployeeLeave).toHaveBeenCalledWith(expect.objectContaining({ employeeId: employees[0].id })))
+      expect(plannerMocks.toastWarning).not.toHaveBeenCalled()
+    })
+
+    it('sends no planner request for roles without planner read access (403 matrix)', () => {
+      setupMutations()
+      plannerMocks.useWorkshopPlannerBookings.mockReturnValue([lukasOrder])
+
+      session.role = 'TECH'
+      renderSheet()
+
+      for (const call of plannerMocks.useWorkshopPlannerBookings.mock.calls) {
+        expect(call[1]).toBe(false)
+      }
+    })
   })
 })

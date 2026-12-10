@@ -268,6 +268,63 @@ describe('omitInvoiceSnapshot', () => {
     },
   );
 
+  it('reports credited_amount from finalized credit notes only', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-credited',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '120.00',
+      snapshot: null,
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '120.00' },
+        { status: CreditNoteStatus.DRAFT, total_gross: '50.00' },
+      ],
+      payments: [],
+    });
+
+    expect(response.credited_amount).toBe('120.00');
+  });
+
+  it.each([
+    {
+      name: 'paid and fully credited',
+      paid: '161.40',
+      credit: '161.40',
+      gross: '161.40',
+      status: InvoiceStatus.PAID,
+      expected: '161.40',
+      outstanding: '0.00',
+    },
+    {
+      name: 'unpaid and fully credited',
+      paid: '0.00',
+      credit: '100.00',
+      gross: '100.00',
+      status: InvoiceStatus.ISSUED,
+      expected: '0.00',
+      outstanding: '0.00',
+    },
+  ])(
+    'customer_credit_amount for $name invoice (AUT-1349)',
+    ({ paid, credit, gross, status, expected, outstanding }) => {
+      const response = omitInvoiceSnapshot({
+        id: 'invoice-credit',
+        status,
+        total_gross: gross,
+        snapshot: null,
+        credit_notes: [
+          { status: CreditNoteStatus.FINALIZED, total_gross: credit },
+        ],
+        payments:
+          Number(paid) > 0
+            ? [{ status: PaymentStatus.SETTLED, amount: paid }]
+            : [],
+      });
+
+      expect(response.outstanding_amount).toBe(outstanding);
+      expect(response.customer_credit_amount).toBe(expected);
+    },
+  );
+
   it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
     'omits paid_amount and outstanding_amount for %s invoices so no false outstanding is shown',
     (status) => {
@@ -282,6 +339,7 @@ describe('omitInvoiceSnapshot', () => {
 
       expect(response).not.toHaveProperty('paid_amount');
       expect(response).not.toHaveProperty('outstanding_amount');
+      expect(response).not.toHaveProperty('customer_credit_amount');
       expect(response).not.toHaveProperty('credit_notes');
       expect(response).not.toHaveProperty('payments');
     },

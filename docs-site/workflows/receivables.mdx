@@ -1,0 +1,40 @@
+---
+title: "Offene Posten"
+description: "Offene Rechnungen nach Fälligkeit sehen, filtern und als CSV exportieren."
+---
+
+**Offene Posten** unter **Finanzen** zeigt, was Kunden noch schulden. Stand im Untertitel: **Stand** mit dem Datum. Die Seite ist von **Offene Posten Vorsystem** getrennt.
+
+<Steps>
+  <Step title="Offene Posten öffnen">
+    Seitenleiste → **Finanzen** → **Offene Posten**.
+  </Step>
+  <Step title="Summen lesen">
+    **Offen** und **Davon überfällig**. Fremdwährung steht daneben als *… in Fremdwährung, nicht summiert* und fließt nicht in die Summe. **Altersstruktur**: **Nicht fällig**, **1–30 Tage**, **31–60 Tage**, **61–90 Tage**, **Über 90 Tage**. Ein Klick auf einen Bucket filtert die Liste.
+  </Step>
+  <Step title="Rechnungen oder Kunden">
+    Tab **Rechnungen** oder **Kunden**.
+  </Step>
+</Steps>
+
+## Rechnungen
+
+Spalten: **Rechnung** (Entwurf ohne Nummer: **Ohne Nummer**), **Fällig**, **Kunde**, **Offen**, **Tage überfällig**, **Alter**. Flags: **Zahlung in Prüfung**, **Überzahlung**.
+
+Filter **Filter**: **Nur überfällig**, **Offen ab (€)**, **Fällig ab**, **Fällig bis**, **Kundenart** (**Alle**, **Privat**, **Firma**). **Kunde gewählt** zeigt einen Kundenfilter. **Zurücksetzen** leert die Filter. Leer: **Keine offenen Posten.** bzw. **Keine offenen Posten für diesen Filter.**
+
+**CSV exportieren**. Schlägt der Export wegen der Menge fehl: **Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.** Toast bei einem anderen Fehler: **Export fehlgeschlagen.**
+
+Ist der Bankabgleich für den Mandanten an, führt **Im Bankabgleich zuordnen** dorthin. Eine Teilzuordnung lässt die Rechnung in der Liste; **Offen** zeigt den Restbetrag. Der Rechnungsstatus bleibt der ausgestellte Status.
+
+<Warning>
+Gutschriften und Zahlungen erscheinen hier nicht als eigene überfällige Belege. Sie mindern **Offen**. Überfällig wird nur, was ein Fälligkeitsdatum überschritten hat; sonst steht bei **Tage überfällig** ein Gedankenstrich und das Alter **Nicht fällig**.
+</Warning>
+
+## Kunden
+
+Spalten: **Kunde**, **Rechnungen**, **Älteste Fälligkeit**, **Überfällig**, **Offen gesamt**.
+
+Auf der Kundenkarte zeigt das Badge **Offen** und, wenn etwas überfällig ist, **davon überfällig** — sichtbar mit demselben Lesezugriff auf offene Posten.
+
+Verwandt: [Rechnungen](/workflows/invoices), [Bankabgleich](/workflows/bank-reconciliation), [Gutschriften](/workflows/credit-notes).

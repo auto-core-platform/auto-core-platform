@@ -15,6 +15,14 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 
+/** A phone-booked §57a order may omit km/fuel (the real intake records them); a sent value is still validated. */
+function isPhoneBookedPickerlWithout(
+  dto: CreateWorkshopOrderDto,
+  value: number | undefined,
+): boolean {
+  return dto.createPickerlTask === true && value === undefined;
+}
+
 export class CreateWorkshopOrderDto {
   @ApiPropertyOptional({
     description:
@@ -23,6 +31,14 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   @IsBoolean()
   createPickerlTask?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Confirms creating a §57a order although one is already open for the vehicle at another site.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmPickerlOtherSite?: boolean;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @ValidateIf(
@@ -59,7 +75,7 @@ export class CreateWorkshopOrderDto {
 
   @ApiPropertyOptional({
     enum: [WorkshopOrderStatus.SCHEDULED, WorkshopOrderStatus.INTAKE],
-    enumName: 'WorkshopOrderStatus',
+    enumName: 'WorkshopOrderCreateStatus',
   })
   @IsOptional()
   @IsIn([WorkshopOrderStatus.SCHEDULED, WorkshopOrderStatus.INTAKE])
@@ -88,7 +104,8 @@ export class CreateWorkshopOrderDto {
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
-      dto.status !== WorkshopOrderStatus.SCHEDULED,
+      dto.status !== WorkshopOrderStatus.SCHEDULED &&
+      !isPhoneBookedPickerlWithout(dto, dto.odometer),
   )
   @IsInt()
   @Min(0)
@@ -97,7 +114,9 @@ export class CreateWorkshopOrderDto {
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
-      dto.status !== WorkshopOrderStatus.SCHEDULED,
+      dto.status !== WorkshopOrderStatus.SCHEDULED &&
+      dto.purpose !== WorkshopOrderPurpose.STOCK_PREP &&
+      !isPhoneBookedPickerlWithout(dto, dto.fuelLevel),
   )
   @IsInt()
   @Min(0)

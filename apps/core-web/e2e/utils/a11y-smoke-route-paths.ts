@@ -16,11 +16,13 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'settings: overview': '/settings',
   'settings: finance': '/settings/finance',
   'settings: brands': '/settings/brands',
+  'settings: legal entity accounting': '/settings/legal-entities/le-a11y-1/accounting',
   'settings: storage locations': '/settings/locations',
   'settings: labor': '/settings/labor',
   'customers list with add customer dialog open': '/customers',
   'sales orders list': '/sales-orders',
   'purchase orders list': '/purchase-orders',
+  'parts shortage queue': '/purchase-orders/shortages',
   'inventory list': '/inventory',
   'vehicle stock list': '/vehicle-stock',
   'vendors list': '/vendors',
@@ -33,6 +35,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'receivables': '/finance/receivables',
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
+  'mechanic leave': '/mechanic/leave',
 } as const;
 
 export const A11Y_SMOKE_ROUTE_PATHS: readonly string[] = Object.values(A11Y_SMOKE_PATHS_BY_NAME);

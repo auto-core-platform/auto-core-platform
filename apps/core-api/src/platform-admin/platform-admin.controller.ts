@@ -21,9 +21,11 @@ import {
   InvitePlatformTenantAdminDto,
   ListPlatformTenantsQueryDto,
   PlatformTenantListResponseDto,
+  PlatformTenantMemberResponseDto,
   PlatformTenantResponseDto,
   UpdatePlatformTenantDto,
 } from './dto/platform-tenant.dto.js';
+import { PlatformTenantHistoryResponseDto } from './dto/platform-tenant-history.dto.js';
 import { PlatformAdminService } from './platform-admin.service.js';
 
 @ApiTags('platform-tenants')
@@ -41,8 +43,17 @@ export class PlatformAdminController {
 
   @Post()
   @ApiCreatedResponse({ type: PlatformTenantResponseDto })
-  create(@Body() dto: CreatePlatformTenantDto) {
-    return this.platformAdminService.create(dto);
+  create(
+    @Body() dto: CreatePlatformTenantDto,
+    @Req() request: Request & { user: AuthenticatedUser },
+  ) {
+    return this.platformAdminService.create(dto, request.user);
+  }
+
+  @Get(':id/members')
+  @ApiOkResponse({ type: [PlatformTenantMemberResponseDto] })
+  listMembers(@Param('id', ParseUUIDPipe) id: string) {
+    return this.platformAdminService.listMembers(id);
   }
 
   @Post(':id/members/invite')
@@ -60,8 +71,14 @@ export class PlatformAdminController {
   update(
     @Param('id') id: string,
     @Body() dto: UpdatePlatformTenantDto,
-    @Req() request: Request & { user?: AuthenticatedUser },
+    @Req() request: Request & { user: AuthenticatedUser },
   ) {
-    return this.platformAdminService.update(id, dto, request.user?.tenantId);
+    return this.platformAdminService.update(id, dto, request.user);
+  }
+
+  @Get(':id/history')
+  @ApiOkResponse({ type: PlatformTenantHistoryResponseDto })
+  findHistory(@Param('id', ParseUUIDPipe) id: string) {
+    return this.platformAdminService.findHistory(id);
   }
 }

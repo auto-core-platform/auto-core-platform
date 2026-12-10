@@ -41,4 +41,15 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
     **Download PDF** uses the customer’s stored language (preferred language on the customer, else tenant default). Amounts on German invoice PDFs use Austrian formatting (thousands with a dot, decimals with a comma); net line totals are consistent on the PDF.
     Converting VAT-inclusive workshop prices to net prices can leave a rounding difference. The PDF shows it as **Rounding** before the gross total. VAT is calculated on the net subtotal for each rate.
   </Accordion>
+  <Accordion title="Paid, open and split">
+    The list shows **Paid** and **Outstanding** (**Paid: … · Outstanding: …**). A partial payment is **Partially paid**. The same amounts appear on the detail.
+
+    When **Split invoicing** / **Split by cost bearer** is on under Finance, each order line has a **Cost bearer**. **Issue invoice** can create several invoices (toast **… invoices created**).
+
+    Workshop settlement and a vehicle sale ask before issuing. In settlement the title and button are **Issue invoice**, with *The invoice number is assigned permanently.* and **Recipient**. On a sale: **Issue invoice?** and **Confirm and issue**.
+
+    On an issued invoice from a sales order, **Settlement** shows **Payment method** **Cash** or **Card** when fiscal settlement is on. Otherwise it reads **Fiscal settlement disabled.**
+
+    A link with a status filter opens the list on that filter. Unknown values: **Unknown status filter ignored:** If the order already has a draft, **Open invoice draft** opens it; the toast is **Order already has an invoice**.
+  </Accordion>
 </AccordionGroup>

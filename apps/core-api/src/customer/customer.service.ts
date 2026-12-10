@@ -185,6 +185,9 @@ async function getCustomerReferenceCounts(
   };
 }
 
+/** Upper bound for callers of `findAll` that pass neither `skip` nor `take` (AUT-1581). */
+const CUSTOMER_FIND_ALL_MAX_TAKE = 100;
+
 @Injectable()
 export class CustomerService {
   constructor(
@@ -306,10 +309,18 @@ export class CustomerService {
       restricted,
     );
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
-      ? { ...params, where: { AND: [params.where ?? {}, searchWhere] } }
+      ? {
+          ...params,
+          where: { AND: [params.where ?? {}, searchWhere] },
+          take: Math.min(
+            params.take ?? CUSTOMER_FIND_ALL_MAX_TAKE,
+            CUSTOMER_FIND_ALL_MAX_TAKE,
+          ),
+        }
       : {
           where: searchWhere,
           orderBy: [{ company_name: 'asc' }, { last_name: 'asc' }],
+          take: CUSTOMER_FIND_ALL_MAX_TAKE,
         };
     const result = await queryTenantCustomers(this.prisma, tenantId, query);
     const activeDefs = this.customFields
@@ -415,34 +426,59 @@ export class CustomerService {
       this.tenantContext.getAuthenticatedUser?.()?.role,
     );
 
-    const validatedCustomFields =
+    const customFieldsIncoming =
       updateCustomerDto.custom_fields !== undefined && this.customFields
-        ? await this.customFields.prepareEntityCustomFieldsWrite(
-            CustomFieldEntity.CUSTOMER,
-            existing.custom_fields,
-            updateCustomerDto.custom_fields,
-          )
+        ? updateCustomerDto.custom_fields
         : undefined;
-
-    const data = buildCustomerUpdateData(
-      existing.email,
-      updateCustomerDto,
-      blockUpdate,
-      validatedCustomFields,
-    );
+    const buildData = (validatedCustomFields?: Prisma.InputJsonValue) =>
+      withPhoneDigits(
+        buildCustomerUpdateData(
+          existing.email,
+          updateCustomerDto,
+          blockUpdate,
+          validatedCustomFields,
+        ),
+      );
 
     const updated = await mapEmailTaken(
       () =>
-        this.prisma.customer.update({
-          where: { id },
-          data: withPhoneDigits(data),
-        }),
+        customFieldsIncoming !== undefined && this.customFields
+          ? this.updateWithLockedCustomFields(
+              id,
+              customFieldsIncoming,
+              this.customFields,
+              buildData,
+            )
+          : this.prisma.customer.update({
+              where: { id },
+              data: buildData(),
+            }),
       this.prisma,
       tenantId,
       updateCustomerDto.email,
       id,
     );
     return this.maskCustomerCustomFields(updated);
+  }
+
+  /** Lock, merge and write custom_fields in one transaction (no lost updates). */
+  private updateWithLockedCustomFields(
+    id: string,
+    incoming: Record<string, unknown>,
+    customFields: CustomFieldsService,
+    buildData: (
+      validated: Prisma.InputJsonValue,
+    ) => Prisma.CustomerUncheckedUpdateInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const validated = await customFields.prepareEntityCustomFieldsWriteInTx(
+        tx,
+        CustomFieldEntity.CUSTOMER,
+        id,
+        incoming,
+      );
+      return tx.customer.update({ where: { id }, data: buildData(validated) });
+    });
   }
 
   async liftLegacyRestriction(id: string) {

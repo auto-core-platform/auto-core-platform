@@ -3,6 +3,7 @@
  * "Today" is the Europe/Vienna calendar day. Stored `@db.Date` values are compared by the
  * calendar day they hold (their UTC date), the same way compute-gewaehrleistung.ts reads them.
  */
+import { BadRequestException } from '@nestjs/common';
 
 /** A Basisfrist is "expiring soon" within the shortest due-list window (`endsWithinDays=30`). */
 export const GEWAEHRLEISTUNG_EXPIRING_SOON_DAYS = 30;
@@ -34,6 +35,40 @@ export function gewaehrleistungDueWindow(
     windowStart: new Date(`${today}T00:00:00.000Z`),
     windowEnd: new Date(`${addIsoDays(today, endsWithinDays)}T23:59:59.999Z`),
   };
+}
+
+/** The "expired" view: Basisfrist ended on one of the last `expiredWithinDays` days, today excluded (still running). */
+export function gewaehrleistungExpiredWindow(
+  today: string,
+  expiredWithinDays: number,
+) {
+  return {
+    windowStart: new Date(
+      `${addIsoDays(today, -expiredWithinDays)}T00:00:00.000Z`,
+    ),
+    windowEnd: new Date(`${addIsoDays(today, -1)}T23:59:59.999Z`),
+  };
+}
+
+export type GewaehrleistungDueRange = {
+  endsWithinDays?: 30 | 60 | 90;
+  expiredWithinDays?: 30;
+};
+
+/** Exactly one of the two ranges selects the window; both or neither is a 400. */
+export function resolveGewaehrleistungDueWindow(
+  today: string,
+  range: GewaehrleistungDueRange,
+) {
+  const { endsWithinDays, expiredWithinDays } = range;
+  if ((endsWithinDays === undefined) === (expiredWithinDays === undefined)) {
+    throw new BadRequestException(
+      'Provide exactly one of endsWithinDays or expiredWithinDays',
+    );
+  }
+  return expiredWithinDays === undefined
+    ? gewaehrleistungDueWindow(today, endsWithinDays as number)
+    : gewaehrleistungExpiredWindow(today, expiredWithinDays);
 }
 
 function storedDay(value: Date): string {

@@ -138,6 +138,34 @@ export async function assertInvoicePdfViaApi(
   expect(pdfBody.subarray(0, 5).toString('utf8')).toBe('%PDF-')
 }
 
+export async function downloadFinalizedCreditNotePdf(page: Page): Promise<string> {
+  const creditNoteId = page.url().split('/').pop() ?? ''
+  const downloadPromise = page.waitForEvent('download', { timeout: 90_000 })
+  await page.getByRole('button', { name: DE_FULLSTACK_FINANCE.print, exact: true }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toMatch(/^credit_note_.*\.pdf$/)
+  await expect(page.getByText(DE_FULLSTACK_FINANCE.creditNotePdfSuccess)).toBeVisible({
+    timeout: 90_000,
+  })
+  return creditNoteId
+}
+
+export async function assertCreditNotePdfViaApi(
+  request: APIRequestContext,
+  fixture: E2eFullstackFixture,
+  creditNoteId: string,
+): Promise<void> {
+  const apiBase = `http://127.0.0.1:${E2E_FULLSTACK_API_PORT}/api`
+  const pdfResponse = await request.get(`${apiBase}/credit-notes/${creditNoteId}/pdf`, {
+    headers: {
+      Authorization: `Bearer ${fixture.authToken}`,
+      Accept: 'application/pdf',
+    },
+  })
+  expect(pdfResponse.ok()).toBeTruthy()
+  expect((await pdfResponse.body()).subarray(0, 5).toString('utf8')).toBe('%PDF-')
+}
+
 export async function createAndFinalizeCreditNote(
   page: Page,
   invoiceId: string,

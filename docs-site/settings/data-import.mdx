@@ -15,7 +15,7 @@ Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
     Stellen Sie sicher, dass Ihre Importquelle (z. B. „Legacy-DMS") unter **Importquellen** angelegt ist. Eine Quelle kann als Standard markiert werden — sie ist dann im Assistenten vorausgewählt.
   </Step>
   <Step title="Entitätstyp wählen">
-    **Kunden**, **Fahrzeuge**, **Lieferantenpreisliste** oder **Arbeitswerte** wählen und bei Bedarf die Vorlage für Spaltennamen herunterladen. Bei Fahrzeugen enthält die Vorlage die Spalte **Erstzulassung** (Datum wie `TT.MM.JJJJ` oder ISO-Tag).
+    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ` oder ISO-Tag).
   </Step>
   <Step title="Hochladen und Probelauf">
     CSV hochladen. Zuerst einen **Probelauf** ausführen. Beheben Sie Validierungsfehler in der Datei, bevor Sie den Live-Import starten.
@@ -37,7 +37,13 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
     Jede Importquelle ist ein normalisierter Schlüssel (Kleinbuchstaben, Ziffern, Bindestriche, Unterstriche; max. 64 Zeichen pro Segment) mit einem Anzeigenamen. Kanonische Migrationsschlüssel behalten ihre Manifest-Form `source_name:source_company_code` (ein Doppelpunkt, jedes Segment max. 64 Zeichen). Der Assistent zeigt nur konfigurierte Quellen an — Tippfehler beim Import erzeugen keine Duplikate mehr. Eine Quelle kann als Standard gesetzt werden; sie ist dann im Assistenten vorausgewählt.
   </Accordion>
   <Accordion title="Arbeitswerte importieren">
-    Der Typ **Arbeitswerte** legt AW-Codes, Beschreibungen, AW-Zeiten, Stundensätze und optionale Verwendbarkeiten (Marke/Modell/Baujahr) an. Kategorienamen werden beim Import zugeordnet. Einzelne Vorgänge pflegen Sie danach nicht im Bereich [Arbeit](/settings/labor) — dort bleiben nur Kategorien und Sätze.
+    Der Typ **Arbeitswerte** legt AW-Codes, Beschreibungen, AW-Zeiten, Stundensätze und optionale Verwendbarkeiten an. Die Zuordnung enthält **Marke**, damit ein Code markenbezogen gilt. Kategorienamen werden beim Import zugeordnet. Einzelne Vorgänge pflegen Sie danach nicht im Bereich [Arbeit](/settings/labor) — dort bleiben Kategorien, Preisgruppen und Pakete.
+  </Accordion>
+  <Accordion title="Teile, Lieferanten und Reifensätze">
+    **Teile** legt Katalogartikel an, **Lieferant** die Lieferantenstammdaten, **Reifensätze** eingelagerte Sätze. Weitere Typen (Preisgruppen, Vorgabezeiten, Eröffnungsbestand, Altbelege, Fahrzeughinweise) bietet der Assistent nicht an.
+  </Accordion>
+  <Accordion title="Kunden: Inaktivität und Einschränkung">
+    Ein Probelauf kann eine Zeile mit **Der Kunde wurde wegen Inaktivität ohne offene Vorgänge übersprungen.** auslassen. Importierte eingeschränkte Kunden tragen auf der Karte **Eingeschränkt**; **Einschränkung aufheben** hebt das auf. Siehe [Kunden](/workflows/customers).
   </Accordion>
   <Accordion title="Nicht zugeordnete Spalten">
     Für Kunden und Fahrzeuge, wenn eigene Felder für den Mandanten aktiv sind: im Schritt **Zuordnung** der Block **Nicht zugeordnete Spalten → Eigenes Feld**. **Nicht importieren** lässt die Spalte weg. **+ Neues eigenes Feld erstellen…** verlangt **Zweck (Pflichtfeld)** und die Bestätigung zu Art. 9 DSGVO. Der Probelauf zeigt **Zugeordnete eigene Felder**. Siehe [Eigene Felder](/settings/custom-fields).

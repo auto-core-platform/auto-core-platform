@@ -37,13 +37,20 @@ export type DashboardFieldLabelKey =
   | 'dashboard.fields.vendor'
   | 'dashboard.fields.year'
 
+export type DashboardWidgetTemplateKey =
+  | 'workshopToday'
+  | 'workshopReady'
+  | 'workshopOverdue'
+  | 'workshopByStatus'
+  | 'purchaseBillsOpen'
+
 export type DashboardWidgetDisplayType = 'list' | 'donut' | 'metric'
 export type DashboardWidgetMetricCalculation = 'count' | 'sum'
 
 export type DashboardWidgetFieldType = 'categorical' | 'number' | 'currency'
 
 /** Wire values of this field are enum codes; the widget shows the label the source list shows. */
-export type DashboardWidgetEnumFormat = 'status' | 'customerType'
+export type DashboardWidgetEnumFormat = 'status' | 'pickerlStatus' | 'customerType'
 
 export interface DashboardWidgetFieldDefinition {
   key: string
@@ -71,6 +78,8 @@ export interface DashboardWidget {
   groupByField?: string
   metricCalculation?: DashboardWidgetMetricCalculation
   metricField?: string
+  /** Set on role defaults: the title is translated from this key, so it follows the language. */
+  templateKey?: DashboardWidgetTemplateKey
   createdAt: string
 }
 

@@ -21,7 +21,9 @@ Vor der Aktivierung ist ein Auftragsverarbeitungsvertrag (AVV) mit der AUTOSCAN 
     Reiter **Installationen** → die `InstallationId` aus autoscan eintragen. Eine unbekannte Installation wird abgelehnt.
   </Step>
   <Step title="Lagercodes zuordnen">
-    Je Installation: Lagercode aus autoscan → Standort, optional Lagerwurzel, optional Wareneingangsplatz. Lagerwurzel und Platz müssen zum gewählten Standort gehören.
+    Je Installation: Lagercode aus autoscan → Standort, optional **Lagerwurzel**, optional **Wareneingangsplatz**. **Lagerwurzel** und **Wareneingangsplatz** müssen zum gewählten Standort gehören.
+
+    Die **Lagerwurzel** ist der oberste Lagerbereich eines Standorts, zum Beispiel Teilelager, Reifenlager oder Öllager. Darunter liegen Regale und Plätze. Gehören mehrere autoscan-Lagercodes zur selben Filiale, ordnen Sie jeden seiner eigenen **Lagerwurzel** zu. Der Scanner sieht und bucht dann nur Bestand in diesem Bereich. Der Standardplatz gilt je **Lagerwurzel**. Fehlt er, gilt der Standardplatz des Standorts, wenn der Platz in diesem Bereich liegt. Bleibt das Feld leer, gilt der ganze Standort und nur dessen Standardplatz.
   </Step>
   <Step title="Benutzer verknüpfen">
     Reiter **Benutzer** → autoscan-`UserId` einem Mitarbeiter zuordnen. Ohne Verknüpfung sind Schreibaktionen nicht erlaubt.
@@ -63,9 +65,21 @@ Mit **Schlüssel erneuern** entstehen neue Zugangsdaten (wieder einmalig sichtba
 | Einlagerung | angenommene Ware einlagern |
 | Inventur | Zählungen erfassen |
 | Reifendepot | Reifensätze ein- und auslagern, Zustände erfassen |
-| Kundenauftrag | Teile für Aufträge entnehmen |
+| Kundenauftrag | Teile für Werkstatt- und Kundenaufträge entnehmen |
+
+Weitere Schalter gibt es nicht. Dieselben Module decken ab:
+
+- **Artikel & Lagerinfo** — Artikel, Lagerplätze und Umlagern. Ohne **Wareneingangsplatz** bucht der Wareneingang auf den **Standardplatz**.
+- **Wareneingang** — Bestellungen am Scanner annehmen. Eine Fehlbuchung korrigieren Sie über die normale Stornierung oder **Umlagern**, nicht über einen eigenen Schalter.
+- **Inventur** — Zählungen am Scanner.
+- **Reifendepot** — Reifensätze (Nummer `TS-…`) ein- und auslagern und Zustände erfassen.
+- **Kundenauftrag** — Teile für Werkstattaufträge und für Kundenaufträge kommissionieren.
 
 **Lesen ohne Benutzer** erlaubt Leseaktionen ohne verknüpften Benutzer. Standard: aus.
+
+## Mögliche Doppelbuchungen
+
+Unter den Integrationen steht **Mögliche Doppelbuchungen**. Hinweis: *Nur zur Prüfung. Korrigieren Sie über eine normale Stornierung oder Umlagern.* Spalten **Gebucht** und **Vorher**, Link **Lagerbuch**. Umlagerungen heißen **Umlagern**. Leer: **Keine Doppelbuchungen.**
 
 ## Wareneingangsplatz und Einlagerung
 

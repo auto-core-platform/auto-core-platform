@@ -5,11 +5,42 @@ import type { SalesOrder } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { formatInvoiceNumber } from '@/lib/format/display'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
+import { vehicleOptionLabel } from './sales-order-form'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { summarizeTax } from './sales-order-tax'
+import { CardLabel, LINE_ROW_BASE, LineHeaderRow } from './sales-order-line-layout'
+
+const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
+
+export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
+  const { t } = useTranslation('sales')
+
+  return (
+    <Card data-testid="sales-order-invoice-card">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
+          <StatusBadge status={invoice.status} />
+        </div>
+        <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
+          <Link to={salesOrderInvoiceHref(invoice)}>
+            {t(openInvoiceLabelKey(invoice))}
+          </Link>
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}
 
 export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
   const { t } = useTranslation('sales')
@@ -73,9 +104,9 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
         <CardTitle className="text-base font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="font-medium">
-          {vehicle.make} {vehicle.model}
-        </div>
+        <Button variant="link" className="h-auto px-0 font-medium" asChild>
+          <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
+        </Button>
         <div className="text-sm text-muted-foreground">{vehicle.year}</div>
         <div className="mt-2 text-sm">{t('orders.detail.vinLabel', { vin: vehicle.vin })}</div>
       </CardContent>
@@ -125,22 +156,26 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
 
   if (items.length === 0) {
     return (
-      <TableRow>
-        <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+      <div role="row">
+        <div role="cell" className="py-6 text-center text-muted-foreground">
           {t('orders.detail.noItems')}
-        </TableCell>
-      </TableRow>
+        </div>
+      </div>
     )
   }
 
   return items.map((item) => (
-    <TableRow key={item.id}>
-      <TableCell>
+    <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', ITEM_COLUMNS)}>
+      <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
-      </TableCell>
-      <TableCell>{Number(item.quantity)}</TableCell>
-      <TableCell>
+      </div>
+      <div role="cell">
+        <CardLabel>{t('orders.detail.columns.qty')}</CardLabel>
+        {Number(item.quantity)}
+      </div>
+      <div role="cell">
+        <CardLabel>{t('orders.detail.columns.picked')}</CardLabel>
         <span className="inline-flex items-center gap-1">
           <span data-testid={`sales-order-picked-${item.id}`}>{Number(item.picked_quantity ?? 0)}</span>
           {releaseContext && (
@@ -158,11 +193,51 @@ function SalesOrderItemRows({ items, onReleaseLine }: { items: SalesOrder['items
             />
           )}
         </span>
-      </TableCell>
-      <TableCell>{formatCurrency(Number(item.unit_price))}</TableCell>
-      <TableCell className="text-right">{formatCurrency(Number(item.total))}</TableCell>
-    </TableRow>
+      </div>
+      <div role="cell">
+        <CardLabel>{t('orders.detail.columns.price')}</CardLabel>
+        {formatCurrency(Number(item.unit_price))}
+        {item.line_discount_type && item.line_discount_value && (
+          <div className="text-xs text-muted-foreground" data-testid={`sales-order-discount-${item.id}`}>
+            {t('orders.detail.discountLine', {
+              value:
+                item.line_discount_type === 'PERCENTAGE'
+                  ? `${Number(item.line_discount_value)} %`
+                  : formatCurrency(Number(item.line_discount_value)),
+            })}
+          </div>
+        )}
+      </div>
+      <div role="cell">
+        <CardLabel>{t('orders.detail.columns.tax')}</CardLabel>
+        {Number(item.tax_rate)} %
+      </div>
+      <div role="cell" className="@xl:text-right">
+        <CardLabel>{t('orders.detail.columns.total')}</CardLabel>
+        {formatCurrency(Number(item.total))}
+      </div>
+    </div>
   ))
+}
+
+function SalesOrderDiscountSummary({ items }: { items: SalesOrder['items'] }) {
+  const { t } = useTranslation('sales')
+  const subtotal = items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
+  const discount = subtotal - items.reduce((sum, item) => sum + Number(item.total), 0)
+  if (discount <= 0.004) return null
+
+  return (
+    <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50" data-testid="sales-order-discount-summary">
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.detail.subtotal')}</dt>
+        <dd>{formatCurrency(subtotal)}</dd>
+      </div>
+      <div className="flex justify-end gap-4">
+        <dt>{t('orders.detail.discountTotal')}</dt>
+        <dd>−{formatCurrency(discount)}</dd>
+      </div>
+    </dl>
+  )
 }
 
 export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrder; onReleaseLine?: ReleaseLine }) {
@@ -173,25 +248,24 @@ export function SalesOrderItemsCard({ order, onReleaseLine }: { order: SalesOrde
       <CardHeader>
         <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>
       </CardHeader>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('orders.detail.columns.description')}</TableHead>
-              <TableHead>{t('orders.detail.columns.qty')}</TableHead>
-              <TableHead>{t('orders.detail.columns.picked')}</TableHead>
-              <TableHead>{t('orders.detail.columns.price')}</TableHead>
-              <TableHead className="text-right">{t('orders.detail.columns.total')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
-          </TableBody>
-        </Table>
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.detail.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(Number(order.total_amount))}</span>
+      <CardContent className="@container p-0">
+        <div role="table" aria-label={t('orders.detail.tableAria')}>
+          <LineHeaderRow columns={ITEM_COLUMNS}>
+            <span role="columnheader">{t('orders.detail.columns.description')}</span>
+            <span role="columnheader">{t('orders.detail.columns.qty')}</span>
+            <span role="columnheader">{t('orders.detail.columns.picked')}</span>
+            <span role="columnheader">{t('orders.detail.columns.price')}</span>
+            <span role="columnheader">{t('orders.detail.columns.tax')}</span>
+            <span role="columnheader" className="text-right">{t('orders.detail.columns.total')}</span>
+          </LineHeaderRow>
+          <SalesOrderItemRows items={order.items} onReleaseLine={onReleaseLine} />
         </div>
+        <SalesOrderDiscountSummary items={order.items} />
+        <OrderTotalsFooter
+          summary={summarizeTax(
+            order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
+          )}
+        />
       </CardContent>
     </Card>
   )

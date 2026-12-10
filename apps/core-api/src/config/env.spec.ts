@@ -20,6 +20,36 @@ function productionEnv(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   };
 }
 
+describe('validateEnv DEFAULT_VAT_RATE', () => {
+  it.each(['abc', '20%', '-20', '100.01', 'NaN', 'Infinity'])(
+    'rejects %j in every NODE_ENV including test',
+    (value) => {
+      for (const nodeEnv of ['test', 'development']) {
+        expect(
+          expectEnvError({ NODE_ENV: nodeEnv, DEFAULT_VAT_RATE: value })
+            .invalid,
+        ).toContain('DEFAULT_VAT_RATE');
+      }
+      expect(
+        expectEnvError(productionEnv({ DEFAULT_VAT_RATE: value })).invalid,
+      ).toContain('DEFAULT_VAT_RATE');
+    },
+  );
+
+  it.each(['20', '0', '19', '7.7', '100', '0.2', '', '  '])(
+    'accepts %j',
+    (value) => {
+      expect(() =>
+        validateEnv({ NODE_ENV: 'test', DEFAULT_VAT_RATE: value }),
+      ).not.toThrow();
+    },
+  );
+
+  it('accepts a missing value', () => {
+    expect(() => validateEnv({ NODE_ENV: 'test' })).not.toThrow();
+  });
+});
+
 describe('validateEnv', () => {
   it('throws a single production error listing every missing required variable', () => {
     expect(() =>

@@ -16,14 +16,28 @@
     "roles": {
       "MECHANIC": "Mechanic",
       "SERVICE_ADVISOR": "Service Advisor",
-      "PARTS_CLERK": "Parts Clerk"
+      "PARTS_CLERK": "Parts / Stock",
+      "WORKSHOP_MANAGER": "Workshop Manager",
+      "SALES": "Sales",
+      "ACCOUNTING": "Accounting / Office",
+      "APPRENTICE": "Apprentice",
+      "DETAILER": "Detailing",
+      "OTHER": "Other"
     },
     "languageDefault": "Default (target language)",
     "notSet": "Not set",
     "notLinked": "Not linked",
     "yes": "Yes",
     "no": "No",
-    "minSuffix": "{{count}} min",
+    "filters": {
+      "status": "Status",
+      "statusActive": "Active",
+      "statusInactive": "Inactive",
+      "statusAll": "All",
+      "role": "Role",
+      "roleAll": "All roles"
+    },
+    "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
     "deactivate": "Deactivate",
     "deletePermanently": "Delete permanently",
@@ -39,10 +53,10 @@
       "role": "Role",
       "motherLanguage": "Mother Language",
       "active": "Active",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "hireDate": "Hire date",
-      "leaveMin": "Leave (min)",
-      "remainingMin": "Remaining (min)",
+      "leaveDays": "Leave (days)",
+      "remainingDays": "Remaining (days)",
       "login": "Login"
     },
     "createDialog": {
@@ -51,7 +65,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
-      "sortOrder": "Sort Order",
+      "sortOrder": "Planner order",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
@@ -61,7 +75,6 @@
     },
     "detailSheet": {
       "title": "Employee Details",
-      "description": "Review roster and leave information.",
       "hireDate": "Hire date",
       "leaveAllowance": "Leave allowance",
       "remaining": "Remaining",
@@ -69,45 +82,48 @@
       "allowanceDays": "Leave allowance (days)",
       "allowanceDaysPlaceholder": "e.g. 25",
       "allowanceHint": "Converts to minutes using the current schedule average ({{minutes}} min/day).",
-      "saveAllowance": "Save allowance",
-      "carryover": "Carryover this year (min)",
+      "carryover": "Carryover this year (days)",
       "carryoverAria": "Carryover this year",
-      "saveLeaveBalance": "Save leave balance"
+      "sections": {
+        "master": "Details",
+        "schedule": "Work schedule",
+        "leave": "Leave",
+        "evidence": "Evidence"
+      },
+      "unsaved": "Unsaved",
+      "saveMaster": "Save details",
+      "saveLeave": "Save leave",
+      "unsavedTitle": "Discard changes?",
+      "unsavedBody": "Unsaved input will be lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
     },
     "validation": {
       "nameRequired": "Employee name is required",
-      "sortOrderNonNegative": "Sort order must be a non-negative integer",
-      "leaveMinutesNonNegative": "Leave minutes must be a non-negative integer",
+      "sortOrderNonNegative": "Planner order must be a non-negative integer",
       "leaveDaysNonNegative": "Leave days must be a non-negative number",
-      "carryoverNonNegative": "Carryover minutes must be a non-negative integer"
+      "carryoverNonNegative": "Carryover must be a non-negative number of days"
     },
     "toast": {
       "updated": "Employee updated",
-      "roleUpdated": "Employee role updated",
-      "languageUpdated": "Employee language updated",
       "activated": "Employee activated",
       "undo": "Undo",
       "deactivated": "Employee deactivated",
-      "sortOrderUpdated": "Employee sort order updated",
-      "hireDateUpdated": "Employee hire date updated",
       "leaveAllowanceUpdated": "Employee leave allowance updated",
       "created": "Employee created",
       "deleted": "Employee deleted",
       "carryoverUpdated": "Leave carryover updated",
       "createFailed": "Failed to create employee",
       "updateNameFailed": "Failed to update employee name",
-      "updateRoleFailed": "Failed to update employee role",
-      "updateLanguageFailed": "Failed to update employee language",
       "updateStatusFailed": "Failed to update employee status",
-      "updateSortOrderFailed": "Failed to update employee sort order",
-      "updateHireDateFailed": "Failed to update employee hire date",
       "updateLeaveAllowanceFailed": "Failed to update employee leave allowance",
       "deleteFailed": "Failed to delete employee",
       "deleteBlocked": "Employee has linked records and stays deactivated",
       "updateCarryoverFailed": "Failed to update leave carryover",
       "accountLinked": "User account linked",
       "accountUnlinked": "User account removed",
-      "accountUpdateFailed": "Could not save the user account"
+      "accountUpdateFailed": "Could not save the user account",
+      "updateFailed": "Employee could not be saved"
     },
     "account": {
       "label": "User account",
@@ -118,6 +134,23 @@
       "empty": "No active team members. Invite someone first.",
       "mechanicWithoutAccount": "No account: no queue, no clocking in.",
       "mechanicShort": "No account: no queue"
+    },
+    "activate": "Activate",
+    "deactivateDialog": {
+      "title": "Deactivate {{name}}?",
+      "noOpenOrders": "No open orders.",
+      "openOrders_one": "{{count}} open order",
+      "openOrders_other": "{{count}} open orders",
+      "loading": "Loading orders …",
+      "loadFailed": "Could not load open orders.",
+      "handover": "Hand orders over to",
+      "unassign": "Remove assignment",
+      "confirm": "Deactivate",
+      "status": {
+        "SCHEDULED": "Scheduled",
+        "INTAKE": "Intake",
+        "IN_PROGRESS": "In progress"
+      }
     }
   },
   "clock": {
@@ -128,12 +161,15 @@
     "todayTimeline": "Today's timeline",
     "todayTimelineHint": "Events are shown in the tenant's local time.",
     "noEventsToday": "No attendance events recorded today.",
+    "attendanceOf": "Timeline – {{name}}",
     "teamAttendance": "Team attendance",
-    "teamAttendanceHint": "Review attendance for the selected employee.",
+    "teamAttendanceHint": "Who is in? Select a row to punch and see details.",
     "attendanceDay": "Attendance day",
     "attendanceUnavailable": "Attendance unavailable",
     "searchPlaceholder": "Search attendance...",
     "columns": {
+      "employee": "Employee",
+      "day": "Date",
       "time": "Time",
       "event": "Event",
       "source": "Source",
@@ -150,7 +186,9 @@
       "loadAttendanceFailed": "Failed to load attendance",
       "loadTimeClockFailed": "Failed to load time clock",
       "punchFailed": "Failed to punch attendance clock",
-      "punchEmployeeFailed": "Failed to punch employee attendance"
+      "punchEmployeeFailed": "Failed to punch employee attendance",
+      "staleState": "{{name}}: already {{state}}",
+      "staleStateSince": "{{name}}: already {{state}} (since {{time}})"
     },
     "entry": {
       "type": "Type",
@@ -189,6 +227,38 @@
       "title": "Auto-closed shifts ({{count}})",
       "open": "Review",
       "none": "No auto-closed shifts to review."
+    },
+    "team": {
+      "overview": "Team overview",
+      "in": "In",
+      "out": "Out",
+      "pause": "Breaks",
+      "total": "Total",
+      "filterLabel": "Filter attendance",
+      "filter": {
+        "all": "All",
+        "present": "Present",
+        "absent": "Absent"
+      },
+      "empty": "No employees in this view.",
+      "detailTitle": "Single events",
+      "status": {
+        "CLOCKED_IN": "Clocked in",
+        "PAUSED": "On break",
+        "AT_DOCTOR": "At doctor",
+        "CLOCKED_OUT": "Left",
+        "ON_LEAVE": "On leave",
+        "NOT_PUNCHED": "Not clocked in"
+      }
+    },
+    "summary": {
+      "title": "Daily totals",
+      "work": "Work time",
+      "pause": "Break",
+      "doctor": "Doctor",
+      "running": "Running since {{time}} ({{duration}})",
+      "breakMissing": "No break recorded after 6 h.",
+      "unavailable": "Daily totals unavailable."
     }
   },
   "punchBar": {
@@ -197,14 +267,23 @@
     "doctor": "Doctor",
     "clockOut": "Go home"
   },
+  "punchConfirm": {
+    "CLOCK_IN": "Clocked in at {{time}}",
+    "PAUSE": "Pause from {{time}}",
+    "DOCTOR": "Doctor from {{time}}",
+    "CLOCK_OUT": "Clocked out at {{time}}",
+    "forEmployee": "{{name}}: {{message}}"
+  },
   "leave": {
     "pageTitle": "Leave",
     "pageDescription": "Book and review team leave.",
-    "remaining_one": "Remaining: ≈ {{days}} day",
-    "remaining_other": "Remaining: ≈ {{days}} days",
-    "remainingMinutes": "Remaining: {{minutes}} min",
+    "remaining_one": "Remaining {{year}}: ≈ {{days}} day",
+    "remaining_other": "Remaining {{year}}: ≈ {{days}} days",
+    "remainingMinutes": "Remaining {{year}}: {{minutes}} min",
     "bookLeave": "+ Leave",
-    "myLeave": "My leave",
+    "myLeave": "My leave {{year}}",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
     "myLeaveHint": "Your leave bookings for the selected year.",
     "teamLeave": "Team leave",
     "teamLeaveHint": "Tenant-local month view of booked leave.",
@@ -215,9 +294,9 @@
     "cancelConfirmTitle": "Cancel leave",
     "cancelConfirmDescription": "Cancel this leave booking?",
     "columns": {
-      "employee": "Employee",
       "dateRange": "Date range",
-      "chargedMin": "Charged (min)",
+      "chargedDays": "Charged (days)",
+      "actions": "Actions",
       "status": "Status",
       "note": "Note"
     },
@@ -230,6 +309,7 @@
       "loadProfileFailed": "Failed to load HR profile",
       "cancelFailed": "Failed to cancel leave booking"
     },
+    "holidaysMissingOpenDays": "No holidays set for {{year}} – holidays show as open days.",
     "bookingSheet": {
       "viewTitle": "Leave booking",
       "bookTitle": "Book leave",
@@ -238,20 +318,59 @@
       "employee": "Employee",
       "start": "Start",
       "end": "End",
-      "chargedMin": "Charged (min)",
+      "chargedDays": "Charged (days)",
       "note": "Note",
       "notePlaceholder": "Optional note",
       "employeeFallback": "Employee",
       "createFailed": "Failed to create leave booking",
+      "endBeforeStart": "End is before start.",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
-      "holidaysSetup": "Set up holidays"
+      "yearSplit": "Split across {{years}}.",
+      "yearSplitAnd": "and",
+      "holidaysSetup": "Set up holidays",
+      "edit": "Edit",
+      "save": "Save",
+      "cancelEdit": "Cancel",
+      "updateFailed": "Failed to update leave booking",
+      "editDescription": "Change the leave booking.",
+      "plannedOrders": {
+        "title_one": "{{name}}: {{count}} planned order in this period",
+        "title_other": "{{name}}: {{count}} planned orders in this period",
+        "item": "{{orderNumber}}, {{date}} {{time}}",
+        "replan": "Reschedule in planner",
+        "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
+        "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
+      }
+    },
+    "preview": {
+      "unavailable": "Preview unavailable",
+      "noWorkdays": "No workdays in range",
+      "insufficient": "Not enough leave left",
+      "days_one": "{{count}} workday",
+      "days_other": "{{count}} workdays",
+      "rest": "Left {{year}}: {{before}} → {{after}} days"
     },
     "grid": {
       "employee": "Employee",
       "bookedLeave": "Booked leave",
       "bookFor": "Book leave for {{name}} on {{date}}",
-      "cellAria": "{{name}}, {{date}}, status {{status}}"
+      "cellAria": "{{name}}, {{date}}, status {{status}}",
+      "weekRange": "Week {{start}}–{{end}}",
+      "weekPrevious": "Previous week",
+      "weekNext": "Next week",
+      "weekdays": {"0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun"}
+    },
+    "mechanic": {
+      "title": "My leave",
+      "back": "Back to queue",
+      "book": "Book leave",
+      "empty": "No bookings yet.",
+      "loadError": "Could not load leave",
+      "retry": "Retry",
+      "cancelled": "Leave cancelled",
+      "bookingsAria": "My leave bookings",
+      "keep": "Keep"
     }
   },
   "mechanicAway": {
@@ -287,7 +406,7 @@
     "saveCorrection": "Save correction",
     "saving": "Saving…",
     "newVersion": "New version",
-    "hideNewVersion": "Hide new version",
+    "hideNewVersion": "Cancel",
     "previousVersions": "Previous versions",
     "fromDate": "From {{date}}",
     "loading": "Loading work schedule…",
@@ -312,6 +431,7 @@
     "startAria": "{{day}} start",
     "endAria": "{{day}} end",
     "breakAria": "{{day}} break minutes",
+    "breakHint": "Over 6 h without 30 min break: {{days}}",
     "toast": {
       "updated": "Work schedule updated",
       "updateFailed": "Failed to update work schedule",
@@ -331,7 +451,7 @@
   },
   "leaveMinutes": {
     "min": "{{count}} min",
-    "approx_one": "≈ {{days}} day",
-    "approx_other": "≈ {{days}} days"
+    "days_one": "{{days}} day",
+    "days_other": "{{days}} days"
   }
 }

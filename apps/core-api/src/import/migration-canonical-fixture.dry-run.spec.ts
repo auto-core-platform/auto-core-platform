@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { ImportEntityType } from '@prisma/client';
 import { parseCsvFile, rowToRecord } from './csv-parse.util.js';
 import { buildCanonicalMigrationIdentityMapping } from './canonical-migration-preset.js';
-import { normalizeCustomerRow, planCustomerDryRunRow } from './customer-import.logic.js';
+import {
+  normalizeCustomerRow,
+  planCustomerDryRunRow,
+} from './customer-import.logic.js';
 import { normalizeVehicleRow } from './vehicle-import-normalize.row.js';
 import { planVehicleDryRunRow } from './vehicle-import-plan.row.js';
 import {
@@ -133,12 +136,7 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
 
     const results = parsed.rows.map((cells, index) => {
       const record = rowToRecord(parsed.headers, cells);
-      const normalized = normalizeVendorRow(
-        record,
-        mapping,
-        'synthetic_dms:synth_fixture',
-        context,
-      );
+      const normalized = normalizeVendorRow(record, mapping, context);
       return planVendorDryRunRow(
         index + 1,
         normalized.row!,
@@ -150,7 +148,8 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
 
     expect(results).toHaveLength(2);
     expect(results.filter((r) => r.action === 'CREATE')).toHaveLength(2);
-    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(2);
+    // No placeholder e-mail any more: a row without e-mail stays empty and raises no warning.
+    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(0);
   });
 
   it('matches expected part CREATE and warning counts', () => {

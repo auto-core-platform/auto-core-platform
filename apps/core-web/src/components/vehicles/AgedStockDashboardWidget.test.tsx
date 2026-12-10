@@ -28,9 +28,9 @@ describe('AgedStockDashboardWidget', () => {
 
     expect(screen.getByText('3')).toBeInTheDocument()
     expect(screen.getByText(/Kostenbasis €\s45\.000,00/)).toBeInTheDocument()
-    const card = screen.getByText(deVehicles.dashboardWidgets.agedStockTitle).closest('[role="link"]')
-    expect(card).toBeTruthy()
-    fireEvent.click(card!)
+    const card = screen.getByRole('link', { name: deVehicles.dashboardWidgets.agedStockTitle })
+    expect(card).toHaveAttribute('href', '/vehicle-stock/reports?bucket=over_90')
+    fireEvent.click(card)
     expect(screen.getByTestId('location')).toHaveTextContent('/vehicle-stock/reports?bucket=over_90')
   })
 

@@ -226,11 +226,15 @@ describe('Vehicle stock trading (e2e)', () => {
       expect.objectContaining({
         id: vehicleId,
         days_in_stock: expect.any(Number),
+        asking_price: null,
+        asking_price_source: null,
+        calculated_profit: null,
       }),
     );
     expect(ageResponse.body.summary).toEqual({
       over_90_count: expect.any(Number),
       over_90_cost_basis: expect.any(String),
+      page_calculated_profit_total: expect.any(String),
       bucket_counts: {
         '0_30': expect.any(Number),
         '31_60': expect.any(Number),
@@ -238,7 +242,16 @@ describe('Vehicle stock trading (e2e)', () => {
         '91_180': expect.any(Number),
         over_180: expect.any(Number),
       },
+      totals: {
+        count: expect.any(Number),
+        cost_basis: expect.any(String),
+        average_days_in_stock: expect.any(Number),
+        over_90_count: expect.any(Number),
+        over_90_cost_basis: expect.any(String),
+        over_90_share_percent: expect.any(Number),
+      },
     });
+    expect(ageResponse.body.summary.totals.count).toBeGreaterThanOrEqual(1);
 
     const otherTenantResponse = await request(app.getHttpServer())
       .get('/api/vehicle-stock/reports/stock-age')
@@ -261,6 +274,77 @@ describe('Vehicle stock trading (e2e)', () => {
         count: expect.any(Number),
         by_inventory_role: expect.any(Object),
       },
+    });
+  });
+
+  describe('open actions urgency order', () => {
+    const day = 24 * 60 * 60 * 1000;
+    // external_ref is globally unique, so every run (and retry) needs its own prefix.
+    const refPrefix = `URG${Date.now().toString(36)}`;
+    const dueIn = (days: number) => new Date(Date.now() + days * day);
+
+    it('lists recalls and overdue actions first and pages consistently', async () => {
+      const a = await createAndReceive({
+        vin: vin('URG001'),
+        sellerType: 'VENDOR',
+      });
+      const b = await createAndReceive({
+        vin: vin('URG002'),
+        sellerType: 'VENDOR',
+      });
+      await prisma.vehicle.update({
+        where: { id: a.received.vehicle_id },
+        data: { plate: 'URG-A' },
+      });
+      await prisma.vehicle.update({
+        where: { id: b.received.vehicle_id },
+        data: { plate: 'URG-B' },
+      });
+      const rows = [
+        ['CAMPAIGN', 'URG-1-campaign-overdue', a, -10],
+        ['RECALL', 'URG-2-recall-no-date', a, null],
+        ['RECALL', 'URG-3-recall-overdue-b', b, -5],
+        ['RECALL', 'URG-4-recall-overdue-a', a, -5],
+        ['RECALL', 'URG-5-recall-future', a, 30],
+      ] as const;
+      for (const [type, title, vehicle, days] of rows) {
+        await prisma.vehicleNotice.create({
+          data: {
+            tenant_id: tenantId,
+            vehicle_id: vehicle.received.vehicle_id,
+            type,
+            title,
+            external_ref: `${refPrefix}-${title}`,
+            due_date: days === null ? null : dueIn(days),
+          },
+        });
+      }
+      const fetchPage = async (page: number) => {
+        const res = await request(app.getHttpServer())
+          .get('/api/vehicle-notices/open')
+          .query({
+            external_ref: refPrefix,
+            page: String(page),
+            limit: '2',
+          })
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return (res.body.data as { title: string }[]).map((n) => n.title);
+      };
+
+      const pages = [
+        await fetchPage(1),
+        await fetchPage(2),
+        await fetchPage(3),
+      ];
+
+      expect(pages.flat()).toEqual([
+        'URG-4-recall-overdue-a',
+        'URG-3-recall-overdue-b',
+        'URG-5-recall-future',
+        'URG-2-recall-no-date',
+        'URG-1-campaign-overdue',
+      ]);
     });
   });
 });

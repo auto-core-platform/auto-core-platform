@@ -6,8 +6,9 @@ import { generateId } from '@/lib/id'
 
 export type PendingCreateRow<TRow> = TRow & DataTablePendingRowMeta & { pendingFailure?: string; pendingError?: unknown }
 
-type Entry<TRow> = {
+type Entry<TRow, TPayload> = {
   row: PendingCreateRow<TRow>
+  payload: TPayload
   /** Set once the server confirmed; the row stays until the list holds data fetched after this moment. */
   settled?: { serverId: string; settledAt: number }
 }
@@ -23,7 +24,7 @@ type Options<TPayload, TRow extends { id: string }> = {
   /** `dataUpdatedAt` of the list query. */
   dataUpdatedAt: number
   describeError: (error: unknown) => string
-  onCreated?: (created: { id: string }) => void
+  onCreated?: (created: { id: string }, payload: TPayload) => void
   /** Called once per refused create, after the row got its failure message. */
   onFailed?: (error: unknown) => void
 }
@@ -32,7 +33,7 @@ type Options<TPayload, TRow extends { id: string }> = {
  * Server-confirmed create behind a pending row (ADR-0036 R1, creates). The row is local state: it never enters the
  * query cache, so it cannot reach selection, exports, totals or the cursor chain. On success the list refetches and
  * the server row replaces the placeholder once; on failure the row stays with the entered values and a message until
- * dismissed. There is no Retry: these creates have no deduplication contract, so a retry after a lost response could
+ * dismissed or taken back into the form (`reopen`). There is no Retry: these creates have no deduplication contract, so a retry after a lost response could
  * create the record twice.
  */
 export function useListPendingCreate<TPayload, TRow extends { id: string }>({
@@ -44,9 +45,9 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   onCreated,
   onFailed,
 }: Options<TPayload, TRow>) {
-  const [entries, setEntries] = useState<Entry<TRow>[]>([])
+  const [entries, setEntries] = useState<Entry<TRow, TPayload>[]>([])
 
-  const patch = useCallback((localId: string, change: (entry: Entry<TRow>) => Entry<TRow>) => {
+  const patch = useCallback((localId: string, change: (entry: Entry<TRow, TPayload>) => Entry<TRow, TPayload>) => {
     setEntries((current) => current.map((entry) => (entry.row.id === localId ? change(entry) : entry)))
   }, [])
 
@@ -54,11 +55,11 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     (payload: TPayload) => {
       const localId = generateId()
       const row = { ...buildRow(localId, payload), __dataTablePending: true as const }
-      setEntries((current) => [{ row }, ...current])
+      setEntries((current) => [{ row, payload }, ...current])
       void create(payload).then(
         (created) => {
           patch(localId, (entry) => ({ ...entry, settled: { serverId: created.id, settledAt: Date.now() } }))
-          onCreated?.(created)
+          onCreated?.(created, payload)
         },
         (error: unknown) => {
           patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error), pendingError: error } }))
@@ -89,6 +90,17 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     setEntries((current) => current.filter((entry) => entry.row.id !== localId))
   }, [])
 
+  /** Takes a failed row back: removes the placeholder and returns what was entered plus the refusal, for a pre-filled form. */
+  const reopen = useCallback(
+    (localId: string): { payload: TPayload; error: unknown } | undefined => {
+      const entry = entries.find((candidate) => candidate.row.id === localId)
+      if (!entry || entry.settled) return undefined
+      setEntries((current) => current.filter((candidate) => candidate.row.id !== localId))
+      return { payload: entry.payload, error: entry.row.pendingError }
+    },
+    [entries],
+  )
+
   const rows = useMemo<Array<TRow | PendingCreateRow<TRow>>>(() => {
     const visible = entries.filter(({ settled }) => {
       if (!settled) return true
@@ -100,7 +112,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
     return [...visible.map(({ row }) => row), ...serverRows]
   }, [dataUpdatedAt, entries, serverRows])
 
-  return { rows, submit, dismiss }
+  return { rows, submit, dismiss, reopen }
 }
 
 /** A lost response (no HTTP status) is "not confirmed"; a 403 gets the permission text; any other refusal the fallback. */

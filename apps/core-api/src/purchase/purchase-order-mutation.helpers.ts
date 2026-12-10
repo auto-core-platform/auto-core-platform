@@ -27,6 +27,7 @@ import {
   lockPurchaseOrderItems,
   lockPartsReservations,
 } from './purchase-lock.helpers.js';
+import { assertPurchaseOrderItemsWithinLimits } from './purchase-order-limits.js';
 import type { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import {
   assertPurchaseOrderCanBeDeleted,
@@ -40,6 +41,7 @@ import {
   toPurchaseOrderItemCreateData,
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
 
@@ -178,6 +180,7 @@ export async function executeCreatePurchaseOrder(
   vendorId: string,
   items: { catalogItemId: string; quantity: number; unitCost: number }[],
 ) {
+  assertPurchaseOrderItemsWithinLimits(items);
   const vendor = await prisma.vendor.findFirst({
     where: { id: vendorId, tenant_id: tenantId },
     include: { supportedBrands: true },
@@ -189,7 +192,7 @@ export async function executeCreatePurchaseOrder(
   return prisma.$transaction(async (tx) => {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
-    return createPurchaseOrderWithAllocatedNumber(
+    const order = await createPurchaseOrderWithAllocatedNumber(
       tx,
       tenantId,
       new Date(),
@@ -210,6 +213,9 @@ export async function executeCreatePurchaseOrder(
           include: { items: true },
         }),
     );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrder', [order]);
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', order.items);
+    return order;
   });
 }
 
@@ -220,6 +226,7 @@ export async function executeAddItemsToPurchaseOrder(
   orderId: string,
   items: { catalogItemId: string; quantity: number; unitCost: number }[],
 ) {
+  assertPurchaseOrderItemsWithinLimits(items);
   const po = await prisma.purchaseOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: { vendor: { include: { supportedBrands: true } }, items: true },
@@ -236,13 +243,14 @@ export async function executeAddItemsToPurchaseOrder(
   );
 
   return prisma.$transaction(async (tx) => {
-    await Promise.all(
+    const created = await Promise.all(
       items.map((i) =>
         tx.purchaseOrderItem.create({
           data: toPurchaseOrderItemCreateData(tenantId, i, orderId),
         }),
       ),
     );
+    await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created);
 
     return syncPurchaseOrderStatusAndFetch(
       tx,
@@ -291,6 +299,13 @@ async function loadAndAssertOrderForMarkAsSent(
     );
   }
 
+  if (order.items.length === 0) {
+    throw new UnprocessableEntityException({
+      code: 'PURCHASE_ORDER_NO_ITEMS',
+      message: 'Add at least one item before marking the order as sent.',
+    });
+  }
+
   const persistedSiteId = assertPersistedSiteId(
     order.site_id,
     'Purchase order site ownership is required',
@@ -334,6 +349,7 @@ export async function executeMarkAsSent(
     from: PurchaseOrderStatus.DRAFT,
     to: PurchaseOrderStatus.SENT,
     extraWhere: { site_id: persistedSiteId },
+    extraData: { sent_at: new Date() },
     conflictMessage:
       'Purchase order status changed concurrently. Please refresh and try again.',
   });
@@ -490,6 +506,7 @@ export async function executeUpdatePurchaseOrderItem(
   siteId: string,
   updates: { quantity?: number; unitCost?: number },
 ) {
+  assertPurchaseOrderItemsWithinLimits([updates]);
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
   await lockPurchaseOrderItems(tx, tenantId, [itemId]);
 
@@ -631,5 +648,58 @@ export async function executeUpdatePurchaseOrder(
     );
   }
 
+  if (dto.expectedDeliveryDate !== undefined) {
+    await updateExpectedDeliveryDate(
+      prisma,
+      tenantId,
+      existing,
+      dto.expectedDeliveryDate,
+    );
+  }
+
   return executeFindOnePurchaseOrder(prisma, tenantId, authorizedSiteIds, id);
+}
+
+/** `YYYY-MM-DD` to a calendar day; rejects impossible dates such as 2026-02-31. */
+function parseDeliveryDay(value: string): Date {
+  const day = new Date(`${value}T00:00:00.000Z`);
+  const year = day.getUTCFullYear();
+  if (
+    Number.isNaN(day.getTime()) ||
+    day.toISOString().slice(0, 10) !== value ||
+    year < 2000 ||
+    year > 2100
+  ) {
+    throw new BadRequestException(
+      'expectedDeliveryDate must be a valid date between 2000 and 2100',
+    );
+  }
+  return day;
+}
+
+async function updateExpectedDeliveryDate(
+  prisma: PrismaService,
+  tenantId: string,
+  existing: { id: string; site_id: string | null; status: PurchaseOrderStatus },
+  value: string | null,
+) {
+  if (existing.status === PurchaseOrderStatus.COMPLETED) {
+    throw new ConflictException(
+      'The delivery date of a completed purchase order cannot be changed.',
+    );
+  }
+  const day = value === null ? null : parseDeliveryDay(value);
+  const result = await prisma.purchaseOrder.updateMany({
+    where: {
+      id: existing.id,
+      tenant_id: tenantId,
+      status: { not: PurchaseOrderStatus.COMPLETED },
+    },
+    data: { expected_delivery_date: day },
+  });
+  if (result.count === 0) {
+    throw new ConflictException(
+      'Purchase order was completed concurrently. Please refresh.',
+    );
+  }
 }

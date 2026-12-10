@@ -289,3 +289,27 @@ test.describe('Bank reconciliation persistent undo (AUT-1098)', () => {
     expect(restoredInvoice.status).toBe('ISSUED')
   })
 })
+
+test.describe('Bank reconciliation free-form invoice reference (AUT-1318)', () => {
+  test('Re.Nr. with slash separators still suggests the invoice with reason Rechnung', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixture = loadE2eFullstackFixture()
+    const scenario = await seedBankReconciliationScenario(request, fixture, {
+      referenceText: (invoiceNumber) => `Re.Nr. ${invoiceNumber.replace(/^[A-Za-z]+-/, '').replace('-', '/')} Service`,
+    })
+
+    await gotoWithReadySession(page, '/finance/bank-reconciliation')
+    await page.getByRole('option', { name: /Max Muster.*Re\.Nr\./ }).click()
+    await expect(
+      page.getByText(
+        deFinance.bankReconciliation.reasons.INVOICE_NO_IN_REFERENCE.replace('{{value}}', scenario.invoiceNumber),
+      ),
+    ).toBeVisible()
+    await testInfo.attach('bank-reconciliation-free-form-reference-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

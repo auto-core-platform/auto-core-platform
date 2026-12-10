@@ -5,12 +5,27 @@ import { i18n } from '@/lib/i18n'
 export const UNDO_TOAST_DURATION_MS = 6000
 
 /**
- * Success toast with an "Open" action that runs `onOpen`. Used after create and
- * finalize flows so the user can jump straight to the record the flow produced.
+ * Success toast with an "Open" action that runs `onOpen`. Used after create
+ * flows so the user can jump straight to the record the flow produced.
  */
 export function toastSuccessWithOpen(message: string, onOpen: () => void) {
   return toast.success(message, {
     action: { label: i18n.t('common:actions.open'), onClick: onOpen },
+  })
+}
+
+/**
+ * Success toast with "Open" and a second next-step action (e.g. start a service order on the new record).
+ * Both actions are real buttons: sonner renders the second one as the toast's cancel button.
+ */
+export function toastSuccessWithOpenAnd(
+  message: string,
+  onOpen: () => void,
+  next: { label: string; onClick: () => void },
+) {
+  return toast.success(message, {
+    action: { label: i18n.t('common:actions.open'), onClick: onOpen },
+    cancel: { label: next.label, onClick: next.onClick },
   })
 }
 
@@ -19,9 +34,10 @@ export function toastSuccessWithUndo(
   message: string,
   undoLabel: string,
   onUndo: () => void,
+  duration: number = UNDO_TOAST_DURATION_MS,
 ) {
   return toast.success(message, {
-    duration: UNDO_TOAST_DURATION_MS,
+    duration,
     action: { label: undoLabel, onClick: onUndo },
   })
 }

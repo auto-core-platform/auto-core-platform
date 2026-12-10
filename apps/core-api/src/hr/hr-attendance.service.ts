@@ -23,9 +23,12 @@ import {
 import {
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
+  QueryHrAttendanceSummaryDto,
 } from './dto/hr-attendance.dto.js';
 import {
+  AttendanceDaySummaryDto,
   AttendanceEventResponseDto,
+  AttendanceState,
   ClockResponseDto,
   HrMeResponseDto,
   PunchResponseDto,
@@ -40,7 +43,11 @@ import {
   requireNote,
   sequenceInvalid,
 } from './hr-attendance-sequence.js';
+import { entitledAllowanceMinutes } from './hr-leave.helpers.js';
+import { summarizeAttendanceDay } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
+import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
 
 const STOPS_LABOR_TIME: AttendanceEventType[] = [
   AttendanceEventType.CLOCK_OUT,
@@ -152,6 +159,12 @@ export class HrAttendanceService {
       state,
       lastEvent: lastEvent ? mapAttendanceEvent(lastEvent) : null,
       todayEvents: todayEvents.map(mapAttendanceEvent),
+      summary: summarizeAttendanceDay(
+        todayEvents.map((e) => ({ type: e.type, occurredAt: e.occurred_at })),
+        new Date(),
+        startOfToday,
+        startOfTomorrow,
+      ),
     };
   }
 
@@ -215,8 +228,11 @@ export class HrAttendanceService {
         assertNotBeforeLastEvent(lastEvent, now);
 
         if (!allowed.includes(type)) {
-          throw new ConflictException(
-            `Cannot punch ${type} while in state ${currentState}`,
+          throw invalidTransition(
+            type,
+            me.name,
+            currentState,
+            lastEvent?.occurred_at,
           );
         }
 
@@ -267,7 +283,7 @@ export class HrAttendanceService {
       formatLocalDate(new Date(), timezone).slice(0, 4),
     );
 
-    const [lastEvent, balance, leaveSum] = await Promise.all([
+    const [lastEvent, balance, leaveSum, schedule] = await Promise.all([
       this.prisma.attendanceEvent.findFirst({
         where: {
           tenant_id: tenantId,
@@ -295,10 +311,34 @@ export class HrAttendanceService {
         },
         _sum: { minutes_charged: true },
       }),
+      this.prisma.employeeWorkSchedule.findFirst({
+        where: {
+          tenant_id: tenantId,
+          employee_id: me.id,
+          effective_from: {
+            lte: toScheduleDateOnly(formatLocalDate(new Date(), timezone)),
+          },
+        },
+        orderBy: { effective_from: 'desc' },
+        select: {
+          days: {
+            select: {
+              is_working: true,
+              start_time: true,
+              end_time: true,
+              break_minutes: true,
+            },
+          },
+        },
+      }),
     ]);
 
     const clockState = deriveAttendanceState(lastEvent?.type);
-    const allowance = balance?.allowance_minutes ?? me.annual_leave_minutes;
+    const allowance = entitledAllowanceMinutes(
+      balance?.allowance_minutes ?? me.annual_leave_minutes,
+      me.hired_on,
+      currentYear,
+    );
     const carryover = balance?.carryover_minutes ?? 0;
     const bookedMinutes = leaveSum._sum.minutes_charged ?? 0;
     const remainingLeaveMinutes = allowance + carryover - bookedMinutes;
@@ -313,6 +353,9 @@ export class HrAttendanceService {
       },
       clockState,
       remainingLeaveMinutes,
+      averageWorkdayMinutes: averageExpectedMinutesPerWorkday(
+        schedule?.days ?? [],
+      ),
       timezone,
     };
   }
@@ -345,6 +388,34 @@ export class HrAttendanceService {
 
     const timezone = await this.getTenantTimezone(tenantId);
     return this.getClockForEmployee(employee.id, tenantId, timezone);
+  }
+
+  async getAttendanceSummary(
+    query: QueryHrAttendanceSummaryDto,
+  ): Promise<AttendanceDaySummaryDto> {
+    this.identity.assertOwnerAdmin();
+    const tenantId = await this.tenantContext.getTenantId();
+    const timezone = await this.getTenantTimezone(tenantId);
+    const { year, month, day } = parseLocalDate(query.day);
+    const dayStart = zonedWallClockToUtc(timezone, year, month, day, 0, 0);
+    const dayEnd = zonedWallClockToUtc(timezone, year, month, day + 1, 0, 0);
+
+    const events = await this.prisma.attendanceEvent.findMany({
+      where: {
+        tenant_id: tenantId,
+        employee_id: query.employeeId,
+        occurred_at: { gte: dayStart, lt: dayEnd },
+        ...EFFECTIVE_ATTENDANCE_WHERE,
+      },
+      orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+    });
+
+    return summarizeAttendanceDay(
+      events.map((e) => ({ type: e.type, occurredAt: e.occurred_at })),
+      new Date(),
+      dayStart,
+      dayEnd,
+    );
   }
 
   async getAttendance(
@@ -454,6 +525,15 @@ export class HrAttendanceService {
           { type: dto.type, occurredAt, createdAt: new Date() },
         ]);
         if (violation) {
+          const latest = window.at(-1);
+          if (!dto.occurredAt) {
+            throw invalidTransition(
+              dto.type,
+              employee.name,
+              deriveAttendanceState(latest?.type),
+              latest?.occurredAt,
+            );
+          }
           throw sequenceInvalid(violation);
         }
 
@@ -482,6 +562,25 @@ export class HrAttendanceService {
       event: mapAttendanceEvent(event),
     };
   }
+}
+
+/**
+ * AUT-1380: a stale punch (second device already changed the state) answers 409 with a
+ * stable code plus the current state, so the client can reload and name it.
+ */
+function invalidTransition(
+  type: AttendanceEventType,
+  employeeName: string,
+  currentState: AttendanceState,
+  since: Date | undefined,
+): ConflictException {
+  return new ConflictException({
+    code: 'HR_ATTENDANCE_INVALID_TRANSITION',
+    message: `Cannot punch ${type} while employee is in state ${currentState}`,
+    employeeName,
+    currentState,
+    since: since ? since.toISOString() : '',
+  });
 }
 
 function assertNotBeforeLastEvent(

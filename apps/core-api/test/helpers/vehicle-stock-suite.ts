@@ -16,7 +16,7 @@ export const fiscalLockDate = `${new Date().getUTCFullYear() + 1}-12-31T00:00:00
 
 export function vin(tag: string) {
   return `WVW${tag
-    .replace(/[^A-Z0-9]/gi, 'X')
+    .replace(/[^A-HJ-NPR-Z0-9]/gi, 'X')
     .toUpperCase()
     .padEnd(14, '0')
     .slice(0, 14)}`;
@@ -29,6 +29,8 @@ export function vin(tag: string) {
  */
 export async function createVehicleStockSuite(options?: {
   configureModule?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+  /** Runs before `app.init()`, e.g. to install the production exception filter. */
+  configureApp?: (app: INestApplication) => void;
 }) {
   let builder = Test.createTestingModule({ imports: [AppModule] });
   if (options?.configureModule) {
@@ -38,6 +40,7 @@ export async function createVehicleStockSuite(options?: {
   const app = moduleFixture.createNestApplication();
   app.setGlobalPrefix('api');
   app.useGlobalPipes(createGlobalValidationPipe());
+  options?.configureApp?.(app);
   await app.init();
   const archiveReadKeys = installFakeInvoiceArchiveStorage(app).readKeys;
   const basePrisma = app.get<PrismaService>(PrismaService);
@@ -100,6 +103,8 @@ export async function createVehicleStockSuite(options?: {
     vin: string;
     sellerType: 'VENDOR' | 'CUSTOMER';
     price?: number;
+    /** Extra purchase fields, e.g. the registration data captured at intake. */
+    extra?: Record<string, unknown>;
   }) {
     const createRes = await request(app.getHttpServer())
       .post('/api/vehicle-purchases')
@@ -114,6 +119,7 @@ export async function createVehicleStockSuite(options?: {
         model: 'Golf',
         year: 2018,
         purchase_price: opts.price ?? 10000,
+        ...opts.extra,
       })
       .expect(201);
 

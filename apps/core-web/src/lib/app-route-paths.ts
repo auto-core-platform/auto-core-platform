@@ -35,6 +35,7 @@ export const APP_ROUTE_PATHS = {
   vendorDetail: '/vendors/:id',
   purchaseOrders: '/purchase-orders',
   purchaseOrderNew: '/purchase-orders/new',
+  purchaseOrderShortages: '/purchase-orders/shortages',
   purchaseOrderDetail: '/purchase-orders/:id',
   inventoryCounts: '/inventory-counts',
   inventoryCountDetail: '/inventory-counts/:id',
@@ -58,6 +59,7 @@ export const APP_ROUTE_PATHS = {
   purchaseInvoiceNew: '/purchase-invoices/new',
   settings: '/settings',
   settingsSection: '/settings/:section',
+  settingsLegalEntitySection: '/settings/legal-entities/:entityId/:entitySection',
   hr: '/hr',
   hrEmployees: '/hr/employees',
   hrClock: '/hr/clock',
@@ -88,6 +90,7 @@ export const INVENTORY_ITEM_ALIAS_PATH = '/inventory/:itemId' as const
 
 export const MECHANIC_ROUTE_PATHS = {
   queue: '/mechanic/queue',
+  leave: '/mechanic/leave',
   taskDetail: '/mechanic/tasks/:taskId',
   root: '/mechanic',
 } as const

@@ -3,22 +3,25 @@ import { toast } from 'sonner'
 
 import { useCreateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
+import { getErrorMessage } from '@/lib/error-utils'
+import { parseAccountNumberTaken } from './vendor-duplicate'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 
 export type VendorCreateRequest = {
   name: string
-  email: string
-  account_number: string
+  email: string | null
+  account_number: string | null
   brandIds: number[]
 }
 
-/** The entered name and email only. The account number and brands wait for the server. */
+/** The entered name and email (if any) only. The account number and brands wait for the server. */
 function buildPendingVendor(localId: string, payload: VendorCreateRequest): Vendor {
   return {
     id: localId,
     name: payload.name,
     email: payload.email,
-    account_number: '',
+    account_number: null,
+    is_active: true,
     supportedBrands: [],
     createdAt: '',
     updatedAt: '',
@@ -35,10 +38,12 @@ export function useVendorPendingCreate(serverRows: Vendor[], dataUpdatedAt: numb
     serverRows,
     dataUpdatedAt,
     describeError: (error) =>
-      describePendingCreateError(error, {
-        unconfirmed: t('vendors.dialog.createUnconfirmed'),
-        failed: t('vendors.dialog.createFailed'),
-      }),
+      parseAccountNumberTaken(error)
+        ? getErrorMessage(error, t('vendors.dialog.createFailed'))
+        : describePendingCreateError(error, {
+            unconfirmed: t('vendors.dialog.createUnconfirmed'),
+            failed: t('vendors.dialog.createFailed'),
+          }),
     onCreated: () => toast.success(t('vendors.dialog.created')),
   })
 }

@@ -1,41 +1,42 @@
 ---
 title: "API keys"
-description: "Mint tenant API keys for the public read API."
+description: "Create tenant API keys with read and write scopes."
 ---
 
-**API keys** let integrations call ACP’s read-only HTTP API with a bearer token. Each key has scopes, optional expiry, and an audit trail of last use.
+**API keys** let integrations call ACP’s HTTP API with a bearer token. Each key has scopes, an optional expiry, and a record of last use.
 
-Only **OWNER** and **ADMIN** members see this section.
+**OWNER** or **ADMIN** only.
 
 <Steps>
   <Step title="Open API keys">
-    Gear → **API keys**.
+    Gear → **API keys**. Search: **Search API keys...** Empty: **No API keys yet. Create one to connect an integration.**
   </Step>
   <Step title="Create a key">
-    **Create key** → name, one or more scopes, optional expiry → confirm. Copy the secret immediately; it is shown only once.
+    **+ API key** opens **New API key**. **Name**, at least one entry under **Scopes**, optional **Expires on (optional)**. **Create key**. **Copy your new API key** shows the key once. **Copy**, then **Done**.
   </Step>
   <Step title="Call the API">
-    Send `Authorization: Bearer <token>` to your tenant API host on routes that match the scopes you selected.
+    Send `Authorization: Bearer <token>` to your tenant API host on routes that match the scopes you chose.
   </Step>
-  <Step title="Revoke when done">
-    **Revoke** retired keys. Active keys keep working until expiry or revocation.
+  <Step title="Revoke">
+    **Revoke** opens **Revoke API key?** Confirm with **Revoke key**. Later calls receive 401.
   </Step>
 </Steps>
 
-| Scope | Grants read access to |
+| Scope | Access |
 | --- | --- |
-| `customers:read` | Names, contact details, addresses |
-| `vehicles:read` | Make, model, VIN, plate |
-| `invoices:read` | Invoice headers and totals |
-| `workshop-orders:read` | Workshop order status and scheduling |
-| `stock:read` | Parts quantities per storage location |
+| **Customers** (`customers:read`) | Names, contact details and addresses |
+| **Vehicles** (`vehicles:read`) | Make, model, VIN and plate |
+| **Invoices** (`invoices:read`) | Invoice headers and totals |
+| **Workshop orders** (`workshop-orders:read`) | Status and scheduling of workshop orders |
+| **Parts stock** (`stock:read`) | Parts quantities per storage location |
+| **Appointments (write)** (`appointments:write`) | Request appointments |
 
-<Warning>
-v1 scopes are read-only. Write operations require separate product approval and are not available through these keys.
-</Warning>
+**Appointments (write)** appears when the tenant has public API write access switched on and your account has the rights that scope needs. Otherwise the list stays on the read scopes.
+
+Events to your own URL are set up under [Webhooks](/en/settings/webhooks), not on the key.
 
 <AccordionGroup>
   <Accordion title="OpenAPI">
-    The full route list lives in the repository `apps/core-api/openapi/openapi.json`. Filter for public routes your key can call.
+    The full route list is in `apps/core-api/openapi/openapi.json` in the repository. Filter for the public routes your key may call.
   </Accordion>
 </AccordionGroup>

@@ -14,6 +14,7 @@ import {
   type Invoice,
 } from '@prisma/client';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
+import { GLOBAL_LIST_LIMIT_MAX } from '../common/list-cursor/index.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   bindStatusUpdateMany,
@@ -48,7 +49,9 @@ import {
 } from '../sales/helpers/invoice-number.helpers.js';
 import { assertCreditNoteReadAccess } from './credit-note-read-access.js';
 import { parseCreditQuantity } from './credit-note-quantity.js';
+import { customerLabel } from '../search/providers/search-format.js';
 import { generateCreditNoteNumber } from './credit-note-number.helpers.js';
+import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
 import {
   buildCreditNoteLineSnapshot,
@@ -110,6 +113,7 @@ export class CreditNotesService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly creditNotePdfService: CreditNotePdfService,
   ) {}
 
   async createFromInvoice(invoiceId: string, dto: CreateCreditNoteDto) {
@@ -253,7 +257,7 @@ export class CreditNotesService {
       siteId,
     );
     const page = query.page ?? 1;
-    const limit = query.limit ?? 25;
+    const limit = Math.min(query.limit ?? 25, GLOBAL_LIST_LIMIT_MAX);
     const where = buildCreditNoteListWhere(tenantId, siteId, query);
 
     const [rows, total] = await this.prisma.$transaction([
@@ -290,6 +294,11 @@ export class CreditNotesService {
     const [invoices, priorCreditsByInvoice, timeZone] = await Promise.all([
       this.prisma.invoice.findMany({
         where: { id: { in: invoiceIds }, tenant_id: tenantId },
+        include: {
+          customer: {
+            select: { first_name: true, last_name: true, company_name: true },
+          },
+        },
       }),
       this.loadPriorCreditsByInvoice(tenantId, invoiceIds),
       resolveSiteTimeZone(this.prisma, tenantId, siteId),
@@ -299,12 +308,16 @@ export class CreditNotesService {
     );
     return rows.map((row) => {
       const invoice = invoiceById.get(row.original_invoice_id);
-      return this.serializeCreditNote(
-        row,
-        invoice ? this.tryV2Snapshot(invoice) : null,
-        priorCreditsByInvoice.get(row.original_invoice_id) ?? [],
-        timeZone,
-      );
+      return {
+        ...this.serializeCreditNote(
+          row,
+          invoice ? this.tryV2Snapshot(invoice) : null,
+          priorCreditsByInvoice.get(row.original_invoice_id) ?? [],
+          timeZone,
+        ),
+        customerName: invoice ? customerLabel(invoice.customer) : null,
+        originalInvoiceNumber: invoice?.invoice_number ?? null,
+      };
     });
   }
 
@@ -658,6 +671,10 @@ export class CreditNotesService {
       },
     );
 
+    await this.creditNotePdfService.requestGenerationAfterFinalize(
+      finalized.id,
+    );
+
     const invoice = await this.loadOriginalInvoice(
       tenantId,
       finalized.original_invoice_id,
@@ -666,8 +683,9 @@ export class CreditNotesService {
       tenantId,
       finalized.original_invoice_id,
     );
+    const refreshed = await this.loadCreditNote(tenantId, finalized.id);
     return this.serializeCreditNote(
-      finalized,
+      refreshed,
       this.tryV2Snapshot(invoice),
       priorCredits,
       timeZone,
@@ -846,9 +864,11 @@ export class CreditNotesService {
     originalSnapshotDate: string,
   ) {
     if (creditDay < originalSnapshotDate) {
-      throw new BadRequestException(
-        'Credit date cannot be earlier than the original invoice date.',
-      );
+      throw new BadRequestException({
+        code: 'CREDIT_DATE_BEFORE_INVOICE',
+        message:
+          'Credit date cannot be earlier than the original invoice date.',
+      });
     }
   }
 

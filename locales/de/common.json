@@ -23,7 +23,9 @@
     "saved": "Alle Änderungen gespeichert",
     "error": "Speichern fehlgeschlagen",
     "invalid": "Nicht gespeichert – Eingaben prüfen",
-    "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung."
+    "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung.",
+    "invalidFields": "Eingabe ungültig: {{fields}}",
+    "conflict": "Zwischenzeitlich geändert – bitte neu laden."
   },
   "appVersion": {
     "available": "Neue Version verfügbar",
@@ -138,9 +140,25 @@
       "metricSum": "{{sourceLabel}} Summe"
     },
     "openSourceTitle": "Quelltabelle mit gespeicherten Filtern öffnen",
+    "editWidgetTitle": "Widget bearbeiten",
+    "editWidgetDescription": "Name und Darstellung dieses Widgets ändern.",
+    "saveWidget": "Speichern",
+    "widgetUpdated": "Widget aktualisiert.",
+    "widgetMenuAria": "Menü für Widget {{name}}",
+    "editWidget": "Bearbeiten",
+    "moveWidgetUp": "Nach oben",
+    "moveWidgetDown": "Nach unten",
     "removeWidgetAria": "Widget {{name}} entfernen",
+    "widgetRemoved": "Widget entfernt",
+    "undoRemoveWidget": "Rückgängig",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
+    "loadingWidgets": "Widgets werden geladen…",
+    "widgetsLoadFailed": "Widgets konnten nicht geladen werden.",
+    "widgetSaveFailed": "Widget konnte nicht gespeichert werden.",
+    "widgetRemoveFailed": "Widget konnte nicht entfernt werden.",
+    "widgetsImported_one": "{{count}} Widget übernommen",
+    "widgetsImported_other": "{{count}} Widgets übernommen",
     "cardLoadFailed": "Konnte nicht geladen werden",
     "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
@@ -241,6 +259,8 @@
     "importedCount_other": "{{count}} Ansichten übernommen"
   },
   "onboarding": {
+    "progress": "{{done}} von {{total}} erledigt",
+    "done": "Erledigt",
     "title": "Werkstatt einrichten",
     "description": "Vier Schritte bis zum ersten Auftrag am Board.",
     "dismissAria": "Onboarding-Checkliste ausblenden",
@@ -391,6 +411,11 @@
       "requestOnLanding": "Fordern Sie auf der Auto-Core-Landingpage einen neuen Demo-Link an."
     }
   },
+  "tenantInactive": {
+    "title": "Zugang deaktiviert",
+    "message": "Ihr Autohaus-Zugang ist derzeit deaktiviert. Bitte wenden Sie sich an Ihre Werkstattleitung oder den Support.",
+    "signOut": "Abmelden"
+  },
   "shortcuts": {
     "title": "Tastenkürzel",
     "description": "Aktive Tastenkürzel in Auto Core.",
@@ -426,6 +451,11 @@
     "search": "Suchen",
     "noMatches": "Keine Treffer"
   },
+  "contactValue": {
+    "editContact": "{{field}} ändern",
+    "callLabel": "Anrufen",
+    "mailLabel": "E-Mail schreiben"
+  },
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
@@ -433,6 +463,9 @@
     "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
+    "preparing": "PDF wird erstellt …",
+    "generating": "PDF wird im Hintergrund erstellt …",
+    "downloaded": "PDF erfolgreich heruntergeladen",
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
     "downloadFailed": "PDF-Download fehlgeschlagen"
   },
@@ -463,6 +496,8 @@
     },
     "invoices": {
       "createDraftFailed": "Rechnungsentwurf konnte nicht erstellt werden",
+      "regenerateDraftFailed": "Rechnungsentwurf konnte nicht neu erzeugt werden",
+      "discardDraftFailed": "Rechnungsentwurf konnte nicht verworfen werden",
       "updateDiscountsFailed": "Rechnungsrabatte konnten nicht aktualisiert werden",
       "issueFailed": "Rechnung konnte nicht ausgestellt werden"
     },
@@ -478,6 +513,7 @@
     },
     "purchaseInvoices": {
       "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
+      "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
       "updateFailed": "Eingangsrechnung konnte nicht gespeichert werden",
       "checkNumberFailed": "Rechnungsnummer konnte nicht geprüft werden",
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden"
@@ -486,24 +522,32 @@
       "createFailed": "Bestellung konnte nicht erstellt werden",
       "fetchFailed": "Bestellung konnte nicht geladen werden",
       "markSentFailed": "Bestellung konnte nicht als versendet markiert werden",
+      "historyFailed": "Verlauf konnte nicht geladen werden",
       "receiveFailed": "Wareneingang konnte nicht gebucht werden",
       "addItemsFailed": "Positionen konnten nicht hinzugefügt werden",
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",
       "deleteItemFailed": "Bestellposition konnte nicht gelöscht werden",
-      "deleteFailed": "Bestellung konnte nicht gelöscht werden"
+      "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
+      "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
+      "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
     },
     "sales": {
-      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden"
+      "fetchInvoiceFailed": "Rechnung konnte nicht geladen werden",
+      "fetchBillableOrdersFailed": "Abzurechnende Aufträge konnten nicht geladen werden"
     },
     "vehicles": {
       "createFailed": "Fahrzeug konnte nicht erstellt werden",
       "resolveIdentityFailed": "Fahrzeugidentität konnte nicht aufgelöst werden",
       "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
       "recordPickerlFailed": "Pickerl-Eintrag konnte nicht gespeichert werden",
-      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden"
+      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden",
+      "hidePickerlFailed": "Pickerl-Erinnerung konnte nicht ausgeblendet werden",
+      "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden"
     },
     "vendors": {
-      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden"
+      "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
+      "bankHistoryLoadFailed": "Änderungsverlauf der Bankdaten konnte nicht geladen werden"
     },
     "workshop": {
       "deleteTaskFailed": "Aufgabe konnte nicht gelöscht werden",
@@ -559,6 +603,10 @@
       "exportDownloadFailed": "Export konnte nicht heruntergeladen werden",
       "checksumMismatch": "Die Datei ist beschädigt oder wurde verändert.",
       "readinessLoadFailed": "Export-Bereitschaft konnte nicht geladen werden"
+    },
+    "followUp": {
+      "loadFailed": "Nachfass-Verlauf konnte nicht geladen werden",
+      "recordFailed": "Nachfassen konnte nicht gespeichert werden"
     }
   },
   "customFields": {
@@ -610,5 +658,40 @@
   "vehicleIncomplete": {
     "title": "Fahrzeugdaten unvollständig",
     "action": "Ergänzen"
+  },
+  "months": {
+    "1": "Jänner",
+    "2": "Februar",
+    "3": "März",
+    "4": "April",
+    "5": "Mai",
+    "6": "Juni",
+    "7": "Juli",
+    "8": "August",
+    "9": "September",
+    "10": "Oktober",
+    "11": "November",
+    "12": "Dezember"
+  },
+  "period": {
+    "quickSelect": "Zeitraum-Schnellwahl",
+    "previousMonthShift": "Einen Monat zurück",
+    "nextMonthShift": "Einen Monat vor",
+    "custom": "Benutzerdefiniert",
+    "presets": {
+      "previousMonth": "Vormonat",
+      "currentMonth": "Aktueller Monat",
+      "lastQuarter": "Letztes Quartal",
+      "currentQuarter": "Aktuelles Quartal",
+      "fiscalYearToDate": "Geschäftsjahr bis heute"
+    }
+  },
+  "remainingDays": {
+    "today": "heute",
+    "tomorrow": "morgen",
+    "inDays": "in {{count}} Tagen",
+    "overdueOne": "seit 1 Tag",
+    "overdue": "seit {{count}} Tagen",
+    "expired": "abgelaufen"
   }
 }

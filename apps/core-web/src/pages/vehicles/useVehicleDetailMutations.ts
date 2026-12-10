@@ -1,13 +1,17 @@
 import { useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useUpdateVehicle } from '@/api/vehicles'
+import { useUpdateVehicle, useVehicleParties } from '@/api/vehicles'
 import type { Customer } from '@/api/types'
 import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
+import { parseVinDuplicate } from '@/components/vehicles/vehicle-vin-duplicate'
 import { getErrorMessage } from '@/lib/error-utils'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
-import type { VehicleDetailResponse } from './vehicle-detail-model'
+import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
+import { handOverDayErrorKey, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
+import { findActiveOwner, formatPartyCustomerName } from './vehicle-party-model'
 
 export type EditableVehicleField = 'make' | 'model' | 'year' | 'engine_code' | 'vin' | 'plate'
 
@@ -33,6 +37,8 @@ export function useVehicleFieldSaves(vehicleId: string) {
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
     describeError: getErrorMessage,
+    // A taken VIN is named at the FIN field itself.
+    isShownAtField: (error) => parseVinDuplicate(error) !== null,
   })
 
   const saveVehicleField = async (field: EditableVehicleField, nextValue: string) => {
@@ -49,35 +55,83 @@ export function useVehicleFieldSaves(vehicleId: string) {
   return { saveRegulatoryField: savePatch, saveVehicleField, failures: fieldSave.failures, retry: fieldSave.retry, dismiss: fieldSave.dismiss }
 }
 
-/** State and save flow of the "change customer" dialog; closes only on success or when nothing changed. */
+function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey): string {
+  if (key === 'dateRequired') return t('detail.changeCustomerDialog.dateRequired')
+  if (key === 'dateInFuture') return t('detail.changeCustomerDialog.dateInFuture')
+  return t('detail.changeCustomerDialog.dateBeforeOwnerStart')
+}
+
+/** State and save flow of the owner hand-over dialog; closes only on success or when nothing changed. */
 export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
+  const parties = useVehicleParties(vehicle.id).data?.data
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Customer | null>(null)
+  const [validFrom, setValidFrom] = useState('')
+  const [dateError, setDateError] = useState<string | null>(null)
+
+  const owner = findActiveOwner(parties)
+  const ownerStart = owner?.valid_from ?? null
 
   const openDialog = () => {
     setSelected(vehicle.customer ?? null)
+    setValidFrom(todayIsoDay())
+    setDateError(null)
     setOpen(true)
   }
 
+  const changeValidFrom = (value: string) => {
+    setValidFrom(value)
+    setDateError(null)
+  }
+
+  const unchanged = (selected?.id ?? null) === (vehicle.customer?.id ?? null)
+
+  const rejectSave = (error: unknown) => {
+    const dayError = handOverDayErrorKey(error)
+    if (dayError) setDateError(handOverDayErrorText(t, dayError))
+    else toast.error(getErrorMessage(error, t('detail.customerUpdateFailed')))
+  }
+
   const save = async () => {
-    if ((selected?.id ?? null) === (vehicle.customer?.id ?? null)) {
-      setOpen(false)
+    const invalid = unchanged ? null : validateHandOverDay(validFrom, todayIsoDay(), ownerStart)
+    if (invalid) {
+      setDateError(handOverDayErrorText(t, invalid))
       return
     }
-
     try {
-      await updateVehicle.mutateAsync({
-        id: vehicle.id,
-        data: { customer_id: selected?.id ?? null },
-      })
-      toast.success(t('detail.customerUpdated'))
+      if (!unchanged) {
+        await updateVehicle.mutateAsync({
+          id: vehicle.id,
+          data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom },
+        })
+        toast.success(t('detail.customerUpdated'))
+      }
       setOpen(false)
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('detail.customerUpdateFailed')))
+      rejectSave(error)
     }
   }
 
-  return { openDialog, dialogProps: { open, onOpenChange: setOpen, selected, onSelect: setSelected, onSave: save } }
+  return {
+    openDialog,
+    dialogProps: {
+      open,
+      onOpenChange: setOpen,
+      selected,
+      onSelect: setSelected,
+      onSave: save,
+      validFrom,
+      onValidFromChange: changeValidFrom,
+      dateError,
+      minDate: ownerStart,
+      maxDate: todayIsoDay(),
+      currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
+      pending: updateVehicle.isPending,
+      // Only a real holder change leaves open orders with the previous holder.
+      openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
+      currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+    },
+  }
 }

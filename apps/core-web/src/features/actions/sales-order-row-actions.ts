@@ -1,13 +1,13 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { FileText, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowRight, FileText, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
-  canOpenBackOfficeDetail,
+  canInvoiceSalesOrder,
   canUpdateSalesOrder,
   hasSalesOrderPicks,
   isSalesOrderDraftDeletable,
@@ -22,6 +22,44 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
+  onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
+}
+
+/** Manual steps of the order workflow; INVOICED is reached through the invoice, not here. */
+const SALES_ORDER_ADVANCE: Partial<Record<SalesOrder['status'], { next: SalesOrder['status'] }>> = {
+  DRAFT: { next: 'CONFIRMED' },
+  CONFIRMED: { next: 'IN_PROGRESS' },
+  IN_PROGRESS: { next: 'COMPLETED' },
+}
+
+function advanceLabel(t: TFunction<'sales'>, status: SalesOrder['status']): string {
+  if (status === 'CONFIRMED') return t('orders.detail.advance.start')
+  if (status === 'IN_PROGRESS') return t('orders.detail.advance.complete')
+  return t('orders.detail.advance.confirm')
+}
+
+/** One button for the next allowed status; no way back, no skipping steps. */
+export function createSalesOrderAdvanceStatusAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'onAdvanceStatus'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderAdvanceStatus,
+    kind: 'run',
+    label: t('orders.detail.advance.confirm'),
+    labelFor: (order) => advanceLabel(t, order.status),
+    icon: ArrowRight,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: (order) => SALES_ORDER_ADVANCE[order.status] !== undefined,
+    run: (order, { onAdvanceStatus }) => {
+      const step = SALES_ORDER_ADVANCE[order.status]
+      if (step) void onAdvanceStatus?.(order.id, step.next)
+    },
+  }
+}
+
+/** An order without items and without an invoice draft cannot be invoiced (AUT-1630). */
+export function isSalesOrderInvoiceBlockedByNoItems(order: SalesOrderRowActionRecord): boolean {
+  return order.status !== 'INVOICED' && order.invoice == null && order.items.length === 0
 }
 
 export function createSalesOrderInvoiceAction(
@@ -31,11 +69,12 @@ export function createSalesOrderInvoiceAction(
     id: ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     kind: 'run',
     label: t('orders.detail.createInvoice'),
-    labelFor: (order) => (order.invoice ? t('orders.detail.openInvoiceDraft') : t('orders.detail.createInvoice')),
+    labelFor: (order) => (order.invoice ? t(openInvoiceLabelKey(order.invoice)) : t('orders.detail.createInvoice')),
     icon: FileText,
     shortcutKey: 'i',
-    isAllowed: canOpenBackOfficeDetail,
-    isEnabled: (order) => order.status !== 'INVOICED',
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) => order.status !== 'INVOICED' && !isSalesOrderInvoiceBlockedByNoItems(order),
+    whenUnavailable: (order) => (order.status === 'INVOICED' ? 'hide' : 'disable'),
     confirm: (order) => order.invoice ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
       description: order.status === 'DRAFT'
@@ -45,7 +84,7 @@ export function createSalesOrderInvoiceAction(
       cancelLabel: t('shared.cancel'),
     }),
     run: (order, { onCreateInvoice, navigate }) => {
-      if (order.invoice) navigate(APP_ROUTE_PATHS.salesInvoiceEdit.replace(':id', order.invoice.id))
+      if (order.invoice) navigate(salesOrderInvoiceHref(order.invoice))
       else if (onCreateInvoice) onCreateInvoice(order)
       else handOffInvoiceDraft(order, navigate)
     },
@@ -101,6 +140,7 @@ export function createSalesOrderRowActions(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, SalesOrderRowActionContext>[] {
   return [
+    createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
     {

@@ -1,5 +1,9 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  PURCHASE_INVOICE_CANCEL_REASON_REQUIRED: "Please enter a reason for the cancellation.",
+  PURCHASE_INVOICE_HAS_PAYMENTS: "The bill has payments. Cancel the payments first.",
+  PURCHASE_INVOICE_NOT_CANCELLABLE: "Only posted, unpaid bills can be cancelled.",
+  PURCHASE_INVOICE_NOT_COPYABLE: "Only cancelled bills can be copied as a draft.",
   LEGAL_ENTITY_VALIDATION_FAILED: "Some fields are invalid.",
   LEGAL_ENTITY_IBAN_INVALID: "Invalid IBAN (check digits).",
   LEGAL_ENTITY_BIC_INVALID: "Invalid BIC, e.g. BKAUATWW.",
@@ -10,12 +14,21 @@ export const CANONICAL_EN_MESSAGES = {
     "The end is before the start.",
   LEAVE_SPANS_TWO_YEARS:
     "Spans two years – please split it.",
+  LEAVE_BEFORE_HIRE_DATE:
+    "Leave cannot start before the hire date ({{hiredOn}}).",
   LEAVE_NO_WORKDAYS:
     "No working days in this period.",
+  LEAVE_START_IN_PAST:
+    "Start today or later.",
   SCHEDULE_START_IN_PAST:
     "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST:
+    "This bay is held by an online request from {{customerName}}.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
+    "This bay is held by an online request.",
+  CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
     "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
@@ -49,12 +62,16 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
   LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
+  PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
+  PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",
+  TENANT_INACTIVE: "Your workshop access is currently deactivated. Please contact your workshop administrator or support.",
   DURATION_REQUIRED: "A duration is required for this service.",
   CONTRACT_VERSION_UNSUPPORTED: "This command schema version is not supported.",
   AUDIO_UNSUPPORTED_TYPE: "This audio format is not supported.",
@@ -70,10 +87,33 @@ export const CANONICAL_EN_MESSAGES = {
     'Vehicle already exists: {{make}} {{model}}, {{plate}}, owner {{ownerName}}.',
   HR_ATTENDANCE_LATER_EVENT_EXISTS:
     'A later time entry already exists. Please inform your supervisor.',
+  VEHICLE_PURCHASE_VIN_INVALID:
+    'The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).',
+  VEHICLE_PURCHASE_MAKE_REQUIRED: 'Please enter the make.',
+  VEHICLE_PURCHASE_MODEL_REQUIRED: 'Please enter the model.',
+  VEHICLE_PURCHASE_YEAR_INVALID: 'The year must not be later than {{maxYear}}.',
   VEHICLE_PURCHASE_STOCK_DATA_DIFFERS:
     'The purchase data differs from the known vehicle. Please confirm the changes.',
+  VEHICLE_PURCHASE_VIN_IN_STOCK:
+    'This vehicle is already in stock. Please open the existing vehicle.',
+  HR_ATTENDANCE_INVALID_TRANSITION:
+    '{{employeeName}}: the clock status has changed. The current status is shown.',
   HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   SALES_ORDER_TAX_RATE_NOT_ALLOWED: 'This VAT rate is not allowed for this legal entity.',
+  EXPORT_RANGE_REVERSED: 'To is before From.',
+  EXPORT_RANGE_CROSSES_FISCAL_YEAR: 'The period must stay within one fiscal year (starts: $t(common:months.{{fiscalYearStartMonth}})).',
+  WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED: "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
+  WORKSHOP_PICK_STAGING_INCOMPLETE: "{{itemNo}}: not fully available.",
+  WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED: "Only catalog parts can be picked.",
+  WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE: "Source bin unavailable.",
+  WORKSHOP_PICK_SOURCE_BIN_MISSING: "{{itemNo}}: no source bin.",
+  WORKSHOP_PICK_STOCK_MISSING: "{{itemNo}}: no stock in bin.",
+  WORKSHOP_PICK_INSUFFICIENT_STOCK: "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
+  WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE: "Source stock unavailable.",
+  WORKSHOP_PICK_ORDER_NOT_ELIGIBLE: "Order cannot be picked.",
+  WORKSHOP_PICK_DESTINATION_NOT_TOTE: "Target is not a staging tote.",
+  WORKSHOP_PICK_TOTE_MISMATCH: "Order uses another tote.",
+  WORKSHOP_PICK_CHANGED_CONCURRENTLY: "Data changed. Reload.",
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -122,8 +162,14 @@ export const CANONICAL_EN_MESSAGES = {
     'No rule is configured for contracts before 01/01/2022.',
   GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER:
     'Shortening the statutory warranty period requires a consumer purchase.',
+  VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER:
+    'This vehicle is reserved for {{customerName}}. Select that customer as the buyer or release the reservation first.',
   GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW:
     'First registration must be more than one year before handover.',
+  VENDOR_VAT_ID_INVALID:
+    'The VAT ID is invalid. Use the country prefix, for example ATU12345678.',
+  VENDOR_COUNTRY_INVALID:
+    'The country is invalid. Use a two-letter code such as AT or DE.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
   ATTENDANCE_SEQUENCE_INVALID:
@@ -131,6 +177,9 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_NOTE_REQUIRED: 'Enter a note or reason for this manual entry.',
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
+  VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
+  VENDOR_ACCOUNT_NUMBER_TAKEN:
+    'This account number belongs to {{existingVendorName}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
@@ -138,6 +187,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:
     'The fiscal lock date must be before today.',
+  INVOICE_PREFIX_INVALID:
+    'The prefix must not be empty, at most 20 characters, and only contain letters, digits, - _ / . and {YYYY}.',
+  INVOICE_NEXT_NUMBER_TOO_LOW:
+    'The next number must be higher than the highest issued number ({{highestIssued}}).',
   IMPORT_AMBIGUOUS_VENDOR:
     'The supplier could not be matched unambiguously. Select the correct supplier.',
   IMPORT_APPLY_FAILED:
@@ -315,14 +368,10 @@ export const CANONICAL_EN_MESSAGES = {
     'A required value is missing. Fill in the missing value for this row.',
   IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED:
     'The supplier account number is missing. Enter it for this row.',
-  IMPORT_VENDOR_ADDRESS_NOT_STORED:
-    'The supplier address is not imported.',
   IMPORT_VENDOR_NAME_REQUIRED:
     'The supplier name is missing. Enter a name for this row.',
   IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:
     'The supplier item number needs a supplier. Enter the supplier or remove the number.',
-  IMPORT_VENDOR_PLACEHOLDER_EMAIL:
-    'The email address is missing. A placeholder address was used instead.',
   IMPORT_VIN_CHECK_DIGIT:
     'The VIN check digit is invalid. Check the VIN; import is possible with a warning.',
   IMPORT_VIN_INVALID:
@@ -376,6 +425,44 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  PURCHASE_RECEIPT_EXCEEDS_REMAINING:
+    'At most {{remaining}} of {{sku}} still open.',
+  STOCK_TRANSFER_INSUFFICIENT_STOCK:
+    '{{sku}}: at {{locationCode}} only {{available}} pcs available ({{requested}} needed).',
+  STOCK_TRANSFER_DEST_BIN_FROZEN:
+    '{{sku}}: the rest must go to {{locationCode}}.',
+  STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING:
+    '{{sku}}: only {{outstanding}} pcs still outstanding.',
+  STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED:
+    '{{sku}}: only {{outstanding}} pcs can still be returned.',
+  STOCK_TRANSFER_SOURCE_BIN_INVALID:
+    'The source bin is not an active bin at the sending site.',
+  STOCK_TRANSFER_SOURCE_BIN_FROZEN:
+    '{{sku}}: the source bin is already set.',
+  STOCK_TRANSFER_DEST_BIN_INVALID:
+    'The destination bin is not an active bin at the receiving site.',
+  STOCK_TRANSFER_LINE_NOT_IN_TRANSFER:
+    'This position does not belong to the transfer.',
+  STOCK_TRANSFER_NOTHING_SHIPPED:
+    '{{sku}}: nothing has been shipped yet.',
+  STOCK_TRANSFER_APPROVED_QTY_INVALID:
+    '{{sku}}: approve between 0 and {{requested}} pcs.',
+  STOCK_TRANSFER_SHIP_NO_APPROVED_LINES:
+    'No position has an approved quantity.',
+  STOCK_TRANSFER_SHIP_LINE_MISSING:
+    '{{sku}}: position is missing from the shipment.',
+  STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED:
+    '{{sku}}: no approved quantity, so no source bin.',
+  STOCK_TRANSFER_SHIP_SOURCE_REQUIRED:
+    '{{sku}}: choose a source bin.',
+  STOCK_TRANSFER_DUPLICATE_LINE:
+    'A position appears twice in the request.',
+  STOCK_TRANSFER_SITE_INACTIVE:
+    'Both sites of the transfer must be active.',
+  STOCK_TRANSFER_CROSS_LEGAL_ENTITY:
+    'Transfers only work within one legal entity.',
+  STOCK_TRANSFER_NO_TRANSIT_LOCATION:
+    'The sending site has no transit location.',
   WEBHOOK_EVENT_TYPE_UNKNOWN: 'One or more event types are unknown.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
@@ -383,6 +470,16 @@ export const CANONICAL_EN_MESSAGES = {
     'This user account is already linked to another employee.',
   EMPLOYEE_USER_NOT_TENANT_MEMBER:
     'This user account is not an active member of this tenant.',
+  EMPLOYEE_NOT_FOUND:
+    'This employee was not found.',
+  EMPLOYEE_HAS_WORKSHOP_ORDERS:
+    '{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_WORK_RECORDS:
+    '{{employeeName}} has work records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_HR_RECORDS:
+    '{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.',
+  EMPLOYEE_HAS_LINKED_RECORDS:
+    '{{employeeName}} just received linked records and cannot be deleted.',
   WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
@@ -410,10 +507,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The current stocktake status does not allow this action.',
   STOCK_ADJUST_INSUFFICIENT_ON_HAND:
     'Only {{available}} pcs at {{locationName}}.',
+  INVENTORY_UNIT_INVALID: 'Choose a valid unit: pcs, l, m, kg or set.',
+  STOCK_ADJUST_COUNT_CONFLICT:
+    'Stock at {{locationName}} now {{available}} pcs. Count again.',
   STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  INVENTORY_ITEM_SKU_EXISTS: '{{sku}} already exists.',
   INVENTORY_COUNT_OVERLAP:
     '{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.',
   INVENTORY_COUNT_UNCOUNTED_LINES:
@@ -422,10 +523,18 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.',
   INVENTORY_COUNT_POSTING_NO_VALUATION:
     'Cannot post: {{sku}} in {{locationCode}} has no average or last purchase cost. Book a receipt or enter a cost first.',
+  MECHANIC_ATTENDANCE_REQUIRED: 'You are not clocked in. Clock in first.',
   MECHANIC_TASK_PARTS_OPEN:
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
+  CREDIT_DATE_BEFORE_INVOICE:
+    'The credit date cannot be before the invoice date.',
+  PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
+  PICKERL_CONTACT_TOO_OLD:
+    'The contact time is more than 12 months before the due month.',
+  PICKERL_DUE_MONTH_INVALID:
+    'Use the current or previous due month of this vehicle.',
   PICK_STOCK_SHORTAGE:
-    'Shortage {{missing}}, available {{available}}.',
+    '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:
@@ -479,14 +588,34 @@ export const CANONICAL_EN_MESSAGES = {
     'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   PURCHASE_ORDER_COMPLETED_READ_ONLY:
     'This purchase order is completed and can no longer be changed. Create a new order for the vendor instead.',
+  PURCHASE_ORDER_RECIPIENT_INVALID:
+    'The recipient e-mail address is missing or invalid.',
+  PURCHASE_ORDER_EMAIL_NOT_DELIVERED:
+    'The purchase order could not be e-mailed and stays a draft. Try again or just mark it as sent.',
+  PURCHASE_ORDER_PDF_UNAVAILABLE:
+    'The purchase order PDF could not be generated. Please try again later.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
+  VEHICLE_YEAR_OUT_OF_RANGE:
+    'Build year must be between 1900 and next year.',
+  LEGAL_ENTITY_NAME_TAKEN: 'A legal entity with this name already exists.',
+  LEGAL_ENTITY_HAS_ACTIVE_SITES:
+    'This legal entity still has active sites. Move or deactivate them first.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
   VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
   VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
+  VEHICLE_NOTICE_RESOLUTION_REASON_REQUIRED: 'Please select a reason.',
   VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
+  WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
+  WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
+  WORKSHOP_BOARD_ORDER_NOT_ACTIVE: 'Order {{orderNumber}} is already closed. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_NOT_FOUND: 'Order {{orderNumber}}: mechanic not found. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_INACTIVE: 'Order {{orderNumber}}: mechanic is inactive. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_WRONG_ROLE: 'Order {{orderNumber}}: employee is not a mechanic. Board refreshed.',
+  WORKSHOP_BOARD_BAY_NOT_FOUND: 'Order {{orderNumber}}: bay not found. Board refreshed.',
+  WORKSHOP_BOARD_BAY_INACTIVE: 'Order {{orderNumber}}: bay is inactive. Board refreshed.',
   WORKSHOP_NOTICE_TASK_ALREADY_PLANNED: 'A task is already planned for this notice.',
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',

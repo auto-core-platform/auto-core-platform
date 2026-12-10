@@ -38,12 +38,17 @@ export type MainContact = {
   fromOwnerParty: boolean
 }
 
+/** The OWNER party that is active today, if any. */
+export function findActiveOwner(parties: VehiclePartyResponse[] | undefined): VehiclePartyResponse | undefined {
+  return parties?.find((party) => party.is_active && party.role === 'OWNER')
+}
+
 /** The active OWNER is the main contact. Without one, the vehicle's customer stays the contact (no backfill). */
 export function resolveMainContact(
   parties: VehiclePartyResponse[],
   vehicleCustomer: Customer | null | undefined,
 ): MainContact | null {
-  const owner = parties.find((party) => party.is_active && party.role === 'OWNER')
+  const owner = findActiveOwner(parties)
   if (owner) {
     return { id: owner.customer.id, name: formatPartyCustomerName(owner.customer), fromOwnerParty: true }
   }

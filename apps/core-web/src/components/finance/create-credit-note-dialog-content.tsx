@@ -26,7 +26,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
+import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
+import { formatDateShort } from '@/lib/format'
+import { formatCurrency } from '@/lib/utils'
 import { toApiDecimalString } from '@/lib/decimal-input'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -48,6 +51,31 @@ type PartialLineState = {
   description: string
   remainingQuantity: string
   quantity: string
+  unitPrice: string
+  remainingGross: string
+}
+
+/** Expected gross credit shown before the draft is created; hidden until the credit context is loaded. */
+function CreditPreview({
+  mode,
+  remainingLines,
+  partialLines,
+  partialLineErrors,
+}: {
+  mode: 'FULL' | 'PARTIAL'
+  remainingLines: Array<{ remainingGross: string }> | undefined
+  partialLines: PartialLineState[]
+  partialLineErrors: Map<string, CreditQuantityValidation>
+}) {
+  const { t } = useTranslation('finance')
+  if (!remainingLines) return null
+  const gross = mode === 'FULL' ? sumGross(remainingLines) : sumPartialPreview(partialLines, partialLineErrors)
+
+  return (
+    <p className="text-sm font-semibold" data-testid="credit-note-preview-gross">
+      {t('creditNotes.createDialog.previewGross', { amount: formatCurrency(gross) })}
+    </p>
+  )
 }
 
 export function CreateCreditNoteDialog({
@@ -98,6 +126,8 @@ export function CreateCreditNoteDialog({
             description: item.description,
             remainingQuantity: remaining.remainingQuantity,
             quantity: '',
+            unitPrice: item.unit_price,
+            remainingGross: remaining.remainingGross,
           }
         })
         .filter((line): line is PartialLineState => line !== null),
@@ -125,10 +155,15 @@ export function CreateCreditNoteDialog({
     }))
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
-  const dateInFuture = isFutureDateInput(date)
+  const invoiceDate = invoice.date.slice(0, 10)
+  const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
+  // The invoice date was set in the site time zone, so it is never in the future for the API even when the
+  // browser-local today is still the day before.
+  const latestDate = latestNotFutureDateInput(invoiceDate)
+  const dateInvalid = isAfterDateInput(date, latestDate) || dateBeforeInvoice
 
   const handleCreate = async () => {
-    if (dateInFuture) return
+    if (dateInvalid) return
     if (!reason.trim()) {
       toast.error(t('creditNotes.createDialog.toast.reasonRequired'))
       return
@@ -188,15 +223,18 @@ export function CreateCreditNoteDialog({
             <Input
               id="credit-date"
               type="date"
-              max={todayInputValue()}
+              min={invoiceDate}
+              max={latestDate}
               value={date}
-              aria-invalid={dateInFuture}
-              aria-describedby={dateInFuture ? 'credit-date-hint' : undefined}
+              aria-invalid={dateInvalid}
+              aria-describedby={dateInvalid ? 'credit-date-hint' : undefined}
               onChange={(event) => setDate(event.target.value)}
             />
-            {dateInFuture ? (
+            {dateInvalid ? (
               <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
-                {t('creditNotes.createDialog.futureDateHint')}
+                {dateBeforeInvoice
+                  ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+                  : t('creditNotes.createDialog.futureDateHint')}
               </p>
             ) : null}
           </div>
@@ -241,13 +279,19 @@ export function CreateCreditNoteDialog({
               onPartialLinesChange={setPartialLines}
             />
           ) : null}
+          <CreditPreview
+            mode={mode}
+            remainingLines={creditContext?.remainingLines}
+            partialLines={partialLines}
+            partialLineErrors={partialLineErrors}
+          />
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('actions.cancel')}
           </Button>
-          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInFuture}>
+          <Button onClick={() => void handleCreate()} disabled={createMutation.isPending || dateInvalid}>
             {createMutation.isPending ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : null}

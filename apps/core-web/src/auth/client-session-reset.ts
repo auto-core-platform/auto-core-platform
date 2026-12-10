@@ -14,9 +14,10 @@ import { clearListScrollAnchors } from '@/lib/list-scroll-anchors'
  * - `context`: tenant or site switch by the same user. Drops the cache and the tenant session storage only, so
  *   saved views, the dashboard layout, onboarding state and the push registration survive the switch.
  *
- * Saved views (`acp:saved-views:<userId>:<tenantId>`, AUT-880) and the dashboard layout
- * (`acp:dashboard-widgets:<userId>`) are keyed by user id and are never removed here: the product decision for AUT-819
- * keeps them across sign-out, and the providers only ever read the key of the signed-in user (and active tenant).
+ * Saved views (`acp:saved-views:<userId>:<tenantId>`, AUT-880) are keyed by user id and are never removed here: the
+ * product decision for AUT-819 keeps them across sign-out, and the provider only reads the key of the signed-in user
+ * (and active tenant). The dashboard layout lives on the server per user and tenant (AUT-1256); the former browser key
+ * (`acp:dashboard-widgets:<userId>`) is only read once to import it and is removed after that.
  */
 
 export type ClientSessionResetScope = 'session' | 'context'
@@ -34,8 +35,8 @@ const SESSION_LOCAL_STORAGE_KEYS = [
   'acp:mechanic-id',
 ] as const
 
-/** Brand-extraction ids are stored per legal entity of the active tenant. */
-const TENANT_SESSION_STORAGE_PREFIXES = ['acp.document-brand-extraction.'] as const
+/** Brand-extraction ids per legal entity and raised-but-unordered requisitions (AUT-1575) belong to the active tenant. */
+const TENANT_SESSION_STORAGE_PREFIXES = ['acp.document-brand-extraction.', 'acp.shortage-pending-requisitions.'] as const
 
 type Listener = () => void
 

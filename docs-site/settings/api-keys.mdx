@@ -1,38 +1,39 @@
 ---
 title: "API-Schlüssel"
-description: "Mandanten-API-Schlüssel für die öffentliche Lese-API anlegen."
+description: "Mandanten-API-Schlüssel mit Lese- und Schreibbereichen anlegen."
 ---
 
-**API-Schlüssel** erlauben Integrationen, die nur-Lese-HTTP-API von ACP mit einem Bearer-Token aufzurufen. Jeder Schlüssel hat Bereiche, optionales Ablaufdatum und eine Nachverfolgung der letzten Nutzung.
+**API-Schlüssel** lassen Integrationen die HTTP-API von ACP mit einem Bearer-Token aufrufen. Jeder Schlüssel hat Bereiche, ein optionales Ablaufdatum und die letzte Nutzung.
 
-Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
+Nur **OWNER** oder **ADMIN**.
 
 <Steps>
   <Step title="API-Schlüssel öffnen">
-    Zahnrad → **API-Schlüssel**.
+    Zahnrad → **API-Schlüssel**. Suche: **API-Schlüssel suchen…** Leer: **Noch keine API-Schlüssel vorhanden. Legen Sie einen an, um eine Integration anzubinden.**
   </Step>
   <Step title="Schlüssel anlegen">
-    **Schlüssel anlegen** → Name, ein oder mehrere Bereiche, optional Ablaufdatum → bestätigen. Secret sofort kopieren; es wird nur einmal angezeigt.
+    **+ API-Schlüssel** öffnet **Neuer API-Schlüssel**. **Name**, unter **Bereiche** mindestens ein Bereich, optional **Läuft ab am (optional)**. **Schlüssel anlegen**. Der Dialog **Neuen API-Schlüssel kopieren** zeigt den Schlüssel einmal. **Kopieren**, dann **Fertig**.
   </Step>
   <Step title="API aufrufen">
     Senden Sie `Authorization: Bearer <token>` an Ihren Mandanten-API-Host auf Routen, die zu den gewählten Bereichen passen.
   </Step>
-  <Step title="Widerrufen, wenn fertig">
-    **Widerrufen** für ausgemusterte Schlüssel. Aktive Schlüssel funktionieren bis Ablauf oder Widerruf.
+  <Step title="Widerrufen">
+    **Widerrufen** öffnet **API-Schlüssel widerrufen?** Bestätigen mit **Schlüssel widerrufen**. Der Schlüssel antwortet danach mit 401.
   </Step>
 </Steps>
 
-| Bereich | Lesezugriff auf |
+| Bereich | Zugriff |
 | --- | --- |
-| `customers:read` | Namen, Kontaktdaten, Adressen |
-| `vehicles:read` | Marke, Modell, FIN, Kennzeichen |
-| `invoices:read` | Rechnungsköpfe und Summen |
-| `workshop-orders:read` | Status und Terminierung von Werkstattaufträgen |
-| `stock:read` | Teilemengen je Lagerort |
+| **Kunden** (`customers:read`) | Namen, Kontaktdaten und Adressen |
+| **Fahrzeuge** (`vehicles:read`) | Marke, Modell, FIN und Kennzeichen |
+| **Rechnungen** (`invoices:read`) | Rechnungsköpfe und Summen |
+| **Werkstattaufträge** (`workshop-orders:read`) | Status und Terminierung von Werkstattaufträgen |
+| **Teilebestand** (`stock:read`) | Teilemengen je Lagerort |
+| **Termine (schreiben)** (`appointments:write`) | Termine anfragen |
 
-<Warning>
-v1-Bereiche sind nur-Lese. Schreiboperationen brauchen separate Produktfreigabe und sind mit diesen Schlüsseln nicht verfügbar.
-</Warning>
+**Termine (schreiben)** erscheint, wenn der Mandant Schreibzugriff für die öffentliche API freigeschaltet hat und Ihr Konto die dafür nötigen Rechte hat. Sonst bleiben nur die Lesebereiche in der Liste.
+
+Ereignisse an eine eigene URL richten Sie unter [Webhooks](/settings/webhooks) ein, nicht über den Schlüssel.
 
 <AccordionGroup>
   <Accordion title="OpenAPI">

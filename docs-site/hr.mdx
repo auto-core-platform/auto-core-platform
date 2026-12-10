@@ -7,13 +7,13 @@ Unter **Personal** verwalten Sie die Menschen in Ihrer Werkstatt, stempeln die A
 
 <CardGroup cols={2}>
   <Card title="Mitarbeiter" icon="users" href="#mitarbeiter-anlegen">
-    Dienstplan, Eintrittsdaten, Urlaubsanspruch in Minuten und Anmelde-Verknüpfungen an einem Ort.
+    Dienstplan, Eintrittsdatum, Urlaub in Tagen und Anmelde-Verknüpfung.
   </Card>
   <Card title="Zeiterfassung" icon="clock-3" href="#anwesenheit-stempeln">
     Erfassen, wann jemand zur Arbeit kommt, pausiert, zum Arzt geht oder Feierabend macht.
   </Card>
   <Card title="Urlaub" icon="calendar-days" href="#urlaub-buchen">
-    Urlaubsdaten buchen und den Resturlaub in Minuten sehen.
+    Urlaub buchen und den Rest als Tage oder Minuten sehen.
   </Card>
 </CardGroup>
 
@@ -26,14 +26,14 @@ Unter **Personal** verwalten Sie die Menschen in Ihrer Werkstatt, stempeln die A
     Klicken Sie auf **+ Mitarbeiter**. Geben Sie Name, Rolle, Sortierreihenfolge und Muttersprache ein.
   </Step>
   <Step title="HR-Details ergänzen">
-    Inhaber und Administratoren können **Eintrittsdatum** und **Urlaub (Min.)** setzen. Urlaub (Min.) ist der jährliche Anspruch der Person in Minuten.
+    Inhaber und Administratoren können **Eintrittsdatum** und **Urlaub (Tage)** setzen. Der Anspruch wird in Minuten umgerechnet. Hinweis: **Umwandlung in Minuten anhand des aktuellen Durchschnitts (… Min./Tag).** **Urlaub speichern** im Abschnitt Urlaub schreibt die Tage.
   </Step>
   <Step title="Anmeldung verknüpfen">
     Die Spalte **Anmeldung** zeigt, ob ein Konto verknüpft ist. Mitarbeiterdatensatz und Anmeldekonto sind getrennte Datensätze.
   </Step>
 </Steps>
 
-Klicken Sie eine Zeile an, um **Mitarbeiterdetails** zu öffnen. Inhaber und Administratoren können **Übertrag dieses Jahr (Min.)** eintragen und **Urlaubssaldo speichern** klicken. **Rest (Min.)** ist Anspruch plus Übertrag abzüglich gebuchter Urlaubsminuten.
+**Details öffnen** oder ein Klick auf den Namen öffnet **Mitarbeiterdetails**. Die Details haben die Abschnitte **Stammdaten**, **Arbeitszeit**, **Urlaub** und **Nachweise**; jeder hat höchstens einen Speichern-Knopf, und beim Schließen mit ungespeicherten Änderungen fragt die Seite nach. Inhaber und Administratoren ändern unter **Stammdaten** Name, Rolle, Eintrittsdatum, Muttersprache und Benutzerkonto (**Stammdaten speichern**) und tragen unter **Urlaub** **Urlaubsanspruch (Tage)** und **Übertrag dieses Jahr (Min.)** ein (**Urlaub speichern**). Die Liste zeigt weiter **Urlaub (Min.)** und **Rest (Min.)**. Das Banner **Rest** nennt **Rest: ≈ … Tag** / **Rest: ≈ … Tage** oder **Rest: … Min.** Unter **Benutzerkonto** (**Konto wählen**) verknüpfen Sie die Anmeldung (Toast **Benutzerkonto verknüpft** oder **Benutzerkonto entfernt**).
 
 ## Anwesenheit stempeln
 
@@ -59,7 +59,7 @@ Inhaber und Administratoren können auf der Zeiterfassungs-Seite einen Mitarbeit
 
 ## Urlaub buchen
 
-Öffnen Sie **Personal → Urlaub**. Ihr Chip **Rest** zeigt den aktuellen Saldo in Minuten für das gewählte Jahr.
+Öffnen Sie **Personal → Urlaub**. Der Chip **Rest** zeigt **Rest: ≈ … Tage** oder **Rest: … Min.** für das gewählte Jahr.
 
 <Steps>
   <Step title="Buchungsformular öffnen">
@@ -87,6 +87,15 @@ Gesetzliche Feiertage, an denen die Werkstatt geschlossen ist, verbrauchen keine
     Rechtsklick auf eine gebuchte Zeile unter **Mein Urlaub** und **Stornieren** wählen. Eigenen Urlaub können Sie stornieren, wenn er heute oder später beginnt. Inhaber und Administratoren können jede Buchung stornieren.
   </Accordion>
   <Accordion title="Mechaniker-Tablet">
-    In **Meine Warteschlange** gibt es kompakte Buttons **Kommen**, **Pause**, **Arzt** und **Gehen** in der Kopfzeile. Das ist Zeiterfassung; Auftragssteuerung bleibt an der Aufgabe.
+    In **Meine Warteschlange** gibt es kompakte Buttons **Kommen**, **Pause**, **Arzt** und **Gehen** in der Kopfzeile. Das ist Zeiterfassung; Auftragssteuerung bleibt an der Aufgabe. **Gehen**, **Pause** und **Arzt** beenden eine laufende Auftragszeit.
+  </Accordion>
+  <Accordion title="Stempelung nachtragen">
+    **Stempelung nachtragen** (**Nachtragen**), **Stempelung korrigieren** (**Korrigieren**) und **Stempelung stornieren** (**Stornieren**). In der Zeile dieselben Kurzbefehle **Nachtragen**, **Korrigieren**, **Stornieren**.
+  </Accordion>
+  <Accordion title="Feiertage und Teamurlaub">
+    Fehlen Feiertage, steht im Urlaubsdialog **Für … sind keine Feiertage hinterlegt – sie werden als Urlaub gezählt.** mit **Feiertage einrichten**. Eine Zelle im **Teamurlaub** öffnet **Urlaubsbuchung**; **Urlaub stornieren** fragt **Diese Urlaubsbuchung wirklich stornieren?** Eine Überschneidung meldet **Überschneidet sich mit Urlaub …**. Im Planer markiert eine Abwesenheit **Abwesend** und **… Auftrag betroffen** bzw. **… Aufträge betroffen**.
+  </Accordion>
+  <Accordion title="Deaktivieren und löschen">
+    **Deaktivieren** (Toast **Mitarbeiter deaktiviert**, wo angeboten **Rückgängig**). Ist der Datensatz verknüpft: **Mitarbeiter hat verknüpfte Datensätze und bleibt deaktiviert**. **Endgültig löschen** öffnet **Mitarbeiter endgültig löschen?** (*… wird unwiderruflich gelöscht.*).
   </Accordion>
 </AccordionGroup>

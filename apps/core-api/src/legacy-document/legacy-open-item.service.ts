@@ -4,16 +4,27 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
-  LEGACY_OPEN_ITEMS_CSV_HEADER,
-  legacyOpenItemCsvLine,
   sumToMoney,
   toLegacyOpenItemView,
   type LegacyOpenItemCustomerOption,
   type LegacyOpenItemCustomerTotal,
   type LegacyOpenItemView,
 } from './legacy-open-item.view.js';
+import {
+  legacyOpenItemCsvLabels,
+  legacyOpenItemCsvLine,
+  legacyOpenItemsCsvHeader,
+} from './legacy-open-item-csv.js';
+import {
+  DEFAULT_DISPLAY_LANGUAGE,
+  type DisplayLanguage,
+} from '../common/i18n/display-language.js';
 
-export type LegacyOpenItemFilter = { overdue?: boolean; customerId?: string };
+export type LegacyOpenItemFilter = {
+  overdue?: boolean;
+  customerId?: string;
+  search?: string;
+};
 export type LegacyOpenItemPage = { page: number; pageSize: number };
 
 const EXPORT_CHUNK = 1000;
@@ -21,6 +32,22 @@ const EXPORT_CHUNK = 1000;
 const CUSTOMER_SELECT = {
   select: { id: true, company_name: true, first_name: true, last_name: true },
 } as const;
+
+/** Receivable whose earliest open instalment, else its due date, lies before today. */
+function overdueWhere(today: string): Prisma.LegacyDocumentWhereInput {
+  const before = { lt: new Date(`${today}T00:00:00.000Z`) };
+  return {
+    remaining_amount: { gt: new Prisma.Decimal(0) },
+    AND: [
+      {
+        OR: [
+          { instalment_due_date: before },
+          { instalment_due_date: null, due_date: before },
+        ],
+      },
+    ],
+  };
+}
 
 function customerLabel(
   customer: {
@@ -36,6 +63,40 @@ function customerLabel(
     customer.company_name?.trim() ||
     [customer.first_name, customer.last_name].filter(Boolean).join(' ')
   );
+}
+
+/** Doc-no prefix, or every search term found in the customer's company, first or last name. */
+export function legacyOpenItemSearchWhere(
+  tenantId: string,
+  search: string | undefined,
+): Prisma.LegacyDocumentWhereInput {
+  const terms = (search ?? '').trim().split(/\s+/).filter(Boolean);
+  if (terms.length === 0) {
+    return {};
+  }
+  const contains = (
+    field: 'company_name' | 'first_name' | 'last_name',
+    term: string,
+  ) => ({
+    [field]: { contains: term, mode: 'insensitive' as const },
+  });
+  return {
+    OR: [
+      { doc_no: { startsWith: terms.join(' '), mode: 'insensitive' } },
+      {
+        customer: {
+          tenant_id: tenantId,
+          AND: terms.map((term) => ({
+            OR: [
+              contains('company_name', term),
+              contains('first_name', term),
+              contains('last_name', term),
+            ],
+          })),
+        },
+      },
+    ],
+  };
 }
 
 @Injectable()
@@ -57,12 +118,8 @@ export class LegacyOpenItemService {
       superseded_by_run_id: null,
       migration_run: { status: MigrationRunStatus.APPLIED },
       ...(filter.customerId ? { customer_id: filter.customerId } : {}),
-      ...(filter.overdue
-        ? {
-            due_date: { lt: new Date(`${today}T00:00:00.000Z`) },
-            remaining_amount: { gt: new Prisma.Decimal(0) },
-          }
-        : {}),
+      ...legacyOpenItemSearchWhere(tenantId, filter.search),
+      ...(filter.overdue ? overdueWhere(today) : {}),
     };
   }
 
@@ -168,9 +225,15 @@ export class LegacyOpenItemService {
   }
 
   /** CSV of the whole filtered snapshot, read in id-ordered chunks. */
-  async *exportCsv(filter: LegacyOpenItemFilter): AsyncGenerator<string> {
+  async *exportCsv(
+    filter: LegacyOpenItemFilter,
+    locale?: DisplayLanguage,
+  ): AsyncGenerator<string> {
     const { today, where } = await this.scope(filter);
-    yield LEGACY_OPEN_ITEMS_CSV_HEADER;
+    const labels = legacyOpenItemCsvLabels(
+      locale ?? (await this.exportLocale()),
+    );
+    yield legacyOpenItemsCsvHeader(labels);
     let cursor: string | undefined;
     for (;;) {
       const rows = await this.prisma.legacyDocument.findMany({
@@ -181,13 +244,23 @@ export class LegacyOpenItemService {
         include: { customer: CUSTOMER_SELECT },
       });
       for (const row of rows) {
-        yield legacyOpenItemCsvLine(toLegacyOpenItemView(row, today));
+        yield legacyOpenItemCsvLine(toLegacyOpenItemView(row, today), labels);
       }
       if (rows.length < EXPORT_CHUNK) {
         return;
       }
       cursor = rows[rows.length - 1].id;
     }
+  }
+
+  private async exportLocale(): Promise<DisplayLanguage> {
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    if (!userId) return DEFAULT_DISPLAY_LANGUAGE;
+    const user = await this.prisma.user.findUnique({
+      where: { firebaseUid: userId },
+      select: { locale: true },
+    });
+    return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
   /** Net open amount of one customer: the signed sum of the current snapshot's remaining amounts. */

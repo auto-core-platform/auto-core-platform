@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList } from './cursor-list'
+import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from './workshop-order-filters'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { resolveListSearch } from './data-table-query'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -32,6 +33,10 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
   return {
     search: resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS),
     customerId: queryParams.filters.find((filter) => filter.field === 'customer_id')?.value,
+    statuses: queryParams.filters.find((filter) => filter.field === 'statuses')?.value,
+    estimateStates: queryParams.filters.find((filter) => filter.field === 'estimate_state')?.value,
+    scheduledFrom: queryParams.filters.find((filter) => filter.field === 'scheduled_from')?.value,
+    scheduledBefore: queryParams.filters.find((filter) => filter.field === 'scheduled_before')?.value,
   }
 }
 
@@ -40,6 +45,10 @@ function workshopOrderEpisodeKey(queryParams: DataTableQueryParams) {
   return JSON.stringify({
     search: filters.search ?? '',
     customerId: filters.customerId ?? '',
+    statuses: filters.statuses ?? '',
+    estimateStates: filters.estimateStates ?? '',
+    scheduledFrom: filters.scheduledFrom ?? '',
+    scheduledBefore: filters.scheduledBefore ?? '',
     sortField: queryParams.sortField ?? '',
     sortDirection: queryParams.sortDirection ?? '',
   })
@@ -69,7 +78,8 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
  * latch, keeps offset pages. Only the query of the active mode runs. `orders` stays undefined until the offset list
  * has loaded.
  */
-export function useWorkshopOrderListState(queryParams: DataTableQueryParams) {
+export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) {
+  const queryParams = useMemo(() => resolveWorkshopOrderDays(rawQueryParams), [rawQueryParams])
   const sortEligible = isWorkshopOrderCursorSort(queryParams.sortField)
   const cursorList = useWorkshopOrderCursorList(queryParams, sortEligible)
   const offsetLatched = cursorList.tableProps.scopeOffsetLatch === true
@@ -84,6 +94,7 @@ export function useWorkshopOrderListState(queryParams: DataTableQueryParams) {
       offsetEpisodeKey: episodeKey,
       fresh: offset.handoffPending,
       scopeDigest: scope.digest,
+      exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
     },
   )
   if (infiniteMode) {

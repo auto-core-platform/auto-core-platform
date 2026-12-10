@@ -14,6 +14,7 @@ import { CompleteTaskDialog } from "./components/CompleteTaskDialog";
 import { PauseTaskDialog } from "./components/PauseTaskDialog";
 import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
+import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
@@ -21,6 +22,7 @@ import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
 import { useReceivePartAction } from "./hooks/useReceivePartAction";
 import { useRequestPartForm } from "./hooks/useRequestPartForm";
+import { ClockInStartDialog } from "./components/ClockInStartDialog";
 import { useTaskLifecycle } from "./hooks/useTaskLifecycle";
 import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
@@ -54,10 +56,11 @@ export function MechanicTaskDetailView({
     notesValue: diagnostics.notesValue,
     onAcceptDraft: diagnostics.handleNotesChange,
   });
-  const mediaUpload = useMediaUpload(task.taskId);
+  const mediaUpload = useMediaUpload(task.taskId, task.mediaIds);
   const lifecycle = useTaskLifecycle({
     taskId: task.taskId,
     refetch,
+    runningTask: task.runningTask,
     cancelPendingSave: diagnostics.cancelPendingSave,
     onCompleted: notesDraft.clear,
   });
@@ -67,6 +70,19 @@ export function MechanicTaskDetailView({
     taskId: task.taskId,
     disabled: capabilities.isDone,
     hasNotes: diagnostics.notesValue.trim().length > 0,
+    notesValue: diagnostics.notesValue,
+    serverFinding: task.latestFinding
+      ? {
+          text: task.latestFinding.text,
+          sentAt: task.latestFinding.createdAt,
+          status: task.latestFinding.status,
+        }
+      : null,
+    refetchTask: refetch,
+    mediaIds: mediaUpload.findingMediaIds,
+    attachedIds: mediaUpload.attachedMediaIds,
+    uploading: mediaUpload.uploadState === 'uploading',
+    onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
 
@@ -86,13 +102,15 @@ export function MechanicTaskDetailView({
         actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts)}
         actionHandlers={{
           onStart: () => void lifecycle.handleStart(),
-          onOpenSwitch: () => {
-            lifecycle.setSwitchRetrying(false);
-            lifecycle.setSwitchDialogOpen(true);
-          },
           onOpenPause: () => lifecycle.setPauseDialogOpen(true),
           onComplete: () => lifecycle.setCompleteDialogOpen(true),
         }}
+      />
+
+      <TaskFollowUp
+        taskId={task.taskId}
+        orderId={task.orderId}
+        justCompleted={lifecycle.justCompleted}
       />
 
       <VehicleInfoCard task={task} />
@@ -118,6 +136,26 @@ export function MechanicTaskDetailView({
       )}
 
       <DiagnosticsSection
+        mediaSlot={
+          capabilities.isDone ? null : (
+            <MediaSection
+          attachments={mediaUpload.attachments}
+          attachedCount={mediaUpload.attachedMediaIds.length}
+          uploadState={mediaUpload.uploadState}
+          fileInputRef={mediaUpload.fileInputRef}
+          photoInputRef={mediaUpload.photoInputRef}
+          onPickFile={() => {
+            mediaUpload.setUploadState("idle");
+            mediaUpload.fileInputRef.current?.click();
+          }}
+          onPickPhoto={() => {
+            mediaUpload.setUploadState("idle");
+            mediaUpload.photoInputRef.current?.click();
+          }}
+          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
+        />
+          )
+        }
         notesValue={diagnostics.notesValue}
         saveState={diagnostics.saveState}
         disabled={capabilities.isDone}
@@ -132,6 +170,7 @@ export function MechanicTaskDetailView({
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
         canSubmitFinding={submitFinding.canSubmitFinding}
         submitFindingPending={submitFinding.submitFindingPending}
+        sentFinding={submitFinding.sentFinding}
         onSubmitFinding={() => void submitFinding.submitFinding()}
       />
 
@@ -145,23 +184,6 @@ export function MechanicTaskDetailView({
         onReceivePart={(lineItemId) => void partReceive.handleReceive(lineItemId)}
         receivingLineId={partReceive.receivingLineId}
       />
-
-      {!capabilities.isDone && (
-        <MediaSection
-          uploadState={mediaUpload.uploadState}
-          fileInputRef={mediaUpload.fileInputRef}
-          photoInputRef={mediaUpload.photoInputRef}
-          onPickFile={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.fileInputRef.current?.click();
-          }}
-          onPickPhoto={() => {
-            mediaUpload.setUploadState("idle");
-            mediaUpload.photoInputRef.current?.click();
-          }}
-          onFileSelected={(file) => void mediaUpload.handleFileSelected(file)}
-        />
-      )}
 
       <div className="flex justify-center">
         <Button
@@ -177,6 +199,7 @@ export function MechanicTaskDetailView({
       <SwitchTaskDialog
         open={lifecycle.switchDialogOpen}
         selectedReason={lifecycle.selectedSwitchReason}
+        runningTask={task.runningTask}
         retrying={lifecycle.switchRetrying}
         pending={
           lifecycle.switchTask.isPending || lifecycle.startTask.isPending
@@ -184,6 +207,13 @@ export function MechanicTaskDetailView({
         onOpenChange={lifecycle.setSwitchDialogOpen}
         onSelectReason={lifecycle.setSelectedSwitchReason}
         onConfirm={() => void lifecycle.handleSwitchConfirm()}
+      />
+
+      <ClockInStartDialog
+        open={lifecycle.clockInStartOpen}
+        pending={lifecycle.startTask.isPending}
+        onOpenChange={lifecycle.setClockInStartOpen}
+        onConfirm={() => void lifecycle.handleClockInStart()}
       />
 
       <CompleteTaskDialog
@@ -205,12 +235,11 @@ export function MechanicTaskDetailView({
       <RequestPartDialog
         open={partRequest.requestPartOpen}
         partForm={partRequest.partForm}
-        partFormError={partRequest.partFormError}
+        partFormErrors={partRequest.partFormErrors}
         pending={partRequest.requestPart.isPending}
         onOpenChange={partRequest.setRequestPartOpen}
-        onFormChange={(updates) =>
-          partRequest.setPartForm((previous) => ({ ...previous, ...updates }))
-        }
+        taskId={task.taskId}
+        onFormChange={partRequest.updatePartForm}
         onSubmit={() => void partRequest.handleRequestPartSubmit()}
       />
     </div>

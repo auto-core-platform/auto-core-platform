@@ -1,44 +1,40 @@
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import {
   useAccountingExportReadiness,
-  type AccountingExportBlockerCode,
   type AccountingExportReadinessParams,
-  type AccountingExportDocumentKind,
   type AccountingExportReadinessSortField,
 } from '@/api/useAccountingExportReadiness'
-import { useLegalEntities } from '@/api/site-admin'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { applyPeriodPatch, fallbackQueryPeriod, isReversedPeriod, type ExportPeriod } from './accounting-export-period'
+import { useLastKnownByKey } from '@/hooks/useLastKnownByKey'
+import { useReadinessUrlFilters } from './useReadinessUrlFilters'
 
-const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status']
+const SORT_FIELDS: readonly AccountingExportReadinessSortField[] = ['number', 'kind', 'date', 'site', 'status', 'party', 'gross']
 
 const toSortField = (value: string | undefined) => SORT_FIELDS.find((field) => field === value)
 
 const MAX_SEARCH_LENGTH = 200
 const MAX_PAGE_SIZE = 100
 
-const formatIsoDate = (date: Date) => {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-const previousMonthRange = (today: Date) => ({
-  dateFrom: formatIsoDate(new Date(today.getFullYear(), today.getMonth() - 1, 1)),
-  dateTo: formatIsoDate(new Date(today.getFullYear(), today.getMonth(), 0)),
-})
-
 const toSortDirection = (value: string | undefined) => (value === 'desc' || value === 'asc' ? value : undefined)
 
 /** Filters, paging and the readiness query of the accounting export readiness page. */
 export function useAccountingExportReadinessState() {
-  const legalEntities = useLegalEntities().data ?? []
-  const [selectedEntityId, setSelectedEntityId] = useState('')
-  const legalEntityId =
-    selectedEntityId || legalEntities.find((entity) => entity.is_active)?.id || legalEntities[0]?.id || ''
-
-  const [period, setPeriod] = useState(() => previousMonthRange(new Date()))
-  const [reason, setReason] = useState<AccountingExportBlockerCode | ''>('')
-  const [documentKind, setDocumentKind] = useState<AccountingExportDocumentKind | ''>('')
+  const { setSelectedEntityId, setPeriod, setReason, setDocumentKind, legalEntitiesQuery, ...urlFilters } =
+    useReadinessUrlFilters()
+  const { legalEntities, legalEntityId, period, reason, documentKind } = urlFilters
+  const periodReversed = isReversedPeriod(period)
+  // A reversed period is never sent: the query keeps the last valid one, so the list stays visible.
+  // A reversed period from the URL (reload, back, shared link) starts from Von up to its month end.
+  const [lastValidPeriod, setLastValidPeriod] = useState<ExportPeriod>(() => fallbackQueryPeriod(period))
+  const queryPeriod = periodReversed ? lastValidPeriod : period
+  const changePeriod = (patch: Partial<ExportPeriod>) => {
+    const next = applyPeriodPatch(period, patch)
+    setPeriod(next)
+    // A cleared field keeps its last date in the URL, so only the effective, complete period counts as valid.
+    const effective = { dateFrom: next.dateFrom || period.dateFrom, dateTo: next.dateTo || period.dateTo }
+    if (!isReversedPeriod(effective)) setLastValidPeriod(effective)
+  }
 
   const { queryParams, setPagination, setGlobalFilter, ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
@@ -56,8 +52,8 @@ export function useAccountingExportReadinessState() {
   const filters: AccountingExportReadinessParams | null = legalEntityId
       ? {
           legalEntityId,
-          dateFrom: period.dateFrom,
-          dateTo: period.dateTo,
+          dateFrom: queryPeriod.dateFrom,
+          dateTo: queryPeriod.dateTo,
           reason: reason || undefined,
           documentKind: documentKind || undefined,
           search: (queryParams.search ?? '').slice(0, MAX_SEARCH_LENGTH) || undefined,
@@ -69,12 +65,20 @@ export function useAccountingExportReadinessState() {
       : null
   const readiness = useAccountingExportReadiness(filters)
 
+  // The readiness query has no data while a period loads or after an error, but the quick picks still need the fiscal year start.
+  const fiscalYearStartMonth = useLastKnownByKey(legalEntityId, readiness.data?.fiscalYearStartMonth)
+
   return {
+    fiscalYearStartMonth,
     legalEntities,
+    legalEntitiesError: legalEntitiesQuery.error,
+    isLoadingLegalEntities: legalEntitiesQuery.isLoading,
+    refetchLegalEntities: legalEntitiesQuery.refetch,
     legalEntityId,
     setSelectedEntityId,
     period,
-    setPeriod,
+    changePeriod,
+    periodReversed,
     reason,
     setReason,
     documentKind,

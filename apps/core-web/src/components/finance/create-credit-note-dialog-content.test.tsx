@@ -19,10 +19,10 @@ const invoice = {
   items: [],
 } as unknown as Invoice
 
-function renderDialog() {
+function renderDialog(forInvoice: Invoice = invoice) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <CreateCreditNoteDialog invoice={invoice} open onOpenChange={vi.fn()} onCreated={vi.fn()} />
+      <CreateCreditNoteDialog invoice={forInvoice} open onOpenChange={vi.fn()} onCreated={vi.fn()} />
     </QueryClientProvider>,
   )
 }
@@ -49,5 +49,42 @@ describe('CreateCreditNoteDialog date field (AUT-1336)', () => {
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+  })
+
+  it('AUT-1337: WHEN a date before the invoice date is typed THEN min, field hint and disabled Create show', () => {
+    renderDialog()
+
+    const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+    expect(dateInput).toHaveAttribute('min', '2026-03-01')
+    fireEvent.change(dateInput, { target: { value: '2026-02-28' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim())
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeDisabled()
+  })
+
+  it('WHEN the browser day lags behind the invoice day (site time zone) THEN the invoice date stays valid', () => {
+    // 23:30 UTC on 9 Dec is already 10 Dec in Europe/Vienna, where the API dated the invoice.
+    const originalTz = process.env.TZ
+    process.env.TZ = 'UTC'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T23:30:00Z'))
+    try {
+      renderDialog({ ...invoice, date: '2026-12-10' } as Invoice)
+
+      const dateInput = screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate)
+      expect(dateInput).toHaveValue('2026-12-10')
+      expect(dateInput).toHaveAttribute('max', '2026-12-10')
+      expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
+      expect(screen.queryByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeNull()
+      expect(screen.getByRole('button', { name: deFinance.actions.createDraft })).toBeEnabled()
+
+      fireEvent.change(dateInput, { target: { value: '2026-12-11' } })
+      expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
+    } finally {
+      vi.useRealTimers()
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
   })
 })

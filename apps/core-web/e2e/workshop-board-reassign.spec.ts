@@ -26,6 +26,7 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     { ...baseOrder, id: 'o2', orderNumber: 'WO-2', mechanicId: INACTIVE_ID, bayId: 'bay-gone' },
     { ...baseOrder, id: 'o3', orderNumber: 'WO-3', mechanicId: INACTIVE_ID, bayId: null },
     { ...baseOrder, id: 'o4', orderNumber: 'WO-4', mechanicId: null, bayId: null },
+    { ...baseOrder, id: 'o5', orderNumber: 'WO-5', mechanicId: null, bayId: BAY_ID },
   ]
   const resources = {
     mechanics: [createMockEmployee({ id: ACTIVE_ID, name: 'Alex Novak', role: 'MECHANIC', isActive: true, sortOrder: 1 })],
@@ -51,12 +52,13 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
       const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, string>
       const order = board.find((o) => o.id === body['orderId'])
       if (order) {
-        order.mechanicId = (body['mechanicId'] ?? null) as string | null
+        if ('mechanicId' in body) order.mechanicId = (body['mechanicId'] ?? null) as string | null
+        if ('bayId' in body) order.bayId = (body['bayId'] ?? null) as string | null
       }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ id: body['orderId'], mechanicId: body['mechanicId'] ?? null, bayId: null, updatedAt: new Date().toISOString() }),
+        body: JSON.stringify({ id: body['orderId'], mechanicId: order?.mechanicId ?? null, bayId: order?.bayId ?? null, updatedAt: new Date().toISOString() }),
       })
     })
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
@@ -115,5 +117,48 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await expectNoPageScroll(page)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1852-reassign-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-1869: WHEN Mechaniker entfernen is chosen in the Zuweisen menu THEN the card moves to Nicht zugewiesen via PATCH null', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setup(page)
+    const card = page.getByTestId('workshop-order-card-o1')
+    await card.getByRole('button', { name: workshopOrderAssignAria('WO-1') }).click()
+    await expect(page.getByTestId('unassign-bay')).toHaveCount(0)
+    await expect(page.getByTestId('unassign-mechanic')).toHaveText('Mechaniker entfernen')
+    await testInfo.attach('aut-1869-unassign-menu-de', { body: await page.screenshot(), contentType: 'image/png' })
+    const request = page.waitForRequest((r) => r.url().includes('/api/workshop/board/assign') && r.method() === 'PATCH')
+    await page.getByTestId('unassign-mechanic').click()
+    expect(JSON.parse((await request).postData() ?? '{}')).toEqual({ orderId: 'o1', mechanicId: null })
+    await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-1')
+    await expect(page.getByTestId(`board-column-${ACTIVE_ID}`)).not.toContainText('WO-1')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1869-unassign-done-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-1869: WHEN an order has no mechanic and no bay THEN the Zuweisen menu has no remove entries', async ({ page }, testInfo) => {
+    await setup(page)
+    await page.getByTestId('workshop-order-card-o4').getByRole('button', { name: workshopOrderAssignAria('WO-4') }).click()
+    await expect(page.getByTestId(`assign-mechanic-${ACTIVE_ID}`)).toBeVisible()
+    await expect(page.getByTestId('unassign-mechanic')).toHaveCount(0)
+    await expect(page.getByTestId('unassign-bay')).toHaveCount(0)
+    await testInfo.attach('aut-1869-unassign-none-de', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-1869: WHEN Bühne entfernen is chosen in the Zuweisen menu THEN the card moves to Nicht zugewiesen via PATCH null (bay view)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await setup(page, { viewMode: 'bay' })
+    await expect(page.getByTestId(`board-column-${BAY_ID}`)).toContainText('WO-5')
+    await page.getByTestId('workshop-order-card-o5').getByRole('button', { name: workshopOrderAssignAria('WO-5') }).click()
+    await expect(page.getByTestId('unassign-mechanic')).toHaveCount(0)
+    await expect(page.getByTestId('unassign-bay')).toHaveText('Bühne entfernen')
+    await testInfo.attach('aut-1869-unassign-bay-menu-de', { body: await page.screenshot(), contentType: 'image/png' })
+    const request = page.waitForRequest((r) => r.url().includes('/api/workshop/board/assign') && r.method() === 'PATCH')
+    await page.getByTestId('unassign-bay').click()
+    expect(JSON.parse((await request).postData() ?? '{}')).toEqual({ orderId: 'o5', bayId: null })
+    await expect(page.getByTestId('board-column-unassigned')).toContainText('WO-5')
+    await expect(page.getByTestId(`board-column-${BAY_ID}`)).not.toContainText('WO-5')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1869-unassign-bay-done-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

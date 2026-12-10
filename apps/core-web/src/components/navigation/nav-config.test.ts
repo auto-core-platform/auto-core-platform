@@ -46,9 +46,6 @@ const FORMER_SIDEBAR_ROUTES = [
 const UNGATED_ROUTES = [
   '/dashboard',
   '/customers',
-  '/vehicles/gewaehrleistung-due',
-  '/vehicle-stock',
-  '/vehicle-stock/reports',
   '/sales-orders',
   '/sales/invoices',
   '/workshop/orders',
@@ -57,8 +54,6 @@ const UNGATED_ROUTES = [
   '/workshop/tyre-storage',
   '/inventory',
   '/stock-transfers',
-  '/vendors',
-  '/purchase-orders',
   '/purchase-bills',
   '/settings',
   '/settings/finance',
@@ -75,6 +70,8 @@ const RECEIVABLES = '/finance/receivables'
 const LEGACY_OPEN_ITEMS = '/finance/legacy-open-items'
 const PLATFORM = '/platform/tenants'
 const INVENTORY_COUNTS = '/inventory-counts'
+/** Follows `purchase.order.read`: ACCOUNTING and TECH do not hold it (AUT-1554). */
+const PURCHASE_ORDERS = '/purchase-orders'
 
 type RoleCase = {
   name: string
@@ -88,7 +85,12 @@ type RoleCase = {
 /** `/vehicles` follows `vehicle.read`: ACCOUNTING and TECH do not hold it (AUT-1757). */
 const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
 /** `/vehicles/pickerl-due` follows `vehicle.pickerl.read`: ACCOUNTING and TECH do not hold it (AUT-1805). */
+/** Warranty, stock list and stock reports follow `vehicle_stock.*`: ACCOUNTING and TECH lack them (AUT-1776). */
+const STOCK_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/reports']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+/** `/vendors` follows `vendor.read`: ACCOUNTING and TECH do not hold it (AUT-1827). */
+const VENDOR_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 
 /** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
 const WORKSHOP_BOARD_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
@@ -99,33 +101,33 @@ const ROLE_CASES: RoleCase[] = [
     role: 'OWNER',
     platformRole: null,
     agentFlag: true,
-    gated: [CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'OWNER, agent flag off',
     role: 'OWNER',
     platformRole: null,
     agentFlag: false,
-    gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag on',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: true,
-    gated: [CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag off',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: false,
-    gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
-  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, HR] },
-  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, HR] },
+  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [PURCHASE_ORDERS, CAMPAIGNS, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [PURCHASE_ORDERS, CAMPAIGNS, HR] },
+  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [PURCHASE_ORDERS, CAMPAIGNS, HR] },
   { name: 'ACCOUNTING, agent flag on', role: 'ACCOUNTING', platformRole: null, agentFlag: true, gated: [CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS] },
   { name: 'ACCOUNTING, agent flag off', role: 'ACCOUNTING', platformRole: null, agentFlag: false, gated: [CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
@@ -135,14 +137,14 @@ const ROLE_CASES: RoleCase[] = [
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
-    gated: [CAMPAIGNS, PLATFORM, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, AGENT, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
-    gated: [CAMPAIGNS, PLATFORM, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
+    gated: [PURCHASE_ORDERS, CAMPAIGNS, PLATFORM, INVENTORY_COUNTS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, RECEIVABLES, LEGACY_OPEN_ITEMS],
   },
 ]
 
@@ -236,9 +238,21 @@ describe('nav config: visibility per role (ticket table)', () => {
     const vehicles = VEHICLE_ROLES.includes(roleCase.role) ? ['/vehicles'] : []
     const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
+    const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
+    const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...roleCase.gated].sort(),
     )
+  })
+
+  it.each(['ACCOUNTING', 'TECH'] as const)('hides warranty, stock and stock report entries from %s', (role) => {
+    const visible = visibleRoutes({
+      access: accessForRole(role),
+      platformRole: null,
+      capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    })
+
+    for (const route of STOCK_ROUTES) expect(visible).not.toContain(route)
   })
 
   it('hides the Fahrzeuge entry from ACCOUNTING', () => {

@@ -19,7 +19,13 @@
   },
   "aria": {
     "mainNavigation": "Hauptnavigation",
-    "navigatedTo": "Navigiert zu {{title}}"
+    "navigatedTo": "Navigiert zu {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte",
+    "bookingRequestsOpen_one": "{{count}} offene Buchungsanfrage",
+    "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
+    "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
+    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -85,6 +91,9 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen"
   },
+  "navKeywords": {
+    "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode"
+  },
   "search": {
     "label": "Suche",
     "openAria": "Suche öffnen",
@@ -127,8 +136,19 @@
     "placeholder": "Teile, Kunden, Fahrzeuge, Aufträge…",
     "emptyNoMatch": "Keine Teile, Kunden, Fahrzeuge, Aufträge oder Befehle passen zu „{{query}}“.",
     "emptyHint": "Vollständigen Namen (Vor- und Nachname), Kennzeichen, FIN oder Auftragsnummer versuchen.",
+    "emptyMechanic": "Keine Ihrer Aufgaben passt zu „{{query}}“.",
+    "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
+    "didYouMean": "Meinten Sie …",
+    "part": {
+      "quantity": "{{quantity}} Stk.",
+      "noBin": "Kein Platz",
+      "receive": "Einbuchen",
+      "move": "Umlagern",
+      "adjust": "Korrigieren",
+      "onOrder": "{{quantity}} bestellt"
+    },
     "otherSite": "Anderer Standort",
     "recent": "Zuletzt geöffnet",
     "removeRecent": "„{{title}}“ aus den zuletzt geöffneten Einträgen entfernen",
@@ -139,17 +159,22 @@
       "stockVehicle": "Fahrzeugbestand",
       "tyreSet": "Reifensätze",
       "workshopOrder": "Werkstattaufträge",
+      "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
+      "bookingRequest": "Online-Anfragen",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
       "vehicleSale": "Fahrzeugverkäufe",
       "invoice": "Rechnungen",
       "creditNote": "Gutschriften",
+      "legacyOpenItem": "Offene Posten Vorsystem",
       "part": "Teile",
       "laborOperation": "Arbeitswerte",
       "vendor": "Lieferanten",
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
+      "stockTransfer": "Umlagerungen",
+      "vehicleNotice": "Aktionen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",
@@ -201,6 +226,14 @@
         "label": "Eingangsrechnung anlegen",
         "description": "Lieferantenrechnung mit Wareneingängen abgleichen."
       },
+      "createInventoryItem": {
+        "label": "Artikel anlegen",
+        "description": "Neuen Lagerartikel erfassen."
+      },
+      "createStockTransfer": {
+        "label": "Neue Umlagerung",
+        "description": "Teile zwischen Standorten umlagern."
+      },
       "createTyreSet": {
         "label": "Reifensatz einlagern",
         "description": "Satz, Messung und Lager in einem Schritt"
@@ -213,6 +246,14 @@
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
+      },
+      "orderShortages": {
+        "label": "Fehlteile bestellen",
+        "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
+      },
+      "createEstimate": {
+        "label": "Neuer Kostenvoranschlag",
+        "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
       }
     }
   },
@@ -240,6 +281,7 @@
     "mechanicTask": "Aufgabe",
     "login": "Anmelden",
     "notFound": "Seite nicht gefunden",
-    "tyrePrepare": "Reifen vorbereiten"
+    "tyrePrepare": "Reifen vorbereiten",
+    "mechanicLeave": "Mein Urlaub"
   }
 }

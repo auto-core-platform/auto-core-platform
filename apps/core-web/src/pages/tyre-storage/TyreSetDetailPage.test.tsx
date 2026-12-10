@@ -33,6 +33,7 @@ vi.mock('@/api/tyre-storage', () => ({
   tyreStorageKeys: { all: ['tyre-sets'] },
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('@/features/tyre-storage/receipt/use-tyre-receipt-enabled', () => ({ useTyreReceiptEnabled: () => false }))
 vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => state.qrEnabled }))
 vi.mock('@/api/locations', () => ({ useLocations }))
 vi.mock('@/api/workshop', async (importOriginal) => {

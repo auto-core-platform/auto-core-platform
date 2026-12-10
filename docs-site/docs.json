@@ -143,6 +143,7 @@
               {
                 "group": "Finanzen",
                 "pages": [
+                  "workflows/receivables",
                   "workflows/credit-notes",
                   "workflows/bank-reconciliation",
                   "workflows/accounting-export",
@@ -153,6 +154,7 @@
                 "group": "Werkstatt",
                 "pages": [
                   "workflows/workshop-intake",
+                  "workflows/online-booking",
                   "workflows/workshop-orders",
                   "workflows/workshop-estimates",
                   "workflows/workshop-check-in",
@@ -238,6 +240,7 @@
                   "settings/employees",
                   "settings/bays",
                   "settings/labor",
+                  "settings/tyre-storage",
                   "settings/voice-translation"
                 ]
               },
@@ -263,6 +266,7 @@
                   "settings/data-import",
                   "settings/custom-fields",
                   "settings/api-keys",
+                  "settings/webhooks",
                   "integrations/autoscan"
                 ]
               },
@@ -380,6 +384,7 @@
               {
                 "group": "Finance",
                 "pages": [
+                  "en/workflows/receivables",
                   "en/workflows/credit-notes",
                   "en/workflows/bank-reconciliation",
                   "en/workflows/accounting-export",
@@ -390,6 +395,7 @@
                 "group": "Workshop",
                 "pages": [
                   "en/workflows/workshop-intake",
+                  "en/workflows/online-booking",
                   "en/workflows/workshop-orders",
                   "en/workflows/workshop-estimates",
                   "en/workflows/workshop-check-in",
@@ -475,6 +481,7 @@
                   "en/settings/employees",
                   "en/settings/bays",
                   "en/settings/labor",
+                  "en/settings/tyre-storage",
                   "en/settings/voice-translation"
                 ]
               },
@@ -500,6 +507,7 @@
                   "en/settings/data-import",
                   "en/settings/custom-fields",
                   "en/settings/api-keys",
+                  "en/settings/webhooks",
                   "en/integrations/autoscan"
                 ]
               },

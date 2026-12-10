@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Plus } from "lucide-react"
 import { useTranslation } from 'react-i18next'
+import { Link } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -13,37 +14,150 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID } from "@/components/global-search/global-search-quick-actions-data"
+import { useActionParamOpen } from "@/features/actions/use-action-dialog-param"
 import { BrandCombobox } from "@/components/BrandCombobox"
-import type { CreateInventoryItemInput } from "@/api/inventory"
+import { InventoryUnitSelect } from "@/components/inventory/InventoryUnitSelect"
+import { DEFAULT_INVENTORY_UNIT, INVENTORY_UNITS, type InventoryUnit } from "@/lib/inventory-unit"
+import { lookupInventorySku, type CreateInventoryItemInput } from "@/api/inventory"
+import { canReceiveInventoryStock } from "@/features/actions/action-role-predicates"
+import { useActionAccess } from "@/features/actions/use-action-access"
+import {
+    EMPTY_INITIAL_STOCK,
+    InitialStockFields,
+    type InitialStockErrors,
+    parseInitialStock,
+} from "@/components/inventory/InitialStockFields"
+import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
 
-export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryItemInput) => void }) {
+/** Looks the SKU up when the field is left; a failed lookup stays silent (the create still answers). */
+function useSkuDuplicate() {
+    const [duplicate, setDuplicate] = React.useState<{ sku: string; itemId: string } | null>(null)
+    const latest = React.useRef(0)
+    const clear = React.useCallback(() => {
+        latest.current += 1
+        setDuplicate(null)
+    }, [])
+    const check = React.useCallback(async (raw: string) => {
+        const sku = raw.trim()
+        if (!sku) {
+            clear()
+            return
+        }
+        const request = ++latest.current
+        const itemId = await lookupInventorySku(sku).catch(() => null)
+        // A newer edit, check or close supersedes this answer.
+        if (request === latest.current) setDuplicate(itemId ? { sku, itemId } : null)
+    }, [clear])
+    return { duplicate, check, clear }
+}
+
+type Values = { sku: string; name: string; cost_price: string; retail_price: string }
+const EMPTY: Values = { sku: '', name: '', cost_price: '', retail_price: '' }
+
+export function AddItemDialog({
+    onCreate,
+    draft,
+    onDraftConsumed,
+}: {
+    onCreate: (input: CreateInventoryItemInput) => void
+    /** A refused create to edit again: opens the dialog with its entries and the refused fields marked. */
+    draft?: AddItemDraft | null
+    onDraftConsumed?: () => void
+}) {
     const { t } = useTranslation(['inventory', 'common'])
     const [open, setOpen] = React.useState(false)
+    useActionParamOpen(INVENTORY_ITEM_CREATE_DIALOG_ACTION_ID, () => setOpen(true))
     const [selectedBrandId, setSelectedBrandId] = React.useState<number | undefined>()
+    const [unit, setUnit] = React.useState<InventoryUnit>(DEFAULT_INVENTORY_UNIT)
+    const [initialStock, setInitialStock] = React.useState(EMPTY_INITIAL_STOCK)
+    const canReceive = canReceiveInventoryStock(useActionAccess())
+    const [values, setValues] = React.useState<Values>(EMPTY)
+    const [stockErrors, setStockErrors] = React.useState<InitialStockErrors>({})
+    const [errors, setErrors] = React.useState<AddItemFieldErrors>({})
+    const skuDuplicate = useSkuDuplicate()
+
+    React.useEffect(() => {
+        if (!draft) return
+        const { payload } = draft
+        setValues({
+            sku: payload.sku,
+            name: payload.name,
+            cost_price: String(payload.cost_price),
+            retail_price: String(payload.retail_price),
+        })
+        setSelectedBrandId(payload.brandId)
+        setUnit(INVENTORY_UNITS.find((candidate) => candidate === payload.unit) ?? DEFAULT_INVENTORY_UNIT)
+        setInitialStock(
+            payload.initial_stock
+                ? { locationId: payload.initial_stock.locationId, quantity: String(payload.initial_stock.quantity) }
+                : EMPTY_INITIAL_STOCK,
+        )
+        setErrors(draft.errors)
+        setOpen(true)
+        onDraftConsumed?.()
+    }, [draft, onDraftConsumed])
+
+    const handleOpenChange = (next: boolean) => {
+        setOpen(next)
+        if (!next) {
+            skuDuplicate.clear()
+            setValues(EMPTY)
+            setErrors({})
+            setSelectedBrandId(undefined)
+            setUnit(DEFAULT_INVENTORY_UNIT)
+            setInitialStock(EMPTY_INITIAL_STOCK)
+            setStockErrors({})
+        }
+    }
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
         const formData = new FormData(e.currentTarget)
-        onCreate({
-            sku: formData.get("sku") as string,
-            name: formData.get("name") as string,
-            cost_price: parseFloat(formData.get("cost_price") as string),
-            retail_price: parseFloat(formData.get("retail_price") as string),
-            brandId: selectedBrandId,
+        const read = (name: keyof Values) => String(formData.get(name) ?? '')
+        const result = validateAddItem({
+            sku: read('sku'),
+            name: read('name'),
+            cost_price: read('cost_price'),
+            retail_price: read('retail_price'),
         })
-        setOpen(false)
-        setSelectedBrandId(undefined)
+        const stock = canReceive ? parseInitialStock(initialStock) : null
+        const stockErrors = stock && 'errors' in stock ? stock.errors : {}
+        setStockErrors(stockErrors)
+        if (!result.input || Object.keys(stockErrors).length > 0) {
+            setValues({ sku: read('sku'), name: read('name'), cost_price: read('cost_price'), retail_price: read('retail_price') })
+            setErrors(result.errors)
+            return
+        }
+        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
+        handleOpenChange(false)
     }
 
+    const fieldError = (field: AddItemField) => {
+        const kind = errors[field]
+        return kind ? t(`inventory:addItemDialog.errors.${kind}`) : undefined
+    }
+    const fieldProps = (field: AddItemField) => ({
+        defaultValue: values[field],
+        'aria-invalid': errors[field] ? true : undefined,
+        'aria-describedby': errors[field] ? `${field}-error` : undefined,
+    })
+    const renderError = (field: AddItemField) =>
+        errors[field] ? (
+            <p id={`${field}-error`} role="alert" className="text-sm text-destructive">
+                {fieldError(field)}
+            </p>
+        ) : null
+
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button className="max-sm:min-h-11">
                     <Plus className="mr-2 h-4 w-4" /> {t('inventory:addItemDialog.trigger')}
                 </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]">
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} noValidate>
                     <DialogHeader>
                         <DialogTitle>{t('inventory:addItemDialog.title')}</DialogTitle>
                     </DialogHeader>
@@ -51,7 +165,29 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="sku">{t('inventory:addItemDialog.sku')}</Label>
-                                <Input id="sku" name="sku" placeholder={t('inventory:addItemDialog.skuPlaceholder')} required />
+                                <Input
+                                    id="sku"
+                                    name="sku"
+                                    placeholder={t('inventory:addItemDialog.skuPlaceholder')}
+                                    required
+                                    {...fieldProps('sku')}
+                                    {...(skuDuplicate.duplicate ? { 'aria-invalid': true, 'aria-describedby': 'sku-exists' } : {})}
+                                    onChange={() => skuDuplicate.clear()}
+                                    onBlur={(e) => void skuDuplicate.check(e.currentTarget.value)}
+                                />
+                                {renderError("sku")}
+                                {skuDuplicate.duplicate ? (
+                                    <p id="sku-exists" role="alert" className="text-sm text-destructive">
+                                        {t('inventory:addItemDialog.skuExists', { sku: skuDuplicate.duplicate.sku })}{' '}
+                                        <Link
+                                            className="inline-flex min-h-11 items-center font-medium underline"
+                                            to={`/inventory/${skuDuplicate.duplicate.itemId}/ledger?sku=${encodeURIComponent(skuDuplicate.duplicate.sku)}`}
+                                            onClick={() => handleOpenChange(false)}
+                                        >
+                                            {t('inventory:addItemDialog.skuExistsOpen')}
+                                        </Link>
+                                    </p>
+                                ) : null}
                             </div>
                             <div className="grid min-w-0 gap-2">
                                 <Label>{t('inventory:addItemDialog.brand')}</Label>
@@ -60,21 +196,31 @@ export function AddItemDialog({ onCreate }: { onCreate: (input: CreateInventoryI
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="name">{t('inventory:addItemDialog.name')}</Label>
-                            <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required />
+                            <Input id="name" name="name" placeholder={t('inventory:addItemDialog.namePlaceholder')} required {...fieldProps('name')} />
+                            {renderError("name")}
                         </div>
+                        <InventoryUnitSelect id="unit" value={unit} onChange={(next) => setUnit(INVENTORY_UNITS.find((candidate) => candidate === next) ?? DEFAULT_INVENTORY_UNIT)} />
                         <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="cost_price">{t('inventory:addItemDialog.costPrice')}</Label>
-                                <Input id="cost_price" name="cost_price" type="number" step="0.01" required />
+                                <Input id="cost_price" name="cost_price" type="number" step="0.01" min="0" required {...fieldProps('cost_price')} />
+                                {renderError("cost_price")}
                             </div>
                             <div className="grid min-w-0 gap-2">
                                 <Label htmlFor="retail_price">{t('inventory:addItemDialog.retailPrice')}</Label>
-                                <Input id="retail_price" name="retail_price" type="number" step="0.01" required />
+                                <Input id="retail_price" name="retail_price" type="number" step="0.01" min="0" required {...fieldProps('retail_price')} />
+                                {renderError("retail_price")}
                             </div>
                         </div>
+                        {canReceive ? (
+                            <div className="grid min-w-0 gap-2">
+                                <p className="text-sm font-medium">{t('inventory:addItemDialog.initialStock.heading')}</p>
+                                <InitialStockFields draft={initialStock} onChange={setInitialStock} errors={stockErrors} />
+                            </div>
+                        ) : null}
                     </div>
                     <DialogFooter>
-                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => setOpen(false)}>{t('common:actions.cancel')}</Button>
+                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => handleOpenChange(false)}>{t('common:actions.cancel')}</Button>
                         <Button type="submit" className="max-sm:min-h-11">{t('inventory:addItemDialog.submit')}</Button>
                     </DialogFooter>
                 </form>

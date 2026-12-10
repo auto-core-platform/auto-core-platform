@@ -5,6 +5,7 @@ import {
   PayloadTooLargeException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const MAX_PROCESS_MEMORY_BYTES = 256 * 1024 * 1024;
@@ -191,7 +192,7 @@ function startsWithPdfSignature(bytes: Buffer): boolean {
 }
 
 function hasEncryptedTrailer(bytes: Buffer): boolean {
-  return /\/Encrypt\b/.test(bytes.toString('latin1'));
+  return /\/Encrypt\b/.test(pdfStructureText(bytes));
 }
 
 function parserException(

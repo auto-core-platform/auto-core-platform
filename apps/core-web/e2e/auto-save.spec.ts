@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockCustomer,
+  createMockInventoryItem,
   createMockListResponse,
   createMockPurchaseBill,
   createMockSalesOrder,
@@ -267,7 +268,7 @@ test.describe('Blueprint: Auto-Save Hardening', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
+        body: JSON.stringify(createMockListResponse([createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })])),
       });
     });
 
@@ -303,9 +304,12 @@ test.describe('Blueprint: Auto-Save Hardening', () => {
 
     await corePage.navigate('/sales-orders/new');
 
-    const autoSavePromise = corePage.waitForAutoSave('/api/sales-orders');
+    // A draft is only created once it has a customer and a line (AUT-1619).
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: /Ada Lovelace/i }).click();
+    const autoSavePromise = corePage.waitForAutoSave('/api/sales-orders');
+    await page.getByRole('button', { name: 'Position hinzufügen' }).click();
+    await page.getByRole('option', { name: /OIL-1/ }).click();
     await autoSavePromise;
   });
 });

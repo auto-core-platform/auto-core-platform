@@ -34,12 +34,42 @@ function normalizedName(name: string): string {
     .join(' ');
 }
 
-function hasInvoiceReference(reference: string, number: string): boolean {
-  const escaped = number.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+
+function hasExactReference(reference: string, number: string): boolean {
   return new RegExp(
-    `(?:^|[^\\p{L}\\p{N}/-])${escaped}(?:$|[^\\p{L}\\p{N}/-])`,
+    `(?:^|[^\\p{L}\\p{N}/-])${escapeRegex(number)}(?:$|[^\\p{L}\\p{N}/-])`,
     'iu',
   ).test(reference);
+}
+
+const INVOICE_ALIASES = new Set(['re', 'rg', 'nr', 'rechnung', 'rechnungsnr']);
+
+// Letters directly before the first digit group (separators skipped).
+function precedingWord(reference: string, index: number): string {
+  const before = reference.slice(0, index).replace(/[\s.\-/:]+$/u, '');
+  return (before.match(/\p{L}+$/u)?.[0] ?? '').toLowerCase();
+}
+
+// Case, separators and an own/alias prefix are optional; the digit groups
+// (e.g. year + running number) must match exactly without extra digits.
+// A foreign prefix (VS-, SO-, GS-) is rejected: other documents share the
+// same {YYYY}-NNNN shape.
+function hasInvoiceReference(reference: string, number: string): boolean {
+  if (hasExactReference(reference, number)) return true;
+  const groups = number.match(/\d+/gu) ?? [];
+  if (groups.length < 2) return false;
+  const ownPrefix = (number.match(/^\p{L}+/u)?.[0] ?? '').toLowerCase();
+  const pattern = groups.map(escapeRegex).join('[\\s.\\-/]*');
+  const matcher = new RegExp(`(?<!\\d)${pattern}(?!\\d)`, 'gu');
+  for (const match of reference.matchAll(matcher)) {
+    const word = precedingWord(reference, match.index);
+    if (word === '' || word === ownPrefix || INVOICE_ALIASES.has(word)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function scoreBankMatch(

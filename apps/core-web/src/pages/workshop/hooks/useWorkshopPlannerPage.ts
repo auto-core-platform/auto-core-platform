@@ -1,7 +1,7 @@
 import * as React from 'react'
 import type { PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
@@ -13,6 +13,12 @@ export function useWorkshopPlannerPage() {
   const navigate = useNavigate()
   const [viewMode, setViewMode] = usePlannerViewMode()
   const query = useWorkshopPlannerQuery(viewMode)
+  const [searchParams] = useSearchParams()
+  const hasDateAndBay = !!searchParams.get('date') && !!searchParams.get('bayId')
+  React.useEffect(() => {
+    // A capacity cell link names one day: show that day, not the remembered week view.
+    if (hasDateAndBay) setViewMode('day')
+  }, [hasDateAndBay, setViewMode])
   const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t)
 
   const extendBooking = React.useCallback<PlannerExtendHandler>(

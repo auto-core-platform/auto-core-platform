@@ -156,6 +156,12 @@
       "serverConfirmedReason": "Estimate creation assigns versioned pricing snapshots on the server."
     },
     {
+      "operationId": "workshop.estimate.createQuote",
+      "owningHook": "useCreateWorkshopEstimateQuote",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates the order number, the estimate number and the open order in one server call; the order is reused when the vehicle already has one."
+    },
+    {
       "operationId": "workshop.estimate.revise",
       "owningHook": "useReviseWorkshopEstimate",
       "classification": "server-confirmed",

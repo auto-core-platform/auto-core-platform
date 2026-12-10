@@ -6,7 +6,23 @@ export type EmployeeLeaveSummary = {
   remainingLeaveMinutes: number;
   carryoverMinutes: number;
   leaveBalanceYear: number;
+  averageWorkdayMinutes: number;
 };
+
+export type EmployeeAccount = {
+  email: string;
+  displayName: string | null;
+};
+
+export function accountDisplayName(user: {
+  firstName?: string | null;
+  lastName?: string | null;
+}): string | null {
+  const name = [user.firstName, user.lastName]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .join(' ');
+  return name || null;
+}
 
 export type RawEmployee = {
   id: string;
@@ -66,6 +82,7 @@ export function buildEmployeeUpdateData(
 export function mapEmployee(
   employee: RawEmployee,
   leaveSummary: EmployeeLeaveSummary,
+  account?: EmployeeAccount,
 ) {
   return {
     id: employee.id,
@@ -74,6 +91,8 @@ export function mapEmployee(
     isActive: employee.is_active,
     sortOrder: employee.sort_order,
     userId: employee.user_id ?? null,
+    userEmail: account?.email ?? null,
+    userDisplayName: account?.displayName ?? null,
     motherLanguageCode: employee.mother_language_code ?? null,
     hiredOn: employee.hired_on
       ? employee.hired_on.toISOString().slice(0, 10)
@@ -82,6 +101,7 @@ export function mapEmployee(
     carryoverMinutes: leaveSummary.carryoverMinutes,
     leaveBalanceYear: leaveSummary.leaveBalanceYear,
     remainingLeaveMinutes: leaveSummary.remainingLeaveMinutes,
+    averageWorkdayMinutes: leaveSummary.averageWorkdayMinutes,
     createdAt: employee.createdAt,
     updatedAt: employee.updatedAt,
   };

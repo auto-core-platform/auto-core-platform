@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { mockEmployeesApi, watchForErrors } from './utils/hr-employee-mocks'
 
 /**
  * AUT-1391: link / remove the login (Benutzerkonto) of an employee in the detail sheet, by name + e-mail.
  */
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const MECHANIC_ID = '11111111-1111-4111-8111-111111111111'
 const USER_ID = '22222222-2222-4222-8222-222222222222'
 const TAKEN_USER_ID = '33333333-3333-4333-8333-333333333333'
@@ -40,59 +40,23 @@ const baseEmployee = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-type Options = { members?: unknown[]; membersStatus?: number; patchStatus?: number; patchBody?: unknown }
-
-async function mockEmployees(page: Page, options: Options = {}) {
-  let employee = { ...baseEmployee }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-    route.fulfill(json({ data: [employee], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
-  )
-  await page.route(new RegExp(`/api/employees/${MECHANIC_ID}$`), async (route) => {
-    if (options.patchStatus && options.patchStatus >= 400) {
-      return route.fulfill(json(options.patchBody ?? {}, options.patchStatus))
-    }
-    const patch = route.request().postDataJSON() as { userId?: string | null }
-    employee = { ...employee, userId: patch.userId ?? null }
-    return route.fulfill(json(employee))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-    route.fulfill(
-      json(
-        options.membersStatus && options.membersStatus >= 400
-          ? { message: 'Forbidden' }
-          : {
-              data: options.members ?? [
-                member(USER_ID, 'Markus', 'Huber', 'markus.huber@example.com'),
-                member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
-              ],
-              meta: { total: 2, page: 1, limit: 100, totalPages: 1 },
-            },
-        options.membersStatus ?? 200,
-      ),
-    ),
-  )
-  await page.route(new RegExp(`/api/hr/employees/${MECHANIC_ID}/work-schedule`), (route) =>
-    route.fulfill(json({ current: null, history: [] })),
-  )
-  await page.route(new RegExp(`/api/employees/${MECHANIC_ID}/inspection-evidence`), (route) =>
-    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 1 } })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+type Options = {
+  employee?: Partial<typeof baseEmployee> & { userEmail?: string | null }
+  members?: unknown[]
+  membersStatus?: number
+  patchStatus?: number
+  patchBody?: unknown
 }
 
-/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
-function watchForErrors(page: Page) {
-  const problems: string[] = []
-  page.on('console', (message) => {
-    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+async function mockEmployees(page: Page, options: Options = {}) {
+  await mockEmployeesApi(page, {
+    ...options,
+    employee: { ...baseEmployee, ...options.employee },
+    members: options.members ?? [
+      member(USER_ID, 'Markus', 'Huber', 'markus.huber@example.com'),
+      member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com'),
+    ],
   })
-  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
-  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
-  page.on('response', (response) => {
-    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
-  })
-  return problems
 }
 
 async function openDetail(page: Page, width: number) {
@@ -122,6 +86,7 @@ test.describe('Employee login account (AUT-1391)', () => {
 
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toHaveCount(0)
@@ -136,10 +101,12 @@ test.describe('Employee login account (AUT-1391)', () => {
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
     await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
 
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Kein Konto' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     await expect(page.getByText('Benutzerkonto entfernt')).toBeVisible()
     await expect(page.getByTestId('employee-account-warning')).toBeVisible()
@@ -155,6 +122,7 @@ test.describe('Employee login account (AUT-1391)', () => {
     await openDetail(page, 1280)
     await page.getByLabel('Benutzerkonto').click()
     await page.getByRole('option', { name: 'Eva Berger (eva.berger@example.com)' }).click()
+    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
     const inlineError = page.getByTestId('employee-account-error')
     await expect(inlineError).toHaveText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')
@@ -179,6 +147,45 @@ test.describe('Employee login account (AUT-1391)', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Konten konnten nicht geladen werden' })).toBeVisible()
     await testInfo.attach('account-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1392 list and detail show the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      // The member list has no entry for the linked login, so the e-mail can only come from the employee API.
+      await mockEmployees(page, {
+        members: [member(TAKEN_USER_ID, 'Eva', 'Berger', 'eva.berger@example.com')],
+        employee: { userId: USER_ID, userEmail: 'tablet-mechanic@auto.core.at' },
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await expect(page.getByText('Markus Huber').first()).toBeVisible()
+
+      // The 375px card list has no login column; there the e-mail shows in the detail sheet.
+      if (width >= 1024) {
+        const cell = page.getByText('tablet-mechanic@auto.core.at').first()
+        await cell.scrollIntoViewIfNeeded()
+        await expect(cell).toBeInViewport()
+        await testInfo.attach(`account-email-in-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      }
+      await expect(page.locator('body')).not.toContainText(USER_ID)
+
+      const search = page.getByPlaceholder(/such/i).first()
+      await search.fill('tablet-mechanic')
+      await expect(page.getByText('Markus Huber').first()).toBeVisible()
+      await testInfo.attach(`account-email-search-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await search.fill('22222222')
+      await expect(page.getByText('Markus Huber')).toHaveCount(0)
+      await testInfo.attach(`account-uuid-search-no-hit-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await search.fill('')
+      await openDetail(page, width)
+      await expect(page.getByTestId('employee-account-field')).toContainText('tablet-mechanic@auto.core.at')
+      await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
+      await testInfo.attach(`account-email-in-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems, 'console/network errors').toEqual([])
+    })
+  }
 
   for (const width of [375]) {
     test(`picker is usable at ${width}px (44px targets, no page scroll)`, async ({ page }, testInfo) => {

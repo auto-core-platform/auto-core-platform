@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, PurchaseTaxCode } from '@prisma/client';
 
 import Decimal = Prisma.Decimal;
 
@@ -18,7 +18,11 @@ export type LineInput = {
   quantity: number;
   unitPrice: number;
   taxRate?: number;
+  taxCode?: PurchaseTaxCode;
 };
+
+/** Valid Austrian VAT rates for incoming bills (AUT-1536). */
+export const ALLOWED_PURCHASE_TAX_RATES: readonly number[] = [0, 10, 13, 20];
 
 export type CalculatedLineData = {
   tenant_id: string;
@@ -27,8 +31,44 @@ export type CalculatedLineData = {
   quantity: number;
   unit_price: number;
   tax_rate: number;
+  tax_code: PurchaseTaxCode;
   line_total: number;
 };
+
+type PurchaseInvoiceInput = {
+  vendorInvoiceNumber: string;
+  invoiceDate: string;
+  dueDate: string;
+  items: Array<{ description: string; unitPrice: number }>;
+};
+
+/** Rejects bills no one can use: blank number or description, due date before bill date, negative unit price. */
+export function assertPurchaseInvoiceInput(input: PurchaseInvoiceInput): void {
+  if (!input.vendorInvoiceNumber.trim()) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_NUMBER_REQUIRED',
+      message: 'The vendor bill number must not be empty.',
+    });
+  }
+  if (input.items.some((line) => !line.description.trim())) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED',
+      message: 'Every line needs a description.',
+    });
+  }
+  if (new Date(input.dueDate) < new Date(input.invoiceDate)) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE',
+      message: 'The due date must not be before the bill date.',
+    });
+  }
+  if (input.items.some((line) => line.unitPrice < 0)) {
+    throw new BadRequestException({
+      code: 'PURCHASE_INVOICE_UNIT_PRICE_NEGATIVE',
+      message: 'The unit price must not be negative.',
+    });
+  }
+}
 
 export function aggregatePoItemTotals(
   items: Array<{ purchaseOrderItemId?: string; quantity: number }>,
@@ -51,6 +91,49 @@ export function aggregatePoItemTotals(
   return poItemTotals;
 }
 
+/** Plausibility caps, below the numeric(10,3) / numeric(10,2) column limits (AUT-1543). */
+const MAX_PURCHASE_INVOICE_QTY = 99999;
+const MAX_PURCHASE_INVOICE_UNIT_PRICE = 99999.99;
+const MAX_PURCHASE_INVOICE_TOTAL = 99999999.99;
+
+function assertWithinLimit(value: number, max: number, code: string): void {
+  if (Math.abs(value) > max) {
+    throw new BadRequestException({
+      code,
+      message: `Value must not exceed ${max}.`,
+      max,
+    });
+  }
+}
+
+/** Throws 400 with a field-specific code instead of a database overflow (500). */
+function assertPurchaseInvoiceAmountsWithinLimits(
+  line: Pick<LineInput, 'quantity' | 'unitPrice'>,
+  lineTotal: number,
+  runningTotal: number,
+): void {
+  assertWithinLimit(
+    line.quantity,
+    MAX_PURCHASE_INVOICE_QTY,
+    'PURCHASE_INVOICE_QTY_TOO_LARGE',
+  );
+  assertWithinLimit(
+    line.unitPrice,
+    MAX_PURCHASE_INVOICE_UNIT_PRICE,
+    'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
+  );
+  assertWithinLimit(
+    lineTotal,
+    MAX_PURCHASE_INVOICE_TOTAL,
+    'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+  );
+  assertWithinLimit(
+    runningTotal,
+    MAX_PURCHASE_INVOICE_TOTAL,
+    'PURCHASE_INVOICE_TOTAL_TOO_LARGE',
+  );
+}
+
 export function calculateLineAmounts(
   items: LineInput[],
   tenantId: string,
@@ -59,9 +142,16 @@ export function calculateLineAmounts(
   const linesData = items.map((line) => {
     const lineNet = line.quantity * line.unitPrice;
     const taxRate = line.taxRate ?? 20;
+    if (!ALLOWED_PURCHASE_TAX_RATES.includes(taxRate)) {
+      throw new BadRequestException({
+        code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+        message: 'The VAT rate must be one of 0, 10, 13 or 20 percent.',
+      });
+    }
     const lineTax = lineNet * (taxRate / 100);
     const lineTotal = lineNet + lineTax;
     totalAmount += lineTotal;
+    assertPurchaseInvoiceAmountsWithinLimits(line, lineTotal, totalAmount);
 
     return {
       tenant_id: tenantId,
@@ -70,6 +160,7 @@ export function calculateLineAmounts(
       quantity: line.quantity,
       unit_price: line.unitPrice,
       tax_rate: taxRate,
+      tax_code: line.taxCode ?? PurchaseTaxCode.DOMESTIC,
       line_total: lineTotal,
     };
   });

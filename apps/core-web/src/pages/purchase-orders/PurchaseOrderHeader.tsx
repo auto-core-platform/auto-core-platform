@@ -6,6 +6,7 @@ import type { PurchaseOrder } from "@/api/types";
 import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
+import { InfoHint } from "@/components/ui/info-hint";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
 import {
@@ -19,6 +20,7 @@ export function PurchaseOrderHeader({
   unbilledCount,
   isMarkingSent,
   onMarkAsSent,
+  onSend,
   onReceive,
 }: {
   po: PurchaseOrder;
@@ -26,6 +28,7 @@ export function PurchaseOrderHeader({
   unbilledCount: number;
   isMarkingSent: boolean;
   onMarkAsSent: () => void;
+  onSend: () => void;
   onReceive: () => void;
 }) {
   const { t } = useTranslation("finance");
@@ -37,13 +40,14 @@ export function PurchaseOrderHeader({
     () => ({
       navigate,
       onMarkAsSent,
+      onSend,
       onReceive,
       onQuickAdd: () => {},
       onEdit: () => {},
       onDeleteOrder: () => {},
       onDeleteItem: () => {},
     }),
-    [navigate, onMarkAsSent, onReceive],
+    [navigate, onMarkAsSent, onSend, onReceive],
   );
 
   useEffect(() => {
@@ -60,12 +64,28 @@ export function PurchaseOrderHeader({
           {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
           <StatusBadge status={po.status} />
 
+          {po.status === "DRAFT" && po.items.length === 0 && (
+            <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
+              {t("purchaseOrders.detail.noItemsHint")}
+            </InfoHint>
+          )}
+
+          <RegistryActionButton
+            action={actions.send}
+            record={record}
+            runContext={runContext}
+            access={access}
+            variant="default"
+            className="max-sm:min-h-11"
+            showIcon={false}
+          />
+
           <RegistryActionButton
             action={actions.markAsSent}
             record={record}
             runContext={runContext}
             access={access}
-            variant="default"
+            variant="outline"
             className="max-sm:min-h-11"
             showIcon={false}
             loading={isMarkingSent}

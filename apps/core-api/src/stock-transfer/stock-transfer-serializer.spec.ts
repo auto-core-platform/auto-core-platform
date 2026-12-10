@@ -21,6 +21,7 @@ function buildTransfer(
     received_by_user_id: null,
     reject_reason: null,
     cancel_reason: null,
+    return_reason: null,
     createdAt: new Date('2026-09-17T10:00:00.000Z'),
     updatedAt: new Date('2026-09-17T10:00:00.000Z'),
     from_site: { name: 'Wien' },
@@ -68,5 +69,30 @@ describe('serializeStockTransfer part labels (AUT-1679)', () => {
     expect(TRANSFER_INCLUDE.lines.include).toEqual({
       catalog_item: { select: { sku: true, name: true } },
     });
+  });
+});
+
+describe('serializeStockTransfer requestedByMe (AUT-1678)', () => {
+  const transfer = buildTransfer(undefined);
+
+  it('is true when the viewer is the requester (DB user id)', () => {
+    const result = serializeStockTransfer(transfer, {
+      includeSourceBin: false,
+      viewerUserId: transfer.requested_by_user_id,
+    });
+    expect(result.requestedByMe).toBe(true);
+  });
+
+  it('is false for another viewer and when no viewer is given', () => {
+    expect(
+      serializeStockTransfer(transfer, {
+        includeSourceBin: false,
+        viewerUserId: 'someone-else',
+      }).requestedByMe,
+    ).toBe(false);
+    expect(
+      serializeStockTransfer(transfer, { includeSourceBin: false })
+        .requestedByMe,
+    ).toBe(false);
   });
 });

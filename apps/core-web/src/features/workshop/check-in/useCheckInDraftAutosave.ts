@@ -12,10 +12,11 @@ import {
 } from './check-in-errors'
 import {
   buildUpdatePayload,
-  draftFromCheckIn,
+  type CheckInOrderPrefill,
   snapshotsEqual,
   type CheckInDraftSnapshot,
 } from './check-in-draft'
+import { useCheckInDraftHydration } from './useCheckInDraftHydration'
 import { isQuotaExceededError } from './check-in-offline-quota'
 
 type Options = {
@@ -29,6 +30,7 @@ type Options = {
     announce?: boolean,
   ) => Promise<void>
   onServerDraftSaved?: (snapshot: CheckInDraftSnapshot) => Promise<void>
+  orderPrefill?: CheckInOrderPrefill
 }
 
 export function useCheckInDraftAutosave({
@@ -38,6 +40,7 @@ export function useCheckInDraftAutosave({
   onRevisionConflict,
   persistDraftLocally,
   onServerDraftSaved,
+  orderPrefill,
 }: Options) {
   const { t } = useTranslation('workshop')
   const updateDraft = useUpdateWorkshopCheckInDraft()
@@ -67,22 +70,6 @@ export function useCheckInDraftAutosave({
     record,
     updateDraft,
   ])
-
-  useEffect(() => {
-    if (!record) {
-      return
-    }
-    const next = draftFromCheckIn(record)
-    setDraft((current) => {
-      revisionRef.current = record.revision
-      if (current && lastSavedRef.current && !hydrateFromServerRef.current) {
-        return current
-      }
-      hydrateFromServerRef.current = false
-      lastSavedRef.current = next
-      return next
-    })
-  }, [record])
 
   const save = useCallback(
     async (snapshot: CheckInDraftSnapshot, signal: AbortSignal) => {
@@ -186,6 +173,17 @@ export function useCheckInDraftAutosave({
       abortInFlightSave,
     }
   }, [abortInFlightSave, clearPendingSave])
+
+  useCheckInDraftHydration({
+    record,
+    readOnly,
+    orderPrefill,
+    lastSavedRef,
+    revisionRef,
+    hydrateFromServerRef,
+    setDraft,
+    triggerAutoSave,
+  })
 
   const patchDraft = useCallback(
     (patch: Partial<CheckInDraftSnapshot>) => {

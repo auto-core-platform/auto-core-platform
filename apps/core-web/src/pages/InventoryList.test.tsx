@@ -52,6 +52,7 @@ const item: InventoryItem = {
   price: 49.9,
   status: 'IN_STOCK',
   quantity_available: 4,
+  unit: 'pcs',
   warehouse_location: 'A-1',
   revision: 0,
 }

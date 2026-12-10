@@ -18,6 +18,7 @@ export type UpdateEmployeePayload = Omit<
   userId?: string | null
   motherLanguageCode?: string | null
 }
+export type EmployeeOpenOrders = components['schemas']['EmployeeOpenOrdersResponseDto']
 export type DeleteEmployeeResponse = components['schemas']['EmployeeDeleteResponseDto']
 
 export type ListEmployeesOptions = {
@@ -25,12 +26,15 @@ export type ListEmployeesOptions = {
   role?: EmployeeRole
   page?: number
   limit?: number
+  /** Walk every page (API caps a page at 100) so long rosters are complete. */
+  fetchAll?: boolean
 }
 
 export const employeeKeys = {
   all: ['employees'] as const,
   list: (options?: ListEmployeesOptions) => [...employeeKeys.all, 'list', options] as const,
   detail: (id: string) => [...employeeKeys.all, 'detail', id] as const,
+  openOrders: (id: string) => [...employeeKeys.all, 'open-orders', id] as const,
 }
 
 export function useEmployees(options?: ListEmployeesOptions) {
@@ -40,31 +44,42 @@ export function useEmployees(options?: ListEmployeesOptions) {
   }>({
     queryKey: employeeKeys.list(options),
     queryFn: async () => {
-      const params = new URLSearchParams()
-
-      if (options?.includeInactive !== undefined) {
-        params.append('includeInactive', String(options.includeInactive))
+      const fetchPage = (page: number | undefined) => fetchEmployeePage(options, page)
+      const first = await fetchPage(options?.page)
+      if (!options?.fetchAll) return first
+      const pages = [first]
+      for (let page = first.meta.page + 1; page <= first.meta.totalPages; page += 1) {
+        pages.push(await fetchPage(page))
       }
-
-      if (options?.role) {
-        params.append('role', options.role)
-      }
-
-      if (options?.page !== undefined) {
-        params.append('page', String(options.page))
-      }
-
-      if (options?.limit !== undefined) {
-        params.append('limit', String(options.limit))
-      }
-
-      const query = params.toString()
-      return fetchJsonWithAuth(
-        query ? `/api/employees?${query}` : "/api/employees",
-        "Failed to fetch employees",
-      );
+      return { data: pages.flatMap((entry) => entry.data), meta: first.meta }
     },
   });
+}
+
+function fetchEmployeePage(options: ListEmployeesOptions | undefined, page: number | undefined) {
+  const params = new URLSearchParams()
+  if (options?.includeInactive !== undefined) params.append('includeInactive', String(options.includeInactive))
+  if (options?.role) params.append('role', options.role)
+  if (page !== undefined) params.append('page', String(page))
+  if (options?.limit !== undefined) params.append('limit', String(options.limit))
+  const query = params.toString()
+  return fetchJsonWithAuth<{ data: Employee[]; meta: EmployeesListResponse['meta'] }>(
+    query ? `/api/employees?${query}` : "/api/employees",
+    "Failed to fetch employees",
+  )
+}
+
+export function useEmployeeOpenOrders(id: string | null) {
+  return useQuery<EmployeeOpenOrders>({
+    queryKey: employeeKeys.openOrders(id ?? ''),
+    enabled: id !== null,
+    gcTime: 0,
+    queryFn: () =>
+      fetchJsonWithAuth<EmployeeOpenOrders>(
+        `/api/employees/${id}/open-orders`,
+        'Failed to fetch open orders',
+      ),
+  })
 }
 
 export function useCreateEmployee() {
@@ -109,9 +124,12 @@ export function useUpdateEmployee() {
         },
       );
     },
-    onSuccess: (employee) => {
-      queryClient.invalidateQueries({ queryKey: employeeKeys.all })
-      queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employee.id) })
+    // Returned so mutateAsync resolves only after the refetch (detail views read the fresh list).
+    onSuccess: async (employee) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: employeeKeys.all }),
+        queryClient.invalidateQueries({ queryKey: employeeKeys.detail(employee.id) }),
+      ])
     },
   });
 }

@@ -304,6 +304,7 @@ export class VehicleSaleFinalizeService {
       where: { id: posted.id },
       data: {
         cost_basis_snapshot: figures.basis,
+        inventory_role_snapshot: sale.vehicle.inventory_role,
         margin_vat_snapshot: figures.vat,
         days_to_sell_snapshot: daysInStock(
           sale.vehicle.stock_received_at,
@@ -391,6 +392,11 @@ export class VehicleSaleFinalizeService {
         stock_cost_basis: null,
         inventory_role: VehicleInventoryRole.CUSTOMER,
         reserved_for_customer_id: null,
+        reserved_until: null,
+        reservation_note: null,
+        reservation_deposit: null,
+        reserved_at: null,
+        reserved_by_user_id: null,
       },
     });
     if (stockGuard.count === 0) {

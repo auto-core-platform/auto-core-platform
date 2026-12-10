@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { LocationType, TransactionType } from '@prisma/client';
 import { seedFixedStagingTotes } from '../seed-staging-totes.js';
 import type {
@@ -55,6 +56,32 @@ export async function seedInventory(
   ]);
 
   const locations = [showroom, tireHotel, storage];
+
+  // Only bins and staging totes may hold stock, so each warehouse gets one default bin
+  // and all demo stock is booked there (AUT-1286).
+  const upsertDefaultBin = (warehouse: (typeof locations)[number]) =>
+    prisma.storageLocation.upsert({
+      where: {
+        tenant_id_site_id_code: {
+          tenant_id: tenantId,
+          site_id: warehouse.site_id,
+          code: `${warehouse.code}-BIN-01`,
+        },
+      },
+      update: { name: 'Standardplatz', parent_id: warehouse.id },
+      create: {
+        tenant_id: tenantId,
+        site_id: warehouse.site_id,
+        name: 'Standardplatz',
+        code: `${warehouse.code}-BIN-01`,
+        type: LocationType.bin,
+        parent_id: warehouse.id,
+      },
+    });
+  const [showroomBin, tireHotelBin, storageBin] = await Promise.all(
+    locations.map(upsertDefaultBin),
+  );
+  const stockBins = [showroomBin, tireHotelBin, storageBin];
 
   console.log('Seeding fixed staging totes...');
   const stagingToteSummary = await seedFixedStagingTotes(prisma, {
@@ -174,7 +201,17 @@ export async function seedInventory(
 
   if (seedLedgerExists) {
     console.log(
-      '  → seed inventory ledger already present, skipping duplicate ledger rows',
+      '  → seed inventory ledger already present, moving legacy warehouse stock to default bins',
+    );
+    await moveLegacyWarehouseStockToBins(
+      prisma,
+      tenantId,
+      [partC.id, ...otherParts.map((part) => part.id)],
+      locations.map((warehouse, i) => ({
+        warehouseId: warehouse.id,
+        siteId: warehouse.site_id,
+        binId: stockBins[i].id,
+      })),
     );
   } else {
     console.log('Seeding stock using batched ledger-based transactions...');
@@ -185,25 +222,22 @@ export async function seedInventory(
     siteId: string;
     quantity: number;
     costBasis: number;
-    reserved: number;
   }> = [];
 
   // Part C initial stock (Vienna showroom)
   initialStockEntries.push({
     itemId: partC.id,
-    locationId: showroom.id,
+    locationId: showroomBin.id,
     siteId: mainSiteId,
     quantity: 25,
     costBasis: Number(partC.cost_price),
-    reserved: 2,
   });
 
   // Deterministic stock for other parts (70% of parts receive stock)
   otherParts.forEach((part, index) => {
     if (index % 10 < 7) {
       const quantity = (index % 50) + 1;
-      const reserved = index % 5;
-      const location = locations[index % locations.length];
+      const location = stockBins[index % stockBins.length];
 
       initialStockEntries.push({
         itemId: part.id,
@@ -211,7 +245,6 @@ export async function seedInventory(
         siteId: location.site_id,
         quantity,
         costBasis: Number(part.cost_price),
-        reserved,
       });
     }
   });
@@ -241,10 +274,10 @@ export async function seedInventory(
     catalog_item_id: entry.itemId,
     location_id: entry.locationId,
     quantity_on_hand: entry.quantity,
-    quantity_reserved: entry.reserved,
+    quantity_reserved: 0,
   }));
 
-  if (stocksData.length > 0) {
+  if (!seedLedgerExists && stocksData.length > 0) {
     await prisma.inventoryStock.createMany({
       data: stocksData,
       skipDuplicates: true,
@@ -261,4 +294,58 @@ export async function seedInventory(
     partC,
     otherParts,
   };
+}
+
+/**
+ * Older seeds booked part stock directly on the warehouses. The ledger is immutable, so each such stock row is
+ * moved to the warehouse's default bin with a TRANSFER_OUT/TRANSFER_IN pair and its stock row is re-pointed
+ * (reserved reset to 0: the old seed reserved quantity without a reservation row). A re-run finds nothing left.
+ */
+async function moveLegacyWarehouseStockToBins(
+  prisma: SeedPrismaClient,
+  tenantId: string,
+  itemIds: string[],
+  pairs: Array<{ warehouseId: string; siteId: string; binId: string }>,
+): Promise<void> {
+  for (const { warehouseId, siteId, binId } of pairs) {
+    const rows = await prisma.inventoryStock.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        location_id: warehouseId,
+        catalog_item_id: { in: itemIds },
+      },
+    });
+    for (const row of rows) {
+      const quantity = Number(row.quantity_on_hand);
+      const movementGroupId = randomUUID();
+      const base = {
+        tenant_id: tenantId,
+        site_id: row.site_id,
+        item_id: row.catalog_item_id,
+        reference_id: 'SEED_SCRIPT_REBIN',
+        movement_group_id: movementGroupId,
+      };
+      await prisma.inventoryTransaction.createMany({
+        data: [
+          {
+            ...base,
+            location_id: warehouseId,
+            quantity: -quantity,
+            type: TransactionType.TRANSFER_OUT,
+          },
+          {
+            ...base,
+            location_id: binId,
+            quantity,
+            type: TransactionType.TRANSFER_IN,
+          },
+        ],
+      });
+      await prisma.inventoryStock.update({
+        where: { id: row.id },
+        data: { location_id: binId, quantity_reserved: 0 },
+      });
+    }
+  }
 }

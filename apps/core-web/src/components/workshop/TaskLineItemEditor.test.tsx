@@ -123,6 +123,8 @@ describe('TaskLineItemEditor labor metadata', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(tle.actualHoursAria)).toBeInTheDocument()
+    // AUT-1262: the compact h-7/text-xs call site still gets the 44px floor and 16px text on a coarse pointer.
+    expect(screen.getByLabelText(tle.actualHoursAria)).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:text-base')
     expect(
       screen.getByText(
         i18n.t('taskLineEditor.efficiency', { ns: 'workshop', ratio: ratioFormatted }),

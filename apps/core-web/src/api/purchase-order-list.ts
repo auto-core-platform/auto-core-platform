@@ -1,12 +1,19 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
-import { useCursorList } from './cursor-list'
+import { useQueries } from '@tanstack/react-query'
+import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
+import { useCursorList, type CappedListCount } from './cursor-list'
+import { fetchCursorListCount } from './cursor-list-fetch'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import { resolveListSearch } from './data-table-query'
 import { purchaseOrderKeys, usePurchaseOrders } from './purchase-orders'
+import {
+  PURCHASE_ORDER_STATUS_FILTERS,
+  purchaseOrderApiStatus, purchaseOrderStatusFilter, withPurchaseOrderApiStatus,
+} from './purchase-order-status-filter'
 import type { PurchaseOrder } from './types'
 
-/** Cursor sorts of the purchase order list (ADR-0035 §3): scalar columns of the row. Vendor and status stay offset. */
+/** Cursor sorts of the purchase order list (ADR-0035 §3): scalar columns of the row. Vendor, status and value (computed) stay offset. */
 const CURSOR_SORT_FIELDS = new Set(['createdAt', 'order_number'])
 
 const NO_ORDERS: PurchaseOrder[] = []
@@ -19,7 +26,7 @@ export function isPurchaseOrderCursorEligible(query: DataTableQueryParams): bool
 function purchaseOrderFilters(query: DataTableQueryParams) {
   return {
     search: resolveListSearch(query, ['order_number']) || undefined,
-    status: query.filters.find((filter) => filter.field === 'status')?.value || undefined,
+    status: purchaseOrderApiStatus(purchaseOrderStatusFilter(query)),
   }
 }
 
@@ -50,7 +57,7 @@ function usePurchaseOrderCursorList(query: DataTableQueryParams, enabled: boolea
 
 /**
  * Rows and `<DataTable>` props of the purchase order list. No sort, date or order number scrolls without pages
- * (blocks of 50, cap 2,000, "1.000+" only when the count is capped); vendor and status sorts keep offset pages.
+ * (blocks of 50, cap 2,000, "1.000+" only when the count is capped); vendor, status and value sorts keep offset pages.
  * Only the active mode requests.
  */
 export function usePurchaseOrderListState(query: DataTableQueryParams) {
@@ -62,7 +69,7 @@ export function usePurchaseOrderListState(query: DataTableQueryParams) {
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(purchaseOrderKeys.lists())
   const offsetList = usePurchaseOrders(
-    { ...query, page: offset.page },
+    { ...withPurchaseOrderApiStatus(query), page: offset.page },
     {
       enabled: !infiniteMode && scope.enabled,
       offsetEpisodeKey: episodeKey,
@@ -89,4 +96,32 @@ export function usePurchaseOrderListState(query: DataTableQueryParams) {
       hasUsableData: data !== undefined,
     },
   }
+}
+
+/**
+ * Match count per status chip. Same scope-bound capped count as the list (tenant and site), so number and filtered
+ * list agree; a count that is unavailable shows no number.
+ */
+export function usePurchaseOrderStatusCounts(): Partial<Record<string, number>> {
+  const digest = useScopeContextDigest()
+  const results = useQueries({
+    queries: PURCHASE_ORDER_STATUS_FILTERS.map((chip) => ({
+      queryKey: purchaseOrderKeys.statusCount(digest, chip),
+      enabled: digest !== undefined,
+      queryFn: ({ signal }: { signal: AbortSignal }) => {
+        const status = purchaseOrderApiStatus(chip)
+        return fetchCursorListCount<CappedListCount>(
+          `/api/purchase-orders/capped-count${status ? `?status=${status}` : ''}`,
+          signal,
+          { expectedScopeDigest: digest },
+        )
+      },
+    })),
+  })
+  const counts: Partial<Record<string, number>> = {}
+  PURCHASE_ORDER_STATUS_FILTERS.forEach((chip, index) => {
+    const count = results[index]?.data?.count
+    if (count !== undefined) counts[chip] = count
+  })
+  return counts
 }

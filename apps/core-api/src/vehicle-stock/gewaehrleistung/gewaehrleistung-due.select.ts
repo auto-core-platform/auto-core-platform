@@ -1,4 +1,8 @@
 import type { Prisma } from '@prisma/client';
+import {
+  followUpStandWhere,
+  type FollowUpStandFilter,
+} from '../../follow-up/follow-up.status.js';
 
 /** Prisma select for gewaehrleistung-due rows (REST + MCP). */
 export const gewaehrleistungDueSaleSelect = {
@@ -31,7 +35,10 @@ export const gewaehrleistungDueSaleSelect = {
   },
 } satisfies Prisma.VehicleSaleSelect;
 
-/** REST row of the cursor list: the shared select without the MCP-only `customer.type`. */
+/**
+ * REST row of both lists: the shared select without the MCP-only `customer.type`, plus the contact fields the list
+ * shows (AUT-1765). The MCP select stays free of phone and email.
+ */
 export const gewaehrleistungDueRowSelect = {
   ...gewaehrleistungDueSaleSelect,
   customer: {
@@ -40,6 +47,8 @@ export const gewaehrleistungDueRowSelect = {
       first_name: true,
       last_name: true,
       company_name: true,
+      email: true,
+      phone: true,
     },
   },
 } satisfies Prisma.VehicleSaleSelect;
@@ -52,8 +61,10 @@ export function gewaehrleistungDueWhere(
   tenantId: string,
   siteId: string,
   window: { windowStart: Date; windowEnd: Date },
+  followUpStand?: FollowUpStandFilter,
 ): Prisma.VehicleSaleWhereInput {
   return {
+    ...followUpStandWhere(followUpStand),
     tenant_id: tenantId,
     site_id: siteId,
     vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
@@ -64,5 +75,19 @@ export function gewaehrleistungDueWhere(
       gte: window.windowStart,
       lte: window.windowEnd,
     },
+  };
+}
+
+/** Soonest end first, id as tiebreaker: the order of the unpaged list and of the cursor chain. */
+export const GEWAEHRLEISTUNG_DUE_ORDER_BY: Prisma.VehicleSaleOrderByWithRelationInput[] =
+  [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }];
+
+/** Paging meta of the unpaged list: everything on one page. */
+export function gewaehrleistungDueUnpagedMeta(total: number) {
+  return {
+    total,
+    page: 1,
+    pageSize: total,
+    pageCount: total === 0 ? 0 : 1,
   };
 }

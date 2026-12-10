@@ -16,11 +16,12 @@ import {
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
-import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
-import { useEmployeeAccounts } from '@/components/hr/employee-account'
-import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
-import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
-import { InlineEdit } from '@/components/inline-edit/InlineEdit'
+import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
+import { employeeAccountLabel, useEmployeeAccounts } from '@/components/hr/employee-account'
+import { EmployeeListFilters } from '@/components/hr/EmployeeListFilters'
+import { matchesStatusFilter, readEmployeeFilters, withEmployeeFilter } from '@/components/hr/employee-list-filters'
+import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
+import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
   AlertDialog,
@@ -44,30 +45,23 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet'
 import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-languages'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
+import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
 import {
   defaultFormState,
   type EmployeeFormState,
-  MIN_LEAVE_MINUTES,
+  leaveDaysInputValue,
   useEmployeeTableActions,
 } from '@/components/hr/useEmployeeTableActions'
 import {
-  averageExpectedMinutesPerWorkday,
-  FALLBACK_AVG_WORKDAY_MINUTES,
+  scheduleAverageWorkdayMinutes,
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-
-const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 
 type EmployeeTableProps = {
   canEditHr: boolean
@@ -75,25 +69,8 @@ type EmployeeTableProps = {
   onCreateOpenChange: (open: boolean) => void
 }
 
-type EditableFieldProps = {
-  ariaLabel: string
-  canEdit: boolean
-  initialValue: string
-  onSave: (value: string) => Promise<void>
-}
-
-function formatRoleLabel(role: EmployeeRole, t: TFunction<'hr'>) {
-  const roleKey = `employees.roles.${role}` as 'employees.roles.MECHANIC'
-  return t(roleKey)
-}
-
 function normalizeSearch(value: string) {
   return value.trim().toLowerCase()
-}
-
-function getLanguageLabel(code: string | null | undefined, t: TFunction<'hr'>) {
-  if (!code) return t('employees.languageDefault')
-  return formatSourceLanguage(code)
 }
 
 function matchesEmployeeSearch(
@@ -113,12 +90,18 @@ function matchesEmployeeSearch(
     employee.motherLanguageCode ?? '',
     getLanguageLabel(employee.motherLanguageCode, t),
     employee.hiredOn ?? t('employees.notSet'),
-    String(employee.annualLeaveMinutes),
-    String(employee.remainingLeaveMinutes),
-    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
+    ...[employee.annualLeaveMinutes, employee.remainingLeaveMinutes].flatMap((minutes) => {
+      const days = leaveDaysInputValue(minutes, employee.averageWorkdayMinutes)
+      return [days, days.replace('.', ',')]
+    }),
+    employee.userId ? (employeeAccountLabel(employee, accountLabels) ?? t('employees.account.linked')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
+}
+
+function leaveDaysOf(employee: Employee, field: 'annualLeaveMinutes' | 'remainingLeaveMinutes') {
+  return employee[field] / Math.max(employee.averageWorkdayMinutes, 1)
 }
 
 function sortEmployees(
@@ -147,14 +130,19 @@ function sortEmployees(
       return direction * (left.sortOrder - right.sortOrder)
     }
 
-    if (sortField === 'motherLanguageCode' || sortField === 'userId' || sortField === 'hiredOn') {
+    if (sortField === 'userId') {
+      return direction * (left.userEmail ?? '').localeCompare(right.userEmail ?? '')
+    }
+
+    if (sortField === 'motherLanguageCode' || sortField === 'hiredOn') {
       const leftValue = left[sortField] ?? ''
       const rightValue = right[sortField] ?? ''
       return direction * leftValue.localeCompare(rightValue)
     }
 
     if (sortField === 'annualLeaveMinutes' || sortField === 'remainingLeaveMinutes') {
-      return direction * (left[sortField] - right[sortField])
+      // The columns show days, and every employee has their own workday length.
+      return direction * (leaveDaysOf(left, sortField) - leaveDaysOf(right, sortField))
     }
 
     return 0
@@ -229,7 +217,7 @@ function EmployeeNameCell({
           event.stopPropagation()
           onOpen()
         }}
-        className='min-h-11 min-w-11 rounded-md px-2 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        className='min-h-11 min-w-11 rounded-md px-1 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
       >
         {name}
       </button>
@@ -252,162 +240,59 @@ function EmployeeNameCell({
   )
 }
 
-function EditableDateField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
-  const { t } = useTranslation('hr')
-  const [value, setValue] = React.useState(initialValue)
-  const [isEditing, setIsEditing] = React.useState(Boolean(initialValue))
-  const [isSaving, setIsSaving] = React.useState(false)
-
-  React.useEffect(() => {
-    setValue(initialValue)
-    setIsEditing(Boolean(initialValue))
-  }, [initialValue])
-
-  const commit = async () => {
-    if (value === initialValue || isSaving) {
-      if (!value) setIsEditing(false)
-      return
-    }
-
-    setIsSaving(true)
-    try {
-      await onSave(value)
-      if (!value) setIsEditing(false)
-    } catch {
-      setValue(initialValue)
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  if (!canEdit) {
-    return <span>{initialValue || t('employees.notSet')}</span>
-  }
-
-  if (!isEditing) {
-    return (
-      <button
-        type='button'
-        onClick={(event) => {
-          event.stopPropagation()
-          setIsEditing(true)
-        }}
-        className='group/inline-edit relative -mx-2 w-full rounded-md px-2 py-1 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-      >
-        <span className='block pr-5 text-sm text-muted-foreground italic'>{t('employees.notSet')}</span>
-        <Pencil className='pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity pointer-coarse:opacity-70 hover-capable:group-hover/inline-edit:opacity-70' />
-      </button>
-    )
-  }
-
-  return (
-    <div
-      role='presentation'
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <Input
-        type='date'
-        value={value}
-        aria-label={ariaLabel}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => void commit()}
-        disabled={isSaving}
-        className='h-8 min-w-[145px]'
-      />
-    </div>
-  )
-}
-
-function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
-  const { t } = useTranslation('hr')
-  const [value, setValue] = React.useState(initialValue)
-  const [isSaving, setIsSaving] = React.useState(false)
-
-  React.useEffect(() => {
-    setValue(initialValue)
-  }, [initialValue])
-
-  const commit = async () => {
-    if (value === initialValue || isSaving) return
-
-    const parsedValue = Number(value)
-    if (!Number.isInteger(parsedValue) || parsedValue < MIN_LEAVE_MINUTES) {
-      toast.error(t('employees.validation.leaveMinutesNonNegative'))
-      setValue(initialValue)
-      return
-    }
-
-    setIsSaving(true)
-    try {
-      await onSave(String(parsedValue))
-    } catch {
-      setValue(initialValue)
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  if (!canEdit) {
-    return <span>{initialValue}</span>
-  }
-
-  return (
-    <div
-      role='presentation'
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <Input
-        type='number'
-        min={MIN_LEAVE_MINUTES}
-        step={1}
-        value={value}
-        aria-label={ariaLabel}
-        onChange={(event) => setValue(event.target.value)}
-        onBlur={() => void commit()}
-        disabled={isSaving}
-        className='h-8 w-[105px]'
-      />
-    </div>
-  )
-}
-
 export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, isLoading } = useEmployees({
-    includeInactive: true,
+  const { status: statusFilter, role: roleFilter } = readEmployeeFilters(queryParams.filters)
+  const { data: responseData, isLoading, isError, refetch } = useEmployees({
+    includeInactive: statusFilter !== 'active',
+    role: roleFilter,
     limit: 100,
+    fetchAll: true,
   })
+  const { columnFilters, setColumnFilters } = tableState
+  const changeFilter = React.useCallback(
+    (id: 'status' | 'role', value: string | undefined) => {
+      setColumnFilters(withEmployeeFilter(columnFilters, id, value))
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }))
+    },
+    [columnFilters, setColumnFilters, setPagination],
+  )
   const createMutation = useCreateEmployee()
   const updateMutation = useUpdateEmployee()
   const deleteMutation = useDeleteEmployee()
   const patchLeaveBalanceMutation = usePatchLeaveBalance()
   const [formState, setFormState] = React.useState<EmployeeFormState>(defaultFormState)
-  const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null)
+  const [selectedSnapshot, setSelectedEmployee] = React.useState<Employee | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
+  const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
-  const [carryoverMinutes, setCarryoverMinutes] = React.useState('0')
+  const [carryoverDays, setCarryoverDays] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
-  const sheetScheduleQuery = useEmployeeWorkSchedule(selectedEmployee?.id ?? null)
-  const sheetAvgMinutes = React.useMemo(() => {
-    const current = sheetScheduleQuery.data?.current
-    if (!current) {
-      return FALLBACK_AVG_WORKDAY_MINUTES
-    }
-    return averageExpectedMinutesPerWorkday(current.days)
-  }, [sheetScheduleQuery.data])
+  const sheetScheduleQuery = useEmployeeWorkSchedule(selectedSnapshot?.id ?? null)
 
   const hasHrEditAccess = canEditHr
+  const access = useAccess()
+  const canUpdateEmployee = can(access, 'employee.update')
+  const canDeleteEmployee = can(access, 'employee.delete')
   const accounts = useEmployeeAccounts(canEditHr)
   const accountLabels = accounts.labels
-  const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
+  const employees = React.useMemo(
+    () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
+    [responseData?.data, statusFilter],
+  )
+  // Detail reads the live list row by id (fresh server values); the snapshot is only a fallback.
+  const selectedEmployee = React.useMemo(
+    () => employees.find((employee) => employee.id === selectedSnapshot?.id) ?? selectedSnapshot,
+    [employees, selectedSnapshot],
+  )
+  // Until the schedule is loaded the server-side average of the list keeps the days stable.
+  const sheetAvgMinutes = scheduleAverageWorkdayMinutes(sheetScheduleQuery, selectedEmployee?.averageWorkdayMinutes)
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
@@ -439,10 +324,11 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     runUpdate,
     handleCreate,
     handleDelete,
-    handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
-    handleAccountChange,
+    handleSaveMaster,
+    confirmDeactivate,
+    cancelDeactivate,
     accountError,
   } = useEmployeeTableActions({
     createMutation,
@@ -457,29 +343,35 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     onCreateOpenChange,
     sheetAllowanceDays,
     sheetAvgMinutes,
-    carryoverMinutes,
-    setCarryoverMinutes,
+    carryoverDays,
+    setCarryoverDays,
   })
+
+  const handleSaveLeave = React.useCallback(async () => {
+    if (!(await handleSaveAllowanceDays())) return
+    setSheetAllowanceDays('')
+    await handleSaveCarryover()
+  }, [handleSaveAllowanceDays, handleSaveCarryover])
 
   const openDetails = React.useCallback(
     (employee: Employee) => {
       setSelectedEmployee(employee)
-      setCarryoverMinutes(String(employee.carryoverMinutes))
+      setCarryoverDays(leaveDaysInputValue(employee.carryoverMinutes, employee.averageWorkdayMinutes))
       setSheetAllowanceDays('')
       setSheetOpen(true)
     },
-    [setCarryoverMinutes, setSelectedEmployee],
+    [setCarryoverDays, setSelectedEmployee],
   )
 
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
       {
         accessorKey: 'name',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.name')} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.name')} compact />,
         cell: ({ row }) => (
           <EmployeeNameCell
             name={row.original.name}
-            canEdit={hasHrEditAccess}
+            canEdit={canUpdateEmployee}
             onOpen={() => openDetails(row.original)}
             onSave={async (nextName) => {
               const normalizedName = nextName.trim()
@@ -500,167 +392,54 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
       },
       {
         accessorKey: 'role',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} />,
-        cell: ({ row }) => (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <Select
-              value={row.original.role}
-              onValueChange={(nextRole) => {
-                void runUpdate(
-                  row.original.id,
-                  { role: nextRole as EmployeeRole },
-                  t('employees.toast.roleUpdated'),
-                  t('employees.toast.updateRoleFailed'),
-                )
-              }}
-            >
-              <SelectTrigger className='h-8 w-[180px]'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {EMPLOYEE_ROLE_OPTIONS.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {formatRoleLabel(role, t)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.role')} compact />,
+        cell: ({ row }) => <span>{formatRoleLabel(row.original.role, t)}</span>,
+        meta: { mobile: 'subtitle' },
       },
       {
         accessorKey: 'motherLanguageCode',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.motherLanguage')} />,
-        cell: ({ row }) => (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <Select
-              value={row.original.motherLanguageCode ?? '__DEFAULT__'}
-              onValueChange={(nextLanguageCode) => {
-                void runUpdate(
-                  row.original.id,
-                  {
-                    motherLanguageCode:
-                      nextLanguageCode === '__DEFAULT__' ? null : nextLanguageCode,
-                  },
-                  t('employees.toast.languageUpdated'),
-                  t('employees.toast.updateLanguageFailed'),
-                )
-              }}
-            >
-              <SelectTrigger className='h-8 w-[250px]'>
-                <SelectValue>{getLanguageLabel(row.original.motherLanguageCode, t)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='__DEFAULT__'>{t('employees.languageDefault')}</SelectItem>
-                {SOURCE_LANGUAGE_CODES.map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {formatSourceLanguage(code)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ),
+        cell: ({ row }) => <span>{getLanguageLabel(row.original.motherLanguageCode, t)}</span>,
       },
       {
         accessorKey: 'isActive',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} />,
-        cell: ({ row }) => (
-          // eslint-disable-next-line jsx-a11y/control-has-associated-label -- accessible name is the StatusBadge text
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={(event) => {
-              event.stopPropagation()
-              void runUpdate(
-                row.original.id,
-                { isActive: !row.original.isActive },
-                row.original.isActive ? t('employees.toast.deactivated') : t('employees.toast.activated'),
-                t('employees.toast.updateStatusFailed'),
-              )
-            }}
-          >
-            <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />
-          </Button>
-        ),
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.active')} compact />,
+        cell: ({ row }) => <StatusBadge status={row.original.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+        meta: { mobile: 'status' },
       },
       {
         accessorKey: 'sortOrder',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.sortOrder')} />,
-        cell: ({ row }) => (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <InlineEdit
-              value={String(row.original.sortOrder)}
-              onSave={async (nextSortOrder) => {
-                const parsedSortOrder = Number(nextSortOrder.trim())
-                if (!Number.isInteger(parsedSortOrder) || parsedSortOrder < 0) {
-                  toast.error(t('employees.validation.sortOrderNonNegative'))
-                  throw new Error('Sort order must be a non-negative integer')
-                }
-
-                await runUpdate(
-                  row.original.id,
-                  { sortOrder: parsedSortOrder },
-                  t('employees.toast.sortOrderUpdated'),
-                  t('employees.toast.updateSortOrderFailed'),
-                )
-              }}
-            />
-          </div>
-        ),
+        cell: ({ row }) => <span>{row.original.sortOrder}</span>,
       },
       {
         accessorKey: 'hiredOn',
+        meta: { defaultHidden: true },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.hireDate')} />,
-        cell: ({ row }) => (
-          <EditableDateField
-            ariaLabel={t('employees.columns.hireDate') + ' ' + row.original.name}
-            canEdit={hasHrEditAccess}
-            initialValue={row.original.hiredOn ?? ''}
-            onSave={(hiredOn) =>
-              runUpdate(
-                row.original.id,
-                { hiredOn: hiredOn || null },
-                t('employees.toast.hireDateUpdated'),
-                t('employees.toast.updateHireDateFailed'),
-              )}
-          />
-        ),
+        cell: ({ row }) => <span>{row.original.hiredOn ?? t('employees.notSet')}</span>,
       },
       {
         accessorKey: 'annualLeaveMinutes',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveMin')} />,
+        meta: { defaultHidden: true },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.leaveDays')} />,
         cell: ({ row }) => (
-          <EditableLeaveMinutesField
-            ariaLabel={t('employees.columns.leaveMin') + ' ' + row.original.name}
-            canEdit={hasHrEditAccess}
-            initialValue={String(row.original.annualLeaveMinutes)}
-            onSave={(annualLeaveMinutes) =>
-              runUpdate(
-                row.original.id,
-                { annualLeaveMinutes: Number(annualLeaveMinutes) },
-                t('employees.toast.leaveAllowanceUpdated'),
-                t('employees.toast.updateLeaveAllowanceFailed'),
-              )}
+          <LeaveMinutesSummary
+            minutes={row.original.annualLeaveMinutes}
+            avgMinutesPerWorkday={row.original.averageWorkdayMinutes}
           />
         ),
       },
       {
         accessorKey: 'remainingLeaveMinutes',
-        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingMin')} />,
-        cell: ({ row }) => <span>{t('employees.minSuffix', { count: row.original.remainingLeaveMinutes })}</span>,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.remainingDays')} compact />,
+        cell: ({ row }) => (
+          <LeaveMinutesSummary
+            minutes={row.original.remainingLeaveMinutes}
+            avgMinutesPerWorkday={row.original.averageWorkdayMinutes}
+          />
+        ),
       },
       {
         accessorKey: 'userId',
@@ -673,7 +452,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         ),
       },
     ],
-    [accountLabels, hasHrEditAccess, openDetails, runUpdate, t],
+    [accountLabels, canUpdateEmployee, openDetails, runUpdate, t],
   )
 
   return (
@@ -683,30 +462,55 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         data={pagedEmployees}
         pageCount={pageCount}
         isLoading={isLoading}
+        isError={isError}
+        hasUsableData={responseData !== undefined}
+        onRetry={() => void refetch()}
+        fetchErrorMessage={t('employees.loadFailed')}
         searchPlaceholder={t('employees.searchPlaceholder')}
+        toolbarFilters={
+          <EmployeeListFilters
+            status={statusFilter}
+            role={roleFilter}
+            onStatusChange={(next) => changeFilter('status', next)}
+            onRoleChange={(next) => changeFilter('role', next)}
+          />
+        }
         setPagination={setPagination}
         rowBehaviour={{
           onRowClick: openDetails,
-          getRowContextActions: (row) => [
-            { label: t('employees.details'), onClick: () => openDetails(row) },
-            row.isActive
-              ? {
-                  label: t('employees.deactivate'),
-                  onClick: () => {
-                    void handleDeactivate(row.id)
-                  },
-                }
-              : {
-                  label: t('employees.deletePermanently'),
-                  destructive: true,
-                  onClick: () => {
-                    setDeleteTarget(row)
-                    setDeleteOpen(true)
-                  },
-                },
-          ],
+          getRowContextActions: (row) =>
+            getEmployeeRowActions(row, t, {
+              canUpdate: canUpdateEmployee,
+              canDelete: canDeleteEmployee,
+              openDetails,
+              deactivate: setDeactivateTarget,
+              activate: (employee) => {
+                void runUpdate(
+                  employee.id,
+                  { isActive: true },
+                  t('employees.toast.activated'),
+                  t('employees.toast.updateStatusFailed'),
+                ).catch(() => undefined)
+              },
+              remove: (employee) => {
+                setDeleteTarget(employee)
+                setDeleteOpen(true)
+              },
+            }),
         }}
         {...tableState}
+      />
+
+      <EmployeeDeactivateDialog
+        employee={deactivateTarget}
+        onCancel={() => {
+          cancelDeactivate()
+          setDeactivateTarget(null)
+        }}
+        onConfirm={(id, reassignTo) => {
+          void confirmDeactivate(id, reassignTo)
+          setDeactivateTarget(null)
+        }}
       />
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
@@ -858,122 +662,24 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         </DialogContent>
       </Dialog>
 
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side='right' className='w-full overflow-y-auto sm:max-w-xl'>
-          <SheetHeader className='mb-6'>
-            <SheetTitle>{t('employees.detailSheet.title')}</SheetTitle>
-            <SheetDescription>{t('employees.detailSheet.description')}</SheetDescription>
-          </SheetHeader>
-
-          {selectedEmployee ? (
-            <div className='space-y-6' data-testid='employee-detail-sheet'>
-              <div className='space-y-1'>
-                <p className='text-sm font-medium text-foreground'>{selectedEmployee.name}</p>
-                <p className='text-sm text-muted-foreground'>{formatRoleLabel(selectedEmployee.role, t)}</p>
-              </div>
-
-              <div className='grid gap-4 sm:grid-cols-2'>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.hireDate')}</Label>
-                  <p className='text-sm'>{selectedEmployee.hiredOn ?? t('employees.notSet')}</p>
-                </div>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.leaveAllowance')}</Label>
-                  <p className='text-sm'>
-                    <LeaveMinutesSummary
-                      minutes={selectedEmployee.annualLeaveMinutes}
-                      avgMinutesPerWorkday={sheetAvgMinutes}
-                    />
-                  </p>
-                </div>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.remaining')}</Label>
-                  <p className='text-sm'>
-                    <LeaveMinutesSummary
-                      minutes={selectedEmployee.remainingLeaveMinutes}
-                      avgMinutesPerWorkday={sheetAvgMinutes}
-                    />
-                  </p>
-                </div>
-                <EmployeeAccountField
-                  employee={selectedEmployee}
-                  members={accounts.members}
-                  membersLoading={accounts.isLoading}
-                  membersFailed={accounts.isError}
-                  accountLabels={accountLabels}
-                  canEdit={hasHrEditAccess}
-                  disabled={updateMutation.isPending}
-                  error={accountError}
-                  onChange={handleAccountChange}
-                />
-              </div>
-
-              <WorkScheduleEditor
-                employeeId={selectedEmployee.id}
-                canEdit={hasHrEditAccess}
-                defaultEffectiveFrom={selectedEmployee.hiredOn ?? undefined}
-              />
-
-              {hasHrEditAccess ? (
-                <InspectorEvidenceSection employeeId={selectedEmployee.id} />
-              ) : null}
-
-              {hasHrEditAccess ? (
-                <div className='space-y-2'>
-                  <Label htmlFor='employee-allowance-days'>{t('employees.detailSheet.allowanceDays')}</Label>
-                  <Input
-                    id='employee-allowance-days'
-                    type='number'
-                    min={0}
-                    step={0.5}
-                    placeholder={t('employees.detailSheet.allowanceDaysPlaceholder')}
-                    value={sheetAllowanceDays}
-                    onChange={(event) => setSheetAllowanceDays(event.target.value)}
-                  />
-                  <p className='text-xs text-muted-foreground'>
-                    {t('employees.detailSheet.allowanceHint', { minutes: sheetAvgMinutes })}
-                  </p>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    disabled={!sheetAllowanceDays.trim() || updateMutation.isPending}
-                    onClick={() => void handleSaveAllowanceDays()}
-                  >
-                    {t('employees.detailSheet.saveAllowance')}
-                  </Button>
-                </div>
-              ) : null}
-
-              <div className='space-y-2'>
-                <Label htmlFor='employee-carryover-minutes'>{t('employees.detailSheet.carryover')}</Label>
-                <Input
-                  id='employee-carryover-minutes'
-                  type='number'
-                  min={MIN_LEAVE_MINUTES}
-                  step={1}
-                  value={carryoverMinutes}
-                  aria-label={t('employees.detailSheet.carryoverAria')}
-                  disabled={!hasHrEditAccess || patchLeaveBalanceMutation.isPending}
-                  onChange={(event) => setCarryoverMinutes(event.target.value)}
-                />
-              </div>
-
-              {hasHrEditAccess ? (
-                <SheetFooter>
-                  <Button
-                    type='button'
-                    onClick={() => void handleSaveCarryover()}
-                    disabled={patchLeaveBalanceMutation.isPending}
-                  >
-                    {patchLeaveBalanceMutation.isPending ? t('employees.createDialog.saving') : t('employees.detailSheet.saveLeaveBalance')}
-                  </Button>
-                </SheetFooter>
-              ) : null}
-            </div>
-          ) : null}
-        </SheetContent>
-      </Sheet>
+      <EmployeeDetailSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        employee={selectedEmployee}
+        canEdit={hasHrEditAccess}
+        canEditMaster={hasHrEditAccess && canUpdateEmployee}
+        accounts={accounts}
+        accountError={accountError}
+        masterSaving={updateMutation.isPending}
+        leaveSaving={updateMutation.isPending || patchLeaveBalanceMutation.isPending}
+        avgMinutes={sheetAvgMinutes}
+        allowanceDays={sheetAllowanceDays}
+        onAllowanceDaysChange={setSheetAllowanceDays}
+        carryoverDays={carryoverDays}
+        onCarryoverChange={setCarryoverDays}
+        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget)}
+        onSaveLeave={() => void handleSaveLeave()}
+      />
     </div>
   )
 }

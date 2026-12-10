@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { omitDocumentStorage } from './purchase-invoice-document.helpers.js';
 import { Prisma } from '@prisma/client';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
@@ -67,7 +68,7 @@ export function toListRowWithPaymentSummary<
   },
 >(row: T) {
   const { payments, ...rest } = row;
-  return withPaymentSummary(rest, payments);
+  return withPaymentSummary(omitDocumentStorage(rest), payments);
 }
 
 /** Calendar day (UTC) as a Date for a `@db.Date` column. */

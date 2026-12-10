@@ -1,5 +1,5 @@
 import { todayInputValue } from '@/lib/date-utils'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -12,6 +12,7 @@ import type { Invoice } from '@/api/types'
 import * as creditNotesApi from '@/api/useCreditNotes'
 import * as salesApi from '@/api/sales'
 import { triggerBlobDownload } from '@/lib/download'
+import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
@@ -113,6 +114,7 @@ function makeInvoice(): Invoice {
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
   query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
+  invoice: Invoice = makeInvoice(),
 ) {
   asMock(creditNotesApi.useCreditNote).mockReturnValue(query)
   asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({
@@ -128,7 +130,7 @@ function renderPage(
     isPending: false,
   })
   asMock(salesApi.useInvoice).mockReturnValue({
-    data: makeInvoice(),
+    data: invoice,
     isLoading: false,
     isError: false,
     error: null,
@@ -164,6 +166,61 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
+  it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
+    renderPage(makeCreditNote(), undefined, { ...makeInvoice(), customer: undefined } as unknown as Invoice)
+
+    expect(screen.getByText(lineDescription)).toBeInTheDocument()
+    expect(screen.queryByText(deFinance.creditNotes.detail.customer)).toBeNull()
+  })
+
+  it('AUT-1347: WHEN a line has no snapshot THEN placeholders are shown instead of amounts', () => {
+    renderPage()
+
+    const row = screen.getByRole('row', { name: new RegExp(lineDescription) })
+    expect(row).not.toHaveTextContent('%')
+    expect(within(row).getAllByText(deCommon.placeholders.missing).length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('AUT-1338: WHEN a draft has decimal quantities THEN the Menge input shows 0,25, not 0.250', () => {
+    renderPage(
+      makeCreditNote({
+        items: [
+          { id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.250', snapshot: null },
+        ],
+      }),
+    )
+
+    const input = screen.getByLabelText(
+      deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription),
+    )
+    expect(input).toHaveValue('0,25')
+  })
+
+  it('AUT-1338: WHEN a finalized credit note has decimal quantities THEN they show de-AT without raw dots', () => {
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        items: [
+          { id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.250', snapshot: null },
+        ],
+        remainingLines: [
+          {
+            originalItemId: lineItemId,
+            remainingQuantity: '0.750',
+            remainingNet: '1.00',
+            remainingTax: '0.19',
+            remainingGross: '1.19',
+          },
+        ],
+      }),
+    )
+
+    expect(screen.getByText('0,25')).toBeInTheDocument()
+    expect(screen.getByText('0,75')).toBeInTheDocument()
+    expect(screen.queryByText('0.250')).not.toBeInTheDocument()
+    expect(screen.queryByText('0.750')).not.toBeInTheDocument()
+  })
+
   it('AUT-1336: WHEN the draft date field is shown THEN it cannot be set after today', () => {
     renderPage()
 
@@ -180,6 +237,37 @@ describe('CreditNoteDetailPage', () => {
 
     expect(screen.getByText(deFinance.creditNotes.createDialog.futureDateHint)).toBeVisible()
     expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('AUT-1337: WHEN a date before the invoice date is typed into the draft THEN min and a field hint show', () => {
+    renderPage()
+
+    const dateInput = screen.getByLabelText(deFinance.columns.date)
+    expect(dateInput).toHaveAttribute('min', '2026-02-01')
+    fireEvent.change(dateInput, { target: { value: '2026-01-31' } })
+
+    const hintPrefix = deFinance.creditNotes.createDialog.beforeInvoiceDateHint.split('{{')[0].trim()
+    expect(screen.getByRole('alert')).toHaveTextContent(hintPrefix)
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('AUT-1337: WHEN the reason is edited after an invalid date THEN no autosave PATCH is sent', () => {
+    vi.useFakeTimers()
+    try {
+      renderPage()
+      const saveDraft = vi.fn()
+      asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({ mutateAsync: saveDraft, isPending: false })
+
+      fireEvent.change(screen.getByLabelText(deFinance.columns.date), { target: { value: '2026-01-31' } })
+      fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Other reason' } })
+      act(() => {
+        vi.advanceTimersByTime(2000)
+      })
+
+      expect(saveDraft).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // Regression: the loading state was a bare text block instead of a skeleton.
@@ -273,6 +361,46 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(mockPostPdfDownload).not.toHaveBeenCalled()
   })
 
+  it('tells SALES that PDF generation failed instead of pointing to accounting', () => {
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0001',
+        pdfGeneratedAt: null,
+        pdfGenerationError: 'render boom',
+      }),
+    )
+
+    expect(
+      screen.getByText(deFinance.creditNotes.detail.pdfFailedReadOnlyHint),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(deFinance.creditNotes.detail.pdfFailedHint),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(deFinance.creditNotes.detail.pdfNotGeneratedHint),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers an admin the retry hint next to Print when PDF generation failed', () => {
+    mockActiveRole = 'OWNER'
+    renderPage(
+      makeCreditNote({
+        status: 'FINALIZED',
+        creditNumber: 'CN-2026-0001',
+        pdfGeneratedAt: null,
+        pdfGenerationError: 'render boom',
+      }),
+    )
+
+    expect(
+      screen.getByText(deFinance.creditNotes.detail.pdfFailedHint),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: deFinance.actions.print }),
+    ).toBeInTheDocument()
+  })
+
   it('shows no write actions and omits the read-only draft hint on a draft', () => {
     renderPage(makeCreditNote({ status: 'DRAFT' }))
 
@@ -285,5 +413,40 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(
       screen.queryByText(deFinance.creditNotes.detail.draftEditHint),
     ).not.toBeInTheDocument()
+  })
+
+  describe('stock return hint', () => {
+    beforeEach(() => {
+      mockActiveRole = 'OWNER'
+    })
+    const stockInvoice = (catalogItemId: string | null): Invoice => {
+      const invoice = makeInvoice()
+      return { ...invoice, items: invoice.items.map((item) => ({ ...item, catalog_item_id: catalogItemId })) }
+    }
+    const finalized = () =>
+      makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', pdfGeneratedAt: '2026-03-02T00:00:00.000Z' })
+
+    it('WHEN a credited quantity is fractional THEN the hint shows it in de-AT format and the link keeps the dot format', () => {
+      renderPage(
+        { ...finalized(), items: [{ id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.500', snapshot: null }] },
+        undefined,
+        stockInvoice('cat-1'),
+      )
+
+      expect(screen.getByTestId('credit-note-stock-return-hint')).toHaveTextContent(`0,5 × ${lineDescription}`)
+      expect(screen.getByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).toHaveAttribute(
+        'href',
+        '/inventory/cat-1/ledger?receive=1&quantity=0.5',
+      )
+    })
+
+    it.each([
+      ['the note is still a draft', 'OWNER', () => makeCreditNote({ status: 'DRAFT' })],
+      ['the role cannot manage stock', 'SALES', finalized],
+    ] as const)('WHEN %s THEN no hint is shown', (_name, role, makeNote) => {
+      mockActiveRole = role
+      renderPage(makeNote(), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('credit-note-stock-return-hint')).not.toBeInTheDocument()
+    })
   })
 })

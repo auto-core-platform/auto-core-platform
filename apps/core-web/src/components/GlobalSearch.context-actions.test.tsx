@@ -1,3 +1,4 @@
+import { onLoanerReturnRequest } from '@/features/actions/loaner-return-request'
 import type { FixtureRole } from '@/access/role-permissions'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
@@ -222,6 +223,15 @@ function renderOnRoute(path: string, onOpenChange = vi.fn()) {
           }
         />
         <Route
+          path="/sales/invoices"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
           path="/dashboard"
           element={
             <>
@@ -337,6 +347,37 @@ describe('GlobalSearch context actions', () => {
     expect(mockCancelLoanerBooking).not.toHaveBeenCalled()
     fireEvent.click(within(alert).getByRole('button', { name: 'Cancel booking' }))
     expect(mockCancelLoanerBooking).toHaveBeenCalledWith('booking-1')
+  })
+
+  it('asks the open order to show the loaner return dialog in place instead of navigating', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: {
+        ...workshopOrder,
+        loanerBooking: {
+          id: 'booking-1',
+          status: 'HANDED_OVER',
+          plannedFrom: '2026-12-01T07:00:00.000Z',
+          plannedTo: '2026-12-02T16:00:00.000Z',
+          loanerVehicleId: 'loaner-1',
+          displayName: 'Golf',
+          vehicleMake: 'VW',
+          vehicleModel: 'Golf',
+          vehiclePlate: null,
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
+    const onReturnRequest = vi.fn(() => true)
+    const unsubscribe = onLoanerReturnRequest(onReturnRequest)
+    mockNavigate.mockClear()
+
+    renderOnRoute('/workshop/orders/order-1')
+    fireEvent.click(screen.getByText('Take back loaner vehicle'))
+    fireEvent.click(screen.getByText(/Erika Example/))
+
+    expect(onReturnRequest).toHaveBeenCalledWith('booking-1')
+    expect(mockNavigate).not.toHaveBeenCalled()
+    unsubscribe()
   })
 
   it('sales order delete via Cmd+K', async () => {
@@ -622,12 +663,23 @@ describe('GlobalSearch context actions', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-9#estimate-version-2')
     })
 
+    it('offers the follow-up (estimate.followUp) and links to the list dialog for that version', () => {
+      renderEstimateList()
+
+      fireEvent.click(screen.getByText('Follow up'))
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        '/workshop/estimates?version=ver-1&number=KV-2026-0001&action=estimate.followUp',
+      )
+    })
+
     it('offers no estimate action to a role that cannot manage estimates', () => {
       authState.role = 'TECH'
       mockSession('TECH')
       renderEstimateList()
 
       expect(screen.queryByText('Open estimate')).toBeNull()
+      expect(screen.queryByText('Follow up')).toBeNull()
     })
 
     it('offers no estimate action when no row had focus', () => {
@@ -665,9 +717,10 @@ describe('GlobalSearch context actions', () => {
     expect(screen.queryByText('Change price')).not.toBeInTheDocument()
   })
 
-  it('shows no context group off a record page', () => {
+  it('shows only the page action, no record actions, off a record page', () => {
     renderOnRoute('/dashboard')
-    expect(screen.queryByText('Current record')).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Add widget/ })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Delete/ })).not.toBeInTheDocument()
     expect(screen.getByText('Create Sales Order')).toBeInTheDocument()
   })
 
@@ -800,6 +853,18 @@ describe('GlobalSearch context actions', () => {
     expect(screen.getByRole('option', { name: /Due for swap \(2\)/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('option', { name: /^Tyre set/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/tyre-storage?action=tyreSet.create', { replace: true })
+  })
+
+  it('offers "Add widget" on the dashboard and opens the source picker through ?action= (AUT-1260)', () => {
+    renderOnRoute('/dashboard')
+    fireEvent.click(screen.getByRole('option', { name: /Add widget/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
+  })
+
+  it('offers "Bill an order" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
+    renderOnRoute('/sales/invoices')
+    fireEvent.click(screen.getByRole('option', { name: /Bill an order/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFromOrder', { replace: true })
   })
 
   describe('tyre label scan (AUT-1136)', () => {

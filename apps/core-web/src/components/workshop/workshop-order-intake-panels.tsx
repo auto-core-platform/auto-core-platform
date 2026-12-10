@@ -1,3 +1,4 @@
+import { maxVehicleYear, vehicleYearProblem, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
@@ -166,6 +167,7 @@ type IntakeNewVehiclePanelProps = {
 
 export function IntakeNewVehiclePanel(props: IntakeNewVehiclePanelProps) {
   const { t, newVehicle, onVehicleChange } = props
+  const yearInvalid = vehicleYearProblem(newVehicle.year) === 'range'
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -173,7 +175,10 @@ export function IntakeNewVehiclePanel(props: IntakeNewVehiclePanelProps) {
         <Input placeholder={t('orderIntake.platePlaceholder')} value={newVehicle.plate} onChange={(event) => onVehicleChange({ ...newVehicle, plate: event.target.value })} />
         <Input placeholder={t('orderIntake.makePlaceholder')} value={newVehicle.make} onChange={(event) => onVehicleChange({ ...newVehicle, make: event.target.value })} />
         <Input placeholder={t('orderIntake.modelPlaceholder')} value={newVehicle.model} onChange={(event) => onVehicleChange({ ...newVehicle, model: event.target.value })} />
-        <Input placeholder={t('orderIntake.yearPlaceholder')} type="number" value={newVehicle.year} onChange={(event) => onVehicleChange({ ...newVehicle, year: event.target.value })} />
+        <div className="space-y-1">
+          <Input placeholder={t('orderIntake.yearPlaceholder')} type="number" inputMode="numeric" aria-invalid={yearInvalid} aria-describedby={yearInvalid ? 'intake-year-error' : undefined} value={newVehicle.year} onChange={(event) => onVehicleChange({ ...newVehicle, year: event.target.value })} />
+          {yearInvalid ? <span id="intake-year-error" className="text-destructive text-xs">{t('orderIntake.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() })}</span> : null}
+        </div>
       </div>
       <IntakeCustomerSection {...props} />
     </>
@@ -282,22 +287,29 @@ export function IntakeOrderFields({
   odometer,
   fuelLevel,
   notes,
+  internalNote,
+  onInternalNoteChange,
   onOdometerChange,
   onFuelLevelChange,
   onNotesChange,
+  showIntakeValues = true,
 }: {
   t: TFunction<'workshop'>
   odometer: string
   fuelLevel: string
   notes: string
+  internalNote: string
+  onInternalNoteChange: (value: string) => void
   onOdometerChange: (value: string) => void
   onFuelLevelChange: (value: string) => void
   onNotesChange: (value: string) => void
+  /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
+  showIntakeValues?: boolean
 }) {
   return (
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="order-intake-odometer">{t('orderIntake.odometerPlaceholder')}</Label>
           <Input id="order-intake-odometer" placeholder={t('orderIntake.odometerPlaceholder')} type="number" value={odometer} onChange={(event) => onOdometerChange(event.target.value)} />
@@ -306,12 +318,19 @@ export function IntakeOrderFields({
           <Label htmlFor="order-intake-fuel">{t('orderIntake.fuelPlaceholder')}</Label>
           <Input id="order-intake-fuel" placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
         </div>
-      </div>
+      </div> : null}
       <textarea
         className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         placeholder={t('orderIntake.notesPlaceholder')}
         value={notes}
         onChange={(event) => onNotesChange(event.target.value)}
+      />
+      <textarea
+        className="w-full min-h-20 rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={t('orderIntake.internalNote')}
+        placeholder={t('orderIntake.internalNotePlaceholder')}
+        value={internalNote}
+        onChange={(event) => onInternalNoteChange(event.target.value)}
       />
     </div>
   )

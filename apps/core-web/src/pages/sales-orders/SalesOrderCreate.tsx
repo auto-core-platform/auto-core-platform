@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -6,20 +6,96 @@ import { useForm, useFieldArray } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { Customer, InventoryItem } from '@/api/types'
+import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { calculateOrderTotal, getLineErrors, type SalesOrderForm } from './sales-order-form'
+import {
+  calculateOrderDiscount,
+  calculateOrderSubtotal,
+  getLineErrors,
+  lineDiscountPayload,
+  lineNetAmount,
+  type SalesOrderForm,
+} from './sales-order-form'
+import { SalesOrderVehicleField } from './SalesOrderVehicleField'
+import { allowedRatesFor, summarizeTax } from './sales-order-tax'
+import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
+import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
+
+const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
+// The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
+const LINE_COLUMNS_WITH_PICKS = '@3xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_7rem_5.5rem_6rem_2.75rem]'
+
+/** Table-layout classes of a line row, per container width at which the row becomes a table row. */
+const LINE_TABLE_CELLS = {
+  '@xl': {
+    number: '@xl:col-span-1 @xl:row-start-auto @xl:text-center @xl:font-normal',
+    description: '@xl:col-span-1',
+    compact: '@xl:min-h-0',
+    remove: '@xl:col-start-auto @xl:row-start-auto',
+    discount: '@xl:col-span-3 @xl:col-start-2 @xl:py-2',
+  },
+  '@3xl': {
+    number: '@3xl:col-span-1 @3xl:row-start-auto @3xl:text-center @3xl:font-normal',
+    description: '@3xl:col-span-1',
+    compact: '@3xl:min-h-0',
+    remove: '@3xl:col-start-auto @3xl:row-start-auto',
+    discount: '@3xl:col-span-3 @3xl:col-start-2 @3xl:py-2',
+  },
+} as const
+
+/** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
+export type SalesOrderLinePicks = {
+  storedItems: Record<string, SalesOrderItem>
+  onReleaseLine?: (itemId: string) => void
+}
+
+function PickedCell({ itemId, picks, at }: { itemId?: string; picks: SalesOrderLinePicks; at: LineTableAt }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
+  const { onReleaseLine } = picks
+  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
+  const item = itemId ? picks.storedItems[itemId] : undefined
+
+  return (
+    <div role="cell" className="min-w-0">
+      <CardLabel at={at}>{t('orders.detail.columns.picked')}</CardLabel>
+      <span className={cn('inline-flex min-h-11 items-center gap-1', LINE_TABLE_CELLS[at].compact)}>
+        <span data-testid={itemId ? `sales-order-picked-${itemId}` : undefined}>{Number(item?.picked_quantity ?? 0)}</span>
+        {releaseContext && item && (
+          <RegistryActionButton
+            action={releaseAction}
+            record={item}
+            runContext={releaseContext}
+            access={access}
+            variant="ghost"
+            size="icon"
+            label=""
+            iconClassName="mr-0"
+            className="min-h-11 min-w-11"
+            aria-label={t('orders.detail.releaseLinePicks')}
+          />
+        )}
+      </span>
+    </div>
+  )
+}
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
 
@@ -27,10 +103,17 @@ function LineRow({
   form,
   index,
   remove,
+  picks,
+  allowedRates,
+  available,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
   remove: (index: number) => void
+  picks?: SalesOrderLinePicks
+  allowedRates: readonly number[]
+  /** Available stock of the picked part at the active site; unset for free-text lines. */
+  available?: number
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -45,112 +128,242 @@ function LineRow({
     ? t('orders.create.lineNamed', { description, index: index + 1 })
     : t('orders.create.lineLabel', { index: index + 1 })
 
+  const id = `line-${index}`
+  // The visible label is hidden in the table layout (from 42rem): name the fields for assistive tech there.
+  const fieldLabel = (column: 'description' | 'qty' | 'price') =>
+    t('orders.create.fieldAria', { field: t(`orders.create.columns.${column}`), label })
+  const lineTotal = lineNetAmount(form.watch(`items.${index}`))
+  const at: LineTableAt = picks ? '@3xl' : '@xl'
+  const table = LINE_TABLE_CELLS[at]
+
   return (
-    <TableRow>
-      <TableCell className="text-muted-foreground">{index + 1}</TableCell>
-      <TableCell>
+    <div role="row" className={cn(lineRowBase(at), 'grid-cols-3', picks ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS)}>
+      <span role="cell" className={cn('col-span-2 row-start-1 text-sm font-medium text-muted-foreground', table.number)}>
+        {index + 1}
+      </span>
+      <div role="cell" className={cn('col-span-3 min-w-0', table.description)}>
         <FormField control={form.control} name={`items.${index}.description`} render={({ field }) => (
             <>
-              <Input {...field} aria-invalid={Boolean(errors.description)} />
+              <CardLabel htmlFor={`${id}-description`} at={at}>{t('orders.create.columns.description')}</CardLabel>
+              <Input {...field} id={`${id}-description`} aria-label={fieldLabel('description')} className="min-h-11" aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
+              {available === undefined ? null : <SalesOrderStockBadge available={available} />}
             </>
           )}
         />
-      </TableCell>
-      <TableCell>
+      </div>
+      <div role="cell" className="min-w-0">
         <FormField
           control={form.control}
           name={`items.${index}.quantity`}
           render={({ field }) => (
             <>
-              <Input type="number" min="0.001" step="any" {...field} aria-invalid={Boolean(errors.quantity)} />
+              <CardLabel htmlFor={`${id}-quantity`} at={at}>{t('orders.create.columns.qty')}</CardLabel>
+              <Input type="number" min="0.001" step="any" {...field} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" aria-invalid={Boolean(errors.quantity)} />
               {fieldError('quantity')}
             </>
           )}
         />
-      </TableCell>
-      <TableCell>
+      </div>
+      <div role="cell" className="min-w-0">
         <FormField
           control={form.control}
           name={`items.${index}.unit_price`}
           render={({ field }) => (
             <>
-              <Input type="number" step="0.01" min="0" {...field} aria-invalid={Boolean(errors.unit_price)} />
+              <CardLabel htmlFor={`${id}-price`} at={at}>{t('orders.create.columns.price')}</CardLabel>
+              <Input type="number" step="0.01" min="0" {...field} id={`${id}-price`} aria-label={fieldLabel('price')} className="min-h-11" aria-invalid={Boolean(errors.unit_price)} />
               {fieldError('unit_price')}
             </>
           )}
         />
-      </TableCell>
-      <TableCell className="font-medium">
-        {formatCurrency(
-          Number(form.watch(`items.${index}.quantity`)) * Number(form.watch(`items.${index}.unit_price`)),
-        )}
-      </TableCell>
-      <TableCell>
+      </div>
+      {picks && <PickedCell itemId={form.watch(`items.${index}.order_item_id`)} picks={picks} at={at} />}
+      <div role="cell" className="min-w-0">
+        <FormField
+          control={form.control}
+          name={`items.${index}.tax_rate`}
+          render={({ field }) => (
+            <>
+              <CardLabel at={at}>{t('orders.create.columns.tax')}</CardLabel>
+              <Select
+                value={field.value === undefined ? '' : String(field.value)}
+                onValueChange={(value) => field.onChange(Number(value))}
+                disabled={allowedRates.length === 0}
+              >
+                <SelectTrigger
+                  className="min-h-11 min-w-[5.5rem]"
+                  aria-label={t('orders.create.taxRateAria', { index: index + 1 })}
+                  data-testid={`sales-order-tax-rate-${index}`}
+                >
+                  <SelectValue placeholder="–" />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowedRates.map((rate) => (
+                    <SelectItem key={rate} value={String(rate)}>
+                      {rate} %
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        />
+      </div>
+      <div role="cell" className="min-w-0 font-medium">
+        <CardLabel at={at}>{t('orders.create.columns.total')}</CardLabel>
+        <div className={cn('flex min-h-11 items-center', table.compact)}>{formatCurrency(lineTotal)}</div>
+      </div>
+      <div role="cell" className={cn('col-start-3 row-start-1 justify-self-end', table.remove)}>
         <Button
           variant="ghost"
           size="icon"
-          className="text-destructive"
+          className="min-h-11 min-w-11 text-destructive"
           aria-label={t('orders.create.removeLineAria', { label })}
           onClick={() => remove(index)}
         >
           <Trash2 className="h-4 w-4" />
         </Button>
-      </TableCell>
-    </TableRow>
+      </div>
+      <div role="cell" className={cn('col-span-3 min-w-0', table.discount)}>
+        <label htmlFor={`${id}-discount`} className="mb-1 block text-xs font-medium text-muted-foreground">
+          {t('orders.create.columns.discount')}
+        </label>
+        <div className="flex gap-1">
+          <FormField
+            control={form.control}
+            name={`items.${index}.line_discount_value`}
+            render={({ field }) => (
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                {...field}
+                value={field.value ?? ''}
+                id={`${id}-discount`}
+                className="min-h-11 min-w-0"
+                aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
+                aria-invalid={Boolean(errors.discount)}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name={`items.${index}.line_discount_type`}
+            render={({ field }) => (
+              <select
+                className={`${mobileNativeSelectClass} min-h-11`}
+                value={field.value ?? 'PERCENTAGE'}
+                onChange={field.onChange}
+                aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}
+              >
+                <option value="PERCENTAGE">{t('orders.create.discountType.PERCENTAGE')}</option>
+                <option value="FLAT_AMOUNT">{t('orders.create.discountType.FLAT_AMOUNT')}</option>
+              </select>
+            )}
+          />
+        </div>
+        {fieldError('discount')}
+      </div>
+    </div>
   )
 }
 
 /** Line items of the new sales order: part search, editable rows and the running total. */
-export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<SalesOrderForm>; lines: Lines }) {
+export function SalesOrderLinesCard({
+  form,
+  lines,
+  picks,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  lines: Lines
+  picks?: SalesOrderLinePicks
+}) {
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
-  const currentTotal = calculateOrderTotal(form.watch('items'))
+  const items = form.watch('items')
+  // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
+  const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
+  const [kept, setKept] = useState<readonly number[]>([])
+  useEffect(() => {
+    if (inferred.length > 0) setKept(inferred)
+  }, [inferred])
+  const allowedRates = inferred.length > 0 ? inferred : kept
+  // Net of every line after its discount, so the footer matches the totals the API stores.
+  const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
+  const discountTotal = calculateOrderDiscount(items)
 
-  const addItem = (item: InventoryItem) =>
+  const [stock, setStock] = useState<Record<string, number>>({})
+
+  const addItem = (item: InventoryItem) => {
+    setStock((prev) => ({ ...prev, [item.id]: Number(item.quantity_available ?? 0) }))
     append({
       catalog_item_id: item.id,
       description: `${item.sku} - ${item.name}`,
       quantity: 1,
       unit_price: Number(item.price),
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: '',
     })
+  }
+
+  const addFreeLine = (description: string) =>
+    append(
+      { description, quantity: 1, unit_price: 0 },
+      { focusName: `items.${fields.length}.unit_price` },
+    )
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch onPick={addItem} />
+        <SalesOrderItemSearch onPick={addItem} onPickFree={addFreeLine} />
       </CardHeader>
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[50px]">{t('orders.create.rowNumber')}</TableHead>
-              <TableHead className="w-[40%]">{t('orders.create.columns.description')}</TableHead>
-              <TableHead className="w-[15%]">{t('orders.create.columns.qty')}</TableHead>
-              <TableHead className="w-[15%]">{t('orders.create.columns.price')}</TableHead>
-              <TableHead className="w-[15%]">{t('orders.create.columns.total')}</TableHead>
-              <TableHead className="w-[50px]" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {fields.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  {t('orders.create.noItemsAddItem')}
-                </TableCell>
-              </TableRow>
-            ) : (
-              fields.map((item, index) => (
-                <LineRow key={item.id} form={form} index={index} remove={remove} />
-              ))
-            )}
-          </TableBody>
-        </Table>
-        <div className="p-4 flex justify-end items-center gap-4 border-t bg-muted/50">
-          <span className="text-muted-foreground font-medium">{t('orders.create.totalAmount')}</span>
-          <span className="text-2xl font-bold">{formatCurrency(currentTotal)}</span>
+      <CardContent className="@container p-0">
+        <div role="table" aria-label={t('orders.create.tableAria')}>
+          <LineHeaderRow columns={picks ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={picks ? '@3xl' : '@xl'}>
+            <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
+            <span role="columnheader">{t('orders.create.columns.description')}</span>
+            <span role="columnheader">{t('orders.create.columns.qty')}</span>
+            <span role="columnheader">{t('orders.create.columns.price')}</span>
+            {picks && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
+            <span role="columnheader">{t('orders.create.columns.tax')}</span>
+            <span role="columnheader">{t('orders.create.columns.total')}</span>
+            <span role="columnheader" aria-hidden="true" />
+          </LineHeaderRow>
+          {fields.length === 0 ? (
+            <div role="row">
+              <div role="cell" className="py-8 text-center text-muted-foreground">
+                {t('orders.create.noItemsAddItem')}
+              </div>
+            </div>
+          ) : (
+            fields.map((item, index) => (
+              <LineRow
+                key={item.id}
+                form={form}
+                index={index}
+                remove={remove}
+                picks={picks}
+                allowedRates={allowedRates}
+                available={item.catalog_item_id ? stock[item.catalog_item_id] : undefined}
+              />
+            ))
+          )}
         </div>
+        {discountTotal > 0 && (
+          <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50">
+            <div className="flex justify-end gap-4">
+              <dt>{t('orders.create.subtotal')}</dt>
+              <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
+            </div>
+            <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
+              <dt>{t('orders.create.discountTotal')}</dt>
+              <dd>−{formatCurrency(discountTotal)}</dd>
+            </div>
+          </dl>
+        )}
+        <OrderTotalsFooter summary={summary} />
       </CardContent>
     </Card>
   )
@@ -159,13 +372,15 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
 export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
+    vehicle_id: data.vehicle_id || null,
     notes: data.notes,
-    items: data.items.map(({ order_item_id, ...item }) => ({
+    items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
       ...(order_item_id ? { id: order_item_id } : {}),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
       ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
+      ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
     })),
   }
 }
@@ -184,16 +399,18 @@ export default function SalesOrderCreate() {
   const form = useForm<SalesOrderForm>({
     defaultValues: {
       customer_id: '',
+      vehicle_id: '',
       notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const { saveStatus, finish, hasUnsavedEntries } = useSalesOrderDraft(form, toSalesOrderPayload)
+  const { saveStatus, finish, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toSalesOrderPayload)
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
     hasUnsavedEntries,
+    discardEmptyDraft,
   )
 
   useEffect(() => {
@@ -241,6 +458,7 @@ export default function SalesOrderCreate() {
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
                             field.onChange(customer?.id ?? '')
+                            form.setValue('vehicle_id', '', { shouldDirty: true })
                             form.clearErrors('customer_id')
                           }}
                         />
@@ -250,6 +468,7 @@ export default function SalesOrderCreate() {
                   </FormItem>
                 )}
               />
+              <SalesOrderVehicleField form={form} />
               <div className="mt-4">
                 <FormField
                   control={form.control}
@@ -271,7 +490,7 @@ export default function SalesOrderCreate() {
           <SalesOrderLinesCard form={form} lines={lines} />
 
           <div className="flex justify-end gap-4">
-            <Button type="button" variant="outline" onClick={() => navigate('/sales-orders')}>
+            <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => navigate('/sales-orders')}>
               {t('shared.cancel')}
             </Button>
             <Button type="button" size="lg" onClick={handleDone}>

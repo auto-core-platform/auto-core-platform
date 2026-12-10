@@ -7,6 +7,7 @@
     "backToBills": "Zurück zu Eingangsrechnungen",
     "backToVendors": "Zurück zu Lieferanten",
     "openSettings": "Einstellungen öffnen",
+    "createExport": "Export erstellen",
     "print": "Drucken",
     "finalize": "Abschließen",
     "void": "Ungültig stellen",
@@ -21,7 +22,8 @@
     "addLine": "Position hinzufügen",
     "confirmReceipt": "Wareneingang bestätigen",
     "saveVendor": "Lieferant speichern",
-    "saveAsDraft": "Als Entwurf speichern"
+    "saveAsDraft": "Als Entwurf speichern",
+    "send": "Per E-Mail senden"
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
@@ -37,9 +39,9 @@
     "unknownItem": "Unbekannte Position",
     "processing": "Wird verarbeitet…",
     "generating": "Wird erstellt…",
-    "creating": "Wird angelegt…",
     "saving": "Speichern…",
-    "loading": "Laden…"
+    "loading": "Laden…",
+    "creating": "Wird angelegt…"
   },
   "columns": {
     "document": "Beleg",
@@ -49,6 +51,8 @@
     "status": "Status",
     "reasons": "Gründe",
     "creditNumber": "Gutschrift-Nr.",
+    "creditCustomer": "Kunde",
+    "creditInvoice": "Rechnung",
     "reason": "Grund",
     "total": "Gesamt",
     "orderNumber": "Bestell-Nr.",
@@ -59,6 +63,7 @@
     "accountNumber": "Kontonr.",
     "supportedBrands": "Unterstützte Marken",
     "billNumber": "Rechnungs-Nr.",
+    "internalNumber": "Belegnr.",
     "issueDate": "Rechnungsdatum",
     "dueDate": "Fällig am",
     "totalAmount": "Gesamtbetrag",
@@ -73,6 +78,9 @@
     "unitCost": "Stückkosten",
     "unitPrice": "Stückpreis",
     "lineTotal": "Positionssumme",
+    "value": "Wert",
+    "netColumn": "Netto",
+    "grossColumn": "Brutto",
     "taxPercent": "USt (%)",
     "quantity": "Menge",
     "invoiceNumber": "Rechnungs-Nr.",
@@ -83,15 +91,22 @@
     "catalogItem": "Katalogartikel",
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
-    "creditQty": "Gutschriftmenge"
+    "creditQty": "Gutschriftmenge",
+    "taxCode": "Steuerkennz.",
+    "deliveryDate": "Liefertermin"
   },
   "accountingExportReadiness": {
     "title": "Buchhaltungsexport-Bereitschaft",
     "subtitle": "Welche Belege in einem Zeitraum exportiert werden können und warum andere blockiert sind.",
     "legalEntity": "Rechtsträger",
     "chooseLegalEntity": "Rechtsträger wählen",
-    "chooseLegalEntityHint": "Wählen Sie einen Rechtsträger, um die Exportbereitschaft anzuzeigen.",
+    "noAccessTitle": "Kein Zugriff",
+    "noAccessDescription": "Kein Zugriff auf den Buchhaltungsexport. Wenden Sie sich an einen Administrator.",
+    "legalEntitiesLoadFailed": "Rechtsträger konnten nicht geladen werden.",
+    "noLegalEntities": "Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.",
+    "openLegalEntitySettings": "Rechtsträger-Einstellungen öffnen",
     "from": "Von",
+    "toBeforeFrom": "Bis liegt vor Von.",
     "to": "Bis",
     "reasonFilter": "Grund",
     "allReasons": "Alle Gründe",
@@ -105,32 +120,77 @@
     "period": "Zeitraum",
     "periodClosed": "Geschlossen",
     "periodOpen": "Offen",
-    "searchPlaceholder": "Belege durchsuchen…",
+    "searchPlaceholder": "Belege, Kunden, Beträge durchsuchen…",
+    "partyColumn": "Kunde",
+    "grossColumn": "Brutto",
+    "grossSum": "Brutto {{amount}}",
     "emptyState": "Keine Belege entsprechen diesen Filtern.",
     "exportProfileDisabled": "Exportprofil inaktiv.",
+    "exportProfileIncomplete": "Exportprofil unvollständig.",
     "exportProfileMissing": "Exportprofil nicht konfiguriert.",
+    "profileCountryMismatch": "Exportprofil passt nicht zum Land des Rechtsträgers. DE: DATEV, AT: RZL oder BMD.",
+    "profileCountryMismatchLink": "Exportprofil öffnen",
     "tenantWideIssue_one": "Ein Problem betrifft jeden Export in diesem Zeitraum.",
     "tenantWideIssue_other": "{{count}} Probleme betreffen jeden Export in diesem Zeitraum.",
     "blockers": {
       "LEGACY_DOCUMENT_UNSUPPORTED": "Älterer Beleg (nicht exportierbar)",
       "UNSUPPORTED_EXPORT_TAX_MODE": "Nicht unterstützter Steuermodus",
       "UNSUPPORTED_EXPORT_COUNTRY": "Export außerhalb DE",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil ≠ Land",
       "ACCOUNTING_MAPPING_INCOMPLETE": "Kontenzuordnung unvollständig",
       "MISSING_OWNERSHIP_EVIDENCE": "Eigentumsnachweis fehlt",
       "CANCELLED_DOCUMENT": "Storniert",
-      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort"
+      "INACTIVE_SITE_BLOCKED": "Inaktiver Standort",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt"
     },
     "documentKind": {
       "INVOICE": "Rechnung",
       "CREDIT_NOTE": "Gutschrift",
-      "STOCK_ADJUSTMENT": "Bestandsveränderung"
+      "STOCK_ADJUSTMENT": "Bestandsveränderung",
+      "PURCHASE_INVOICE": "Eingangsrechnung"
+    },
+    "whatToDoLabel": "Was tun?",
+    "whatToDoHint": "Was tun? Hinweis zum Grund {{reason}}",
+    "actionSettings": "Exportprofil öffnen",
+    "actionDocument": "Beleg öffnen",
+    "whatToDo": {
+      "LEGACY_DOCUMENT_UNSUPPORTED": "Wird nicht exportiert, keine Aktion nötig.",
+      "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht exportierbar. Manuell buchen oder Differenzbesteuerung im Profil aktivieren (nur DATEV).",
+      "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
+      "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Exportprofil abgleichen.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen.",
+      "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
+      "CANCELLED_DOCUMENT": "Wird nicht exportiert, keine Aktion nötig.",
+      "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
+      "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern)."
+    },
+    "profileGaps": {
+      "editProfile": "Profil bearbeiten",
+      "profileMissing": "Kein Buchhaltungsprofil angelegt",
+      "inactive": "Profil ist nicht aktiviert",
+      "serializerNotReleased": "Exportformat ist nicht freigegeben",
+      "missingSourceMappings_one": "{{count}} Quellkategorie ohne Erlöskonto",
+      "missingSourceMappings_other": "{{count}} Quellkategorien ohne Erlöskonto",
+      "fields": {
+        "advisor_number": "Beraternummer fehlt",
+        "client_number": "Mandantennummer fehlt",
+        "account_length": "Kontenlänge fehlt",
+        "default_debtor_account": "Standard-Debitorenkonto fehlt",
+        "firm_number": "Firmennummer fehlt",
+        "steuercode_vat20": "Steuercode 20 % fehlt",
+        "steuercode_vat13": "Steuercode 13 % fehlt",
+        "steuercode_vat10": "Steuercode 10 % fehlt",
+        "format_version": "Formatversion nicht fixiert",
+        "chart": "Kontenplan fehlt"
+      }
     }
   },
   "creditNotes": {
     "list": {
       "title": "Gutschriften",
       "subtitle": "Kaufmännische Korrekturen und Storno-Belege für abgeschlossene Rechnungen",
-      "openSalesInvoices": "Verkaufsrechnungen öffnen"
+      "openSalesInvoices": "Verkaufsrechnungen öffnen",
+      "create": "Gutschrift anlegen"
     },
     "detail": {
       "loading": "Gutschrift wird geladen…",
@@ -144,7 +204,13 @@
       "creditedLines": "Gutgeschriebene Positionen",
       "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
       "finalizedHint": "Abgeschlossene Gutschriften können hier nicht geändert werden. Wenden Sie sich an Support und Ihre Buchhaltung, wenn der Beleg irrtümlich ausgestellt wurde.",
-      "pdfNotGeneratedHint": "PDF noch nicht erstellt – Buchhaltung kontaktieren.",
+      "stockReturn": {
+        "title": "Artikel zurück ins Lager buchen?",
+        "action": "Ins Lager buchen"
+      },
+      "pdfNotGeneratedHint": "PDF noch nicht verfügbar – Admin kann es erzeugen.",
+      "pdfFailedHint": "PDF-Erzeugung fehlgeschlagen – erneut versuchen.",
+      "pdfFailedReadOnlyHint": "PDF-Erzeugung fehlgeschlagen – Admin kann neu erzeugen.",
       "finalizeDialog": {
         "title": "Gutschrift abschließen?",
         "description": "Dies vergibt eine permanente Gutschrift-Nummer und friert den Stand der Korrektur ein. Es erfolgt kein Lager-Rücklauf und keine Erstattung. Die Ursprungsrechnung bleibt unverändert.",
@@ -159,6 +225,7 @@
         "waitForSave": "Bitte warten Sie, bis der Entwurf gespeichert ist, bevor Sie abschließen.",
         "resolveAutosave": "Beheben Sie den Speicherfehler, bevor Sie diese Gutschrift abschließen.",
         "reasonRequired": "Bitte geben Sie einen Grund ein, bevor Sie abschließen.",
+        "fixDate": "Das Gutschriftsdatum liegt vor dem Rechnungsdatum. Bitte korrigieren.",
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie abschließen.",
         "finalized": "Gutschrift abgeschlossen",
         "finalizeFailed": "Gutschrift konnte nicht abgeschlossen werden",
@@ -166,12 +233,15 @@
         "voidFailed": "Gutschrift-Entwurf konnte nicht ungültig gestellt werden",
         "pdfSuccess": "Gutschrift-PDF wurde heruntergeladen",
         "pdfFailed": "Gutschrift-PDF konnte nicht erstellt werden"
-      }
+      },
+      "customer": "Kunde",
+      "lineNet": "Netto-Betrag"
     },
     "createDialog": {
       "title": "Gutschrift",
       "description": "Kaufmännische Korrektur für Rechnung {{invoiceNumber}} anlegen. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
+      "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
@@ -187,13 +257,24 @@
         "fixQuantities": "Korrigieren Sie ungültige gutgeschriebene Mengen, bevor Sie den Entwurf anlegen.",
         "created": "Gutschrift-Entwurf angelegt",
         "createFailed": "Gutschrift konnte nicht angelegt werden"
-      }
+      },
+      "lineGross": "Brutto",
+      "previewGross": "Gutschrift ca. {{amount}} brutto"
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
       "exceedsRemaining": "Die Menge darf den Restbestand ({{remaining}}) nicht überschreiten."
     },
-    "quantityInputAria": "Gutschriftenmenge für {{description}}"
+    "quantityInputAria": "Gutschriftenmenge für {{description}}",
+    "picker": {
+      "title": "Rechnung wählen",
+      "searchPlaceholder": "Nummer oder Kunde suchen",
+      "searchLabel": "Rechnungen suchen",
+      "empty": "Keine passende Rechnung gefunden",
+      "error": "Rechnungen konnten nicht geladen werden",
+      "fullyCredited": "Vollständig gutgeschrieben",
+      "loadFailed": "Rechnung konnte nicht geladen werden"
+    }
   },
   "settlement": {
     "title": "Abrechnung",
@@ -241,17 +322,22 @@
       "deleteConfirmTitle": "Bestellung löschen",
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
-      "deleteFailed": "Bestellung konnte nicht gelöscht werden"
+      "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "shortages": "Fehlteile"
     },
     "create": {
       "title": "Bestellung anlegen",
-      "stepBrand": "Schritt 1: Marke wählen",
-      "stepVendor": "Schritt 2: Lieferant wählen",
-      "vendorsForBrand": "Lieferanten für {{brand}}",
-      "noVendorsForBrand": "Für diese Marke wurden keine Lieferanten gefunden.",
       "createFailed": "Bestellung konnte nicht angelegt werden",
       "createUnconfirmed": "Bestellung nicht bestätigt. Bitte prüfen Sie die Bestellliste, bevor Sie sie erneut anlegen.",
       "created": "Bestellung angelegt",
+      "searchLabel": "Lieferant",
+      "searchPlaceholder": "Name, Kontonummer oder Marke",
+      "recent": "Zuletzt genutzt",
+      "allVendors": "Alle Lieferanten",
+      "brandFilter": "Marke filtern",
+      "brandAll": "Alle Marken",
+      "noVendors": "Keine Lieferanten angelegt.",
+      "noMatch": "Kein Lieferant gefunden.",
       "createButton": "Bestellung anlegen"
     },
     "detail": {
@@ -261,22 +347,52 @@
       "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
       "unbilledReceipts": "Nicht abgerechnete Wareneingänge",
+      "history": {
+        "title": "Verlauf",
+        "empty": "Noch kein Verlauf",
+        "loadError": "Verlauf konnte nicht geladen werden",
+        "system": "System",
+        "unknownActor": "Unbekannt",
+        "change": "{{from}} → {{to}}",
+        "added": "{{quantity}} × {{price}}",
+        "received": "{{quantity}} Stk.",
+        "reversed": "{{quantity}} Stk. zurück",
+        "event": {
+          "ORDER_CREATED": "Bestellung angelegt",
+          "ORDER_SENT": "Gesendet",
+          "ITEM_ADDED": "Position hinzugefügt",
+          "ITEM_REMOVED": "Position entfernt",
+          "QUANTITY_CHANGED": "Menge geändert",
+          "PRICE_CHANGED": "EK geändert",
+          "GOODS_RECEIVED": "Wareneingang",
+          "GOODS_RECEIPT_REVERSED": "Wareneingang storniert"
+        }
+      },
+      "totalNet": "Summe netto",
+      "openValue": "Offener Wert",
       "vendorCard": "Lieferant",
       "account": "Konto: {{number}}",
       "lineItems": "Positionen",
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "noVendorBrands": "Für den Lieferanten sind keine Marken hinterlegt.",
-      "noPartsForBrands": "Keine Teile für die Marken dieses Lieferanten gefunden.",
+      "noPartsForBrands": "Keine Teile gefunden.",
+      "otherBrandsGroup": "Nicht bei {{vendor}}",
+      "otherBrandHint": "Bestellbar bei {{vendors}}",
+      "otherBrandNoVendor": "Kein Lieferant für {{brand}}",
       "partsGroup": "Teile",
       "unitCostLabel": "EK {{price}}",
       "unitCostMissing": "EK fehlt",
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
       "quickAddLabel": "Position hinzufügen",
+      "noItemsHint": "Erst Teile hinzufügen. Ohne Positionen kann die Bestellung weder gesendet noch gebucht werden.",
+      "noItemsHintLabel": "Hinweis zu fehlenden Positionen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
       "deleteItem": "Position löschen",
+      "editCost": "Stückkosten ändern",
+      "costLockedReceived": "Nach Wareneingang nicht mehr änderbar",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
       "readOnlyCompleted": "Nur lesbar",
@@ -287,6 +403,10 @@
       },
       "deleteItemConfirm": "Diese Position wirklich löschen?",
       "toast": {
+        "invalidCost": "Ungültiger Preis",
+        "invalidCostHint": "Bitte geben Sie einen Preis ab 0 ein, z. B. 17,50",
+        "costUpdated": "Stückkosten aktualisiert",
+        "updateCostFailed": "Stückkosten konnten nicht gespeichert werden",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "quantityUpdated": "Menge auf {{qty}} aktualisiert",
@@ -301,14 +421,75 @@
         "markedSent": "Bestellung als gesendet markiert",
         "markSentFailed": "Senden fehlgeschlagen",
         "received": "Wareneingang gebucht",
+        "createBill": "Eingangsrechnung erfassen",
         "receiveFailed": "Wareneingang fehlgeschlagen"
       },
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
-        "warehousePlaceholder": "Lager wählen"
+        "warehousePlaceholder": "Lager wählen",
+        "toTote": "→ Auftragskiste {{code}}",
+        "toStock": "→ Lager",
+        "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
+        "receiveAll": "Alles erhalten",
+        "takeRest": "Rest übernehmen",
+        "quantityRequired": "Mindestens eine Menge eintragen",
+        "overDelivery": {
+          "title": "Mehrlieferung",
+          "hintLabel": "Hinweis zur Mehrlieferung",
+          "explain": "Annehmen erhöht die Bestellmenge und bucht alles ein. Zurücksenden bucht nur den offenen Rest ein und vermerkt die Mehrmenge an der Position für die Rechnungsprüfung.",
+          "accept": "Annehmen",
+          "reject": "Zurücksenden",
+          "pickDecision": "Bitte für Mehrmengen wählen",
+          "excess_one": "{{count}} Stück mehr als bestellt",
+          "excess_other": "{{count}} Stück mehr als bestellt"
+        },
+        "deliveryNoteNumber": "Lieferschein-Nr.",
+        "receivedOn": "Lieferdatum",
+        "note": "Notiz",
+        "notePlaceholder": "z. B. Karton beschädigt"
+      },
+      "overDelivery": {
+        "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
+        "accepted_other": "{{count}} Stück Mehrlieferung angenommen",
+        "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
+        "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
+      },
+      "send": {
+        "title": "Bestellung {{orderNumber}} senden",
+        "recipient": "Empfänger (E-Mail)",
+        "preview": "PDF ansehen",
+        "submit": "Senden",
+        "markOnly": "Nur als gesendet markieren",
+        "previewFailed": "PDF konnte nicht erstellt werden",
+        "sent": "Bestellung an {{email}} gesendet",
+        "sendFailed": "Bestellung konnte nicht gesendet werden"
+      },
+      "forOrder": "für",
+      "onOrderSuggestion": "{{qty}} bestellt",
+      "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
+      "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})",
+      "receipts": {
+        "title": "Wareneingänge",
+        "empty": "Noch kein Wareneingang gebucht.",
+        "loadError": "Wareneingänge konnten nicht geladen werden",
+        "noDeliveryNote": "—",
+        "colDate": "Datum",
+        "colDeliveryNote": "Lieferschein",
+        "colQuantities": "Mengen",
+        "colBy": "Wer",
+        "colNote": "Notiz"
       }
+    },
+    "delivery": {
+      "none": "–",
+      "sentAt": "Gesendet am",
+      "date": "Liefertermin",
+      "saved": "Liefertermin gespeichert",
+      "failed": "Liefertermin konnte nicht gespeichert werden",
+      "filterOverdue": "Überfällig",
+      "notSent": "Noch nicht gesendet"
     }
   },
   "purchaseBills": {
@@ -322,11 +503,19 @@
       "deleteFailed": "Eingangsrechnung konnte nicht gelöscht werden",
       "statusUnpaid": "Unbezahlt",
       "statusPartiallyPaid": "Teilweise bezahlt",
-      "openAmount": "Offen {{amount}}"
+      "openAmount": "Offen {{amount}}",
+      "vendorFilterAll": "Alle Lieferanten"
     },
     "detail": {
       "loading": "Eingangsrechnung wird geladen…",
       "loadFailed": "Eingangsrechnung konnte nicht geladen werden. Möglicherweise wurde sie gelöscht.",
+      "totals": {
+        "title": "Summen",
+        "net": "Netto",
+        "tax": "USt",
+        "gross": "Brutto",
+        "taxRateRow": "USt {{rate}} % auf {{net}}"
+      },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
       "openAmount": "Offen"
@@ -339,6 +528,10 @@
       "summaryItems": "Positionen",
       "summaryTax": "USt",
       "summaryTotal": "Gesamt",
+      "documentTotal": "Betrag laut Beleg (brutto)",
+      "summaryDifference": "Differenz",
+      "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
+      "postAnyway": "Trotzdem buchen",
       "postConfirmTitle": "Wirklich buchen?",
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
@@ -359,12 +552,29 @@
       "searchPartsPlaceholder": "Teilenummer oder Bezeichnung suchen…",
       "selectVendorFirst": "Zuerst einen Lieferanten wählen",
       "noMatchingItems": "Keine passenden Artikel.",
+      "vendorBrandGroup": "Artikel der Lieferantenmarken",
+      "otherPartsGroup": "Weitere Artikel",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
-      "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "quickCost": {
+        "freight": "Fracht",
+        "packaging": "Verpackung",
+        "deposit": "Pfand"
+      },
       "suggestionCost": "EK {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
+      "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "lineLimit": {
+        "qty": "Menge zu groß (max. {{max}})",
+        "unitCost": "Preis zu hoch (max. {{max}})",
+        "total": "Summe zu hoch (max. {{max}})"
+      },
       "importedFrom": "Importiert aus {{number}}",
+      "orderUnitCost": "Bestellung {{amount}}",
+      "priceDeviation": "{{delta}} ({{percent}}) ggü. Bestellung",
+      "priceDeviationNoPercent": "{{delta}} ggü. Bestellung",
+      "postPriceDeviationSummary_one": "{{count}} Position teurer als bestellt, {{total}}",
+      "postPriceDeviationSummary_other": "{{count}} Positionen teurer als bestellt, {{total}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",
         "createFailed": "Eingangsrechnung konnte nicht angelegt werden",
@@ -403,6 +613,62 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "taxCode": {
+      "DOMESTIC": "Inland",
+      "INTRA_COMMUNITY": "Ig. Erwerb",
+      "REVERSE_CHARGE": "Reverse Charge",
+      "THIRD_COUNTRY": "Drittland"
+    },
+    "skonto": {
+      "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
+      "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
+    },
+    "cancel": {
+      "action": "Rechnung stornieren",
+      "title": "Rechnung stornieren",
+      "effect": "Die Bestellmengen werden wieder frei. Danach: Als Entwurf kopieren.",
+      "reason": "Grund",
+      "reasonRequired": "Bitte einen Grund angeben.",
+      "confirm": "Stornieren",
+      "done": "Rechnung storniert",
+      "failed": "Rechnung konnte nicht storniert werden",
+      "copyAsDraft": "Als Entwurf kopieren",
+      "copied": "Entwurf angelegt",
+      "copyFailed": "Entwurf konnte nicht angelegt werden",
+      "history": "Verlauf",
+      "cancelledBy": "Storniert am {{date}} von {{user}}",
+      "paidHintLabel": "Hinweis zum Stornieren",
+      "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
+    },
+    "document": {
+      "title": "Originalbeleg",
+      "retention": "PDF, JPG oder PNG bis 10 MB. Bis zum Buchen ersetzbar, danach unveränderbar. Aufbewahrung wie bei Ausgangsrechnungen.",
+      "hintLabel": "Hinweis zum Originalbeleg",
+      "dropTitle": "Beleg hier ablegen",
+      "choose": "Datei wählen",
+      "replace": "Beleg ersetzen",
+      "uploading": "Wird hochgeladen…",
+      "empty": "Kein Beleg angehängt",
+      "open": "Öffnen",
+      "download": "Herunterladen",
+      "previewTitle": "Vorschau Originalbeleg",
+      "previewAlt": "Originalbeleg {{name}}",
+      "previewLoading": "Beleg wird geladen…",
+      "previewFailed": "Beleg konnte nicht geladen werden",
+      "toast": {
+        "uploaded": "Beleg angehängt",
+        "uploadFailed": "Beleg konnte nicht hochgeladen werden",
+        "invalidType": "Nur PDF, JPG oder PNG",
+        "tooLarge": "Datei ist größer als 10 MB"
+      }
+    },
+    "due": {
+      "overdue_one": "Überfällig ({{count}} Tag)",
+      "overdue_other": "Überfällig ({{count}} Tage)",
+      "soon_one": "Fällig in {{count}} Tag",
+      "soon_other": "Fällig in {{count}} Tagen",
+      "today": "Heute fällig"
     }
   },
   "vendors": {
@@ -412,15 +678,31 @@
       "create": "Lieferant",
       "saveViewTitle": "Lieferanten",
       "searchPlaceholder": "Lieferanten durchsuchen…",
+      "brandFilter": "Marke",
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
+      "linkPurchaseOrders_one": "{{count}} Bestellung",
+      "linkPurchaseOrders_other": "{{count}} Bestellungen",
+      "linkPurchaseInvoices_one": "{{count}} Eingangsrechnung",
+      "linkPurchaseInvoices_other": "{{count}} Eingangsrechnungen",
+      "linkVehiclePurchases_one": "{{count}} Fahrzeugankauf",
+      "linkVehiclePurchases_other": "{{count}} Fahrzeugankäufe",
+      "linkVendorArticles_one": "{{count}} Artikelzuordnung",
+      "linkVendorArticles_other": "{{count}} Artikelzuordnungen",
+      "deleteBlockedLinks": "Löschen nicht möglich: {{links}}. Erst Verknüpfungen lösen.",
       "deleted": "Lieferant gelöscht",
-      "deleteFailed": "Lieferant konnte nicht gelöscht werden"
+      "deleteFailed": "Lieferant konnte nicht gelöscht werden",
+      "showInactive": "Inaktive anzeigen",
+      "statusInactive": "Inaktiv",
+      "deactivateInstead": "Stattdessen deaktivieren",
+      "deactivated": "Lieferant deaktiviert",
+      "deactivateFailed": "Lieferant konnte nicht deaktiviert werden"
     },
     "detail": {
       "loading": "Lieferantendetails werden geladen…",
       "loadFailed": "Lieferant konnte nicht geladen werden: {{message}}",
-      "notFound": "Lieferant nicht gefunden.",
+      "notFound": "Lieferant nicht gefunden (evtl. gelöscht).",
+      "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
       "idLabel": "ID: {{idShort}}",
       "importPriceList": "+ Preisliste importieren",
@@ -431,27 +713,30 @@
       "vendorNamePlaceholder": "Lieferantenname",
       "addVendorName": "Lieferantennamen hinzufügen",
       "vendorNameAria": "Lieferantenname",
-      "emailPlaceholder": "lieferant@beispiel.at",
-      "addEmail": "E-Mail hinzufügen",
-      "vendorEmailAria": "Lieferanten-E-Mail",
-      "accountNumberLabel": "Kontonr.:",
-      "accountNumberPlaceholder": "Kontonummer",
-      "addAccountNumber": "Kontonummer hinzufügen",
-      "accountNumberAria": "Lieferanten-Kontonummer",
+      "emailInvalid": "Keine gültige E-Mail-Adresse",
+      "accountNumberLabel": "Kreditorennr.:",
+      "accountNumberPlaceholder": "Kreditorennummer",
+      "addAccountNumber": "Kreditorennummer hinzufügen",
+      "accountNumberAria": "Lieferanten-Kreditorennummer",
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "email": "E-Mail",
-        "account_number": "Kontonummer"
+        "account_number": "Kreditorennummer"
       },
       "tabs": {
-        "activeOrders": "Aktive Bestellungen",
-        "invoiceHistory": "Rechnungsverlauf",
-        "supportedBrands": "Unterstützte Marken",
-        "vendorArticles": "Lieferanten-Artikelnummern"
+        "activeOrders": "Bestellungen",
+        "invoiceHistory": "Rechnungen",
+        "supportedBrands": "Marken",
+        "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
+      "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
+      "allSites": "Alle Standorte",
+      "siteFilterAria": "Nach Standort filtern",
+      "ordersLoadFailed": "Bestellungen konnten nicht geladen werden",
+      "ordersTotal_one": "{{count}} offene Bestellung",
+      "ordersTotal_other": "{{count}} offene Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
       "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",
@@ -462,17 +747,105 @@
         "updated": "Lieferant aktualisiert",
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
-        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden",
+        "deactivated": "Lieferant deaktiviert",
+        "activated": "Lieferant aktiviert",
+        "statusFailed": "Status konnte nicht geändert werden"
+      },
+      "paymentTerms": {
+        "title": "Zahlungsbedingungen",
+        "netDays": "Zahlungsziel (Tage)",
+        "netDaysHint": "Leer = 30 Tage",
+        "skontoDays": "Skontotage",
+        "skontoPercent": "Skonto %",
+        "save": "Speichern",
+        "saved": "Zahlungsbedingungen gespeichert",
+        "saveFailed": "Zahlungsbedingungen nicht gespeichert",
+        "errors": {
+          "number": "Ganze Zahl ab 0 eingeben",
+          "percent": "Prozent von 0 bis 100 eingeben",
+          "skontoPair": "Skontotage und Skonto % zusammen",
+          "skontoWindow": "Skontotage kürzer als Zahlungsziel"
+        }
+      },
+      "contacts": {
+        "email": "E-Mail",
+        "phone": "Telefon (Zentrale)",
+        "noPhone": "Kein Telefon hinterlegt",
+        "persons": "Ansprechpartner",
+        "personPhone": "Telefon",
+        "personEmail": "E-Mail",
+        "none": "Keine Ansprechpartner",
+        "edit": "Kontaktdaten bearbeiten",
+        "dialogTitle": "Kontaktdaten bearbeiten",
+        "personN": "Ansprechpartner {{n}}",
+        "name": "Name",
+        "role": "Funktion",
+        "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "add": "Ansprechpartner hinzufügen",
+        "remove": "Entfernen",
+        "saved": "Kontaktdaten gespeichert",
+        "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
+      },
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv",
+      "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
+      "inactiveHint": "Inaktive Lieferanten fehlen in der Auswahl für neue Bestellungen, Rechnungen und Ankäufe. Bestehende Belege bleiben unverändert.",
+      "address": {
+        "title": "Anschrift und UID",
+        "street": "Straße",
+        "zip": "PLZ",
+        "city": "Ort",
+        "country": "Land (ISO)",
+        "vatId": "UID-Nummer",
+        "save": "Speichern",
+        "saved": "Anschrift gespeichert",
+        "saveFailed": "Anschrift nicht gespeichert"
+      },
+      "bank": {
+        "title": "Zahlung",
+        "iban": "IBAN",
+        "bic": "BIC",
+        "bicHint": "Optional",
+        "ibanPlaceholder": "AT61 1904 3002 3457 3201",
+        "save": "Speichern",
+        "saved": "Bankverbindung gespeichert",
+        "saveFailed": "Bankverbindung nicht gespeichert",
+        "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
+        "historyTitle": "Änderungen",
+        "historyEmpty": "Noch keine Änderungen",
+        "historyLoadFailed": "Verlauf nicht ladbar",
+        "empty": "leer",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC"
+        },
+        "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
+        "unknownActor": "unbekannt"
       }
     },
     "dialog": {
       "title": "Lieferant anlegen",
-      "accountNumber": "Kontonummer",
+      "accountNumber": "Kreditorennummer (Buchhaltung)",
+      "accountNumberHintLabel": "Hinweis zur Kreditorennummer",
+      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Nur für den Buchhaltungsexport nötig. Leer lassen, wenn unbekannt.",
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
       "createFailed": "Lieferant konnte nicht angelegt werden",
-      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen."
+      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
+      "errors": {
+        "nameRequired": "Name darf nicht leer sein",
+        "accountNumberRequired": "Kontonummer darf nicht leer sein",
+        "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+      },
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kreditorennummer {{accountNumber}}):",
+      "duplicateHintNoAccount": "Lieferant „{{name}}“ existiert schon:",
+      "duplicateMatchName": "gleicher Name",
+      "duplicateMatchEmail": "gleiche E-Mail",
+      "openExisting": "Öffnen"
     }
   },
   "purchaseInvoices": {
@@ -516,6 +889,7 @@
     "uploadStatement": "Kontoauszug hochladen",
     "uploading": "Wird hochgeladen…",
     "uploadSuccess": "{{imported}} Umsätze importiert ({{duplicates}} Duplikate übersprungen).",
+    "openLegalEntitySettings": "Zu den Einstellungen",
     "uploadFailed": "Kontoauszug konnte nicht hochgeladen werden.",
     "loadFailed": "Bankumsätze konnten nicht geladen werden.",
     "suggestionsLoadFailed": "Vorschläge konnten nicht geladen werden.",
@@ -525,6 +899,16 @@
     "emptyMatchedDescription": "Bestätigte Zuordnungen erscheinen hier und können bei Bedarf rückgängig gemacht werden.",
     "emptyIgnoredTitle": "Keine ignorierten Bankumsätze",
     "emptyIgnoredDescription": "Ignorierte Umsätze erscheinen hier.",
+    "ignored": {
+      "filterLabel": "Art",
+      "credits": "Gutschriften",
+      "debits": "Abbuchungen",
+      "reason": "Grund",
+      "by": "Von",
+      "at": "Am",
+      "debitNote": "Abbuchung – wird nicht abgeglichen",
+      "noReason": "Kein Grund erfasst"
+    },
     "filters": {
       "unmatched": "Offen",
       "matched": "Zugeordnet",
@@ -543,14 +927,42 @@
     "suggestedLabel": "Vorschlag: {{amount}}",
     "partialBadge": "Teilweise",
     "partialSummary": "Zugeordnet {{allocated}} · Rest {{remaining}}",
+    "allocations": {
+      "heading": "Zugeordnete Rechnungen",
+      "paletteUndo": "{{invoice}} aufheben",
+      "invoiceFallback": "Rechnung",
+      "confirmedBy": "Bestätigt von {{name}} am {{date}}",
+      "confirmedAt": "Bestätigt am {{date}}",
+      "undo": "Aufheben"
+    },
     "remainingInvoiceLabel": "Rest Rechnung: {{amount}}",
     "remainingTransferLabel": "Rest Überweisung: {{amount}}",
     "topSuggestionBadge": "Bester Treffer",
+    "combinedBadge": "Beste Kombination",
+    "selection": {
+      "summary": "Ausgewählt {{selected}} von {{total}}",
+      "remaining": "Rest {{amount}}",
+      "overflow": "Zu viele Rechnungen gewählt",
+      "check": "Rechnung {{number}} auswählen"
+    },
     "confidence": {
       "check": "Prüfen",
       "weak": "Schwach"
     },
     "referenceConflictWarning": "Verwendungszweck nennt {{number}}",
+    "referenced": {
+      "heading": "Genannte Rechnung nicht zuordenbar",
+      "refundHint": "Mögliche Überzahlung – Rückerstattung prüfen.",
+      "open": "Rechnung öffnen",
+      "reasons": {
+        "PAID": "{{number}} ist bereits bezahlt.",
+        "CREDITED": "{{number}} ist ausgeglichen (Gutschrift {{creditNotes}}).",
+        "CANCELLED": "{{number}} ist storniert. Zahlung klären.",
+        "OTHER_ENTITY": "{{number}} gehört zu einem anderen Rechtsträger.",
+        "FOREIGN_CURRENCY": "{{number}} ist nicht in EUR.",
+        "PAYMENT_PENDING": "{{number}} hat eine Zahlung in Klärung."
+      }
+    },
     "weakNeedsSelection": "Schwacher Vorschlag: Taste 1–3 wählen, dann Enter",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
@@ -572,7 +984,10 @@
       "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "allocationMessage": "Die Zuordnung {{invoiceNumber}} ({{amount}}) von {{remitter}} wird zurückgenommen und die Rechnung wieder als offen markiert.",
       "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
-      "confirm": "Rückgängig machen"
+      "confirm": "Rückgängig machen",
+      "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
+      "confirmAll": "Alle rückgängig machen",
+      "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen"
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -587,10 +1002,10 @@
       "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
-    "ignoreDefaultReason": "Manuell ignoriert",
     "shortcuts": {
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
+      "toggle": "Leertaste Markieren",
       "confirm": "Enter Bestätigen",
       "ignore": "I Ignorieren",
       "search": "/ Rechnung suchen"
@@ -611,6 +1026,56 @@
       "amountLabel": "Betrag (€)",
       "amountInvalid": "Gültigen Betrag eingeben.",
       "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
+    },
+    "openSummary_one": "Offen: {{count}} Umsatz · {{amount}}",
+    "openSummary_other": "Offen: {{count}} Umsätze · {{amount}}",
+    "filter": {
+      "searchLabel": "Umsätze durchsuchen",
+      "searchPlaceholder": "Name, Zweck, Bankref. oder Betrag",
+      "dateFrom": "Buchungstag von",
+      "dateTo": "Buchungstag bis",
+      "clear": "Filter zurücksetzen",
+      "noResultsTitle": "Keine Treffer",
+      "noResultsDescription": "Passen Sie Suche oder Zeitraum an.",
+      "preset": {
+        "month": "Dieser Monat",
+        "previousMonth": "Vormonat",
+        "quarter": "Quartal",
+        "all": "Alle"
+      }
+    },
+    "ignoreDialog": {
+      "title": "Grund für Ignorieren",
+      "quickLabel": "Schnellgründe",
+      "customLabel": "Eigener Grund",
+      "customPlaceholder": "Eigener Grund …",
+      "confirm": "Ignorieren",
+      "reasons": {
+        "noInvoice": "Keine Rechnung in ACP",
+        "insuranceLeasing": "Versicherung/Leasing",
+        "privateShareholder": "Privat/Gesellschafter",
+        "refundNeeded": "Rückerstattung nötig"
+      }
+    },
+    "imports": {
+      "title": "Kontoauszüge",
+      "empty": "Noch kein Auszug hochgeladen.",
+      "loadFailed": "Importverlauf konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "last": "Letzter Auszug",
+      "bookedUntil": "Buchungen bis {{date}}",
+      "uploadedBy": "von {{user}} am {{date}}",
+      "noEntries": "Keine neuen Buchungen",
+      "history": "Verlauf",
+      "historyTitle": "Importverlauf",
+      "historyEmpty": "Keine Importe vorhanden.",
+      "entries": "{{imported}} neu, {{duplicates}} Duplikate",
+      "gap": "Lücke: {{from}} – {{to}}",
+      "gapSingle": "Lücke: {{date}}",
+      "gapHint": "Zwischen Auszügen fehlen Buchungstage.",
+      "loadMore": "Mehr laden",
+      "unknownUser": "Unbekannt",
+      "account": "Konto {{iban}}"
     }
   },
   "legacyOpenItems": {
@@ -621,6 +1086,10 @@
     "overdueOnly": "Nur überfällig",
     "customerFilter": "Kunde filtern",
     "allCustomers": "Alle Kunden",
+    "search": "Suchen",
+    "searchPlaceholder": "Beleg oder Kunde suchen",
+    "customerSearchPlaceholder": "Kunde suchen…",
+    "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
     "dueUnknown": "Unbekannt",
     "loading": "Wird geladen…",
@@ -645,9 +1114,22 @@
       "REFUND": "Rückzahlung",
       "REMINDER_FEE": "Mahngebühr"
     },
+    "csv": {
+      "currency": "Währung",
+      "yes": "Ja",
+      "no": "Nein",
+      "nextDue": "Nächste Fälligkeit",
+      "overdueInstalments": "Überfällige Raten",
+      "overdueAmount": "Überfälliger Betrag"
+    },
     "pageOf": "Seite {{page}} von {{pages}}",
     "previousPage": "Vorherige Seite",
-    "nextPage": "Nächste Seite"
+    "nextPage": "Nächste Seite",
+    "instalments": {
+      "overdueSummary": "{{count}}/{{total}} Raten überfällig: {{amount}}",
+      "toggle": "Raten ({{count}})",
+      "number": "Rate {{n}}"
+    }
   },
   "receivables": {
     "title": "Offene Posten",
@@ -709,5 +1191,28 @@
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "draftNumber": "Ohne Nummer"
+  },
+  "customerCredit": {
+    "label": "Guthaben Kunde",
+    "noteLabel": "Hinweis zum Guthaben",
+    "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+  },
+  "shortages": {
+    "title": "Offene Teileanforderungen",
+    "loadFailed": "Teileanforderungen konnten nicht geladen werden.",
+    "empty": "Keine offenen Teileanforderungen.",
+    "noPlate": "ohne Kennzeichen",
+    "appointment": "Termin {{date}}",
+    "selectLine": "{{item}} auswählen",
+    "missing": "Fehlt: {{quantity}}",
+    "noCatalogItem": "Kein Katalogartikel zugeordnet.",
+    "noBrand": "Marke des Fahrzeugs unbekannt.",
+    "noVendors": "Kein Lieferant für diese Marke.",
+    "vendorPlaceholder": "Lieferant wählen",
+    "order": "Bestellen",
+    "ordered": "Bestellung {{orderNumber}} angelegt",
+    "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "pendingNotice": "Bestellung fehlgeschlagen – erneut bestellen"
   }
 }

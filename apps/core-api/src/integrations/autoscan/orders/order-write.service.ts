@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../../../prisma/prisma.service.js';
 import { WorkshopPickPartsService } from '../../../workshop/workshop-pick-parts.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { orderRefusal } from './order-errors.js';
@@ -14,9 +13,6 @@ import type { OrderLineView, OrderView } from './order-view.js';
 
 import Decimal = Prisma.Decimal;
 
-/** Statuses of a workshop order that keep its tote occupied. */
-const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
-
 /**
  * Write side of the customer order operations for workshop orders (ADR-0044 section 10). Issuing is
  * `WorkshopPickPartsService`, the service the web pick drawer calls, so the scanner holds no pick rule: this
@@ -26,7 +22,6 @@ const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
 @Injectable()
 export class ScannerOrderWriteService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly read: ScannerOrderReadService,
     private readonly picks: WorkshopPickPartsService,
     private readonly sales: ScannerSalesOrderWriteService,
@@ -72,11 +67,7 @@ export class ScannerOrderWriteService {
       if (current.issuable.lt(missing)) {
         throw orderRefusal('NOT_ISSUABLE');
       }
-      await this.issue(
-        view,
-        new Map([[current.id, quantities.actual]]),
-        target,
-      );
+      await this.issue(view, new Map([[current.id, quantities.actual]]));
     }
     const after = await this.read.load(order, target);
     return { view: after, line: findLine(after, { lineId: current.id }) };
@@ -102,7 +93,7 @@ export class ScannerOrderWriteService {
       }
     }
     if (totals.size > 0) {
-      await this.issue(view, totals, target);
+      await this.issue(view, totals);
     }
   }
 
@@ -110,43 +101,20 @@ export class ScannerOrderWriteService {
   private async issue(
     view: OrderView,
     totals: ReadonlyMap<string, Decimal>,
-    target: ScannerSiteTarget,
   ): Promise<void> {
-    const toteId =
-      view.stagingLocationId ?? (await this.freeTote(target.siteId));
+    const toteId = view.stagingLocationId ?? (await this.freeTote());
     await this.picks.pickPartsToTotals(view.id, toteId, totals);
   }
 
   /**
-   * The workshop tote of an order without one: the free staging tote with the lowest code in the site. The pick
-   * service then sets it on the order, as it does for a drawer pick.
+   * The workshop tote of an order without one: the free staging tote with the lowest code in the site, by the
+   * same rule as the web drawer. The pick service then sets it on the order.
    */
-  private async freeTote(siteId: string): Promise<string> {
-    const taken = await this.prisma.workshopOrder.findMany({
-      where: {
-        site_id: siteId,
-        staging_location_id: { not: null },
-        status: { in: [...OPEN_ORDER_STATUSES] },
-      },
-      select: { staging_location_id: true },
-    });
-    const tote = await this.prisma.storageLocation.findFirst({
-      where: {
-        site_id: siteId,
-        type: 'staging_tote',
-        deletedAt: null,
-        id: {
-          notIn: taken.flatMap((o) =>
-            o.staging_location_id ? [o.staging_location_id] : [],
-          ),
-        },
-      },
-      orderBy: { code: 'asc' },
-      select: { id: true },
-    });
-    if (!tote) {
+  private async freeTote(): Promise<string> {
+    const toteId = await this.picks.findFreeToteId();
+    if (!toteId) {
       throw orderRefusal('NO_TOTE');
     }
-    return tote.id;
+    return toteId;
   }
 }

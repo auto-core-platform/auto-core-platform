@@ -73,9 +73,7 @@ export class AuthService {
       }
     }
 
-    throw new UnauthorizedException(
-      'No tenant membership found for authenticated user.',
-    );
+    throw await this.authSessionService.noTenantSessionError(claims);
   }
 
   createTestToken(overrides: Partial<AuthClaims> = {}): string {

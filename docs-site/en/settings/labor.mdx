@@ -48,3 +48,17 @@ Load individual AW codes and fitments through [Data import](/en/settings/data-im
 <Accordion title="Time and rate on order lines">
 When you add a labor operation to an order with a vehicle and customer, the line uses the fitment time for that vehicle's make, model and year, and the hourly rate of the customer's active price group. Otherwise the operation's own time and rate apply. A short hint shows when a fitment time or price group was used. Existing lines are never repriced.
 </Accordion>
+
+## Price groups
+
+**Price groups** → **Add** opens **Add price group**. Fields **Code**, **Name**, **Hourly rate (€)**, **Active**. **Save** (toast **Price group saved**). **Edit price group** changes the same fields. Clearing **Active** marks the group **Inactive**; there is no delete. Empty: **No price groups**.
+
+On the customer the field is **Price group**, with **None** or the suffix **inactive**.
+
+## Labor packages
+
+**Labor packages** → **Create package**. **Fixed net price (€)**, **Valid from**, **Valid to**. **New version** adds another version. **Activate** / **Deactivate** (suffix **inactive**).
+
+On the workshop order: **Add package**, search **Search package**. Empty: **No matching package**. Toast **Package added**.
+
+The **Shop supplies surcharge** lives on the [legal entity](/en/settings/legal-entities): **Calculate automatically**, **Percent (%)**, **Base** (**Labor and parts**, **Labor only** or **Parts only**), **Net cap (€)**. Hint: *Added automatically as a line when the invoice draft is created; it can be edited or removed before finalising.*

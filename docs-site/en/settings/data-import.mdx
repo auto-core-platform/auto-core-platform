@@ -15,7 +15,7 @@ Only **OWNER** and **ADMIN** members see this section.
     Make sure your import source (e.g. "legacy-dms") is configured under **Import sources**. One source can be marked as the default — it will be preselected in the wizard.
   </Step>
   <Step title="Pick entity type">
-    Choose **Customers**, **Vehicles**, **Supplier price list**, or **Labor operations** and download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY` or an ISO day).
+    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY` or an ISO day).
   </Step>
   <Step title="Upload and dry run">
     Upload your CSV. Run a **dry run** first. Fix validation errors in the file before you commit.
@@ -37,7 +37,13 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
     Each import source is a normalized key (lower-case alphanumeric, hyphens, underscores; max 64 characters per segment) with a display label. Canonical migration keys keep their manifest form `source_name:source_company_code` (one colon, each segment max 64 characters). The wizard only shows configured sources — typos no longer create duplicate mappings. One source can be marked as the default; it will be preselected in the wizard.
   </Accordion>
   <Accordion title="Labor operations import">
-    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments (make/model/year). Category names are matched on import. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen stays categories and rates only.
+    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments. Mapping includes **Fitment make**, so a code can be scoped to a make. Category names are matched on import. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen keeps categories, price groups and packages.
+  </Accordion>
+  <Accordion title="Parts, vendors and tyre sets">
+    **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.
+  </Accordion>
+  <Accordion title="Customers: inactivity and restriction">
+    A dry run can skip a row with **Customer was skipped due to inactivity without open matters.** Imported restricted customers show **Restricted** on the card; **Lift restriction** clears it. See [Customers](/en/workflows/customers).
   </Accordion>
   <Accordion title="Unmapped columns">
     For customers and vehicles, when custom fields are enabled for the tenant: on the **Mapping** step, the block **Unmapped columns → Custom field**. **Do not import** drops the column. **+ Create new custom field…** requires **Purpose (required)** and the Art. 9 confirmation. The dry run shows **Mapped custom fields**. See [Custom fields](/en/settings/custom-fields).

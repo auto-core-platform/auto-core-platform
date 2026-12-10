@@ -427,6 +427,7 @@ const DEFINITIONS = [
   ],
   ['mechanic.part.receive', 'Teile erhalten', 'Receive parts'],
   ['mechanic.part.request', 'Teil anfordern', 'Request part'],
+  ['mechanic.part.suggest', 'Teilevorschläge ansehen', 'View part suggestions'],
   [
     'mechanic.queue.read',
     'Mechaniker-Warteschlange ansehen',
@@ -783,6 +784,16 @@ const DEFINITIONS = [
     'vehicle_stock.listing.channel.update',
     'Inseratskanal ändern',
     'Edit listing channel',
+  ],
+  [
+    'vehicle_stock.cost.create',
+    'Fremdkosten auf Fahrzeug buchen',
+    'Book external cost on vehicle',
+  ],
+  [
+    'vehicle_stock.cost.reverse',
+    'Fremdkosten am Fahrzeug stornieren',
+    'Cancel external vehicle cost',
   ],
   ['vehicle_stock.listing.create', 'Inserat anlegen', 'Create listing'],
   ['vehicle_stock.listing.export', 'Inserat exportieren', 'Export listing'],

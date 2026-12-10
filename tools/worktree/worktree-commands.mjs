@@ -16,6 +16,7 @@ import {
   isPrimaryWorktreeCheckout,
   isProtectedPrimaryBranch,
   redactEnvPreview,
+  resolveLocalBootSecrets,
   rewriteEnvContent,
 } from './worktree-lib.mjs'
 import {
@@ -108,14 +109,24 @@ function writeWorktreeEnvFiles(repoRoot, ports, databaseUrl, git) {
   const webOverrides = {
     VITE_API_PROXY_TARGET: `http://127.0.0.1:${ports.apiPort}`,
   }
+  const apiEnvPath = path.join(repoRoot, 'apps/core-api/.env')
+  const existingApiEnv = fs.existsSync(apiEnvPath) ? fs.readFileSync(apiEnvPath, 'utf8') : null
+  const { overrides: secretOverrides, generatedKeys } = resolveLocalBootSecrets(
+    existingApiEnv,
+    apiEnvTemplate,
+  )
   writeFileIfChanged(
-    path.join(repoRoot, 'apps/core-api/.env'),
+    apiEnvPath,
     rewriteEnvContent(apiEnvTemplate, {
       PORT: String(ports.apiPort),
       DATABASE_URL: databaseUrl,
       DATABASE_URL_POOLED: '',
+      ...secretOverrides,
     }),
   )
+  if (generatedKeys.length > 0) {
+    console.log(`Generated local random values (dev only) for: ${generatedKeys.join(', ')}`)
+  }
   writeFileIfChanged(
     path.join(repoRoot, 'apps/core-web/.env.local'),
     rewriteEnvContent(webEnvTemplate, webOverrides),

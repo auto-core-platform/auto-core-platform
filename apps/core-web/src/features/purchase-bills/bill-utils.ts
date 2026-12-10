@@ -1,8 +1,53 @@
 import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem } from '@/api/types'
 import { generateId } from '@/lib/id'
-import type { BillLine, ReceiptSummary } from './types'
+import { formatNumber } from '@/lib/format'
+import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 
 export const DEFAULT_TAX_RATE = 20
+export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
+/** Valid Austrian VAT rates (AUT-1536); the API rejects anything else. */
+export const ALLOWED_TAX_RATES = [20, 13, 10, 0] as const
+export const TAX_CODES: readonly PurchaseTaxCode[] = [
+  'DOMESTIC',
+  'INTRA_COMMUNITY',
+  'REVERSE_CHARGE',
+  'THIRD_COUNTRY',
+]
+
+const EU_COUNTRIES_EXCL_AT = new Set([
+  'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT',
+  'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+])
+
+export interface LineTaxDefaults {
+  taxRate: number
+  taxCode: PurchaseTaxCode
+}
+
+/** Default rate and tax code of a new line from the supplier's country / VAT ID (AUT-1536). */
+export function taxDefaultsForVendor(
+  vendor?: { address_country?: string | null; vat_id?: string | null } | null,
+): LineTaxDefaults {
+  const country = vendor?.address_country?.trim().toUpperCase()
+  if (!country || country === 'AT') return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  if (EU_COUNTRIES_EXCL_AT.has(country) && vendor?.vat_id?.trim()) {
+    return { taxRate: 0, taxCode: 'INTRA_COMMUNITY' }
+  }
+  if (EU_COUNTRIES_EXCL_AT.has(country)) return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  return { taxRate: 0, taxCode: 'THIRD_COUNTRY' }
+}
+
+/** Rates offered in the picker; a stored legacy rate stays visible so it can be corrected. */
+export function taxRateOptions(current: number): number[] {
+  return ALLOWED_TAX_RATES.includes(current as (typeof ALLOWED_TAX_RATES)[number])
+    ? [...ALLOWED_TAX_RATES]
+    : [...ALLOWED_TAX_RATES, current]
+}
+
+/** Non-domestic codes carry no Austrian VAT on the bill: the rate follows. */
+export function taxCodeUpdates(taxCode: PurchaseTaxCode): Pick<BillLine, 'taxCode'> & Partial<BillLine> {
+  return taxCode === 'DOMESTIC' ? { taxCode } : { taxCode, taxRate: 0 }
+}
 export const AUTO_SAVE_DEBOUNCE_MS = 750
 
 export function parseNumber(value: string, fallback = 0) {
@@ -36,6 +81,27 @@ export function calculateBillTotals(lines: BillLine[]) {
   }
 }
 
+/** The gross amount typed from the paper bill; null when empty or not a non-negative number. */
+export function parseDocumentTotal(value: string): number | null {
+  const normalized = value.trim().replace(',', '.')
+  if (!normalized) return null
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) / 100 : null
+}
+
+/** Stored decimal string ("133.20") as the user types it in the app locale ("133,20"); '' when unset. */
+export function formatDocumentTotalInput(stored: string | null | undefined): string {
+  if (!stored || !Number.isFinite(Number(stored))) return ''
+  return formatNumber(stored, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false })
+}
+
+/** Document total minus calculated total in cents precision; null while no document total is entered. */
+export function calculateTotalDifference(documentTotal: string, grandTotal: number): number | null {
+  const entered = parseDocumentTotal(documentTotal)
+  if (entered === null) return null
+  return (Math.round(entered * 100) - Math.round(grandTotal * 100)) / 100
+}
+
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
   const grouped = new Map<string, ReceiptSummary>()
 
@@ -61,6 +127,12 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
 }
 
+function parseOrderUnitCost(value: string | undefined): number | undefined {
+  if (value == null) return undefined
+  const parsed = parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLine[] {
   return lines.map((line) => ({
     tempId: line.id,
@@ -71,8 +143,10 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     description: line.description,
     quantity: parseFloat(line.quantity),
     unitCost: parseFloat(line.unit_price),
+    orderUnitCost: parseOrderUnitCost(line.purchase_order_item?.unit_cost),
     // Prisma Decimal arrives as a JSON string ("20"); the DTO needs a number.
     taxRate: parseNumber(String(line.tax_rate), DEFAULT_TAX_RATE),
+    taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
   }))
 }
 
@@ -83,6 +157,7 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     quantity: Number(line.quantity),
     unitPrice: Number(line.unitCost),
     taxRate: Number(line.taxRate),
+    taxCode: line.taxCode,
   }))
 }
 
@@ -97,7 +172,11 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
   return nextLine
 }
 
-export function appendFreeTextLine(currentLines: BillLine[], description: string): BillLine[] {
+export function appendFreeTextLine(
+  currentLines: BillLine[],
+  description: string,
+  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+): BillLine[] {
   const trimmed = description.trim()
   if (!trimmed) return currentLines
   return [
@@ -108,9 +187,14 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
       description: trimmed,
       quantity: 1,
       unitCost: 0,
-      taxRate: DEFAULT_TAX_RATE,
+      ...taxDefaults,
     },
   ]
+}
+
+/** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
+export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
+  return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
 }
 
 /** A manually added line without a purchase cost must be filled in before saving. */
@@ -122,4 +206,20 @@ export function hasMissingUnitCost(lines: BillLine[]): boolean {
 export function purchaseCostOf(item: { cost_price?: number | null }): number {
   const cost = Number(item.cost_price ?? 0)
   return Number.isFinite(cost) && cost > 0 ? cost : 0
+}
+
+/** Mirrors the purchase invoice caps in core-api (purchase/purchase-invoice.helpers.ts). */
+const MAX_BILL_QTY = 99999
+const MAX_BILL_UNIT_COST = 99999.99
+const MAX_BILL_TOTAL = 99999999.99
+
+type BillLineLimitError = { key: 'qty' | 'unitCost' | 'total'; max: number }
+
+/** First cap the line exceeds, so the row can say why the bill would be rejected. */
+export function getBillLineLimitError(line: BillLine): BillLineLimitError | null {
+  if (Math.abs(line.quantity) > MAX_BILL_QTY) return { key: 'qty', max: MAX_BILL_QTY }
+  if (Math.abs(line.unitCost) > MAX_BILL_UNIT_COST) return { key: 'unitCost', max: MAX_BILL_UNIT_COST }
+  const lineTotal = line.quantity * line.unitCost * (1 + line.taxRate / 100)
+  if (Math.abs(lineTotal) > MAX_BILL_TOTAL) return { key: 'total', max: MAX_BILL_TOTAL }
+  return null
 }
