@@ -33,6 +33,7 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
             key={item.date}
             type="button"
             aria-pressed={item.date === selected}
+            data-today={item.date === week.today ? 'true' : undefined}
             aria-label={formatDateLabel(item.date, week.timezone)}
             onClick={() => setPicked(item.date)}
             className={cn(
@@ -40,7 +41,8 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
               item.date === selected
                 ? 'border-foreground bg-foreground text-background'
                 : 'border-border bg-card text-foreground',
-              item.date === week.today && item.date !== selected && 'bg-muted/50',
+              item.date === week.today && item.date !== selected && 'border-primary bg-primary/10 font-semibold text-primary',
+              item.date < week.today && item.date !== selected && 'text-muted-foreground',
             )}
           >
             <span className="font-medium">{formatWeekdayShort(item.date)}</span>
@@ -73,7 +75,13 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
               <h3 className="mb-1 text-sm font-medium text-foreground">
                 {plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'))}
               </h3>
-              <CapacityCell cell={cell} bayName={bay.name} timezone={week.timezone} inactive={bay.isActive === false} />
+              <CapacityCell
+                cell={cell}
+                bayName={bay.name}
+                timezone={week.timezone}
+                inactive={bay.isActive === false}
+                isPast={cell.date < week.today}
+              />
             </li>
           )
         })}

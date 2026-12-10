@@ -44,6 +44,7 @@ function PickerlExportButton({
     if (queryParams.window) searchParams.set('window', queryParams.window.toString())
     if (queryParams.status) searchParams.set('status', queryParams.status)
     if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
+    if (queryParams.followUp) searchParams.set('followUp', queryParams.followUp)
     if (queryParams.search) searchParams.set('search', queryParams.search)
     if (queryParams.contactedDays) {
       searchParams.set('contactedDays', queryParams.contactedDays.toString())
@@ -74,6 +75,68 @@ function PickerlExportButton({
       runContext={{ exportCsv: exportDueCsv }}
       access={access}
     />
+  )
+}
+
+type PickerlDueDialogsProps = {
+  recordPickerlVehicleId: string | null
+  setRecordPickerlVehicleId: (id: string | null) => void
+  intakeVehicleId: string | null
+  setIntakeVehicleId: (id: string | null) => void
+  hideVehicle: PickerlDueRow | null
+  setHideVehicle: (row: PickerlDueRow | null) => void
+  contactVehicle: PickerlDueRow | null
+  setContactVehicle: (row: PickerlDueRow | null) => void
+}
+
+function PickerlDueDialogs({
+  recordPickerlVehicleId,
+  setRecordPickerlVehicleId,
+  intakeVehicleId,
+  setIntakeVehicleId,
+  hideVehicle,
+  setHideVehicle,
+  contactVehicle,
+  setContactVehicle,
+}: PickerlDueDialogsProps) {
+  return (
+    <>
+      {recordPickerlVehicleId && (
+        <RecordPickerlDialog
+          vehicleId={recordPickerlVehicleId}
+          open={!!recordPickerlVehicleId}
+          onOpenChange={(open) => !open && setRecordPickerlVehicleId(null)}
+        />
+      )}
+
+      {intakeVehicleId && (
+        <WorkshopOrderIntakeDialog
+          open={!!intakeVehicleId}
+          onOpenChange={(open) => !open && setIntakeVehicleId(null)}
+          initialVehicleId={intakeVehicleId}
+          pickerlMode
+        />
+      )}
+
+      {hideVehicle && (
+        <HidePickerlDialog
+          vehicleId={hideVehicle.id}
+          plate={hideVehicle.plate}
+          open={!!hideVehicle}
+          onOpenChange={(open) => !open && setHideVehicle(null)}
+        />
+      )}
+
+      {contactVehicle && (
+        <RecordPickerlContactDialog
+          vehicleId={contactVehicle.id}
+          plate={contactVehicle.plate}
+          phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
+          open={!!contactVehicle}
+          onOpenChange={(open) => !open && setContactVehicle(null)}
+        />
+      )}
+    </>
   )
 }
 
@@ -155,6 +218,7 @@ export default function PickerlDueList() {
         status={queryParams.status}
         contacted={queryParams.contacted}
         contactedDays={queryParams.contactedDays}
+        followUp={queryParams.followUp}
         hidden={hiddenView}
         setColumnFilters={setColumnFilters}
         resetPage={() => setPagination((current) => ({ ...current, pageIndex: 0 }))}
@@ -186,41 +250,16 @@ export default function PickerlDueList() {
         {...tableState}
       />
 
-      {recordPickerlVehicleId && (
-        <RecordPickerlDialog
-          vehicleId={recordPickerlVehicleId}
-          open={!!recordPickerlVehicleId}
-          onOpenChange={(open) => !open && setRecordPickerlVehicleId(null)}
-        />
-      )}
-
-      {intakeVehicleId && (
-        <WorkshopOrderIntakeDialog
-          open={!!intakeVehicleId}
-          onOpenChange={(open) => !open && setIntakeVehicleId(null)}
-          initialVehicleId={intakeVehicleId}
-          pickerlMode
-        />
-      )}
-
-      {hideVehicle && (
-        <HidePickerlDialog
-          vehicleId={hideVehicle.id}
-          plate={hideVehicle.plate}
-          open={!!hideVehicle}
-          onOpenChange={(open) => !open && setHideVehicle(null)}
-        />
-      )}
-
-      {contactVehicle && (
-        <RecordPickerlContactDialog
-          vehicleId={contactVehicle.id}
-          plate={contactVehicle.plate}
-          phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
-          open={!!contactVehicle}
-          onOpenChange={(open) => !open && setContactVehicle(null)}
-        />
-      )}
+      <PickerlDueDialogs
+        recordPickerlVehicleId={recordPickerlVehicleId}
+        setRecordPickerlVehicleId={setRecordPickerlVehicleId}
+        intakeVehicleId={intakeVehicleId}
+        setIntakeVehicleId={setIntakeVehicleId}
+        hideVehicle={hideVehicle}
+        setHideVehicle={setHideVehicle}
+        contactVehicle={contactVehicle}
+        setContactVehicle={setContactVehicle}
+      />
     </div>
   )
 }

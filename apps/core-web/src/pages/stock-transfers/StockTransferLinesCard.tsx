@@ -26,6 +26,8 @@ import { formatNumber } from '@/lib/format'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { defaultApproveQty, lineHasQtyDeviation } from './stock-transfer-detail-logic'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { AvailabilityCell } from './StockTransferAvailability'
+import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { buildShipSourceOptions, pickDefaultShipSource } from './ship-source-options'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
 import { outstandingQty } from './stock-transfer-progress'
@@ -395,6 +397,14 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
             </dd>
           </div>
         ))}
+        {hasAvailability(line) ? (
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('inventory:stockTransfers.detail.columns.available')}</dt>
+            <dd>
+              <AvailabilityCell line={line} transfer={ctx.transfer} />
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <PhoneQtyBlock line={line} ctx={ctx} />
       {actions.ship ? <ShipSourceSelect line={line} ctx={ctx} /> : null}
@@ -478,6 +488,18 @@ function buildLineColumns(
       meta: { mobile: 'title' as const },
     },
     ...quantityColumns,
+    ...(ctx.transfer.lines.some(hasAvailability)
+      ? [
+          {
+            id: 'available',
+            header: t('stockTransfers.detail.columns.available'),
+            cell: ({ row }: { row: { original: TransferLine } }) => (
+              <AvailabilityCell line={row.original} transfer={ctx.transfer} />
+            ),
+            meta: { mobile: 'hidden' as const },
+          } satisfies ColumnDef<TransferLine>,
+        ]
+      : []),
     {
       id: 'outstanding',
       header: t('stockTransfers.detail.columns.outstanding'),

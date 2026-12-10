@@ -115,7 +115,7 @@ function dayBookedHours(weekDate: string): number {
   )
 }
 
-function buildWeek(weekStart: string, withUnassigned = true) {
+function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12') {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
     date: addDays(weekStart, index),
@@ -124,7 +124,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
   }))
   return {
     timezone: 'Europe/Vienna',
-    today: '2026-10-14',
+    today,
     weekStart,
     days: days.map(({ date, isClosed, openTime, closeTime, capacityHours, holidayName }, dayIndex) => ({
       date,
@@ -209,6 +209,7 @@ async function setupCapacityRoutes(
   requestedUrls: string[],
   withUnassigned = true,
   holidays: unknown[] = [NATIONAL_DAY],
+  today?: string,
 ) {
   await mockHolidays(page, holidays)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
@@ -218,7 +219,7 @@ async function setupCapacityRoutes(
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildWeek(weekStart, withUnassigned)),
+      body: JSON.stringify(buildWeek(weekStart, withUnassigned, today)),
     })
   })
 }
@@ -324,6 +325,44 @@ test.describe('Workshop capacity week board', () => {
         contentType: 'image/png',
       })
     })
+
+    test(`AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted at ${width}px`, async ({ page }, testInfo) => {
+      const consoleErrors: string[] = []
+      const failedResponses: string[] = []
+      page.on('console', (msg) => {
+        // Resource-load errors of unmocked endpoints are not part of this flow.
+        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
+          consoleErrors.push(msg.text())
+        }
+      })
+      page.on('response', (res) => {
+        if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
+      const corePage = new AutoCorePage(page, C.page.title)
+      await corePage.navigate('/workshop/capacity')
+
+      // mock today is Wed 14.10.: Mon and Tue are past. The phone shows one day: open Monday.
+      const isDayView = width < 768
+      if (isDayView) await page.getByTestId('capacity-day-view').getByRole('button').first().click()
+      const pastCells = page.locator('[data-past="true"]')
+      await expect(pastCells).toHaveCount(isDayView ? 3 : 6)
+      for (const text of await pastCells.allTextContents()) {
+        expect(text).not.toContain(' frei')
+      }
+      await expect(page.getByText('Vergangen', { exact: true })).toHaveCount(0)
+      const todayMarker = page.locator('[data-today="true"]')
+      await expect(todayMarker).toHaveCount(1)
+      if (!isDayView) await expect(todayMarker).toContainText(C.weekGrid.today)
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+
+      await testInfo.attach(`workshop-capacity-past-days-muted-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
   }
 
   for (const device of [
@@ -339,7 +378,7 @@ test.describe('Workshop capacity week board', () => {
         page.on('console', (message) => {
           if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(message.text())
         })
-        await setupCapacityRoutes(page, [])
+        await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
         await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
         const dayView = page.getByTestId('capacity-day-view')
@@ -438,7 +477,7 @@ test.describe('Workshop capacity week board', () => {
 
   test('shows carried-over orders on today with an overdue or occupied marker', async ({ page }, testInfo) => {
     const requested: string[] = []
-    await setupCapacityRoutes(page, requested)
+    await setupCapacityRoutes(page, requested, true, [NATIONAL_DAY], '2026-10-14')
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
@@ -456,7 +495,7 @@ test.describe('Workshop capacity week board', () => {
 
   test('shows carried-over orders at 375px width', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await setupCapacityRoutes(page, [])
+    await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 

@@ -43,10 +43,10 @@ function emptyCell(date: string, capacityHours: number) {
   }
 }
 
-function buildWeek(bays: WorkshopCapacityBay[] = buildBays()): WorkshopCapacityWeek {
+function buildWeek(bays: WorkshopCapacityBay[] = buildBays(), today = '2026-10-12'): WorkshopCapacityWeek {
   return {
     timezone: 'Europe/Vienna',
-    today: '2026-10-13',
+    today,
     weekStart: '2026-10-12',
     days: dayDefinitions.map((day) => ({
       date: day.date,
@@ -329,6 +329,24 @@ describe('WorkshopCapacityPage', () => {
       'href',
       '/workshop/orders/order-1',
     )
+  })
+
+  it('AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted', () => {
+    mockCapacity({ data: buildWeek(buildBays(), '2026-10-13') })
+    renderPage()
+
+    // today is Tue 13.10.: only Mon 12.10. is past
+    const pastCells = document.querySelectorAll('[data-past="true"]')
+    expect(pastCells).toHaveLength(buildBays().length)
+    pastCells.forEach((cell) => {
+      expect(cell.textContent).not.toMatch(/frei|free/i)
+      expect(cell.textContent).not.toContain('Vergangen')
+    })
+    // only Bay 1 has bookings on the past Monday
+    expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6)
+    expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
   })
 
   it('shows a multi-day order as a chip with its day marker on every occupied day', () => {
