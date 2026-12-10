@@ -13543,7 +13543,7 @@ export interface components {
         };
         LastOdometerResponseDto: {
             odometer: number | null;
-            /** @description When the reading was recorded (order creation); null for a vehicle-record value. */
+            /** @description When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value. */
             recordedAt: string | null;
             orderNumber: string | null;
             /** @enum {string|null} */

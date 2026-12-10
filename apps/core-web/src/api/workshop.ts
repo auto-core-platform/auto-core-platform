@@ -667,11 +667,13 @@ export const useCreateWorkshopOrder = () => {
       const json = await response.json()
       return normalizeOrder(json)
     },
-    onSuccess: () => {
+    onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       // The infinite list never refetches by itself: invalidation offers "Liste aktualisieren" (ADR-0035 §7).
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      // The new reading is now the last known one for this vehicle.
+      if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
 }

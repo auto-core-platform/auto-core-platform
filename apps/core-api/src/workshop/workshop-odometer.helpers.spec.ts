@@ -17,7 +17,7 @@ describe('findLastKnownOdometer', () => {
   it('prefers the newest order reading and scopes by tenant', async () => {
     const created = new Date('2026-03-14T08:00:00.000Z');
     const tx = makeTx(
-      { odometer: 82310, order_number: 'WO-1', createdAt: created },
+      { odometer: 82310, order_number: 'WO-1', updatedAt: created },
       { mileage: 1 },
     );
     const result = await findLastKnownOdometer(tx as never, 't1', 's1', 'v1');
@@ -35,6 +35,24 @@ describe('findLastKnownOdometer', () => {
           vehicle_id: 'v1',
         }),
       }),
+    );
+  });
+
+  it('orders and dates by the last write, so a promoted appointment counts from intake, not booking', async () => {
+    const intakeAt = new Date('2026-03-14T08:00:00.000Z');
+    const tx = makeTx(
+      {
+        odometer: 52000,
+        order_number: 'WO-2',
+        updatedAt: intakeAt,
+        createdAt: new Date('2026-01-05T08:00:00.000Z'),
+      },
+      null,
+    );
+    const result = await findLastKnownOdometer(tx as never, 't1', 's1', 'v1');
+    expect(result.recordedAt).toBe(intakeAt.toISOString());
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { updatedAt: 'desc' } }),
     );
   });
 

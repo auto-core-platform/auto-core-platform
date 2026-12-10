@@ -16,7 +16,7 @@ export class LastOdometerResponseDto {
     type: String,
     nullable: true,
     description:
-      'When the reading was recorded (order creation); null for a vehicle-record value.',
+      'When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value.',
   })
   recordedAt!: string | null;
 
@@ -44,13 +44,14 @@ export async function findLastKnownOdometer(
       vehicle_id: vehicleId,
       odometer: { not: null },
     },
-    orderBy: { createdAt: 'desc' },
-    select: { odometer: true, order_number: true, createdAt: true },
+    // updatedAt, not createdAt: an appointment taken over at intake gets its reading then, not at booking.
+    orderBy: { updatedAt: 'desc' },
+    select: { odometer: true, order_number: true, updatedAt: true },
   });
   if (order?.odometer != null) {
     return {
       odometer: order.odometer,
-      recordedAt: order.createdAt.toISOString(),
+      recordedAt: order.updatedAt.toISOString(),
       orderNumber: order.order_number,
       source: 'ORDER',
     };
