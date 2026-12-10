@@ -6,8 +6,6 @@ import {
   IsString,
   IsUUID,
   Matches,
-  Max,
-  Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
