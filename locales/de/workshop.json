@@ -1026,6 +1026,10 @@
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
+      "total": "Gesamt",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} frei · {{percent}}",
+      "totalHigh": "Hohe Auslastung",
       "inactiveBay": "inaktiv"
     },
     "cell": {
@@ -1055,6 +1059,8 @@
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "weekTotal": "Woche gesamt",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",

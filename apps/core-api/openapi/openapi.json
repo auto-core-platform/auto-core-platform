@@ -40468,6 +40468,22 @@
             "example": 6.5,
             "description": "Planned hours of all active orders that day, including orders without a bay."
           },
+          "availableHours": {
+            "type": "number",
+            "example": 28.5,
+            "description": "Site-wide available hours that day: open window times the number of active bays."
+          },
+          "freeHours": {
+            "type": "number",
+            "example": 22,
+            "description": "Site-wide free hours: available minus booked, never below 0."
+          },
+          "utilizationPercent": {
+            "type": "number",
+            "nullable": true,
+            "example": 22.8,
+            "description": "Booked / available in percent (one decimal). Null when nothing is available."
+          },
           "holidayName": {
             "type": "string",
             "nullable": true
@@ -40477,7 +40493,39 @@
           "date",
           "isClosed",
           "capacityHours",
-          "bookedHours"
+          "bookedHours",
+          "availableHours",
+          "freeHours",
+          "utilizationPercent"
+        ]
+      },
+      "WorkshopCapacityTotalsDto": {
+        "type": "object",
+        "properties": {
+          "availableHours": {
+            "type": "number",
+            "example": 171
+          },
+          "bookedHours": {
+            "type": "number",
+            "example": 48.5
+          },
+          "freeHours": {
+            "type": "number",
+            "example": 122.5
+          },
+          "utilizationPercent": {
+            "type": "number",
+            "nullable": true,
+            "example": 28.4,
+            "description": "Week booked / available in percent. Null when nothing is available."
+          }
+        },
+        "required": [
+          "availableHours",
+          "bookedHours",
+          "freeHours",
+          "utilizationPercent"
         ]
       },
       "WorkshopCapacityOrderDto": {
@@ -40636,6 +40684,9 @@
               "$ref": "#/components/schemas/WorkshopCapacityDayDto"
             }
           },
+          "totals": {
+            "$ref": "#/components/schemas/WorkshopCapacityTotalsDto"
+          },
           "bays": {
             "type": "array",
             "items": {
@@ -40655,6 +40706,7 @@
           "today",
           "weekStart",
           "days",
+          "totals",
           "bays",
           "unassigned"
         ]

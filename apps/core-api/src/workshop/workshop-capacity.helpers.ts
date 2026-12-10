@@ -5,6 +5,7 @@ import type {
   WorkshopCapacityDayDto,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
+  WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
 import type { EffectiveHours } from './workshop-planner.hours.js';
 import {
@@ -82,19 +83,64 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
 
 export function buildCapacityDays(
   days: CapacityDayInput[],
-  orders: CapacityOrderRow[] = [],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
 ): WorkshopCapacityDayDto[] {
-  return days.map(({ date, hours }) => ({
-    date,
-    isClosed: hours.isClosed,
-    openTime: hours.isClosed ? null : hours.openTime,
-    closeTime: hours.isClosed ? null : hours.closeTime,
-    capacityHours: roundHours(openWindowHours(hours)),
-    bookedHours: roundHours(
-      sumHours(orders.filter((order) => order.localDate === date)),
-    ),
-    holidayName: hours.holidayName ?? null,
-  }));
+  return days.map(({ date, hours }) => {
+    const window = openWindowHours(hours);
+    const available = window.times(activeBayCount);
+    const booked = sumHours(orders.filter((order) => order.localDate === date));
+    return {
+      date,
+      isClosed: hours.isClosed,
+      openTime: hours.isClosed ? null : hours.openTime,
+      closeTime: hours.isClosed ? null : hours.closeTime,
+      capacityHours: roundHours(window),
+      bookedHours: roundHours(booked),
+      ...poolFigures(available, booked),
+      holidayName: hours.holidayName ?? null,
+    };
+  });
+}
+
+/**
+ * Week totals from the unrounded day figures, so they match the day rows and
+ * the browser never has to sum.
+ */
+export function buildCapacityTotals(
+  days: CapacityDayInput[],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
+): WorkshopCapacityTotalsDto {
+  const dates = new Set(days.map((day) => day.date));
+  const available = days.reduce(
+    (sum, { hours }) => sum.plus(openWindowHours(hours).times(activeBayCount)),
+    ZERO,
+  );
+  const booked = sumHours(orders.filter((order) => dates.has(order.localDate)));
+  return {
+    bookedHours: roundHours(booked),
+    ...poolFigures(available, booked),
+  };
+}
+
+/** Pooled free hours (never negative) and utilization %, null without capacity. */
+function poolFigures(
+  available: Prisma.Decimal,
+  booked: Prisma.Decimal,
+): {
+  availableHours: number;
+  freeHours: number;
+  utilizationPercent: number | null;
+} {
+  const free = available.minus(booked);
+  return {
+    availableHours: roundHours(available),
+    freeHours: roundHours(free.isNegative() ? ZERO : free),
+    utilizationPercent: available.isZero()
+      ? null
+      : Math.round(booked.div(available).times(1000).toNumber()) / 10,
+  };
 }
 
 /**

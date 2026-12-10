@@ -10,6 +10,7 @@ import {
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildCapacityTotals,
   buildUnassignedCells,
   CAPACITY_DAY_COUNT,
   toCapacityOrderRows,
@@ -170,7 +171,8 @@ export class WorkshopCapacityService {
       timezone,
       today,
       weekStart,
-      days: buildCapacityDays(dayInputs, orderRows),
+      days: buildCapacityDays(dayInputs, orderRows, bays.length),
+      totals: buildCapacityTotals(dayInputs, orderRows, bays.length),
       bays: buildCapacityBays({
         bays: allBays.map((bay) => ({
           id: bay.id,

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
+import { CapacityWeekTotal } from '@/components/workshop/capacity/CapacityWeekTotal'
 import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
 import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
 
@@ -101,10 +102,13 @@ export default function WorkshopCapacityPage() {
             <ChevronRight />
           </Button>
           {week ? (
-            <p className="ml-2 text-sm font-medium text-foreground">
-              {formatDateLabel(week.weekStart, week.timezone)} –{' '}
-              {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
-            </p>
+            <>
+              <p className="ml-2 text-sm font-medium text-foreground">
+                {formatDateLabel(week.weekStart, week.timezone)} –{' '}
+                {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
+              </p>
+              <CapacityWeekTotal week={week} />
+            </>
           ) : null}
         </div>
         <CapacityOverbookedInfoPopover />
