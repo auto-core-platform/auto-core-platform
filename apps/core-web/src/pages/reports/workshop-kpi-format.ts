@@ -28,10 +28,15 @@ export function dateDaysAgo(days: number): string {
 }
 
 /**
- * Splits a report into body rows and the period sum. With week/month grouping the period itself labels each row,
- * so the sum is left out when only one period exists (it would repeat that row).
+ * Splits a report into body rows and the period sum. With week/month grouping the period itself labels each row.
+ * With exactly one period the sum is not repeated; the single row shows the sum's figures (the backend counts
+ * distinct orders there, a period row counts one order per invoice) under the period's label.
  */
 export function splitKpiRows(report: WorkshopKpiReport): { rows: WorkshopKpiReport['data']; totals: WorkshopKpiReport['totals'] | null; periodGrouped: boolean } {
   const periodGrouped = report.meta.groupBy !== 'mechanic'
-  return { rows: report.data, totals: periodGrouped && report.data.length === 1 ? null : report.totals, periodGrouped }
+  if (periodGrouped && report.data.length === 1) {
+    const [only] = report.data
+    return { rows: [{ ...report.totals, key: only.key, period: only.period }], totals: null, periodGrouped }
+  }
+  return { rows: report.data, totals: report.totals, periodGrouped }
 }

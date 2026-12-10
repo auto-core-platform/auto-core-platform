@@ -99,7 +99,7 @@ function LaborRowCells({ row, missing, periodGrouped, isTotal }: { row: LaborRow
 
   return (
     <>
-      <FirstCell {...(isTotal ? { scope: 'row' as const, className: 'h-auto text-foreground' } : {})}>
+      <FirstCell {...(isTotal ? { scope: 'row' as const, className: 'h-auto whitespace-nowrap text-foreground' } : { className: 'whitespace-nowrap' })}>
         {first}
         {row.mechanic_inactive && (
           <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
