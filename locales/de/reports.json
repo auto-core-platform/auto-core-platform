@@ -83,6 +83,15 @@
         "slowMover": "Langsamläufer",
         "reportInfo": "Berichtsinfo"
       }
+    },
+    "tiles": {
+      "title": "Kennzahlen Gesamt",
+      "utilisation": "Auslastung",
+      "productivity": "Leistungsgrad",
+      "sold": "Fakturierte Stunden",
+      "laborNet": "Arbeit netto",
+      "orders": "Aufträge",
+      "error": "Nicht geladen"
     }
   }
 }

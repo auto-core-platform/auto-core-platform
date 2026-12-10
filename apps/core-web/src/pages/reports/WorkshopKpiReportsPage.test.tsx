@@ -52,7 +52,8 @@ describe('WorkshopKpiReportsPage', () => {
       data: reportData,
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    expect(screen.getAllByText('75,00 %')).toHaveLength(2)
+    expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('75,00 %')
+    expect(screen.getAllByText('75,00 %').length).toBeGreaterThanOrEqual(2)
     expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;75.00;80.00')
   })
 
@@ -144,9 +145,70 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     mockReport({ isLoading: false, isError: false, data: { ...reportData, data: [row, inactiveRow] } })
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    const badges = screen.getAllByText(deReports.workshopKpi.inactive)
+    const badges = within(screen.getAllByRole('region', { name: 'Scrollbare Tabelle' })[0]).getAllByText(deReports.workshopKpi.inactive)
     expect(badges).toHaveLength(1)
     expect(badges[0].closest('td')).toHaveTextContent('Alfred Ausgeschieden')
+  })
+})
+
+describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
+  function mockReport(result: Record<string, unknown>) {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue(result as never)
+  }
+
+  it('WHEN the report is loaded THEN the five core tiles show the totals', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('Auslastung75,00 %')
+    expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('Leistungsgrad80,00 %')
+    expect(screen.getByTestId('kpi-tile-sold')).toHaveTextContent('6,00 h')
+    expect(screen.getByTestId('kpi-tile-laborNet')).toHaveTextContent(/€\s100,00/)
+    expect(screen.getByTestId('kpi-tile-orders')).toHaveTextContent('Aufträge2')
+  })
+
+  it('WHEN the load fails THEN the tiles show an error, not 0 or a dash', () => {
+    mockReport({ isLoading: false, isError: true, error: new Error('x'), data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
+      expect(screen.getByTestId(`kpi-tile-${key}`)).toHaveTextContent(deReports.workshopKpi.tiles.error)
+    }
+  })
+
+  it('WHEN the report is loading THEN skeleton tiles are shown', () => {
+    mockReport({ isLoading: true, isError: false, data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-tiles-loading')).toBeInTheDocument()
+  })
+
+  it('WHEN the report has no rows THEN no tiles and no mechanic cards are shown', () => {
+    mockReport({ isLoading: false, isError: false, data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.queryByTestId('kpi-tile-utilisation')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-mechanic-cards')).not.toBeInTheDocument()
+  })
+
+  it('WHEN rows exist THEN each mechanic card shows utilisation and productivity', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-mechanic-card')
+    expect(card).toHaveTextContent('Müller')
+    expect(card).toHaveTextContent('Auslastung75,00 %')
+    expect(card).toHaveTextContent('Leistungsgrad80,00 %')
+  })
+
+  it('WHEN the table renders THEN utilisation and productivity come right after the period', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    const { container } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const heads = [...container.querySelectorAll('table')[0].querySelectorAll('th')].map((th) => th.textContent)
+    expect(heads.slice(0, 4)).toEqual(['Mechaniker', 'Zeitraum', 'Auslastung', 'Leistungsgrad'])
   })
 })
 
