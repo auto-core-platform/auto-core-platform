@@ -182,48 +182,64 @@ export async function runUploadWorkerValidation(params: {
       await deletePublishedGeneration(storage, published);
     }
     if (readyPersisted) throw error;
-    if (isBrandAssetValidationError(error)) {
-      const rejected = await prisma.documentBrandAsset.updateMany({
-        where: {
-          id: assetId,
-          tenant_id: tenantId,
-          validation_lease_until: leaseUntil,
-        },
-        data: {
-          state: 'REJECTED',
-          failure_code: readBrandAssetValidationCode(error),
-          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          validation_dispatched_at: null,
-          validation_lease_until: null,
-        },
-      });
-      if (rejected.count === 1) {
-        await removeFixedObjects(storage, current, published?.bucket);
-      }
-      return { state: 'REJECTED' };
-    }
-    const exhausted = current.validation_attempt_count + 1 >= 3;
-    const failed = await prisma.documentBrandAsset.updateMany({
-      where: {
-        id: assetId,
-        tenant_id: tenantId,
-        validation_lease_until: leaseUntil,
-      },
+    return recordValidationFailure({
+      error,
+      prisma,
+      storage,
+      current,
+      leaseUntil,
+      publishedBucket: published?.bucket,
+    });
+  }
+}
+
+async function recordValidationFailure(params: {
+  error: unknown;
+  prisma: PrismaService;
+  storage: DocumentBrandingAssetStorage;
+  current: DocumentBrandAsset;
+  leaseUntil: Date;
+  publishedBucket: string | undefined;
+}): Promise<{ state: 'REJECTED' }> {
+  const { error, prisma, storage, current, leaseUntil, publishedBucket } =
+    params;
+  const where = {
+    id: current.id,
+    tenant_id: current.tenant_id,
+    validation_lease_until: leaseUntil,
+  };
+  const retryDeadline = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  if (isBrandAssetValidationError(error)) {
+    const rejected = await prisma.documentBrandAsset.updateMany({
+      where,
       data: {
-        state: exhausted ? 'REJECTED' : 'QUARANTINED',
-        failure_code: exhausted ? 'VALIDATION_RETRIES_EXHAUSTED' : null,
-        expires_at: exhausted
-          ? new Date(Date.now() + 24 * 60 * 60 * 1000)
-          : current.expires_at,
-        validation_dispatched_at: new Date(),
+        state: 'REJECTED',
+        failure_code: readBrandAssetValidationCode(error),
+        expires_at: retryDeadline,
+        validation_dispatched_at: null,
         validation_lease_until: null,
       },
     });
-    if (exhausted && failed.count === 1) {
-      await removeFixedObjects(storage, current, published?.bucket);
+    if (rejected.count === 1) {
+      await removeFixedObjects(storage, current, publishedBucket);
     }
-    throw error;
+    return { state: 'REJECTED' };
   }
+  const exhausted = current.validation_attempt_count + 1 >= 3;
+  const failed = await prisma.documentBrandAsset.updateMany({
+    where,
+    data: {
+      state: exhausted ? 'REJECTED' : 'QUARANTINED',
+      failure_code: exhausted ? 'VALIDATION_RETRIES_EXHAUSTED' : null,
+      expires_at: exhausted ? retryDeadline : current.expires_at,
+      validation_dispatched_at: new Date(),
+      validation_lease_until: null,
+    },
+  });
+  if (exhausted && failed.count === 1) {
+    await removeFixedObjects(storage, current, publishedBucket);
+  }
+  throw error;
 }
 
 function fixedObjectKeys(current: DocumentBrandAsset) {
