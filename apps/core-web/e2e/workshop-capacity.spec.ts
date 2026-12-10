@@ -925,7 +925,7 @@ test.describe('AUT-1904 capacity by mechanic', () => {
     ])
     await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
     await expect(page).not.toHaveURL(/view=/)
-    await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2', 'Bay 3'])
+    await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2', 'Bay 3', C.weekGrid.total])
 
     await testInfo.attach('capacity-bay-view-restored-de-1280', {
       body: await page.screenshot({ fullPage: true }),
