@@ -59,6 +59,25 @@ export function derivePresenceFromEvents(
  * Presence per mechanic for `today` (site-local day at UTC midnight). Same sources as HR staff availability:
  * effective attendance events and BOOKED leave. Someone clocked in counts as present even when leave is booked.
  */
+/** Attendance (clock-in time, pause, doctor) is HR data: callers only load it with hr.attendance.read. */
+function loadAttendanceEvents(
+  prisma: PrismaService,
+  tenantId: string,
+  employeeIds: string[],
+  today: Date,
+): Promise<PresenceEventRow[]> {
+  return prisma.attendanceEvent.findMany({
+    where: {
+      tenant_id: tenantId,
+      employee_id: { in: employeeIds },
+      occurred_at: { gte: new Date(today.getTime() - DAY_MS) },
+      ...EFFECTIVE_ATTENDANCE_WHERE,
+    },
+    orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+    select: { employee_id: true, type: true, occurred_at: true },
+  });
+}
+
 export async function loadBoardPresence(
   prisma: PrismaService,
   tenantId: string,
@@ -70,19 +89,9 @@ export async function loadBoardPresence(
   if (employeeIds.length === 0) return result;
 
   const [events, leaves] = await Promise.all([
-    // Attendance (clock-in time, pause, doctor) is HR data: only callers with hr.attendance.read get it.
-    !canReadAttendance
-      ? Promise.resolve<PresenceEventRow[]>([])
-      : prisma.attendanceEvent.findMany({
-          where: {
-            tenant_id: tenantId,
-            employee_id: { in: employeeIds },
-            occurred_at: { gte: new Date(today.getTime() - DAY_MS) },
-            ...EFFECTIVE_ATTENDANCE_WHERE,
-          },
-          orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
-          select: { employee_id: true, type: true, occurred_at: true },
-        }),
+    canReadAttendance
+      ? loadAttendanceEvents(prisma, tenantId, employeeIds, today)
+      : Promise.resolve<PresenceEventRow[]>([]),
     prisma.leaveRequest.findMany({
       where: {
         tenant_id: tenantId,
@@ -95,43 +104,70 @@ export async function loadBoardPresence(
     }),
   ]);
 
-  const eventsByEmployee = new Map<string, PresenceEvent[]>();
-  for (const event of events) {
-    const list = eventsByEmployee.get(event.employee_id) ?? [];
-    list.push(event);
-    eventsByEmployee.set(event.employee_id, list);
-  }
-  const leaveUntil = new Map<string, Date>();
-  for (const leave of leaves) {
-    const known = leaveUntil.get(leave.employee_id);
-    if (!known || leave.end_on > known) {
-      leaveUntil.set(leave.employee_id, leave.end_on);
-    }
-  }
-
+  const eventsByEmployee = groupEventsByEmployee(events);
+  const leaveUntil = latestLeaveEnd(leaves);
   for (const id of employeeIds) {
-    const end = leaveUntil.get(id);
-    if (!canReadAttendance) {
-      result.set(id, {
-        presenceStatus: end
-          ? BoardPresenceStatus.ON_LEAVE
-          : BoardPresenceStatus.UNKNOWN,
-        presentSince: null,
-        leaveUntil: end ? end.toISOString().slice(0, 10) : null,
-      });
-      continue;
-    }
-    const attendance = derivePresenceFromEvents(eventsByEmployee.get(id) ?? []);
-    const onLeave =
-      end !== undefined &&
-      attendance.presenceStatus === BoardPresenceStatus.NOT_PRESENT;
-    result.set(id, {
-      presenceStatus: onLeave
-        ? BoardPresenceStatus.ON_LEAVE
-        : attendance.presenceStatus,
-      presentSince: attendance.presentSince,
-      leaveUntil: end ? end.toISOString().slice(0, 10) : null,
-    });
+    result.set(
+      id,
+      presenceOf(
+        canReadAttendance,
+        eventsByEmployee.get(id) ?? [],
+        leaveUntil.get(id),
+      ),
+    );
   }
   return result;
+}
+
+function groupEventsByEmployee(
+  events: PresenceEventRow[],
+): Map<string, PresenceEvent[]> {
+  const byEmployee = new Map<string, PresenceEvent[]>();
+  for (const event of events) {
+    const list = byEmployee.get(event.employee_id) ?? [];
+    list.push(event);
+    byEmployee.set(event.employee_id, list);
+  }
+  return byEmployee;
+}
+
+function latestLeaveEnd(
+  leaves: Array<{ employee_id: string; end_on: Date }>,
+): Map<string, Date> {
+  const latest = new Map<string, Date>();
+  for (const leave of leaves) {
+    const known = latest.get(leave.employee_id);
+    if (!known || leave.end_on > known)
+      latest.set(leave.employee_id, leave.end_on);
+  }
+  return latest;
+}
+
+/** One mechanic's presence. Without hr.attendance.read only leave is revealed. */
+function presenceOf(
+  canReadAttendance: boolean,
+  events: PresenceEvent[],
+  leaveEnd: Date | undefined,
+): BoardPresence {
+  const leaveUntil = leaveEnd ? leaveEnd.toISOString().slice(0, 10) : null;
+  if (!canReadAttendance) {
+    return {
+      presenceStatus: leaveEnd
+        ? BoardPresenceStatus.ON_LEAVE
+        : BoardPresenceStatus.UNKNOWN,
+      presentSince: null,
+      leaveUntil,
+    };
+  }
+  const attendance = derivePresenceFromEvents(events);
+  const onLeave =
+    leaveEnd !== undefined &&
+    attendance.presenceStatus === BoardPresenceStatus.NOT_PRESENT;
+  return {
+    presenceStatus: onLeave
+      ? BoardPresenceStatus.ON_LEAVE
+      : attendance.presenceStatus,
+    presentSince: attendance.presentSince,
+    leaveUntil,
+  };
 }
