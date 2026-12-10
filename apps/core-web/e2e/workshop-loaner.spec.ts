@@ -254,6 +254,35 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(handedOver.id).toBe('booking-1')
   })
 
+  test('return dialog shows hand-over values, differences and rejects lower km (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const summary = page.getByTestId('loaner-handover-summary')
+    await expect(summary).toContainText('15.000 km · 80 % · keine Schäden')
+    await expect(page.getByTestId('loaner-return-diff')).toContainText('Gefahren: 100 km')
+    await expect(page.getByTestId('loaner-return-diff')).toContainText('Verspätung: 1 Tag(e)')
+    await expect(page.getByText('Tank 60 % weniger')).toBeVisible()
+    await page.getByLabel('Schäden / Notizen (Rückgabe)').fill('Kratzer Stoßstange')
+    await expect(page.getByText('Neuer Schaden: Text weicht von der Ausgabe ab')).toBeVisible()
+    await summary.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-handover-diff-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByLabel('Kilometerstand').fill('14000')
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect(page.getByText('Kleiner als der Stand bei Ausgabe')).toBeVisible()
+    expect(returnBody).toBeUndefined()
+    await testInfo.attach('loaner-return-km-below-out-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('return cost 0 needs a reason and goodwill is sent (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     let returnBody: Record<string, unknown> | undefined

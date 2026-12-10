@@ -1533,7 +1533,18 @@
       "invalidDate": "Return must be after the start",
       "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
     },
+    "handoverSummary": {
+      "title": "At hand-over",
+      "values": "{{km}} · {{fuel}} % · {{damage}}",
+      "noDamage": "no damage",
+      "driven": "Driven",
+      "late": "Late",
+      "lateValue": "{{count}} day(s)",
+      "fuelLess": "Fuel {{diff}} % lower",
+      "newDamage": "New damage: text differs from hand-over"
+    },
     "fieldError": {
+      "odometerBelowOut": "Below the odometer at hand-over",
       "odometerRequired": "Odometer missing",
       "odometerInvalid": "Odometer invalid",
       "fuelRequired": "Fuel level missing",

@@ -19,6 +19,8 @@ import {
 import { Label } from '@/components/ui/label'
 import { LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
+import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
+import { computeLoanerReturnDiff } from './loaner-return-summary'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import {
   buildReturnCostPayload,
@@ -47,12 +49,21 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
 
+  const diff = computeLoanerReturnDiff({
+    odometerOut: booking?.odometerOut ?? null,
+    fuelOut: booking?.fuelOut ?? null,
+    damageNotesOut: booking?.damageNotesOut ?? null,
+    odometer,
+    fuel,
+    damageNotes,
+  })
+
   useEffect(() => {
     setCostForm(preview ? initialReturnCostForm(preview) : null)
   }, [preview])
 
   function validate() {
-    const fieldErrors = validateLoanerProtocol({ odometer, fuel })
+    const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
@@ -93,12 +104,14 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
         <DialogHeader>
           <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
         </DialogHeader>
-        <form className='space-y-4' onSubmit={handleSubmit}>
+        <form className='space-y-4' noValidate onSubmit={handleSubmit}>
+          {booking ? <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={diff} /> : null}
           <LoanerNumberField
             id='return-odometer'
             label={t('loaner.odometer')}
             value={odometer}
             error={errors.odometer}
+            min={booking?.odometerOut ?? undefined}
             onChange={setOdometer}
           />
           <LoanerNumberField

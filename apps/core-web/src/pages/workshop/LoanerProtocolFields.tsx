@@ -21,6 +21,7 @@ export function LoanerNumberField(props: {
   label: string
   value: string
   error?: ErrorKey
+  min?: number
   onChange: (value: string) => void
 }) {
   const errorId = `${props.id}-error`
@@ -33,6 +34,7 @@ export function LoanerNumberField(props: {
         inputMode='numeric'
         className='h-12 text-lg'
         value={props.value}
+        min={props.min}
         aria-invalid={Boolean(props.error)}
         aria-describedby={props.error ? errorId : undefined}
         onChange={(event) => props.onChange(event.target.value)}
