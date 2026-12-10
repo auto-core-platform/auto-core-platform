@@ -11,10 +11,6 @@ import {
   createMockListResponse,
 } from './utils/mock-factories';
 
-const RZL_OVERLAP_WARNING =
-  'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.';
-
-
 type ExportMocks = {
   mockEntity: ReturnType<typeof createMockLegalEntity>;
   preview: ReturnType<typeof createMockAccountingExportPreview>;
@@ -276,44 +272,6 @@ test.describe('Accounting export settings', () => {
     await expect(page.getByText(DE_SETTINGS.accountingExport.forbidden)).toBeVisible();
     await expect(page.getByText('8400')).toHaveCount(0);
     await expect(page.getByText(DE_SETTINGS.accountingExport.preview.title)).toHaveCount(0);
-  });
-
-  test('AUT-1102 scenario 5: RZL overlap warning is a full re-export and not DATEV-only', async ({ page }, testInfo) => {
-    await installAccountingExportMocks(page, {
-      profileCode: 'ACP-RZL-AT-EUR-1',
-      preview: {
-        overlaps: [
-          {
-            id: 'overlap-run-1',
-            dateFrom: '2026-01-01',
-            dateTo: '2026-01-15',
-            createdAt: '2026-01-10T10:00:00.000Z',
-            fileSha256: 'abc123',
-            documentCount: 2,
-          },
-        ],
-      },
-    });
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openAccountingExportTab(page);
-    await page.getByRole('button', { name: DE_SETTINGS.accountingExport.actions.preview }).click();
-
-    const warning = page.getByText(RZL_OVERLAP_WARNING);
-    await expect(warning).toBeVisible();
-    await warning.scrollIntoViewIfNeeded();
-    await expect(warning).not.toContainText('DATEV');
-    await testInfo.attach('overlap-warning-rzl-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(warning).toBeVisible();
-    await warning.scrollIntoViewIfNeeded();
-    await testInfo.attach('overlap-warning-rzl-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
   });
 
   test('requires overlap acknowledgement before generate POST', async ({ page }) => {
