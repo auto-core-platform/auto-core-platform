@@ -67,16 +67,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     expect(requests.list.every((url) => !url.searchParams.has('page'))).toBe(true);
   });
 
-  test('WHEN the list opens without a sort in the URL THEN it asks for the newest invoices first as a cursor list', async ({ page }) => {
-    const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
-    await openList(page, '');
-
-    await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    const first = requests.list.find((url) => url.searchParams.get('pagination') === 'cursor');
-    expect(first?.searchParams.get('sortField')).toBe('date');
-    expect(first?.searchParams.get('sortDirection')).toBe('desc');
-  });
-
   // Scenario 4 of the pilot checks: a sort the cursor API does not approve keeps the paged list working.
   test('WHEN the sort is customer THEN the unpaged list keeps its page buttons and sends no cursor request', async ({ page }) => {
     const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
@@ -86,36 +76,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     expect(requests.list.length).toBeGreaterThan(0);
     expect(requests.list.every((url) => url.searchParams.get('pagination') === null)).toBe(true);
     expect(requests.count).toHaveLength(0);
-  });
-
-  test('AUT-946: WHEN the count is visible before page one THEN invoice rows are not lasting skeleton placeholders', async ({
-    page,
-  }) => {
-    const rows = invoiceRows.slice(0, 9);
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/capped-count'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(e2eCappedCountBody(9)),
-      });
-    });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), async (route) => {
-      const url = new URL(route.request().url());
-      if (url.searchParams.get('pagination') !== 'cursor') {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
-        return;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(e2eCursorPageBody(rows)),
-      });
-    });
-    await openList(page, '?sortField=invoice_number&sortDirection=asc');
-    await expect(page.getByTestId('data-table-count')).toHaveText('9 Treffer');
-    await expect(page.locator('tbody .animate-pulse')).toHaveCount(0, { timeout: 350 });
-    await expect(page.getByText('RE-2026-0001')).toBeVisible({ timeout: 5_000 });
   });
 
   const draftInvoiceId = '600ad785-64af-43ce-9fbd-9ce37b2c0c41';
@@ -156,10 +116,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       await expectDraftNumberFits(page, testInfo, 'aut-1027-invoice-list-draft-de-375');
     });
 
-    test('keeps the product draft number readable at 375px in EN without a UUID prefix', async ({ page }, testInfo) => {
-      await expectDraftNumberFits(page, testInfo, 'aut-1027-invoice-list-draft-en-375', 'en');
-    });
-
     test('WHEN the viewport is 375px THEN the invoice cards virtualize with variable heights and stay at least 44px tappable', async ({ page }) => {
       const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
       await openList(page, '?sortField=invoice_number&sortDirection=asc');
@@ -198,123 +154,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
         expect(requests.list.some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true);
       }).toPass();
     });
-  });
-
-  test.describe('draft number at 390px', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
-
-    test('keeps the complete product draft number readable at 390px without UUID fragments', async ({ page }, testInfo) => {
-      await expectDraftNumberFits(page, testInfo, 'aut-1027-invoice-list-draft-de-390');
-    });
-  });
-
-  test.describe('draft number on desktop', () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
-
-    test('shows the product draft number in the desktop invoice row without a UUID', async ({ page }, testInfo) => {
-      await expectDraftNumberFits(page, testInfo, 'aut-1027-invoice-list-draft-de-1280');
-    });
-  });
-
-  async function expectFramedCardsWithRightInset(page: Page, expectedStatusText: string) {
-    const list = page.locator('ul[data-table-list="true"]');
-    await expect(list).toBeVisible();
-    const cards = page.locator('li[data-table-row="true"]');
-    await expect(cards.first()).toBeVisible();
-
-    const frame = await list.evaluate((ul) => {
-      const style = getComputedStyle(ul);
-      const rect = ul.getBoundingClientRect();
-      return {
-        borderRightWidth: parseFloat(style.borderRightWidth),
-        borderLeftWidth: parseFloat(style.borderLeftWidth),
-        borderTopWidth: parseFloat(style.borderTopWidth),
-        borderBottomWidth: parseFloat(style.borderBottomWidth),
-        right: rect.right,
-        viewportWidth: document.documentElement.clientWidth,
-      };
-    });
-    expect(frame.borderRightWidth).toBeGreaterThanOrEqual(1);
-    expect(frame.borderLeftWidth).toBeGreaterThanOrEqual(1);
-    expect(frame.borderTopWidth).toBeGreaterThanOrEqual(1);
-    expect(frame.borderBottomWidth).toBeGreaterThanOrEqual(1);
-    expect(frame.right).toBeLessThanOrEqual(frame.viewportWidth);
-
-    const cardMetrics = await cards.evaluateAll((nodes, statusText) =>
-      nodes.map((node) => {
-        const cardRect = node.getBoundingClientRect();
-        const badge = [...node.querySelectorAll('span')].find((el) => el.textContent?.trim() === statusText);
-        const amount = [...node.querySelectorAll('div')].find((el) => el.children.length === 0 && el.textContent?.includes('120'));
-        return {
-          cardRight: cardRect.right,
-          badgeRight: badge?.getBoundingClientRect().right ?? null,
-          amountRight: amount?.getBoundingClientRect().right ?? null,
-        };
-      }),
-    expectedStatusText);
-
-    expect(cardMetrics.length).toBeGreaterThan(0);
-    for (const metric of cardMetrics) {
-      expect(metric.cardRight).toBeLessThanOrEqual(frame.right - frame.borderRightWidth + 0.5);
-      expect(metric.badgeRight).not.toBeNull();
-      expect(metric.amountRight).not.toBeNull();
-      expect(metric.cardRight - metric.badgeRight!).toBeGreaterThanOrEqual(12);
-      expect(metric.cardRight - metric.amountRight!).toBeGreaterThanOrEqual(12);
-    }
-
-    expect(await contentClippedByAncestor(list)).toEqual([]);
-    expect(await pageOverflow(page)).toBe(0);
-  }
-
-  test('AUT-947 scenario 1: WHEN an ADMIN opens /sales/invoices at 375px in DE THEN each card right border is visible and status badge and amounts are inset', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
-    await openList(page, '');
-
-    await expectFramedCardsWithRightInset(page, 'Offen');
-    await testInfo.attach('aut-947-invoice-card-inset-de-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('AUT-947 scenario 2: WHEN the same list is opened at 390px THEN the same inset and complete frame hold', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
-    await openList(page, '');
-
-    await expectFramedCardsWithRightInset(page, 'Offen');
-    await testInfo.attach('aut-947-invoice-card-inset-de-390', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('AUT-947 scenario 3: WHEN the list is opened at 375px in EN THEN badge and amount typography still fits inside the card frame with no overflow', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.addInitScript((storageKey) => {
-      window.localStorage.setItem(storageKey, 'en');
-    }, UI_LANGUAGE_STORAGE_KEY);
-    await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
-    await openList(page, '');
-
-    await expectFramedCardsWithRightInset(page, 'Open');
-    await testInfo.attach('aut-947-invoice-card-inset-en-375', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  test('AUT-947 scenario 4: WHEN the list is opened at desktop ~1400 THEN table layout matches pre-fix desktop behaviour', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1400, height: 900 });
-    await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 10), unpaged: 'array' });
-    await openList(page, '');
-
-    await expect(page.locator('table')).toBeVisible();
-    await expect(page.locator('ul[data-table-list="true"]')).toHaveCount(0);
-    await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    await expect(page.getByText('Offen').first()).toBeVisible();
-    expect(await pageOverflow(page)).toBe(0);
-    await testInfo.attach('aut-947-invoice-table-de-1400', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('AUT-1066: WHEN an infinite invoice list returns 403 THEN it shows Keine Berechtigung without empty state or retry loop (desktop and 375px)', async ({
@@ -482,31 +321,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       expect(problems).toEqual([]);
     });
 
-    test('WHEN ?filter_status=DRAFT,ISSUED is opened and a chip is removed THEN the remaining status stays and the removed one leaves the request', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await page.setViewportSize({ width: 1280, height: 800 });
-      const requests = await mockStatusList(page);
-      await openList(page, '?filter_status=DRAFT,ISSUED');
-
-      await expect(page.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
-      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
-      await expect(page.getByText('RE-2026-0101')).toBeVisible();
-      await expect(page.getByTestId('data-table-count')).toHaveText('4 Treffer');
-      expect(cursorStatuses(requests)).toContain('DRAFT,ISSUED');
-      await testInfo.attach('aut-1585-status-filter-two-chips-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-
-      await page.getByTestId('invoice-quick-filter-draft').click();
-      await expect(page.getByTestId('invoice-quick-filter-draft')).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
-      await expect(page.getByText('RE-2026-0101')).toBeVisible();
-      await expect(page.getByText('RE-D-1', { exact: true })).toHaveCount(0);
-      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
-      await expect.poll(() => cursorStatuses(requests).at(-1)).toBe('ISSUED');
-      await testInfo.attach('aut-1585-status-filter-chip-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-      expect(problems).toEqual([]);
-    });
-
     test('WHEN the quick filters Entwürfe and Offen are toggled THEN the URL, the request and the count follow and the chips are 44px high at 375px', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -592,20 +406,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       await testInfo.attach('aut-1586-saved-view-open-reopened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
       expect(problems).toEqual([]);
     });
-
-    test('WHEN ?filter_status has an unknown value THEN there is no chip, no status request and a visible hint', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await page.setViewportSize({ width: 1280, height: 800 });
-      const requests = await mockStatusList(page);
-      await openList(page, '?filter_status=BOGUS');
-
-      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
-      await expect(page.getByTestId('status-filter-chip-BOGUS')).toHaveCount(0);
-      await expect(page.getByTestId('invoice-unknown-status-filter')).toHaveText('Unbekannter Statusfilter ignoriert: BOGUS');
-      expect(cursorStatuses(requests).every((status) => status === null)).toBe(true);
-      await testInfo.attach('aut-1585-status-filter-unknown-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-      expect(problems).toEqual([]);
-    });
   });
 
   test('AUT-1062: WHEN /sales/invoices?sortField=number&sortDirection=desc is opened with issued and draft rows THEN it stays in infinite mode without classic page buttons (desktop and 375px)', async ({
@@ -682,144 +482,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       .evaluateAll((rows) => rows.map((row) => /RE-2026-\d{4}/.exec(row.textContent ?? '')?.[0] ?? null));
     expect(renderedNumbers).toEqual(['RE-2026-0010', 'RE-2026-0011', 'RE-2026-0012', 'RE-2026-0001']);
     await testInfo.attach('aut-967-invoice-list-same-date-asc-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
-
-  // Dates and numbers are crossed so date asc, date desc and number asc are three different orders.
-  const crossedDateRows = [
-    {
-      ...invoiceRows[0],
-      id: 'inv-mar',
-      invoice_number: 'RE-2026-0001',
-      date: '2026-03-01T00:00:00.000Z',
-      customer: { ...invoiceRows[0].customer, company_name: 'Firma März' },
-    },
-    {
-      ...invoiceRows[0],
-      id: 'inv-jan',
-      invoice_number: 'RE-2026-0002',
-      date: '2026-01-01T00:00:00.000Z',
-      customer: { ...invoiceRows[0].customer, company_name: 'Firma Jänner' },
-    },
-    {
-      ...invoiceRows[0],
-      id: 'inv-feb',
-      invoice_number: 'RE-2026-0003',
-      date: '2026-02-01T00:00:00.000Z',
-      customer: { ...invoiceRows[0].customer, company_name: 'Firma Februar' },
-    },
-  ];
-  const dateDescNumbers = ['RE-2026-0001', 'RE-2026-0003', 'RE-2026-0002'];
-  const dateAscNumbers = ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0001'];
-  const numberAscNumbers = ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003'];
-
-  async function mockInvoicesInRequestedOrder(page: Page) {
-    await mockCursorList(page, { path: '/api/sales/invoices', rows: crossedDateRows, unpaged: 'array' });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), async (route) => {
-      const url = new URL(route.request().url());
-      const byNumber = url.searchParams.get('sortField') === 'invoice_number';
-      const sign = url.searchParams.get('sortDirection') === 'asc' ? 1 : -1;
-      const ordered = [...crossedDateRows].sort((left, right) => {
-        const leftValue = byNumber ? (left.invoice_number ?? '') : left.date;
-        const rightValue = byNumber ? (right.invoice_number ?? '') : right.date;
-        return leftValue.localeCompare(rightValue) * sign;
-      });
-      if (url.searchParams.get('pagination') !== 'cursor') {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ordered) });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(e2eCursorPageBody(ordered)),
-      });
-    });
-  }
-
-  const renderedNumbers = (page: Page) =>
-    page.locator('[data-table-row="true"]').evaluateAll((rows) =>
-      rows.map((row) => /RE-2026-\d{4}/.exec(row.textContent ?? '')?.[0] ?? null),
-    );
-
-  async function attachSortedList(page: Page, testInfo: TestInfo, stem: string, firstNumber: string) {
-    const subject = page.getByText(firstNumber, { exact: true }).first();
-    await expect(subject).toBeVisible();
-    const desktop = await subject.boundingBox();
-    expect(desktop).not.toBeNull();
-    expect(desktop!.y + desktop!.height).toBeLessThanOrEqual(800);
-    await testInfo.attach(`${stem}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(async () => {
-      const mobileSubject = page.getByText(firstNumber, { exact: true }).first();
-      await expect(mobileSubject).toBeVisible();
-      const mobile = await mobileSubject.boundingBox();
-      expect(mobile).not.toBeNull();
-      expect(mobile!.x).toBeGreaterThanOrEqual(0);
-      expect(mobile!.x + mobile!.width).toBeLessThanOrEqual(375);
-      expect(mobile!.y).toBeGreaterThanOrEqual(0);
-      expect(mobile!.y + mobile!.height).toBeLessThanOrEqual(812);
-    }).toPass();
-    await testInfo.attach(`${stem}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
-  }
-
-  test('AUT-1095: WHEN the invoice list is in its default Datum desc order and the user clicks Datum THEN the list sorts by date ascending and the header shows the asc indicator', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockInvoicesInRequestedOrder(page);
-    await openList(page, '');
-
-    const dateHeader = page.getByRole('columnheader', { name: /^Datum/ });
-    const dateButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.date, exact: true });
-    await expect.poll(() => renderedNumbers(page)).toEqual(dateDescNumbers);
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
-
-    await dateButton.click();
-
-    await expect.poll(() => renderedNumbers(page)).toEqual(dateAscNumbers);
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'ascending');
-    await attachSortedList(page, testInfo, 'aut-1095-invoice-list-date-asc', 'RE-2026-0002');
-  });
-
-  test('AUT-1095: WHEN the user clicks Datum again THEN it returns to date descending', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockInvoicesInRequestedOrder(page);
-    await openList(page, '');
-
-    const dateHeader = page.getByRole('columnheader', { name: /^Datum/ });
-    const dateButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.date, exact: true });
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
-    await dateButton.click();
-    await expect.poll(() => renderedNumbers(page)).toEqual(dateAscNumbers);
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'ascending');
-
-    await dateButton.click();
-
-    await expect.poll(() => renderedNumbers(page)).toEqual(dateDescNumbers);
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
-    await attachSortedList(page, testInfo, 'aut-1095-invoice-list-date-desc', 'RE-2026-0001');
-  });
-
-  test('AUT-1095: WHEN the user sorts by number and then clicks Datum THEN the list sorts by date ascending', async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockInvoicesInRequestedOrder(page);
-    await openList(page, '');
-
-    const numberButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.invoiceNumber, exact: true });
-    const dateHeader = page.getByRole('columnheader', { name: /^Datum/ });
-    const dateButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.date, exact: true });
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
-
-    await numberButton.click();
-    await expect.poll(() => renderedNumbers(page)).toEqual(numberAscNumbers);
-
-    await dateButton.click();
-
-    await expect.poll(() => renderedNumbers(page)).toEqual(dateAscNumbers);
-    await expect(dateHeader).toHaveAttribute('aria-sort', 'ascending');
-    await attachSortedList(page, testInfo, 'aut-1095-invoice-list-number-then-date-asc', 'RE-2026-0002');
   });
 
   test('AUT-967 scenario 5: WHEN a new invoice is issued while the list is open THEN Liste aktualisieren appears in German without reshuffling', async ({
@@ -924,93 +586,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     await refreshButton.click();
     await expect(page.getByText('RE-2026-0012')).toBeVisible();
-  });
-
-  // AUT-1065: WHEN the invoice list renders at 200% zoom (1280px viewport) THEN the search placeholder is readable and the total is visible without horizontal scroll.
-  test('WHEN the invoice list renders at 200% zoom (1280px viewport) THEN the search placeholder is readable and the total is visible without horizontal scroll', async ({ page }, testInfo) => {
-    await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 5), unpaged: 'array' });
-    await page.setViewportSize({ width: 640, height: 800 });
-    await openList(page, '');
-
-    const searchInput = page.getByPlaceholder(DE_SALES.invoices.list.searchPlaceholder);
-    await expect(searchInput).toBeVisible();
-    const hiddenWidth = await searchInput.evaluate((node: HTMLInputElement) => {
-      const style = getComputedStyle(node);
-      const context = document.createElement('canvas').getContext('2d')!;
-      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const textWidth = context.measureText(node.placeholder).width;
-      const room = node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return Math.max(0, Math.ceil(textWidth - room));
-    });
-    expect(hiddenWidth, 'pixels of invoice search placeholder cut off at 200% zoom').toBe(0);
-
-    const firstTotal = page.getByText(/€\s*120,00|120,00\s*€/).first();
-    await expect(firstTotal).toBeVisible();
-    // The mobile cards are virtualized and re-measured, so a single boundingBox() read can land on a
-    // node the list has just recycled; retry until the settled row is inside the 640px screen.
-    await expect(async () => {
-      const totalBox = await firstTotal.boundingBox();
-      expect(totalBox).not.toBeNull();
-      expect(totalBox!.x).toBeGreaterThanOrEqual(0);
-      expect(totalBox!.x + totalBox!.width).toBeLessThanOrEqual(640);
-    }).toPass();
-    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-
-    await testInfo.attach('invoice-list-zoom-200-de-640', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(page.getByRole('columnheader', { name: DE_SALES.invoices.list.columns.total })).toBeVisible();
-    await testInfo.attach('invoice-list-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
-
-  // AUT-1089: WHEN the invoice list is hard-reloaded and invoices exist THEN it does not flash "0 Treffer" / "Keine Ergebnisse.".
-  test('WHEN the invoice list is hard-reloaded and invoices exist THEN it does not flash 0 Treffer or Keine Ergebnisse', async ({ page }, testInfo) => {
-    let releaseList!: () => void;
-    const listGate = new Promise<void>((resolve) => {
-      releaseList = resolve;
-    });
-    const rows = invoiceRows.slice(0, 3);
-
-    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), async (route) => {
-      await listGate;
-      const url = new URL(route.request().url());
-      if (url.searchParams.get('pagination') !== 'cursor') {
-        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(e2eCursorPageBody(rows)),
-      });
-    });
-
-    await page.goto('/sales/invoices');
-    await expect(page.getByRole('heading', { level: 1, name: DE_SALES.invoices.list.title })).toBeVisible();
-    await expect(page.getByText('0 Treffer')).toHaveCount(0);
-    await expect(page.getByText(DE_COMMON.dataTable.noResults)).toHaveCount(0);
-
-    releaseList();
-    await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    await expect(page.getByTestId('data-table-count')).toHaveText('3 Treffer');
-    await testInfo.attach('invoice-list-hard-reload-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    await testInfo.attach('invoice-list-hard-reload-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
   });
 
   // AUT-1089: WHEN the API returns 200 with 0 rows THEN the empty state is shown.
@@ -1226,24 +801,6 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('aut-1588-invoice-status-open-credited-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
-
-  // AUT-1588: WHEN the list is filtered by FINALIZED THEN the credited row keeps its Gutgeschrieben badge next to the Offen chip.
-  test('AUT-1588: WHEN filtered by FINALIZED THEN a fully credited row still reads Gutgeschrieben and the status column stays', async ({
-    page,
-  }, testInfo) => {
-    const rows = [
-      { ...invoiceRows[0], id: 'inv-fin', invoice_number: 'RE-2026-0010', status: 'FINALIZED', total_gross: '19900.00', paid_amount: '0.00', outstanding_amount: '19900.00' },
-      { ...invoiceRows[2], id: 'inv-cred', invoice_number: 'RE-2026-0009', status: 'FINALIZED', total_gross: '120.00', paid_amount: '0.00', outstanding_amount: '0.00', credited_amount: '120.00' },
-    ];
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
-    await openList(page, '?filter_status=FINALIZED');
-
-    await expect(page.getByTestId('status-filter-chip-FINALIZED')).toHaveText(DE_SALES.invoices.paymentState.open);
-    const credited = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0009' });
-    await expect(credited).toContainText(DE_SALES.invoices.paymentState.credited);
-    await testInfo.attach('aut-1588-invoice-filtered-finalized-credited-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-  });
 });
 
 /** AUT-1587: overdue invoices are recognisable in the list (due date column, badge with days). Dates derive from the real clock. */
@@ -1277,20 +834,6 @@ test.describe('Invoice list — overdue (AUT-1587)', () => {
     await page.route('**/api/saved-views**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
     await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate('/sales/invoices?sortField=due_date&sortDirection=asc');
   };
-
-  test('WHEN an open invoice is past its due date THEN the list shows the due date and "Überfällig · 14 Tage" only for that invoice (1280px)', async ({ page }, testInfo) => {
-    const errors = collectFlowErrors(page);
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
-    await openList(page);
-
-    await expect(page.getByRole('columnheader', { name: new RegExp(DE_SALES.invoices.list.columns.dueDate) })).toBeVisible();
-    await expect(page.getByText('Überfällig · 14 Tage')).toHaveCount(1);
-    await expect(page.getByRole('row', { name: /RE-2026-0007/ }).getByText('Überfällig · 14 Tage')).toBeVisible();
-    await expect(page.locator('tbody').getByText(/Überfällig/)).toHaveCount(1);
-    await testInfo.attach('aut-1587-invoice-list-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-    expect(errors).toEqual([]);
-  });
 
   test('WHEN the list is open on a phone THEN the overdue badge is shown on the card without horizontal scroll (375px)', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page);

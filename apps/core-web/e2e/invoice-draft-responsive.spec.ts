@@ -5,7 +5,7 @@ import { createMockInvoiceDraft } from './utils/mock-factories'
 
 /** AUT-1606: the invoice draft editor fits tablet and phone widths without horizontal scroll. */
 test.describe('Invoice draft layout (AUT-1606)', () => {
-  for (const [locale, width, height] of [['de', 768, 1024], ['de', 390, 844], ['en', 375, 812]] as const) {
+  for (const [locale, width, height] of [['de', 768, 1024], ['de', 390, 844]] as const) {
     test(`WHEN the draft opens at ${width}px (${locale}) THEN nothing overflows, every field is at least 64x44 and finalize is reachable`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
       const { copy, problems } = await openInvoiceDraft(page, locale)

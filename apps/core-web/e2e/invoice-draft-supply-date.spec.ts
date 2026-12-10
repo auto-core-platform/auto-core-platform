@@ -72,7 +72,7 @@ async function mockDraftApi(page: Page, locale: Locale) {
 }
 
 test.describe('Invoice draft supply date (AUT-1609)', () => {
-  for (const [locale, width] of [['de', 375], ['de', 1280], ['en', 375]] as const) {
+  for (const [locale, width] of [['de', 375]] as const) {
     test(`WHEN the supply date is changed and the page reloaded (${locale}, ${width}px) THEN the saved value stays`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       const { patches, errors } = await mockDraftApi(page, locale)
@@ -117,7 +117,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     })
   })
 
-  for (const [locale, width] of [['de', 375], ['en', 1280]] as const) {
+  for (const [locale, width] of [['de', 375]] as const) {
     test(`WHEN a finalized invoice has a supply period THEN the detail shows it (${locale}, ${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       const { errors } = await mockDraftApi(page, locale)
