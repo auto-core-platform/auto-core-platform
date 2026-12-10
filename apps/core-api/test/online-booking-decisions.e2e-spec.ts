@@ -160,6 +160,16 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     );
   }
 
+  const holdsOnBay = (window: { start: Date; end: Date }) =>
+    prisma.workshopBookingRequest.count({
+      where: {
+        tenant_id: tenantId,
+        bay_id: bayId,
+        status: 'HELD',
+        scheduled_start_at: window.start,
+      },
+    });
+
   async function expectStatus(id: string, status: string) {
     const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
       where: { id, tenant_id: tenantId },
@@ -1129,7 +1139,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const plate = `B${randomUUID().slice(0, 6).toUpperCase()}`;
     const order = await liveOrderFor(plate);
     const { id, window } = await heldRequest({ plateNormalized: plate });
-    expect(await slotIsFree(window)).toBe(false);
+    // Other tests add bays to this tenant, so the hold is checked on its own bay, not on the whole grid.
+    expect(await holdsOnBay(window)).toBe(1);
     const before = await orderCount();
     const mailsBefore = notifier.accepted.length;
 
@@ -1149,7 +1160,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(stored.notes).toBe(
       'Existing note\nOnline-Buchungsanfrage: Hour: Brake noise',
     );
-    expect(await slotIsFree(window)).toBe(true);
+    expect(await holdsOnBay(window)).toBe(0);
     expect(notifier.accepted.length).toBe(mailsBefore + 1);
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },
