@@ -5,8 +5,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Max,
-  Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -30,8 +28,6 @@ export class CreateVehicleDto extends VehicleRegulatoryFieldsDto {
 
   @ApiProperty()
   @IsInt()
-  @Min(1900)
-  @Max(2100)
   year!: number;
 
   @ApiProperty({ type: String, required: false, nullable: true })
