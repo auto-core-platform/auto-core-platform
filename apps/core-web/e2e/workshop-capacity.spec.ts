@@ -490,7 +490,7 @@ test.describe('Workshop capacity week board', () => {
   for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     test(`WHEN an order has no positions THEN the chip marks the appointment hours and keeps the plate (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height })
-      await setupCapacityRoutes(page, [])
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
       const corePage = new AutoCorePage(page, C.page.title)
       await corePage.navigate('/workshop/capacity')
 
