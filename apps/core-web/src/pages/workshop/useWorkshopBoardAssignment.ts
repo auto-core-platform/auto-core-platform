@@ -38,6 +38,7 @@ export function getBoardAssignErrorMessage(error: unknown, fallback: string, ord
   const code = getErrorCode(error)
   const hasDomainCode = code !== undefined && !code.startsWith('HTTP_')
   if (getErrorStatus(error) !== 403 && !hasDomainCode) return fallback
+  if (hasDomainCode && !orderNumber) return fallback
   return getErrorMessage(error, fallback, { orderNumber })
 }
 

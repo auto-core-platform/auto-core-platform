@@ -43,7 +43,7 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), async (route) => {
       // The order was closed meanwhile: the next board load no longer lists it.
-      board = board.filter((order) => order.id !== 'o1')
+      if (reject.code === 'WORKSHOP_BOARD_ORDER_NOT_ACTIVE') board = board.filter((order) => order.id !== 'o1')
       await route.fulfill({
         status: reject.status,
         contentType: 'application/json',
@@ -52,6 +52,16 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     })
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
     return { loads: () => boardLoads }
+  }
+
+  /** The toast slides in and fades in: the screenshot needs its resting position and full opacity. */
+  async function settledToast(page: Page, text: string) {
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: text })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
+    await expect(toast).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)')
+    return toast
   }
 
   async function assignFirstOrder(page: Page) {
@@ -64,7 +74,7 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     const { loads } = await setup(page, { status: 422, code: 'WORKSHOP_BOARD_ORDER_NOT_ACTIVE' })
     const before = loads()
     await assignFirstOrder(page)
-    await expect(page.getByText('Auftrag WO-2026-0004 ist bereits abgeschlossen. Board aktualisiert.')).toBeVisible()
+    await settledToast(page, 'Auftrag WO-2026-0004 ist bereits abgeschlossen. Board aktualisiert.')
     await expect(page.getByTestId('workshop-order-card-o1')).toHaveCount(0)
     expect(loads()).toBeGreaterThan(before)
     expect(errors.filter((e) => !e.includes('/board/assign') && !e.startsWith('console: Failed to load resource'))).toEqual([])
@@ -76,7 +86,7 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     const { loads } = await setup(page, { status: 404, code: 'WORKSHOP_BOARD_MECHANIC_INACTIVE' })
     const before = loads()
     await assignFirstOrder(page)
-    await expect(page.getByText('Auftrag WO-2026-0004: Mechaniker ist inaktiv. Board aktualisiert.')).toBeVisible()
+    await settledToast(page, 'Auftrag WO-2026-0004: Mechaniker ist inaktiv. Board aktualisiert.')
     expect(loads()).toBeGreaterThan(before)
     expect(errors.filter((e) => !e.includes('/board/assign') && !e.startsWith('console: Failed to load resource'))).toEqual([])
     await testInfo.attach('aut-1871-mechanic-inactive-toast-de', { body: await page.screenshot(), contentType: 'image/png' })
@@ -86,7 +96,7 @@ test.describe('AUT-1871: Workshop board rejected assignment', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setup(page, { status: 422, code: 'WORKSHOP_BOARD_ORDER_NOT_ACTIVE' })
     await assignFirstOrder(page)
-    await expect(page.getByText('Auftrag WO-2026-0004 ist bereits abgeschlossen. Board aktualisiert.')).toBeVisible()
+    await settledToast(page, 'Auftrag WO-2026-0004 ist bereits abgeschlossen. Board aktualisiert.')
     await testInfo.attach('aut-1871-order-closed-toast-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
