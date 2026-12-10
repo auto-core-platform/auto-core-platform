@@ -74,8 +74,18 @@ describe('VendorService', () => {
         tenant_id: 'tenant-1',
         name: 'Händler ums Eck',
         email: undefined,
-        account_number: undefined,
+        account_number: null,
       });
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+    });
+
+    it('stores a blank account number as null without a uniqueness lookup', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-blank' });
+      await service.create({ name: 'Händler ums Eck', accountNumber: '   ' });
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        account_number: null,
+      });
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
     });
 
     it('omits supportedBrands connect when brandIds is empty', async () => {
