@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildQuickAssignTargets, buildWorkshopBoardColumns } from './workshop-board-model'
+import {
+  buildQuickAssignTargets,
+  buildWorkshopBoardColumns,
+  buildWorkshopBoardStatusColumns,
+} from './workshop-board-model'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -92,5 +96,44 @@ describe('workshop-board-model', () => {
   it('omits the reassign column when all resources are known', () => {
     const columns = buildWorkshopBoardColumns('mechanic', [{ id: 'm1', name: 'A' }], [order], 'U', 'R')
     expect(columns.some((c) => c.id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID)).toBe(false)
+  })
+})
+
+describe('status columns', () => {
+  const o = (id: string, patch: Partial<BoardOrder>): BoardOrder => ({ ...order, id, ...patch })
+  const labelOf = (id: string) => id
+
+  it('maps statuses to the five lanes and counts every order once', () => {
+    const orders = [
+      o('a', { status: 'SCHEDULED' }),
+      o('b', { status: 'INTAKE' }),
+      o('c', { status: 'IN_PROGRESS' }),
+      o('d', { status: 'COMPLETED' }),
+    ]
+    const cols = buildWorkshopBoardStatusColumns(orders, labelOf)
+    expect(cols.map((c) => [c.id, c.orders.map((x) => x.id)])).toEqual([
+      ['scheduled', ['a']],
+      ['intake', ['b']],
+      ['inProgress', ['c']],
+      ['waiting', []],
+      ['done', ['d']],
+    ])
+  })
+
+  it('puts parts shortage, waiting parts and open customer approval under waiting', () => {
+    const orders = [
+      o('s', { status: 'IN_PROGRESS', partsStatus: 'SHORTAGE' }),
+      o('w', { status: 'INTAKE', partsStatus: 'WAITING' }),
+      o('c', {
+        status: 'IN_PROGRESS',
+        tasks: [{ id: 't', title: 'x', status: 'WAITING_CUSTOMER', mechanicId: null, lineItems: [] }],
+      }),
+      o('ready', { status: 'IN_PROGRESS', partsStatus: 'READY' }),
+      o('done', { status: 'COMPLETED', partsStatus: 'WAITING' }),
+    ]
+    const cols = buildWorkshopBoardStatusColumns(orders, labelOf)
+    expect(cols.find((c) => c.id === 'waiting')?.orders.map((x) => x.id).sort()).toEqual(['c', 's', 'w'])
+    expect(cols.find((c) => c.id === 'inProgress')?.orders.map((x) => x.id)).toEqual(['ready'])
+    expect(cols.find((c) => c.id === 'done')?.orders.map((x) => x.id)).toEqual(['done'])
   })
 })

@@ -20,7 +20,8 @@ import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
-import { buildQuickAssignTargets, buildWorkshopBoardColumns, pickBoardResources } from './workshop-board-model'
+import { buildQuickAssignTargets } from './workshop-board-model'
+import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
 import { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
@@ -67,7 +68,10 @@ export default function WorkshopBoard() {
   }, [viewMode])
 
   const boardDay = useBoardDay()
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(boardDay.date)
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
+    boardDay.date,
+    viewMode === 'status',
+  )
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
@@ -75,8 +79,6 @@ export default function WorkshopBoard() {
     () => buildQuickAssignTargets(resourcesData),
     [resourcesData],
   )
-
-  const resources = React.useMemo(() => pickBoardResources(resourcesData, viewMode), [resourcesData, viewMode])
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
 
@@ -93,15 +95,11 @@ export default function WorkshopBoard() {
     cancelHandover,
   } = useWorkshopBoardAssignment(viewMode, handoverContext)
 
-  const columns = React.useMemo(
-    () => buildWorkshopBoardColumns(
-        viewMode,
-        resources,
-        orders,
-        t('board.unassigned'),
-        t('board.reassign.title'),
-      ),
-    [resources, orders, viewMode, t],
+  const { columns, showEmptyResources, lanesAssignable } = useWorkshopBoardLanes(
+    viewMode,
+    resourcesData,
+    orders,
+    canAssign,
   )
 
   const accessibility = React.useMemo(
@@ -145,7 +143,7 @@ export default function WorkshopBoard() {
             onClear={urlState.clearFilters}
           />
 
-          {resources.length === 0 && <WorkshopBoardEmptyResources mode={viewMode} />}
+          {showEmptyResources && <WorkshopBoardEmptyResources mode={viewMode} />}
 
           <DndContext
             sensors={sensors}
@@ -173,7 +171,7 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
-                  canAssign={canAssign}
+                  canAssign={lanesAssignable}
                 />
               ))}
             </HorizontalScrollArea>

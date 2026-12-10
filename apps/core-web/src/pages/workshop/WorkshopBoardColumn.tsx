@@ -17,6 +17,8 @@ import {
   workshopBoardUnassignedColumnClassName,
 } from './workshop-board-column-styles'
 
+const WORKSHOP_BOARD_WAITING_COLUMN_ID = 'waiting'
+
 function boardColumnTestId(id: string) {
   if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
   if (id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return 'reassign'
@@ -28,12 +30,14 @@ function WorkshopBoardColumnHeader({
   count,
   isReassign,
   isUnassigned,
+  isWaiting,
   isMoveTarget,
 }: {
   label: string
   count: number
   isReassign: boolean
   isUnassigned: boolean
+  isWaiting: boolean
   isMoveTarget: boolean
 }) {
   const { t } = useTranslation('workshop')
@@ -43,6 +47,11 @@ function WorkshopBoardColumnHeader({
       {isReassign && (
         <InfoHint label={t('board.reassign.hintAria')} side="bottom">
           {t('board.reassign.info')}
+        </InfoHint>
+      )}
+      {isWaiting && (
+        <InfoHint label={t('board.statusWaitingHintAria')} side="bottom">
+          {t('board.statusWaitingHint')}
         </InfoHint>
       )}
       {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
@@ -110,6 +119,7 @@ export function WorkshopBoardColumn({
         count={orders.length}
         isReassign={isReassign}
         isUnassigned={isUnassigned}
+        isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
 

@@ -57,6 +57,7 @@ export const DE_WORKSHOP = {
   planner: {
     page: deWorkshop.planner.page,
     createSheet: deWorkshop.planner.createSheet,
+    onlineRequest: deWorkshop.planner.onlineRequest,
     viewMode: deWorkshop.planner.viewMode,
     grid: deWorkshop.planner.grid,
     overlap: deWorkshop.planner.overlap,

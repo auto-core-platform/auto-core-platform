@@ -223,6 +223,44 @@ describe('WorkshopBoardService.getBoardActive', () => {
   });
 });
 
+describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
+  function build(findMany: jest.Mock) {
+    const prisma = {
+      workshopOrder: { findMany },
+      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+  }
+
+  it('adds only orders finished on the board day, still scoped to tenant and site', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).getBoardActive('2026-12-07', true);
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(where.OR).toHaveLength(2);
+    expect(where.OR[1].status.in).toEqual(['COMPLETED', 'INVOICED']);
+    // Vienna is UTC+1 in December: the day runs from 2026-12-06T23:00Z to 2026-12-07T23:00Z.
+    expect(where.OR[1].updatedAt).toEqual({
+      gte: new Date('2026-12-06T23:00:00.000Z'),
+      lt: new Date('2026-12-07T23:00:00.000Z'),
+    });
+  });
+
+  it('keeps finished orders out by default', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).getBoardActive('2026-12-07');
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.status.in).toEqual(['SCHEDULED', 'INTAKE', 'IN_PROGRESS']);
+  });
+});
+
 describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
   it.each([
     'WORKSHOP_MANAGER',

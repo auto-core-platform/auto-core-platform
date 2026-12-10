@@ -2,6 +2,7 @@ import {
   IsNotEmpty,
   IsEmail,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -91,4 +92,8 @@ export class UpdateVendorDto {
   @MaxLength(16)
   @IsOptional()
   bic?: string | null;
+
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
 }
