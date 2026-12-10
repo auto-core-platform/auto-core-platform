@@ -1,3 +1,4 @@
+import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
 
 export function number(value: string | null | undefined, suffix = '', missing = '—'): string {
@@ -24,4 +25,13 @@ export function dateDaysAgo(days: number): string {
   const date = new Date()
   date.setDate(date.getDate() - days)
   return localIsoDate(date)
+}
+
+/**
+ * Splits a report into body rows and the period sum. With week/month grouping the period itself labels each row,
+ * so the sum is left out when only one period exists (it would repeat that row).
+ */
+export function splitKpiRows(report: WorkshopKpiReport): { rows: WorkshopKpiReport['data']; totals: WorkshopKpiReport['totals'] | null; periodGrouped: boolean } {
+  const periodGrouped = report.meta.groupBy !== 'mechanic'
+  return { rows: report.data, totals: periodGrouped && report.data.length === 1 ? null : report.totals, periodGrouped }
 }

@@ -172,3 +172,51 @@ describe('KPI period on screen', () => {
 })
 
 
+
+describe('KPI period grouping labels (AUT-1971)', () => {
+  const weekRows = ['2026-W44', '2026-W45'].map((period, index) => ({ ...row, key: period, period, mechanic_id: null, mechanic_name: null, mechanic_inactive: false, sold_hours: String(index) }))
+  const totals = { ...row, key: 'total', period: '2026-11-01 – 2026-11-30', mechanic_id: null, mechanic_name: null, mechanic_inactive: false }
+  const weekReport = (data: typeof weekRows, groupBy: 'week' | 'month' = 'week'): WorkshopKpiReport => ({
+    ...reportData, data, totals, meta: { ...reportData.meta, groupBy },
+  })
+
+  function renderReport(data: WorkshopKpiReport) {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    return screen.getAllByRole('table')[0]
+  }
+
+  it('WHEN grouped by week THEN rows are labelled by period and only the tfoot sum says Summe Zeitraum', () => {
+    const table = renderReport(weekReport(weekRows))
+
+    expect(within(table).queryByText('Gesamt')).not.toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: 'Mechaniker' })).not.toBeInTheDocument()
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(2)
+    expect(within(table).getByText('2026-W44')).toBeInTheDocument()
+    const footer = table.querySelector('tfoot') as HTMLElement
+    expect(within(footer).getByRole('rowheader')).toHaveTextContent('Summe Zeitraum · 01.11.2026 – 30.11.2026')
+  })
+
+  it('WHEN grouped by month with a single period THEN the sum is not repeated', () => {
+    const table = renderReport(weekReport(weekRows.slice(0, 1), 'month'))
+
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1)
+    expect(table.querySelector('tfoot')).toBeNull()
+  })
+
+  it('WHEN grouped by mechanic THEN the sum sits in a tfoot labelled Summe Zeitraum', () => {
+    const table = renderReport(reportData)
+
+    expect(within(table.querySelector('tfoot') as HTMLElement).getByRole('rowheader')).toHaveTextContent('Summe Zeitraum')
+    expect(within(table).queryByText('Gesamt')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the CSV is built THEN period rows carry no Gesamt label and the sum row says Summe Zeitraum once', () => {
+    const csv = serializeWorkshopKpiCsv(weekReport(weekRows), reportsT)
+    expect(csv).not.toContain('Gesamt')
+    expect(csv.split('Summe Zeitraum')).toHaveLength(2)
+    expect(serializeWorkshopKpiCsv(weekReport(weekRows.slice(0, 1), 'month'), reportsT)).not.toContain('Summe Zeitraum')
+  })
+})
