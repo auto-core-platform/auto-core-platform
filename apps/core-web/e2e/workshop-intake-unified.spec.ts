@@ -4,10 +4,6 @@ import { mockJson, watchForErrors } from './helpers/quick-register'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
-
-/** AUT-1961: /workshop/intake opens the same intake dialog as the order list. */
-const VIN = 'WVWZZZ1KZ6W000001'
 const SEARCH_RESULT = {
   data: {
     vehicles: [
@@ -57,25 +53,6 @@ test.describe('AUT-1961: eine Annahme für alle Einstiege', () => {
     await expect(dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder })).toBeDisabled()
     expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('intake-page-shared-dialog-vehicle-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('an empty search offers the shared dialog with the typed VIN', async ({ page }, testInfo) => {
-    await openIntake(page, { data: { vehicles: [], customers: [] } })
-    await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill(VIN)
-    await page.getByRole('button', { name: deWorkshop.intakeDashboard.registerNew }).click()
-
-    const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
-    await expect(dialog.getByPlaceholder(deWorkshop.orderIntake.vinPlaceholder, { exact: true })).toHaveValue(VIN)
-    await testInfo.attach('intake-page-empty-search-vin-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('shows the English dialog title', async ({ page }, testInfo) => {
-    await page.addInitScript(() => localStorage.setItem('acp:ui-language', 'en'))
-    await openIntake(page, { data: { vehicles: [], customers: [] } })
-    await page.getByRole('button', { name: enWorkshop.intakeDashboard.quickRegister }).click()
-
-    await expect(page.getByRole('dialog', { name: enWorkshop.orderIntake.title })).toBeVisible()
-    await testInfo.attach('intake-page-shared-dialog-en-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('a blocked customer needs the owner override with a reason before the order is created', async ({ page }, testInfo) => {

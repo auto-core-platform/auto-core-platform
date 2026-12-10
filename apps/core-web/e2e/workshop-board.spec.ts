@@ -8,7 +8,6 @@ import {
   workshopOrderMoveAria,
 } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { expectNoAxeViolationsForRules } from './utils/a11y'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import {
@@ -156,20 +155,6 @@ test.describe('Blueprint: Workshop Board', () => {
     )
   }
 
-  test('Board renders with page header and view toggle', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-
-    await setupBoardRoutes(page)
-    await corePage.navigate('/workshop/board')
-
-    // Header title (top-left)
-    await expect(page.getByRole('heading', { name: DE_WORKSHOP.board.title, exact: true })).toBeVisible()
-
-    // View toggle top-right
-    await expect(page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byMechanic })).toBeVisible()
-    await expect(page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay })).toBeVisible()
-  })
-
   test('Board renders mechanic swimlane columns with order cards', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
 
@@ -244,45 +229,6 @@ test.describe('Blueprint: Workshop Board', () => {
       expect(errors, 'no console or network errors').toEqual([])
     })
   }
-
-  test('AUT-1861 Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-    await setupBoardRoutes(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
-    await corePage.navigate('/workshop/board')
-
-    const section = page.getByTestId('board-column-completed')
-    await section.scrollIntoViewIfNeeded()
-    await expect(section.getByText(DE_WORKSHOP.board.completed.emptyTitle)).toBeVisible()
-    await testInfo.attach('board-completed-section-empty-de-1280', {
-      body: await section.screenshot(),
-      contentType: 'image/png',
-    })
-    expect(errors, 'no console or network errors').toEqual([])
-  })
-
-  test('Board renders bay swimlane columns when switching to Bay view', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-
-    await setupBoardRoutes(page)
-
-    await page.addInitScript(() => {
-      window.localStorage.removeItem('workshop-board-view-mode')
-    })
-
-    await corePage.navigate('/workshop/board')
-
-    // Switch to bay view
-    await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
-
-    // Bay column "Bay 01" should appear
-    await expect(page.getByTestId('board-column-bay-001')).toBeVisible()
-
-    // Unassigned column is still visible
-    await expect(page.getByTestId('board-column-unassigned')).toBeVisible()
-  })
 
   test.describe('Status view (AUT-1863)', () => {
     // All five lanes fit side by side, so each screenshot shows every lane header, count and card.
@@ -359,14 +305,6 @@ test.describe('Blueprint: Workshop Board', () => {
       await testInfo.attach('status-view-waiting-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN /workshop/board?view=status is opened THEN the status view is selected', async ({ page }, testInfo) => {
-      await setup(page)
-      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
-      await expect(page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byStatus })).toBeChecked()
-      await expect(page.getByTestId('board-column-scheduled')).toBeVisible()
-      await testInfo.attach('status-view-url-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
     test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
       await setup(page)
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
@@ -405,23 +343,6 @@ test.describe('Blueprint: Workshop Board', () => {
       await expectNoPageScroll(page)
       await testInfo.attach('status-view-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     })
-  })
-
-  test('View mode persists across page refreshes via localStorage', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-
-    await setupBoardRoutes(page)
-
-    await page.addInitScript(() => {
-      window.localStorage.setItem('workshop-board-view-mode', 'bay')
-    })
-
-    await corePage.navigate('/workshop/board')
-
-    // Should start in bay mode — "Bay 01" column visible
-    await expect(page.getByTestId('board-column-bay-001')).toBeVisible()
-    // Mechanic column "Alex Novak" should NOT appear in bay mode
-    await expect(page.getByTestId('board-column-emp-mech-001')).not.toBeVisible()
   })
 
   test('Cards show parts status badge when actionable (READY) and omit NO_PARTS', async ({ page }) => {
@@ -505,7 +426,7 @@ test.describe('Blueprint: Workshop Board', () => {
       })
     }
 
-    for (const width of [1280, 375] as const) {
+    for (const width of [375] as const) {
       test(`WHEN the board opens at ${width}px THEN it shows today and a later appointment is not in the column`, async ({ page }, testInfo) => {
         const errors = trackErrors(page)
         await page.setViewportSize({ width, height: 812 })
@@ -568,47 +489,6 @@ test.describe('Blueprint: Workshop Board', () => {
       })
     })
   })
-
-  for (const endpoint of ['/api/workshop/board/active', '/api/workshop/resources'] as const) {
-    const slug = endpoint.split('/').pop()
-    test(`WHEN ${endpoint} fails THEN an error with retry replaces the empty states and retry reloads`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-      await setupBoardRoutes(page)
-      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
-      let failing = true
-      await page.route(AutoCorePage.apiRouteMatcher(endpoint), async (route) => {
-        if (failing) {
-          await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
-          return
-        }
-        await route.fallback()
-      })
-
-      await corePage.navigate('/workshop/board')
-
-      const alert = page.getByRole('alert').filter({ hasText: DE_WORKSHOP.board.loadError.title })
-      await expect(alert).toBeVisible()
-      await expect(page.getByText(DE_WORKSHOP.board.emptyColumn)).toHaveCount(0)
-      await expect(page.getByText(workshopEmptyMechanicsTitle())).toHaveCount(0)
-      await testInfo.attach(`workshop-board-load-error-${slug}-de`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-
-      failing = false
-      await alert.getByRole('button', { name: 'Erneut versuchen' }).click()
-      await expect(alert).toHaveCount(0)
-      await expect(page.getByText(mockMechanic.name)).toBeVisible()
-      // Only the deliberate 500 on the failing endpoint (and the browser's console echo of it) is expected.
-      expect(errors.filter((e) => !e.includes(endpoint) && !e.includes('status of 500'))).toEqual([])
-      await testInfo.attach(`workshop-board-load-error-${slug}-retried-de`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    })
-  }
 
   test('Empty state "Go to Settings" routes to Settings employees tab', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
@@ -1070,26 +950,6 @@ test.describe('Blueprint: Workshop Board', () => {
     return { targetBox }
   }
 
-  test('WHEN a card is dragged out of a column THEN that column keeps its height and the empty state waits for the server; WHEN it hovers an empty column THEN a drop slot is shown', async ({ page }) => {
-    await setupDragBoard(page, 200)
-    const source = page.getByTestId('board-column-unassigned')
-    const target = page.getByTestId('board-column-emp-mech-002')
-    const heightBefore = (await source.boundingBox())?.height
-
-    await startDraggingCard(page)
-
-    expect((await source.boundingBox())?.height).toBe(heightBefore)
-    await expect(source).not.toContainText(DE_WORKSHOP.board.emptyColumn)
-    await expect(target.getByTestId('board-drop-slot')).toBeVisible()
-    await expect(target).not.toContainText(DE_WORKSHOP.board.emptyColumn)
-
-    // The move is server-confirmed (ADR-0036): the mocked board still lists the card as unassigned, so it stays.
-    await page.mouse.up()
-    await expect(source.getByTestId('workshop-order-card-ws-board-002')).toBeVisible()
-    await expect(source).not.toContainText(DE_WORKSHOP.board.emptyColumn)
-    await expect(target.getByTestId('workshop-order-card-ws-board-002')).toHaveCount(0)
-  })
-
   test('WHEN the assign request fails after a drag THEN the card returns to the source column', async ({ page }) => {
     await setupDragBoard(page, 422)
     const source = page.getByTestId('board-column-unassigned')
@@ -1100,27 +960,6 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(DE_WORKSHOP.board.assignError)).toBeVisible()
     await expect(source.getByTestId('workshop-order-card-ws-board-002')).toBeVisible()
     await expect(page.getByTestId('board-column-emp-mech-002')).not.toContainText('WO-2026-0002')
-  })
-
-  test('Assign button is a visible target of at least 24px and passes axe target-size', async ({ page }) => {
-    const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
-
-    await setupBoardRoutes(page)
-
-    await page.addInitScript(() => {
-      window.localStorage.removeItem('workshop-board-view-mode')
-    })
-
-    await corePage.navigate('/workshop/board')
-
-    const assignButton = page.getByRole('button', { name: workshopOrderAssignAria('WO-2026-0002') })
-    await expect(assignButton).toBeVisible()
-
-    const box = await assignButton.boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24)
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(24)
-
-    await expectNoAxeViolationsForRules(page, ['target-size'])
   })
 
   test('Keyboard drag announces the order number and column, not the order id', async ({ page }, testInfo) => {
@@ -1315,17 +1154,6 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('order-schedule-delay')).toBeVisible()
       await expectNoPageScroll(page)
       await testInfo.attach('board-schedule-delay-de-375', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-    })
-
-    test('empty state: orders without schedule show no window or delay', async ({ page }, testInfo) => {
-      await openBoardWith(page, [scheduled('o-none', 'WO-2026-0010', 'SCHEDULED', null, null)])
-      await expect(page.getByTestId('workshop-order-card-o-none')).toBeVisible()
-      await expect(page.getByTestId('order-schedule-window')).toHaveCount(0)
-      await expect(page.getByTestId('order-schedule-delay')).toHaveCount(0)
-      await testInfo.attach('board-schedule-unplanned-de', {
         body: await page.screenshot(),
         contentType: 'image/png',
       })

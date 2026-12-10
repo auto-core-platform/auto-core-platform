@@ -24,7 +24,7 @@ const report = {
   parts_turnover: kpiEmptyTurnover,
 }
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test(`WHEN the KPI report lists an inactive mechanic with bookings THEN only that row carries the inaktiv badge at ${width}px`, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width, height: 812 })

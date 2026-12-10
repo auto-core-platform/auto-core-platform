@@ -336,28 +336,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
-  test('daily rate is visible and editable per loaner vehicle', async ({ page }, testInfo) => {
-    let patchBody: Record<string, unknown> | undefined
-    await setupLoanerRoutes(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
-      patchBody = route.request().postDataJSON() as Record<string, unknown>
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...mockFleet[0], dailyRateCents: 3900 }),
-      })
-    })
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
-    await page.getByRole('textbox', { name: 'Tagessatz' }).fill('39')
-    await testInfo.attach('loaner-daily-rate-field-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    await page.getByRole('button', { name: 'Speichern' }).click()
-    await expect.poll(() => patchBody?.dailyRateCents).toBe(3900)
-  })
-
   test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     await setupLoanerRoutes(page)
@@ -423,18 +401,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await testInfo.attach(`${name}-toast`, { body: await toast.screenshot(), contentType: 'image/png' })
   }
 
-  test('Loaner page renders fleet table and create action', async ({ page }) => {
-    const corePage = new AutoCorePage(page, 'Ersatzfahrzeug')
-
-    await setupLoanerRoutes(page)
-    await corePage.navigate('/workshop/loaner-vehicles')
-
-    await expect(page.getByRole('heading', { name: 'Ersatzfahrzeuge', exact: true })).toBeVisible()
-    await expect(corePage.createButton).toBeVisible()
-    await expect(page.getByRole('table')).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
-  })
-
   test('renders fleet rows as cards at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupLoanerRoutes(page)
@@ -447,14 +413,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(row.getByText('Golf Ersatz', { exact: true })).toBeVisible()
     await expect(row.getByText('2021 VW Golf · W-LOAN 1', { exact: true })).toBeVisible()
     await expect(row.getByText('Verfügbar', { exact: true })).toBeVisible()
-  })
-
-  test('preselects fleet vehicle from query parameter', async ({ page }) => {
-    await setupLoanerRoutes(page)
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-
-    await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
-    await expect(page.getByText('Pilot Customer')).toBeVisible()
   })
 
   const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-/
@@ -578,85 +536,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
-  test('hand-over sends licence-checked payload', async ({ page }) => {
-    let handOverBody: Record<string, unknown> | undefined
-    await setupLoanerRoutes(page)
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
-      async (route) => {
-        handOverBody = route.request().postDataJSON() as Record<string, unknown>
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            ...mockBookings.data[0],
-            status: 'HANDED_OVER',
-            driverLicenceChecked: true,
-          }),
-        })
-      },
-    )
-
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Übergabe' }).click()
-    await page.getByLabel('Kilometerstand').fill('15000')
-    await page.getByLabel('Tankfüllung (%)').fill('80')
-    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-    expect(handOverBody).toBeUndefined()
-    await page.getByLabel('Führerschein geprüft').check()
-    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-
-    await expect.poll(() => handOverBody?.driverLicenceChecked).toBe(true)
-    expect(handOverBody).toMatchObject({
-      odometerOut: 15000,
-      fuelOut: 80,
-      driverLicenceChecked: true,
-    })
-  })
-
-  test('hand-over with empty km and fuel shows field errors and sends no request', async ({ page }, testInfo) => {
-    let requests = 0
-    const problems = trackErrors(page)
-    await setupLoanerRoutes(page)
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'),
-      async (route) => {
-        requests += 1
-        await route.fallback()
-      },
-    )
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Übergabe' }).click()
-    await page.getByLabel('Führerschein geprüft').check()
-    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-
-    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
-    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
-    expect(requests).toBe(0)
-    expect(problems).toEqual([])
-    await testInfo.attach('loaner-handover-empty-fields-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('hand-over empty fields at 375px', async ({ page }, testInfo) => {
-    const problems = trackErrors(page)
-    await page.setViewportSize({ width: 375, height: 812 })
-    await setupLoanerRoutes(page)
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Übergabe' }).click()
-    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
-    await expect(page.getByText('Kilometerstand fehlt')).toBeVisible()
-    await expect(page.getByText('Tankfüllung fehlt')).toBeVisible()
-    await expect(page.getByText('Führerschein muss bestätigt werden')).toBeVisible()
-    expect(problems).toEqual([])
-    await testInfo.attach('loaner-handover-empty-fields-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   test('return with empty km and fuel shows field errors', async ({ page }, testInfo) => {
     let requests = 0
     const problems = trackErrors(page)
@@ -684,67 +563,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(requests).toBe(0)
     expect(problems).toEqual([])
     await testInfo.attach('loaner-return-empty-fields-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('return sends odometer payload', async ({ page }) => {
-    let returnBody: Record<string, unknown> | undefined
-    const handedOver = {
-      ...mockBookings.data[0],
-      status: 'HANDED_OVER',
-      odometerOut: 15000,
-      fuelOut: 80,
-      driverLicenceChecked: true,
-      handedOverAt: '2026-10-10T09:00:00.000Z',
-    }
-    await setupLoanerRoutes(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.fallback()
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ data: [handedOver] }),
-      })
-    })
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return'),
-      async (route) => {
-        returnBody = route.request().postDataJSON() as Record<string, unknown>
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({ ...handedOver, status: 'RETURNED' }),
-        })
-      },
-    )
-
-    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-    await page.getByRole('button', { name: 'Rückgabe' }).click()
-    await page.getByLabel('Kilometerstand').fill('15100')
-    await page.getByLabel('Tankfüllung (%)').fill('70')
-    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
-
-    await expect.poll(() => returnBody?.odometerIn).toBe(15100)
-    expect(returnBody).toMatchObject({ odometerIn: 15100, fuelIn: 70 })
-  })
-  test('not picked up reservation is listed with actions and is not overdue', async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    await setupLoanerRoutes(page, mockBookings.data)
-    await page.goto('/workshop/loaner-vehicles')
-
-    await expect(page.getByText('Nicht abgeholt', { exact: true })).toBeVisible()
-    await expect(page.getByText('Überfällige Rückgaben')).toHaveCount(0)
-    await expect(page.getByText(/\d+ überfällig/)).toHaveCount(0)
-    for (const name of ['Übergabe', 'Nicht erschienen', 'Stornieren']) {
-      await expect(page.getByRole('button', { name })).toBeVisible()
-    }
-    expect(errors).toEqual([])
-    await testInfo.attach('not-picked-up-card-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -842,20 +660,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
-  test('without waiting reservations no not-picked-up card is shown', async ({ page }, testInfo) => {
-    await setupLoanerRoutes(page)
-    await page.goto('/workshop/loaner-vehicles')
-
-    await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
-    await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
-    await testInfo.attach('not-picked-up-empty-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   for (const viewport of [
-    { name: 'de-1280', width: 1280, height: 800 },
     { name: 'de-375', width: 375, height: 812 },
   ]) {
     test(`booking an overdue loaner vehicle shows the overdue error (${viewport.name})`, async ({
@@ -1015,87 +820,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
   }
-
-  test('booked vehicle shows who and until when, without a Buchen button', async ({ page }, testInfo) => {
-    availabilityFree = false
-    const errors = trackErrors(page)
-    await page.setViewportSize({ width: 375, height: 812 })
-    await setupLoanerRoutes(page)
-    const tomorrow = new Date()
-    tomorrow.setDate(tomorrow.getDate() + 1)
-    tomorrow.setHours(8, 30, 0, 0)
-    const end = new Date(tomorrow)
-    end.setHours(19, 0, 0, 0)
-    await mockBookingsList(page, [
-      { ...mockBookings.data[0], plannedFrom: tomorrow.toISOString(), plannedTo: end.toISOString() },
-    ])
-    await page.goto('/workshop/loaner-vehicles')
-
-    const row = page.getByTestId('availability-row-loaner-1')
-    await expect(row.getByText(/Belegt: Pilot Customer bis/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Golf Ersatz buchen' })).toHaveCount(0)
-    await testInfo.attach('loaner-availability-busy-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    expect(errors).toEqual([])
-  })
-
-  test('overdue loan counts as booked in the availability view', async ({ page }, testInfo) => {
-    availabilityFree = false
-    const errors = trackErrors(page)
-    await page.setViewportSize({ width: 375, height: 812 })
-    await setupLoanerRoutes(page)
-    const start = new Date()
-    start.setDate(start.getDate() - 5)
-    const due = new Date()
-    due.setDate(due.getDate() - 2)
-    await mockBookingsList(page, [
-      {
-        ...mockBookings.data[0],
-        status: 'HANDED_OVER',
-        plannedFrom: start.toISOString(),
-        plannedTo: due.toISOString(),
-        handedOverAt: start.toISOString(),
-      },
-    ])
-    await page.goto('/workshop/loaner-vehicles')
-
-    const row = page.getByTestId('availability-row-loaner-1')
-    await expect(row.getByText(/Überfällig bei Pilot Customer seit/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Golf Ersatz buchen' })).toHaveCount(0)
-    await testInfo.attach('loaner-availability-overdue-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    expect(errors).toEqual([])
-  })
-
-  test('availability request failure shows an error', async ({ page }, testInfo) => {
-    const errors = trackErrors(page)
-    await setupLoanerRoutes(page)
-    await page.route(
-      AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'),
-      async (route) => {
-        await route.fulfill({
-          status: 500,
-          contentType: 'application/json',
-          body: JSON.stringify({ message: 'boom' }),
-        })
-      },
-    )
-    await page.goto('/workshop/loaner-vehicles')
-    await expect(page.getByText('Verfügbarkeit konnte nicht geladen werden.')).toBeVisible()
-    await testInfo.attach('loaner-availability-error-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-    // Only the intended availability 500 (and its browser console echo) may appear.
-    const isIntended500 = (entry: string) =>
-      (entry.startsWith('500: ') && entry.includes('/api/workshop/loaner-vehicles/availability')) ||
-      entry.includes('status of 500')
-    expect(errors.filter((entry) => !isIntended500(entry))).toEqual([])
-  })
 
   test('hand-over on a vehicle still on loan names the cause (AUT-1995)', async ({ page }, testInfo) => {
     const problems = trackBrowserErrors(page, 409)

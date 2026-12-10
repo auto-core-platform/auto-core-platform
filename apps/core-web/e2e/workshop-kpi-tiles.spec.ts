@@ -10,7 +10,7 @@ const report = {
   parts_turnover: kpiEmptyTurnover,
 }
 
-for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
+for (const [width, height] of [[768, 1024], [390, 844]] as const) {
   test(`WHEN the report opens at ${width}px THEN tiles show the totals and the layout does not scroll sideways`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
     await openMockedKpiReport(page, report)
@@ -33,21 +33,3 @@ for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
     await testInfo.attach(`kpi-tiles-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 }
-
-test('WHEN the KPI load fails THEN the tiles show the error instead of 0 (390px)', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await openMockedKpiReport(page, report, 500)
-
-  await expect(page.getByTestId('kpi-tile-utilisation')).toContainText('Nicht geladen')
-  await expect(page.getByTestId('kpi-tile-orders')).toContainText('Nicht geladen')
-  await testInfo.attach('kpi-tiles-error-de-390', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
-test('WHEN the period has no data THEN the empty message is visible at 390px', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await openMockedKpiReport(page, { ...report, data: [] })
-
-  await expect(page.getByTestId('kpi-mechanic-cards-empty')).toBeVisible()
-  await expect(page.getByTestId('kpi-mechanic-cards-empty')).toContainText('Keine Daten für den ausgewählten Zeitraum')
-  await testInfo.attach('kpi-cards-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' })
-})

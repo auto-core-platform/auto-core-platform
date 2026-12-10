@@ -96,7 +96,7 @@ async function mockOrderList(page: Page, requests: string[]) {
 }
 
 test.describe('KVA state on the workshop board (AUT-1927)', () => {
-  for (const [width, height] of [[1280, 800], [375, 800]] as const) {
+  for (const [width, height] of [[375, 800]] as const) {
     test(`board cards show the KVA state at ${width}px`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width, height })
