@@ -234,6 +234,18 @@ describe('VehiclePersistenceService', () => {
     expect(include.sales.where).toEqual(siteScope);
   });
 
+  it('loads the invoice reference of each sale for the Gewährleistung links', async () => {
+    await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
+
+    const { include } = prisma.vehicle.findFirst.mock.calls[0][0];
+
+    expect(include.sales.include.invoice.select).toEqual({
+      id: true,
+      invoice_number: true,
+      tax_mode: true,
+    });
+  });
+
   it('loads the active parties and open service-due notices inside the tenant', async () => {
     await service.findVehicleDetail('vehicle-1', tenantId, [siteId]);
 
@@ -320,6 +332,39 @@ describe('VehiclePersistenceService', () => {
     });
   });
 
+  it('finds the vehicles whose latest contact carries the asked outcome', async () => {
+    prisma.pickerlContactLog.findMany
+      .mockResolvedValueOnce([{ vehicle_id: 'v-1' }, { vehicle_id: 'v-2' }])
+      .mockResolvedValueOnce([
+        { vehicle_id: 'v-1', due_month: '2026-12', outcome: 'NO_ANSWER' },
+        { vehicle_id: 'v-2', due_month: null, outcome: 'REACHED' },
+        { vehicle_id: 'v-2', due_month: '2026-11', outcome: 'NO_ANSWER' },
+      ]);
+
+    await expect(
+      service.findPickerlLatestOutcomeMatches(tenantId, 'NO_ANSWER'),
+    ).resolves.toEqual([
+      { vehicleId: 'v-1', dueMonth: '2026-12' },
+      { vehicleId: 'v-2', dueMonth: '2026-11' },
+    ]);
+    expect(prisma.pickerlContactLog.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: { tenant_id: tenantId, vehicle_id: { in: ['v-1', 'v-2'] } },
+        distinct: ['vehicle_id', 'due_month'],
+      }),
+    );
+  });
+
+  it('skips the latest-contact read when no log has the asked outcome', async () => {
+    prisma.pickerlContactLog.findMany.mockResolvedValueOnce([]);
+
+    await expect(
+      service.findPickerlLatestOutcomeMatches(tenantId, 'DECLINED'),
+    ).resolves.toEqual([]);
+    expect(prisma.pickerlContactLog.findMany).toHaveBeenCalledTimes(1);
+  });
+
   describe('findPickerlDueRankedPage', () => {
     const filter = {
       today: new Date(Date.UTC(2026, 11, 9, 12)),
@@ -327,8 +372,8 @@ describe('VehiclePersistenceService', () => {
     };
 
     it('reads only the buckets a page overlaps and totals all of them', async () => {
-      // OVERDUE 3, DUE_SOON 2, OK 4, UNKNOWN with due 0, UNKNOWN without 1.
-      [3, 2, 4, 0, 1].forEach((count) =>
+      // OVERDUE 3, IN_GRACE 0, DUE_SOON 2, OK 4, UNKNOWN with due 0, UNKNOWN without 1.
+      [3, 0, 2, 4, 0, 1].forEach((count) =>
         prisma.vehicle.count.mockResolvedValueOnce(count),
       );
       prisma.vehicle.findMany
@@ -356,7 +401,7 @@ describe('VehiclePersistenceService', () => {
     });
 
     it('reads nothing for an offset past the end but still reports the total', async () => {
-      [3, 2, 4, 0, 1].forEach((count) =>
+      [3, 0, 2, 4, 0, 1].forEach((count) =>
         prisma.vehicle.count.mockResolvedValueOnce(count),
       );
 
@@ -378,7 +423,7 @@ describe('VehiclePersistenceService', () => {
         limit: 25,
       });
 
-      expect(prisma.vehicle.count).toHaveBeenCalledTimes(5);
+      expect(prisma.vehicle.count).toHaveBeenCalledTimes(6);
       for (const [args] of prisma.vehicle.count.mock.calls) {
         expect(JSON.stringify(args.where)).toContain(
           '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER"}',

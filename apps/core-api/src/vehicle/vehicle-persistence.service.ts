@@ -274,6 +274,11 @@ export class VehiclePersistenceService {
         sales: {
           where: { site_id: { in: authorizedSiteIds } },
           orderBy: { createdAt: 'desc' },
+          include: {
+            invoice: {
+              select: { id: true, invoice_number: true, tax_mode: true },
+            },
+          },
         },
         invoices: invoicesHistorySlice(historySlice),
         inspection_records: {
@@ -370,6 +375,35 @@ export class VehiclePersistenceService {
       select: { due_month: true },
     });
     return rows.flatMap((row) => (row.due_month ? [row.due_month] : []));
+  }
+
+  /**
+   * Vehicle/due month pairs whose latest contact (the one the list shows) has `outcome` (AUT-1812).
+   */
+  async findPickerlLatestOutcomeMatches(
+    tenantId: string,
+    outcome: 'NO_ANSWER' | 'DECLINED',
+  ): Promise<{ vehicleId: string; dueMonth: string | null }[]> {
+    const withOutcome = await this.prisma.pickerlContactLog.findMany({
+      where: { tenant_id: tenantId, outcome },
+      distinct: ['vehicle_id'],
+      select: { vehicle_id: true },
+    });
+    if (withOutcome.length === 0) {
+      return [];
+    }
+    const latest = await this.prisma.pickerlContactLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: { in: withOutcome.map((row) => row.vehicle_id) },
+      },
+      orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
+      distinct: ['vehicle_id', 'due_month'],
+      select: { vehicle_id: true, due_month: true, outcome: true },
+    });
+    return latest
+      .filter((row) => row.outcome === outcome)
+      .map((row) => ({ vehicleId: row.vehicle_id, dueMonth: row.due_month }));
   }
 
   /**

@@ -44,6 +44,7 @@ describe('pickerl due buckets (AUT-1820)', () => {
   it('lists the buckets in list order', () => {
     expect(ids({ today, windowEndDate: null })).toEqual([
       'OVERDUE',
+      'IN_GRACE',
       'DUE_SOON',
       'OK',
       'UNKNOWN_DUE',
@@ -53,6 +54,7 @@ describe('pickerl due buckets (AUT-1820)', () => {
 
   it.each([
     ['OVERDUE', ['OVERDUE']],
+    ['IN_GRACE', ['IN_GRACE']],
     ['DUE_SOON', ['DUE_SOON']],
     ['OK', ['OK']],
     ['UNKNOWN', ['UNKNOWN_DUE', 'UNKNOWN_NULL']],
@@ -76,8 +78,12 @@ describe('pickerl due buckets (AUT-1820)', () => {
     expect(where('OVERDUE', filter)).toContain(
       `{"pickerl_due_idx_legacy":{"lte":${todayIdx - 5}}}`,
     );
+    // The due month is over but the tolerance runs: IN_GRACE (AUT-1809), then DUE_SOON up to one month ahead.
+    expect(where('IN_GRACE', filter)).toContain(
+      `{"pickerl_due_idx_legacy":{"gte":${todayIdx - 4},"lte":${todayIdx - 1}}}`,
+    );
     expect(where('DUE_SOON', filter)).toContain(
-      `{"pickerl_due_idx_legacy":{"gte":${todayIdx - 4},"lte":${todayIdx + 1}}}`,
+      `{"pickerl_due_idx_legacy":{"gte":${todayIdx},"lte":${todayIdx + 1}}}`,
     );
     expect(where('OK', filter)).toContain(
       `{"pickerl_due_idx_legacy":{"gte":${todayIdx + 2}}}`,
@@ -128,6 +134,31 @@ describe('pickerl due buckets (AUT-1820)', () => {
     );
   });
 
+  it('keeps IN_GRACE in every window like OVERDUE', () => {
+    const windowEndDate = new Date(Date.UTC(2026, 11, 31, 23, 59, 59, 999));
+
+    expect(where('IN_GRACE', { today, windowEndDate })).not.toContain(
+      `"lte":${todayIdx}}}`,
+    );
+  });
+
+  it('matches the latest contact outcome for no_answer and declined', () => {
+    const filter = {
+      today,
+      windowEndDate: null,
+      contacted: 'no_answer' as const,
+      contactedOutcomeMatches: [
+        { vehicleId: 'v-1', dueMonth: '2026-12' },
+        { vehicleId: 'v-2', dueMonth: null },
+      ],
+    };
+
+    expect(where('DUE_SOON', filter)).toContain(
+      `{"OR":[{"id":"v-1","pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')}}]}`,
+    );
+    expect(where('UNKNOWN_NULL', filter)).toContain('{"id":{"in":["v-2"]}}');
+  });
+
   it('negates the contact match for contacted=no and keeps older_than to contacts before the cutoff', () => {
     const base = {
       today,
@@ -152,6 +183,6 @@ describe('pickerl due buckets (AUT-1820)', () => {
       { pickerl_due_idx_legacy: 'asc' },
       { id: 'asc' },
     ]);
-    expect(pickerlDueOrderBy(buckets[4], today)).toEqual([{ id: 'asc' }]);
+    expect(pickerlDueOrderBy(buckets[5], today)).toEqual([{ id: 'asc' }]);
   });
 });

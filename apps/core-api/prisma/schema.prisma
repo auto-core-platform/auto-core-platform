@@ -2300,10 +2300,19 @@ model Vendor {
   name              String
   email             String
   account_number    String
+  /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
+  iban              String?
+  bic               String?
   /// AUT-1537 payment terms: net days, Skonto days and Skonto percent. All null = default 30 days, no Skonto.
   payment_term_days Int?
   skonto_days       Int?
   skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
+  address_street    String?
+  address_zip       String?
+  address_city      String?
+  address_country   String?  @db.VarChar(2)
+  vat_id            String?
   supportedBrands   Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]

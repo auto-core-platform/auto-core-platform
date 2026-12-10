@@ -1474,10 +1474,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_ADDRESS_NOT_STORED": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VENDOR_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -2306,6 +2302,10 @@
     },
     "PICKERL_57A_PREP": {
       "public": false,
+      "params": []
+    },
+    "PICKERL_CONSENT_BLOCKED": {
+      "public": true,
       "params": []
     },
     "PICKERL_NO_CONSENT_REASON_REQUIRED": {
@@ -3466,6 +3466,14 @@
       "public": false,
       "params": []
     },
+    "VENDOR_BIC_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
@@ -3474,6 +3482,18 @@
         "vehiclePurchases",
         "vendorArticles"
       ]
+    },
+    "VENDOR_IBAN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VAT_ID_INVALID": {
+      "public": true,
+      "params": []
     },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
@@ -3540,6 +3560,10 @@
       "params": []
     },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
       "public": true,
       "params": []
     },

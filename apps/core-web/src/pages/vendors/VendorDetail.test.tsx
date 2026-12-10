@@ -14,6 +14,7 @@ vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
+  useVendorBankHistory: vi.fn(),
 }))
 
 vi.mock('@/api/brands', () => ({
@@ -152,6 +153,11 @@ describe('VendorDetail Price List & Articles integration', () => {
       data: mockArticles,
       isLoading: false,
     })
+    ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+    })
   })
 
   afterEach(() => {
@@ -182,10 +188,10 @@ describe('VendorDetail Price List & Articles integration', () => {
     )
   })
 
-  it('renders "Lieferanten-Artikelnummern" tab with mapped articles', () => {
+  it('renders "Artikel" tab with mapped articles', () => {
     renderComponent()
 
-    const tabTrigger = screen.getByRole('tab', { name: /Lieferanten-Artikelnummern/i })
+    const tabTrigger = screen.getByRole('tab', { name: /Artikel/i })
     expect(tabTrigger).toBeInTheDocument()
 
     fireEvent.click(tabTrigger)

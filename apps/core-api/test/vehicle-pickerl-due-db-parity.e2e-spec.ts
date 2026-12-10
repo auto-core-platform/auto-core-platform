@@ -1,3 +1,4 @@
+import type { PickerlContactOutcome } from '@prisma/client';
 import { INestApplication } from '@nestjs/common';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -35,6 +36,8 @@ const queries: VehiclePickerlQuery[] = [
   { window: 60 },
   { window: 90 },
   { status: 'OVERDUE' },
+  { status: 'IN_GRACE' },
+  { status: 'IN_GRACE', window: 30 },
   { status: 'DUE_SOON' },
   { status: 'OK' },
   { status: 'UNKNOWN' },
@@ -43,6 +46,8 @@ const queries: VehiclePickerlQuery[] = [
   { contacted: 'yes' },
   { contacted: 'no', window: 90 },
   { contacted: 'older_than', contactedDays: 30 },
+  { contacted: 'no_answer' },
+  { contacted: 'declined', window: 90 },
 ];
 
 describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
@@ -318,13 +323,17 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
       const stale = await prisma.vehicle.findFirstOrThrow({
         where: { tenant_id: tenantId, plate: 'P-REC-2026-11' },
       });
-      const logs: [string, string, Date][] = [
-        [contacted.id, '2026-12', day(2026, 12, 8)],
-        [old.id, '2027-03', day(2026, 10, 1)],
-        [stale.id, '2026-10', day(2026, 12, 8)],
-        [sameExpiry.id, '2026-12', day(2026, 11, 1)],
+      const logs: [string, string, Date, PickerlContactOutcome | null][] = [
+        [contacted.id, '2026-12', day(2026, 12, 8), 'NO_ANSWER'],
+        // Older than the latest contact: the list shows NO_ANSWER, not DECLINED.
+        [contacted.id, '2026-12', day(2026, 12, 1), 'DECLINED'],
+        [old.id, '2027-03', day(2026, 10, 1), 'DECLINED'],
+        [stale.id, '2026-10', day(2026, 12, 8), 'NO_ANSWER'],
+        [sameExpiry.id, '2026-12', day(2026, 11, 1), 'NO_ANSWER'],
+        // Newer REACHED contact supersedes the NO_ANSWER one.
+        [sameExpiry.id, '2026-12', day(2026, 11, 15), 'REACHED'],
       ];
-      for (const [vehicleId, dueMonth, contactedAt] of logs) {
+      for (const [vehicleId, dueMonth, contactedAt, outcome] of logs) {
         await prisma.pickerlContactLog.create({
           data: {
             tenant_id: tenantId,
@@ -333,6 +342,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
             due_month: dueMonth,
             contacted_at: contactedAt,
             channel: 'PHONE',
+            outcome,
           },
         });
       }
@@ -394,6 +404,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
           latest?.contacted_at ?? null,
           query,
           today,
+          latest?.outcome ?? null,
         );
       })
       .sort((left, right) =>
