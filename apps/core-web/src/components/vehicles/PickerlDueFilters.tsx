@@ -33,6 +33,7 @@ type PickerlDueFiltersProps = {
   contacted?: ContactedFilter
   contactedDays?: number
   followUp?: 'due'
+  hidden?: boolean
   setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>>
   resetPage: () => void
 }
@@ -43,6 +44,7 @@ export function PickerlDueFilters({
   contacted,
   contactedDays,
   followUp,
+  hidden = false,
   setColumnFilters,
   resetPage,
 }: PickerlDueFiltersProps) {
@@ -140,6 +142,22 @@ export function PickerlDueFilters({
         <SelectContent>
           <SelectItem value={FOLLOW_UP_ALL}>{t('pickerlDue.followUpAll')}</SelectItem>
           <SelectItem value="due">{t('pickerlDue.followUpDue')}</SelectItem>
+        </SelectContent>
+      </Select>
+
+      <Select
+        value={hidden ? 'hidden' : 'active'}
+        onValueChange={(value) => {
+          setColumnFilters((current) => upsertFilter(current, 'hidden', value === 'hidden' ? 'only' : null))
+          resetPage()
+        }}
+      >
+        <SelectTrigger aria-label={t('pickerlDue.viewAria')} className="w-[180px] max-sm:min-h-11">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="active">{t('pickerlDue.viewActive')}</SelectItem>
+          <SelectItem value="hidden">{t('pickerlDue.viewHidden')}</SelectItem>
         </SelectContent>
       </Select>
 

@@ -6,9 +6,14 @@ describe('VehiclePickerlDueService', () => {
   const siteId = 'site-1';
   const today = new Date('2026-10-13T12:00:00.000Z');
   let persistence: {
-    findPickerlCandidates: jest.Mock;
+    findPickerlContactDueMonths: jest.Mock;
+    findPickerlFollowUpDueMatches: jest.Mock;
+    findPickerlDueRankedPage: jest.Mock;
+    findPickerlVehiclesByIds: jest.Mock;
     findOpenPickerlOrders: jest.Mock;
     findPickerlContactLogs: jest.Mock;
+    findPickerlHiddenVehicles: jest.Mock;
+    findPickerlHiddenRows: jest.Mock;
   };
   let service: VehiclePickerlDueService;
   let pickerlBarriers: {
@@ -24,6 +29,11 @@ describe('VehiclePickerlDueService', () => {
   let prisma: {
     vehicle: { findFirst: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
+    pickerlHiddenVehicle: {
+      upsert: jest.Mock;
+      findFirst: jest.Mock;
+      deleteMany: jest.Mock;
+    };
     $transaction: jest.Mock;
   };
 
@@ -56,15 +66,22 @@ describe('VehiclePickerlDueService', () => {
 
   beforeEach(() => {
     persistence = {
-      findPickerlCandidates: jest.fn(),
+      findPickerlContactDueMonths: jest.fn().mockResolvedValue([]),
+      findPickerlFollowUpDueMatches: jest.fn().mockResolvedValue([]),
+      findPickerlDueRankedPage: jest.fn(),
+      findPickerlVehiclesByIds: jest.fn().mockResolvedValue([]),
       findOpenPickerlOrders: jest.fn(),
       findPickerlContactLogs: jest.fn().mockResolvedValue([]),
+      findPickerlHiddenVehicles: jest.fn().mockResolvedValue([]),
+      findPickerlHiddenRows: jest.fn().mockResolvedValue([]),
     };
     pickerlBarriers = {
       loadBarrierFlagsByVehicleIds: jest.fn().mockResolvedValue(new Map()),
     };
     customerConsent = {
-      loadPhonePickerlConsentByCustomerIds: jest.fn().mockResolvedValue(new Map()),
+      loadPhonePickerlConsentByCustomerIds: jest
+        .fn()
+        .mockResolvedValue(new Map()),
       revokePhonePickerlConsents: jest.fn(),
     };
     auditService = {
@@ -73,6 +90,11 @@ describe('VehiclePickerlDueService', () => {
     prisma = {
       vehicle: { findFirst: jest.fn() },
       tenantMember: { findFirst: jest.fn() },
+      pickerlHiddenVehicle: {
+        upsert: jest.fn(),
+        findFirst: jest.fn(),
+        deleteMany: jest.fn(),
+      },
       $transaction: jest.fn(),
     };
     service = new VehiclePickerlDueService(
@@ -84,52 +106,110 @@ describe('VehiclePickerlDueService', () => {
     );
   });
 
-  describe('listDue', () => {
-    it('loads candidates through the tenant-scoped customer where clause', async () => {
-      persistence.findPickerlCandidates.mockResolvedValue([]);
+  const scope = { tenantId, authorizedSiteIds: [siteId] };
+  const page = { offset: 0, limit: 25 };
 
-      await service.listDue({}, { tenantId, authorizedSiteIds: [siteId] }, today);
-
-      expect(persistence.findPickerlCandidates).toHaveBeenCalledWith({
-        tenant_id: tenantId,
-        inventory_role: 'CUSTOMER',
+  describe('listDuePage', () => {
+    it('ranks, filters and counts in the database and loads only the page vehicles', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: ['vehicle-unknown', 'vehicle-overdue'],
+        total: 80,
       });
-    });
-
-    it('orders overdue vehicles before unknown ones and strips identity resolution state', async () => {
-      persistence.findPickerlCandidates.mockResolvedValue([
-        unknownVehicle,
+      persistence.findPickerlVehiclesByIds.mockResolvedValue([
         overdueVehicle,
+        unknownVehicle,
       ]);
 
-      const rows = await service.listDue(
-        {},
-        { tenantId, authorizedSiteIds: [siteId] },
+      const { rows, total } = await service.listDuePage(
+        { window: 30, status: 'UNKNOWN', contacted: 'no', contactedDays: 7 },
+        scope,
         today,
+        page,
       );
+
+      expect(persistence.findPickerlContactDueMonths).toHaveBeenCalledWith(
+        tenantId,
+      );
+      expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+        tenantId,
+        {
+          today,
+          windowEndDate: new Date('2026-11-12T23:59:59.999Z'),
+          status: 'UNKNOWN',
+          contacted: 'no',
+          contactedDays: 7,
+          search: null,
+          contactedDueMonths: [],
+          hiddenVehicles: [],
+          onlyHidden: false,
+        },
+        page,
+      );
+      expect(persistence.findPickerlVehiclesByIds).toHaveBeenCalledWith(
+        tenantId,
+        ['vehicle-unknown', 'vehicle-overdue'],
+      );
+      expect(total).toBe(80);
+      expect(rows.map((row) => row.id)).toEqual([
+        'vehicle-unknown',
+        'vehicle-overdue',
+      ]);
+    });
+
+    it('keeps the database order and strips identity state and persisted due columns', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: ['vehicle-overdue', 'vehicle-unknown'],
+        total: 2,
+      });
+      persistence.findPickerlVehiclesByIds.mockResolvedValue([
+        {
+          ...unknownVehicle,
+          pickerl_record_month_idx: null,
+          pickerl_forced_unknown: false,
+          pickerl_due_idx_legacy: null,
+          pickerl_due_idx_kfg42: null,
+        },
+        {
+          ...overdueVehicle,
+          pickerl_record_month_idx: 2025 * 12 + 7,
+          pickerl_forced_unknown: false,
+          pickerl_due_idx_legacy: 2025 * 12 + 7,
+          pickerl_due_idx_kfg42: 2025 * 12 + 7,
+        },
+      ]);
+
+      const { rows } = await service.listDuePage({}, scope, today, page);
 
       expect(rows.map((row) => row.id)).toEqual([
         'vehicle-overdue',
         'vehicle-unknown',
       ]);
       expect(rows[0].pickerl_due.status).toBe('OVERDUE');
+      expect(rows[1].pickerl_due.status).toBe('UNKNOWN');
       expect(rows[0]).not.toHaveProperty('identity_resolution_generation');
       expect(rows[0]).not.toHaveProperty('identity_resolution_token');
+      expect(rows[0]).not.toHaveProperty('pickerl_record_month_idx');
+      expect(rows[0]).not.toHaveProperty('pickerl_forced_unknown');
+      expect(rows[0]).not.toHaveProperty('pickerl_due_idx_legacy');
+      expect(rows[0]).not.toHaveProperty('pickerl_due_idx_kfg42');
     });
 
-    it('keeps only rows matching the requested status', async () => {
-      persistence.findPickerlCandidates.mockResolvedValue([
-        unknownVehicle,
-        overdueVehicle,
-      ]);
+    it('passes the search clause to the ranking and reads contact months only for a contact filter', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: [],
+        total: 0,
+      });
 
-      const rows = await service.listDue(
-        { status: 'UNKNOWN' },
-        { tenantId, authorizedSiteIds: [siteId] },
-        today,
+      await service.listDuePage({ search: 'W-1' }, scope, today, page);
+
+      expect(persistence.findPickerlContactDueMonths).not.toHaveBeenCalled();
+      expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+        tenantId,
+        expect.objectContaining({
+          search: expect.objectContaining({ OR: expect.any(Array) }),
+        }),
+        page,
       );
-
-      expect(rows.map((row) => row.id)).toEqual(['vehicle-unknown']);
     });
 
     describe('follow-up (AUT-1813)', () => {
@@ -144,47 +224,68 @@ describe('VehiclePickerlDueService', () => {
         follow_up_on: followUp ? new Date(`${followUp}T00:00:00.000Z`) : null,
         actor_member: null,
       });
-      const scope = { tenantId, authorizedSiteIds: [siteId] };
+
+      beforeEach(() => {
+        persistence.findPickerlDueRankedPage.mockResolvedValue({
+          ids: ['vehicle-overdue'],
+          total: 1,
+        });
+        persistence.findPickerlVehiclesByIds.mockResolvedValue([
+          overdueVehicle,
+        ]);
+      });
 
       it('exposes note and follow-up day of the latest contact', async () => {
-        persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
         persistence.findPickerlContactLogs.mockResolvedValue([
           contactLog('2026-10-20', 'Kunde ruft nach dem Urlaub zurück'),
         ]);
 
-        const [row] = await service.listDue({}, scope, today);
+        const { rows } = await service.listDuePage({}, scope, today, page);
 
-        expect(row.last_contact_note).toBe('Kunde ruft nach dem Urlaub zurück');
-        expect(row.follow_up_on).toBe('2026-10-20');
+        expect(rows[0].last_contact_note).toBe(
+          'Kunde ruft nach dem Urlaub zurück',
+        );
+        expect(rows[0].follow_up_on).toBe('2026-10-20');
       });
 
-      it.each([
-        ['today', '2026-10-13', 1],
-        ['tomorrow', '2026-10-14', 0],
-        ['no follow-up', null, 0],
-      ])(
-        'filters follow-up due: %s keeps %i row(s) (day <= today in Vienna)',
-        async (_label, followUp, expected) => {
-          persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
-          persistence.findPickerlContactLogs.mockResolvedValue([
-            contactLog(followUp, null),
-          ]);
+      it('does not read follow-up matches without the filter', async () => {
+        await service.listDuePage({}, scope, today, page);
 
-          await expect(
-            service.listDue({ followUp: 'due' }, scope, today),
-          ).resolves.toHaveLength(expected);
-        },
-      );
+        expect(
+          persistence.findPickerlFollowUpDueMatches,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('passes the Vienna day and the matches of the tenant to the ranking', async () => {
+        const matches = [{ vehicleId: 'vehicle-overdue', dueMonth: '2025-08' }];
+        persistence.findPickerlFollowUpDueMatches.mockResolvedValue(matches);
+
+        await service.listDuePage({ followUp: 'due' }, scope, today, page);
+
+        expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
+          tenantId,
+          '2026-10-13',
+        );
+        expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+          tenantId,
+          expect.objectContaining({
+            followUpDue: true,
+            followUpDueMatches: matches,
+          }),
+          page,
+        );
+      });
 
       it('uses the Vienna day at the UTC midnight boundary', async () => {
-        persistence.findPickerlCandidates.mockResolvedValue([overdueVehicle]);
-        persistence.findPickerlContactLogs.mockResolvedValue([contactLog('2026-10-14', null)]);
         // 22:30 UTC on 13.10. is already 14.10. in Vienna (UTC+2).
         const lateEvening = new Date('2026-10-13T22:30:00.000Z');
 
-        await expect(
-          service.listDue({ followUp: 'due' }, scope, lateEvening),
-        ).resolves.toHaveLength(1);
+        await service.listDuePage({ followUp: 'due' }, scope, lateEvening, page);
+
+        expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
+          tenantId,
+          '2026-10-14',
+        );
       });
     });
   });
@@ -271,61 +372,269 @@ describe('VehiclePickerlDueService', () => {
     });
   });
 
-  describe('findDuePage', () => {
+  describe('listDueAll', () => {
+    it('loads every batch until the total is reached', async () => {
+      persistence.findPickerlDueRankedPage
+        .mockResolvedValueOnce({ ids: ['vehicle-overdue'], total: 501 })
+        .mockResolvedValueOnce({ ids: ['vehicle-unknown'], total: 501 });
+      persistence.findPickerlVehiclesByIds
+        .mockResolvedValueOnce([overdueVehicle])
+        .mockResolvedValueOnce([unknownVehicle]);
+
+      const rows = await service.listDueAll({}, scope, today);
+
+      expect(persistence.findPickerlDueRankedPage).toHaveBeenNthCalledWith(
+        2,
+        tenantId,
+        expect.anything(),
+        { offset: 500, limit: 500 },
+      );
+      expect(rows.map((row) => row.id)).toEqual([
+        'vehicle-overdue',
+        'vehicle-unknown',
+      ]);
+    });
+
+    it('returns an empty export for an empty list', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: [],
+        total: 0,
+      });
+
+      await expect(service.listDueAll({}, scope, today)).resolves.toEqual([]);
+    });
+  });
+
+  describe('hidden vehicles (AUT-1810)', () => {
+    const hiddenRow = {
+      vehicle_id: 'vehicle-overdue',
+      reason: 'DEREGISTERED',
+      note: 'abgemeldet',
+      due_month: '2025-08',
+      customer_id: null,
+      hidden_at: new Date('2026-10-01T08:00:00.000Z'),
+      hidden_by_member: {
+        user: {
+          firstName: 'Anna',
+          lastName: 'Berger',
+          email: 'a@example.test',
+        },
+      },
+    };
+
+    it('passes the tenant hides to the ranking and leaves the default list to it', async () => {
+      persistence.findPickerlHiddenRows.mockResolvedValue([
+        { vehicleId: 'vehicle-overdue', dueMonth: '2025-08', customerId: null },
+      ]);
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: [],
+        total: 0,
+      });
+
+      await service.listDuePage({}, scope, today, page);
+
+      expect(persistence.findPickerlHiddenRows).toHaveBeenCalledWith(tenantId);
+      expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+        tenantId,
+        expect.objectContaining({
+          onlyHidden: false,
+          hiddenVehicles: [
+            {
+              vehicleId: 'vehicle-overdue',
+              dueMonth: '2025-08',
+              customerId: null,
+            },
+          ],
+        }),
+        page,
+      );
+    });
+
+    it('lists only hidden vehicles with reason and actor for hidden=only', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: ['vehicle-overdue'],
+        total: 1,
+      });
+      persistence.findPickerlVehiclesByIds.mockResolvedValue([overdueVehicle]);
+      persistence.findPickerlHiddenVehicles.mockResolvedValue([hiddenRow]);
+
+      const { rows } = await service.listDuePage(
+        { hidden: 'only' },
+        scope,
+        today,
+        page,
+      );
+
+      expect(persistence.findPickerlDueRankedPage).toHaveBeenCalledWith(
+        tenantId,
+        expect.objectContaining({ onlyHidden: true }),
+        page,
+      );
+      expect(rows[0].pickerl_hidden).toEqual({
+        reason: 'DEREGISTERED',
+        note: 'abgemeldet',
+        hidden_at: '2026-10-01T08:00:00.000Z',
+        hidden_by: 'Anna Berger',
+      });
+    });
+
+    it('does not label a hide that no longer counts after a new plaque', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: ['vehicle-overdue'],
+        total: 1,
+      });
+      persistence.findPickerlVehiclesByIds.mockResolvedValue([overdueVehicle]);
+      persistence.findPickerlHiddenVehicles.mockResolvedValue([
+        { ...hiddenRow, due_month: '2024-08' },
+      ]);
+
+      const { rows } = await service.listDuePage({}, scope, today, page);
+
+      expect(rows[0].pickerl_hidden).toBeNull();
+    });
+
+    it('hides a vehicle tenant-scoped with reason, due month and actor, and audits it', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(overdueVehicle);
+      prisma.tenantMember.findFirst.mockResolvedValue({
+        id: 'member-1',
+        user: {
+          firstName: 'Anna',
+          lastName: 'Berger',
+          email: 'a@example.test',
+        },
+      });
+      prisma.$transaction.mockImplementation(
+        async (callback: (tx: unknown) => unknown) =>
+          callback({ pickerlHiddenVehicle: prisma.pickerlHiddenVehicle }),
+      );
+      prisma.pickerlHiddenVehicle.upsert.mockImplementation(
+        async (args: { create: Record<string, unknown> }) => ({
+          ...args.create,
+          vehicle_id: 'vehicle-overdue',
+          hidden_by_member_id: 'member-1',
+        }),
+      );
+
+      const result = await service.hideVehicle(
+        'vehicle-overdue',
+        { reason: 'SOLD_OR_OTHER_KEEPER', note: 'verkauft' },
+        { tenantId, userId: 'uid-1' },
+      );
+
+      expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'vehicle-overdue', tenant_id: tenantId },
+        }),
+      );
+      const upsert = prisma.pickerlHiddenVehicle.upsert.mock.calls[0][0];
+      expect(upsert.where).toEqual({
+        tenant_id_vehicle_id: {
+          tenant_id: tenantId,
+          vehicle_id: 'vehicle-overdue',
+        },
+      });
+      expect(upsert.create).toMatchObject({
+        tenant_id: tenantId,
+        reason: 'SOLD_OR_OTHER_KEEPER',
+        note: 'verkauft',
+        due_month: '2025-08',
+        customer_id: null,
+        hidden_by_member_id: 'member-1',
+      });
+      expect(auditService.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'PickerlHiddenVehicle',
+          source: 'PICKERL_HIDE',
+        }),
+        expect.anything(),
+      );
+      expect(result).toMatchObject({
+        reason: 'SOLD_OR_OTHER_KEEPER',
+        note: 'verkauft',
+        hidden_by: 'Anna Berger',
+      });
+    });
+
+    it('rejects hiding a vehicle of another tenant with 404', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.hideVehicle(
+          'foreign',
+          { reason: 'OTHER_WORKSHOP' },
+          { tenantId, userId: 'uid-1' },
+        ),
+      ).rejects.toThrow('Vehicle not found.');
+      expect(prisma.pickerlHiddenVehicle.upsert).not.toHaveBeenCalled();
+    });
+
+    it('un-hides tenant-scoped and answers 404 when the vehicle is not hidden', async () => {
+      prisma.pickerlHiddenVehicle.findFirst.mockResolvedValueOnce({
+        id: 'hide-1',
+      });
+      await service.unhideVehicle('vehicle-overdue', { tenantId });
+      expect(prisma.pickerlHiddenVehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: tenantId, vehicle_id: 'vehicle-overdue' },
+        }),
+      );
+      expect(prisma.pickerlHiddenVehicle.deleteMany).toHaveBeenCalledWith({
+        where: { tenant_id: tenantId, id: 'hide-1' },
+      });
+
+      prisma.pickerlHiddenVehicle.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.unhideVehicle('vehicle-overdue', { tenantId }),
+      ).rejects.toThrow('Vehicle is not hidden.');
+    });
+  });
+
+  describe('attachOpenOrders', () => {
     const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
-    it('returns the requested page with the newest open order per vehicle', async () => {
+    it('attaches the newest open order per vehicle', async () => {
       persistence.findOpenPickerlOrders.mockResolvedValue([
         { id: 'order-new', order_number: 'WO-2', vehicle_id: 'c' },
         { id: 'order-old', order_number: 'WO-1', vehicle_id: 'c' },
       ]);
 
-      const result = await service.findDuePage(
-        rows,
-        { page: 2, pageSize: 2 },
-        { tenantId, activeSiteId: siteId },
-      );
+      const data = await service.attachOpenOrders(rows, {
+        tenantId,
+        activeSiteId: siteId,
+      });
 
       expect(persistence.findOpenPickerlOrders).toHaveBeenCalledWith(
         tenantId,
         siteId,
-        ['c'],
+        ['a', 'b', 'c'],
       );
-      expect(result).toEqual({
-        data: [
-          {
-            id: 'c',
-            open_pickerl_order: { id: 'order-new', order_number: 'WO-2' },
-          },
-        ],
-        meta: { total: 3, page: 2, pageSize: 2, pageCount: 2 },
+      expect(data[2]).toEqual({
+        id: 'c',
+        open_pickerl_order: { id: 'order-new', order_number: 'WO-2' },
       });
+      expect(data[0].open_pickerl_order).toBeNull();
     });
 
     it('does not look up open orders without an active site', async () => {
-      const result = await service.findDuePage(
-        rows,
-        { page: 1, pageSize: 2 },
-        { tenantId, activeSiteId: null },
-      );
+      const data = await service.attachOpenOrders(rows, {
+        tenantId,
+        activeSiteId: null,
+      });
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();
-      expect(result.data).toEqual([
-        { id: 'a', open_pickerl_order: null },
-        { id: 'b', open_pickerl_order: null },
+      expect(data.map((row) => row.open_pickerl_order)).toEqual([
+        null,
+        null,
+        null,
       ]);
     });
 
     it('does not look up open orders for an empty page', async () => {
-      const result = await service.findDuePage(
-        rows,
-        { page: 5, pageSize: 2 },
-        { tenantId, activeSiteId: siteId },
-      );
+      await expect(
+        service.attachOpenOrders([], { tenantId, activeSiteId: siteId }),
+      ).resolves.toEqual([]);
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();
-      expect(result.data).toEqual([]);
-      expect(result.meta).toEqual({ total: 3, page: 5, pageSize: 2, pageCount: 2 });
     });
   });
 });

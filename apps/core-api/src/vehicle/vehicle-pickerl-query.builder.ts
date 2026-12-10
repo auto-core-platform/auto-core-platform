@@ -10,15 +10,10 @@ import {
 } from '../workshop/workshop-customer-name-search.helpers.js';
 import { normalizePlate } from './vehicle-plate.util.js';
 import {
-  addMonths,
   compareUtcDates,
   endOfMonthUtc,
   parseYearMonthString,
-  startOfMonthUtc,
-  toViennaDayString,
-  toYearMonthFromDate,
 } from './pickerl/pickerl-date.util.js';
-import { PICKERL_RULE_SETS } from './pickerl/pickerl-rule-sets.js';
 
 const MIN_PHONE_SEARCH_DIGITS = 5;
 
@@ -31,44 +26,10 @@ export interface VehiclePickerlDueSummary {
   latest_valid_until?: string | null;
 }
 
-/** Shortest / longest first inspection interval across all rule sets. */
-const MIN_FIRST_PICKERL_YEARS = Math.min(
-  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
-);
-const MAX_FIRST_PICKERL_YEARS = Math.max(
-  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
-);
-const MAX_TOLERANCE_MONTHS_AFTER = Math.max(
-  ...PICKERL_RULE_SETS.map((set) => set.tolerance.monthsAfter),
-);
-
 export class VehiclePickerlQueryBuilder {
   static readonly DEFAULT_PAGE_SIZE = 25;
   /** Larger requests are clamped, not rejected (AUT-807), as on the vehicle list. */
   static readonly MAX_PAGE_SIZE = 50;
-
-  static buildCustomerWhere(
-    tenantId: string,
-    query: VehiclePickerlQuery,
-    today: Date,
-  ): { where: Prisma.VehicleWhereInput; windowEndDate: Date | null } {
-    const windowEndDate = this.resolveWindowEnd(query, today);
-    const where: Prisma.VehicleWhereInput = {
-      tenant_id: tenantId,
-      inventory_role: 'CUSTOMER',
-    };
-
-    if (query.window && windowEndDate) {
-      where.OR = this.buildWindowBranches(query, today, windowEndDate);
-    }
-
-    const searchWhere = this.buildSearchWhere(query.search);
-    if (searchWhere) {
-      where.AND = [searchWhere];
-    }
-
-    return { where, windowEndDate };
-  }
 
   /**
    * Server-side search over all candidates (AUT-1804): normalised plate ("w pk 20" finds W-PK20), VIN,
@@ -182,18 +143,6 @@ export class VehiclePickerlQueryBuilder {
     return true;
   }
 
-  /** AUT-1813: "follow-up due" keeps rows whose latest follow-up day is today (Vienna) or earlier. */
-  static matchesFollowUpFilter(
-    followUpOn: string | null | undefined,
-    query: VehiclePickerlQuery,
-    today: Date,
-  ): boolean {
-    if (query.followUp !== 'due') {
-      return true;
-    }
-    return Boolean(followUpOn) && followUpOn! <= toViennaDayString(today);
-  }
-
   /**
    * Sort: OVERDUE, IN_GRACE (soonest grace end first), DUE_SOON, OK, UNKNOWN;
    * by due_month ascending within a status.
@@ -233,8 +182,9 @@ export class VehiclePickerlQueryBuilder {
     return { page, pageSize, skip: (page - 1) * pageSize };
   }
 
-  private static resolveWindowEnd(
-    query: VehiclePickerlQuery,
+  /** Last millisecond (UTC) of today + window days; null without a window. */
+  static resolveWindowEnd(
+    query: { window?: number },
     today: Date,
   ): Date | null {
     if (!query.window) {
@@ -253,63 +203,6 @@ export class VehiclePickerlQueryBuilder {
       ),
     );
   }
-
-  private static buildWindowBranches(
-    query: VehiclePickerlQuery,
-    today: Date,
-    windowEndDate: Date,
-  ): Prisma.VehicleWhereInput[] {
-    const branches: Prisma.VehicleWhereInput[] = [
-      {
-        inspection_records: {
-          some: validUntilBeforeMonth(
-            today.getUTCFullYear(),
-            today.getUTCMonth() + 1,
-          ),
-        },
-      },
-      {
-        inspection_records: {
-          some: validUntilOnOrBeforeMonth(
-            windowEndDate.getUTCFullYear(),
-            windowEndDate.getUTCMonth() + 1,
-          ),
-        },
-      },
-    ];
-
-    // First Pickerl without any inspection record is derived from the first
-    // registration. Bounded on both sides: vehicles past their tolerance turn
-    // UNKNOWN (own branch below) and must not be loaded for every window.
-    branches.push({
-      inspection_records: { none: {} },
-      first_registration_date: {
-        gte: startOfMonthUtc(
-          addMonths(
-            toYearMonthFromDate(today),
-            -(MAX_FIRST_PICKERL_YEARS * 12 + MAX_TOLERANCE_MONTHS_AFTER),
-          ),
-        ),
-        lte: new Date(
-          Date.UTC(
-            windowEndDate.getUTCFullYear() - MIN_FIRST_PICKERL_YEARS,
-            windowEndDate.getUTCMonth() + 1,
-            0,
-            23,
-            59,
-            59,
-            999,
-          ),
-        ),
-      },
-    });
-
-    if (query.status === 'UNKNOWN') {
-      branches.push({ inspection_records: { none: {} } });
-    }
-
-    return branches;
-  }
 }
 
 function rankPickerlStatus(status: string): number {
@@ -320,32 +213,4 @@ function rankPickerlStatus(status: string): number {
     OK: 4,
   };
   return ranks[status] ?? 5;
-}
-
-function validUntilOnOrBeforeMonth(year: number, month: number) {
-  return {
-    OR: [
-      { plaketten_valid_until_year: { lt: year } },
-      {
-        AND: [
-          { plaketten_valid_until_year: year },
-          { plaketten_valid_until_month: { lte: month } },
-        ],
-      },
-    ],
-  };
-}
-
-function validUntilBeforeMonth(year: number, month: number) {
-  return {
-    OR: [
-      { plaketten_valid_until_year: { lt: year } },
-      {
-        AND: [
-          { plaketten_valid_until_year: year },
-          { plaketten_valid_until_month: { lt: month } },
-        ],
-      },
-    ],
-  };
 }

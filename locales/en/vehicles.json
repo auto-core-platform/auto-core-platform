@@ -175,7 +175,8 @@
       "lastInspection": "Last inspection",
       "lastContact": "Contacted on / via",
       "phone": "Phone",
-      "email": "Email"
+      "email": "Email",
+      "hidden": "Hidden"
     },
     "contactDialog": {
       "title": "Log contact",
@@ -220,7 +221,32 @@
     "followUpAria": "Filter follow-up",
     "followUpAll": "Follow-up: All",
     "followUpDue": "Follow-up due",
-    "followUpLabel": "Follow-up {{date}}"
+    "followUpLabel": "Follow-up {{date}}",
+    "hideAction": "Stop reminders",
+    "unhideAction": "Show again",
+    "viewAria": "View",
+    "viewActive": "Active",
+    "viewHidden": "Hidden",
+    "hideDialog": {
+      "title": "Stop reminders",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonHint": "The vehicle comes back with a new plaque or a keeper change.",
+      "reasonHintAria": "Hint on the reason",
+      "reasons": {
+        "DEREGISTERED": "Deregistered",
+        "SOLD_OR_OTHER_KEEPER": "Sold / other keeper",
+        "OTHER_WORKSHOP": "Inspection at another workshop",
+        "CUSTOMER_DECLINED": "Customer declines"
+      },
+      "note": "Note (optional)",
+      "submit": "Hide",
+      "saveSuccess": "Vehicle hidden.",
+      "saveError": "The vehicle could not be hidden. Please try again."
+    },
+    "unhideSuccess": "Vehicle shown again.",
+    "unhideError": "The vehicle could not be shown again. Please try again.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -231,7 +257,7 @@
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
-    "searchPlaceholder": "Vehicle, sale, customer, deadline",
+    "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
@@ -497,6 +523,16 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "openOrder": "Open order {{number}} ({{status}})",
+    "addToOrder": "Add to order",
+    "addSelected": "Add selected ({{count}})",
+    "selectRow": "Select {{title}}",
+    "selectAll": "Select all eligible",
+    "added": "Added to order.",
+    "addedCount_one": "{{count}} task added.",
+    "addedCount_other": "{{count}} tasks added.",
+    "addFailed": "Task could not be added.",
+    "addFailedCount": "{{count}} not added.",
     "summaryTitle": "By campaign",
     "total": "Results: {{count}}",
     "noRef": "No code",
@@ -527,6 +563,49 @@
       "today": "Due today",
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
+    }
+  },
+  "followUp": {
+    "title": "Follow up",
+    "action": "Follow up",
+    "outcome": "Result",
+    "outcomePlaceholder": "Select result",
+    "note": "Note",
+    "followUpOn": "Resubmit on",
+    "followUpOnPast": "The day must not be in the past.",
+    "saveSuccess": "Follow-up saved.",
+    "saveError": "Could not save the follow-up.",
+    "resubmission": "Resubmit {{date}}",
+    "workOrder": "Order {{number}}",
+    "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "filterLabel": "Status",
+    "filterAria": "Filter by status",
+    "columns": {
+      "stand": "Status"
+    },
+    "stand": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done"
+    },
+    "filter": {
+      "ACTIVE": "Open and in progress",
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done",
+      "ALL": "All"
+    },
+    "outcomes": {
+      "REACHED": "Reached",
+      "NO_ANSWER": "Not reached",
+      "APPOINTMENT_BOOKED": "Appointment booked",
+      "DECLINED": "Not interested"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading history.",
+      "error": "Could not load history.",
+      "empty": "No entry yet."
     }
   },
   "customerContact": {
