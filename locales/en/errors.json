@@ -370,7 +370,6 @@
     "IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED": "The supplier account number is missing. Enter it for this row.",
     "IMPORT_VENDOR_NAME_REQUIRED": "The supplier name is missing. Enter a name for this row.",
     "IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR": "The supplier item number needs a supplier. Enter the supplier or remove the number.",
-    "IMPORT_VENDOR_PLACEHOLDER_EMAIL": "The email address is missing. A placeholder address was used instead.",
     "IMPORT_VIN_CHECK_DIGIT": "The VIN check digit is invalid. Check the VIN; import is possible with a warning.",
     "IMPORT_VIN_INVALID": "The VIN must contain 17 characters and no I, O, or Q. Check the VIN.",
     "IMPORT_VIN_REQUIRED": "The VIN is missing. Enter it or enable “Allow missing VIN”.",

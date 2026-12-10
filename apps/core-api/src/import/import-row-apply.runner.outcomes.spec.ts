@@ -70,7 +70,10 @@ async function writeRowWithApplyOverlap(_tx: unknown, row: ImportApplyRow) {
   }
 }
 
-function conflictApplyInput(rows: ImportApplyRow[], optionsJson: Prisma.JsonValue) {
+function conflictApplyInput(
+  rows: ImportApplyRow[],
+  optionsJson: Prisma.JsonValue,
+) {
   return {
     tenantId: 'tenant-1',
     job: {
@@ -328,9 +331,8 @@ function createBackgroundApplyPrisma(
   const importJobRow = {
     findFirst: rowFindFirst(),
     update: rowUpdateRecorder(rowUpdates),
-    count: jest.fn(
-      async (args?: { where?: { action?: ImportRowAction } }) =>
-        args?.where?.action === ImportRowAction.ERROR ? jobTotals.error : 5,
+    count: jest.fn(async (args?: { where?: { action?: ImportRowAction } }) =>
+      args?.where?.action === ImportRowAction.ERROR ? jobTotals.error : 5,
     ),
   };
   const externalIdMapping = externalIdMappingFixture();
@@ -406,7 +408,10 @@ function createSyncApplyPrisma(rowUpdates: RowUpdate[]) {
   const tx = withApplyPersistedTotalsTransactionClient(
     {
       externalIdMapping: externalIdMappingFixture(),
-      importJobRow: { findFirst: rowFindFirst(), count: jest.fn(async () => 5) },
+      importJobRow: {
+        findFirst: rowFindFirst(),
+        count: jest.fn(async () => 5),
+      },
     },
     { expectedRows: 5 },
   );

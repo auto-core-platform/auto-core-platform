@@ -376,7 +376,6 @@
   "IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED": "Die Kontonummer des Lieferanten fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
   "IMPORT_VENDOR_NAME_REQUIRED": "Der Name des Lieferanten fehlt. Bitte ergänzen Sie ihn in dieser Zeile.",
   "IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR": "Die Lieferanten-Artikelnummer braucht einen Lieferanten. Bitte ergänzen Sie den Lieferanten oder entfernen Sie die Nummer.",
-  "IMPORT_VENDOR_PLACEHOLDER_EMAIL": "Die E-Mail-Adresse fehlt. Es wurde eine Platzhalteradresse eingesetzt.",
   "IMPORT_VIN_CHECK_DIGIT": "Die Prüfziffer der FIN ist ungültig. Bitte prüfen Sie die FIN; der Import ist mit Warnung möglich.",
   "IMPORT_VIN_INVALID": "Die FIN muss 17 Zeichen lang sein und darf kein I, O oder Q enthalten. Bitte prüfen Sie die FIN.",
   "IMPORT_VIN_REQUIRED": "Die FIN fehlt. Bitte ergänzen Sie sie oder aktivieren Sie „FIN optional“.",

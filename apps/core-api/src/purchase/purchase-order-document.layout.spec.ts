@@ -63,9 +63,25 @@ describe('purchase order document layout (AUT-1568)', () => {
     ['en', new Date('2027-01-15T00:00:00Z'), 'Delivery date: 15/01/2027'],
     ['de', null, 'Liefertermin: nach Vereinbarung'],
     ['en', null, 'Delivery date: as agreed'],
-  ] as const)('prints the delivery date (%s, %s)', (language, deliveryDate, expected) => {
-    const html = buildPurchaseOrderHtml({ ...data, deliveryDate }, language);
-    expect(html).toContain(expected);
+  ] as const)(
+    'prints the delivery date (%s, %s)',
+    (language, deliveryDate, expected) => {
+      const html = buildPurchaseOrderHtml({ ...data, deliveryDate }, language);
+      expect(html).toContain(expected);
+    },
+  );
+
+  it('leaves out the vendor email and creditor number lines when the vendor has none (AUT-1832)', () => {
+    const html = buildPurchaseOrderHtml(
+      {
+        ...data,
+        vendor: { name: 'Händler ums Eck', email: null, accountNumber: null },
+      },
+      'de',
+    );
+    expect(html).toContain('Händler ums Eck');
+    expect(html).not.toContain('null');
+    expect(html).not.toContain('Kundennummer:');
   });
 
   it('escapes HTML in tenant-controlled text', () => {

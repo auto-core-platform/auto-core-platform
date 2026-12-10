@@ -9546,8 +9546,8 @@ export interface components {
         VendorResponseDto: {
             id: string;
             name: string;
-            email: string;
-            account_number: string;
+            email: string | null;
+            account_number: string | null;
             phone?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
@@ -10473,7 +10473,7 @@ export interface components {
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
-            accountNumber: string;
+            accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
         UpdateVendorDto: {

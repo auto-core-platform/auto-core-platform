@@ -1498,10 +1498,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_PLACEHOLDER_EMAIL": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VIN_CHECK_DIGIT": {
       "public": true,
       "params": []

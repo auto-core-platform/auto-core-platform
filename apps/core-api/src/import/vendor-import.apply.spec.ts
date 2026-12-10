@@ -49,27 +49,23 @@ describe('vendor-import.apply', () => {
       supportedBrands: [{ id: 1 }, { id: 2 }],
     });
 
-    await applyVendorImportRow(
-      tx as unknown as Prisma.TransactionClient,
-      ctx,
-      {
-        row_no: 1,
-        action: ImportRowAction.CREATE,
-        entity_id: null,
+    await applyVendorImportRow(tx as unknown as Prisma.TransactionClient, ctx, {
+      row_no: 1,
+      action: ImportRowAction.CREATE,
+      entity_id: null,
+      external_id: 'V-001',
+      normalized_json: {
         external_id: 'V-001',
-        normalized_json: {
-          external_id: 'V-001',
-          name: 'Autoteile Süd GmbH',
-          account_number: '70001',
-          email: 'orders@autoteile-sued.example',
-          address_street: 'Industriestraße 12',
-          address_zip: '1010',
-          address_city: 'Wien',
-          address_country: 'AT',
-          brand_ids: [1, 2],
-        },
+        name: 'Autoteile Süd GmbH',
+        account_number: '70001',
+        email: 'orders@autoteile-sued.example',
+        address_street: 'Industriestraße 12',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        brand_ids: [1, 2],
       },
-    );
+    });
 
     expect(tx.vendor.create).toHaveBeenCalledWith(
       expect.objectContaining({

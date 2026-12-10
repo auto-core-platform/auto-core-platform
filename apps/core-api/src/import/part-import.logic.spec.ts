@@ -229,7 +229,13 @@ describe('part-import.logic', () => {
       specs: null,
     });
     const results = planPartDryRunRows(
-      [makePartRecord({ ean: '', core_charge_net: '35.00', is_core_part: 'ja' })],
+      [
+        makePartRecord({
+          ean: '',
+          core_charge_net: '35.00',
+          is_core_part: 'ja',
+        }),
+      ],
       IDENTITY_MAPPING,
       'incadea:pilot',
       { update_existing: true, fill_empty_only: true },
