@@ -11,6 +11,7 @@ import {
   ORDER_INVOICE_SUMMARY_SELECT,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -291,11 +292,16 @@ export function buildVehicleSearchWhere(
   tenantId: string,
   query: string,
 ): Prisma.VehicleWhereInput {
+  const plateNormalized = normalizePlate(query);
   return {
     tenant_id: tenantId,
     OR: [
       { vin: { contains: query, mode: 'insensitive' } },
       { plate: { contains: query, mode: 'insensitive' } },
+      // "W 12345 AB", "W12345AB", "w12345ab" all hit the stored "W-12345AB".
+      ...(plateNormalized
+        ? [{ plate_normalized: { contains: plateNormalized } }]
+        : []),
       { make: { contains: query, mode: 'insensitive' } },
       { model: { contains: query, mode: 'insensitive' } },
     ],

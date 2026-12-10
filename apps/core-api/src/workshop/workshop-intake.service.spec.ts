@@ -185,6 +185,22 @@ describe('WorkshopIntakeService', () => {
     });
   });
 
+  it('AUT-1947: rejects a build year above next year with VEHICLE_YEAR_OUT_OF_RANGE', async () => {
+    await expect(
+      service.register({
+        customerId: 'c-1',
+        vin: 'VIN-1',
+        plate: 'NEW-1',
+        make: 'Opel',
+        model: 'Astra',
+        year: 2099,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'VEHICLE_YEAR_OUT_OF_RANGE', field: 'year' },
+    });
+    expect(mockPrisma.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
   it('does not expose identity resolution state from a registered vehicle response', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst
