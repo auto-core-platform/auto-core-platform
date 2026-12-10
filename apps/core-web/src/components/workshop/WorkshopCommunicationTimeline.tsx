@@ -64,6 +64,16 @@ function describeEstimateEmail(
   return t('communicationTimeline.estimateEmail.default', { nominative: wording.nominative })
 }
 
+function describeHandover(
+  entry: WorkshopOrderCommunication,
+  wording: EstimateWording,
+  t: TFunction<'workshop'>,
+): string {
+  return entry.actor_name
+    ? t('communicationTimeline.handover.by', { nominative: wording.nominative, actor: entry.actor_name })
+    : t('communicationTimeline.handover.plain', { nominative: wording.nominative })
+}
+
 function describeApprovalEntry(
   entry: WorkshopOrderCommunication,
   wording: EstimateWording,
@@ -107,6 +117,8 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
       return describeReadyEmail(entry, t)
     case 'ESTIMATE_EMAIL':
       return describeEstimateEmail(entry, wording, t)
+    case 'ESTIMATE_HANDOVER':
+      return describeHandover(entry, wording, t)
     case 'ESTIMATE_APPROVAL':
       return describeApprovalEntry(entry, wording, t)
     case 'OVERRUN_DETECTED':
@@ -117,7 +129,7 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
 }
 
 function TimelineIcon({ entry }: { entry: WorkshopOrderCommunication }) {
-  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'READY_EMAIL') {
+  if (entry.kind === 'ESTIMATE_EMAIL' || entry.kind === 'ESTIMATE_HANDOVER' || entry.kind === 'READY_EMAIL') {
     return <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   }
   if (entry.kind === 'OVERRUN_DETECTED' || entry.kind === 'OVERRUN_NOTIFICATION') {

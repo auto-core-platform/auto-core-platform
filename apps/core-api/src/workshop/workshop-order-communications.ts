@@ -57,7 +57,17 @@ export interface OverrunRecord {
   notified_channel: EstimateNotificationChannel | null;
 }
 
+/** A sent version of this order. One without an estimate email yields a handover entry (AUT-1922). */
+export interface SentVersionRecord {
+  id: string;
+  version: number;
+  sent_at: Date;
+  actor_name: string | null;
+}
+
 export interface WorkshopCommunicationsInput {
+  /** Sent versions of this order. Empty when none was sent. */
+  sentVersions?: SentVersionRecord[];
   emails: EstimateEmailRecord[];
   readyEmails: ReadyEmailRecord[];
   approvals: EstimateApprovalRecord[];
@@ -90,6 +100,7 @@ function overrunEntries(
       occurred_at: row.detected_at.toISOString(),
       status: null,
       decision: null,
+      actor_name: null,
     },
   };
   if (row.notified_at === null || row.notified_channel === null) {
@@ -108,6 +119,7 @@ function overrunEntries(
         occurred_at: row.notified_at.toISOString(),
         status: null,
         decision: null,
+        actor_name: null,
       },
     },
   ];
@@ -119,13 +131,31 @@ function overrunEntries(
  * subject or typed name leaves the server through this list.
  */
 export function buildWorkshopOrderCommunications({
+  sentVersions = [],
   emails,
   readyEmails,
   approvals,
   overrunRecords = [],
   versionNumbers,
 }: WorkshopCommunicationsInput): WorkshopOrderCommunicationDto[] {
+  const emailedVersionIds = new Set(emails.map((row) => row.source_entity_id));
   const entries: TimedEntry[] = [
+    ...sentVersions
+      .filter((row) => !emailedVersionIds.has(row.id))
+      .map((row): TimedEntry => ({
+        id: row.id,
+        at: row.sent_at,
+        dto: {
+          id: row.id,
+          kind: 'ESTIMATE_HANDOVER',
+          channel: null,
+          version: row.version,
+          occurred_at: row.sent_at.toISOString(),
+          status: null,
+          decision: null,
+          actor_name: row.actor_name,
+        },
+      })),
     ...readyEmails.map((row): TimedEntry => ({
       id: row.id,
       at: row.createdAt,
@@ -137,6 +167,7 @@ export function buildWorkshopOrderCommunications({
         occurred_at: row.createdAt.toISOString(),
         status: EMAIL_STATUS[row.status],
         decision: null,
+        actor_name: null,
       },
     })),
     ...emails.map((row): TimedEntry => ({
@@ -153,6 +184,7 @@ export function buildWorkshopOrderCommunications({
         occurred_at: row.createdAt.toISOString(),
         status: EMAIL_STATUS[row.status],
         decision: null,
+        actor_name: null,
       },
     })),
     ...overrunRecords.flatMap((row) => overrunEntries(row, versionNumbers)),
@@ -167,6 +199,7 @@ export function buildWorkshopOrderCommunications({
         occurred_at: row.decided_at.toISOString(),
         status: null,
         decision: row.decision,
+        actor_name: null,
       },
     })),
   ];

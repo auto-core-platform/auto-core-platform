@@ -1353,6 +1353,10 @@
       "SUPPRESSED": "Die E-Mail mit {{dative}} wurde nicht gesendet",
       "default": "{{nominative}} per E-Mail"
     },
+    "handover": {
+      "plain": "{{nominative}} wurde ohne E-Mail übergeben",
+      "by": "{{nominative}} wurde ohne E-Mail übergeben (von {{actor}})"
+    },
     "approval": {
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",

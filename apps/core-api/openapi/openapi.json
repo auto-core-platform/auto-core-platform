@@ -44304,6 +44304,7 @@
             "type": "string",
             "enum": [
               "ESTIMATE_EMAIL",
+              "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
@@ -44350,6 +44351,11 @@
               "DECLINED"
             ],
             "description": "The customer decision. Set for an approval only."
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown."
           }
         },
         "required": [
@@ -44359,7 +44365,8 @@
           "version",
           "occurred_at",
           "status",
-          "decision"
+          "decision",
+          "actor_name"
         ]
       },
       "WorkshopOrderCommunicationsResponseDto": {

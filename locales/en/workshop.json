@@ -1353,6 +1353,10 @@
       "SUPPRESSED": "The email with {{dative}} was not sent",
       "default": "{{nominative}} by email"
     },
+    "handover": {
+      "plain": "{{nominative}} was handed over without email",
+      "by": "{{nominative}} was handed over without email (by {{actor}})"
+    },
     "approval": {
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
