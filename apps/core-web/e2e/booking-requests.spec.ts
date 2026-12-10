@@ -63,6 +63,14 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
     listCalls += 1
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) })
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
+    const next = items.map((item) => item.holdExpiresAt).sort()[0] ?? null
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ count: items.length, nextExpiresAt: next }),
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/[^/]+\/(accept|reject)$/), async (route) => {
     decisions.push({ url: route.request().url(), body: route.request().postDataJSON() })
     const sequenced = options.decisionSequence?.[Math.min(decisions.length - 1, options.decisionSequence.length - 1)]
@@ -98,6 +106,8 @@ async function expectTapTarget(locator: ReturnType<Page['getByRole']>) {
   const box = await locator.boundingBox()
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
 }
+
+const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
 
 const de = deWorkshop.bookingRequests
 const en = enWorkshop.bookingRequests
@@ -294,5 +304,87 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(page).toHaveURL(/\/workshop\/booking-requests/)
       await expect(page.getByTestId('booking-request-card')).toBeVisible()
     }
+  })
+  test('AUT-1885: WHEN requests are open THEN the menu counter and the dashboard card show count and next expiry', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      items: [
+        { ...REQUEST, id: 'req-a', holdExpiresAt: inHours(10) },
+        { ...REQUEST, id: 'req-b', holdExpiresAt: inHours(20) },
+      ],
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/dashboard')
+      const card = page.getByRole('link', { name: de.dashboardTitle })
+      await expect(card).toHaveAttribute('href', '/workshop/booking-requests')
+      await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveText('2')
+      await expectNoOverflow(page)
+      if (width === 1280) {
+        const badge = page.getByTestId('booking-requests-open-count')
+        await expect(badge).toHaveText('2')
+        await expect(badge).toHaveAttribute('data-expiring', 'false')
+      }
+      await attach(page, testInfo, `booking-requests-counter-dashboard-de-${width}`)
+    }
+  })
+
+  test('AUT-1885: WHEN one request expires within two hours THEN the menu counter and the card are red', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: inHours(1) }] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/dashboard')
+    const badge = page.getByTestId('booking-requests-open-count')
+    await expect(badge).toHaveAttribute('data-expiring', 'true')
+    await expect(badge).toHaveAccessibleName(deNav.aria.bookingRequestsOpenExpiring_one.replace('{{count}}', '1'))
+    await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveText('1')
+    await attach(page, testInfo, 'booking-requests-counter-expiring-de-1280')
+  })
+
+  test('AUT-1885: WHEN the last request is decided THEN the counter disappears without a reload and the card shows the empty state', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: inHours(10) }] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/workshop/booking-requests')
+    const badge = page.getByTestId('booking-requests-open-count')
+    await expect(badge).toHaveText('1')
+    const card = page.getByTestId('booking-request-card')
+    await card.getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    await expect(page.getByText(de.empty)).toBeVisible()
+    await expect(badge).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-counter-cleared-de-1280')
+    await page.goto('/dashboard')
+    await expect(page.getByText(de.dashboardNone)).toBeVisible()
+    await attach(page, testInfo, 'booking-requests-dashboard-empty-de-1280')
+  })
+
+  test('AUT-1885: WHEN a mechanic or a disabled tenant opens the dashboard THEN neither counter nor card is offered', async ({ page }, testInfo) => {
+    const summaryCalls: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/online-booking/requests/summary')) summaryCalls.push(request.url())
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const flags of [{ enabled: true, role: 'TECH' }, { enabled: false, role: 'SALES' }]) {
+      await setFlags(page, flags)
+      await mockRequests(page)
+      await page.goto('/dashboard')
+      await page.waitForLoadState('networkidle')
+      await expect(page.getByTestId('booking-requests-open-count')).toHaveCount(0)
+      await expect(page.getByRole('link', { name: de.dashboardTitle })).toHaveCount(0)
+      await attach(page, testInfo, `booking-requests-counter-hidden-${flags.role.toLowerCase()}-de-1280`)
+    }
+    expect(summaryCalls).toEqual([])
+  })
+
+  test('AUT-1885: WHEN the UI language is English THEN counter label and card are translated', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockRequests(page, { items: [{ ...REQUEST, holdExpiresAt: inHours(10) }] })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/dashboard')
+    await expect(page.getByRole('link', { name: en.dashboardTitle })).toBeVisible()
+    await expect(page.getByTestId('booking-requests-open-count')).toHaveAccessibleName('1 open booking request')
+    await attach(page, testInfo, 'booking-requests-counter-dashboard-en-1280')
   })
 })

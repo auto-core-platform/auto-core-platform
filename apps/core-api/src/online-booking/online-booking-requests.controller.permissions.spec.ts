@@ -10,6 +10,7 @@ type Handler = (...args: never[]) => unknown;
 
 const HANDLERS = {
   list: { method: 'GET', path: '/api/online-booking/requests' },
+  summary: { method: 'GET', path: '/api/online-booking/requests/summary' },
   accept: { method: 'POST', path: '/api/online-booking/requests/r1/accept' },
   reject: { method: 'POST', path: '/api/online-booking/requests/r1/reject' },
 } as const;

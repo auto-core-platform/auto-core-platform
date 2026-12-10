@@ -20,6 +20,7 @@ import {
   withPhoneDigits,
 } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { formatPlate, normalizePlate } from '../vehicle/vehicle-plate.util.js';
@@ -39,6 +40,7 @@ import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
   BookingRequestListResponseDto,
+  BookingRequestSummaryResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
 import {
@@ -49,6 +51,7 @@ import {
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
+  ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
@@ -136,7 +139,47 @@ export class OnlineBookingDecisionService {
     private readonly scheduleService: WorkshopScheduleService,
     private readonly domainEventStore: DomainEventStoreService,
     private readonly notifications: OnlineBookingNotificationService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
+
+  /** Open (undecided, unexpired) requests of the active site and the soonest hold expiry (AUT-1885). */
+  async summary(now = new Date()): Promise<BookingRequestSummaryResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const where = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      status: WorkshopBookingRequestStatus.HELD,
+      hold_expires_at: { gt: now },
+    };
+    const [count, soonest] = await Promise.all([
+      this.prisma.workshopBookingRequest.count({ where }),
+      this.prisma.workshopBookingRequest.findFirst({
+        where,
+        orderBy: { hold_expires_at: 'asc' },
+        select: { hold_expires_at: true },
+      }),
+    ]);
+    return {
+      count,
+      nextExpiresAt: soonest?.hold_expires_at?.toISOString() ?? null,
+    };
+  }
+
+  private emitDecided(
+    tenantId: string,
+    siteId: string,
+    requestId: string,
+    status: 'ACCEPTED' | 'REJECTED',
+  ): void {
+    this.realtime.emitEntityUpdated(tenantId, {
+      type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
+      action: 'UPDATED',
+      entityId: requestId,
+      siteId,
+      status,
+    });
+  }
 
   async list(now = new Date()): Promise<BookingRequestListResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -251,6 +294,7 @@ export class OnlineBookingDecisionService {
       return { orderId: order.id, mail };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
+    this.emitDecided(tenantId, siteId, requestId, 'ACCEPTED');
     return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
   }
 
@@ -277,6 +321,7 @@ export class OnlineBookingDecisionService {
       },
     );
     await this.notifications.wakeUp(mail, tenantId);
+    this.emitDecided(tenantId, siteId, requestId, 'REJECTED');
     return { requestId, status: 'REJECTED', orderId: null };
   }
 

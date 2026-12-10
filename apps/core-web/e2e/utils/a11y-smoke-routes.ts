@@ -495,6 +495,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         window.localStorage.setItem('e2e-online-booking-enabled', 'true');
       });
       await mockShellApis(page);
+      await mockApi(page, '/api/online-booking/requests/summary', { count: 1, nextExpiresAt: '2026-12-09T09:00:00.000Z' });
       await mockApi(page, '/api/online-booking/requests', {
         items: [
           {

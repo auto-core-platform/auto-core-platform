@@ -53,6 +53,18 @@ export class BookingRequestListResponseDto {
   items!: BookingRequestListItemDto[];
 }
 
+export class BookingRequestSummaryResponseDto {
+  @ApiProperty({ description: 'Open requests of the active site.' })
+  count!: number;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Soonest hold expiry among the open requests.',
+  })
+  nextExpiresAt!: string | null;
+}
+
 export class AcceptBookingRequestDto {
   @ApiPropertyOptional({
     description:

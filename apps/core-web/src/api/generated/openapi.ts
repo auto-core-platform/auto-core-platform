@@ -7898,6 +7898,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/requests/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count and soonest expiry of the open booking requests */
+        get: operations["OnlineBookingRequestsController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/online-booking/requests/{id}/accept": {
         parameters: {
             query?: never;
@@ -18784,6 +18801,12 @@ export interface components {
         };
         BookingRequestListResponseDto: {
             items: components["schemas"]["BookingRequestListItemDto"][];
+        };
+        BookingRequestSummaryResponseDto: {
+            /** @description Open requests of the active site. */
+            count: number;
+            /** @description Soonest hold expiry among the open requests. */
+            nextExpiresAt: string | null;
         };
         AcceptBookingRequestDto: {
             /** @description Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created. */
@@ -35104,6 +35127,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestSummaryResponseDto"];
                 };
             };
         };

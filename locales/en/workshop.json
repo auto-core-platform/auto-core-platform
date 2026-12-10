@@ -2202,7 +2202,10 @@
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
-    "rejectFailed": "Reject failed"
+    "rejectFailed": "Reject failed",
+    "dashboardTitle": "Online requests",
+    "dashboardNextExpiry": "Expires: {{time}}",
+    "dashboardNone": "No open requests"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

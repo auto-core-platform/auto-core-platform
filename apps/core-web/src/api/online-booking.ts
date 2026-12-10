@@ -125,6 +125,23 @@ export const BOOKING_REQUEST_REJECT_REASONS: readonly BookingRequestRejectReason
 
 export const bookingRequestKeys = {
   all: ['online-booking', 'requests'] as const,
+  summary: () => [...bookingRequestKeys.all, 'summary'] as const,
+}
+
+export type BookingRequestSummary = components['schemas']['BookingRequestSummaryResponseDto']
+
+/** Open requests of the active site and the soonest hold expiry (AUT-1885). Under `all`, so realtime and decisions refresh it. */
+export function useBookingRequestSummary(options?: { enabled?: boolean }) {
+  return useQuery<BookingRequestSummary>({
+    queryKey: bookingRequestKeys.summary(),
+    enabled: options?.enabled ?? true,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<BookingRequestSummary>(
+        '/api/online-booking/requests/summary',
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      ),
+  })
 }
 
 export function useBookingRequests(options?: { enabled?: boolean }) {

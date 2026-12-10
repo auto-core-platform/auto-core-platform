@@ -21,7 +21,11 @@
     "mainNavigation": "Main navigation",
     "navigatedTo": "Navigated to {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} open step",
-    "stockTransfersOpenSteps_other": "{{count}} open steps"
+    "stockTransfersOpenSteps_other": "{{count}} open steps",
+    "bookingRequestsOpen_one": "{{count}} open booking request",
+    "bookingRequestsOpen_other": "{{count}} open booking requests",
+    "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
+    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon"
   },
   "phoneNav": {
     "aria": "Quick access",

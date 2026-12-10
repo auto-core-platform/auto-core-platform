@@ -2202,7 +2202,10 @@
     "empty": "Keine offenen Anfragen",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
-    "rejectFailed": "Ablehnen fehlgeschlagen"
+    "rejectFailed": "Ablehnen fehlgeschlagen",
+    "dashboardTitle": "Online-Anfragen",
+    "dashboardNextExpiry": "Läuft ab: {{time}}",
+    "dashboardNone": "Keine offenen Anfragen"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",
