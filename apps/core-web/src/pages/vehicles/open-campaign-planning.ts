@@ -8,7 +8,7 @@ export type OpenCampaignRow = OpenVehicleNoticesResponse['data'][number]
 
 /** A campaign can go straight onto the open order of its vehicle while no order has it planned yet. */
 export function isPlannableOnOpenOrder(row: OpenCampaignRow): boolean {
-  return Boolean(row.open_order) && !row.workshop_order_id
+  return row.status === 'OPEN' && Boolean(row.open_order) && !row.workshop_order_id
 }
 
 /** Selection and quick action "add to order" of the "Offene Aktionen" rows with an open order. */
