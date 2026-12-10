@@ -27,6 +27,7 @@ export function WorkshopBoardColumn({
   pendingMoves,
   mechanicNameById,
   onQuickAssign,
+  onQuickUnassign,
   canAssign,
 }: {
   id: string
@@ -37,6 +38,7 @@ export function WorkshopBoardColumn({
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
+  onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
   canAssign: boolean
 }) {
   const { t } = useTranslation('workshop')
@@ -85,6 +87,7 @@ export function WorkshopBoardColumn({
             quickAssignTargets={quickAssignTargets}
             taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}
+            onQuickUnassign={(kind) => onQuickUnassign(order.id, kind)}
           />
         ))}
         {orders.length === 0 && isDragging && isOver && (

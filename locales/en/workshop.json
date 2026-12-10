@@ -489,6 +489,8 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "removeMechanic": "Remove mechanic",
+    "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
     "taskMechanics": "Tasks with: {{names}}",
     "unknownMechanic": "Unknown",

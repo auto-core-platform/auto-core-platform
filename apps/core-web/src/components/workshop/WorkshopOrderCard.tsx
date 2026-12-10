@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
@@ -39,6 +40,7 @@ interface WorkshopOrderCardContentProps {
   /** Mechanics that own tasks of this order other than the order's own mechanic. */
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   setNodeRef?: (element: HTMLElement | null) => void
   setActivatorNodeRef?: (element: HTMLElement | null) => void
   dragAttributes?: ReturnType<typeof useDraggable>['attributes']
@@ -166,15 +168,25 @@ function QuickAssignMenu({
   orderNumber,
   targets,
   isMoving,
+  hasMechanic,
+  hasBay,
   onQuickAssign,
+  onQuickUnassign,
 }: {
   orderNumber: string
   targets: BoardAssignmentTarget[]
   isMoving: boolean
+  hasMechanic: boolean
+  hasBay: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
 }) {
   const { t } = useTranslation('workshop')
   if (targets.length === 0) return null
+  const clearKinds = [
+    ...(hasMechanic ? (['mechanic'] as const) : []),
+    ...(hasBay ? (['bay'] as const) : []),
+  ]
   return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -210,6 +222,17 @@ function QuickAssignMenu({
               {target.label}
             </DropdownMenuItem>
           ))}
+          {clearKinds.length > 0 && <DropdownMenuSeparator />}
+          {clearKinds.map((kind) => (
+            <DropdownMenuItem
+              key={`clear-${kind}`}
+              data-testid={`unassign-${kind}`}
+              className="max-md:min-h-11"
+              onSelect={() => onQuickUnassign?.(kind)}
+            >
+              {kind === 'mechanic' ? t('orderCard.removeMechanic') : t('orderCard.removeBay')}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
   )
@@ -224,6 +247,7 @@ export function WorkshopOrderCardContent({
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
+  onQuickUnassign,
   setNodeRef,
   setActivatorNodeRef,
   dragAttributes,
@@ -286,7 +310,10 @@ export function WorkshopOrderCardContent({
           orderNumber={order.orderNumber}
           targets={quickAssignTargets}
           isMoving={isMoving}
+          hasMechanic={Boolean(order.mechanicId)}
+          hasBay={Boolean(order.bayId)}
           onQuickAssign={onQuickAssign}
+          onQuickUnassign={onQuickUnassign}
         />
       </div>
     </div>
@@ -300,6 +327,7 @@ interface WorkshopOrderCardProps {
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   /** False: view-only card without drag handle, drag listeners or assign menu. */
   canAssign?: boolean
 }
@@ -325,6 +353,7 @@ function DraggableWorkshopOrderCard({
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
+  onQuickUnassign,
 }: WorkshopOrderCardProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: order.id,
@@ -339,6 +368,7 @@ function DraggableWorkshopOrderCard({
       quickAssignTargets={quickAssignTargets}
       taskMechanicNames={taskMechanicNames}
       onQuickAssign={onQuickAssign}
+      onQuickUnassign={onQuickUnassign}
       setNodeRef={setNodeRef}
       setActivatorNodeRef={setActivatorNodeRef}
       dragAttributes={attributes}

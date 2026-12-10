@@ -110,6 +110,36 @@ describe('WorkshopBoard integration', () => {
     cleanup()
   })
 
+  it('sends mechanicId null to /board/assign when removing the mechanic from the Assign menu', async () => {
+    const board = vi.mocked(fetchWithAuth).getMockImplementation()!
+    vi.mocked(fetchWithAuth).mockImplementation(async (input, init) => {
+      const res = await board(input, init)
+      if (String(input) !== '/api/workshop/board/active') return res
+      const body = (await res.json()) as { data: Array<Record<string, unknown>> }
+      return jsonResponse({ data: body.data.map((order) => ({ ...order, mechanicId: 'mech-1' })) })
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopBoard />
+      </QueryClientProvider>,
+    )
+
+    const assignTrigger = await screen.findByRole('button', {
+      name: deWorkshop.orderCard.assignAria.replace('{{orderNumber}}', 'WO-2026-0001'),
+    })
+    fireEvent.keyDown(assignTrigger, { key: 'Enter' })
+    expect(screen.queryByTestId('unassign-bay')).toBeNull()
+    fireEvent.click(await screen.findByTestId('unassign-mechanic'))
+
+    await waitFor(() => {
+      const call = vi
+        .mocked(fetchWithAuth)
+        .mock.calls.find(([input, init]) => input === '/api/workshop/board/assign' && init?.method === 'PATCH')
+      expect(call).toBeDefined()
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderId: 'order-1', mechanicId: null })
+    })
+  })
+
   it('sends non-null mechanicId to /board/assign when quick-assigning a mechanic', async () => {
     const queryClient = createQueryClient()
 
