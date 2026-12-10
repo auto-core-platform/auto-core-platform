@@ -3007,7 +3007,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         },
       );
 
-      it("loads order tyre media directly without requesting check-in or check-in media", async () => {
+      it("loads order tyre media directly without requesting check-in media", async () => {
         const requestedPaths: string[] = [];
         vi.mocked(fetchWithAuth).mockImplementation(async (input) => {
           const path = String(input);
@@ -3024,7 +3024,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         await waitFor(() => {
           expect(requestedPaths).toContain("/api/workshop-orders/order-1/tyre-measurements/media");
         });
-        expect(requestedPaths).not.toContain("/api/workshop/orders/order-1/check-in");
+        // AUT-1952: the open-check-in marker reads the check-in record (status only), never its media.
         expect(requestedPaths).not.toContain("/api/workshop/orders/order-1/check-in/media");
       });
     });

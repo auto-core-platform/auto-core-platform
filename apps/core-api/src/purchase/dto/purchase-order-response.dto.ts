@@ -1,9 +1,40 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
-import { PurchaseOrderStatus } from '@prisma/client';
+import { PartsReservationStatus, PurchaseOrderStatus } from '@prisma/client';
 import { CatalogItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
+
+export class PurchaseOrderJobReservationDto {
+  @ApiProperty({
+    enum: PartsReservationStatus,
+    enumName: 'PartsReservationStatus',
+  })
+  status!: PartsReservationStatus;
+
+  @ApiProperty({ format: 'uuid' })
+  workshopOrderId!: string;
+
+  @ApiProperty()
+  workshopOrderNumber!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  plate!: string | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  scheduledStartAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description: 'Staging tote of the job; received goods are booked there.',
+  })
+  toteId!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  toteCode!: string | null;
+}
 
 export class PurchaseOrderItemResponseDto {
   @ApiProperty()
@@ -34,6 +65,15 @@ export class PurchaseOrderItemResponseDto {
 
   @ApiProperty({ type: String, example: '12.50' })
   unit_cost!: string;
+
+  @ApiProperty({
+    type: () => PurchaseOrderJobReservationDto,
+    nullable: true,
+    required: false,
+    description:
+      'Workshop job this item is reserved for; null for plain stock orders.',
+  })
+  job_reservation?: PurchaseOrderJobReservationDto | null;
 }
 
 export class PurchaseOrderResponseDto {

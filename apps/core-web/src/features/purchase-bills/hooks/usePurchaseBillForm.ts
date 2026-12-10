@@ -13,6 +13,7 @@ import {
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
 import { getErrorMessage } from '@/lib/error-utils'
+import { getSaveErrorMessage } from '@/lib/save-error-message'
 import { i18n } from '@/lib/i18n'
 import {
   appendFreeTextLine,
@@ -22,6 +23,9 @@ import {
   isDueBeforeInvoiceDate,
   purchaseCostOf,
   calculateBillTotals,
+  DEFAULT_TAX_CODE,
+  taxDefaultsForVendor,
+  type LineTaxDefaults,
   DEFAULT_TAX_RATE,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -94,6 +98,7 @@ export function addReceiptLines(
     quantityPending: number
     lastUnitCost: number
   }>,
+  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
 ): BillLine[] {
   const newLinesFromReceipt = unbilledItems
     .filter((item) => item.purchaseOrderId === receiptId)
@@ -108,7 +113,7 @@ export function addReceiptLines(
       quantity: item.quantityPending,
       unitCost: item.lastUnitCost,
       orderUnitCost: item.lastUnitCost,
-      taxRate: DEFAULT_TAX_RATE,
+      ...taxDefaults,
       maxQuantity: item.quantityPending,
     }))
 
@@ -132,6 +137,7 @@ export function addOrMergeStagedItem(
   currentLines: BillLine[],
   stagedItem: StagedBillItem,
   qty: number,
+  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
 ): BillLine[] {
   const existingManualLineIndex = currentLines.findIndex(
     (line) =>
@@ -163,7 +169,7 @@ export function addOrMergeStagedItem(
       description: `${stagedItem.sku} · ${stagedItem.name}`,
       quantity: qty,
       unitCost: stagedItem.unitCost,
-      taxRate: DEFAULT_TAX_RATE,
+      ...taxDefaults,
     },
   ]
 }
@@ -360,10 +366,7 @@ export async function executePostPurchaseBill(params: {
     params.onSuccess(posted)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
-      description: getErrorMessage(
-        error,
-        i18n.t('purchaseBills.form.toast.createFailedHint', { ns: 'finance' }),
-      ),
+      description: getSaveErrorMessage(error),
     })
   } finally {
     params.setIsPosting(false)
@@ -442,6 +445,7 @@ export function usePurchaseBillLines(params: {
     lastUnitCost: number
   }>
   stagedItem: StagedBillItem | null
+  taxDefaults: LineTaxDefaults
   newQty: string
   onClearQuickEntry: () => void
   onQueueSave: (next: { lines?: BillLine[] }, immediate?: boolean) => void
@@ -454,6 +458,7 @@ export function usePurchaseBillLines(params: {
     isEdit,
     unbilledItems,
     stagedItem,
+    taxDefaults,
     newQty,
     onClearQuickEntry,
     onQueueSave,
@@ -481,7 +486,7 @@ export function usePurchaseBillLines(params: {
   const toggleReceiptSelection = (receiptId: string, checked: boolean) => {
     if (checked) {
       setLines((previous) => {
-        const nextLines = addReceiptLines(previous, receiptId, unbilledItems)
+        const nextLines = addReceiptLines(previous, receiptId, unbilledItems, taxDefaults)
         onQueueSave({ lines: nextLines }, true)
         return nextLines
       })
@@ -506,7 +511,7 @@ export function usePurchaseBillLines(params: {
     }
 
     setLines((previous) => {
-      const next = addOrMergeStagedItem(previous, stagedItem, qty)
+      const next = addOrMergeStagedItem(previous, stagedItem, qty, taxDefaults)
       onQueueSave({ lines: next }, true)
       return next
     })
@@ -519,7 +524,7 @@ export function usePurchaseBillLines(params: {
   const addFreeTextLine = (description: string) => {
     if (!description.trim()) return false
     setLines((previous) => {
-      const next = appendFreeTextLine(previous, description)
+      const next = appendFreeTextLine(previous, description, taxDefaults)
       onQueueSave({ lines: next }, true)
       return next
     })
@@ -667,6 +672,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, onSuccess, o
     isEdit,
     unbilledItems: vendorData.unbilledItems,
     stagedItem: quickEntry.stagedItem,
+    taxDefaults: taxDefaultsForVendor(vendorData.selectedVendor),
     newQty: quickEntry.newQty,
     onClearQuickEntry: quickEntry.clearQuickEntry,
     onQueueSave: queueSave,

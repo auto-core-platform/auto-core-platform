@@ -2474,6 +2474,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
       "params": []
