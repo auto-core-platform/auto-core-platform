@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 
 /** AUT-1951: after "Service starten" the advisor lands in the created order. */
 const ORDER_ID = 'order-aut1951'
@@ -33,7 +34,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   ])
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
+  await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: SEARCH_RESULT }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.request().method() === 'POST'
@@ -43,6 +44,13 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockVehicle({ id: 'veh-123' }) }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123/notices'), (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/order-aut1951/measurements'), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/inspection-device-sources'), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123/inspection-records'), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => route.fulfill({ json: {} }))
   await page.goto('/workshop/intake')
   await page.getByPlaceholder(copy.search).fill('W-12345AB')
   await page.getByRole('button', { name: copy.start }).first().click()
@@ -59,6 +67,7 @@ test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
         const errors = trackErrors(page)
         await startService(page, { width, height }, locale)
         await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+        await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0010' })).toBeVisible()
         await expect(page.getByText(copy.toast)).toBeVisible()
         await expect(page.getByRole('button', { name: copy.open, exact: true })).toBeVisible()
         await expect(page.getByText(copy.old)).toHaveCount(0)

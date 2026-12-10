@@ -82,6 +82,7 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
     expect(orderBodies).toHaveLength(1)
     expect(orderBodies[0]).toMatchObject({ vehicleId: 'veh-neu', customerId: 'cust-neu', odometer: 120000, fuelLevel: 50 })
     await expect(page).toHaveURL(/\/workshop\/orders\/order-neu/)
+    await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0001' })).toBeVisible()
     expect(new Set(searchTerms), 'only the one typed search term').toEqual(new Set([VEHICLE.plate]))
     expect(problems, 'console, page and network errors').toEqual([])
     await testInfo.attach('quick-register-continue-opened-order-de-375', {
