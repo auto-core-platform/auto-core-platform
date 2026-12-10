@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { emptyVehicleForm } from '@/features/workshop/intake-form'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 
-function setup(args: { open: boolean; initialTab?: 'existing' | 'new-vehicle'; initialVin?: string }) {
+function setup(args: { open: boolean; initialTab?: 'existing' | 'new-vehicle'; initialSearch?: string }) {
   const setActiveTab = vi.fn()
   const setCustomerMode = vi.fn()
   const setNewVehicle = vi.fn()
-  renderHook(() => useIntakeDialogPrefill({ ...args, setActiveTab, setCustomerMode, setNewVehicle }))
-  return { setActiveTab, setCustomerMode, setNewVehicle }
+  const setNewCustomer = vi.fn()
+  renderHook(() => useIntakeDialogPrefill({ ...args, setActiveTab, setCustomerMode, setNewVehicle, setNewCustomer }))
+  return { setActiveTab, setCustomerMode, setNewVehicle, setNewCustomer }
 }
 
 describe('useIntakeDialogPrefill', () => {
@@ -18,7 +19,7 @@ describe('useIntakeDialogPrefill', () => {
   })
 
   it('opens the new-vehicle tab with a new customer and the typed VIN', () => {
-    const { setActiveTab, setCustomerMode, setNewVehicle } = setup({ open: true, initialTab: 'new-vehicle', initialVin: 'ZFA31200000999001' })
+    const { setActiveTab, setCustomerMode, setNewVehicle } = setup({ open: true, initialTab: 'new-vehicle', initialSearch: 'ZFA31200000999001' })
     expect(setActiveTab).toHaveBeenCalledWith('new-vehicle')
     expect(setCustomerMode).toHaveBeenCalledWith('new')
     const update = setNewVehicle.mock.calls[0][0] as (vehicle: ReturnType<typeof emptyVehicleForm>) => { vin: string }
@@ -26,9 +27,19 @@ describe('useIntakeDialogPrefill', () => {
   })
 
   it('keeps the customer mode and VIN untouched for the existing tab', () => {
-    const { setActiveTab, setCustomerMode, setNewVehicle } = setup({ open: true, initialTab: 'existing', initialVin: 'X' })
+    const { setActiveTab, setCustomerMode, setNewVehicle } = setup({ open: true, initialTab: 'existing', initialSearch: 'ZFA31200000999001' })
     expect(setActiveTab).toHaveBeenCalledWith('existing')
     expect(setCustomerMode).not.toHaveBeenCalled()
     expect(setNewVehicle).not.toHaveBeenCalled()
+  })
+
+  it('puts a typed plate into the plate field and a typed name into the last name (AUT-1949)', () => {
+    const plate = setup({ open: true, initialTab: 'new-vehicle', initialSearch: 'w-777neu' })
+    const updatePlate = plate.setNewVehicle.mock.calls[0][0] as (vehicle: ReturnType<typeof emptyVehicleForm>) => { plate: string; vin: string }
+    expect(updatePlate(emptyVehicleForm())).toMatchObject({ plate: 'W-777NEU', vin: '' })
+    const name = setup({ open: true, initialTab: 'new-vehicle', initialSearch: 'Mustermann' })
+    const updateName = name.setNewCustomer.mock.calls[0][0] as (customer: { lastName: string }) => { lastName: string }
+    expect(updateName({ lastName: '' }).lastName).toBe('Mustermann')
+    expect(name.setNewVehicle).not.toHaveBeenCalled()
   })
 })

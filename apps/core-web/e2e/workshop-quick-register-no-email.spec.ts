@@ -35,4 +35,23 @@ test.describe('AUT-1941/AUT-1961: Annahme ohne E-Mail', () => {
       contentType: 'image/png',
     })
   })
+
+  test('AUT-1946: required fields with only spaces keep the button disabled and send nothing', async ({ page }, testInfo) => {
+    let posted = false
+    const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+      posted = true
+      await route.fulfill({ status: 201, json: { id: 'veh-1' } })
+    })
+    const blank = Object.fromEntries(Object.keys(shopFormValues(oi, false)).map((key) => [key, ' ']))
+    const dialog = await openIntakeNewVehicleDialog(page, deWorkshop.intakeDashboard.quickRegister, blank)
+
+    await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(posted).toBe(false)
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-new-vehicle-blank-required-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
 })

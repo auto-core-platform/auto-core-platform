@@ -150,6 +150,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
         }),
       })
     })
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await page.goto('/vehicles/open-campaigns')
 
     await expect(page.getByRole('heading', { name: deVehicles.openCampaigns.title })).toBeVisible()
@@ -161,9 +162,46 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" filters by a selected make with counts', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    const seen: string[] = []
+    await mockJson(page, '/api/vehicle-notices/open/makes', {
+      data: [
+        { key: 'SKODA', label: 'Skoda', count: 3 },
+        { key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      seen.push(route.request().url())
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'Škoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+          total: 1,
+          page: 1,
+          limit: 25,
+        }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+    await expect(page.getByRole('option', { name: 'Volkswagen (27)' })).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-make-options-de-375')
+    await page.getByRole('option', { name: 'Skoda (3)' }).click()
+
+    await expect.poll(() => seen.some((url) => url.includes('make=SKODA'))).toBe(true)
+    await expect(page.getByText('Škoda Octavia')).toBeVisible()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
+  })
+
   test('375px: "Offene Aktionen" shows the open order and adds the campaign to it', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     const openOrder = { id: 'ws-open-9', order_number: 'WO-2026-0009', status: 'INTAKE' }
     const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Fabia', plate: 'W-3301UA', vin: null }
     let planned = false
@@ -213,6 +251,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
   test('375px: "Offene Aktionen" adds the selected campaigns in one step and shows a failure', async ({ page }, testInfo) => {
     const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/orders/ws-b/notice-tasks' })
     await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     const plannedKeys = new Set<string>()
     const rows = () => ['a', 'b', 'c'].map((key, index) => ({
       ...campaign,
@@ -257,6 +296,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
   test('375px: "Offene Aktionen" shows counters per action, filters by action and retrieves done cases', async ({ page }, testInfo) => {
     const seen: URL[] = []
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     const action = {
       external_ref: 'SYN-CAMP-1',
       type: 'CAMPAIGN',
@@ -306,6 +346,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await page.clock.setFixedTime(new Date('2026-12-06T23:30:00Z'))
     const browserErrors = collectBrowserErrors(page)
     const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null }
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await mockJson(page, '/api/vehicle-notices/open', {
       data: [
         { ...campaign, id: 'n-rc', type: 'RECALL', title: 'Synthetic recall', external_ref: 'SYN-RC-77', due_date: '2026-11-15', vehicle: vehicleRef },
@@ -339,6 +380,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       page.on('pageerror', (error) => errors.push(error.message))
       page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
       const seen: string[] = []
+      await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 }] })
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
         seen.push(route.request().url())
         return route.fulfill({
@@ -354,9 +396,10 @@ test.describe('Vehicle notices (AUT-642)', () => {
       })
       await page.goto('/vehicles/open-campaigns')
 
-      await page.getByLabel(deVehicles.openCampaigns.filters.make).fill('VW')
+      await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+      await page.getByRole('option', { name: 'Volkswagen (27)' }).click()
       await page.getByLabel(deVehicles.openCampaigns.filters.search).fill(term)
-      await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VW'))).toBe(true)
+      await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VOLKSWAGEN'))).toBe(true)
       await expect(page.getByText(campaign.title)).toBeVisible()
       await expect(page.getByText('VW Golf')).toBeVisible()
       await expectNoPageScroll(page)
@@ -366,6 +409,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
   }
 
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')
 
@@ -373,6 +417,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
   })
 
   test('375px: "Offene Aktionen" shows the error state', async ({ page }) => {
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await mockJson(page, '/api/vehicle-notices/open', { message: 'down' }, 500)
     await page.goto('/vehicles/open-campaigns')
 

@@ -89,6 +89,24 @@ describe('intake form helpers', () => {
     expect(payload.phone).toBeUndefined()
   })
 
+  it('accepts plate or VIN alone and leaves the blank one out of the payload (AUT-1948)', () => {
+    const base = {
+      tab: 'new-vehicle' as const,
+      newVehicle: { ...emptyVehicleForm(), plate: 'W-1', make: 'VW', model: 'Golf', year: '2018' },
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '12000',
+      fuelLevel: '50',
+      selectedCustomerId: 'c-1',
+    }
+    expect(canSubmitOrder(base)).toBe(true)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, plate: '', vin: 'VIN' } })).toBe(true)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, plate: ' ' } })).toBe(false)
+    const payload = buildRegisterPayload({ ...base.newVehicle, vin: ' ' }, emptyCustomerForm(), 'existing', 'c-1')
+    expect(payload).not.toHaveProperty('vin')
+    expect(payload.plate).toBe('W-1')
+  })
+
   it('sends no km or fuel for a §57a create and never turns an empty field into 0', () => {
     expect(buildIntakeValuesPayload('', '', true)).toEqual({})
     expect(buildIntakeValuesPayload('55000', '75', true)).toEqual({})

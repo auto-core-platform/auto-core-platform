@@ -83,7 +83,7 @@ export function canSubmitOrder(input: {
 
   const { newVehicle, newCustomer } = input
   const vehicleValid =
-    Boolean(newVehicle.vin.trim() && newVehicle.plate.trim() && newVehicle.make.trim() && newVehicle.model.trim()) &&
+    Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim()) &&
     vehicleYearProblem(newVehicle.year) === null
   if (!vehicleValid || !intakeValid) {
     return false
@@ -101,8 +101,9 @@ export function buildRegisterPayload(
   selectedCustomerId?: string,
 ): RegisterIntakePayload {
   const payload: RegisterIntakePayload = {
-    vin: newVehicle.vin.trim(),
-    plate: newVehicle.plate.trim(),
+    // Plate or VIN is enough (AUT-1948): a blank one is left out so the API never receives "".
+    ...(newVehicle.vin.trim() ? { vin: newVehicle.vin.trim() } : {}),
+    ...(newVehicle.plate.trim() ? { plate: newVehicle.plate.trim() } : {}),
     make: newVehicle.make.trim(),
     model: newVehicle.model.trim(),
     year: Number(newVehicle.year),

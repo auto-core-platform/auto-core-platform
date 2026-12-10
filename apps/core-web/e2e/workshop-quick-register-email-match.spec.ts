@@ -28,10 +28,14 @@ async function mockRegister(page: Page, bodies: Record<string, unknown>[]) {
   )
 }
 
-async function submitWithSharedEmail(page: Page, locale: 'de' | 'en') {
+type FieldOverrides = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone', string>>
+
+async function submitWithSharedEmail(page: Page, locale: 'de' | 'en', overrides: FieldOverrides = {}) {
   const workshop = locale === 'de' ? deWorkshop : enWorkshop
   const copy = { ...workshop.orderIntake, match: workshop.quickRegister.match }
-  const dialog = await openIntakeNewVehicleDialog(page, workshop.intakeDashboard.quickRegister, shopFormValues(copy, true))
+  const values = shopFormValues(copy, true)
+  for (const [key, value] of Object.entries(overrides)) values[copy[key as keyof FieldOverrides]] = value
+  const dialog = await openIntakeNewVehicleDialog(page, workshop.intakeDashboard.quickRegister, values)
   await dialog.getByRole('button', { name: copy.createOrder }).click()
   return { dialog, copy }
 }
@@ -88,6 +92,30 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     await expect(dialog.getByTestId('customer-match')).toBeVisible()
     await dialog.getByPlaceholder(copy.email, { exact: true }).fill('susanne@example.at')
     await expect(dialog.getByTestId('customer-match')).toBeHidden()
+  })
+})
+
+test.describe('AUT-1945: Annahme mit gleicher Telefonnummer und Name', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('the same prompt appears for another email and sends no customerId before the choice', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page, EXPECTED_409)
+    const bodies: Record<string, unknown>[] = []
+    await mockRegister(page, bodies)
+    const { dialog, copy } = await submitWithSharedEmail(page, 'de', {
+      firstName: 'Max', lastName: 'Mustermann', email: 'max.m@example.at', phone: '0664 1234567',
+    })
+
+    const match = dialog.getByTestId('customer-match')
+    await expect(match.getByText(copy.match.title)).toBeInViewport({ ratio: 1 })
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).not.toHaveProperty('customerId')
+    await expect(dialog.getByPlaceholder(copy.phone, { exact: true })).toHaveValue('0664 1234567')
+    expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
+    await testInfo.attach('quick-register-phone-match-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
 

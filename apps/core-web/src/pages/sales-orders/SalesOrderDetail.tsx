@@ -23,6 +23,11 @@ import {
   SalesOrderScannerCard,
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
+import {
+  isSalesOrderEditable,
+  SalesOrderLinesEditor,
+  SalesOrderLockedNotice,
+} from './SalesOrderLinesEditor'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -35,6 +40,7 @@ import {
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
+import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
@@ -112,15 +118,27 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-function SalesOrderItemsWithPicking({ order }: { order: SalesOrder }) {
+function SalesOrderItemsWithPicking({
+  order,
+  onBlockedChange,
+}: {
+  order: SalesOrder
+  onBlockedChange: (blocked: boolean) => void
+}) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+  if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
+    return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
+  }
   return (
-    <SalesOrderItemsCard
-      order={order}
-      onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
-    />
+    <div className="space-y-2">
+      {!isSalesOrderEditable(order) && <SalesOrderLockedNotice />}
+      <SalesOrderItemsCard
+        order={order}
+        onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
+      />
+    </div>
   )
 }
 
@@ -167,32 +185,12 @@ function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-export default function SalesOrderDetail() {
+function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  const salesLocaleReady = useSalesLocaleReady()
-  const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!)
-  useDocumentTitle(order?.order_number)
-  usePageBreadcrumbs({
-    listPath: APP_ROUTE_PATHS.salesOrders,
-    currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
-  })
   const access = useAccess()
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
-
-  if (!salesLocaleReady) {
-    return <DetailSkeleton />
-  }
-  if (isLoading) {
-    return <DetailSkeleton label={t('orders.detail.loading')} />
-  }
-  if (!order) {
-    return (
-      <Empty>
-        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
-      </Empty>
-    )
-  }
+  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
+    useSalesOrderInvoiceAfterSave(createInvoice)
 
   return (
     <div className="space-y-6">
@@ -219,8 +217,8 @@ export default function SalesOrderDetail() {
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
-              pending={handingOffInvoice}
-              onCreateInvoice={createInvoice}
+              pending={handingOffInvoice || editorBlocked}
+              onCreateInvoice={createInvoiceAfterSave}
             />
           </div>
         }
@@ -240,9 +238,36 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsWithPicking order={order} />
+          <SalesOrderItemsWithPicking order={order} onBlockedChange={setEditorBlocked} />
         </div>
       </div>
     </div>
   )
+}
+
+export default function SalesOrderDetail() {
+  const { t } = useTranslation('sales')
+  const salesLocaleReady = useSalesLocaleReady()
+  const { id } = useParams<{ id: string }>()
+  const { data: order, isLoading } = useSalesOrder(id!)
+  useDocumentTitle(order?.order_number)
+  usePageBreadcrumbs({
+    listPath: APP_ROUTE_PATHS.salesOrders,
+    currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
+  })
+
+  if (!salesLocaleReady) {
+    return <DetailSkeleton />
+  }
+  if (isLoading) {
+    return <DetailSkeleton label={t('orders.detail.loading')} />
+  }
+  if (!order) {
+    return (
+      <Empty>
+        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return <SalesOrderDetailBody order={order} />
 }

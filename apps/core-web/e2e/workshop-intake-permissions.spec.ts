@@ -64,4 +64,46 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-sales-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  for (const [term, field, label] of [
+    ['WVWZZZ1KZAW000777', 'FIN', 'fin'],
+    ['W-777NEU', 'Kennzeichen', 'plate'],
+  ] as const) {
+    test(`AUT-1949: WHEN no match for ${label} search THEN Neues Fahrzeug anlegen prefills the field`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await open(page, ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create'])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { vehicles: [], customers: [] } }) }),
+      )
+      await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill(term)
+      await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
+      await expect(page.getByRole('dialog').getByPlaceholder(field, { exact: true })).toHaveValue(term)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-1949-quick-register-prefill-${label}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-1949: WHEN reopened after another search THEN the new term shows and old input is gone', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create'])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { vehicles: [], customers: [] } }) }),
+    )
+    const search = page.getByPlaceholder('FIN, Kennzeichen, Kunde')
+    await search.fill('WVWZZZ1KZAW000777')
+    await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
+    const dialog = page.getByRole('dialog')
+    const field = (name: string) => dialog.getByPlaceholder(name, { exact: true })
+    await expect(field('FIN')).toHaveValue('WVWZZZ1KZAW000777')
+    await field('Marke').fill('Opel')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await search.fill('W-777NEU')
+    await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
+    await expect(field('Kennzeichen')).toHaveValue('W-777NEU')
+    await expect(field('FIN')).toHaveValue('')
+    await expect(field('Marke')).toHaveValue('')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1949-quick-register-reopen-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

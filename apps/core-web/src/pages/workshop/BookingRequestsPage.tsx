@@ -12,6 +12,7 @@ import {
 } from '@/api/online-booking'
 import type { Access } from '@/access/access'
 import { BookingAcceptDialog } from '@/components/workshop/BookingAcceptDialog'
+import { OpenOrderNotice } from '@/components/workshop/BookingRequestOpenOrder'
 import { BookingMatchBadges } from '@/components/workshop/BookingMatchBadges'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -127,21 +128,24 @@ function RequestCard({
           </div>
           {request.message ? <dd className="break-words">{request.message}</dd> : null}
         </dl>
+        <OpenOrderNotice order={request.openOrder} />
         <div className="flex flex-wrap gap-2">
           <RegistryActionByIdButton
             {...shared}
             actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestAccept, request.id)}
             variant="default"
             className="max-md:min-h-11"
-            label={t('bookingRequests.accept')}
+            label={request.openOrder ? t('bookingRequests.attach') : t('bookingRequests.accept')}
           />
-          <RegistryActionByIdButton
-            {...shared}
-            actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReschedule, request.id)}
-            variant="outline"
-            className="max-md:min-h-11"
-            label={t('bookingRequests.reschedule')}
-          />
+          {request.openOrder ? null : (
+            <RegistryActionByIdButton
+              {...shared}
+              actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReschedule, request.id)}
+              variant="outline"
+              className="max-md:min-h-11"
+              label={t('bookingRequests.reschedule')}
+            />
+          )}
           <RegistryActionByIdButton
             {...shared}
             actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReject, request.id)}
@@ -351,7 +355,10 @@ export default function BookingRequestsPage() {
         onSlot={flow.setSlot}
         pending={flow.pending}
         onCancel={flow.close}
-        onConfirm={(data) => acceptTarget && void flow.confirm(data, acceptTarget.slotStartAt)}
+        onConfirm={(data) =>
+          acceptTarget &&
+          void flow.confirm(data, acceptTarget.slotStartAt, data.attachToOrderId ? acceptTarget.openOrder : null)
+        }
       />
       <RejectDialog
         target={rejectTarget}

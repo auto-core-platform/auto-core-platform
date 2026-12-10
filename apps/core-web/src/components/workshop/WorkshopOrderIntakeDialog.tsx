@@ -62,7 +62,7 @@ interface WorkshopOrderIntakeDialogProps {
   initialVehicleId?: string
   /** Entry point context: opens on this tab (new vehicle starts with a new customer). */
   initialTab?: IntakeTab
-  initialVin?: string
+  initialSearch?: string
   pickerlMode?: boolean
   listPendingMode?: boolean
   onPendingOrder?: (row: WorkshopOrderListPendingRow, meta: { localId: string }) => void
@@ -75,7 +75,7 @@ export function WorkshopOrderIntakeDialog({
   onOpenChange,
   initialVehicleId,
   initialTab,
-  initialVin,
+  initialSearch,
   pickerlMode = false,
   listPendingMode = false,
   onPendingOrder,
@@ -125,7 +125,7 @@ export function WorkshopOrderIntakeDialog({
     void ensureNamespaceLoaded('workshop').then(() => setWorkshopNamespaceReady(true))
   }, [open, workshopNamespaceReady])
 
-  useIntakeDialogPrefill({ open, initialTab, initialVin, setActiveTab, setCustomerMode, setNewVehicle })
+  useIntakeDialogPrefill({ open, initialTab, initialSearch, setActiveTab, setCustomerMode, setNewVehicle, setNewCustomer })
 
   useEffect(() => {
     if (!open || !initialVehicleQuery.data) return

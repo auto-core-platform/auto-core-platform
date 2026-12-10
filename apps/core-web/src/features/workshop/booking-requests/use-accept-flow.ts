@@ -3,10 +3,20 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useAcceptBookingRequest, type AcceptBookingRequestPayload } from '@/api/online-booking'
-import { getErrorMessage } from '@/lib/error-utils'
+import { useAcceptBookingRequest, type AcceptBookingRequestPayload, type BookingRequestItem } from '@/api/online-booking'
+import { orderHref } from '@/components/workshop/BookingRequestOpenOrder'
+import { getErrorBody, getErrorCode, getErrorMessage, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { withSlot, type RescheduleSlot } from './reschedule-slot'
+
+type OpenOrder = NonNullable<BookingRequestItem['openOrder']>
+
+/** A 409 for a vehicle with a live order keeps the order one click away. */
+function activeOrderToastOptions(error: unknown, label: string, navigate: (to: string) => void) {
+  const orderId = getErrorBody(error)?.orderId
+  if (getErrorCode(error) !== VEHICLE_HAS_ACTIVE_ORDER_CODE || !orderId) return undefined
+  return { action: { label, onClick: () => navigate(orderHref(orderId)) } }
+}
 
 /**
  * State of the accept dialog: plain accept or accept with another slot (AUT-1887),; the customer and vehicle choice lives in the dialog.
@@ -31,29 +41,39 @@ export function useAcceptFlow() {
     setSlot(null)
   }
   // The dialog sends the chosen customer and vehicle; the slot is added when another one was picked.
-  const confirm = async (selection: AcceptBookingRequestPayload, reservedStartAt: string) => {
-    if (!acceptId) return
-    try {
-      const { orderId, orderNumber } = await accept.mutateAsync({
-        id: acceptId,
-        data: withSlot(selection, slot),
+  const notifyAccepted = (
+    result: { orderId?: string | null; orderNumber?: string | null },
+    reservedStartAt: string,
+    attachTo?: OpenOrder | null,
+  ) => {
+    if (attachTo) {
+      toast.success(t('bookingRequests.attached', { orderNumber: attachTo.orderNumber }), {
+        action: { label: t('bookingRequests.openOrderAction'), onClick: () => navigate(orderHref(attachTo.id)) },
       })
-      toast.success(
+      return
+    }
+    const { orderId, orderNumber } = result
+    toast.success(
         t('bookingRequests.acceptedAt', {
           number: orderNumber ?? t('bookingRequests.order'),
           when: formatDateTime(slot?.startAt ?? reservedStartAt),
         }),
         orderId
-          ? {
-              action: {
-                label: t('bookingRequests.openOrder'),
-                onClick: () => navigate(`/workshop/orders/${orderId}`),
-              },
-            }
+          ? { action: { label: t('bookingRequests.openOrder'), onClick: () => navigate(orderHref(orderId)) } }
           : undefined,
-      )
+    )
+  }
+  // An attach payload (AUT-1890) joins the request to the plate's open order instead of scheduling a new one.
+  const confirm = async (selection: AcceptBookingRequestPayload, reservedStartAt: string, attachTo?: OpenOrder | null) => {
+    if (!acceptId) return
+    try {
+      const result = await accept.mutateAsync({ id: acceptId, data: withSlot(selection, slot) })
+      notifyAccepted(result, reservedStartAt, attachTo)
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')))
+      toast.error(
+        getErrorMessage(error, t('bookingRequests.acceptFailed')),
+        activeOrderToastOptions(error, t('bookingRequests.openOrderAction'), navigate),
+      )
     } finally {
       close()
     }

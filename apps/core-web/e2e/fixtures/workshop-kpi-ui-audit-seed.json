@@ -56,7 +56,8 @@
       "to": "2026-12-06",
       "timezone": "Europe/Vienna",
       "groupBy": "mechanic",
-      "unassigned_mechanic_count": 0
+      "unassigned_mechanic_count": 0,
+      "unassigned_orders": []
     },
     "totals": {
       "key": "total",
@@ -219,7 +220,8 @@
       "to": "2026-12-31",
       "timezone": "Europe/Vienna",
       "groupBy": "mechanic",
-      "unassigned_mechanic_count": 0
+      "unassigned_mechanic_count": 0,
+      "unassigned_orders": []
     },
     "totals": {
       "key": "total",
@@ -382,7 +384,8 @@
       "to": "2026-11-30",
       "timezone": "Europe/Vienna",
       "groupBy": "mechanic",
-      "unassigned_mechanic_count": 0
+      "unassigned_mechanic_count": 0,
+      "unassigned_orders": []
     },
     "totals": {
       "key": "total",
