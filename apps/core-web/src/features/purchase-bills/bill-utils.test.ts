@@ -17,6 +17,7 @@ import {
   mapInvoiceLinesToBillLines,
   parseNumber,
   taxCodeUpdates,
+  taxDefaultsForVendor,
   taxRateOptions,
   toLocalDateIsoString,
 } from './bill-utils'
@@ -361,6 +362,29 @@ describe('tax rate and tax code (AUT-1536)', () => {
   it('sends the tax code in the invoice payload', () => {
     const [item] = buildInvoiceItems([{ ...manualLine, taxCode: 'INTRA_COMMUNITY', taxRate: 0 }])
     expect(item).toMatchObject({ taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
+  })
+})
+
+describe('taxDefaultsForVendor (AUT-1536)', () => {
+  it.each([
+    [undefined, undefined, 20, 'DOMESTIC'],
+    ['', null, 20, 'DOMESTIC'],
+    ['AT', 'ATU12345678', 20, 'DOMESTIC'],
+    ['de', 'DE123456789', 0, 'INTRA_COMMUNITY'],
+    ['DE', null, 20, 'DOMESTIC'],
+    ['CH', 'CHE-123.456.789', 0, 'THIRD_COUNTRY'],
+    ['US', null, 0, 'THIRD_COUNTRY'],
+  ])('country %s / VAT ID %s gives %s %% and %s', (country, vatId, taxRate, taxCode) => {
+    expect(taxDefaultsForVendor({ address_country: country, vat_id: vatId })).toEqual({ taxRate, taxCode })
+  })
+
+  it('falls back to domestic without a vendor', () => {
+    expect(taxDefaultsForVendor(null)).toEqual({ taxRate: 20, taxCode: 'DOMESTIC' })
+  })
+
+  it('applies the supplier defaults to a new free-text line', () => {
+    const [line] = appendFreeTextLine([], 'Fracht', { taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
+    expect(line).toMatchObject({ taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
   })
 })
 

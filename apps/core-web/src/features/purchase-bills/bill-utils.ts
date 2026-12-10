@@ -14,6 +14,29 @@ export const TAX_CODES: readonly PurchaseTaxCode[] = [
   'THIRD_COUNTRY',
 ]
 
+const EU_COUNTRIES_EXCL_AT = new Set([
+  'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT',
+  'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+])
+
+export interface LineTaxDefaults {
+  taxRate: number
+  taxCode: PurchaseTaxCode
+}
+
+/** Default rate and tax code of a new line from the supplier's country / VAT ID (AUT-1536). */
+export function taxDefaultsForVendor(
+  vendor?: { address_country?: string | null; vat_id?: string | null } | null,
+): LineTaxDefaults {
+  const country = vendor?.address_country?.trim().toUpperCase()
+  if (!country || country === 'AT') return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  if (EU_COUNTRIES_EXCL_AT.has(country) && vendor?.vat_id?.trim()) {
+    return { taxRate: 0, taxCode: 'INTRA_COMMUNITY' }
+  }
+  if (EU_COUNTRIES_EXCL_AT.has(country)) return { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE }
+  return { taxRate: 0, taxCode: 'THIRD_COUNTRY' }
+}
+
 /** Rates offered in the picker; a stored legacy rate stays visible so it can be corrected. */
 export function taxRateOptions(current: number): number[] {
   return ALLOWED_TAX_RATES.includes(current as (typeof ALLOWED_TAX_RATES)[number])
@@ -149,7 +172,11 @@ export function applyBillLineUpdates(line: BillLine, updates: Partial<BillLine>)
   return nextLine
 }
 
-export function appendFreeTextLine(currentLines: BillLine[], description: string): BillLine[] {
+export function appendFreeTextLine(
+  currentLines: BillLine[],
+  description: string,
+  taxDefaults: LineTaxDefaults = { taxRate: DEFAULT_TAX_RATE, taxCode: DEFAULT_TAX_CODE },
+): BillLine[] {
   const trimmed = description.trim()
   if (!trimmed) return currentLines
   return [
@@ -160,8 +187,7 @@ export function appendFreeTextLine(currentLines: BillLine[], description: string
       description: trimmed,
       quantity: 1,
       unitCost: 0,
-      taxRate: DEFAULT_TAX_RATE,
-      taxCode: DEFAULT_TAX_CODE,
+      ...taxDefaults,
     },
   ]
 }
