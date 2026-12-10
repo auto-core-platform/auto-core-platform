@@ -47,7 +47,7 @@ export function CapacityMechanicCell({ cell, timezone }: CapacityMechanicCellPro
       data-overbooked={cell.isOverbooked ? 'true' : 'false'}
       className={cn(
         'flex h-full min-h-20 flex-col gap-2 rounded-md border p-1.5',
-        isAlert ? 'border-destructive/40 bg-destructive/10' : isOff ? 'border-border bg-muted/50' : 'border-border bg-card',
+        isAlert ? 'border-destructive bg-card' : isOff ? 'border-border bg-muted/50' : 'border-border bg-card',
       )}
     >
       <MechanicCellStatus cell={cell} isAlert={isAlert} />

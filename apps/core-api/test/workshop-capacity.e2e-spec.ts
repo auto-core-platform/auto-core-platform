@@ -322,7 +322,7 @@ describe('Workshop capacity week (e2e)', () => {
       where: { tenant_id: tenantId, order_number: 'WO-CAP-1' },
       data: { mechanic_id: mechanicId },
     });
-    await seedTestEmployee(basePrisma, {
+    await seedTestEmployee(prisma, {
       tenantId,
       name: 'Inactive Capacity Mechanic',
       role: EmployeeRole.MECHANIC,
@@ -336,7 +336,7 @@ describe('Workshop capacity week (e2e)', () => {
     otherTenantId = otherTenant.tenantId;
     otherTenantSiteId = await resolveTestMainSiteId(basePrisma, otherTenantId);
     const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
-    await seedTestEmployee(basePrisma, {
+    await seedTestEmployee(otherPrisma, {
       tenantId: otherTenantId,
       name: 'Foreign Capacity Mechanic',
       role: EmployeeRole.MECHANIC,
