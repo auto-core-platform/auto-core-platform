@@ -243,6 +243,15 @@ describe('workshop-intake.helpers', () => {
       ).toThrow(BadRequestException);
     });
 
+    it('passes a §57a order without odometer and fuelLevel (nothing is invented)', () => {
+      expect(() =>
+        validateCreateOrderInput(
+          { vehicleId: 'v-1', createPickerlTask: true },
+          false,
+        ),
+      ).not.toThrow();
+    });
+
     it('passes if scheduled even if odometer/fuelLevel are omitted', () => {
       expect(() =>
         validateCreateOrderInput(
