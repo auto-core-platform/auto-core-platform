@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -15,6 +16,7 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CreateLoanerVehicleDto,
@@ -27,6 +29,7 @@ import {
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop/loaner-vehicles')
 export class LoanerVehiclesController {
   constructor(private readonly loanerService: LoanerVehiclesService) {}

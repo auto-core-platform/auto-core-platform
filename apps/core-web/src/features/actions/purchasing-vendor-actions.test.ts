@@ -117,6 +117,25 @@ describe('purchase order lock actions (AUT-1555)', () => {
     expect(ids('COMPLETED')).toEqual([])
   })
 
+  it('offers send by e-mail (Cmd+K) only on drafts and only to back office roles (AUT-1568)', () => {
+    const sendIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED', role: 'ADMIN' | 'TECH' = 'ADMIN') =>
+      filterEntityActions([detail.send], accessForRole(role), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
+    expect(isRegisteredEntityActionId('purchaseOrder.send')).toBe(true)
+    expect(sendIds('DRAFT')).toEqual(['purchaseOrder.send'])
+    expect(sendIds('SENT')).toEqual([])
+    expect(sendIds('COMPLETED')).toEqual([])
+    expect(sendIds('DRAFT', 'TECH')).toEqual([])
+  })
+
+  it('does not enable send by e-mail for a draft without items (AUT-1568)', () => {
+    const empty = poRecord({ status: 'DRAFT', items: [] })
+    expect(detail.send.isEnabled(empty)).toBe(false)
+    const mode = typeof detail.send.whenUnavailable === 'function' ? detail.send.whenUnavailable(empty) : detail.send.whenUnavailable
+    expect(mode).toBe('disable')
+    expect(detail.send.isEnabled(poRecord())).toBe(true)
+    expect(filterEntityActions([detail.send], accessForRole('ADMIN'), empty)).toEqual([])
+  })
+
   it('offers delete item via Cmd+K only on drafts', () => {
     const deleteIds = (status: 'DRAFT' | 'SENT' | 'PARTIAL' | 'COMPLETED') =>
       filterEntityActions([detail.deleteItem], accessForRole('ADMIN'), poRecord({ status, unbilledCount: 0 })).map((a) => a.id)
@@ -159,6 +178,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       {
         navigate: vi.fn(),
         onMarkAsSent: vi.fn(),
+        onSend: vi.fn(),
         onReceive: vi.fn(),
         onQuickAdd: vi.fn(),
         onEdit: vi.fn(),
@@ -257,6 +277,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       ? detail.deleteItem.children(po, {
           navigate: vi.fn(),
           onMarkAsSent: vi.fn(),
+        onSend: vi.fn(),
           onReceive: vi.fn(),
           onQuickAdd: vi.fn(),
           onEdit: vi.fn(),

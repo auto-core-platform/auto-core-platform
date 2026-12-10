@@ -24,6 +24,9 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+vi.mock('@/features/workshop/intake-loaner', () => ({
+  useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
+}))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('sonner', () => ({
   toast: {

@@ -1099,7 +1099,10 @@
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} free · {{percent}}",
       "totalHigh": "High utilization",
-      "inactiveBay": "inactive"
+      "inactiveBay": "inactive",
+      "mechanic": "Mechanic",
+      "unassignedMechanic": "No mechanic",
+      "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
     "dayView": {
       "days": "Days of the week"
@@ -1113,7 +1116,13 @@
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
-      "meterValue": "{{booked}} of {{capacity}}"
+      "meterValue": "{{booked}} of {{capacity}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Day off",
+      "absence": {
+        "LEAVE": "Leave"
+      },
+      "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
       "day": "Day {{index}}/{{count}}",
@@ -1141,7 +1150,8 @@
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
-      "openBaySettings": "Open bay settings"
+      "openBaySettings": "Open bay settings",
+      "noMechanics": "No mechanics or orders this week."
     },
     "slots": {
       "title": "Find free slot",
@@ -1739,6 +1749,18 @@
     }
   },
   "orderIntake": {
+    "loaner": {
+      "needed": "Loaner needed",
+      "loading": "Loading loaners…",
+      "loadError": "Could not load loaners",
+      "empty": "No loaners available",
+      "listAria": "Loaners today",
+      "today": "Today",
+      "free": "Free",
+      "occupied": "Booked",
+      "pickHint": "Pick a free loaner, otherwise none is booked.",
+      "bookFailed": "Order created, loaner not booked"
+    },
     "title": "Create Workshop Order",
     "description": "Search for an existing vehicle or register a new vehicle before creating the workshop order.",
     "descriptionPickerl": "Create a §57a workshop order for the selected vehicle.",

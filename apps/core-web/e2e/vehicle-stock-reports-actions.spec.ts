@@ -156,6 +156,14 @@ const MARGIN_KPI_REPORT = {
   },
 };
 
+/** AUT-1717: the margin report shows the role each sale had when it was invoiced. */
+const roleRow = (id: string, role: 'USED' | 'NEW' | 'DEMO' | null) => ({
+  id, sale_number: id, vehicle_id: `v-${id}`, buyer_name: 'Max Muster', make: 'Audi', model: 'A4', year: 2024,
+  inventory_role: role, invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00',
+  cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00', gross_margin_percent: '5.26',
+  days_to_sell: 10, margin_taxed: true,
+});
+
 for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
   { name: '1280', width: 1280, height: 800 },
@@ -319,6 +327,34 @@ for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
   { name: '1280', width: 1280, height: 800 },
 ]) {
+  test(`margin report shows New, Demo and Unknown roles per sale (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width, height });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await mockVehicleStockReports(page, {
+      marginReport: {
+        data: [roleRow('VS-N', 'NEW'), roleRow('VS-D', 'DEMO'), roleRow('VS-U', null)],
+        meta: { total: 3, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        totals: { count: 3, sale_price_total: '28500.00', gross_margin_total: '1500.00', gross_margin_average: '500.00', gross_margin_known_count: 3, gross_margin_unknown_count: 0, by_inventory_role: {} },
+      },
+    });
+    await page.goto('/vehicle-stock/reports');
+    await page.getByRole('tab', { name: 'Rohertrag' }).click();
+
+    // Phones show cards, wider screens the table; both name the role of each sale.
+    const results = page.locator('#main-content').getByRole(width < 768 ? 'list' : 'table');
+    await expect(results).toContainText('Neu');
+    await expect(results).toContainText('Vorführwagen');
+    await expect(results).toContainText('Unbekannt');
+    await expect(results).not.toContainText('Gebraucht');
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+    await testInfo.attach(`vehicle-stock-margin-roles-de-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+
   test(`reports page: site selector shows all sites and one site (${name})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await page.setViewportSize({ width, height });

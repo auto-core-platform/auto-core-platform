@@ -44,6 +44,8 @@ import {
   type CustomerMatchChoice,
 } from './QuickRegisterCustomerMatch'
 import { createOrderWithNoticeTasks, useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
+import { IntakeLoanerSection } from './IntakeLoanerSection'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
@@ -115,6 +117,7 @@ export function WorkshopOrderIntakeDialog({
   )
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
+  const loaner = useIntakeLoaner()
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
     customerMode,
@@ -182,6 +185,7 @@ export function WorkshopOrderIntakeDialog({
     setInternalNote('')
     blockOverride.reset()
     noticeTasks.reset()
+    loaner.setRequested(false)
     setExistingOrderConflict(null)
   }
 
@@ -256,7 +260,11 @@ export function WorkshopOrderIntakeDialog({
         createFailed: t('orderIntake.toastCreateFailed'),
       },
       registerVehicle: (payload) => registerIntake.mutateAsync(payload) as Promise<ExistingVehicle>,
-      createOrder: createOrderWithNoticeTasks(createOrder.mutateAsync, noticeTasks.attach),
+      createOrder: async (payload) => {
+        const order = await createOrderWithNoticeTasks(createOrder.mutateAsync, noticeTasks.attach)(payload)
+        await loaner.book(order.id, payload.customerId, t('orderIntake.loaner.bookFailed'))
+        return order
+      },
       pendingCallbacks,
       notify: {
         toastSuccess: (message) => toast.success(message),
@@ -388,9 +396,11 @@ export function WorkshopOrderIntakeDialog({
             />
           ) : null}
 
+          {!pickerlMode && !listPendingMode ? <IntakeLoanerSection loaner={loaner} /> : null}
+
           <QuickRegisterCustomerMatch
             candidate={customerMatch}
-            disabled={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
+            disabled={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
             onChoose={handleCreateOrder}
           />
 
@@ -405,7 +415,7 @@ export function WorkshopOrderIntakeDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document' || createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
+              disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document' || createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
               onClick={() => handleCreateOrder(undefined, true)}
             >
               {t('orderIntake.checkInLater')}
@@ -413,7 +423,7 @@ export function WorkshopOrderIntakeDialog({
           ) : null}
           <SubmitButtonPending
             type="button"
-            pending={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching}
+            pending={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
             label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
             disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
             onClick={() => handleCreateOrder(undefined, false)}
