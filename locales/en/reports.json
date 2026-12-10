@@ -91,6 +91,15 @@
         "slowMover": "Slow mover",
         "reportInfo": "Report info"
       }
+    },
+    "tiles": {
+      "title": "Totals",
+      "utilisation": "Utilisation",
+      "productivity": "Productivity",
+      "sold": "Invoiced hours",
+      "laborNet": "Labor net",
+      "orders": "Orders",
+      "error": "Not loaded"
     }
   }
 }

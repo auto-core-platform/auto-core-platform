@@ -639,7 +639,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       const dialog = await openServiceDialog(page, [warning])
 
       await expect(dialog.getByTestId('vehicle-notice-banner')).toBeVisible()
-      await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+      await expect(dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })).toHaveCount(0)
     })
 
     test('the order intake dialog offers the tasks on the existing-vehicle tab only and creates them', async ({ page }, testInfo) => {

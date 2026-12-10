@@ -528,6 +528,8 @@
       "updateItemFailed": "Bestellposition konnte nicht aktualisiert werden",
       "deleteItemFailed": "Bestellposition konnte nicht gelöscht werden",
       "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "sendFailed": "Bestellung konnte nicht per E-Mail gesendet werden",
+      "pdfFailed": "Bestell-PDF konnte nicht geladen werden",
       "updateDeliveryFailed": "Liefertermin konnte nicht gespeichert werden"
     },
     "sales": {
