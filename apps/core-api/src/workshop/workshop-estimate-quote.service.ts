@@ -7,7 +7,7 @@ import type {
   CreateWorkshopEstimateQuoteDto,
   WorkshopEstimateQuoteResponseDto,
 } from './dto/create-workshop-estimate-quote.dto.js';
-import { vehicleHasActiveOrderConflict } from './workshop-intake-insert.helpers.js';
+import { vehicleHasActiveOrderConflict } from './workshop-intake-scheduled.helpers.js';
 import { LIVE_ORDER_STATUSES } from './workshop-intake-query.helpers.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';

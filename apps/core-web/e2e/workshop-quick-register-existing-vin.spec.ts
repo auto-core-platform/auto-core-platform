@@ -78,6 +78,9 @@ test.describe('AUT-1942: Schnellanlage mit vorhandener FIN', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-golf/notices'), (route) =>
       route.fulfill({ status: 200, json: { data: [], open_count: 0 } }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill({ status: 200, json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } }),
+    )
     await submitWithExistingVin(page, bodies)
     await page.getByRole('button', { name: qr.useExisting }).click()
 
