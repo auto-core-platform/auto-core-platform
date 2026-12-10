@@ -236,6 +236,7 @@ export default function VehicleStockReportsPage() {
 
   const ageHeaders: ReportHeader[] = [
     { label: t('reports.ageTable.vehicle') },
+    ...siteHeader,
     { label: t('reports.ageTable.vin') },
     { label: t('reports.ageTable.plate') },
     { label: t('reports.ageTable.role') },
@@ -245,11 +246,11 @@ export default function VehicleStockReportsPage() {
     { label: t('reports.ageTable.askingPrice'), sortField: 'asking_price' },
     { label: t('reports.ageTable.calcProfit') },
     { label: t('reports.ageTable.location') },
-    ...siteHeader,
   ]
 
   const marginHeaders: ReportHeader[] = [
     { label: t('reports.marginTable.invoiceDate'), sortField: 'invoice_date' },
+    ...siteHeader,
     { label: t('reports.marginTable.saleNumber') },
     { label: t('reports.marginTable.buyer') },
     { label: t('reports.marginTable.vehicle') },
@@ -261,7 +262,6 @@ export default function VehicleStockReportsPage() {
     { label: t('reports.marginTable.grossMarginPercent'), sortField: 'gross_margin_percent' },
     { label: t('reports.marginTable.daysToSell') },
     { label: t('reports.marginTable.taxation') },
-    ...siteHeader,
   ]
 
   return (
@@ -318,12 +318,12 @@ export default function VehicleStockReportsPage() {
             onSort={onSort}
             onSetSort={setSort}
             rows={ageRows.map((row) => [
-              `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
+              `${row.make} ${row.model} (${row.year})`, ...siteCell(row.site_id), row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               formatMoney(row.cost_basis),
               askingPriceCell(row, t, formatMoney),
-              formatMoney(row.calculated_profit), row.location ?? emDash, ...siteCell(row.site_id),
+              formatMoney(row.calculated_profit), row.location ?? emDash,
             ])}
             cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
@@ -344,7 +344,7 @@ export default function VehicleStockReportsPage() {
             onSort={onSort}
             onSetSort={setSort}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date),
+              formatDate(row.invoice_date), ...siteCell(row.site_id),
               <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
               row.buyer_name,
               <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
@@ -354,7 +354,7 @@ export default function VehicleStockReportsPage() {
               formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
-              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), marginTaxLabel(row.margin_taxed, t), ...siteCell(row.site_id),
+              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), marginTaxLabel(row.margin_taxed, t),
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,

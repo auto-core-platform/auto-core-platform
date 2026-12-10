@@ -250,8 +250,8 @@ describe('VehicleStockReportsPage', () => {
     renderPage()
 
     const cells = within(screen.getByRole('table')).getAllByRole('cell')
-    // Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 7th to 9th cells.
-    expect([cells[6], cells[7], cells[8]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
+    // The site column (all sites, no active site) is the 2nd cell, so Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 8th to 10th.
+    expect([cells[7], cells[8], cells[9]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
   })
 
   it('exports the exact visible stock age rows as German semicolon CSV', async () => {
@@ -377,7 +377,8 @@ describe('VehicleStockReportsPage', () => {
     const table = within(screen.getByRole('table'))
     expect(table.queryByRole('link', { name: /RE-/ })).not.toBeInTheDocument()
     const saleRow = table.getByRole('link', { name: 'VS-1' }).closest('tr')!
-    expect(within(saleRow).getAllByRole('cell')[4]).toHaveTextContent('—')
+    // Cells: Rechnungsdatum, Standort (all sites), Verkaufsnummer, Käufer, Fahrzeug, Rechnungsnummer.
+    expect(within(saleRow).getAllByRole('cell')[5]).toHaveTextContent('—')
     expect(table.getByRole('link', { name: 'VS-1' })).toBeInTheDocument()
   })
 
