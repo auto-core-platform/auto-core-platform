@@ -62,6 +62,7 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_ALREADY_RETURNED: "This booking is already returned or closed.",
   LOANER_INVALID_HANDOVER_STATE: "Only reserved bookings can be handed over or changed.",
   LOANER_FORBIDDEN_WRITE: "Your role cannot change loaner vehicles or bookings.",
+  LOANER_VEHICLE_CUSTOMER_OWNED: "Vehicle belongs to {{ownerName}} – not allowed as loaner.",
   LOANER_VEHICLE_ON_LOAN: "The vehicle is still on loan on another booking.",
   LOANER_FLEET_DELETE_BLOCKED: "Vehicle has bookings. Deactivate instead of deleting.",
   LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",

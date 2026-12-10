@@ -47,6 +47,7 @@ import {
   type LoanerOverlapPeriod,
   loanerOverlapException,
   loanerReturnBeforeHandoverException,
+  loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
   loanerVehicleOverdueException,
 } from './loaner.errors.js';
@@ -188,7 +189,7 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
 
-    await this.assertVehicleInTenant(tenantId, dto.vehicleId);
+    await this.assertVehicleFleetEligible(tenantId, dto.vehicleId);
 
     try {
       const created = await this.prisma.loanerVehicle.create({
@@ -1467,13 +1468,30 @@ export class LoanerVehiclesService {
     return row;
   }
 
-  private async assertVehicleInTenant(tenantId: string, vehicleId: string) {
+  /** Only vehicles without a customer holder (house vehicles) may join the loaner fleet. */
+  private async assertVehicleFleetEligible(
+    tenantId: string,
+    vehicleId: string,
+  ) {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { tenant_id: tenantId, id: vehicleId },
-      select: { id: true },
+      select: {
+        id: true,
+        customer: {
+          select: { first_name: true, last_name: true, company_name: true },
+        },
+      },
     });
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    }
+    if (vehicle.customer) {
+      const { company_name, first_name, last_name } = vehicle.customer;
+      throw loanerVehicleCustomerOwnedException(
+        company_name ||
+          [first_name, last_name].filter(Boolean).join(' ') ||
+          '–',
+      );
     }
   }
 

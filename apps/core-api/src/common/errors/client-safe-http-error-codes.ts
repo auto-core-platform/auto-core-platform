@@ -107,6 +107,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_VEHICLE_ON_LOAN',
   'LOANER_FLEET_DELETE_BLOCKED',
   'LOANER_FLEET_NOT_BOOKABLE',
+  'LOANER_VEHICLE_CUSTOMER_OWNED',
   'LOANER_VEHICLE_OVERDUE',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
@@ -953,6 +954,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
+  // Names the customer holding the vehicle that cannot join the loaner fleet.
+  LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
