@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { buildPickerlDueQueryParams, mapPickerlDueRow } from './pickerl-due-columns'
+import { followUpInDays } from './pickerl-follow-up'
+
+describe('followUpInDays', () => {
+  it('returns the Vienna calendar day offset from today', () => {
+    const now = new Date('2026-12-09T09:00:00Z')
+    expect(followUpInDays(0, now)).toBe('2026-12-09')
+    expect(followUpInDays(1, now)).toBe('2026-12-10')
+    expect(followUpInDays(7, now)).toBe('2026-12-16')
+  })
+
+  it('uses the Vienna day after UTC midnight', () => {
+    expect(followUpInDays(1, new Date('2026-12-09T23:30:00Z'))).toBe('2026-12-11')
+  })
+
+  it('rolls over month and year ends', () => {
+    expect(followUpInDays(7, new Date('2026-12-28T09:00:00Z'))).toBe('2027-01-04')
+  })
+})
+
+describe('pickerl follow-up list params and rows', () => {
+  it('sends followUp=due only for the due filter', () => {
+    expect(buildPickerlDueQueryParams({}, [{ id: 'followUp', value: 'due' }]).followUp).toBe('due')
+    expect(buildPickerlDueQueryParams({}, [{ id: 'followUp', value: 'other' }]).followUp).toBeUndefined()
+    expect(buildPickerlDueQueryParams({}, []).followUp).toBeUndefined()
+  })
+
+  it('maps note and follow-up day, null when absent', () => {
+    const vehicle = { id: 'v', make: 'A', model: 'B', last_contact_note: 'Rückruf', follow_up_on: '2026-12-15' }
+    expect(mapPickerlDueRow(vehicle as never, '—')).toMatchObject({ lastContactNote: 'Rückruf', followUpOn: '2026-12-15' })
+    expect(mapPickerlDueRow({ id: 'v', make: 'A', model: 'B' } as never, '—')).toMatchObject({ lastContactNote: null, followUpOn: null })
+  })
+})

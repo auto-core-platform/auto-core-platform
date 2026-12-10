@@ -23,7 +23,9 @@
     "saved": "Alle Änderungen gespeichert",
     "error": "Speichern fehlgeschlagen",
     "invalid": "Nicht gespeichert – Eingaben prüfen",
-    "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung."
+    "checkConnection": "Bitte prüfen Sie Ihre Internetverbindung.",
+    "invalidFields": "Eingabe ungültig: {{fields}}",
+    "conflict": "Zwischenzeitlich geändert – bitte neu laden."
   },
   "appVersion": {
     "available": "Neue Version verfügbar",
@@ -537,7 +539,9 @@
       "resolveIdentityFailed": "Fahrzeugidentität konnte nicht aufgelöst werden",
       "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
       "recordPickerlFailed": "Pickerl-Eintrag konnte nicht gespeichert werden",
-      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden"
+      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden",
+      "hidePickerlFailed": "Pickerl-Erinnerung konnte nicht ausgeblendet werden",
+      "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden"
     },
     "vendors": {
       "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
@@ -597,6 +601,10 @@
       "exportDownloadFailed": "Export konnte nicht heruntergeladen werden",
       "checksumMismatch": "Die Datei ist beschädigt oder wurde verändert.",
       "readinessLoadFailed": "Export-Bereitschaft konnte nicht geladen werden"
+    },
+    "followUp": {
+      "loadFailed": "Nachfass-Verlauf konnte nicht geladen werden",
+      "recordFailed": "Nachfassen konnte nicht gespeichert werden"
     }
   },
   "customFields": {

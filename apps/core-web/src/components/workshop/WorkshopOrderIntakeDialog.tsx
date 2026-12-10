@@ -20,6 +20,7 @@ import {
 import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  buildIntakeValuesPayload,
   canSubmitOrder,
   emptyCustomerForm,
   emptyVehicleForm,
@@ -94,7 +95,7 @@ export function WorkshopOrderIntakeDialog({
   const [newVehicle, setNewVehicle] = useState<NewVehicleForm>(emptyVehicleForm)
   const [newCustomer, setNewCustomer] = useState<NewCustomerForm>(emptyCustomerForm)
   const [odometer, setOdometer] = useState('')
-  const [fuelLevel, setFuelLevel] = useState('50')
+  const [fuelLevel, setFuelLevel] = useState('')
   const [notes, setNotes] = useState('')
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
@@ -191,8 +192,7 @@ export function WorkshopOrderIntakeDialog({
   }
 
   const orderPayload = {
-    odometer: Number(odometer),
-    fuelLevel: Number(fuelLevel),
+    ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
     reportedIssue: notes || undefined,
     ...blockOverride.overridePayload,
   }
@@ -258,6 +258,7 @@ export function WorkshopOrderIntakeDialog({
     selectedCustomerId: selectedCustomer?.id,
     odometer,
     fuelLevel,
+    pickerlMode,
   })
 
   return (
@@ -344,6 +345,7 @@ export function WorkshopOrderIntakeDialog({
             onOdometerChange={setOdometer}
             onFuelLevelChange={setFuelLevel}
             onNotesChange={setNotes}
+            showIntakeValues={!pickerlMode}
           />
 
           {blockOverride.blockedForOrders && blockOverride.activeCustomer ? (

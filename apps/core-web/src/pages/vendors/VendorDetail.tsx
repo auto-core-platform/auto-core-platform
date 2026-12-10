@@ -16,20 +16,26 @@ import { VendorAddressCard } from './VendorAddressCard'
 import { VendorDetailActions } from './VendorDetailActions'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorInactiveBadge } from './VendorStatusControls'
 import {
   VendorArticlesTab,
   VendorBrandsTab,
   VendorContactCard,
   VendorInvoicesTab,
-  VendorOrdersTab,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
+import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
 
-function VendorMessage({ children }: { children: string }) {
+function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
   return (
     <Empty>
       <EmptyDescription>{children}</EmptyDescription>
+      {backLabel ? (
+        <Button variant='outline' className='max-sm:min-h-11' asChild>
+          <Link to='/vendors'>{backLabel}</Link>
+        </Button>
+      ) : null}
     </Empty>
   )
 }
@@ -45,21 +51,23 @@ export default function VendorDetail() {
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
-  const { brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
   }
   if (error) {
-    return <VendorMessage>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
+    return <VendorMessage backLabel={t('vendors.detail.backToList', { ns: 'finance' })}>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
   }
   if (!vendor) {
-    return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>
+    return (
+      <VendorMessage backLabel={t('vendors.detail.backToList', { ns: 'finance' })}>
+        {t('vendors.detail.notFound', { ns: 'finance' })}
+      </VendorMessage>
+    )
   }
 
-  const activeOrders = (vendor.purchase_orders ?? [])
-    .filter((order) => order.status !== 'COMPLETED')
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  const isInactive = vendor.is_active === false
 
   return (
     <div className='space-y-6'>
@@ -72,9 +80,19 @@ export default function VendorDetail() {
           </Button>
         }
         title={vendor.name}
-        description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+        description={
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            {t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+            <VendorInactiveBadge isInactive={isInactive} />
+          </span>
+        }
         actions={
-          <VendorDetailActions vendorId={vendor.id} />
+          <VendorDetailActions
+            vendorId={vendor.id}
+            isInactive={isInactive}
+            isUpdating={isUpdating}
+            onSetActive={(isActive) => void setActive(isActive)}
+          />
         }
       />
 
@@ -84,6 +102,7 @@ export default function VendorDetail() {
             vendor={vendor}
             canEdit={canEdit}
             onSaveField={saveField}
+            onSaveContacts={saveContacts}
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}
@@ -111,7 +130,7 @@ export default function VendorDetail() {
             </TabsList>
 
             <TabsContent value='orders' className='mt-4'>
-              <VendorOrdersTab orders={activeOrders} />
+              <VendorOpenOrdersTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='invoices' className='mt-4'>
               <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />

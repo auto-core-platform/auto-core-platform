@@ -21,7 +21,11 @@
     "mainNavigation": "Hauptnavigation",
     "navigatedTo": "Navigiert zu {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
-    "stockTransfersOpenSteps_other": "{{count}} offene Schritte"
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte",
+    "bookingRequestsOpen_one": "{{count}} offene Buchungsanfrage",
+    "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
+    "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
+    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -86,6 +90,9 @@
     "openCampaigns": "Offene Aktionen",
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen"
+  },
+  "navKeywords": {
+    "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode"
   },
   "search": {
     "label": "Suche",
@@ -154,6 +161,7 @@
       "workshopOrder": "Werkstattaufträge",
       "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
+      "bookingRequest": "Online-Anfragen",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
       "vehicleSale": "Fahrzeugverkäufe",
@@ -166,6 +174,7 @@
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
       "stockTransfer": "Umlagerungen",
+      "vehicleNotice": "Aktionen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",
@@ -237,6 +246,14 @@
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
+      },
+      "orderShortages": {
+        "label": "Fehlteile bestellen",
+        "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
+      },
+      "createEstimate": {
+        "label": "Neuer Kostenvoranschlag",
+        "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
       }
     }
   },

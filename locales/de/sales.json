@@ -233,7 +233,13 @@
       "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "tableAria": "Auftragspositionen",
-      "orderTotal": "Auftragssumme"
+      "orderTotal": "Auftragssumme",
+      "lockedTitle": "Bereits verrechnet",
+      "lockedAria": "Hinweis zu gesperrten Positionen",
+      "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
+      "discountLine": "Rabatt {{value}}",
+      "subtotal": "Zwischensumme",
+      "discountTotal": "Rabatt gesamt"
     },
     "create": {
       "backAria": "Zurück",
@@ -256,7 +262,8 @@
         "qty": "Menge",
         "price": "Preis",
         "tax": "USt.",
-        "total": "Netto"
+        "total": "Netto",
+        "discount": "Rabatt"
       },
       "done": "Fertig",
       "descriptionPlaceholder": "Beschreibung",
@@ -266,13 +273,15 @@
       "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
+      "fieldAria": "{{field}}: {{label}}",
       "removeLineAria": "Position {{label}} entfernen",
       "rowNumber": "#",
       "tableAria": "Positionen",
       "errors": {
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",
-        "priceNegative": "Preis darf nicht negativ sein"
+        "priceNegative": "Preis darf nicht negativ sein",
+        "discountInvalid": "Rabatt ungültig (0–100 % bzw. höchstens Positionswert)"
       },
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
@@ -281,6 +290,14 @@
         "stay": "Bleiben",
         "discard": "Verwerfen"
       },
+      "discountTypeAria": "Rabattart Position {{index}}",
+      "discountValueAria": "Rabatt Position {{index}}",
+      "discountType": {
+        "PERCENTAGE": "%",
+        "FLAT_AMOUNT": "€"
+      },
+      "subtotal": "Zwischensumme",
+      "discountTotal": "Rabatt gesamt",
       "taxRateAria": "USt.-Satz Zeile {{index}}"
     },
     "totals": {
@@ -306,7 +323,8 @@
         "totalNegative": "Summe unter 0. Gutschrift verwenden.",
         "taxRate": "USt-Satz wählen"
       },
-      "addLine": "Position hinzufügen"
+      "addLine": "Position hinzufügen",
+      "discountLine": "Rabatt {{value}}"
     },
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",

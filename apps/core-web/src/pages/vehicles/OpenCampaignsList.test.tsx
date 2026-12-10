@@ -1,15 +1,21 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import deCommon from '../../../../../locales/de/common.json'
 import { deVehicles } from '@/test/de-vehicles'
 import OpenCampaignsList from './OpenCampaignsList'
 
+const role = vi.hoisted(() => ({ current: 'ADMIN' as 'ADMIN' | 'TECH' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role.current) }))
 vi.mock('@/api/vehicle-notices')
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const item = (id: string) =>
+const openOrder = { id: 'order-9', order_number: 'WO-2026-0009', status: 'INTAKE' }
+const item = (id: string, extra: Record<string, unknown> = {}) =>
   ({
     id,
     type: 'CAMPAIGN',
@@ -18,10 +24,15 @@ const item = (id: string) =>
     external_ref: 'SYN-9',
     workshop_order_id: null,
     workshop_order_number: null,
+    open_order: null,
     vehicle: { id: 'v-1', make: 'Skoda', model: 'Octavia', plate: 'W-1234' },
+    ...extra,
   }) as never
 
 function mockQuery(state: Record<string, unknown>) {
+  vi.mocked(noticesApi.useOpenNoticeMakes).mockReturnValue({
+    data: [{ key: 'SKODA', label: 'Skoda', count: 3 }],
+  } as never)
   vi.mocked(noticesApi.useOpenVehicleNotices).mockReturnValue({
     data: undefined,
     isError: false,
@@ -32,14 +43,15 @@ function mockQuery(state: Record<string, unknown>) {
   } as never)
 }
 
-function renderList() {
+function renderList(url = '/') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <OpenCampaignsList />
     </MemoryRouter>,
   )
 }
 
+const mutateAsync = vi.fn()
 const action = {
   external_ref: 'SYN-9',
   type: 'CAMPAIGN',
@@ -55,6 +67,9 @@ const action = {
 describe('OpenCampaignsList', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    role.current = 'ADMIN'
+    mutateAsync.mockResolvedValue({ added: ['a'], failed: [] })
+    vi.mocked(noticesApi.useAddNoticeTasks).mockReturnValue({ mutateAsync, isPending: false } as never)
     await ensureNamespaceLoaded('vehicles')
   })
   afterEach(cleanup)
@@ -66,6 +81,44 @@ describe('OpenCampaignsList', () => {
 
     expect(screen.getByText('Synthetic campaign a')).toBeTruthy()
     expect(screen.getByRole('link', { name: /Skoda Octavia/ }).getAttribute('href')).toBe('/vehicles/v-1')
+  })
+
+  it('starts filtered on the campaign code from the URL (AUT-1798)', () => {
+    mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+    renderList('/vehicles/open-campaigns?code=UIA-RC-77')
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-77')
+    expect(vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls[0][0]).toMatchObject({ external_ref: 'UIA-RC-77' })
+  })
+
+  it('applies a code from the URL while the list is already open (AUT-1798)', () => {
+    mockQuery({ data: { data: [item('a')], total: 1, actions: [action], actions_total: 1 }, isSuccess: true })
+    let go: (to: string) => void = () => undefined
+    function Nav() {
+      go = useNavigate()
+      return null
+    }
+    render(
+      <MemoryRouter initialEntries={['/vehicles/open-campaigns']}>
+        <Nav />
+        <OpenCampaignsList />
+      </MemoryRouter>,
+    )
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByTestId('open-campaigns-action'))
+    const selected = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls
+    expect(selected[selected.length - 1][0].action_ref).toBeDefined()
+
+    act(() => go('/vehicles/open-campaigns?code=UIA-RC-77'))
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-77')
+    const calls = vi.mocked(noticesApi.useOpenVehicleNotices).mock.calls
+    expect(calls[calls.length - 1][0]).toMatchObject({ external_ref: 'UIA-RC-77', action_ref: undefined, page: 1 })
+
+    act(() => go('/vehicles/open-campaigns?code=UIA-RC-78'))
+
+    expect((screen.getByLabelText(deVehicles.openCampaigns.filters.code) as HTMLInputElement).value).toBe('UIA-RC-78')
   })
 
   it('shows the due date with remaining time, marking overdue rows, and the due mileage', () => {
@@ -97,28 +150,29 @@ describe('OpenCampaignsList', () => {
     }
   })
 
-  it('passes the campaign code and make filters to the query', () => {
+  it('passes the campaign code filter and offers the makes as a selection', () => {
     mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
 
     renderList()
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: ' SYN-9 ' } })
-    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
 
+    expect(screen.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).textContent).toBe(
+      deVehicles.openCampaigns.filters.allMakes,
+    )
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
-      expect.objectContaining({ external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
+      expect.objectContaining({ external_ref: 'SYN-9', page: 1 }),
     )
   })
 
-  it('passes the trimmed search together with code and make and resets to page 1', () => {
+  it('passes the trimmed search together with the code and resets to page 1', () => {
     mockQuery({ data: { data: [], total: 0 }, isSuccess: true })
 
     renderList()
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.code), { target: { value: 'SYN-9' } })
-    fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.make), { target: { value: 'Skoda' } })
     fireEvent.change(screen.getByLabelText(deVehicles.openCampaigns.filters.search), { target: { value: ' w-12345ab ' } })
 
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(
-      expect.objectContaining({ search: 'w-12345ab', external_ref: 'SYN-9', make: 'Skoda', page: 1 }),
+      expect.objectContaining({ search: 'w-12345ab', external_ref: 'SYN-9', page: 1 }),
     )
   })
 
@@ -212,5 +266,106 @@ describe('OpenCampaignsList', () => {
 
     expect(noticesApi.useOpenVehicleNotices).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'DONE', page: 1 }))
     expect(within(screen.getByTestId('open-campaigns-list')).getByText('Erledigt')).toBeTruthy()
+  })
+
+  describe('open order of the vehicle', () => {
+    const orderLabel = () =>
+      deVehicles.openCampaigns.openOrder.replace('{{number}}', 'WO-2026-0009').replace('{{status}}', 'Annahme')
+
+    it('links the open order and adds the campaign to it', async () => {
+      mockQuery({ data: { data: [item('a', { open_order: openOrder })], total: 1 }, isSuccess: true })
+
+      renderList()
+      expect(screen.getByRole('link', { name: orderLabel() }).getAttribute('href')).toBe('/workshop/orders/order-9')
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.addToOrder }))
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith([{ noticeId: 'a', orderId: 'order-9' }]))
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deVehicles.openCampaigns.added))
+    })
+
+    it('shows the planned order instead of the add button once the campaign is planned', () => {
+      mockQuery({
+        data: {
+          data: [item('a', { open_order: openOrder, workshop_order_id: 'order-9', workshop_order_number: 'WO-2026-0009' })],
+          total: 1,
+        },
+        isSuccess: true,
+      })
+
+      renderList()
+
+      expect(screen.getByRole('link', { name: 'Geplant: Auftrag WO-2026-0009' })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    it('offers no order actions for vehicles without an open order', () => {
+      mockQuery({ data: { data: [item('a')], total: 1 }, isSuccess: true })
+
+      renderList()
+
+      expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    it('offers no order actions for done cases', () => {
+      mockQuery({ data: { data: [item('a', { open_order: openOrder, status: 'DONE' })], total: 1 }, isSuccess: true })
+
+      renderList()
+
+      expect(screen.queryByRole('link', { name: orderLabel() })).toBeNull()
+      expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toBeNull()
+      expect(screen.queryByRole('checkbox')).toBeNull()
+    })
+
+    it('adds all selected campaigns in one step', async () => {
+      mutateAsync.mockResolvedValue({ added: ['a', 'b'], failed: [] })
+      mockQuery({
+        data: {
+          data: [
+            item('a', { open_order: openOrder }),
+            item('b', { open_order: { ...openOrder, id: 'order-8' } }),
+            item('c'),
+          ],
+          total: 3,
+        },
+        isSuccess: true,
+      })
+
+      renderList()
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.selectAll }))
+      fireEvent.click(screen.getByRole('button', { name: 'Markierte hinzufügen (2)' }))
+
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenCalledWith([
+          { noticeId: 'a', orderId: 'order-9' },
+          { noticeId: 'b', orderId: 'order-8' },
+        ]),
+      )
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 Aufgaben hinzugefügt.'))
+    })
+
+    it('reports a failed add and keeps the row selectable', async () => {
+      mutateAsync.mockResolvedValue({ added: [], failed: [{ noticeId: 'a', error: new Error('Already planned') }] })
+      mockQuery({ data: { data: [item('a', { open_order: openOrder })], total: 1 }, isSuccess: true })
+
+      renderList()
+      fireEvent.click(screen.getByRole('button', { name: deVehicles.openCampaigns.addToOrder }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deVehicles.openCampaigns.addFailed))
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toBeTruthy()
+    })
+
+    it('hides the order actions for roles without back-office access', () => {
+      role.current = 'TECH'
+      mockQuery({ data: { data: [item('a', { open_order: openOrder })], total: 1 }, isSuccess: true })
+
+      renderList()
+
+      expect(screen.getByRole('link', { name: orderLabel() })).toBeTruthy()
+      expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toBeNull()
+      expect(screen.queryByRole('button', { name: deVehicles.openCampaigns.selectAll })).toBeNull()
+    })
   })
 })

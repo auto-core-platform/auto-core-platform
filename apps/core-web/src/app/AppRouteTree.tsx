@@ -167,6 +167,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vendorDetail} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrders} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<RequirePermission anyOf={['purchase.order.create']}><Lazy.PurchaseOrderCreate /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.purchaseOrderShortages} element={<RequirePermission anyOf={['parts.requisition.purchase']}><Lazy.PartsShortageQueue /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDetail} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseBills} element={<Lazy.PurchaseBillsPage />} />
                 <Route path={APP_ROUTE_PATHS.purchaseBillNew} element={<Lazy.PurchaseBillCreatePage />} />
@@ -213,7 +214,9 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopPickList} element={<Lazy.WorkshopPickList />} />
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
-                <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
+                <Route element={<LazyNamespaceLayout namespaces={['hr']} />}>
+                  <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
+                </Route>
                 <Route
                   path={APP_ROUTE_PATHS.workshopBookingRequests}
                   element={

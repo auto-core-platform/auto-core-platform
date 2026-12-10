@@ -23,6 +23,8 @@ import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
+import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
+import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -173,6 +175,8 @@ export function OrderTopBar({
                     })
                   : t('orderHeader.noScheduleOrAssignment')}
               </p>
+              <OrderOnlineRequestBadge order={order} />
+              <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
               <OrderTopBarLoanerBadge order={order} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}
@@ -319,6 +323,7 @@ export function CustomerVehicleInfo({
   const unassigned = t('orderHeader.unassigned')
   const notSet = t('orderHeader.notSet')
   const na = t('orderHeader.noPlate')
+  const missing = t('placeholders.missing', { ns: 'common' })
 
   return (
     <>
@@ -412,13 +417,13 @@ export function CustomerVehicleInfo({
             <div>
               <div className='text-muted-foreground'>{t('orderHeader.mileage')}</div>
               <div className='font-medium'>
-                {typeof order.odometer === 'number' ? formatOdometerKm(order.odometer) : '-'}
+                {typeof order.odometer === 'number' ? formatOdometerKm(order.odometer) : missing}
               </div>
             </div>
             <div>
               <div className='text-muted-foreground'>{t('orderHeader.fuel')}</div>
               <div className='font-medium'>
-                {typeof order.fuel_level === 'number' ? `${order.fuel_level}%` : '-'}
+                {typeof order.fuel_level === 'number' ? `${order.fuel_level}%` : missing}
               </div>
             </div>
           </div>

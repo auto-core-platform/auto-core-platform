@@ -1,0 +1,275 @@
+import { expect, test, type Page } from '@playwright/test'
+import { DE_FINANCE } from './helpers/de-finance'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { createMockListResponse, createMockPurchaseOrder, createMockVendor } from './utils/mock-factories'
+import { expectNoPageScroll } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
+
+/** AUT-1575: parts staff orders open parts requests of workshop orders; lines show the job, goods receipt shows the target. */
+const DESKTOP = { width: 1280, height: 900 }
+const PHONE = { width: 375, height: 812 }
+const text = DE_FINANCE.shortages
+const PALETTE_PLACEHOLDER = 'Teile, Kunden, Fahrzeuge, Aufträge…'
+
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+
+const vendor = createMockVendor({ id: 'vendor-vw', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] as never })
+const shortage = {
+  workshopOrderId: 'wo-3',
+  workshopOrderNumber: 'WO-2026-0003',
+  workshopTaskId: 'task-1',
+  workshopTaskLineItemId: 'line-1',
+  itemNo: 'BP-1',
+  description: 'Bremsbeläge vorne',
+  lineQuantity: '1',
+  consumedQuantity: '0',
+  activeCommitment: '0',
+  shortageQuantity: '1',
+  siteId: 'site-1',
+  vehicleMake: 'VW',
+  vehicleMakeBrandId: 7,
+  plate: 'W-7741UA',
+  scheduledStartAt: '2026-12-09T08:00:00.000Z',
+  catalogItemId: 'cat-1',
+  suggestedUnitCost: '42.50',
+}
+const jobReservation = {
+  status: 'ORDERED',
+  workshopOrderId: 'wo-3',
+  workshopOrderNumber: 'WO-2026-0003',
+  plate: 'W-7741UA',
+  scheduledStartAt: '2026-12-09T08:00:00.000Z',
+  toteId: 'tote-3',
+  toteCode: 'TOTE-003',
+}
+const orderedPo = createMockPurchaseOrder({
+  id: 'po-shortage',
+  order_number: 'PO-2026-0042',
+  status: 'DRAFT',
+  vendor_id: vendor.id,
+  vendor,
+  items: [
+    {
+      id: 'item-1',
+      catalog_item_id: 'cat-1',
+      quantity: 1,
+      quantity_received: 0,
+      unit_cost: '42.50',
+      catalog_item: { sku: 'BP-1', name: 'Bremsbeläge vorne' },
+      job_reservation: jobReservation,
+    },
+  ] as never,
+})
+
+/** Shell calls the flow does not care about, answered empty so no unmocked request reaches the dev proxy. */
+async function mockShell(page: Page) {
+  await ensureDefaultScopeContextHandshake(page)
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill(json(createMockListResponse([]))))
+}
+
+async function mockQueue(page: Page, shortages: unknown[]) {
+  await mockShell(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+    route.fulfill(json({ data: shortages, meta: { total: shortages.length, page: 1, pageSize: 1, pageCount: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+}
+
+async function pickVendor(page: Page) {
+  await page.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).click()
+  await page.getByRole('option', { name: 'Teile Nord' }).click()
+}
+
+test.describe('AUT-1575: order missing parts of workshop orders', () => {
+  test('orders a shortage in few clicks, the line shows the job and the receipt names the tote', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const posts: { url: string; body: unknown }[] = []
+    await mockQueue(page, [shortage])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), async (route) => {
+      posts.push({ url: route.request().url(), body: route.request().postDataJSON() })
+      await route.fulfill(json({ id: 'req-1', lines: [{ workshopTaskLineItemId: 'line-1', reservationId: 'res-1' }] }, 201))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+      posts.push({ url: route.request().url(), body: route.request().postDataJSON() })
+      await route.fulfill(json(orderedPo, 201))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
+    await page.setViewportSize(DESKTOP)
+
+    await page.goto('/purchase-orders')
+    await page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages }).click()
+    await expect(page.getByRole('heading', { level: 1, name: text.title })).toBeVisible()
+    const row = page.getByTestId('shortage-row')
+    await expect(row).toContainText('WO-2026-0003')
+    await expect(row).toContainText('W-7741UA')
+    await expect(row).toContainText('Termin 09.12.')
+    await testInfo.attach('shortages-list-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+
+    await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+    const job = page.getByTestId('job-reservation')
+    await expect(job).toContainText('für WO-2026-0003 · W-7741UA · Termin 09.12.')
+    await expect(job.getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-3')
+    await testInfo.attach('purchase-order-job-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+    await expect(page.getByTestId('receive-target')).toHaveText('→ Auftragskiste TOTE-003')
+    await testInfo.attach('receive-target-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    expect(posts.map((post) => post.body)).toEqual([
+      { vehicleMakeBrandId: 7, items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }] },
+      { vendorId: 'vendor-vw', items: [{ reservationId: 'res-1', unitCost: 42.5 }] },
+    ])
+    expect(errors).toEqual([])
+  })
+
+  const receiveDialogCases = [
+    { name: 'stock', job: null, target: '→ Lager' },
+    { name: 'no-tote', job: { ...jobReservation, toteId: null, toteCode: null }, target: 'Keine Auftragskiste – Wareneingang nicht möglich' },
+  ]
+  for (const { name, job, target } of receiveDialogCases) {
+    test(`goods receipt names the target for ${name}`, async ({ page }, testInfo) => {
+      await mockShell(page)
+      const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+      await page.setViewportSize(DESKTOP)
+      await page.goto('/purchase-orders/po-shortage')
+      await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+      await expect(page.getByTestId('receive-target')).toHaveText(target)
+      await testInfo.attach(`receive-target-${name}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('is usable at 375px with 44px targets', async ({ page }, testInfo) => {
+    await mockQueue(page, [shortage])
+    await page.setViewportSize(PHONE)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByTestId('shortage-row')).toBeVisible()
+    await expectNoPageScroll(page)
+    for (const target of [page.getByRole('checkbox'), page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
+      expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    }
+    await testInfo.attach('shortages-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('shows the empty state', async ({ page }, testInfo) => {
+    await mockQueue(page, [])
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByText(text.empty)).toBeVisible()
+    await testInfo.attach('shortages-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('shows a load error', async ({ page }, testInfo) => {
+    await mockShell(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+      route.fulfill(json({ statusCode: 500, message: 'Internal Server Error' }, 500)),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByText(text.loadFailed)).toBeVisible()
+    await testInfo.attach('shortages-load-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('keeps the page and shows a message when the order fails', async ({ page }, testInfo) => {
+    await mockQueue(page, [shortage])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), (route) =>
+      route.fulfill(json({ statusCode: 422, message: 'nope' }, 422)),
+    )
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
+    await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+    await testInfo.attach('shortages-order-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('keeps a raised requisition orderable when the order step failed and the queue reloaded without its lines', async ({ page }, testInfo) => {
+    const bodies: unknown[] = []
+    let shortages: unknown[] = [shortage]
+    await mockShell(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/shortages'), (route) =>
+      route.fulfill(json({ data: shortages, meta: { total: shortages.length, page: 1, pageSize: 1, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill(json(createMockListResponse([vendor]))))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions'), (route) =>
+      route.fulfill(json({ id: 'req-1', lines: [{ id: 'l1', workshopTaskLineItemId: 'line-1', reservationId: 'res-1', itemNo: 'BP-1', description: 'Bremsbeläge vorne', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }] }, 201)),
+    )
+    let attempt = 0
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-requisitions/req-1/create-purchase-order'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      attempt += 1
+      await route.fulfill(attempt === 1 ? json({ statusCode: 500, message: 'down' }, 500) : json(orderedPo, 201))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page.getByTestId('pending-requisition')).toBeVisible()
+
+    // The reservation hides the line from the queue; a reload must not lose the requisition.
+    shortages = []
+    await page.reload()
+    await expect(page.getByTestId('pending-requisition')).toContainText('BP-1 Bremsbeläge vorne · WO-2026-0003')
+    await testInfo.attach('shortages-pending-requisition-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await pickVendor(page)
+    await page.getByRole('button', { name: text.order }).click()
+    await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
+    expect(bodies[1]).toEqual({ vendorId: 'vendor-vw', items: [{ reservationId: 'res-1', unitCost: 42.5 }] })
+  })
+
+  test('closes to no access without the ordering permission and hides the entry', async ({ page }, testInfo) => {
+    await mockQueue(page, [shortage])
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders/shortages')
+    await expect(page.getByText('Kein Zugriff')).toBeVisible()
+    await expect(page.getByTestId('shortage-row')).toHaveCount(0)
+    await testInfo.attach('shortages-no-access-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('hides the entry on the order list for a role that may not order requisitions', async ({ page }) => {
+    // DEMO reads purchase orders but holds no `parts.requisition.purchase`.
+    await mockShell(page)
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'DEMO'))
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders')
+    await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
+    await expect(page.getByRole('link', { name: DE_FINANCE.purchaseOrders.list.shortages })).toHaveCount(0)
+  })
+
+  test('is reachable from Cmd+K', async ({ page }, testInfo) => {
+    await mockQueue(page, [shortage])
+    await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
+    await page.setViewportSize(DESKTOP)
+    await page.goto('/purchase-orders')
+    await expect(page.getByRole('heading', { level: 1, name: DE_FINANCE.purchaseOrders.list.title })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByPlaceholder(PALETTE_PLACEHOLDER).fill('Fehlteile')
+    const option = page.getByRole('option', { name: /Fehlteile bestellen/ })
+    await expect(option).toBeVisible()
+    await testInfo.attach('shortages-cmdk-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await option.click()
+    await expect(page).toHaveURL(/\/purchase-orders\/shortages$/)
+  })
+})

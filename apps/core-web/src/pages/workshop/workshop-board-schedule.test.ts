@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatBoardCompletedAt,
   formatBoardScheduleWindow,
   getBoardScheduleDelay,
   sortOrdersByScheduledStart,
@@ -67,5 +68,13 @@ describe('workshop-board-schedule', () => {
     expect(splitOverdueDuration(35)).toEqual({ unit: 'minutes', count: 35 })
     expect(splitOverdueDuration(125)).toEqual({ unit: 'hours', count: 2 })
     expect(splitOverdueDuration(3000)).toEqual({ unit: 'days', count: 2 })
+  })
+
+  it.each([
+    ['today', '2026-12-07T07:05:00.000Z', { day: null, time: '08:05' }],
+    ['yesterday', '2026-12-06T13:30:00.000Z', { day: '06.12.', time: '14:30' }],
+    ['invalid date', 'not-a-date', null],
+  ])('formatBoardCompletedAt: %s', (_label, iso, expected) => {
+    expect(formatBoardCompletedAt(iso, NOW)).toEqual(expected)
   })
 })

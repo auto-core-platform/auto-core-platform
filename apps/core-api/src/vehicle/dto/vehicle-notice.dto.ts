@@ -4,6 +4,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -131,7 +132,9 @@ export class ListOpenVehicleNoticesQueryDto {
   @MaxLength(100)
   external_ref?: string;
 
-  @ApiPropertyOptional({ description: 'Vehicle make, case-insensitive.' })
+  @ApiPropertyOptional({
+    description: 'Make key from the open-makes list; accent-insensitive.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -283,9 +286,28 @@ export class OpenVehicleNoticeVehicleDto {
   vin!: string | null;
 }
 
+export class OpenVehicleNoticeOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: WorkshopOrderStatus, enumName: 'WorkshopOrderStatus' })
+  status!: WorkshopOrderStatus;
+}
+
 export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
   @ApiProperty({ type: () => OpenVehicleNoticeVehicleDto })
   vehicle!: OpenVehicleNoticeVehicleDto;
+
+  @ApiProperty({
+    type: () => OpenVehicleNoticeOrderDto,
+    nullable: true,
+    description:
+      'Newest open workshop order of the vehicle at the active site, if any',
+  })
+  open_order!: OpenVehicleNoticeOrderDto | null;
 }
 
 export class OpenVehicleNoticeActionDto {
@@ -372,4 +394,20 @@ export class VehicleOpenNoticeDto {
     description: 'Workshop order that already carries the campaign task.',
   })
   workshop_order_id!: string | null;
+}
+
+export class OpenVehicleNoticeMakeDto {
+  @ApiProperty({ description: 'Accent-insensitive make key (filter value).' })
+  key!: string;
+
+  @ApiProperty()
+  label!: string;
+
+  @ApiProperty({ description: 'Open campaigns/recalls for this make.' })
+  count!: number;
+}
+
+export class OpenVehicleNoticeMakesResponseDto {
+  @ApiProperty({ type: [OpenVehicleNoticeMakeDto] })
+  data!: OpenVehicleNoticeMakeDto[];
 }

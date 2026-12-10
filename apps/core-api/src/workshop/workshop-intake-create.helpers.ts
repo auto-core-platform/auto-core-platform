@@ -36,8 +36,11 @@ import {
 export function validateCreateOrderInput(
   dto: CreateWorkshopOrderDto,
   isScheduled: boolean,
+  omitIntakeValues = false,
 ): void {
-  if (isScheduled) {
+  // A phone-booked §57a order is opened before the car is there: the real intake records km and fuel.
+  // An estimate-only order (AUT-1918) has no intake at all.
+  if (isScheduled || dto.createPickerlTask || omitIntakeValues) {
     return;
   }
   // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
@@ -283,6 +286,7 @@ export async function executeCreateWorkshopOrder(
   dto: CreateWorkshopOrderDto,
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
   expectedSiteId?: string,
+  omitIntakeValues = false,
 ): Promise<WorkshopOrderWithRelations> {
   const tenantId = await services.tenantContext.getTenantId();
   const siteId = await authorizeAndResolveCreateSite(
@@ -293,7 +297,7 @@ export async function executeCreateWorkshopOrder(
   const purpose = dto.purpose ?? WorkshopOrderPurpose.CUSTOMER_REPAIR;
   const isScheduled = dto.status === WorkshopOrderStatus.SCHEDULED;
 
-  validateCreateOrderInput(dto, isScheduled);
+  validateCreateOrderInput(dto, isScheduled, omitIntakeValues);
   const { vehicle, customer } = await validateCreatePrerequisites(
     services.prisma,
     tenantId,

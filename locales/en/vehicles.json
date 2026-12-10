@@ -107,10 +107,17 @@
       "service": "Service"
     },
     "changeCustomerDialog": {
-      "title": "Change vehicle customer",
-      "save": "Save",
+      "title": "Change of owner",
+      "save": "Save owner change",
       "cancel": "Cancel",
       "unassign": "Unassign",
+      "validFrom": "Valid from",
+      "summary": "{{from}} until {{date}} → {{to}} from {{date}}",
+      "summaryNoPrevious": "{{to}} from {{date}}",
+      "noOwner": "no owner",
+      "dateRequired": "Pick a date",
+      "dateInFuture": "Not in the future",
+      "dateBeforeOwnerStart": "After the current owner started",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
@@ -123,7 +130,8 @@
       "engine_code": "Engine code",
       "vin": "VIN",
       "plate": "License plate"
-    }
+    },
+    "newEstimate": "New estimate"
   },
   "pickerlDue": {
     "title": "Pickerl due",
@@ -176,7 +184,8 @@
       "lastInspection": "Last inspection",
       "lastContact": "Contacted on / via",
       "phone": "Phone",
-      "email": "Email"
+      "email": "Email",
+      "hidden": "Hidden"
     },
     "contactDialog": {
       "title": "Log contact",
@@ -210,8 +219,43 @@
         "CUSTOMER_CALLED": "Customer called / requested callback",
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
-      }
+      },
+      "note": "Note",
+      "notePlaceholder": "e.g. calls back after holiday",
+      "followUp": "Follow-up on",
+      "followUpTomorrow": "Tomorrow",
+      "followUpWeek": "In 1 week",
+      "followUpClear": "Clear"
     },
+    "followUpAria": "Filter follow-up",
+    "followUpAll": "Follow-up: All",
+    "followUpDue": "Follow-up due",
+    "followUpLabel": "Follow-up {{date}}",
+    "hideAction": "Stop reminders",
+    "unhideAction": "Show again",
+    "viewAria": "View",
+    "viewActive": "Active",
+    "viewHidden": "Hidden",
+    "hideDialog": {
+      "title": "Stop reminders",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonHint": "The vehicle comes back with a new plaque or a keeper change.",
+      "reasonHintAria": "Hint on the reason",
+      "reasons": {
+        "DEREGISTERED": "Deregistered",
+        "SOLD_OR_OTHER_KEEPER": "Sold / other keeper",
+        "OTHER_WORKSHOP": "Inspection at another workshop",
+        "CUSTOMER_DECLINED": "Customer declines"
+      },
+      "note": "Note (optional)",
+      "submit": "Hide",
+      "saveSuccess": "Vehicle hidden.",
+      "saveError": "The vehicle could not be hidden. Please try again."
+    },
+    "unhideSuccess": "Vehicle shown again.",
+    "unhideError": "The vehicle could not be shown again. Please try again.",
+    "hiddenMeta": "{{by}} · {{date}}",
     "switchSite": {
       "title": "Switch site?",
       "message": "Order {{orderNumber}} is at site {{site}}. Opening it makes that site active.",
@@ -229,7 +273,7 @@
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
-    "searchPlaceholder": "Vehicle, sale, customer, deadline",
+    "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
@@ -489,6 +533,7 @@
       "search": "Plate, VIN, customer",
       "code": "Campaign code",
       "make": "Make",
+      "allMakes": "All makes",
       "state": "Status"
     },
     "loadFailed": "Campaigns could not be loaded.",
@@ -496,6 +541,16 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "openOrder": "Open order {{number}} ({{status}})",
+    "addToOrder": "Add to order",
+    "addSelected": "Add selected ({{count}})",
+    "selectRow": "Select {{title}}",
+    "selectAll": "Select all eligible",
+    "added": "Added to order.",
+    "addedCount_one": "{{count}} task added.",
+    "addedCount_other": "{{count}} tasks added.",
+    "addFailed": "Task could not be added.",
+    "addFailedCount": "{{count}} not added.",
     "summaryTitle": "By campaign",
     "total": "Results: {{count}}",
     "noRef": "No code",
@@ -526,6 +581,56 @@
       "today": "Due today",
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
+    }
+  },
+  "plateConflict": {
+    "message": "Plate is already on {{vehicle}}",
+    "messageWithCustomer": "Plate is already on {{vehicle}} ({{customer}})",
+    "open": "Open vehicle",
+    "createAnyway": "Create anyway",
+    "saveAnyway": "Save anyway"
+  },
+  "followUp": {
+    "title": "Follow up",
+    "action": "Follow up",
+    "outcome": "Result",
+    "outcomePlaceholder": "Select result",
+    "note": "Note",
+    "followUpOn": "Resubmit on",
+    "followUpOnPast": "The day must not be in the past.",
+    "saveSuccess": "Follow-up saved.",
+    "saveError": "Could not save the follow-up.",
+    "resubmission": "Resubmit {{date}}",
+    "workOrder": "Order {{number}}",
+    "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "filterLabel": "Status",
+    "filterAria": "Filter by status",
+    "columns": {
+      "stand": "Status"
+    },
+    "stand": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done"
+    },
+    "filter": {
+      "ACTIVE": "Open and in progress",
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done",
+      "ALL": "All"
+    },
+    "outcomes": {
+      "REACHED": "Reached",
+      "NO_ANSWER": "Not reached",
+      "APPOINTMENT_BOOKED": "Appointment booked",
+      "DECLINED": "Not interested"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading history.",
+      "error": "Could not load history.",
+      "empty": "No entry yet."
     }
   },
   "customerContact": {

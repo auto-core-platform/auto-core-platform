@@ -40,8 +40,8 @@ export type WorkshopOrderListPendingRow = WorkshopOrderListRow & DataTablePendin
 export type CreateOrderPayload = {
   customerId: string
   vehicleId: string
-  odometer: number
-  fuelLevel: number
+  odometer?: number
+  fuelLevel?: number
   reportedIssue?: string
   createPickerlTask?: boolean
   confirmPickerlOtherSite?: boolean

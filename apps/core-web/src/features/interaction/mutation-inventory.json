@@ -163,6 +163,13 @@
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
     },
     {
+      "operationId": "parts-requisition.order-shortages",
+      "owningHook": "useOrderShortages",
+      "sourceFile": "api/parts-requisitions.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ordering raises a requisition, reserves parts for the jobs and creates the purchase order with its number. The page opens the created order only after the server answers."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",
@@ -318,6 +325,12 @@
       "serverConfirmedReason": "The server creates the workshop task and links the notice to the order; it validates vehicle, type and that the notice is still open."
     },
     {
+      "operationId": "vehicle.notice.add-tasks",
+      "owningHook": "useAddNoticeTasks",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates each workshop task and links its notice to the order; it validates vehicle, site, type and that the notice is still open, so every item has its own result."
+    },
+    {
       "operationId": "vehicle.create",
       "owningHook": "useCreateVehicle",
       "classification": "server-confirmed",
@@ -340,6 +353,25 @@
       "owningHook": "useRecordPickerlContact",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Recording a Pickerl contact log validates phone consent rules, writes an audit entry and may immediately revoke phone consent on the server."
+    },
+    {
+      "operationId": "follow-up.record",
+      "owningHook": "useRecordFollowUp",
+      "sourceFile": "api/follow-up.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Recording a follow-up entry validates the resubmission day, makes it the current entry of the case (a partial unique index allows one current entry per case; a concurrent second save gets a 409) and writes an audit entry on the server."
+    },
+    {
+      "operationId": "vehicle.pickerl.hide",
+      "owningHook": "useHidePickerlVehicle",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Hiding a vehicle from the Pickerl due list stores the reason and actor on the server and writes an audit entry; the list is refetched from the server."
+    },
+    {
+      "operationId": "vehicle.pickerl.unhide",
+      "owningHook": "useUnhidePickerlVehicle",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Showing a hidden vehicle again deletes the hide record on the server and writes an audit entry; the list is refetched from the server."
     },
     {
       "operationId": "vehicle-stock.patch",

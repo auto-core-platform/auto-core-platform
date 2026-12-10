@@ -7,7 +7,6 @@ import { decodeMcpCursor } from './mcp-output.util.js';
 import {
   novaPreviewNote,
   offsetFromCursor,
-  sortPickerlDueRows,
   toMcpNovaPreview,
   toMcpPageMeta,
   toMcpPickerlDueRow,
@@ -178,40 +177,6 @@ describe('toMcpPickerlDueRow', () => {
 
     expect(row.customer_name).toBeNull();
     expect(row.due_date).toBeNull();
-  });
-});
-
-describe('sortPickerlDueRows', () => {
-  it('lists overdue first, then by due month, and breaks ties by vehicle ID without changing the input', () => {
-    const rows = [
-      pickerlVehicle({
-        id: VEHICLE_C,
-        pickerl_due: { due_month: '2026-12', status: 'DUE_SOON' },
-      }),
-      pickerlVehicle({
-        id: VEHICLE_B,
-        pickerl_due: { due_month: '2026-10', status: 'OVERDUE' },
-      }),
-      pickerlVehicle({
-        id: VEHICLE_A,
-        pickerl_due: { due_month: '2026-12', status: 'DUE_SOON' },
-      }),
-      pickerlVehicle({
-        id: VEHICLE_C,
-        pickerl_due: { due_month: null, status: 'UNKNOWN' },
-      }),
-    ];
-    const before = rows.map((row) => row.id);
-
-    const sorted = sortPickerlDueRows(rows);
-
-    expect(sorted.map((row) => `${row.pickerl_due.status}:${row.id}`)).toEqual([
-      `OVERDUE:${VEHICLE_B}`,
-      `DUE_SOON:${VEHICLE_A}`,
-      `DUE_SOON:${VEHICLE_C}`,
-      `UNKNOWN:${VEHICLE_C}`,
-    ]);
-    expect(rows.map((row) => row.id)).toEqual(before);
   });
 });
 

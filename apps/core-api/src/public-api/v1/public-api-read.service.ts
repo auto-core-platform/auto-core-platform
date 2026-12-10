@@ -87,8 +87,8 @@ type WorkshopOrderRow = {
   site_id: string | null;
   customer_id: string | null;
   vehicle_id: string;
-  odometer: number;
-  fuel_level: number;
+  odometer: number | null;
+  fuel_level: number | null;
   reported_issue: string | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;

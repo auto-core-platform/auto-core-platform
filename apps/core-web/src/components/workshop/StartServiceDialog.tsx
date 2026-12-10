@@ -14,7 +14,11 @@ import { Alert, AlertDescription } from '../ui/alert'
 import { conflictFromError, type ExistingOrderConflict } from '@/features/workshop/intake-form'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
+
+const TEXTAREA_CLASS =
+    'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
 
 interface StartServiceDialogProps {
     open?: boolean
@@ -23,6 +27,8 @@ interface StartServiceDialogProps {
     vehicleId: string
     vehicleDescription: string
     onCreated?: (order: { id: string }) => void
+    /** Intake: open the vehicle check-in after creating (skippable). */
+    offerCheckIn?: boolean
 }
 
 export function StartServiceDialog({ open = true, onOpenChange, ...rest }: StartServiceDialogProps) {
@@ -62,19 +68,44 @@ function StartServiceDialogBody(props: Omit<StartServiceDialogProps, 'open'>) {
     )
 }
 
+/** An empty fuel field is "required"; a value outside 0-100 is a range error. */
+function fuelErrorKey(type: string): 'startService.required' | 'startService.fuelRange' {
+    return type === 'required' ? 'startService.required' : 'startService.fuelRange'
+}
+
+function successKey(later: boolean): 'startService.successCheckInLater' | 'startService.success' {
+    return later ? 'startService.successCheckInLater' : 'startService.success'
+}
+
+function StartServiceActions({ busy, offerCheckIn, onLater }: { busy: boolean; offerCheckIn: boolean; onLater: () => void }) {
+    const { t } = useTranslation('workshop')
+    return (
+        <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
+            {offerCheckIn ? (
+                <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onLater}>
+                    {t('startService.checkInLater')}
+                </Button>
+            ) : null}
+            <Button type="submit" className="min-h-11" disabled={busy}>
+                {busy ? t('startService.creating') : t('startService.submit')}
+            </Button>
+        </div>
+    )
+}
+
 function StartServiceDialogForm({
     onOpenChange,
     customerId,
     vehicleId,
     vehicleDescription,
     onCreated,
+    offerCheckIn = false,
 }: Omit<StartServiceDialogProps, 'open'>) {
     const { t } = useTranslation('workshop')
     const { register, handleSubmit, reset, formState: { errors } } = useForm<CreateWorkshopOrderPayload>({
         defaultValues: {
             customerId,
             vehicleId,
-            fuelLevel: 50,
         }
     })
 
@@ -84,20 +115,25 @@ function StartServiceDialogForm({
     const busy = [mutation.isPending, noticeTasks.attaching].some(Boolean)
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
 
-    const onSubmit = (data: CreateWorkshopOrderPayload) => {
+    const onSubmit = (data: CreateWorkshopOrderPayload, later = false) => {
         setConflict(null)
         data.customerId = customerId
         data.vehicleId = vehicleId
         data.odometer = Number(data.odometer)
         data.fuelLevel = Number(data.fuelLevel)
+        data.reportedIssue = data.reportedIssue?.trim() || undefined
+        data.notes = data.notes?.trim() || undefined
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
-                toast.success(t('startService.success'))
+                toast.success(t(successKey(offerCheckIn && later)))
                 await noticeTasks.attach(order.id)
                 onOpenChange(false)
                 reset()
                 onCreated?.(order)
+                if (offerCheckIn && !later) {
+                    navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', order.id))
+                }
             },
             onError: (error) => {
                 const found = conflictFromError(error, { vehicleId, tab: 'existing', formSignature: '' })
@@ -117,7 +153,7 @@ function StartServiceDialogForm({
                 <p className="text-sm text-muted-foreground">{t('startService.forVehicle', { vehicle: vehicleDescription })}</p>
             </DialogHeader>
             <VehicleNoticeBanner vehicleId={vehicleId} taskSelection={noticeTasks.selection} />
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <form onSubmit={handleSubmit((data) => onSubmit(data))} className="space-y-4">
                 <div className="space-y-2">
                     <Label htmlFor="odometer">{t('startService.odometer')}</Label>
                     <Input
@@ -138,13 +174,22 @@ function StartServiceDialogForm({
                         aria-describedby={errors.fuelLevel ? 'fuelLevel-error' : undefined}
                         {...register('fuelLevel', { required: true, min: 0, max: 100 })}
                     />
-                    {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{t('startService.fuelRange')}</span>}
+                    {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{t(fuelErrorKey(errors.fuelLevel.type))}</span>}
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="reportedIssue">{t('startService.reportedIssue')}</Label>
+                    <textarea
+                        id="reportedIssue"
+                        className={TEXTAREA_CLASS}
+                        placeholder={t('startService.reportedIssuePlaceholder')}
+                        {...register('reportedIssue')}
+                    />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="notes">{t('startService.notes')}</Label>
                     <textarea
                         id="notes"
-                        className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        className={TEXTAREA_CLASS}
                         placeholder={t('startService.notesPlaceholder')}
                         {...register('notes')}
                     />
@@ -171,11 +216,7 @@ function StartServiceDialogForm({
                     </Alert>
                 ) : null}
 
-                <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={busy}>
-                        {busy ? t('startService.creating') : t('startService.submit')}
-                    </Button>
-                </div>
+                <StartServiceActions busy={busy} offerCheckIn={offerCheckIn} onLater={handleSubmit((data) => onSubmit(data, true))} />
             </form>
         </>
     )

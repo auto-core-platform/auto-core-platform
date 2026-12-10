@@ -35,6 +35,7 @@ export async function createPickerlTaskAndInspection(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
+  mechanicNotes?: string,
 ) {
   const template = await tx.inspectionTemplate.findFirst({
     where: {
@@ -61,6 +62,7 @@ export async function createPickerlTaskAndInspection(
       tenant_id: tenantId,
       workshop_order_id: orderId,
       title: PICKERL_TASK_TITLE,
+      ...(mechanicNotes ? { mechanic_notes: mechanicNotes } : {}),
     },
   });
 

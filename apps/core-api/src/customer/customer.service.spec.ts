@@ -934,6 +934,45 @@ describe('CustomerService', () => {
     });
   });
 
+  describe('findAll upper bound (AUT-1581)', () => {
+    it('limits findMany to at most 100 rows when no skip/take is passed', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll();
+      await service.findAll({ where: {} }, undefined, 'all');
+      await service.findAll('Mustermann');
+
+      expect(mockPrisma.customer.findMany).toHaveBeenCalledTimes(3);
+      for (const [args] of mockPrisma.customer.findMany.mock.calls) {
+        expect(args.take).toBeLessThanOrEqual(100);
+        expect(args.take).toBeDefined();
+      }
+    });
+
+    it('clamps an oversized take and bounds a skip-only query', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll({ skip: 0, take: 5000 });
+      await service.findAll({ skip: 10 });
+
+      expect(mockPrisma.customer.findMany.mock.calls[0][0].take).toBe(100);
+      expect(mockPrisma.customer.findMany.mock.calls[1][0].take).toBe(100);
+    });
+
+    it('keeps an explicit take from the caller', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll({ skip: 0, take: 25 });
+
+      expect(mockPrisma.customer.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 0, take: 25 }),
+      );
+    });
+  });
+
   describe('legacy restriction filter and lift (AUT-632)', () => {
     it('hides legacy-restricted customers by default in findAll and shows them when restricted=true', async () => {
       mockPrisma.customer.findMany.mockResolvedValue([]);

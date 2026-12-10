@@ -12,6 +12,8 @@ const WRITES: Route[] = [
   { handler: 'create', method: 'POST', path: '/api/vendors' },
   { handler: 'update', method: 'PUT', path: '/api/vendors/v1' },
   { handler: 'remove', method: 'DELETE', path: '/api/vendors/v1' },
+  // Duplicate hint of the create dialog (AUT-1833): needs the create permission.
+  { handler: 'findDuplicates', method: 'GET', path: '/api/vendors/duplicates' },
 ];
 
 const READS: Route[] = [
@@ -20,11 +22,22 @@ const READS: Route[] = [
   { handler: 'findOne', method: 'GET', path: '/api/vendors/v1' },
   { handler: 'getArticles', method: 'GET', path: '/api/vendors/v1/articles' },
   {
+    handler: 'getOpenOrders',
+    method: 'GET',
+    path: '/api/vendors/v1/open-orders',
+  },
+  {
     handler: 'getBankHistory',
     method: 'GET',
     path: '/api/vendors/v1/bank-history',
   },
 ];
+
+const OPEN_ORDERS_ROUTE: Route = {
+  handler: 'getOpenOrders',
+  method: 'GET',
+  path: '/api/vendors/v1/open-orders',
+};
 
 function canActivate(role: string, route: Route): Promise<boolean> {
   const resolver = new PermissionResolver({
@@ -55,7 +68,9 @@ describe('VendorController permissions (AUT-1829)', () => {
   it('classifies every controller handler in the operation table', () => {
     const handlers = Object.getOwnPropertyNames(
       VendorController.prototype,
-    ).filter((name) => name !== 'constructor' && !name.startsWith('findAllOff'));
+    ).filter(
+      (name) => name !== 'constructor' && !name.startsWith('findAllOff'),
+    );
     const classified = handlers.filter(
       (name) => `VendorController.${name}` in OPERATION_TABLE,
     );
@@ -66,6 +81,14 @@ describe('VendorController permissions (AUT-1829)', () => {
   it.each(
     ['ACCOUNTING', 'MECHANIC', 'DEMO'].flatMap((role) =>
       WRITES.map((route) => [role, route.handler, route] as const),
+    ),
+  )('denies %s on %s with 403', async (role, _handler, route) => {
+    await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);
+  });
+
+  it.each(
+    ['ACCOUNTING', 'MECHANIC'].map(
+      (role) => [role, OPEN_ORDERS_ROUTE.handler, OPEN_ORDERS_ROUTE] as const,
     ),
   )('denies %s on %s with 403', async (role, _handler, route) => {
     await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);

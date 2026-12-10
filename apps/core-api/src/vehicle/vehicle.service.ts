@@ -32,6 +32,7 @@ import {
   type ResolveCustomFields,
 } from './vehicle-persistence.service.js';
 import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
+import { VehiclePickerlQueryBuilder } from './vehicle-pickerl-query.builder.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { rethrowVehiclePrismaError } from './vehicle-prisma-error.util.js';
 import { throwIfVinDuplicate } from './vehicle-vin-duplicate.js';
@@ -94,32 +95,43 @@ export class VehicleService {
     return this.maskVehicleCustomFieldsWithDefs(vehicle, activeDefs);
   }
 
-  async getPickerlDueData(
+  /** One DB-ranked page of the Pickerl due list (list, dashboard cards, MCP). */
+  async getPickerlDuePage(
     query: PickerlDueListQueryDto | PickerlDueListExportQueryDto,
+    page: { offset: number; limit: number },
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
-    return this.pickerlDue.listDue(
+    return this.pickerlDue.listDuePage(
       query,
       { tenantId, authorizedSiteIds },
       new Date(),
+      page,
     );
   }
 
   async findPickerlDue(query: PickerlDueListQueryDto) {
-    const allData = await this.getPickerlDueData(query);
+    const { page, pageSize, skip } =
+      VehiclePickerlQueryBuilder.resolvePage(query);
+    const { rows, total } = await this.getPickerlDuePage(query, {
+      offset: skip,
+      limit: pageSize,
+    });
     const [tenantId, authorizedSiteIds, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.listAuthorizedSiteIds(),
       this.siteContext.resolveSiteId(),
     ]);
 
-    return this.pickerlDue.findDuePage(allData, query, {
-      tenantId,
-      authorizedSiteIds,
-      activeSiteId,
-    });
+    return {
+      data: await this.pickerlDue.attachOpenOrders(rows, {
+        tenantId,
+        authorizedSiteIds,
+        activeSiteId,
+      }),
+      meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
+    };
   }
 
   async findOpenPickerlWorkshopOrder(vehicleId: string) {
@@ -138,9 +150,16 @@ export class VehicleService {
   }
 
   async exportPickerlDueCsv(query: PickerlDueListExportQueryDto) {
-    const allData = await this.getPickerlDueData(query);
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
-    return buildPickerlDueCsv(allData);
+    return buildPickerlDueCsv(
+      await this.pickerlDue.listDueAll(
+        query,
+        { tenantId, authorizedSiteIds },
+        new Date(),
+      ),
+    );
   }
 
   async recordPickerlContact(
@@ -156,6 +175,21 @@ export class VehicleService {
       tenantId,
       userId,
     });
+  }
+
+  async hidePickerlVehicle(
+    vehicleId: string,
+    dto: import('./dto/pickerl-hide.dto.js').HidePickerlVehicleDto,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    return this.pickerlDue.hideVehicle(vehicleId, dto, { tenantId, userId });
+  }
+
+  async unhidePickerlVehicle(vehicleId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    return this.pickerlDue.unhideVehicle(vehicleId, { tenantId, userId });
   }
 
   /** Granting consent writes the consent ledger, so it needs the customer-detail permission too. */
@@ -316,6 +350,7 @@ export class VehicleService {
         existingVehicle,
         data,
         resolveCustomFields,
+        updateVehicleDto.owner_valid_from,
       );
 
       return this.maskVehicleCustomFields(

@@ -73,7 +73,6 @@
     "components/workshop/WorkshopOrderMeasurementsSection.tsx::dialog-description",
     "components/workshop/WorkshopTaskInspectionChecklistView.tsx::key:inspection.checklist.hint",
     "components/workshop/planner/PlannerCreateSheet.tsx::dialog-description",
-    "components/workshop/planner/PlannerCreateSheet.tsx::key:planner.createSheet.description",
     "features/mechanic-task-detail/components/PauseTaskDialog.tsx::key:mechanic.taskDetail.pause.description",
     "features/mechanic-task-detail/components/SwitchTaskDialog.tsx::key:mechanic.taskDetail.switch.description",
     "features/peek/EntityPeekSheet.tsx::dialog-description",

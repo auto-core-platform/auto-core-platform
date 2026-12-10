@@ -65,6 +65,23 @@ export function emptyCustomerForm(): NewCustomerForm {
   return { firstName: '', lastName: '', email: '', phone: '' }
 }
 
+function isCapturedNumber(value: string): boolean {
+  return value.trim() !== '' && Number(value) >= 0
+}
+
+/** Km and fuel as typed; an empty field stays absent (never 0) and a §57a create sends neither. */
+export function buildIntakeValuesPayload(
+  odometer: string,
+  fuelLevel: string,
+  pickerlMode: boolean,
+): { odometer?: number; fuelLevel?: number } {
+  if (pickerlMode) return {}
+  return {
+    ...(odometer.trim() !== '' ? { odometer: Number(odometer) } : {}),
+    ...(fuelLevel.trim() !== '' ? { fuelLevel: Number(fuelLevel) } : {}),
+  }
+}
+
 export function canSubmitOrder(input: {
   tab: IntakeTab
   selectedVehicleCustomerId?: string
@@ -74,8 +91,10 @@ export function canSubmitOrder(input: {
   selectedCustomerId?: string
   odometer: string
   fuelLevel: string
+  /** §57a from the list: km and fuel are not known on the phone, the real intake records them. */
+  pickerlMode?: boolean
 }): boolean {
-  const intakeValid = Number(input.odometer) >= 0 && Number(input.fuelLevel) >= 0
+  const intakeValid = input.pickerlMode || (isCapturedNumber(input.odometer) && isCapturedNumber(input.fuelLevel))
   if (input.tab === 'existing') {
     return Boolean(input.selectedVehicleCustomerId) && intakeValid
   }

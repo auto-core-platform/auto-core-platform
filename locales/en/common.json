@@ -23,7 +23,9 @@
     "saved": "All changes saved",
     "error": "Save failed",
     "invalid": "Not saved – check entries",
-    "checkConnection": "Please check your internet connection."
+    "checkConnection": "Please check your internet connection.",
+    "invalidFields": "Invalid input: {{fields}}",
+    "conflict": "Changed in the meantime – please reload."
   },
   "appVersion": {
     "available": "New version available",
@@ -537,7 +539,9 @@
       "resolveIdentityFailed": "Failed to resolve vehicle identity",
       "updateFailed": "Failed to update vehicle",
       "recordPickerlFailed": "Failed to record Pickerl",
-      "recordPickerlContactFailed": "Failed to record Pickerl contact"
+      "recordPickerlContactFailed": "Failed to record Pickerl contact",
+      "hidePickerlFailed": "Failed to hide the Pickerl reminder",
+      "unhidePickerlFailed": "Failed to show the Pickerl reminder again"
     },
     "vendors": {
       "articlesLoadFailed": "Failed to load vendor articles",
@@ -597,6 +601,10 @@
       "exportDownloadFailed": "Failed to download accounting export",
       "checksumMismatch": "The file is corrupt or was modified.",
       "readinessLoadFailed": "Failed to load export readiness"
+    },
+    "followUp": {
+      "loadFailed": "Could not load the follow-up history",
+      "recordFailed": "Could not save the follow-up"
     }
   },
   "customFields": {

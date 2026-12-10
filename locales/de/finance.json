@@ -91,6 +91,7 @@
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
+    "taxCode": "Steuerkennz.",
     "deliveryDate": "Liefertermin"
   },
   "accountingExportReadiness": {
@@ -320,7 +321,8 @@
       "deleteConfirmTitle": "Bestellung löschen",
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
-      "deleteFailed": "Bestellung konnte nicht gelöscht werden"
+      "deleteFailed": "Bestellung konnte nicht gelöscht werden",
+      "shortages": "Fehlteile"
     },
     "create": {
       "title": "Bestellung anlegen",
@@ -426,6 +428,9 @@
         "receiveNow": "Jetzt empfangen",
         "warehouse": "Ziellager",
         "warehousePlaceholder": "Lager wählen",
+        "toTote": "→ Auftragskiste {{code}}",
+        "toStock": "→ Lager",
+        "noTote": "Keine Auftragskiste – Wareneingang nicht möglich",
         "receiveAll": "Alles erhalten",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Mindestens eine Menge eintragen",
@@ -450,6 +455,7 @@
         "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
         "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
       },
+      "forOrder": "für",
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
       "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})",
@@ -597,6 +603,12 @@
         "reasonRequired": "Bitte einen Grund angeben."
       }
     },
+    "taxCode": {
+      "DOMESTIC": "Inland",
+      "INTRA_COMMUNITY": "Ig. Erwerb",
+      "REVERSE_CHARGE": "Reverse Charge",
+      "THIRD_COUNTRY": "Drittland"
+    },
     "skonto": {
       "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",
       "summaryNoAmount": "Skonto bis {{date}}: {{percent}}"
@@ -659,12 +671,18 @@
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
-      "deleteFailed": "Lieferant konnte nicht gelöscht werden"
+      "deleteFailed": "Lieferant konnte nicht gelöscht werden",
+      "showInactive": "Inaktive anzeigen",
+      "statusInactive": "Inaktiv",
+      "deactivateInstead": "Stattdessen deaktivieren",
+      "deactivated": "Lieferant deaktiviert",
+      "deactivateFailed": "Lieferant konnte nicht deaktiviert werden"
     },
     "detail": {
       "loading": "Lieferantendetails werden geladen…",
       "loadFailed": "Lieferant konnte nicht geladen werden: {{message}}",
-      "notFound": "Lieferant nicht gefunden.",
+      "notFound": "Lieferant nicht gefunden (evtl. gelöscht).",
+      "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
       "idLabel": "ID: {{idShort}}",
       "importPriceList": "+ Preisliste importieren",
@@ -675,9 +693,7 @@
       "vendorNamePlaceholder": "Lieferantenname",
       "addVendorName": "Lieferantennamen hinzufügen",
       "vendorNameAria": "Lieferantenname",
-      "emailPlaceholder": "lieferant@beispiel.at",
-      "addEmail": "E-Mail hinzufügen",
-      "vendorEmailAria": "Lieferanten-E-Mail",
+      "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kontonr.:",
       "accountNumberPlaceholder": "Kontonummer",
       "addAccountNumber": "Kontonummer hinzufügen",
@@ -685,7 +701,6 @@
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "email": "E-Mail",
         "account_number": "Kontonummer"
       },
       "tabs": {
@@ -695,7 +710,13 @@
         "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
+      "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
+      "allSites": "Alle Standorte",
+      "siteFilterAria": "Nach Standort filtern",
+      "ordersLoadFailed": "Bestellungen konnten nicht geladen werden",
+      "ordersTotal_one": "{{count}} offene Bestellung",
+      "ordersTotal_other": "{{count}} offene Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
       "brandsHint": "Änderungen werden automatisch gespeichert. Ausgewählte Marken stehen für Teilebeschaffung bei diesem Lieferanten zur Verfügung.",
@@ -706,7 +727,10 @@
         "updated": "Lieferant aktualisiert",
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
-        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden",
+        "deactivated": "Lieferant deaktiviert",
+        "activated": "Lieferant aktiviert",
+        "statusFailed": "Status konnte nicht geändert werden"
       },
       "paymentTerms": {
         "title": "Zahlungsbedingungen",
@@ -724,6 +748,30 @@
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
       },
+      "contacts": {
+        "email": "E-Mail",
+        "phone": "Telefon (Zentrale)",
+        "noPhone": "Kein Telefon hinterlegt",
+        "persons": "Ansprechpartner",
+        "personPhone": "Telefon",
+        "personEmail": "E-Mail",
+        "none": "Keine Ansprechpartner",
+        "edit": "Kontaktdaten bearbeiten",
+        "dialogTitle": "Kontaktdaten bearbeiten",
+        "personN": "Ansprechpartner {{n}}",
+        "name": "Name",
+        "role": "Funktion",
+        "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "add": "Ansprechpartner hinzufügen",
+        "remove": "Entfernen",
+        "saved": "Kontaktdaten gespeichert",
+        "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
+      },
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv",
+      "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
+      "inactiveHint": "Inaktive Lieferanten fehlen in der Auswahl für neue Bestellungen, Rechnungen und Ankäufe. Bestehende Belege bleiben unverändert.",
       "address": {
         "title": "Anschrift und UID",
         "street": "Straße",
@@ -764,7 +812,17 @@
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
       "createFailed": "Lieferant konnte nicht angelegt werden",
-      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen."
+      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
+      "errors": {
+        "nameRequired": "Name darf nicht leer sein",
+        "accountNumberRequired": "Kontonummer darf nicht leer sein",
+        "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+      },
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "duplicateMatchName": "gleicher Name",
+      "duplicateMatchEmail": "gleiche E-Mail",
+      "openExisting": "Öffnen"
     }
   },
   "purchaseInvoices": {
@@ -1115,5 +1173,23 @@
     "label": "Guthaben Kunde",
     "noteLabel": "Hinweis zum Guthaben",
     "note": "Rückzahlung oder Verrechnung außerhalb von ACP erfassen."
+  },
+  "shortages": {
+    "title": "Offene Teileanforderungen",
+    "loadFailed": "Teileanforderungen konnten nicht geladen werden.",
+    "empty": "Keine offenen Teileanforderungen.",
+    "noPlate": "ohne Kennzeichen",
+    "appointment": "Termin {{date}}",
+    "selectLine": "{{item}} auswählen",
+    "missing": "Fehlt: {{quantity}}",
+    "noCatalogItem": "Kein Katalogartikel zugeordnet.",
+    "noBrand": "Marke des Fahrzeugs unbekannt.",
+    "noVendors": "Kein Lieferant für diese Marke.",
+    "vendorPlaceholder": "Lieferant wählen",
+    "order": "Bestellen",
+    "ordered": "Bestellung {{orderNumber}} angelegt",
+    "requisitionFailed": "Teileanforderung konnte nicht angelegt werden.",
+    "orderFailed": "Bestellung konnte nicht angelegt werden.",
+    "pendingNotice": "Bestellung fehlgeschlagen – erneut bestellen"
   }
 }

@@ -1,8 +1,9 @@
 import { useDraggable } from '@dnd-kit/core'
+import { Link } from 'react-router-dom'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
-import { useEffect, useState, type SyntheticEvent } from 'react'
+import { useEffect, useState, type PointerEvent, type SyntheticEvent } from 'react'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -11,15 +12,19 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import { formatNumber } from '@/lib/format/display'
 import {
   type BoardScheduleDelay,
   formatBoardScheduleWindow,
   getBoardScheduleDelay,
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
+import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { EstimateStateBadge } from './EstimateStateBadge'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -39,6 +44,7 @@ interface WorkshopOrderCardContentProps {
   /** Mechanics that own tasks of this order other than the order's own mechanic. */
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   setNodeRef?: (element: HTMLElement | null) => void
   setActivatorNodeRef?: (element: HTMLElement | null) => void
   dragAttributes?: ReturnType<typeof useDraggable>['attributes']
@@ -64,6 +70,29 @@ function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
 // trigger and its menu stop those events before they reach the draggable root.
 function stopEventFromStartingDrag(event: SyntheticEvent) {
   event.stopPropagation()
+}
+
+const DRAG_DISTANCE_PX = 5
+
+/**
+ * dnd-kit swallows the click that ends a drag but cannot cancel the anchor's default navigation.
+ * A one-shot capture listener, registered before dnd-kit's own, cancels the click when the pointer
+ * moved past the drag threshold between press and release.
+ */
+function cancelLinkClickAfterDrag(event: PointerEvent<HTMLElement>) {
+  const startX = event.clientX
+  const startY = event.clientY
+  const onClick = (click: MouseEvent) => {
+    if (Math.hypot(click.clientX - startX, click.clientY - startY) >= DRAG_DISTANCE_PX) {
+      click.preventDefault()
+    }
+  }
+  document.addEventListener('click', onClick, { capture: true, once: true })
+  window.addEventListener(
+    'pointerup',
+    () => window.setTimeout(() => document.removeEventListener('click', onClick, true), 0),
+    { once: true },
+  )
 }
 
 /** Keyboard drag handle. It is a sibling of the Assign control, so no button sits inside another. */
@@ -162,19 +191,39 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   )
 }
 
+function OrderLaborHours({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  if (!order.plannedLaborHours) return null
+  return (
+    <p data-testid={`order-card-labor-hours-${order.id}`} className="text-xs font-medium text-foreground tabular-nums mt-1">
+      {t('orderCard.laborHours', { hours: formatNumber(order.plannedLaborHours, { maximumFractionDigits: 1 }) })}
+    </p>
+  )
+}
+
 function QuickAssignMenu({
   orderNumber,
   targets,
   isMoving,
+  hasMechanic,
+  hasBay,
   onQuickAssign,
+  onQuickUnassign,
 }: {
   orderNumber: string
   targets: BoardAssignmentTarget[]
   isMoving: boolean
+  hasMechanic: boolean
+  hasBay: boolean
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
 }) {
   const { t } = useTranslation('workshop')
   if (targets.length === 0) return null
+  const clearKinds = [
+    ...(hasMechanic ? (['mechanic'] as const) : []),
+    ...(hasBay ? (['bay'] as const) : []),
+  ]
   return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -210,8 +259,52 @@ function QuickAssignMenu({
               {target.label}
             </DropdownMenuItem>
           ))}
+          {clearKinds.length > 0 && <DropdownMenuSeparator />}
+          {clearKinds.map((kind) => (
+            <DropdownMenuItem
+              key={`clear-${kind}`}
+              data-testid={`unassign-${kind}`}
+              className="max-md:min-h-11"
+              onSelect={() => onQuickUnassign?.(kind)}
+            >
+              {kind === 'mechanic' ? t('orderCard.removeMechanic') : t('orderCard.removeBay')}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
+  )
+}
+
+function OrderBadgesRow({
+  order,
+  targets,
+  isMoving,
+  onQuickAssign,
+  onQuickUnassign,
+}: {
+  order: BoardOrder
+  targets: BoardAssignmentTarget[]
+  isMoving: boolean
+  onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
+}) {
+  return (
+    <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+      <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
+      {order.partsStatus !== 'NO_PARTS' ? (
+        <StatusBadge status={order.partsStatus} label={formatStatusLabel(order.partsStatus)} />
+      ) : null}
+      <EstimateStateBadge state={order.estimateState} orderId={order.id} />
+      <QuickAssignMenu
+        orderNumber={order.orderNumber}
+        targets={targets}
+        isMoving={isMoving}
+        hasMechanic={Boolean(order.mechanicId)}
+        hasBay={Boolean(order.bayId)}
+        onQuickAssign={onQuickAssign}
+        onQuickUnassign={onQuickUnassign}
+      />
+    </div>
   )
 }
 
@@ -224,6 +317,7 @@ export function WorkshopOrderCardContent({
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
+  onQuickUnassign,
   setNodeRef,
   setActivatorNodeRef,
   dragAttributes,
@@ -254,7 +348,17 @@ export function WorkshopOrderCardContent({
       />
 
       {/* Order number */}
-      <p className="text-xs font-mono text-muted-foreground mb-1">{order.orderNumber}</p>
+      <p className="text-xs font-mono mb-1">
+        <Link
+          to={`/workshop/orders/${order.id}`}
+          draggable={false}
+          data-testid={`order-card-link-${order.id}`}
+          className="inline-flex min-h-11 items-center -my-2.5 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+          onPointerDown={cancelLinkClickAfterDrag}
+        >
+          {order.orderNumber}
+        </Link>
+      </p>
 
       {/* Customer */}
       <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
@@ -269,26 +373,21 @@ export function WorkshopOrderCardContent({
         )}
       </p>
 
+      <OrderLaborHours order={order} />
+
       <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
 
       <OrderSchedule order={order} />
 
-      {/* Badges and quick assign */}
-      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-        <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-        {order.partsStatus !== 'NO_PARTS' ? (
-          <StatusBadge
-            status={order.partsStatus}
-            label={formatStatusLabel(order.partsStatus)}
-          />
-        ) : null}
-        <QuickAssignMenu
-          orderNumber={order.orderNumber}
-          targets={quickAssignTargets}
-          isMoving={isMoving}
-          onQuickAssign={onQuickAssign}
-        />
-      </div>
+      <WorkshopOrderProgress order={order} />
+
+      <OrderBadgesRow
+        order={order}
+        targets={quickAssignTargets}
+        isMoving={isMoving}
+        onQuickAssign={onQuickAssign}
+        onQuickUnassign={onQuickUnassign}
+      />
     </div>
   )
 }
@@ -297,25 +396,35 @@ interface WorkshopOrderCardProps {
   order: BoardOrder
   isPlaceholder?: boolean
   isMoving?: boolean
+  /** Board search/filter result: `true` highlights the card, `false` dims it, `undefined` = no filter active. */
+  searchMatch?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
   /** False: view-only card without drag handle, drag listeners or assign menu. */
   canAssign?: boolean
 }
 
-export function WorkshopOrderCard({ canAssign = true, ...props }: WorkshopOrderCardProps) {
-  if (!canAssign) {
-    return (
-      <WorkshopOrderCardContent
-        order={props.order}
-        isMoving={props.isMoving}
-        taskMechanicNames={props.taskMechanicNames}
-        readOnly
-      />
-    )
-  }
-  return <DraggableWorkshopOrderCard {...props} />
+export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  return (
+    <div
+      data-testid={`board-card-match-${props.order.id}`}
+      data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
+      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
+    >
+      {canAssign ? (
+        <DraggableWorkshopOrderCard {...props} />
+      ) : (
+        <WorkshopOrderCardContent
+          order={props.order}
+          isMoving={props.isMoving}
+          taskMechanicNames={props.taskMechanicNames}
+          readOnly
+        />
+      )}
+    </div>
+  )
 }
 
 function DraggableWorkshopOrderCard({
@@ -325,7 +434,8 @@ function DraggableWorkshopOrderCard({
   quickAssignTargets = [],
   taskMechanicNames = [],
   onQuickAssign,
-}: WorkshopOrderCardProps) {
+  onQuickUnassign,
+}: Omit<WorkshopOrderCardProps, 'canAssign' | 'searchMatch'>) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: order.id,
     disabled: isMoving,
@@ -339,6 +449,7 @@ function DraggableWorkshopOrderCard({
       quickAssignTargets={quickAssignTargets}
       taskMechanicNames={taskMechanicNames}
       onQuickAssign={onQuickAssign}
+      onQuickUnassign={onQuickUnassign}
       setNodeRef={setNodeRef}
       setActivatorNodeRef={setActivatorNodeRef}
       dragAttributes={attributes}

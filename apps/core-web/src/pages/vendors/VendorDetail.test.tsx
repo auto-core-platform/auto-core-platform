@@ -5,17 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import * as vendorsApi from '@/api/vendors'
+import * as sitesApi from '@/api/sites'
 import * as brandsApi from '@/api/brands'
 import VendorDetail from './VendorDetail'
 
-const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' }))
+const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
   useUpdateVendor: vi.fn(),
   useVendorArticles: vi.fn(),
   useVendorBankHistory: vi.fn(),
+  useVendorOpenOrders: vi.fn(),
 }))
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 vi.mock('@/api/brands', () => ({
   useBrands: vi.fn(),
@@ -98,7 +101,6 @@ const mockVendor = {
   email: 'info@stahlgruber.de',
   account_number: 'ACC-1234',
   supportedBrands: [],
-  purchase_orders: [],
   purchase_invoices: [],
 }
 
@@ -118,6 +120,28 @@ const mockArticles = [
     },
   },
 ]
+
+const vienna = { id: 's-w', name: 'Wien' }
+const graz = { id: 's-g', name: 'Graz' }
+
+function order(id: string, status: string, site: { id: string; name: string }) {
+  return {
+    id,
+    order_number: `PO-${id}`,
+    status,
+    createdAt: '2026-01-05T10:00:00.000Z',
+    site,
+    items: [],
+  }
+}
+
+function mockOpenOrders(orders: unknown[], totalCount: number, pageCount = 1) {
+  ;(vendorsApi.useVendorOpenOrders as ReturnType<typeof vi.fn>).mockReturnValue({
+    data: { data: orders, meta: { page: 1, pageSize: 20, totalCount, pageCount, hasMore: pageCount > 1 } },
+    isLoading: false,
+    error: null,
+  })
+}
 
 function renderComponent() {
   const queryClient = new QueryClient({
@@ -153,6 +177,8 @@ describe('VendorDetail Price List & Articles integration', () => {
       data: mockArticles,
       isLoading: false,
     })
+    mockOpenOrders([], 0)
+    ;(sitesApi.useMySites as ReturnType<typeof vi.fn>).mockReturnValue({ data: [vienna, graz] })
     ;(vendorsApi.useVendorBankHistory as ReturnType<typeof vi.fn>).mockReturnValue({
       data: [],
       isLoading: false,
@@ -173,6 +199,39 @@ describe('VendorDetail Price List & Articles integration', () => {
       roleMock.role = role
       renderComponent()
       expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('AUT-1835: deactivates an active vendor through the status button', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    renderComponent()
+    expect(screen.queryByTestId('vendor-inactive-badge')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Deaktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
+  })
+
+  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...mockVendor, is_active: false },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
+  })
+
+  it('AUT-1844: hides the price list import for roles without access to the admin data import', () => {
+    for (const role of ['SALES', 'ACCOUNTING'] as const) {
+      roleMock.role = role
+      renderComponent()
+      expect(document.querySelector('[data-action-id="vendor.importPriceList"]')).toBeNull()
       cleanup()
     }
   })
@@ -254,6 +313,69 @@ describe('VendorDetail Price List & Articles integration', () => {
     ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({ data: undefined, isLoading: false })
     const { container } = renderComponent()
 
-    expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden.')
+    expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden (evtl. gelöscht).')
+    expect(screen.getByRole('link', { name: 'Zur Lieferantenliste' })).toHaveAttribute('href', '/vendors')
+  })
+
+  describe('AUT-1842 open orders tab', () => {
+    it('WHEN open orders exist in two sites THEN both are listed with a site column, a total and a site filter', () => {
+      mockOpenOrders([order('1', 'SENT', vienna), order('2', 'DRAFT', graz)], 2)
+      renderComponent()
+
+      expect(screen.getByRole('columnheader', { name: 'Standort' })).toBeInTheDocument()
+      expect(screen.getByText('PO-1')).toBeInTheDocument()
+      expect(screen.getByText('PO-2')).toBeInTheDocument()
+      expect(screen.getByText('2 offene Bestellungen')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Nach Standort filtern' })).toHaveTextContent('Alle Standorte')
+    })
+
+    it('WHEN there are more orders than one page THEN the next page is requested', () => {
+      mockOpenOrders([order('1', 'SENT', vienna)], 45, 3)
+      renderComponent()
+
+      expect(screen.getByText('45 offene Bestellungen')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
+      expect(vendorsApi.useVendorOpenOrders).toHaveBeenLastCalledWith('vendor-1', 2, null)
+    })
+
+    it('WHEN the vendor has no open orders THEN the empty state is shown without a pager', () => {
+      renderComponent()
+
+      expect(screen.getByText('Keine aktiven Bestellungen')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Weiter' })).toBeNull()
+    })
+
+    it('WHEN loading the orders fails THEN an error row is shown', () => {
+      ;(vendorsApi.useVendorOpenOrders as ReturnType<typeof vi.fn>).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error('boom'),
+      })
+      renderComponent()
+
+      expect(screen.getByText('Bestellungen konnten nicht geladen werden')).toBeInTheDocument()
+    })
+  })
+
+  it('AUT-1840: WHEN the history tabs are shown THEN bills and orders are real links', () => {
+    mockOpenOrders([order('po-1', 'SENT', vienna)], 1)
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        ...mockVendor,
+        purchase_invoices: [
+          { id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED', invoice_date: '2026-01-03', total_amount: '10' },
+        ],
+      },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByRole('link', { name: 'Bestellung PO-po-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
+    const tabs = screen.getAllByRole('tab')
+    fireEvent.click(tabs.find((tab) => /Rechnung/i.test(tab.textContent ?? ''))!)
+    const billLink = screen.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })
+    expect(billLink).toHaveAttribute('href', '/purchase-bills/bill-1')
+    expect(billLink).not.toHaveAttribute('tabindex', '-1')
+    expect(billLink.className).toContain('after:inset-0')
+    expect(billLink.closest('tr')).toHaveClass('relative')
   })
 })
