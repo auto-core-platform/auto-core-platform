@@ -1,0 +1,222 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import deFinance from '../../../../../locales/de/finance.json'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { toast } from 'sonner'
+import * as requisitionApi from '@/api/parts-requisitions'
+import * as vendorApi from '@/api/vendors'
+import type { PartsRequisition, PartsShortage } from '@/api/types'
+import { PENDING_REQUISITIONS_STORAGE_KEY } from './pending-requisitions'
+import PartsShortageQueue from './PartsShortageQueue'
+
+registerGermanUiForTests()
+
+const navigateMock = vi.hoisted(() => vi.fn())
+vi.mock('@/api/parts-requisitions', async () => {
+  const actual = await vi.importActual<typeof import('@/api/parts-requisitions')>('@/api/parts-requisitions')
+  return { ...actual, usePartsShortages: vi.fn(), useOrderShortages: vi.fn() }
+})
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
+vi.mock('@/api/vendors')
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
+  useNavigate: () => navigateMock,
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
+const text = deFinance.shortages
+
+const brakePads: PartsShortage = {
+  workshopOrderId: 'wo-3',
+  workshopOrderNumber: 'WO-2026-0003',
+  workshopTaskId: 'task-1',
+  workshopTaskLineItemId: 'line-1',
+  itemNo: 'BP-1',
+  description: 'Bremsbeläge vorne',
+  lineQuantity: '1',
+  consumedQuantity: '0',
+  activeCommitment: '0',
+  shortageQuantity: '1',
+  siteId: 'site-1',
+  vehicleMake: 'VW',
+  vehicleMakeBrandId: 7,
+  plate: 'W-7741UA',
+  scheduledStartAt: '2026-12-09T08:00:00.000Z',
+  catalogItemId: 'cat-1',
+  suggestedUnitCost: '42.50',
+}
+const freeText: PartsShortage = {
+  ...brakePads,
+  workshopTaskLineItemId: 'line-2',
+  itemNo: 'X-9',
+  description: 'Sonderteil',
+  catalogItemId: null,
+}
+
+describe('PartsShortageQueue', () => {
+  let mutate: ReturnType<typeof vi.fn>
+
+  const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
+    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, ...value })
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.sessionStorage.clear()
+    mutate = vi.fn()
+    asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending: false })
+    asMock(vendorApi.useVendors).mockReturnValue({
+      isSuccess: true,
+      data: { data: [{ id: 'v-1', name: 'Teile Nord', supportedBrands: [{ id: 7, name: 'VW' }] }, { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }] },
+    })
+  })
+  afterEach(cleanup)
+
+  it('offers only vendors that support the make of the group', async () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    expect(await screen.findByRole('option', { name: 'Teile Nord' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Audi only' })).not.toBeInTheDocument()
+  })
+
+  it('blocks ordering while a unit cost is invalid', async () => {
+    setShortages({ data: [brakePads] })
+    renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
+    expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+  })
+
+  it('cannot select a line without a catalog item and says why', () => {
+    setShortages({ data: [freeText] })
+    renderPage()
+    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(screen.getByText(text.noCatalogItem)).toBeInTheDocument()
+  })
+
+  it('does not claim a missing vendor while the vendors are still loading', () => {
+    setShortages({ data: [brakePads] })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: undefined, isSuccess: false })
+    renderPage()
+    expect(screen.queryByText(text.noVendors)).not.toBeInTheDocument()
+  })
+
+  it('keeps a raised requisition orderable after the queue refetched without its lines, with the stored costs', async () => {
+    const sheet = {
+      id: 'req-1',
+      lines: [
+        { id: 'l1', reservationId: 'res-1', workshopTaskLineItemId: 'line-1', itemNo: 'BP-1', description: 'Bremsbeläge', workshopOrderNumber: 'WO-2026-0003', quantity: '1' },
+      ],
+    } as unknown as PartsRequisition
+    setShortages({ data: [brakePads] })
+    mutate.mockImplementationOnce((_vars, options) =>
+      options.onError(new requisitionApi.RequisitionOrderError('x', sheet, { 'line-1': 42.5 })),
+    )
+    const view = renderPage()
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
+
+    // The requisition's slices now count as reserved: the queue no longer lists the line.
+    setShortages({ data: [] })
+    view.rerender(
+      <MemoryRouter>
+        <PartsShortageQueue />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('pending-requisition')).toHaveTextContent('BP-1 Bremsbeläge · WO-2026-0003')
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    expect(mutate).toHaveBeenLastCalledWith(
+      { vehicleMakeBrandId: 7, vendorId: 'v-1', pending: { requisition: sheet, unitCostByLine: { 'line-1': 42.5 } } },
+      expect.any(Object),
+    )
+  })
+
+  describe('a pending requisition (AUT-1575)', () => {
+    const sheet = {
+      id: 'req-1',
+      lines: [{ id: 'l1', reservationId: 'res-1', workshopTaskLineItemId: 'line-1', itemNo: 'BP-1', description: 'Bremsbeläge', workshopOrderNumber: 'WO-2026-0003', quantity: '1' }],
+    } as unknown as PartsRequisition
+    const otherVwShortage: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-9', itemNo: 'ZF-9', description: 'Zündkerzen' }
+
+    const seedPending = () =>
+      window.sessionStorage.setItem(
+        PENDING_REQUISITIONS_STORAGE_KEY,
+        JSON.stringify([{ brandId: 7, make: 'VW', requisition: sheet, unitCostByLine: { 'line-1': 42.5 } }]),
+      )
+
+    it('hides only its own lines: a new shortage of the same make stays orderable', () => {
+      seedPending()
+      setShortages({ data: [brakePads, otherVwShortage] })
+      renderPage()
+      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
+      const rows = screen.getAllByTestId('shortage-row')
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toHaveTextContent('ZF-9 Zündkerzen')
+    })
+
+    it('drops the entry when the retry is rejected for good (409) and the make stays orderable', async () => {
+      seedPending()
+      setShortages({ data: [otherVwShortage] })
+      mutate.mockImplementation((_vars, options) =>
+        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 409)),
+      )
+      renderPage()
+      fireEvent.click(screen.getAllByRole('combobox')[0])
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      fireEvent.click(screen.getAllByRole('button', { name: text.order })[0])
+      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
+      expect(screen.getByTestId('shortage-group')).toBeInTheDocument()
+      expect(window.sessionStorage.getItem(PENDING_REQUISITIONS_STORAGE_KEY)).toBe('[]')
+    })
+
+    it('keeps the entry on a transient failure (500)', async () => {
+      seedPending()
+      setShortages({ data: [] })
+      mutate.mockImplementation((_vars, options) =>
+        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 500)),
+      )
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
+    })
+
+    it('keeps the entry when the vendor is not found (404): another vendor may still work', async () => {
+      seedPending()
+      setShortages({ data: [] })
+      mutate.mockImplementation((_vars, options) =>
+        options.onError(new requisitionApi.RequisitionOrderError('x', sheet, {}, 404)),
+      )
+      renderPage()
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
+      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      expect(screen.getByTestId('pending-requisition')).toBeInTheDocument()
+    })
+
+    it('ignores stored entries of an unknown shape', () => {
+      window.sessionStorage.setItem(PENDING_REQUISITIONS_STORAGE_KEY, '[{"brandId":7}]')
+      setShortages({ data: [] })
+      renderPage()
+      expect(screen.queryByTestId('pending-requisition')).not.toBeInTheDocument()
+    })
+  })
+})

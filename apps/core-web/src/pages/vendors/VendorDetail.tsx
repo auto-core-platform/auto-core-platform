@@ -22,9 +22,9 @@ import {
   VendorBrandsTab,
   VendorContactCard,
   VendorInvoicesTab,
-  VendorOrdersTab,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
+import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
 
 function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
@@ -68,9 +68,6 @@ export default function VendorDetail() {
   }
 
   const isInactive = vendor.is_active === false
-  const activeOrders = (vendor.purchase_orders ?? [])
-    .filter((order) => order.status !== 'COMPLETED')
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return (
     <div className='space-y-6'>
@@ -133,7 +130,7 @@ export default function VendorDetail() {
             </TabsList>
 
             <TabsContent value='orders' className='mt-4'>
-              <VendorOrdersTab orders={activeOrders} />
+              <VendorOpenOrdersTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='invoices' className='mt-4'>
               <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />
