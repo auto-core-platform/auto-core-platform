@@ -831,7 +831,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     });
     expect(items.find((item) => item.id === free.id)?.openOrder).toBeNull();
 
-    const res = await post(salesToken, `${id}/accept`).expect(409);
+    const res = await post(salesToken, `${id}/accept`, {
+      customerId: order.customer_id,
+      vehicleId: order.vehicle_id,
+    }).expect(409);
     expect(res.body).toMatchObject({
       code: 'VEHICLE_HAS_ACTIVE_ORDER',
       orderId: order.id,
