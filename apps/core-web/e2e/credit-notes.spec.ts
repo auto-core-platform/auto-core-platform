@@ -1622,3 +1622,63 @@ test.describe('Create credit note from the list (AUT-1344)', () => {
     await testInfo.attach('credit-note-list-no-create-sales-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
+
+// The API dates invoices in the site time zone (Europe/Vienna). A browser in UTC is one day behind between 23:00 and
+// 24:00 UTC: the invoice date must still count as "not in the future" there (full-stack PR gate, #1883 regression).
+test.describe('Credit note date when the browser day lags behind the site day', () => {
+  test.use({ timezoneId: 'UTC' });
+
+  const BROWSER_NOW = new Date('2026-12-09T23:30:00Z');
+  const siteDayInvoice = { ...finalizedInvoice, date: '2026-12-10T00:00:00.000Z' };
+
+  test('WHEN the credit-note dialog opens at 23:30 UTC on an invoice dated the next site day THEN the invoice date is valid and Create is enabled', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(BROWSER_NOW);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: siteDayInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+
+    const dialog = page.getByRole('dialog');
+    const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
+    await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Kaufmännische Korrektur');
+
+    await expect(dateInput).toHaveValue('2026-12-10');
+    await expect(dateInput).toHaveAttribute('max', '2026-12-10');
+    await expect(dialog.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft })).toBeEnabled();
+    await testInfo.attach('credit-note-dialog-site-day-invoice-date-valid-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN a draft dated the next site day is opened at 23:30 UTC THEN no future-date hint is shown', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(BROWSER_NOW);
+    const draft = createMockCreditNote({
+      id: CREDIT_NOTE_ID,
+      originalInvoiceId: INVOICE_ID,
+      status: 'DRAFT',
+      date: '2026-12-10',
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: siteDayInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+
+    const dateInput = page.getByRole('main').getByLabel(DE_FINANCE.columns.date);
+    await expect(dateInput).toHaveValue('2026-12-10');
+    await expect(dateInput).toHaveAttribute('max', '2026-12-10');
+    await expect(page.getByText(DE_FINANCE.creditNotes.createDialog.futureDateHint)).toHaveCount(0);
+    await testInfo.attach('credit-note-draft-site-day-date-valid-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});

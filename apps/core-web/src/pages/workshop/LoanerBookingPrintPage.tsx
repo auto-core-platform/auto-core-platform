@@ -24,6 +24,12 @@ import {
   LoanerPrintVehicle,
 } from './loaner-print-sections'
 
+function getLoanerBookingTitle(booking: LoanerBooking): string | undefined {
+  const vehicle = booking.loanerVehicle?.displayName
+  const customer = booking.customer ? getLoanerBookingCustomerLabel(booking) : undefined
+  return [vehicle, customer].filter(Boolean).join(' · ') || undefined
+}
+
 /** Back to the loaner page of the vehicle, and print (a registry action like the protocol entry in Cmd+K). */
 function LoanerPrintActions({ booking }: { booking: LoanerBooking }) {
   const { t } = useTranslation('workshop')
@@ -54,7 +60,7 @@ export default function LoanerBookingPrintPage() {
   const { id = '' } = useParams<{ id: string }>()
   const { data: booking, isLoading, isError } = useLoanerBooking(id)
 
-  useDocumentTitle(booking?.id)
+  useDocumentTitle(booking ? getLoanerBookingTitle(booking) : undefined)
 
   if (isLoading) {
     return <p className='p-8 text-muted-foreground'>{t('loanerPrint.loading')}</p>
@@ -84,7 +90,7 @@ export default function LoanerBookingPrintPage() {
         <header className='space-y-2 border-b border-border pb-4'>
           <h1 className='text-2xl font-semibold'>{t('loanerPrint.title')}</h1>
           <p className='text-sm text-muted-foreground'>
-            {t('loanerPrint.bookingMeta', { id: booking.id })}
+            {getLoanerBookingTitle(booking)}
           </p>
           <div className='flex flex-wrap items-center gap-2'>
             <StatusBadge status={booking.status} />
@@ -99,7 +105,13 @@ export default function LoanerBookingPrintPage() {
         <LoanerPrintCustomer booking={booking} name={getLoanerBookingCustomerLabel(booking)} />
         {booking.workshopOrderId ? (
           <p className='text-sm text-muted-foreground'>
-            {t('loanerPrint.workshopOrder', { id: booking.workshopOrderId })}
+            {t('loanerPrint.workshopOrderLabel')}{' '}
+            <Link
+              className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline print:min-h-0'
+              to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
+            >
+              {booking.workshopOrder?.orderNumber ?? t('loanerPrint.workshopOrderOpen')}
+            </Link>
           </p>
         ) : null}
 

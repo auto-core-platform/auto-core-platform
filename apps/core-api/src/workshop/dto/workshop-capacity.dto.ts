@@ -108,8 +108,54 @@ export class WorkshopCapacityDayDto {
   })
   bookedHours!: number;
 
+  @ApiProperty({
+    example: 28.5,
+    description:
+      'Site-wide available hours that day: open window times the number of active bays.',
+  })
+  availableHours!: number;
+
+  @ApiProperty({
+    example: 22,
+    description: 'Site-wide free hours: available minus booked, never below 0.',
+  })
+  freeHours!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 22.8,
+    description:
+      'Booked / available in percent (one decimal). Null when nothing is available.',
+  })
+  utilizationPercent!: number | null;
+
   @ApiPropertyOptional({ type: String, nullable: true })
   holidayName!: string | null;
+}
+
+export class WorkshopCapacityTotalsDto {
+  @ApiProperty({ example: 171 })
+  availableHours!: number;
+
+  @ApiProperty({ example: 48.5 })
+  bookedHours!: number;
+
+  @ApiProperty({
+    example: 122.5,
+    description:
+      'Free hours from today on (past days no longer count), never below 0.',
+  })
+  freeHours!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: 28.4,
+    description:
+      'Week booked / available in percent. Null when nothing is available.',
+  })
+  utilizationPercent!: number | null;
 }
 
 export class WorkshopCapacityCellDto {
@@ -166,6 +212,9 @@ export class WorkshopCapacityWeekDto {
 
   @ApiProperty({ type: [WorkshopCapacityDayDto] })
   days!: WorkshopCapacityDayDto[];
+
+  @ApiProperty({ type: WorkshopCapacityTotalsDto })
+  totals!: WorkshopCapacityTotalsDto;
 
   @ApiProperty({ type: [WorkshopCapacityBayDto] })
   bays!: WorkshopCapacityBayDto[];

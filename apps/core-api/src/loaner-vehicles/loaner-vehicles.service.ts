@@ -82,6 +82,10 @@ const LOANER_BOOKING_INCLUDE = {
   loaner_vehicle: {
     select: { id: true, display_name: true, site_id: true },
   },
+  // Relation is keyed on (tenant_id, workshop_order_id), so it stays tenant-scoped.
+  workshop_order: {
+    select: { id: true, order_number: true },
+  },
 } as const;
 
 /** Protocol/print detail (AUT-2010): customer contact, vehicle ids, operator header, checker. Only for getBooking. */
@@ -99,6 +103,7 @@ const LOANER_BOOKING_DETAIL_INCLUDE = {
       address_country: true,
     },
   },
+  workshop_order: { select: { id: true, order_number: true } },
   licence_checked_by: { select: { id: true, name: true } },
   loaner_vehicle: {
     select: {

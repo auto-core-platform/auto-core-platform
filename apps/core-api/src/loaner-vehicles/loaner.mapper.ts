@@ -36,6 +36,7 @@ type LoanerBookingWithRelations = LoanerBooking & {
       >;
       site?: { legal_entity: LoanerLegalEntityRow } | null;
     };
+  workshop_order?: { id: string; order_number: string } | null;
 };
 
 type LoanerLegalEntityRow = Pick<
@@ -129,6 +130,7 @@ export type LoanerBookingResponse = {
       vatId: string | null;
     } | null;
   };
+  workshopOrder?: { id: string; orderNumber: string } | null;
 };
 
 export function mapLoanerVehicle(
@@ -236,6 +238,14 @@ export function mapLoanerBooking(
             legalEntity: mapLoanerLegalEntity(
               row.loaner_vehicle.site?.legal_entity,
             ),
+          },
+        }
+      : {}),
+    ...(row.workshop_order
+      ? {
+          workshopOrder: {
+            id: row.workshop_order.id,
+            orderNumber: row.workshop_order.order_number,
           },
         }
       : {}),
