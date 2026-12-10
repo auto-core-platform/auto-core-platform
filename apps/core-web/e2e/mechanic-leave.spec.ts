@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
-import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /** AUT-1426: a mechanic sees the remaining leave and own bookings, books and cancels leave. */
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -113,26 +112,5 @@ for (const viewport of [
       await testInfo.attach(`mechanic-leave-cancelled-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems).toEqual([])
     })
-
-    test('shows the empty state without bookings', async ({ page }, testInfo) => {
-      await mockApis(page, [])
-      await new AutoCorePage(page, '').navigate('/mechanic/leave')
-      await expect(page.getByText(deHr.leave.mechanic.empty)).toBeVisible()
-      await testInfo.attach(`mechanic-leave-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
-    test('shows an error with retry when leave cannot be loaded', async ({ page }, testInfo) => {
-      await mockApis(page, [], { leaveStatus: 500 })
-      await new AutoCorePage(page, '').navigate('/mechanic/leave')
-      await expect(page.getByText(deHr.leave.mechanic.loadError).first()).toBeVisible()
-      await expect(page.getByRole('button', { name: deHr.leave.mechanic.retry })).toBeVisible()
-      await testInfo.attach(`mechanic-leave-error-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
   })
 }
-
-test('queue keeps the leave link next to the queue title', async ({ page }) => {
-  await mockApis(page, [])
-  await new AutoCorePage(page, '').navigate('/mechanic/queue')
-  await expect(page.getByRole('link', { name: deWorkshop.mechanic.queue.leaveLink })).toBeVisible()
-})

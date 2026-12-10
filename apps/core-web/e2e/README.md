@@ -68,7 +68,6 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
 | `core-workflows.spec.ts` | Blueprint | Golden Rules validation for every list page (mocked) |
 | `inventory.spec.ts` | Smoke + Blueprint | Seed-based smoke tests + mocked boundary tests |
 | `auto-save.spec.ts` | Blueprint | Debounced auto-save cycle verification (mocked) |
-| `catalog-workflow.spec.ts` | Blueprint | Workshop catalog fitment filtering (mocked) |
 
 ### Two Test Lanes
 

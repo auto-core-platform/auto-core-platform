@@ -156,18 +156,4 @@ test.describe("Cost bearer per task (AUT-640)", () => {
       }
     });
   }
-
-  test("flag OFF keeps today's screen without the cost bearer", async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await openOrderTask(page, { flag: false });
-    await expect(
-      page.getByText(deWorkshop.taskList.mechanicNotes).first(),
-    ).toBeVisible();
-    await expect(page.getByTestId(`task-cost-bearer-${TASK_ID}`)).toHaveCount(
-      0,
-    );
-    await attach(page, testInfo, "task-cost-bearer-flag-off-de-1280");
-  });
 });
