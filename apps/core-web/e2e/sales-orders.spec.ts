@@ -786,6 +786,10 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
       route.fulfill({ json: createMockListResponse([customer]) }),
     )
+    // The vehicle field of the chosen customer loads the customer detail.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-so-1'), (route) =>
+      route.fulfill({ json: { ...customer, vehicles: [] } }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
       route.fulfill({ json: createMockListResponse([part]) }),
     )
