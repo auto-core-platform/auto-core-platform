@@ -469,6 +469,31 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(problems).toEqual([])
   })
 
+  test('protocol prints without app shell on one A4 page (de)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 0)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(linkedBooking) }),
+    )
+    await page.setViewportSize({ width: 794, height: 1123 })
+    await page.goto('/workshop/loaner-bookings/booking-1/print')
+    await expect(page.getByRole('link', { name: 'WO-2026-0006' })).toBeVisible()
+
+    await page.emulateMedia({ media: 'print' })
+
+    await expect(page.getByRole('navigation')).toBeHidden()
+    await expect(page.getByRole('banner')).toBeHidden()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Drucken' })).toBeHidden()
+    const pdf = await page.pdf({ format: 'A4', preferCSSPageSize: true })
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
+    await testInfo.attach('loaner-protocol-print-a4-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
   test('protocol order link is a 44px target at 375px (de)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupLoanerRoutes(page)
