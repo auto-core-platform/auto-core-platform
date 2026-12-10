@@ -40,6 +40,11 @@ export const DE_VEHICLES = {
     exportCsv: vehiclesDe.pickerlDue.exportCsv,
     searchPlaceholder: vehiclesDe.pickerlDue.searchPlaceholder,
     createOrder: vehiclesDe.pickerlDue.createOrder,
+    statusAria: vehiclesDe.pickerlDue.statusAria,
+    statusInGrace: vehiclesDe.pickerlDue.statusInGrace,
+    statusDueSoon: vehiclesDe.pickerlDue.statusDueSoon,
+    statusOverdue: vehiclesDe.pickerlDue.statusOverdue,
+    graceEnd: vehiclesDe.pickerlDue.columns.graceEnd,
   },
   gewaehrleistungDue: {
     title: vehiclesDe.gewaehrleistungDue.title,

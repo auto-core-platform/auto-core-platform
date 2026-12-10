@@ -909,6 +909,46 @@ describe('Pickerl Due (e2e)', () => {
       expect(yesIds).not.toContain(uncontactedVehicleId);
     });
 
+    it('filters by last contact outcome in list and CSV export (AUT-1812)', async () => {
+      const post = (id: string, outcome: string, contactedAt: string) =>
+        request(app.getHttpServer())
+          .post(`/api/vehicles/${id}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'PHONE', outcome, contacted_at: contactedAt })
+          .expect(201);
+      const later = new Date(Date.now() + 2_000).toISOString();
+      await post(contactVehicleId, 'NO_ANSWER', later);
+      await post(uncontactedVehicleId, 'DECLINED', later);
+
+      const listIds = async (contacted: string) => {
+        const res = await request(app.getHttpServer())
+          .get(`/api/vehicles/pickerl-due?contacted=${contacted}&pageSize=50`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        return res.body.data.map((v: { id: string }) => v.id);
+      };
+      const noAnswerIds = await listIds('no_answer');
+      expect(noAnswerIds).toContain(contactVehicleId);
+      expect(noAnswerIds).not.toContain(uncontactedVehicleId);
+      const declinedIds = await listIds('declined');
+      expect(declinedIds).toContain(uncontactedVehicleId);
+      expect(declinedIds).not.toContain(contactVehicleId);
+
+      const exportCsv = async (contacted: string) =>
+        (
+          await request(app.getHttpServer())
+            .get(`/api/vehicles/pickerl-due/export?contacted=${contacted}`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200)
+        ).text;
+      const noAnswerCsv = await exportCsv('no_answer');
+      expect(noAnswerCsv).toContain('W-CONTACT-1');
+      expect(noAnswerCsv).not.toContain('W-UNCONTACTED-1');
+      const declinedCsv = await exportCsv('declined');
+      expect(declinedCsv).toContain('W-UNCONTACTED-1');
+      expect(declinedCsv).not.toContain('W-CONTACT-1');
+    });
+
     it('does not count earlier contacts when due date advances (Scenario 4)', async () => {
       const nextYear = new Date().getUTCFullYear() + 1;
       await runWithTenantContext(tenantId, async () => {
