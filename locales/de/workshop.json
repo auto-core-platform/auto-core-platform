@@ -167,6 +167,11 @@
     "title": "Werkstattboard",
     "description": "Aufträge per Drag & Drop Mechanikern und Hebebühnen zuweisen.",
     "loading": "Board wird geladen…",
+    "day": {
+      "previous": "Vorheriger Tag",
+      "today": "Heute",
+      "next": "Nächster Tag"
+    },
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -1031,6 +1036,9 @@
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
       "inactiveBay": "inaktiv"
+    },
+    "dayView": {
+      "days": "Tage der Woche"
     },
     "cell": {
       "closed": "Geschlossen",

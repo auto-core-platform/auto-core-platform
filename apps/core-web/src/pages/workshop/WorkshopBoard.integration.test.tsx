@@ -56,7 +56,7 @@ describe('WorkshopBoard integration', () => {
         })
       }
 
-      if (url === '/api/workshop/board/active') {
+      if (url.startsWith('/api/workshop/board/active')) {
         if (boardGate) return boardGate
         return jsonResponse({
           data: [
