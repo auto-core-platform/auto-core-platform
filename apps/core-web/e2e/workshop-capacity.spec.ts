@@ -355,23 +355,26 @@ test.describe('Workshop capacity week board', () => {
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
   })
 
-  test('WHEN an order has no positions THEN the chip shows the appointment hours with a missing-labor-time hint', async ({ page }, testInfo) => {
-    await setupCapacityRoutes(page, [])
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
+  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+    test(`WHEN an order has no positions THEN the chip marks the appointment hours and keeps the plate (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await setupCapacityRoutes(page, [])
+      const corePage = new AutoCorePage(page, C.page.title)
+      await corePage.navigate('/workshop/capacity')
 
-    const appointmentChip = page.getByRole('link', { name: /WO-DEMO-203/ })
-    await expect(appointmentChip.getByTestId('capacity-chip-hours')).toContainText(C.chip.hoursAppointment)
-    await expect(appointmentChip.getByTestId('capacity-chip-no-labor-time')).toHaveText(C.chip.noLaborTime)
-    const positionsChip = page.getByRole('link', { name: /WO-DEMO-101/ })
-    await expect(positionsChip.getByTestId('capacity-chip-hours')).toContainText(C.chip.hoursPositions)
-    await expect(positionsChip.getByTestId('capacity-chip-no-labor-time')).toHaveCount(0)
+      const appointmentChip = page.getByRole('link', { name: /WO-DEMO-203/ })
+      await expect(appointmentChip.getByTestId('capacity-chip-appointment-hours')).toHaveText(C.chip.hoursAppointment)
+      await expect(appointmentChip.getByText('L 333 LM')).toBeVisible()
+      const positionsChip = page.getByRole('link', { name: /WO-DEMO-101/ })
+      await expect(positionsChip.getByTestId('capacity-chip-appointment-hours')).toHaveCount(0)
+      await expect(positionsChip.getByText('W 123 AB')).toBeVisible()
 
-    await testInfo.attach('capacity-chip-appointment-hours-de-desktop', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
+      await testInfo.attach(`capacity-chip-appointment-hours-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
     })
-  })
+  }
 
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {
     const consoleErrors: string[] = []

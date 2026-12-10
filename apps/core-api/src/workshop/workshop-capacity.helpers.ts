@@ -12,6 +12,8 @@ import {
   addIsoDays,
   formatLocalDate,
   parseHhMm,
+  parseLocalDate,
+  zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 
 export const CAPACITY_DAY_COUNT = 7;
@@ -231,14 +233,14 @@ export function toCapacityOrderRows(
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
   const dates = occupiedDates(startDate, order, week);
-  const { total, source } = plannedHoursOf(order, dates, week);
+  const { total, source, perDay } = plannedHoursOf(order, dates, week);
   // Active orders whose last planned day has passed (still on the floor, or
   // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
     dates[dates.length - 1] < week.today && week.dates.includes(week.today);
   const shares = carriedOver
     ? [{ date: week.today, hours: total }]
-    : spreadAcrossDays(total, dates, week);
+    : (perDay ?? spreadAcrossDays(total, dates, week));
   return shares
     .map((share, index) => ({ ...share, dayIndex: index + 1 }))
     .filter((share) => week.dates.includes(share.date))
@@ -299,30 +301,77 @@ function spreadAcrossDays(
   }));
 }
 
+type DayShare = { date: string; hours: Prisma.Decimal };
+
 /**
  * LABOR positions define the effort. Without any position the appointment
- * window counts (same span the planner blocks): end - start on a single day,
- * the open windows of the occupied days when it spans several.
+ * window counts, as the planner blocks it: [start, end) clipped to each
+ * occupied day's opening window. `perDay` carries those clipped hours.
  */
 function plannedHoursOf(
   order: CapacitySourceOrder,
   dates: string[],
   week: CapacityWindow,
-): { total: Prisma.Decimal; source: WorkshopCapacityHoursSource } {
+): {
+  total: Prisma.Decimal;
+  source: WorkshopCapacityHoursSource;
+  perDay: DayShare[] | null;
+} {
   const hasPositions = order.tasks.some((task) => task.line_items.length > 0);
   const start = order.scheduled_start_at;
   const end = order.scheduled_end_at;
   if (hasPositions || !start || !end || end <= start) {
-    return { total: sumPlannedLaborHours(order.tasks), source: 'POSITIONS' };
+    return {
+      total: sumPlannedLaborHours(order.tasks),
+      source: 'POSITIONS',
+      perDay: null,
+    };
   }
-  const total =
-    dates.length === 1
-      ? new Prisma.Decimal(end.getTime() - start.getTime()).div(3_600_000)
-      : dates.reduce(
-          (sum, date) => sum.plus(openWindowHours(week.hoursFor(date))),
-          ZERO,
-        );
-  return { total, source: 'APPOINTMENT' };
+  const days = dates.map((date) => ({
+    date,
+    hours: clippedWindowHours(date, start, end, week),
+  }));
+  const open = days.filter((day) => day.hours.greaterThan(ZERO));
+  return {
+    total: open.reduce((sum, day) => sum.plus(day.hours), ZERO),
+    source: 'APPOINTMENT',
+    perDay: open.length > 0 ? open : [{ date: dates[0], hours: ZERO }],
+  };
+}
+
+/** Hours of [start, end) that fall into the day's opening window (site-local). */
+function clippedWindowHours(
+  date: string,
+  start: Date,
+  end: Date,
+  week: CapacityWindow,
+): Prisma.Decimal {
+  const hours = week.hoursFor(date);
+  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
+    return ZERO;
+  }
+  const { year, month, day } = parseLocalDate(date);
+  const open = parseHhMm(hours.openTime);
+  const close = parseHhMm(hours.closeTime);
+  const openAt = zonedWallClockToUtc(
+    week.timezone,
+    year,
+    month,
+    day,
+    open.hour,
+    open.minute,
+  ).getTime();
+  const closeAt = zonedWallClockToUtc(
+    week.timezone,
+    year,
+    month,
+    day,
+    close.hour,
+    close.minute,
+  ).getTime();
+  const overlap =
+    Math.min(end.getTime(), closeAt) - Math.max(start.getTime(), openAt);
+  return new Prisma.Decimal(Math.max(0, overlap)).div(3_600_000);
 }
 
 function sumPlannedLaborHours(

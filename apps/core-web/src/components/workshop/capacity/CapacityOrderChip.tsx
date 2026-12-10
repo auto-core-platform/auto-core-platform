@@ -32,18 +32,17 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
       <span className="truncate font-medium text-foreground">{order.orderNumber}</span>
       <span className="flex items-center justify-between gap-2 text-muted-foreground">
         <span className="truncate">{order.plate ?? t('capacity.chip.noPlate')}</span>
-        <span
-          data-testid="capacity-chip-hours"
-          data-hours-source={order.plannedHoursSource}
-          className="shrink-0 tabular-nums text-muted-foreground"
-        >
-          {formatHours(order.plannedLaborHours)}{' '}
-          {t(order.plannedHoursSource === 'APPOINTMENT' ? 'capacity.chip.hoursAppointment' : 'capacity.chip.hoursPositions')}
+        <span className="shrink-0 tabular-nums text-muted-foreground">
+          {formatHours(order.plannedLaborHours)}
         </span>
       </span>
       {order.plannedHoursSource === 'APPOINTMENT' ? (
-        <span data-testid="capacity-chip-no-labor-time" className="text-xs font-medium text-warning">
-          {t('capacity.chip.noLaborTime')}
+        <span
+          data-testid="capacity-chip-appointment-hours"
+          title={t('capacity.chip.noLaborTime')}
+          className="w-fit max-w-full truncate rounded-full border border-warning px-1.5 text-xs font-medium text-warning"
+        >
+          {t('capacity.chip.hoursAppointment')}
         </span>
       ) : null}
       <span className="flex flex-wrap items-center gap-1">

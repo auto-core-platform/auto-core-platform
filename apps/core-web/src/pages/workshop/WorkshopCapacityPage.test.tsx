@@ -418,21 +418,18 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getAllByTestId('capacity-chip-carried-over')).toHaveLength(2)
   })
 
-  it('AUT-1901: labels chip hours per positions or per appointment and hints at missing labor time', () => {
+  it('AUT-1901: marks only appointment-based hours and keeps the plate visible', () => {
     const bays = buildBays()
     bays[0].days[0].orders[1] = { ...bays[0].days[0].orders[1], plannedHoursSource: 'APPOINTMENT' }
     mockCapacity({ data: buildWeek(bays) })
     renderPage()
     const appointment = screen.getByRole('link', { name: /WO-CAP-2/ })
-    expect(within(appointment).getByTestId('capacity-chip-hours')).toHaveTextContent(
-      i18n.t('capacity.chip.hoursAppointment', { ns: 'workshop' }),
-    )
-    expect(within(appointment).getByTestId('capacity-chip-no-labor-time')).toBeInTheDocument()
+    const badge = within(appointment).getByTestId('capacity-chip-appointment-hours')
+    expect(badge).toHaveTextContent(i18n.t('capacity.chip.hoursAppointment', { ns: 'workshop' }))
+    expect(badge).toHaveAttribute('title', i18n.t('capacity.chip.noLaborTime', { ns: 'workshop' }))
+    expect(within(appointment).getByText('W-CAP-2')).toBeInTheDocument()
     const positions = screen.getByRole('link', { name: /WO-CAP-1/ })
-    expect(within(positions).getByTestId('capacity-chip-hours')).toHaveTextContent(
-      i18n.t('capacity.chip.hoursPositions', { ns: 'workshop' }),
-    )
-    expect(within(positions).queryByTestId('capacity-chip-no-labor-time')).not.toBeInTheDocument()
+    expect(within(positions).queryByTestId('capacity-chip-appointment-hours')).not.toBeInTheDocument()
   })
 
   it('shows no carried-over marker for orders on their planned day', () => {

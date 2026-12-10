@@ -1046,7 +1046,6 @@
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
       "occupiedSince": "Belegt seit {{date}}",
-      "hoursPositions": "lt. Positionen",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit"
     },
