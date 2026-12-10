@@ -70,6 +70,29 @@ function CapacityPastStatus({ cell }: { cell: WorkshopCapacityCell }) {
   )
 }
 
+function cellSurfaceClass(isAlert: boolean, isClosed: boolean): string {
+  if (isAlert) return 'border-destructive/40 bg-destructive/10'
+  return isClosed ? 'border-border bg-muted/50' : 'border-border bg-card'
+}
+
+function CapacityCellHeader({
+  cell,
+  bayName,
+  inactive,
+  isPast,
+  isAlert,
+}: {
+  cell: WorkshopCapacityCell
+  bayName: string
+  inactive: boolean
+  isPast: boolean
+  isAlert: boolean
+}) {
+  if (inactive) return null
+  if (isPast) return <CapacityPastStatus cell={cell} />
+  return <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
+}
+
 export function CapacityCell({ cell, bayName, timezone, inactive = false, isPast = false }: CapacityCellProps) {
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
   const isClosedConflict = !isPast && !inactive && cell.capacityHours === 0 && cell.orders.length > 0
@@ -83,18 +106,10 @@ export function CapacityCell({ cell, bayName, timezone, inactive = false, isPast
       className={cn(
         isPast && 'opacity-60',
         'flex h-full min-h-28 flex-col gap-2 rounded-md border p-1.5',
-        isAlert
-          ? 'border-destructive/40 bg-destructive/10'
-          : isClosed
-            ? 'border-border bg-muted/50'
-            : 'border-border bg-card',
+        cellSurfaceClass(isAlert, isClosed),
       )}
     >
-      {inactive ? null : isPast ? (
-        <CapacityPastStatus cell={cell} />
-      ) : (
-        <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
-      )}
+      <CapacityCellHeader cell={cell} bayName={bayName} inactive={inactive} isPast={isPast} isAlert={isAlert} />
       {cell.orders.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {cell.orders.map((order) => (
