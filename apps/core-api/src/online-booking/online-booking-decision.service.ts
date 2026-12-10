@@ -15,10 +15,7 @@ import {
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
-import {
-  normalizePhone,
-  withPhoneDigits,
-} from '../customer/customer-phone.util.js';
+import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
@@ -39,8 +36,15 @@ import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
   BookingRequestListResponseDto,
+  BookingRequestMatchResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
+import {
+  findCustomerMatch,
+  findVehicleByPlate,
+  splitName,
+  toMatchResponse,
+} from './online-booking-match.js';
 import {
   OnlineBookingNotificationService,
   type OnlineBookingEmailResult,
@@ -112,11 +116,6 @@ function vehicleOwnerMismatch(vehicleId: string): ConflictException {
   });
 }
 
-function splitName(name: string): { first: string; last: string } {
-  const [first = name, ...rest] = name.trim().split(/\s+/);
-  return { first, last: rest.join(' ') || '-' };
-}
-
 function isHeld<T extends WorkshopBookingRequest>(
   row: T,
 ): row is T & HeldRequest {
@@ -172,6 +171,41 @@ export class OnlineBookingDecisionService {
         ).toISOString(),
       })),
     };
+  }
+
+  /**
+   * Read-only preview of what `accept` would use (AUT-1881): the customer and vehicle the request matches, the
+   * candidates, and whether a new record would be created. Tenant- and site-scoped; only open holds.
+   */
+  async match(
+    requestId: string,
+    now = new Date(),
+  ): Promise<BookingRequestMatchResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const request = await this.prisma.workshopBookingRequest.findFirst({
+      where: {
+        id: requestId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopBookingRequestStatus.HELD,
+        hold_expires_at: { gt: now },
+      },
+    });
+    if (!request) {
+      throw notFound();
+    }
+    const { exact, candidates } = await findCustomerMatch(
+      this.prisma,
+      tenantId,
+      request,
+    );
+    const vehicle = await findVehicleByPlate(
+      this.prisma,
+      tenantId,
+      request.plate_normalized,
+    );
+    return toMatchResponse(exact, candidates, vehicle);
   }
 
   /**
@@ -361,51 +395,19 @@ export class OnlineBookingDecisionService {
     if (dto.customerId) {
       return dto.customerId;
     }
-    const existing = await tx.customer.findFirst({
-      where: {
-        tenant_id: tenantId,
-        email: { equals: request.email_normalized, mode: 'insensitive' },
-      },
-      select: { id: true },
-    });
-    if (existing) {
-      return existing.id;
+    const { exact, candidates } = await findCustomerMatch(
+      tx,
+      tenantId,
+      request,
+    );
+    if (exact) {
+      return exact.id;
     }
-    const { first, last } = splitName(request.customer_name);
-    // A different e-mail must not silently create a duplicate: same phone, or same name + plate, means the
-    // customer is probably known (blocked ones included). Staff pick one via `customerId`.
-    const phoneDigits = normalizePhone(request.phone);
-    const candidates = await tx.customer.findMany({
-      where: {
-        tenant_id: tenantId,
-        OR: [
-          ...(phoneDigits ? [{ phone_digits: phoneDigits }] : []),
-          {
-            first_name: { equals: first, mode: 'insensitive' },
-            last_name: { equals: last, mode: 'insensitive' },
-            vehicles: {
-              some: {
-                tenant_id: tenantId,
-                plate_normalized: request.plate_normalized,
-              },
-            },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        first_name: true,
-        last_name: true,
-        email: true,
-        phone: true,
-        block_level: true,
-      },
-      orderBy: { createdAt: 'asc' },
-      take: 10,
-    });
-    if (candidates.length > 0) {
+    // Staff may explicitly choose to create a new customer despite candidates (`createCustomer`).
+    if (candidates.length > 0 && !dto.createCustomer) {
       throw customerCandidates(candidates);
     }
+    const { first, last } = splitName(request.customer_name);
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,

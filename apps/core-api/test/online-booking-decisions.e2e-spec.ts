@@ -571,6 +571,106 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     return { id, makeVehicle, makeCustomer, plateCount };
   }
 
+  const getMatch = (token: string, id: string) =>
+    request(app.getHttpServer())
+      .get(`/api/online-booking/requests/${id}/match`)
+      .set(headers(token));
+
+  it('AUT-1881: WHEN the e-mail matches a customer and the vehicle is theirs THEN match previews both without writing', async () => {
+    const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
+    const requester = await makeCustomer(`hold-${id}@example.com`, 'Beispiel');
+    const vehicle = await makeVehicle(requester.id);
+    const customersBefore = await prisma.customer.count({
+      where: { tenant_id: tenantId },
+    });
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body).toEqual({
+      customerStatus: 'MATCHED',
+      customer: expect.objectContaining({ id: requester.id }),
+      candidates: [],
+      vehicleStatus: 'KNOWN',
+      vehicle: expect.objectContaining({
+        id: vehicle.id,
+        customerId: requester.id,
+        label: 'VW Golf VII',
+      }),
+    });
+    expect(
+      await prisma.customer.count({ where: { tenant_id: tenantId } }),
+    ).toBe(customersBefore);
+    expect(await plateCount()).toBe(1);
+    await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-1881: WHEN only the phone matches THEN match lists the candidate and an explicit createCustomer creates a new customer', async () => {
+    const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
+    const { id } = await heldRequest({ phone });
+    const existing = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `other-${id}@example.com`,
+        phone,
+      }),
+    });
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.customerStatus).toBe('CANDIDATES');
+    expect(res.body.customer).toBeNull();
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: existing.id, blockLevel: 'NONE' }),
+    ]);
+    expect(res.body.vehicleStatus).toBe('NEW');
+    expect(res.body.vehicle).toBeNull();
+
+    const accepted = await post(salesToken, `${id}/accept`, {
+      createCustomer: true,
+    }).expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (accepted.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order.customer_id).not.toBe(existing.id);
+  });
+
+  it('AUT-1881: WHEN nothing matches THEN match says NEW for customer and vehicle', async () => {
+    const { id } = await heldRequest();
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body).toEqual({
+      customerStatus: 'NEW',
+      customer: null,
+      candidates: [],
+      vehicleStatus: 'NEW',
+      vehicle: null,
+    });
+  });
+
+  it('AUT-1881: WHEN the plate belongs to another customer than the matched one THEN match flags OTHER_OWNER', async () => {
+    const { id, makeVehicle, makeCustomer } = await plateScenario();
+    await makeCustomer(`hold-${id}@example.com`, 'Beispiel');
+    const owner = await makeCustomer(null, 'Mustermann');
+    const vehicle = await makeVehicle(owner.id);
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.customerStatus).toBe('MATCHED');
+    expect(res.body.vehicleStatus).toBe('OTHER_OWNER');
+    expect(res.body.vehicle).toEqual(
+      expect.objectContaining({ id: vehicle.id, customerId: owner.id }),
+    );
+  });
+
+  it('AUT-1881: WHEN the request is decided, unknown or the caller is a mechanic THEN match answers 404 or 403', async () => {
+    const { id } = await heldRequest();
+    await getMatch(techToken, id).expect(403);
+    await getMatch(salesToken, randomUUID()).expect(404);
+    await post(salesToken, `${id}/reject`, { reason: 'OTHER' }).expect(200);
+    await getMatch(salesToken, id).expect(404);
+  });
+
   it('AUT-1879: WHEN the plate belongs to another customer THEN accept returns 409 with a code, creates no second vehicle and no order', async () => {
     const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
     const owner = await makeCustomer(null, 'Mustermann');

@@ -1,0 +1,206 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import {
+  useBookingRequestMatch,
+  type AcceptBookingRequestPayload,
+  type BookingRequestItem,
+  type BookingRequestMatch,
+} from '@/api/online-booking'
+import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  buildAcceptPayload,
+  initialSelection,
+  isSelectionComplete,
+  type AcceptSelection,
+} from '@/features/booking-requests/accept-selection'
+import {
+  customerOptions,
+  NEW_KEY,
+  selectedKey,
+  vehicleOptions,
+  type ChoiceCopy,
+} from '@/features/booking-requests/accept-options'
+import { BookingAcceptChoice } from './BookingAcceptChoice'
+import { BookingVehiclePicker } from './BookingVehiclePicker'
+
+type SectionProps = {
+  match: BookingRequestMatch
+  selection: AcceptSelection
+  copy: ChoiceCopy
+  onChange: (patch: Partial<AcceptSelection>) => void
+}
+
+function CustomerSection({ match, selection, copy, onChange }: SectionProps) {
+  const { t } = useTranslation('workshop')
+  const options = customerOptions(match, selection, copy)
+  return (
+    <div className="space-y-2">
+      <BookingAcceptChoice
+        name="booking-request-customer"
+        legend={t('bookingRequests.customerSection')}
+        hint={match.customerStatus === 'CANDIDATES' ? t('bookingRequests.candidatesHint') : undefined}
+        options={options}
+        selectedKey={selectedKey(selection.customer)}
+        onSelect={(key) => {
+          const option = options.find((entry) => entry.key === key)
+          onChange({ customer: option && key !== NEW_KEY ? { kind: 'existing', id: key, name: option.label } : { kind: 'new' } })
+        }}
+        testId="booking-request-candidates"
+      />
+      <BillToCustomerPicker
+        value={null}
+        testId="booking-request-customer-search"
+        labels={{
+          none: t('bookingRequests.customerSearch'),
+          search: t('bookingRequests.customerSearchPlaceholder'),
+          loading: t('bookingRequests.searchLoading'),
+          empty: t('bookingRequests.searchEmpty'),
+          clear: t('bookingRequests.cancel'),
+          ariaLabel: t('bookingRequests.customerSearch'),
+        }}
+        onChange={(customer) => {
+          if (customer) onChange({ customer: { kind: 'existing', id: customer.id, name: customer.name } })
+        }}
+      />
+    </div>
+  )
+}
+
+function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
+  const { t } = useTranslation('workshop')
+  const options = vehicleOptions(match, selection, copy)
+  return (
+    <div className="space-y-2">
+      <BookingAcceptChoice
+        name="booking-request-vehicle"
+        legend={t('bookingRequests.vehicleSection')}
+        options={options}
+        selectedKey={selectedKey(selection.vehicle)}
+        onSelect={(key) => {
+          const option = options.find((entry) => entry.key === key)
+          onChange({ vehicle: option && key !== NEW_KEY ? { kind: 'existing', id: key, label: option.label } : { kind: 'new' } })
+        }}
+        testId="booking-request-vehicle"
+      />
+      <BookingVehiclePicker
+        selectedId={selection.vehicle?.kind === 'existing' ? selection.vehicle.id : null}
+        onPick={(vehicle) => onChange({ vehicle: { kind: 'existing', ...vehicle } })}
+      />
+    </div>
+  )
+}
+
+function SelectionForm({
+  match,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  match: BookingRequestMatch
+  pending: boolean
+  onCancel: () => void
+  onConfirm: (payload: AcceptBookingRequestPayload) => void
+}) {
+  const { t } = useTranslation('workshop')
+  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match))
+  const copy = {
+    blocked: t('bookingRequests.candidateBlocked'),
+    ownerOther: t('bookingRequests.ownerOther'),
+    createNew: t('bookingRequests.createNew'),
+  }
+  const section = {
+    match,
+    selection,
+    copy,
+    onChange: (patch: Partial<AcceptSelection>) => setSelection((prev) => ({ ...prev, ...patch })),
+  }
+  return (
+    <>
+      <div className="space-y-4">
+        <CustomerSection {...section} />
+        <VehicleSection {...section} />
+      </div>
+      <DialogFooter className="gap-2">
+        <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+          {t('bookingRequests.cancel')}
+        </Button>
+        <Button
+          className="max-md:min-h-11"
+          disabled={pending || !isSelectionComplete(selection)}
+          onClick={() => onConfirm(buildAcceptPayload(selection))}
+        >
+          {t('bookingRequests.acceptConfirm')}
+        </Button>
+      </DialogFooter>
+    </>
+  )
+}
+
+function MatchLoader({
+  requestId,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  requestId: string
+  pending: boolean
+  onCancel: () => void
+  onConfirm: (payload: AcceptBookingRequestPayload) => void
+}) {
+  const { t } = useTranslation('workshop')
+  const match = useBookingRequestMatch(requestId)
+  if (match.data) return <SelectionForm match={match.data} pending={pending} onCancel={onCancel} onConfirm={onConfirm} />
+  if (match.isError) {
+    return (
+      <>
+        <div role="alert" className="text-sm text-destructive">
+          {t('bookingRequests.matchFailed')}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+            {t('bookingRequests.cancel')}
+          </Button>
+          <Button className="max-md:min-h-11" onClick={() => void match.refetch()}>
+            {t('bookingRequests.retry')}
+          </Button>
+        </DialogFooter>
+      </>
+    )
+  }
+  return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
+}
+
+export function BookingAcceptDialog({
+  target,
+  label,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  target: BookingRequestItem | undefined
+  label: string
+  pending: boolean
+  onCancel: () => void
+  onConfirm: (payload: AcceptBookingRequestPayload) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
+          <DialogDescription className="sr-only">{label}</DialogDescription>
+          <p aria-hidden="true" className="text-sm font-medium">
+            {label}
+          </p>
+        </DialogHeader>
+        {/* Keyed by request: the selection never carries over from another request. */}
+        {target ? <MatchLoader key={target.id} requestId={target.id} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+      </DialogContent>
+    </Dialog>
+  )
+}
