@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VendorService } from './vendor.service.js';
 
@@ -35,6 +35,7 @@ describe('VendorService', () => {
     },
     purchaseOrder: {
       count: jest.fn(),
+      findMany: jest.fn(),
     },
     purchaseInvoice: {
       count: jest.fn(),
@@ -55,7 +56,11 @@ describe('VendorService', () => {
         },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: {
+            listAuthorizedSiteIds: jest
+              .fn()
+              .mockResolvedValue(['site-1', 'site-2']),
+          },
         },
       ],
     }).compile();
@@ -84,6 +89,56 @@ describe('VendorService', () => {
       expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: 'v-1', tenant_id: 'tenant-1' } }),
       );
+    });
+  });
+
+  describe('getOpenOrders (AUT-1842)', () => {
+    it('lists only open orders at authorized sites, newest first, with a total', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([{ id: 'po-1' }]);
+      mockPrisma.purchaseOrder.count.mockResolvedValue(45);
+
+      const result = await service.getOpenOrders('v-1', { page: 2, limit: 20 });
+
+      const arg = mockPrisma.purchaseOrder.findMany.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        tenant_id: 'tenant-1',
+        vendor_id: 'v-1',
+        status: { not: 'COMPLETED' },
+        site_id: { in: ['site-1', 'site-2'] },
+      });
+      expect(arg.skip).toBe(20);
+      expect(arg.take).toBe(20);
+      expect(result.data).toEqual([{ id: 'po-1' }]);
+      expect(result.meta).toEqual({
+        page: 2,
+        pageSize: 20,
+        totalCount: 45,
+        pageCount: 3,
+        hasMore: true,
+      });
+    });
+
+    it('narrows to a requested site and never widens to an unauthorized one', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseOrder.count.mockResolvedValue(0);
+
+      await service.getOpenOrders('v-1', { siteId: 'site-2' });
+      await service.getOpenOrders('v-1', { siteId: 'site-foreign' });
+
+      const [first, second] = mockPrisma.purchaseOrder.findMany.mock.calls;
+      expect(first[0].where.site_id).toEqual({ in: ['site-2'] });
+      expect(second[0].where.site_id).toEqual({ in: [] });
+    });
+
+    it('rejects a vendor of another tenant with 404', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+
+      await expect(service.getOpenOrders('v-x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrisma.purchaseOrder.findMany).not.toHaveBeenCalled();
     });
   });
 

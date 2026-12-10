@@ -137,6 +137,7 @@ export class WorkshopIntakeService {
     statuses?: string;
     scheduledFrom?: string;
     scheduledBefore?: string;
+    estimateStates?: string;
   }) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
@@ -188,6 +189,7 @@ export class WorkshopIntakeService {
   async search(query: string) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
-    return executeSearchWorkshop(services.prisma, tenantId, query);
+    const siteId = await services.siteContext.getSiteId();
+    return executeSearchWorkshop(services.prisma, tenantId, siteId, query);
   }
 }

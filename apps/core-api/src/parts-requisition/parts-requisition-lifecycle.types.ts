@@ -46,6 +46,8 @@ export type ShortageLine = {
   item_no: string;
   description: string;
   quantity: Prisma.Decimal;
+  catalog_item_id: string | null;
+  catalog_item: { cost_price: Prisma.Decimal | null } | null;
   parts_reservations: Array<{
     quantity: Prisma.Decimal;
     quantity_consumed: Prisma.Decimal;
@@ -59,9 +61,11 @@ export type ShortageLine = {
       id: string;
       order_number: string;
       site_id: string;
+      scheduled_start_at: Date | null;
       vehicle: {
         make: string;
         make_brand_id: number | null;
+        plate: string | null;
       };
     };
   };

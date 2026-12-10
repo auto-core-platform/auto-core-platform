@@ -8,6 +8,7 @@ import {
 import type { SiteContextService } from '../common/services/site-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
+import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
 import { computeWorkshopEstimateOverrun } from './workshop-estimate-overrun.helpers.js';
 import {
   buildWorkshopEstimateLines,
@@ -110,6 +111,41 @@ async function detectOverrunForOrder(
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);
   }
+  await syncOpenMarker(prisma, tenantId, baseline.id, warning);
+}
+
+/** Open while a live overrun is not settled with the customer; settled (closed) once the total is back in range. */
+async function syncOpenMarker(
+  prisma: PrismaService,
+  tenantId: string,
+  baselineVersionId: string,
+  warning: WorkshopEstimateOverrunWarning | null,
+): Promise<void> {
+  const row = await prisma.workshopEstimateOverrun.findFirst({
+    where: {
+      tenant_id: tenantId,
+      workshop_estimate_version_id: baselineVersionId,
+    },
+    select: {
+      notified_at: true,
+      notified_amount_gross: true,
+      customer_reaction: true,
+      is_open: true,
+    },
+  });
+  if (!row) return;
+  const isOpen = isOverrunOpen(warning, row);
+  if (row.is_open === isOpen) return;
+  await prisma.workshopEstimateOverrun.updateMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_estimate_version_id: baselineVersionId,
+      // Guarded by what was read, so a notice written meanwhile is not overwritten with a stale value.
+      is_open: row.is_open,
+      customer_reaction: row.customer_reaction,
+    },
+    data: { is_open: isOpen },
+  });
 }
 
 /**
