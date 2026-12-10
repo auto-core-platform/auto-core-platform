@@ -2,6 +2,10 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
+  mintListScopeContext,
+  scopedListRequest,
+} from './helpers/list-scope-context.js';
+import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
   vin,
@@ -237,6 +241,72 @@ describe('Vehicle stock trading (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send({ mileage: 123 })
       .expect(404);
+  });
+
+  it('keeps the vehicle kind filter behind site masking (AUT-1758)', async () => {
+    const hidden = await createAdditionalLotSite({ code: 'HIDDEN-KIND' });
+    const hiddenVin = vin('HIDDENKIND');
+    const hiddenVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Volkswagen',
+        model: 'Hidden Kind Golf',
+        year: 2021,
+        vin: hiddenVin,
+        inventory_role: 'USED',
+        stock_status: 'IN_STOCK',
+        site_id: hidden.site.id,
+        location_id: hidden.lot.id,
+      },
+    });
+    const { scopeContext } = await mintListScopeContext(app, authToken);
+    const bearer = `Bearer ${authToken}`;
+    const listIds = async (path: string, vehicleKind: string) => {
+      const offset = await request(app.getHttpServer())
+        .get(path)
+        .query({ search: hiddenVin, vehicleKind })
+        .set('Authorization', bearer)
+        .expect(200);
+      const cursor = await scopedListRequest(app, path, bearer, scopeContext)
+        .query({ search: hiddenVin, vehicleKind, pagination: 'cursor' })
+        .expect(200);
+      return {
+        offset: offset.body.data as Array<{
+          id: string;
+          inventory_role?: string | null;
+        }>,
+        cursor: cursor.body.data as Array<{
+          id: string;
+          inventory_role?: string | null;
+        }>,
+      };
+    };
+    const count = async (vehicleKind: string) => {
+      const res = await scopedListRequest(
+        app,
+        '/api/vehicles/capped-count',
+        bearer,
+        scopeContext,
+      )
+        .query({ search: hiddenVin, vehicleKind })
+        .expect(200);
+      return res.body.count as number;
+    };
+
+    // Stock on a site the caller cannot access is never listed or counted as stock ...
+    const stock = await listIds('/api/vehicles', 'stock');
+    expect(stock.offset).toEqual([]);
+    expect(stock.cursor).toEqual([]);
+    expect(await count('stock')).toBe(0);
+
+    // ... it shows with the masked role (null) like the rest of the list, so it belongs to the customer kind.
+    const customer = await listIds('/api/vehicles', 'customer');
+    for (const rows of [customer.offset, customer.cursor]) {
+      expect(rows.map((row) => row.id)).toEqual([hiddenVehicle.id]);
+      expect(rows[0].inventory_role ?? null).toBeNull();
+    }
+    expect(await count('customer')).toBe(1);
+    expect(await count('all')).toBe(1);
   });
 
   it('returns 404 for customer and unparked vehicles in vehicle stock detail', async () => {

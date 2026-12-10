@@ -78,6 +78,7 @@ function summary(overrides: Partial<WorkshopEstimateVersionSummary>): WorkshopEs
     version: 1,
     status: 'DRAFT',
     sent_at: null,
+    sent_channel: null,
     valid_from: null,
     valid_until: null,
     total_net: null,
@@ -170,6 +171,7 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       isLocked={isLocked}
       orderRevision={orderRevision}
       customer={orderCustomer}
+      vehicleId='veh-1'
     />
   )
 }
@@ -275,13 +277,6 @@ describe('WorkshopEstimateCard', () => {
     )
   })
 
-  it('offers no create control on a closed order', () => {
-    renderCard('COMPLETED')
-
-    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
-    expect(screen.getByText('Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.')).toBeTruthy()
-  })
-
   it('keeps an invoiced order read-only: old versions stay downloadable, nothing new can be created', () => {
     store.versions = [sentVersion('v1', 1)]
     renderCard('INVOICED', true)
@@ -312,6 +307,26 @@ describe('WorkshopEstimateCard', () => {
       'Auftrag abgeschlossen – KVA nicht mehr versendbar',
     )
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
+  })
+
+  // AUT-1919
+  it('offers the create button on a scheduled order', () => {
+    store.versions = null
+    renderCard('SCHEDULED')
+
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
+    expect(screen.getByTestId('estimate-empty-state').textContent).toBe('Noch kein Kostenvoranschlag für diesen Auftrag.')
+  })
+
+  it.each([
+    ['COMPLETED', 'Auftrag abgeschlossen – kein neuer KVA möglich'],
+    ['INVOICED', 'Auftrag abgerechnet – kein neuer KVA möglich'],
+  ])('names the reason on an empty %s order', (status, text) => {
+    store.versions = null
+    renderCard(status)
+
+    expect(screen.getByTestId('estimate-empty-state').textContent).toBe(text)
+    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
   })
 
   it('shows no closed-order note while the order is still open', () => {
@@ -406,7 +421,7 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByTestId('estimate-version-1').className).not.toContain('ring-2')
   })
 
-  it('answers an overrun in one step: the revised version is created and its send dialog opens', async () => {
+  it('answers an overrun in one step: the send dialog opens first and the revision is created on confirm', async () => {
     store.versions = [sentVersion('v1', 1)]
     asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
       data: estimate(store.versions, { overrun_warning: OVERRUN_OVER_THRESHOLD, send_enabled: true }),
@@ -419,9 +434,52 @@ describe('WorkshopEstimateCard', () => {
     const banner = screen.getByTestId('estimate-overrun-banner')
     fireEvent.click(within(banner).getByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' }))
 
-    await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Version 2 an Kunden senden?')).toBeTruthy()
+    expect(within(dialog).getByText('Version 2 übergeben?')).toBeTruthy()
+    expect(reviseMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
+    await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
+    await waitFor(() =>
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false }),
+    )
+  })
+
+  it('leaves no new draft version when the revised-send dialog is cancelled', async () => {
+    store.versions = [sentVersion('v1', 1)]
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: OVERRUN_OVER_THRESHOLD, send_enabled: true }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+
+    fireEvent.click(within(screen.getByTestId('estimate-overrun-banner')).getByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(reviseMutateAsync).not.toHaveBeenCalled()
+    expect(sendMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('shows the open sent version in the banner and offers no further revision or notice', () => {
+    store.versions = [sentVersion('v1', 1), sentVersion('v2', 2, { total_gross: '270.00' })]
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: OVERRUN_OVER_THRESHOLD, send_enabled: true }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+
+    const banner = screen.getByTestId('estimate-overrun-banner')
+    const pending = within(banner).getByTestId('estimate-overrun-pending')
+    expect(pending.textContent).toMatch(/Version 2 \(.*270,00.*\) gesendet am .*, Antwort des Kunden ausstehend/)
+    expect(within(banner).getByRole('button', { name: 'Bestätigung erfassen' })).toBeTruthy()
+    expect(within(banner).queryByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: 'Kunde informiert' })).toBeNull()
   })
 
   it('offers no one-step revision while customer sending is off', () => {
@@ -454,8 +512,8 @@ describe('WorkshopEstimateCard', () => {
     rerenderCard(view)
     fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
     const firstDialog = await screen.findByRole('dialog')
-    expect(within(firstDialog).getByText('Version 1 an Kunden senden?')).toBeTruthy()
-    fireEvent.click(within(firstDialog).getByRole('button', { name: 'Senden' }))
+    expect(within(firstDialog).getByText('Version 1 übergeben?')).toBeTruthy()
+    fireEvent.click(within(firstDialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     await waitFor(() => expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false }))
     rerenderCard(view)
     expect(screen.getByTestId('estimate-version-1').textContent).toContain('Gesendet')
@@ -470,12 +528,16 @@ describe('WorkshopEstimateCard', () => {
     // 4. Send version 2: version 1 is superseded and stays readable.
     fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
     const secondDialog = await screen.findByRole('dialog')
-    expect(within(secondDialog).getByText('Version 2 an Kunden senden?')).toBeTruthy()
-    fireEvent.click(within(secondDialog).getByRole('button', { name: 'Senden' }))
+    expect(within(secondDialog).getByText('Version 2 übergeben?')).toBeTruthy()
+    fireEvent.click(within(secondDialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     await waitFor(() => expect(sendMutateAsync).toHaveBeenLastCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false }))
     rerenderCard(view)
     expect(screen.getByTestId('estimate-version-1').textContent).toContain('Ersetzt')
     expect(screen.getByTestId('estimate-version-2').textContent).toContain('Gesendet')
+
+    // Each counter hand-over already opened its PDF in the same step.
+    expect(downloadMock).toHaveBeenCalledTimes(2)
+    downloadMock.mockClear()
 
     // 5. Download the revised PDF, then the superseded one. Each uses its own URL and file name.
     fireEvent.click(within(screen.getByTestId('estimate-version-2')).getByRole('button', { name: 'PDF herunterladen' }))
@@ -538,8 +600,8 @@ describe('WorkshopEstimateCard send dialog', () => {
     expect(within(dialog).getByText('erika@example.test')).toBeTruthy()
     expect(within(dialog).getByText('gültig 14 Tage ab Versand')).toBeTruthy()
     expect(within(dialog).getByText(/als Momentaufnahme festgeschrieben/)).toBeTruthy()
-    const notify = within(dialog).getByRole('checkbox', { name: 'Per E-Mail an den Kunden senden' })
-    expect(notify.getAttribute('aria-checked')).toBe('true')
+    expect((within(dialog).getByRole('button', { name: 'Per E-Mail senden' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('emails a customer whose address is already confirmed, without the confirmation box or a customer update', async () => {
@@ -548,11 +610,12 @@ describe('WorkshopEstimateCard send dialog', () => {
     const dialog = await openSendDialog()
 
     expect(within(dialog).queryByRole('checkbox', { name: /Auftragskommunikation mitgeteilt/ })).toBeNull()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Per E-Mail senden' }))
 
     await waitFor(() =>
       expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: true }),
     )
+    expect(downloadMock).not.toHaveBeenCalled()
     expect(updateCustomerMutateAsync).not.toHaveBeenCalled()
     // The send only queues the email, so the toast must not say it was delivered.
     await waitFor(() =>
@@ -560,13 +623,14 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
   })
 
-  it('keeps Senden disabled until the contact confirmation is ticked, then confirms the address before sending', async () => {
+  it('keeps the email button disabled until the contact confirmation is ticked, then confirms the address before sending', async () => {
     orderCustomer = CUSTOMER
     customerRecord.contact_email_ok = false
     const dialog = await openSendDialog()
 
-    const send = within(dialog).getByRole('button', { name: 'Senden' }) as HTMLButtonElement
+    const send = within(dialog).getByRole('button', { name: 'Per E-Mail senden' }) as HTMLButtonElement
     expect(send.disabled).toBe(true)
+    expect((within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }) as HTMLButtonElement).disabled).toBe(false)
     fireEvent.click(
       within(dialog).getByRole('checkbox', {
         name: 'Der Kunde hat mir diese E-Mail-Adresse für die Auftragskommunikation mitgeteilt.',
@@ -584,19 +648,27 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
   })
 
-  it('needs no contact confirmation for an advisor-recorded send, and sends without an email', async () => {
+  it('hands over at the counter without a contact confirmation: no email, no customer update, the PDF opens in the same step', async () => {
     orderCustomer = CUSTOMER
     customerRecord.contact_email_ok = false
     const dialog = await openSendDialog()
 
-    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Per E-Mail an den Kunden senden' }))
-    expect(within(dialog).queryByRole('checkbox', { name: /Auftragskommunikation mitgeteilt/ })).toBeNull()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
 
     await waitFor(() =>
       expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false }),
     )
     expect(updateCustomerMutateAsync).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(downloadMock).toHaveBeenCalledWith(expect.objectContaining({ postUrl: expect.stringContaining('/v1/pdf') })),
+    )
+  })
+
+  it('shows the stored channel on a sent version', () => {
+    store.versions = [{ ...sentVersion('v1', 1), sent_channel: 'IN_PERSON' }, { ...sentVersion('v2', 2), sent_channel: 'EMAIL' }]
+    renderCard()
+    expect(screen.getByTestId('estimate-version-1').textContent).toContain('persönlich')
+    expect(screen.getByTestId('estimate-version-2').textContent).toContain('per E-Mail')
   })
 
   it('blocks the email send when the customer has no address, and keeps the advisor-recorded send', async () => {
@@ -608,11 +680,9 @@ describe('WorkshopEstimateCard send dialog', () => {
     const dialog = await openSendDialog()
 
     expect(within(dialog).getByText('Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.')).toBeTruthy()
-    const notify = within(dialog).getByRole('checkbox', { name: 'Per E-Mail an den Kunden senden' })
-    expect(notify.getAttribute('aria-checked')).toBe('false')
-    expect(notify.hasAttribute('disabled')).toBe(true)
+    expect((within(dialog).getByRole('button', { name: 'Per E-Mail senden' }) as HTMLButtonElement).disabled).toBe(true)
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     await waitFor(() =>
       expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v1', notifyCustomerByEmail: false }),
     )
@@ -626,7 +696,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
     const dialog = await openSendDialog()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     expect(
       await within(dialog).findByText('Die Fahrzeugdaten sind unvollständig. Bitte ergänzen Sie sie vor dem Versand.'),
     ).toBeTruthy()
@@ -642,7 +712,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
     const dialog = await openSendDialog()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     expect(await within(dialog).findByText(/Der Freigabe-Link kann derzeit nicht erstellt werden/)).toBeTruthy()
   })
 
@@ -657,7 +727,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
     const dialog = await openSendDialog()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     expect(await within(dialog).findByText(/Die Kundendaten sind für den Versand unvollständig/)).toBeTruthy()
     expect(within(dialog).queryByText(/konnte nicht gesendet werden/)).toBeNull()
   })
@@ -673,7 +743,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
     const dialog = await openSendDialog()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     expect(await within(dialog).findByText(/Dieser Auftrag ist nicht mehr offen/)).toBeTruthy()
   })
 
@@ -688,7 +758,7 @@ describe('WorkshopEstimateCard send dialog', () => {
     )
     const dialog = await openSendDialog()
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
     expect(await within(dialog).findByText('Für diese Aktion fehlt Ihnen die Berechtigung.')).toBeTruthy()
   })
 })
@@ -749,4 +819,51 @@ it('leaves the resume-waiting-tasks link for the panel to handle', () => {
   render(withClient(<>{card()}<CurrentSearch /></>))
 
   expect(screen.getByRole('status')).toHaveTextContent('?action=workOrder.resumeWaitingTasks')
+})
+
+function CurrentUrl() {
+  const location = useLocation()
+  return <output data-testid='current-url'>{location.pathname + location.search}</output>
+}
+
+describe('next steps after the customer decided (AUT-1926)', () => {
+  it('"Termin planen" opens the planner for this order and its vehicle once the estimate is approved', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
+    syncStore()
+    render(withClient(<>{card('INTAKE')}<CurrentUrl /></>))
+
+    fireEvent.click(within(screen.getByTestId('estimate-next-steps')).getByRole('button', { name: 'Termin planen' }))
+
+    expect(screen.getByTestId('current-url')).toHaveTextContent(
+      `/workshop/planner?action=create&vehicleId=veh-1&orderId=${ORDER_ID}`,
+    )
+  })
+
+  it('offers "Zur Abrechnung" instead after a decline and moves focus to the checkout bar', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'DECLINED' }]
+    renderCard()
+    const footer = document.createElement('section')
+    footer.id = 'order-checkout'
+    footer.scrollIntoView = vi.fn()
+    const billing = document.createElement('button')
+    footer.appendChild(billing)
+    document.body.appendChild(footer)
+
+    const next = screen.getByTestId('estimate-next-steps')
+    expect(within(next).queryByRole('button', { name: 'Termin planen' })).toBeNull()
+    fireEvent.click(within(next).getByRole('button', { name: 'Zur Abrechnung' }))
+
+    expect(billing).toHaveFocus()
+    footer.remove()
+  })
+
+  it.each([
+    ['not yet decided', 'INTAKE', false, 'SENT'],
+    ['order already running', 'IN_PROGRESS', false, 'APPROVED'],
+    ['locked order', 'INVOICED', true, 'APPROVED'],
+  ] as const)('shows no next step: %s', (_name, orderStatus, isLocked, status) => {
+    store.versions = [{ ...sentVersion('v1', 1), status }]
+    renderCard(orderStatus, isLocked)
+    expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
+  })
 })

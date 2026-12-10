@@ -449,6 +449,11 @@
     "search": "Search",
     "noMatches": "No matches"
   },
+  "contactValue": {
+    "editContact": "Change {{field}}",
+    "callLabel": "Call",
+    "mailLabel": "Send email"
+  },
   "dateField": {
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",
@@ -532,10 +537,13 @@
       "resolveIdentityFailed": "Failed to resolve vehicle identity",
       "updateFailed": "Failed to update vehicle",
       "recordPickerlFailed": "Failed to record Pickerl",
-      "recordPickerlContactFailed": "Failed to record Pickerl contact"
+      "recordPickerlContactFailed": "Failed to record Pickerl contact",
+      "hidePickerlFailed": "Failed to hide the Pickerl reminder",
+      "unhidePickerlFailed": "Failed to show the Pickerl reminder again"
     },
     "vendors": {
-      "articlesLoadFailed": "Failed to load vendor articles"
+      "articlesLoadFailed": "Failed to load vendor articles",
+      "bankHistoryLoadFailed": "Failed to load bank details history"
     },
     "workshop": {
       "deleteTaskFailed": "Failed to delete task",
@@ -591,6 +599,10 @@
       "exportDownloadFailed": "Failed to download accounting export",
       "checksumMismatch": "The file is corrupt or was modified.",
       "readinessLoadFailed": "Failed to load export readiness"
+    },
+    "followUp": {
+      "loadFailed": "Could not load the follow-up history",
+      "recordFailed": "Could not save the follow-up"
     }
   },
   "customFields": {

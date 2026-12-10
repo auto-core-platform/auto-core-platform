@@ -87,6 +87,8 @@ const baseLine: TransferLine = {
   fromBinName: null,
   toBinCode: null,
   toBinName: null,
+  availableQty: null,
+  availableByBin: null,
 }
 
 const baseTransfer: StockTransfer = {
@@ -354,9 +356,12 @@ describe('StockTransferDetail', () => {
     it('renders the column headers', () => {
       renderPage()
 
-      for (const label of Object.values(detail.columns)) {
+      // The availability column only appears while the API sends source-site stock (AUT-1671).
+      const { available, ...alwaysShown } = detail.columns
+      for (const label of Object.values(alwaysShown)) {
         expect(screen.getByRole('columnheader', { name: label })).toBeInTheDocument()
       }
+      expect(screen.queryByRole('columnheader', { name: available })).not.toBeInTheDocument()
     })
 
     it('renders sku, name and formatted quantities per line', () => {
@@ -386,6 +391,17 @@ describe('StockTransferDetail', () => {
       expect(cells[5]).toHaveTextContent('n/a')
     })
 
+    it('AUT-1676: shows the open quantity per line and the partial-receipt badge', () => {
+      setup({
+        transfer: { status: 'SHIPPED' },
+        lines: [{ ...baseLine, shippedQty: '3.000', receivedQty: '2.000', returnedQty: '0.000' }],
+      })
+      renderPage()
+
+      expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent(formatNumber(1))
+      expect(screen.getAllByText(/Teilweise empfangen|Partially received/).length).toBeGreaterThan(0)
+    })
+
     it('falls back to the catalog item id and omits the name when the line has no part label', () => {
       setup({ catalog: [] })
       renderPage()
@@ -398,8 +414,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent(emDash)
       expect(cells[7]).toHaveTextContent(emDash)
+      expect(cells[8]).toHaveTextContent(emDash)
     })
 
     it('hides the source bin without membership of the source site', () => {
@@ -410,8 +426,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent(emDash)
-      expect(cells[6]).not.toHaveTextContent('A-1')
+      expect(cells[7]).toHaveTextContent(emDash)
+      expect(cells[7]).not.toHaveTextContent('A-1')
     })
 
     it('labels bins from the loaded locations and falls back to the raw id', () => {
@@ -423,8 +439,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent('A-1 — Regal 1')
-      expect(cells[7]).toHaveTextContent('bin-unknown')
+      expect(cells[7]).toHaveTextContent('A-1 — Regal 1')
+      expect(cells[8]).toHaveTextContent('bin-unknown')
     })
 
     it('AUT-909: shows the API bin codes for source and destination instead of raw ids', () => {
@@ -444,10 +460,10 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent('QA-BIN-MAIN-01 — Main Bin')
-      expect(cells[6]).not.toHaveTextContent('5814c62c')
-      expect(cells[7]).toHaveTextContent('QA-BIN-GRZ-01 — Graz Bin')
+      expect(cells[7]).toHaveTextContent('QA-BIN-MAIN-01 — Main Bin')
       expect(cells[7]).not.toHaveTextContent('5814c62c')
+      expect(cells[8]).toHaveTextContent('QA-BIN-GRZ-01 — Graz Bin')
+      expect(cells[8]).not.toHaveTextContent('5814c62c')
     })
 
     it('shows the raw source bin id while locations are not loaded', () => {
@@ -455,7 +471,7 @@ describe('StockTransferDetail', () => {
       apiMocks.useLocations.mockReturnValue({ data: undefined })
       renderPage()
 
-      expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent('bin-1')
+      expect(within(lineRow()).getAllByRole('cell')[7]).toHaveTextContent('bin-1')
     })
 
     it('loads locations only while approve, ship or receive controls are visible', () => {
@@ -636,6 +652,95 @@ describe('StockTransferDetail', () => {
       setup({ transfer: { status: 'APPROVED' }, activeSiteId: TO_SITE, memberSiteIds: [TO_SITE] })
       renderPage()
       expect(screen.queryByText(/Wechseln Sie den aktiven Standort/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('availability at the source site (AUT-1671)', () => {
+    const shortLine: TransferLine = {
+      ...baseLine,
+      requestedQty: '100.000',
+      approvedQty: '0.000',
+      availableQty: '5.000',
+      availableByBin: [{ locationId: 'bin-1', code: 'A-1', name: 'Regal 1', qty: '5.000' }],
+    }
+
+    it('shows the available stock per position and bin with a warning when short', () => {
+      setup({ transfer: { status: 'REQUESTED' }, lines: [shortLine] })
+      renderPage()
+
+      const cell = within(lineRow()).getByTestId('line-availability')
+      expect(cell).toHaveTextContent('Nur 5 von 100 verfügbar')
+      expect(cell).toHaveTextContent('A-1: 5')
+    })
+
+    it('asks before approving more than is available and offers the available quantity', async () => {
+      const mutations = setup({ transfer: { status: 'REQUESTED' }, lines: [shortLine] })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+      const dialog = screen.getByRole('alertdialog')
+      expect(within(dialog).getByText('BRK-001: 5 von 100 verfügbar')).toBeInTheDocument()
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: detail.approveShortfall.partial }))
+
+      await waitFor(() =>
+        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', approvedQty: 5 }],
+        }),
+      )
+    })
+
+    it('approves the full quantity when the approver confirms anyway', async () => {
+      const mutations = setup({ transfer: { status: 'REQUESTED' }, lines: [shortLine] })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: detail.approveShortfall.force }),
+      )
+
+      await waitFor(() =>
+        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', approvedQty: 100 }],
+        }),
+      )
+    })
+
+    it('offers no partial approval when nothing is available and keeps the request on back', () => {
+      const mutations = setup({
+        transfer: { status: 'REQUESTED' },
+        lines: [{ ...shortLine, availableQty: '0.000', availableByBin: [] }],
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+      const dialog = screen.getByRole('alertdialog')
+      expect(
+        within(dialog).queryByRole('button', { name: detail.approveShortfall.partial }),
+      ).not.toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: detail.approveShortfall.back }))
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('approves straight away when enough is available', async () => {
+      const mutations = setup({
+        transfer: { status: 'REQUESTED' },
+        lines: [{ ...shortLine, requestedQty: '3.000' }],
+      })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: actions.approve }))
+
+      await waitFor(() =>
+        expect(mutations.approve.mutateAsync).toHaveBeenCalledWith({
+          expectedVersion: 7,
+          lines: [{ id: 'line-1', approvedQty: 3 }],
+        }),
+      )
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     })
   })
 

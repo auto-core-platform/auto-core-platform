@@ -40,6 +40,9 @@ export function useWorkshopPickerlPrompt(order: WorkshopOrder, tasks: WorkshopTa
     )
       return
 
+    // AUT-1808: a record captured for this very task (e.g. from the Pickerl list) is already the answer.
+    if (inspectionRecordsQuery.data?.some((record) => record.workshop_task_id === completedPickerlTask.id)) return
+
     const completedAt = Date.parse(completedPickerlTask.updatedAt ?? '')
     const hasRecordForCompletedTask = inspectionRecordsQuery.data?.some(
       (record) =>
@@ -61,6 +64,6 @@ export function useWorkshopPickerlPrompt(order: WorkshopOrder, tasks: WorkshopTa
   return {
     canManagePickerl,
     offerRecording,
-    dialogProps: { open: open && canManagePickerl, initialInspectedOn: inspectedOn, onOpenChange: setOpen },
+    dialogProps: { open: open && canManagePickerl, initialInspectedOn: inspectedOn, workshopTaskId: completedPickerlTask?.id, onOpenChange: setOpen },
   }
 }

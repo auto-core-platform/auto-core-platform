@@ -1,10 +1,11 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useDeletePOItem, useDeletePurchaseOrder, useMarkPOSent } from '@/api/purchase-orders'
-import { useDeleteVendor } from '@/api/vendors'
+import { useVendorPaletteRunContext } from './use-vendor-palette-run-context'
 import { useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
 import { useVehiclePartyEnd } from '@/features/actions/customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import {
   openPurchaseOrderDialogParam,
@@ -35,7 +36,7 @@ export function usePaletteContextRunContexts(
   const markAsSent = useMarkPOSent()
   const deletePurchaseOrder = useDeletePurchaseOrder()
   const deletePOItem = useDeletePOItem()
-  const deleteVendor = useDeleteVendor()
+  const vendor = useVendorPaletteRunContext(tFinance)
   const workshop = useWorkOrderActionRunContext()
   const creditNotePdf = usePdfDownload()
   const { runContext: invoice, isLoading: isDownloadingInvoice } = useInvoicePdfActionContext()
@@ -88,21 +89,12 @@ export function usePaletteContextRunContexts(
         }
       },
     },
-    vendor: {
-      navigate,
-      onDelete: async (vendorId: string) => {
-        try {
-          await deleteVendor.mutateAsync(vendorId)
-          toast.success(tFinance('vendors.list.deleted'))
-          if (location.pathname !== APP_ROUTE_PATHS.vendors) {
-            navigate(APP_ROUTE_PATHS.vendors)
-          }
-        } catch (error: unknown) {
-          toast.error(getErrorMessage(error, tFinance('vendors.list.deleteFailed')))
-        }
-      },
-    },
+    vendor,
     invoice: isDownloadingInvoice ? undefined : { ...invoice, navigate },
-    vehicleStock: { navigate, startPrep },
+    vehicleStock: {
+      navigate,
+      startPrep,
+      openCostDialog: () => navigate(buildActionDialogHref(location.pathname, ENTITY_ACTION_IDS.vehicleStockCostAdd, location.search), { replace: true }),
+    },
   }
 }

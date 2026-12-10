@@ -17,9 +17,9 @@ export function createWorkshopBoardAnnouncements(
   t: TFunction<'workshop'>,
 ): Announcements {
   const resourceNoun =
-    viewMode === 'mechanic'
-      ? t('board.a11y.resourceNoun.mechanic')
-      : t('board.a11y.resourceNoun.bay')
+    viewMode === 'bay'
+      ? t('board.a11y.resourceNoun.bay')
+      : t('board.a11y.resourceNoun.mechanic')
   const orderLabel = (id: UniqueIdentifier) =>
     orders.find((order) => order.id === String(id))?.orderNumber ?? t('board.a11y.orderFallback')
   const columnLabel = (id: UniqueIdentifier) => {

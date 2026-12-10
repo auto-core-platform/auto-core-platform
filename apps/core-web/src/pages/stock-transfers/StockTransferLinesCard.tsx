@@ -23,11 +23,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatNumber } from '@/lib/format'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { defaultApproveQty, lineHasQtyDeviation } from './stock-transfer-detail-logic'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { AvailabilityCell } from './StockTransferAvailability'
+import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { buildShipSourceOptions, pickDefaultShipSource } from './ship-source-options'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
+import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 
 type TransferLine = StockTransfer['lines'][number]
@@ -50,10 +53,6 @@ interface LineProps {
 function formatQty(value: string) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? formatNumber(parsed) : value
-}
-
-function outstandingQty(line: TransferLine) {
-  return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty)
 }
 
 /** The controls a line gets; desktop and phone render exactly this set. */
@@ -185,7 +184,7 @@ function ShipSourceSelect({ line, ctx, forApproval = false }: LineProps & { forA
       value={chosen ?? line.sourceLocationId ?? undefined}
       onValueChange={(value) => setSourceLocation(line.id, value)}
     >
-      <SelectTrigger className="h-11 w-full md:h-8">
+      <SelectTrigger className="h-11 w-full lg:h-8">
         <SelectValue
           placeholder={
             forApproval
@@ -221,7 +220,7 @@ function ApproveQtyInput({ line, ctx }: LineProps) {
 
   return (
     <Input
-      className="h-11 w-24 md:h-9"
+      className="h-11 w-24 lg:h-9"
       type="number"
       min="0"
       max={Number(line.requestedQty)}
@@ -256,7 +255,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
       {actions.receive ? (
         <div className="space-y-2">
           <Input
-            className="h-11 md:h-9"
+            className="h-11 lg:h-9"
             type="number"
             min="0.001"
             step="0.001"
@@ -265,7 +264,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
             onChange={(event) => inputs.setReceiveQty(line.id, event.target.value)}
           />
           {line.destLocationId ? (
-            <div className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground md:min-h-8">
+            <div className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground lg:min-h-8">
               <span>{t('inventory:stockTransfers.detail.destinationFixed')}</span>
               <InfoHint label={t('inventory:stockTransfers.detail.destinationFixedAria')}>
                 {t('inventory:stockTransfers.detail.destinationFixedHint')}
@@ -276,7 +275,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
               value={inputs.destLocationByLine[line.id]}
               onValueChange={(value) => inputs.setDestLocation(line.id, value)}
             >
-              <SelectTrigger className="h-11 w-full md:h-8">
+              <SelectTrigger className="h-11 w-full lg:h-8">
                 <SelectValue placeholder={t('inventory:stockTransfers.detail.destinationBin')} />
               </SelectTrigger>
               <SelectContent>{binOptions(t, bins)}</SelectContent>
@@ -290,7 +289,7 @@ function ReceiveReturnControls({ line, ctx }: LineProps) {
             {t('inventory:stockTransfers.detail.returnSection')}
           </p>
           <Input
-            className="h-11 md:h-9"
+            className="h-11 lg:h-9"
             type="number"
             min="0.001"
             step="0.001"
@@ -398,6 +397,14 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
             </dd>
           </div>
         ))}
+        {hasAvailability(line) ? (
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('inventory:stockTransfers.detail.columns.available')}</dt>
+            <dd>
+              <AvailabilityCell line={line} transfer={ctx.transfer} />
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <PhoneQtyBlock line={line} ctx={ctx} />
       {actions.ship ? <ShipSourceSelect line={line} ctx={ctx} /> : null}
@@ -421,6 +428,15 @@ function PartCell({ line, ctx }: LineProps) {
         </p>
       ) : null}
     </div>
+  )
+}
+
+function OutstandingCell({ line }: { line: TransferLine }) {
+  const outstanding = outstandingQty(line)
+  return (
+    <span className={outstanding > 0 ? 'font-semibold text-warning' : undefined} data-testid="outstanding-qty">
+      {formatNumber(outstanding)}
+    </span>
   )
 }
 
@@ -472,6 +488,24 @@ function buildLineColumns(
       meta: { mobile: 'title' as const },
     },
     ...quantityColumns,
+    ...(ctx.transfer.lines.some(hasAvailability)
+      ? [
+          {
+            id: 'available',
+            header: t('stockTransfers.detail.columns.available'),
+            cell: ({ row }: { row: { original: TransferLine } }) => (
+              <AvailabilityCell line={row.original} transfer={ctx.transfer} />
+            ),
+            meta: { mobile: 'hidden' as const },
+          } satisfies ColumnDef<TransferLine>,
+        ]
+      : []),
+    {
+      id: 'outstanding',
+      header: t('stockTransfers.detail.columns.outstanding'),
+      cell: ({ row }) => <OutstandingCell line={row.original} />,
+      meta: { numeric: true, mobile: 'hidden' as const },
+    },
     {
       id: 'sourceBin',
       header: t('stockTransfers.detail.columns.sourceBin'),
@@ -499,13 +533,16 @@ function buildLineColumns(
   return columns
 }
 
+/** Position cards up to tablet width (768 to 1023 px): the receive fields stay reachable without sideways scrolling. */
+const TABLET_LIST_BELOW = 1024
+
 interface StockTransferLinesCardProps extends Omit<LinesContext, 'bins'> {
   locations: StorageLocation[]
 }
 
 export function StockTransferLinesCard({ locations, ...rest }: StockTransferLinesCardProps) {
   const { t } = useTranslation(['inventory'])
-  const isPhone = useIsMobile()
+  const isPhone = useIsBelowWidth(TABLET_LIST_BELOW)
   const ctx = { ...rest, bins: locations.filter((location) => location.type === 'bin') }
   const columns = buildLineColumns(t, ctx, isPhone)
   const [globalFilter, setGlobalFilter] = useState('')
@@ -531,6 +568,7 @@ export function StockTransferLinesCard({ locations, ...rest }: StockTransferLine
             columns={columns}
             data={visibleLines}
             pageCount={1}
+            listBelowWidth={TABLET_LIST_BELOW}
             pageSizeOptions={[]}
             columnFilters={columnFilters}
             setColumnFilters={setColumnFilters}

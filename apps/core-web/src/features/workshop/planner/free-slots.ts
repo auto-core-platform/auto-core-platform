@@ -37,14 +37,38 @@ export function buildSlotCreateHref(slot: SlotTimes & { bayId: string }, timezon
   return `${APP_ROUTE_PATHS.workshopPlanner}?${params.toString()}`
 }
 
-/** Prefill from `?bayId&start&end`; null (blank sheet) unless all three are present and form a valid window. */
-export function parseCreatePrefillParams(params: URLSearchParams): PlannerCreatePrefill | null {
+const MAX_REASON_LENGTH = 200
+
+/** Planner link that opens the create sheet with vehicle (and its customer) and reason prefilled; with `orderId` it schedules that order. */
+export function buildPlannerCreateHref({ vehicleId, reason, orderId }: { vehicleId: string; reason?: string; orderId?: string }): string {
+  const params = new URLSearchParams({ action: 'create', vehicleId })
+  if (orderId) params.set('orderId', orderId)
+  const trimmed = reason?.trim().slice(0, MAX_REASON_LENGTH)
+  if (trimmed) params.set('reason', trimmed)
+  return `${APP_ROUTE_PATHS.workshopPlanner}?${params.toString()}`
+}
+
+function parseSlotWindow(params: URLSearchParams): Pick<PlannerCreatePrefill, 'bayId' | 'scheduledStartAt' | 'scheduledEndAt'> {
   const bayId = params.get('bayId')
   const start = params.get('start')
   const end = params.get('end')
-  if (!bayId || !start || !end) return null
+  if (!bayId || !start || !end) return {}
   const startMs = new Date(start).getTime()
   const endMs = new Date(end).getTime()
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return {}
   return { bayId, scheduledStartAt: new Date(startMs).toISOString(), scheduledEndAt: new Date(endMs).toISOString() }
+}
+
+/** Prefill from `?bayId&start&end` (valid window only) plus `?vehicleId&reason`; null (blank sheet) when nothing applies. */
+export function parseCreatePrefillParams(params: URLSearchParams): PlannerCreatePrefill | null {
+  const vehicleId = params.get('vehicleId')?.trim()
+  const reason = params.get('reason')?.trim().slice(0, MAX_REASON_LENGTH)
+  const orderId = params.get('orderId')?.trim()
+  const prefill: PlannerCreatePrefill = {
+    ...parseSlotWindow(params),
+    ...(vehicleId ? { vehicleId } : {}),
+    ...(vehicleId && orderId ? { orderId } : {}),
+    ...(reason ? { reportedProblem: reason } : {}),
+  }
+  return Object.keys(prefill).length > 0 ? prefill : null
 }

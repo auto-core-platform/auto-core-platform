@@ -15,7 +15,7 @@
     "sales": "Verkäufe",
     "addVehicle": "Fahrzeug",
     "saveViewTitle": "Fahrzeugbestand",
-    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
+    "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
@@ -29,14 +29,29 @@
       "plate": "Kennzeichen",
       "color": "Farbe",
       "status": "Status",
-      "rowIndicator": "Fahrzeug"
+      "rowIndicator": "Fahrzeug",
+      "standingDays": "Standtage",
+      "price": "Preis",
+      "mileage": "km",
+      "kind": "Art",
+      "reservedFor": "Reserviert für",
+      "location": "Standort"
     },
     "openRecallBadge": "Rückruf offen",
+    "standingDaysUnit": "{{count}} T.",
+    "standingDaysLong": "Langsteher: {{count}} Tage",
+    "standingDaysAria": "{{count}} Tage im Bestand",
+    "kind": {
+      "USED": "Gebraucht",
+      "NEW": "Neu",
+      "DEMO": "Vorführwagen"
+    },
     "draftAge_one": "angelegt vor {{count}} Tag",
     "draftAge_other": "angelegt vor {{count}} Tagen",
     "draftAgeToday": "heute angelegt",
     "draftStale": "Aufräumen",
-    "draftDelete": "Entwurf löschen"
+    "draftDelete": "Entwurf löschen",
+    "reservationExpiredFilter": "Reservierung abgelaufen"
   },
   "stockDetail": {
     "keyFigures": "Eckdaten",
@@ -58,7 +73,12 @@
     "seller": "Verkäufer",
     "noOrigin": "Kein Ankauf erfasst",
     "listingLoadFailed": "Preis nicht ladbar",
-    "kindValues": {"USED": "Gebraucht", "NEW": "Neu", "DEMO": "Vorführwagen", "CUSTOMER": "Kundenfahrzeug"},
+    "kindValues": {
+      "USED": "Gebraucht",
+      "NEW": "Neu",
+      "DEMO": "Vorführwagen",
+      "CUSTOMER": "Kundenfahrzeug"
+    },
     "loading": "Bestandsfahrzeug wird geladen…",
     "loadFailed": "Bestandsfahrzeug konnte nicht geladen werden.",
     "noVin": "Keine FIN",
@@ -84,6 +104,46 @@
       "color": "Farbe",
       "key_number": "Schlüsselnummer",
       "registration_certificate_no": "Zulassungsbescheinigung"
+    },
+    "openPrep": "Aufbereitung öffnen",
+    "prep": {
+      "title": "Aufbereitung",
+      "loadFailed": "Aufbereitung konnte nicht geladen werden.",
+      "none": "Keine laufende Aufbereitung.",
+      "order": "Auftrag",
+      "status": "Status",
+      "appointment": "Termin",
+      "noAppointment": "Kein Termin",
+      "value": "Auftragswert (netto)"
+    },
+    "unavailableReason": "Nur bei „Auf Lager“ oder „Reserviert“.",
+    "cost": {
+      "add": "Kosten erfassen",
+      "title": "Fremdkosten erfassen",
+      "amount": "Betrag netto (€)",
+      "amountInvalid": "Gültigen Betrag eingeben, z. B. 350,00.",
+      "category": "Art",
+      "categories": {
+        "PAINT": "Lackierer",
+        "TRANSPORT": "Transport",
+        "INSPECTION": "Pickerl extern",
+        "REPAIR": "Reparatur extern",
+        "OTHER": "Sonstiges"
+      },
+      "supplier": "Lieferant",
+      "document": "Belegnummer",
+      "date": "Datum",
+      "notes": "Notiz",
+      "save": "Buchen",
+      "booked": "Kosten gebucht.",
+      "bookFailed": "Kosten konnten nicht gebucht werden.",
+      "reverse": "Stornieren",
+      "reverseTitle": "Kostenbuchung stornieren?",
+      "reverseDescription": "Die Kostenbasis sinkt wieder um diesen Betrag. Es entsteht eine Gegenbuchung im Journal.",
+      "keep": "Behalten",
+      "reversed": "Kosten storniert.",
+      "reverseFailed": "Kosten konnten nicht storniert werden.",
+      "reversal": "Storno"
     }
   },
   "purchase": {
@@ -145,6 +205,7 @@
     "backAria": "Zurück zum Fahrzeugbestand",
     "backToVehicleAria": "Zurück zum Fahrzeug",
     "viewStock": "Bestand anzeigen",
+    "reservedBuyerHint": "Reserviert für {{name}}",
     "buyer": "Käufer",
     "salePriceGross": "Verkaufspreis (brutto)",
     "priceInsight": {
@@ -287,6 +348,11 @@
     "pageSummary": "Seite {{page}} von {{total}}",
     "daysUnit": "{{count}} Tage",
     "dateMissing": "Datum fehlt",
+    "askingSource": {
+      "LISTING": "Quelle: Inserat",
+      "SALE_DRAFT": "Quelle: Verkaufsentwurf"
+    },
+    "calcProfitSummary": "Kalk. Rohertrag (Seite): {{amount}}",
     "ageTotals": {
       "vehicles": "Fahrzeuge",
       "stockValue": "Bestandswert",
@@ -312,13 +378,15 @@
       "age": "Standzeit",
       "costBasis": "Kostenbasis",
       "askingPrice": "Angebotspreis",
-      "location": "Standort"
+      "calcProfit": "Kalk. Rohertrag",
+      "location": "Stellplatz"
     },
     "marginTable": {
       "invoiceDate": "Rechnungsdatum",
       "saleNumber": "Verkaufsnummer",
       "buyer": "Käufer",
       "vehicle": "Fahrzeug",
+      "invoiceNumber": "Rechnungsnummer",
       "role": "Rolle",
       "netSale": "Nettoverkauf",
       "costBasis": "Kostenbasis",
@@ -342,7 +410,8 @@
       "daysInStock": "Standzeit (Tage)",
       "costBasisEur": "Kostenbasis (EUR)",
       "askingPriceEur": "Angebotspreis (EUR)",
-      "location": "Standort"
+      "calcProfitEur": "Kalk. Rohertrag (EUR)",
+      "location": "Stellplatz"
     },
     "csvMargin": {
       "invoiceDate": "Rechnungsdatum",
@@ -357,7 +426,19 @@
       "grossMarginPercent": "Rohertrag (%)",
       "daysToSell": "Standzeit bis Verkauf (Tage)",
       "marginTaxation": "Margenbesteuerung"
-    }
+    },
+    "site": "Standort",
+    "siteAll": "Alle meine Standorte",
+    "scopeAll": "Alle Standorte",
+    "scopeSite": "Standort: {{name}}",
+    "sortBy": "Sortieren nach {{column}}",
+    "searchLabel": "Fahrzeug suchen",
+    "searchPlaceholder": "Kennzeichen, FIN, Marke",
+    "searchNoResults": "Kein Fahrzeug passt zur Suche.",
+    "sortLabel": "Sortierung",
+    "sortDefault": "Standardreihenfolge",
+    "sortHighest": "{{column}}: höchste zuerst",
+    "sortLowest": "{{column}}: niedrigste zuerst"
   },
   "listing": {
     "title": "Inserat bearbeiten",
@@ -513,6 +594,42 @@
       "service": "Service",
       "pickerl": "§57a-Begutachtung",
       "repairs": "Reparaturen laut Ankaufsprotokoll"
+    }
+  },
+  "reservation": {
+    "none": "Nicht reserviert",
+    "reserve": "Reservieren",
+    "change": "Umreservieren",
+    "release": "Aufheben",
+    "dialogTitle": "Fahrzeug reservieren",
+    "customer": "Kunde",
+    "until": "Gültig bis",
+    "note": "Notiz",
+    "deposit": "Anzahlung (€)",
+    "save": "Reservieren",
+    "cancel": "Abbrechen",
+    "expired": "Abgelaufen",
+    "summaryUntil": "{{name}} bis {{date}}",
+    "by": "(von {{name}})",
+    "untilShort": "bis {{date}}",
+    "depositLine": "Anzahlung {{amount}}",
+    "history": "Verlauf",
+    "events": {
+      "RESERVED": "Reserviert für {{name}}",
+      "RESERVATION_CHANGED": "Umreserviert von {{previous}} auf {{name}}",
+      "RESERVATION_RELEASED": "Reservierung aufgehoben ({{previous}})"
+    },
+    "confirm": {
+      "change": {
+        "title": "Umreservieren?",
+        "question": "Wird ersetzt und protokolliert.",
+        "action": "Umreservieren"
+      },
+      "release": {
+        "title": "Reservierung aufheben?",
+        "question": "Fahrzeug wird frei. Wird protokolliert.",
+        "action": "Aufheben"
+      }
     }
   }
 }

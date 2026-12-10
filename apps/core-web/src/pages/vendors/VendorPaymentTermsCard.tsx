@@ -20,7 +20,7 @@ function toDraft(vendor: Vendor): PaymentTermsDraft {
 }
 
 /** Payment term and Skonto of a vendor (AUT-1537). They drive the due date and Skonto deadline of its bills. */
-export function VendorPaymentTermsCard({ vendor }: { vendor: Vendor }) {
+export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation('finance')
   const updateVendor = useUpdateVendor()
   const [draft, setDraft] = useState(() => toDraft(vendor))
@@ -67,6 +67,7 @@ export function VendorPaymentTermsCard({ vendor }: { vendor: Vendor }) {
               aria-invalid={invalid?.field === 'netDays' ? true : undefined}
               inputMode='numeric'
               className='max-sm:min-h-11'
+                readOnly={!canEdit}
               value={draft.netDays}
               placeholder={t('vendors.detail.paymentTerms.netDaysHint')}
               onChange={(event) => setField('netDays', event.target.value)}
@@ -81,6 +82,7 @@ export function VendorPaymentTermsCard({ vendor }: { vendor: Vendor }) {
               aria-invalid={invalid?.field === 'skontoDays' ? true : undefined}
                 inputMode='numeric'
                 className='max-sm:min-h-11'
+                readOnly={!canEdit}
                 value={draft.skontoDays}
                 onChange={(event) => setField('skontoDays', event.target.value)}
               />
@@ -93,15 +95,18 @@ export function VendorPaymentTermsCard({ vendor }: { vendor: Vendor }) {
               aria-invalid={invalid?.field === 'skontoPercent' ? true : undefined}
                 inputMode='decimal'
                 className='max-sm:min-h-11'
+                readOnly={!canEdit}
                 value={draft.skontoPercent}
                 onChange={(event) => setField('skontoPercent', event.target.value)}
               />
               {fieldError('skontoPercent')}
             </div>
           </div>
-          <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-            {t('vendors.detail.paymentTerms.save')}
-          </Button>
+          {canEdit && (
+            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
+              {t('vendors.detail.paymentTerms.save')}
+            </Button>
+          )}
         </form>
       </CardContent>
     </Card>

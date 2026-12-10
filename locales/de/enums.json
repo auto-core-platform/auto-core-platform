@@ -83,6 +83,7 @@
     "NO_SHOW": "Nicht erschienen",
     "OK": "OK",
     "DUE_SOON": "Bald fällig",
+    "IN_GRACE": "In Nachfrist",
     "OVERDUE": "Überfällig",
     "START_MISSED": "Start verpasst",
     "UNKNOWN": "Unbekannt",
@@ -543,10 +544,24 @@
     "WARNING": "Warnung",
     "SERVICE_DUE": "Service fällig"
   },
+  "vehicleNoticeResolutionReason": {
+    "OTHER_DEALER": "Bei anderem Händler erledigt",
+    "VEHICLE_SOLD": "Fahrzeug verkauft/exportiert",
+    "NOT_AFFECTED": "Nicht betroffen laut Hersteller",
+    "CUSTOMER_DECLINED": "Kunde lehnt ab",
+    "OTHER": "Sonstiges"
+  },
   "vehicleNoticeStatus": {
     "OPEN": "Offen",
     "DONE": "Erledigt",
     "DISMISSED": "Verworfen"
+  },
+  "pickerlStatus": {
+    "OK": "OK",
+    "DUE_SOON": "Bald fällig",
+    "IN_GRACE": "In Nachfrist",
+    "OVERDUE": "Abgelaufen",
+    "UNKNOWN": "Unbekannt"
   },
   "customerType": {
     "PRIVATE": "Privat",

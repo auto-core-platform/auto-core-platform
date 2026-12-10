@@ -1,11 +1,13 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Phone, Plus } from 'lucide-react'
 
 import type { WorkshopEstimateListRow, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canOpenEstimate } from './action-role-predicates'
+import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { canFollowUpEstimate, canOpenEstimate } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
 
 /** What the registry actions read of an estimate version: shared by list rows and the command palette. */
 export type EstimateActionRecord = Pick<WorkshopEstimateListRow, 'version_id' | 'estimate_number' | 'version' | 'order_id'> & {
@@ -36,6 +38,14 @@ export function getEstimateRowHref(row: Pick<EstimateActionRecord, 'order_id' | 
 
 export type EstimateRowActionContext = {
   navigate: NavigateFunction
+  /** The estimates list opens its follow-up dialog directly; without it (palette) the action links to the list. */
+  onFollowUp?: (row: EstimateActionRecord) => void
+}
+
+/** Link of the palette: the estimates list opens the follow-up dialog of this version (`?action=estimate.followUp`). */
+export function getEstimateFollowUpHref(row: Pick<EstimateActionRecord, 'version_id' | 'estimate_number'>): string {
+  const params = new URLSearchParams({ version: row.version_id, number: row.estimate_number })
+  return buildActionDialogHref(APP_ROUTE_PATHS.workshopEstimates, ENTITY_ACTION_IDS.estimateFollowUp, params.toString())
 }
 
 export function createEstimateRowActions<TRecord extends EstimateActionRecord>(
@@ -54,5 +64,31 @@ export function createEstimateRowActions<TRecord extends EstimateActionRecord>(
         navigate(getEstimateRowHref(row))
       },
     },
+    {
+      id: ENTITY_ACTION_IDS.estimateFollowUp,
+      kind: 'dialog',
+      label: t('estimateList.actions.followUp'),
+      icon: Phone,
+      isAllowed: canFollowUpEstimate,
+      isEnabled: () => true,
+      run: (row, { navigate, onFollowUp }) => {
+        if (onFollowUp) onFollowUp(row)
+        else navigate(getEstimateFollowUpHref(row))
+      },
+    },
   ]
+}
+
+/** "Neuer Kostenvoranschlag" on the estimate list: the dialog is owned by the page. */
+export function createEstimateListActions(t: TFunction<'workshop'>) {
+  const create: EntityActionDefinition<object, { openCreate: () => void }> = {
+    id: ENTITY_ACTION_IDS.estimateCreate,
+    kind: 'dialog',
+    label: t('estimateList.newEstimate'),
+    icon: Plus,
+    isAllowed: canManageWorkshopEstimates,
+    isEnabled: () => true,
+    run: (_record, { openCreate }) => openCreate(),
+  }
+  return { create }
 }

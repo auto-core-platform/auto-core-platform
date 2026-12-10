@@ -32,6 +32,7 @@ type CursorListTable =
   | 'creditNote'
   | 'customer'
   | 'externalIdMapping'
+  | 'followUpEntry'
   | 'invoice'
   | 'purchaseInvoice'
   | 'purchaseOrder'

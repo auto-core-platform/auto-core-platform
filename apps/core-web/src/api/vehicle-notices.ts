@@ -6,13 +6,20 @@ import type { components } from './generated/openapi'
 export type VehicleNotice = components['schemas']['VehicleNoticeResponseDto']
 export type VehicleNoticesResponse = components['schemas']['VehicleNoticesResponseDto']
 export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNoticesResponseDto']
+export type OpenNoticeMakeOption = components['schemas']['OpenVehicleNoticeMakeDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
-type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
+export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
+
+export type OpenNoticeState = 'OPEN' | 'PLANNED' | 'DONE' | 'DISMISSED'
+export type OpenNoticeAction = OpenVehicleNoticesResponse['actions'][number]
 
 export type OpenNoticeFilters = {
   external_ref?: string
+  action_ref?: string
+  state?: OpenNoticeState
   make?: string
+  search?: string
   type?: 'CAMPAIGN' | 'RECALL'
   page: number
   limit: number
@@ -23,6 +30,7 @@ export const vehicleNoticeKeys = {
   forVehicle: (vehicleId: string) => [...vehicleNoticeKeys.all, 'vehicle', vehicleId] as const,
   list: (vehicleId: string, status?: 'OPEN') => [...vehicleNoticeKeys.forVehicle(vehicleId), status ?? 'all'] as const,
   open: (filters: OpenNoticeFilters) => [...vehicleNoticeKeys.all, 'open', filters] as const,
+  openMakes: () => [...vehicleNoticeKeys.all, 'open-makes'] as const,
 }
 
 const requestNotice = requestVehicleJson
@@ -48,6 +56,9 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
       const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit) })
       if (filters.external_ref) params.set('external_ref', filters.external_ref)
       if (filters.make) params.set('make', filters.make)
+      if (filters.action_ref) params.set('action_ref', filters.action_ref)
+      if (filters.state) params.set('state', filters.state)
+      if (filters.search) params.set('search', filters.search)
       if (filters.type) params.set('type', filters.type)
       return requestNotice<OpenVehicleNoticesResponse>(
         `/api/vehicle-notices/open?${params.toString()}`,
@@ -56,6 +67,20 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
       )
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useOpenNoticeMakes() {
+  return useQuery<OpenNoticeMakeOption[]>({
+    queryKey: vehicleNoticeKeys.openMakes(),
+    queryFn: async () =>
+      (
+        await requestNotice<{ data: OpenNoticeMakeOption[] }>(
+          '/api/vehicle-notices/open/makes',
+          {},
+          'Failed to fetch open campaign makes',
+        )
+      ).data,
   })
 }
 
@@ -106,18 +131,52 @@ export function useResolveVehicleNotice(vehicleId: string) {
 }
 
 /** Adds the campaign task of an open campaign or recall notice to a workshop order. */
+export function addNoticeTask(orderId: string, noticeId: string) {
+  return requestNotice<{ id: string }>(
+    `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
+    { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
+    'Failed to add campaign task',
+  )
+}
+
 export function useAddNoticeTask(vehicleId: string, orderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleNoticeKeys.all, 'add-task'],
-    mutationFn: (noticeId: string) =>
-      requestNotice<{ id: string }>(
-        `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
-        { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
-        'Failed to add campaign task',
-      ),
+    mutationFn: (noticeId: string) => addNoticeTask(orderId, noticeId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.forVehicle(vehicleId) })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+    },
+  })
+}
+
+export type NoticeTaskTarget = { noticeId: string; orderId: string }
+export type NoticeTaskBatchResult = { added: string[]; failed: { noticeId: string; error: unknown }[] }
+
+/** Adds the campaign tasks of several open notices to the open order of their vehicle, one after the other. */
+export function useAddNoticeTasks() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleNoticeKeys.all, 'add-tasks'],
+    mutationFn: async (targets: NoticeTaskTarget[]): Promise<NoticeTaskBatchResult> => {
+      const result: NoticeTaskBatchResult = { added: [], failed: [] }
+      for (const { noticeId, orderId } of targets) {
+        try {
+          await requestNotice<{ id: string }>(
+            `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
+            { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
+            'Failed to add campaign task',
+          )
+          result.added.push(noticeId)
+        } catch (error: unknown) {
+          result.failed.push({ noticeId, error })
+        }
+      }
+      return result
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.all })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   })
