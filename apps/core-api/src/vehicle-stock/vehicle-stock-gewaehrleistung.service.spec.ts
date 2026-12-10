@@ -2,6 +2,7 @@ import type { ScopeContextSnapshotService } from '../auth/scope-context/scope-co
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { AuditService } from '../audit/audit.service.js';
 import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 
 describe('VehicleStockQueryService Gewaehrleistung due list', () => {
@@ -24,6 +25,7 @@ describe('VehicleStockQueryService Gewaehrleistung due list', () => {
       tenantContext as unknown as TenantContextService,
       siteContext as unknown as SiteContextService,
       {} as ScopeContextSnapshotService,
+      {} as AuditService,
     );
   });
 

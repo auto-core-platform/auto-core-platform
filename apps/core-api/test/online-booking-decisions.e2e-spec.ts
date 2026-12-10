@@ -117,9 +117,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         plate: 'W 123 AB',
         plate_normalized: `W${id.slice(0, 6).toUpperCase()}`,
         // Unique per request: customers created by earlier accepts must not match later requests by phone.
-        phone:
-          options.phone ??
-          `+43 660 ${(phoneCounter += 1)}`,
+        phone: options.phone ?? `+43 660 ${(phoneCounter += 1)}`,
         vehicle_label: 'VW Golf',
         message: 'Brake noise',
         locale: 'de',
@@ -295,6 +293,90 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       select: { vehicle: true },
     });
     expect(order.vehicle).toMatchObject({ make: '', model: '', year: 0 });
+  });
+
+  it('AUT-1884: WHEN a request is accepted THEN the order has a task named after the appointment type with its duration and the detail shows the online origin', async () => {
+    const { id } = await heldRequest();
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (res.body as { orderId: string }).orderId;
+    const tasks = await prisma.workshopTask.findMany({
+      where: { workshop_order_id: orderId, tenant_id: tenantId },
+    });
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ title: 'Hour', mechanic_notes: '60 min' });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${orderId}`)
+      .set(headers(salesToken))
+      .expect(200);
+    expect(detail.body.onlineBookingRequest).toMatchObject({
+      appointmentTypeName: 'Hour',
+      message: 'Brake noise',
+      vehicleLabel: 'VW Golf',
+    });
+    expect(typeof detail.body.onlineBookingRequest.receivedAt).toBe('string');
+  });
+
+  it('AUT-1884: WHEN a §57a request is accepted THEN the order gets the same §57a task and checklist as the Pickerl path', async () => {
+    const template =
+      (await prisma.inspectionTemplate.findFirst({
+        where: {
+          tenant_id: tenantId,
+          code: 'PICKERL_57A_PREP',
+          version: 1,
+          is_active: true,
+        },
+      })) ??
+      (await prisma.inspectionTemplate.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'PICKERL_57A_PREP',
+          title: '§57a preparation',
+          version: 1,
+          is_active: true,
+          items: {
+            create: [
+              {
+                code: 'LIGHTS',
+                label: 'Lights',
+                response_type: 'PASS_FAIL',
+                sort_order: 1,
+                is_required: true,
+                is_active: true,
+              },
+            ],
+          },
+        },
+      }));
+    const type57a = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: '§57a-Begutachtung',
+        seed_key: 'inspection_57a',
+        default_duration_minutes: 60,
+        is_online_bookable: true,
+      },
+    });
+    const { id } = await heldRequest();
+    await prisma.workshopBookingRequest.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: { appointment_type_id: type57a.id },
+    });
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (res.body as { orderId: string }).orderId;
+    const tasks = await prisma.workshopTask.findMany({
+      where: { workshop_order_id: orderId, tenant_id: tenantId },
+    });
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({
+      title: '§57a Begutachtung',
+      mechanic_notes: '60 min',
+    });
+    const inspections = await prisma.workshopInspection.findMany({
+      where: { workshop_task_id: tasks[0].id, tenant_id: tenantId },
+    });
+    expect(inspections).toHaveLength(1);
+    expect(inspections[0].inspection_template_id).toBe(template.id);
   });
 
   it('Scenario 2: WHEN an advisor rejects a hold THEN no order is created and the slot is free again', async () => {
