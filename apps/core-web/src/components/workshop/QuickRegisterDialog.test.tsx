@@ -185,3 +185,39 @@ describe('toRegisterPayload', () => {
     expect(out).toEqual({ vin: 'v', plate: 'p', make: 'm', model: 'x', year: 2015 })
   })
 })
+
+describe('QuickRegisterDialog prefill (AUT-1949)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate: vi.fn(), isPending: false })
+  })
+
+  it('prefills the VIN from a 17-character search opened after an empty render', () => {
+    const { rerender } = render(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="" />)
+    rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="WVWZZZ1KZAW000777" />)
+    expect(screen.getByLabelText(qr.vin)).toHaveValue('WVWZZZ1KZAW000777')
+    expect(screen.getByLabelText(qr.plate)).toHaveValue('')
+  })
+
+  it('prefills the plate from a plate search', () => {
+    const { rerender } = render(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="" />)
+    rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+    expect(screen.getByLabelText(qr.plate)).toHaveValue('W-777NEU')
+    expect(screen.getByLabelText(qr.vin)).toHaveValue('')
+  })
+
+  it('prefills the last name from a name search', () => {
+    render(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="Neukundin" />)
+    expect(screen.getByLabelText(qr.lastName)).toHaveValue('Neukundin')
+  })
+
+  it('shows the new term on reopening after another search, without the old form state', () => {
+    const { rerender } = render(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="WVWZZZ1KZAW000777" />)
+    fireEvent.change(screen.getByLabelText(qr.make), { target: { value: 'Opel' } })
+    rerender(<QuickRegisterDialog open={false} onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+    rerender(<QuickRegisterDialog open onOpenChange={vi.fn()} searchTerm="W-777NEU" />)
+    expect(screen.getByLabelText(qr.vin)).toHaveValue('')
+    expect(screen.getByLabelText(qr.plate)).toHaveValue('W-777NEU')
+    expect(screen.getByLabelText(qr.make)).toHaveValue('')
+  })
+})
