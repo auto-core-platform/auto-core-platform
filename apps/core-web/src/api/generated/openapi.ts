@@ -5377,6 +5377,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/{id}/pickerl-hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleController_hidePickerlVehicle"];
+        delete: operations["VehicleController_unhidePickerlVehicle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/capped-count": {
         parameters: {
             query?: never;
@@ -10343,6 +10359,15 @@ export interface components {
             /** @description Workshop order that already carries the campaign task. */
             workshop_order_id: string | null;
         };
+        /** @enum {string} */
+        PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
+        PickerlHiddenDto: {
+            reason: components["schemas"]["PickerlHideReason"];
+            note: string | null;
+            /** Format: date-time */
+            hidden_at: string;
+            hidden_by: string | null;
+        };
         VehicleResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -10402,6 +10427,8 @@ export interface components {
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -12450,6 +12477,8 @@ export interface components {
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -12513,6 +12542,8 @@ export interface components {
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -15647,6 +15678,10 @@ export interface components {
             actor_member_id: string | null;
             actor_name: string | null;
             phone_consent_allowed: boolean;
+        };
+        HidePickerlVehicleDto: {
+            reason: components["schemas"]["PickerlHideReason"];
+            note?: string;
         };
         VehiclePaginatedResponseDto: {
             data: components["schemas"]["VehicleListItemDto"][];
@@ -30061,6 +30096,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
+                hidden?: "only";
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
@@ -30152,6 +30189,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PickerlContactLogResponseDto"];
                 };
+            };
+        };
+    };
+    VehicleController_hidePickerlVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HidePickerlVehicleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerlHiddenDto"];
+                };
+            };
+        };
+    };
+    VehicleController_unhidePickerlVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
