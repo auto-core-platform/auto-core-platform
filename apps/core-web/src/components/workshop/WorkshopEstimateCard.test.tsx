@@ -406,7 +406,7 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByTestId('estimate-version-1').className).not.toContain('ring-2')
   })
 
-  it('answers an overrun in one step: the revised version is created and its send dialog opens', async () => {
+  it('answers an overrun in one step: the send dialog opens first and the revision is created on confirm', async () => {
     store.versions = [sentVersion('v1', 1)]
     asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
       data: estimate(store.versions, { overrun_warning: OVERRUN_OVER_THRESHOLD, send_enabled: true }),
@@ -419,9 +419,52 @@ describe('WorkshopEstimateCard', () => {
     const banner = screen.getByTestId('estimate-overrun-banner')
     fireEvent.click(within(banner).getByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' }))
 
-    await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Version 2 an Kunden senden?')).toBeTruthy()
+    expect(reviseMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Senden' }))
+    await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
+    await waitFor(() =>
+      expect(sendMutateAsync).toHaveBeenCalledWith({ orderId: ORDER_ID, versionId: 'v2', notifyCustomerByEmail: false }),
+    )
+  })
+
+  it('leaves no new draft version when the revised-send dialog is cancelled', async () => {
+    store.versions = [sentVersion('v1', 1)]
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: OVERRUN_OVER_THRESHOLD, send_enabled: true }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+
+    fireEvent.click(within(screen.getByTestId('estimate-overrun-banner')).getByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(reviseMutateAsync).not.toHaveBeenCalled()
+    expect(sendMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('shows the open sent version in the banner and offers no further revision or notice', () => {
+    store.versions = [sentVersion('v1', 1), sentVersion('v2', 2, { total_gross: '270.00' })]
+    asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
+      data: estimate(store.versions, { overrun_warning: OVERRUN_OVER_THRESHOLD, send_enabled: true }),
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+    render(withClient(card()))
+
+    const banner = screen.getByTestId('estimate-overrun-banner')
+    const pending = within(banner).getByTestId('estimate-overrun-pending')
+    expect(pending.textContent).toMatch(/Version 2 \(.*270,00.*\) gesendet am .*, Antwort des Kunden ausstehend/)
+    expect(within(banner).getByRole('button', { name: 'Bestätigung erfassen' })).toBeTruthy()
+    expect(within(banner).queryByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: 'Kunde informiert' })).toBeNull()
   })
 
   it('offers no one-step revision while customer sending is off', () => {
