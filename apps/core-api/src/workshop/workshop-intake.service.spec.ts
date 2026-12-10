@@ -602,7 +602,11 @@ describe('WorkshopIntakeService', () => {
     });
 
     expect(result.id).toBe('v-1');
-    expect(mockPrisma.vehicle.updateMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.vehicle.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'v-1', vin: 'VIN-1' }),
+      }),
+    );
   });
 
   it('keeps the stored plate when a VIN-only intake matches a known vehicle', async () => {
