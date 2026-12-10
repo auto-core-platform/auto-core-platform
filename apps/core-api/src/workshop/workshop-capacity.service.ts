@@ -22,6 +22,7 @@ import {
   isoMondayOnOrBefore,
   isValidIsoDate,
   parseLocalDate,
+  upcomingIsoMonday,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -66,7 +67,10 @@ export class WorkshopCapacityService {
     );
     const timezone = settings.timezone;
     const today = formatLocalDate(new Date(), timezone);
-    const weekStart = isoMondayOnOrBefore(query.weekStart ?? today);
+    const weekStart =
+      query.weekStart === undefined
+        ? upcomingIsoMonday(today)
+        : isoMondayOnOrBefore(query.weekStart);
     const dates = Array.from({ length: CAPACITY_DAY_COUNT }, (_, index) =>
       addIsoDays(weekStart, index),
     );

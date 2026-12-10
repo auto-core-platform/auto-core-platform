@@ -581,7 +581,7 @@ describe('Workshop capacity week (e2e)', () => {
 
     it('carries an order over to a closed Sunday when that is today', async () => {
       pinClock('2026-10-18T10:00:00.000Z'); // Sunday is a grid column (AUT-1898)
-      const week = await getWeek();
+      const week = await getWeek('?weekStart=2026-10-12');
 
       expect(week.today).toBe('2026-10-18');
       const sunday = cell(week, 'Bay 2', '2026-10-18');
@@ -593,25 +593,33 @@ describe('Workshop capacity week (e2e)', () => {
       });
       expect(sunday.isOverbooked).toBe(true);
     });
-  });
 
-  it('defaults to the Monday of the current week in the site timezone', async () => {
-    const week = await getWeek();
-    const today = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Vienna',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date());
-    const offsetToMonday = (new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7;
-    const expectedMonday = new Date(
-      new Date(`${today}T00:00:00Z`).getTime() - offsetToMonday * 86_400_000,
-    )
-      .toISOString()
-      .slice(0, 10);
+    it('AUT-1909: defaults to the Monday of the current week on a weekday', async () => {
+      pinClock('2026-12-04T10:00:00.000Z'); // Friday
+      const week = await getWeek();
+      expect(week.today).toBe('2026-12-04');
+      expect(week.weekStart).toBe('2026-11-30');
+      expect(week.days.map((day) => day.date)).toContain('2026-12-04');
+    });
 
-    expect(week.today).toBe(today);
-    expect(week.weekStart).toBe(expectedMonday);
+    it('AUT-1909: defaults to the coming week on Sunday, in the site timezone', async () => {
+      pinClock('2026-12-06T17:00:00.000Z'); // Sunday 18:00 Vienna
+      const week = await getWeek();
+      expect(week.today).toBe('2026-12-06');
+      expect(week.weekStart).toBe('2026-12-07');
+    });
+
+    it('AUT-1909: defaults to the coming week on Saturday', async () => {
+      pinClock('2026-12-05T10:00:00.000Z');
+      const week = await getWeek();
+      expect(week.weekStart).toBe('2026-12-07');
+    });
+
+    it('AUT-1909: an explicit weekStart on the weekend still shows its own week', async () => {
+      pinClock('2026-12-06T17:00:00.000Z');
+      const week = await getWeek('?weekStart=2026-12-06');
+      expect(week.weekStart).toBe('2026-11-30');
+    });
   });
 
   it('rejects a malformed or impossible weekStart', async () => {
