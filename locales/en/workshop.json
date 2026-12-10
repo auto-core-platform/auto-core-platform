@@ -1049,7 +1049,12 @@
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
-    }
+    },
+    "existingCustomer": "Existing customer",
+    "searchCustomer": "Search customer (name, phone)",
+    "noCustomers": "No customers found.",
+    "changeCustomer": "Change",
+    "customerRequired": "Select a customer"
   },
   "startService": {
     "title": "Start service",
@@ -1263,6 +1268,7 @@
     "service": "Service",
     "noResults": "No results found.",
     "registerNew": "Register new vehicle",
+    "addVehicle": "+ Vehicle",
     "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
     "openOrder": "Open order",
