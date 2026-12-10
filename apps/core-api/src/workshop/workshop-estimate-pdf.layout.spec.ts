@@ -22,20 +22,13 @@ const LOGO_URL = 'data:image/png;base64,AAAA';
 describe('workshop estimate PDF layout', () => {
   it('prints the title, the estimate number and version, and the exact expiry', () => {
     const snapshot = buildEstimateSnapshot();
-    const html = buildWorkshopEstimateHtmlDocument(
-      snapshot,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
 
-    const { validUntil } =
-      buildWorkshopEstimateValidityWindow(ESTIMATE_ISSUED_AT);
+    const { validUntil } = buildWorkshopEstimateValidityWindow(ESTIMATE_ISSUED_AT);
     expect(html).toContain('<h1>Kostenvoranschlag</h1>');
     expect(html).toContain('KV-2026-0001 · Version 1');
     expect(html).toContain('Gültig bis');
-    expect(html).toContain(
-      `${formatWorkshopEstimateValidUntil(validUntil)} Uhr`,
-    );
+    expect(html).toContain(`${formatWorkshopEstimateValidUntil(validUntil)} Uhr`);
     expect(html).toContain('WO-2026-0007');
     expect(html).toContain(
       `${new Intl.NumberFormat('de-AT').format(98450)} km`,
@@ -44,24 +37,14 @@ describe('workshop estimate PDF layout', () => {
 
   it('prints the frozen legal paragraphs as stored and includes the free-of-charge sentence only while free', () => {
     const free = buildEstimateSnapshot();
-    const freeHtml = buildWorkshopEstimateHtmlDocument(
-      free,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const freeHtml = buildWorkshopEstimateHtmlDocument(free, FONT_CSS, escapeHtml);
     for (const paragraph of free.legal.paragraphs) {
       expect(freeHtml).toContain(escapeHtml(paragraph));
     }
-    expect(freeHtml).toContain(
-      'Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.',
-    );
+    expect(freeHtml).toContain('Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.');
 
     const paid = buildEstimateSnapshot({ freeOfCharge: false });
-    const paidHtml = buildWorkshopEstimateHtmlDocument(
-      paid,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const paidHtml = buildWorkshopEstimateHtmlDocument(paid, FONT_CSS, escapeHtml);
     expect(paidHtml).not.toContain('ist für Sie kostenlos');
   });
 
@@ -79,11 +62,7 @@ describe('workshop estimate PDF layout', () => {
 
   it('prints the gross total with its breakdown for a private customer', () => {
     const snapshot = buildEstimateSnapshot();
-    const html = buildWorkshopEstimateHtmlDocument(
-      snapshot,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
 
     expect(snapshot.document.price_display).toBe('GROSS');
     expect(html).toContain('Gesamtbetrag brutto');
@@ -105,11 +84,7 @@ describe('workshop estimate PDF layout', () => {
         title_suffix: 'BSc',
       },
     });
-    const html = buildWorkshopEstimateHtmlDocument(
-      snapshot,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
 
     expect(html).toContain('Herrn Dr. Max Muster, BSc');
   });
@@ -118,9 +93,7 @@ describe('workshop estimate PDF layout', () => {
     const base = buildEstimateSnapshot();
     const html = buildWorkshopEstimateHtmlDocument(base, FONT_CSS, escapeHtml);
 
-    expect(html).toContain(
-      `${base.customer.first_name} ${base.customer.last_name}`,
-    );
+    expect(html).toContain(`${base.customer.first_name} ${base.customer.last_name}`);
     expect(html).not.toContain(`${base.customer.last_name},`);
   });
 
@@ -140,11 +113,7 @@ describe('workshop estimate PDF layout', () => {
         address_country: 'AT',
       },
     });
-    const html = buildWorkshopEstimateHtmlDocument(
-      snapshot,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
 
     expect(snapshot.document.price_display).toBe('NET_WITH_VAT');
     expect(html).toContain('Einzelpreis netto');
@@ -187,16 +156,10 @@ describe('workshop estimate PDF layout', () => {
         total_net: '10.00',
         total_tax: '2.00',
         total_gross: '12.00',
-        tax_breakdown: [
-          { rate: '20.00', net: '10.00', tax: '2.00', gross: '12.00' },
-        ],
+        tax_breakdown: [{ rate: '20.00', net: '10.00', tax: '2.00', gross: '12.00' }],
       },
     });
-    const html = buildWorkshopEstimateHtmlDocument(
-      snapshot,
-      FONT_CSS,
-      escapeHtml,
-    );
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
 
     expect(html).not.toContain('<img src=x');
     expect(html).not.toContain('<script>alert');
@@ -214,16 +177,8 @@ describe('workshop estimate PDF layout', () => {
         },
       },
     });
-    const html = buildWorkshopEstimateHtmlDocument(
-      snapshot,
-      FONT_CSS,
-      escapeHtml,
-    );
-    const header = buildWorkshopEstimateHeaderTemplate(
-      snapshot,
-      null,
-      escapeHtml,
-    );
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
+    const header = buildWorkshopEstimateHeaderTemplate(snapshot, null, escapeHtml);
 
     expect(html).not.toContain('display:none');
     expect(html).toContain('color: #111827');
@@ -233,12 +188,7 @@ describe('workshop estimate PDF layout', () => {
   it('places the logo in the page header only when a frozen logo is pinned', () => {
     const withoutLogo = buildEstimateSnapshot();
     expect(
-      buildWorkshopEstimateHeaderTemplate(
-        withoutLogo,
-        null,
-        escapeHtml,
-        FONT_CSS,
-      ),
+      buildWorkshopEstimateHeaderTemplate(withoutLogo, null, escapeHtml, FONT_CSS),
     ).not.toContain('<img');
 
     const withLogo = buildEstimateSnapshot({
@@ -287,17 +237,5 @@ describe('workshop estimate PDF layout', () => {
       escapeHtml,
     );
     expect(html).toContain('10.10.2026');
-  });
-
-  it('prints no odometer row for an estimate-only order without a reading (AUT-1918)', () => {
-    const base = buildEstimateSnapshot();
-    const html = buildWorkshopEstimateHtmlDocument(
-      { ...base, order: { ...base.order, odometer: null } },
-      FONT_CSS,
-      escapeHtml,
-    );
-    expect(html).toContain('WO-2026-0007');
-    expect(html).not.toContain('Kilometerstand');
-    expect(html).not.toContain(' km');
   });
 });

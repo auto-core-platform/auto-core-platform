@@ -38,7 +38,9 @@ export function validateCreateOrderInput(
   isScheduled: boolean,
   omitIntakeValues = false,
 ): void {
-  if (isScheduled || omitIntakeValues) {
+  // A phone-booked §57a order is opened before the car is there: the real intake records km and fuel.
+  // An estimate-only order (AUT-1918) has no intake at all.
+  if (isScheduled || dto.createPickerlTask || omitIntakeValues) {
     return;
   }
   // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
@@ -326,7 +328,6 @@ export async function executeCreateWorkshopOrder(
         domainEventStore: services.domainEventStore,
         traceId,
         billToCustomerId,
-        omitIntakeValues,
         afterPromoteScheduledOrder: positionPlan
           ? async (client, orderId) => {
               await positionPlan.fulfillDeferredReservationsOnIntake(
