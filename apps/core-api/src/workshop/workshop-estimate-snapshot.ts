@@ -103,7 +103,7 @@ export type WorkshopEstimateSnapshot = {
   };
   order: {
     order_number: string;
-    odometer: number;
+    odometer: number | null;
   };
   lines: WorkshopEstimateLine[];
   totals: {

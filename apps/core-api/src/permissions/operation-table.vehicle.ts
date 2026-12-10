@@ -34,6 +34,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'VehiclePickerlDueController.hidePickerlVehicle': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehiclePickerlDueController.unhidePickerlVehicle': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleController.findAll': op('vehicle.read', BACK_OFFICE_DEMO, 'tenant'),
   'VehicleController.cappedCount': op(
     'vehicle.read',
@@ -119,6 +129,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'VehicleNoticeController.listOpen': op(
+    'vehicle.notice.plan',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleNoticeController.listOpenMakes': op(
     'vehicle.notice.plan',
     BACK_OFFICE_DEMO,
     'tenant',
@@ -293,6 +308,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'FollowUpController.history': op(
+    'vehicle_stock.gewaehrleistung.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'FollowUpController.record': op('vehicle.update', BACK_OFFICE, 'site'),
   'VehicleStockController.detail': op(
     'vehicle_stock.read',
     BACK_OFFICE_DEMO,

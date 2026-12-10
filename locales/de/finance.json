@@ -658,17 +658,13 @@
       "brandFilter": "Marke",
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
-      "linkPurchaseOrders_one": "{{count}} Bestellung",
-      "linkPurchaseOrders_other": "{{count}} Bestellungen",
-      "linkPurchaseInvoices_one": "{{count}} Eingangsrechnung",
-      "linkPurchaseInvoices_other": "{{count}} Eingangsrechnungen",
-      "linkVehiclePurchases_one": "{{count}} Fahrzeugankauf",
-      "linkVehiclePurchases_other": "{{count}} Fahrzeugankäufe",
-      "linkVendorArticles_one": "{{count}} Artikelzuordnung",
-      "linkVendorArticles_other": "{{count}} Artikelzuordnungen",
-      "deleteBlockedLinks": "Löschen nicht möglich: {{links}}. Erst Verknüpfungen lösen.",
       "deleted": "Lieferant gelöscht",
-      "deleteFailed": "Lieferant konnte nicht gelöscht werden"
+      "deleteFailed": "Lieferant konnte nicht gelöscht werden",
+      "showInactive": "Inaktive anzeigen",
+      "statusInactive": "Inaktiv",
+      "deactivateInstead": "Stattdessen deaktivieren",
+      "deactivated": "Lieferant deaktiviert",
+      "deactivateFailed": "Lieferant konnte nicht deaktiviert werden"
     },
     "detail": {
       "loading": "Lieferantendetails werden geladen…",
@@ -685,9 +681,7 @@
       "vendorNamePlaceholder": "Lieferantenname",
       "addVendorName": "Lieferantennamen hinzufügen",
       "vendorNameAria": "Lieferantenname",
-      "emailPlaceholder": "lieferant@beispiel.at",
-      "addEmail": "E-Mail hinzufügen",
-      "vendorEmailAria": "Lieferanten-E-Mail",
+      "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kontonr.:",
       "accountNumberPlaceholder": "Kontonummer",
       "addAccountNumber": "Kontonummer hinzufügen",
@@ -695,7 +689,6 @@
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "email": "E-Mail",
         "account_number": "Kontonummer"
       },
       "tabs": {
@@ -705,6 +698,7 @@
         "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
+      "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
@@ -716,7 +710,10 @@
         "updated": "Lieferant aktualisiert",
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
-        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden",
+        "deactivated": "Lieferant deaktiviert",
+        "activated": "Lieferant aktiviert",
+        "statusFailed": "Status konnte nicht geändert werden"
       },
       "paymentTerms": {
         "title": "Zahlungsbedingungen",
@@ -734,6 +731,30 @@
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
       },
+      "contacts": {
+        "email": "E-Mail",
+        "phone": "Telefon (Zentrale)",
+        "noPhone": "Kein Telefon hinterlegt",
+        "persons": "Ansprechpartner",
+        "personPhone": "Telefon",
+        "personEmail": "E-Mail",
+        "none": "Keine Ansprechpartner",
+        "edit": "Kontaktdaten bearbeiten",
+        "dialogTitle": "Kontaktdaten bearbeiten",
+        "personN": "Ansprechpartner {{n}}",
+        "name": "Name",
+        "role": "Funktion",
+        "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "add": "Ansprechpartner hinzufügen",
+        "remove": "Entfernen",
+        "saved": "Kontaktdaten gespeichert",
+        "saveFailed": "Kontaktdaten konnten nicht gespeichert werden"
+      },
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv",
+      "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
+      "inactiveHint": "Inaktive Lieferanten fehlen in der Auswahl für neue Bestellungen, Rechnungen und Ankäufe. Bestehende Belege bleiben unverändert.",
       "address": {
         "title": "Anschrift und UID",
         "street": "Straße",
@@ -774,7 +795,17 @@
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
       "createFailed": "Lieferant konnte nicht angelegt werden",
-      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen."
+      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
+      "errors": {
+        "nameRequired": "Name darf nicht leer sein",
+        "accountNumberRequired": "Kontonummer darf nicht leer sein",
+        "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+      },
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "duplicateMatchName": "gleicher Name",
+      "duplicateMatchEmail": "gleiche E-Mail",
+      "openExisting": "Öffnen"
     }
   },
   "purchaseInvoices": {

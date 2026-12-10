@@ -17,10 +17,18 @@ function openingHours() {
   }));
 }
 
-/** 11:00 UTC, `daysAhead` days from now, on the half-hour grid in Vienna in both DST states. */
+/**
+ * 11:00 UTC, `daysAhead` days from now (moved on to Monday-Friday: weekends are not fully open), on the half-hour
+ * grid in Vienna in both DST states.
+ */
 function start(daysAhead: number, minutes = 0): Date {
   const day = new Date(Date.now() + daysAhead * DAY_MS);
+  while ([0, 6].includes(day.getUTCDay())) day.setTime(day.getTime() + DAY_MS);
   day.setUTCHours(11, minutes, 0, 0);
+  // Opening hours cover weekdays only: roll a weekend date forward to Monday.
+  while (day.getUTCDay() === 0 || day.getUTCDay() === 6) {
+    day.setTime(day.getTime() + DAY_MS);
+  }
   return day;
 }
 

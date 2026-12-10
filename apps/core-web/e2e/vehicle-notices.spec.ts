@@ -8,6 +8,7 @@ import { createMockCustomer, createMockListResponse, createMockVehicleListItem, 
 import { watchForErrors } from './utils/vehicle-purchase-mocks'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 
@@ -52,6 +53,13 @@ async function mockVehicle(page: Page) {
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
   await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
   await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+}
+
+/** Answers the side requests of every page (sites, saved views, scope handshake) so error tracking sees only real failures. */
+async function mockPageChrome(page: Page) {
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', { data: [] })
+  await ensureDefaultScopeContextHandshake(page)
 }
 
 /** React catches render errors in its error boundary without a console error: assert the order page really rendered. */
@@ -142,6 +150,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
         }),
       })
     })
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await page.goto('/vehicles/open-campaigns')
 
     await expect(page.getByRole('heading', { name: deVehicles.openCampaigns.title })).toBeVisible()
@@ -153,8 +162,141 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: "Offene Aktionen" filters by a selected make with counts', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    const seen: string[] = []
+    await mockJson(page, '/api/vehicle-notices/open/makes', {
+      data: [
+        { key: 'SKODA', label: 'Skoda', count: 3 },
+        { key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
+      seen.push(route.request().url())
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [{ ...campaign, vehicle: { id: vehicle.id, make: 'Škoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+          total: 1,
+          page: 1,
+          limit: 25,
+        }),
+      })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+    await expect(page.getByRole('option', { name: 'Volkswagen (27)' })).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-make-options-de-375')
+    await page.getByRole('option', { name: 'Skoda (3)' }).click()
+
+    await expect.poll(() => seen.some((url) => url.includes('make=SKODA'))).toBe(true)
+    await expect(page.getByText('Škoda Octavia')).toBeVisible()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'open-campaigns-make-selected-de-375')
+  })
+
+  test('375px: "Offene Aktionen" shows the open order and adds the campaign to it', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    const openOrder = { id: 'ws-open-9', order_number: 'WO-2026-0009', status: 'INTAKE' }
+    const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Fabia', plate: 'W-3301UA', vin: null }
+    let planned = false
+    let posted: unknown = null
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              ...campaign,
+              workshop_order_id: planned ? openOrder.id : null,
+              workshop_order_number: planned ? openOrder.order_number : null,
+              vehicle: vehicleRef,
+              open_order: openOrder,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 25,
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${openOrder.id}/notice-tasks`), (route) => {
+      posted = route.request().postDataJSON()
+      planned = true
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-new' }) })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    const list = page.getByTestId('open-campaigns-list')
+    const orderLink = list.getByRole('link', { name: /WO-2026-0009 \(Annahme\)/ })
+    await expect(orderLink).toHaveAttribute('href', `/workshop/orders/${openOrder.id}`)
+    expect(await controlsShorterThan44(list)).toEqual([])
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'open-campaigns-open-order-de-375')
+    await list.getByRole('button', { name: deVehicles.openCampaigns.addToOrder }).click()
+
+    await expect.poll(() => posted).toEqual({ notice_id: campaign.id })
+    await expect(list.getByRole('link', { name: 'Geplant: Auftrag WO-2026-0009' })).toBeVisible()
+    await expect(list.getByRole('button', { name: deVehicles.openCampaigns.addToOrder })).toHaveCount(0)
+    await attach(page, testInfo, 'open-campaigns-added-to-order-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('375px: "Offene Aktionen" adds the selected campaigns in one step and shows a failure', async ({ page }, testInfo) => {
+    const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/orders/ws-b/notice-tasks' })
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    const plannedKeys = new Set<string>()
+    const rows = () => ['a', 'b', 'c'].map((key, index) => ({
+      ...campaign,
+      workshop_order_id: plannedKeys.has(key) ? `ws-${key}` : null,
+      workshop_order_number: plannedKeys.has(key) ? `WO-${key}` : null,
+      id: `notice-${key}`,
+      title: `Synthetic campaign ${key}`,
+      vehicle: { id: `veh-${key}`, make: 'Skoda', model: 'Fabia', plate: `W-${index}UA`, vin: null },
+      open_order: index < 2 ? { id: `ws-${key}`, order_number: `WO-${key}`, status: 'IN_PROGRESS' } : null,
+    }))
+    const posts: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: rows(), total: 3, page: 1, limit: 25 }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/ws-b/notice-tasks'), (route) => {
+      posts.push('b')
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'planned' }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/ws-a/notice-tasks'), (route) => {
+      posts.push('a')
+      plannedKeys.add('a')
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-a' }) })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    await expect(page.getByRole('checkbox')).toHaveCount(2)
+    await page.getByRole('button', { name: deVehicles.openCampaigns.selectAll }).click()
+    await expect(page.getByRole('button', { name: 'Markierte hinzufügen (2)' })).toBeEnabled()
+    await attach(page, testInfo, 'open-campaigns-bulk-selected-de-375')
+    await page.getByRole('button', { name: 'Markierte hinzufügen (2)' }).click()
+
+    await expect.poll(() => posts).toEqual(['a', 'b'])
+    await expect(page.getByText('1 nicht hinzugefügt.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Geplant: Auftrag WO-a' })).toBeVisible()
+    await attach(page, testInfo, 'open-campaigns-bulk-partial-failure-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('375px: "Offene Aktionen" shows counters per action, filters by action and retrieves done cases', async ({ page }, testInfo) => {
     const seen: URL[] = []
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     const action = {
       external_ref: 'SYN-CAMP-1',
       type: 'CAMPAIGN',
@@ -204,6 +346,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await page.clock.setFixedTime(new Date('2026-12-06T23:30:00Z'))
     const browserErrors = collectBrowserErrors(page)
     const vehicleRef = { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null }
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await mockJson(page, '/api/vehicle-notices/open', {
       data: [
         { ...campaign, id: 'n-rc', type: 'RECALL', title: 'Synthetic recall', external_ref: 'SYN-RC-77', due_date: '2026-11-15', vehicle: vehicleRef },
@@ -237,6 +380,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       page.on('pageerror', (error) => errors.push(error.message))
       page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`))
       const seen: string[] = []
+      await mockJson(page, '/api/vehicle-notices/open/makes', { data: [{ key: 'VOLKSWAGEN', label: 'Volkswagen', count: 27 }] })
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) => {
         seen.push(route.request().url())
         return route.fulfill({
@@ -252,9 +396,10 @@ test.describe('Vehicle notices (AUT-642)', () => {
       })
       await page.goto('/vehicles/open-campaigns')
 
-      await page.getByLabel(deVehicles.openCampaigns.filters.make).fill('VW')
+      await page.getByRole('combobox', { name: deVehicles.openCampaigns.filters.make }).click()
+      await page.getByRole('option', { name: 'Volkswagen (27)' }).click()
       await page.getByLabel(deVehicles.openCampaigns.filters.search).fill(term)
-      await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VW'))).toBe(true)
+      await expect.poll(() => seen.some((url) => url.includes(`search=${term}`) && url.includes('make=VOLKSWAGEN'))).toBe(true)
       await expect(page.getByText(campaign.title)).toBeVisible()
       await expect(page.getByText('VW Golf')).toBeVisible()
       await expectNoPageScroll(page)
@@ -264,6 +409,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
   }
 
   test('375px: "Offene Aktionen" shows the empty state', async ({ page }) => {
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await mockJson(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 })
     await page.goto('/vehicles/open-campaigns')
 
@@ -271,6 +417,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
   })
 
   test('375px: "Offene Aktionen" shows the error state', async ({ page }) => {
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
     await mockJson(page, '/api/vehicle-notices/open', { message: 'down' }, 500)
     await page.goto('/vehicles/open-campaigns')
 
@@ -424,6 +571,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
       await expect(dialog).toBeVisible()
       await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
+      await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
       return dialog
     }
 
@@ -521,6 +669,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await dialog.getByPlaceholder(deWorkshop.orderIntake.searchPlaceholder).fill('Skoda')
       await dialog.getByRole('button', { name: /Skoda Octavia/ }).click()
       await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')
+      await dialog.getByLabel(deWorkshop.orderIntake.fuelPlaceholder).fill('50')
 
       const boxes = dialog.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
       await expect(boxes).toHaveCount(2)

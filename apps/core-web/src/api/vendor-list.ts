@@ -19,30 +19,32 @@ export function isVendorCursorEligible(query: DataTableQueryParams): boolean {
 /** Column id of the brand facet; its URL form is `filter_supportedBrands=1,2` (brand ids). */
 export const VENDOR_BRAND_FILTER_FIELD = 'supportedBrands'
 
-function vendorFilters(query: DataTableQueryParams) {
+function vendorFilters(query: DataTableQueryParams, includeInactive: boolean) {
   return {
     search: resolveListSearch(query, ['name']) || undefined,
     brandIds: query.filters.find((filter) => filter.field === VENDOR_BRAND_FILTER_FIELD)?.value || undefined,
+    includeInactive: includeInactive ? 'true' : undefined,
   }
 }
 
-function vendorEpisodeKey(query: DataTableQueryParams) {
+function vendorEpisodeKey(query: DataTableQueryParams, includeInactive: boolean) {
   return JSON.stringify({
-    search: vendorFilters(query).search ?? '',
-    brandIds: vendorFilters(query).brandIds ?? '',
+    search: vendorFilters(query, includeInactive).search ?? '',
+    brandIds: vendorFilters(query, includeInactive).brandIds ?? '',
+    includeInactive,
     sortField: query.sortField ?? '',
     sortDirection: query.sortDirection ?? '',
   })
 }
 
-function useVendorCursorList(query: DataTableQueryParams, enabled: boolean) {
-  const filters = vendorFilters(query)
+function useVendorCursorList(query: DataTableQueryParams, enabled: boolean, includeInactive: boolean) {
+  const filters = vendorFilters(query, includeInactive)
   const params = { ...filters, sortField: query.sortField, sortDirection: query.sortDirection }
   return useCursorList<Vendor>({
     enabled,
     path: '/api/vendors',
     countPath: '/api/vendors/capped-count',
-    semanticEpisodeKey: vendorEpisodeKey(query),
+    semanticEpisodeKey: vendorEpisodeKey(query, includeInactive),
     listKey: vendorKeys.cursorList(params),
     countKey: vendorKeys.cappedCount(filters),
     params,
@@ -55,12 +57,12 @@ function useVendorCursorList(query: DataTableQueryParams, enabled: boolean) {
  * cap 2,000, "1.000+" only when the count is capped); email and account number sorts keep offset pages.
  * Only the active mode requests.
  */
-export function useVendorListState(query: DataTableQueryParams) {
+export function useVendorListState(query: DataTableQueryParams, includeInactive = false) {
   const sortEligible = isVendorCursorEligible(query)
-  const cursorList = useVendorCursorList(query, sortEligible)
+  const cursorList = useVendorCursorList(query, sortEligible, includeInactive)
   const offsetLatched = cursorList.tableProps.scopeOffsetLatch === true
   const infiniteMode = sortEligible && !offsetLatched
-  const episodeKey = vendorEpisodeKey(query)
+  const episodeKey = vendorEpisodeKey(query, includeInactive)
   const offset = useOffsetLatchPage(episodeKey, offsetLatched, query.page)
   const scope = useOffsetScopeGate(vendorKeys.lists())
   const offsetList = useVendors(
@@ -70,6 +72,7 @@ export function useVendorListState(query: DataTableQueryParams) {
       offsetEpisodeKey: episodeKey,
       fresh: offset.handoffPending,
       scopeDigest: scope.digest,
+      includeInactive,
     },
   )
   if (infiniteMode) {

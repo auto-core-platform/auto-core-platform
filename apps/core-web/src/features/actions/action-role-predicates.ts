@@ -129,6 +129,11 @@ export function canOpenEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.read')
 }
 
+/** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */
+export function canFollowUpEstimate(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.estimate.send')
+}
+
 export function canOpenWorkshopOrder(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
 }
@@ -283,6 +288,11 @@ export function canUpdateVendor(access: Access | null | undefined): boolean {
 /** Mirrors backend `vendor.delete`. */
 export function canDeleteVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.delete')
+}
+
+/** The data import lives in the admin-only settings tab; offer its entry points only to members who can open it (AUT-1844). */
+export function canOpenDataImport(access: Access | null | undefined): boolean {
+  return can(access, 'member.update')
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */

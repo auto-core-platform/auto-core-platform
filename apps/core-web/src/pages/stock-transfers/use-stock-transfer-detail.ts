@@ -144,9 +144,13 @@ export function useRequestActions(id: string, inputs: TransferLineInputs) {
     cancelReason,
     setCancelReason,
     approvePending: approveMutation.isPending,
-    approve: (transfer: StockTransfer) => {
+    approve: (transfer: StockTransfer, qtyOverride?: Record<string, string>) => {
       if (approveMutation.isPending) return
-      const lines = buildApproveLines(transfer, inputs.approveQtyByLine, inputs.sourceLocationByLine)
+      const lines = buildApproveLines(
+        transfer,
+        { ...inputs.approveQtyByLine, ...qtyOverride },
+        inputs.sourceLocationByLine,
+      )
       if (!lines) {
         toast.error(t('inventory:stockTransfers.detail.toast.approveQtyInvalid'))
         return

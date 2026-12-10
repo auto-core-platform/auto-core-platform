@@ -32,6 +32,14 @@ async function mockOnlineBooking(
   options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean; openRequestCount?: number },
 ) {
   const state = { enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
+  // The menu counter (AUT-1885) asks for the open-request summary on every page.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ count: state.enabled ? state.openRequestCount : 0, nextExpiresAt: null }),
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { enabled?: boolean }

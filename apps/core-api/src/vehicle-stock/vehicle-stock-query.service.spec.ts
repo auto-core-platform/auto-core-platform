@@ -1,3 +1,4 @@
+import type { AuditService } from '../audit/audit.service.js';
 import type { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
@@ -39,8 +40,14 @@ describe('VehicleStockQueryService', () => {
     vehicleListing: { findFirst: jest.Mock };
     storageLocation: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock };
+    auditLog: { findMany: jest.Mock };
+    user: { findFirst: jest.Mock };
   };
-  let tenantContext: { getTenantId: jest.Mock };
+  let audit: { recordTenantMutation: jest.Mock };
+  let tenantContext: {
+    getTenantId: jest.Mock;
+    getAuthenticatedUser: jest.Mock;
+  };
   let siteContext: { getSiteId: jest.Mock };
 
   beforeEach(() => {
@@ -72,14 +79,21 @@ describe('VehicleStockQueryService', () => {
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
       },
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
     };
-    tenantContext = { getTenantId: jest.fn().mockResolvedValue(tenantId) };
+    audit = { recordTenantMutation: jest.fn() };
+    tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(tenantId),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: 'fb-1' }),
+    };
     siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
     service = new VehicleStockQueryService(
       prisma as unknown as PrismaService,
       tenantContext as unknown as TenantContextService,
       siteContext as unknown as SiteContextService,
       {} as ScopeContextSnapshotService,
+      audit as unknown as AuditService,
     );
   });
 
@@ -646,6 +660,176 @@ describe('VehicleStockQueryService', () => {
       expect(result.data.reserved_for_customer_id).toBeNull();
       expect(result.data.stock_status).toBe(VehicleStockStatus.IN_STOCK);
       expect(result.where.stock_status).toBe(VehicleStockStatus.RESERVED);
+    });
+    describe('reservation details (AUT-1703)', () => {
+      beforeEach(() => {
+        prisma.customer.findFirst.mockResolvedValue({
+          id: 'cust-1',
+          first_name: 'Susi',
+          last_name: 'Sorglos',
+          company_name: null,
+        });
+        prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
+      });
+
+      it('stores validity, note, deposit and creator and journals the reservation', async () => {
+        prisma.vehicle.findFirst
+          .mockResolvedValueOnce({
+            id: 'v-1',
+            inventory_role: VehicleInventoryRole.USED,
+            stock_status: VehicleStockStatus.IN_STOCK,
+            reserved_for_customer_id: null,
+          })
+          .mockResolvedValueOnce({
+            id: 'v-1',
+            inventory_role: VehicleInventoryRole.USED,
+            stock_status: VehicleStockStatus.RESERVED,
+            ledger_entries: [],
+            sales: [],
+          });
+
+        await service.patch('v-1', {
+          reserved_for_customer_id: 'cust-1',
+          reserved_until: '2026-12-12',
+          reservation_note: ' Finanzierung in Prüfung ',
+          reservation_deposit: 500,
+        });
+
+        expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              reserved_for_customer_id: 'cust-1',
+              reserved_until: new Date('2026-12-12T00:00:00.000Z'),
+              reservation_note: 'Finanzierung in Prüfung',
+              reservation_deposit: 500,
+              reserved_by_user_id: 'user-1',
+              reserved_at: expect.any(Date),
+            }),
+          }),
+        );
+        expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+          expect.objectContaining({
+            entityType: 'VehicleReservation',
+            entityId: 'v-1',
+            actorUserId: 'user-1',
+            diff: { event: 'RESERVED' },
+            after: expect.objectContaining({
+              customer_name: 'Susi Sorglos',
+              reserved_until: '2026-12-12',
+              deposit: '500.00',
+            }),
+          }),
+          expect.anything(),
+        );
+      });
+
+      it('journals a change of customer with the previous reservation', async () => {
+        prisma.vehicle.findFirst
+          .mockResolvedValueOnce({
+            id: 'v-1',
+            inventory_role: VehicleInventoryRole.USED,
+            stock_status: VehicleStockStatus.RESERVED,
+            reserved_for_customer_id: 'cust-0',
+            reserved_for_customer: {
+              first_name: 'Max',
+              last_name: 'Muster',
+              company_name: null,
+            },
+          })
+          .mockResolvedValueOnce({
+            id: 'v-1',
+            inventory_role: VehicleInventoryRole.USED,
+            ledger_entries: [],
+            sales: [],
+          });
+
+        await service.patch('v-1', { reserved_for_customer_id: 'cust-1' });
+
+        expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+          expect.objectContaining({
+            diff: { event: 'RESERVATION_CHANGED' },
+            before: expect.objectContaining({ customer_name: 'Max Muster' }),
+            after: expect.objectContaining({ customer_name: 'Susi Sorglos' }),
+          }),
+          expect.anything(),
+        );
+      });
+
+      it('clears all reservation columns and journals the release', async () => {
+        prisma.vehicle.findFirst
+          .mockResolvedValueOnce({
+            id: 'v-1',
+            inventory_role: VehicleInventoryRole.USED,
+            stock_status: VehicleStockStatus.RESERVED,
+            reserved_for_customer_id: 'cust-1',
+            reserved_until: new Date('2026-12-12T00:00:00.000Z'),
+          })
+          .mockResolvedValueOnce({
+            id: 'v-1',
+            inventory_role: VehicleInventoryRole.USED,
+            ledger_entries: [],
+            sales: [],
+          });
+
+        await service.patch('v-1', { reserved_for_customer_id: null });
+
+        expect(prisma.vehicle.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              reserved_for_customer_id: null,
+              reserved_until: null,
+              reservation_note: null,
+              reservation_deposit: null,
+              reserved_by_user_id: null,
+              stock_status: VehicleStockStatus.IN_STOCK,
+            }),
+          }),
+        );
+        expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+          expect.objectContaining({ diff: { event: 'RESERVATION_RELEASED' } }),
+          expect.anything(),
+        );
+      });
+
+      it('does not journal a patch that leaves the reservation alone', async () => {
+        prisma.vehicle.findFirst.mockResolvedValue({
+          id: 'v-1',
+          inventory_role: VehicleInventoryRole.USED,
+          stock_status: VehicleStockStatus.IN_STOCK,
+          ledger_entries: [],
+          sales: [],
+        });
+
+        await service.patch('v-1', { color: 'Blue' });
+
+        expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('expired reservation filter', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+        jest.setSystemTime(new Date('2026-12-09T23:30:00.000Z'));
+      });
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      it('lists RESERVED vehicles whose validity day is before today in Vienna', async () => {
+        prisma.vehicle.count.mockResolvedValue(0);
+        prisma.vehicle.findMany.mockResolvedValue([]);
+
+        await service.list({ stock_status: 'RESERVATION_EXPIRED' });
+
+        expect(prisma.vehicle.count).toHaveBeenCalledWith({
+          where: expect.objectContaining({
+            tenant_id: tenantId,
+            stock_status: VehicleStockStatus.RESERVED,
+            reserved_until: { lt: new Date('2026-12-10T00:00:00.000Z') },
+          }),
+        });
+        expect(prisma.vehiclePurchase.count).not.toHaveBeenCalled();
+      });
     });
   });
 });

@@ -201,6 +201,8 @@ function resolveSchedule(
   return resolved;
 }
 
+const UNASSIGNED_ROW_KEY = 'unassigned';
+
 function createAccumulator(
   key: string,
   period: string,
@@ -277,6 +279,7 @@ function workshopOrderSelect(tenantId: string) {
   return {
     select: {
       id: true,
+      order_number: true,
       mechanic_id: true,
       tasks: {
         where: { tenant_id: tenantId },
@@ -310,6 +313,9 @@ type ReportBuckets = {
   mechanics: Map<string, MetricAccumulator>;
   periods: Map<string, MetricAccumulator>;
   reportMechanicIds: Set<string>;
+  /** Invoiced work no mechanic can be assigned to (mechanic grouping only). */
+  unassigned: MetricAccumulator;
+  unassignedOrders: Map<string, string>;
 };
 
 type InvoiceAmounts = {
@@ -383,6 +389,13 @@ function createBuckets(
       ]),
     ),
     reportMechanicIds: new Set<string>(),
+    unassigned: createAccumulator(
+      UNASSIGNED_ROW_KEY,
+      rangeLabel(query),
+      null,
+      null,
+    ),
+    unassignedOrders: new Map<string, string>(),
   };
 }
 
@@ -621,6 +634,7 @@ function addInvoiceAmounts(
 /** Shares an invoice by labor hours; without labor hours revenue is split evenly and no hours are sold. */
 function addInvoiceToMechanics(
   buckets: ReportBuckets,
+  order: ReportOrder,
   laborByMechanic: Map<string, Prisma.Decimal>,
   period: string,
   amounts: InvoiceAmounts,
@@ -628,6 +642,18 @@ function addInvoiceToMechanics(
   orderDelta = 1,
 ): void {
   const allocations = [...laborByMechanic.entries()];
+  if (allocations.length === 0) {
+    addInvoiceAmounts(
+      buckets.unassigned,
+      amounts,
+      decimal(totalNet),
+      orderDelta,
+    );
+    if (orderDelta > 0) {
+      buckets.unassignedOrders.set(order.id, order.order_number);
+    }
+    return;
+  }
   const assignedLaborHours = allocations.reduce(
     (total, [, hours]) => total.plus(hours),
     new Prisma.Decimal(0),
@@ -686,6 +712,7 @@ function addInvoices(
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
+        order,
         laborByMechanic,
         period,
         amounts,
@@ -791,6 +818,7 @@ function addCreditNotes(
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
+        order,
         laborHoursByMechanic(buckets, order),
         period,
         amounts,
@@ -804,12 +832,24 @@ function addCreditNotes(
   }
 }
 
+function hasUnassignedShare(accumulator: MetricAccumulator): boolean {
+  return (
+    accumulator.closedOrders !== 0 ||
+    !accumulator.soldHours.isZero() ||
+    !accumulator.revenue.isZero()
+  );
+}
+
 function reportEntries(buckets: ReportBuckets): MetricAccumulator[] {
-  return buckets.query.groupBy === 'mechanic'
-    ? [...buckets.mechanics.entries()]
-        .filter(([employeeId]) => buckets.reportMechanicIds.has(employeeId))
-        .map(([, accumulator]) => accumulator)
-    : [...buckets.periods.values()];
+  if (buckets.query.groupBy !== 'mechanic') {
+    return [...buckets.periods.values()];
+  }
+  const mechanics = [...buckets.mechanics.entries()]
+    .filter(([employeeId]) => buckets.reportMechanicIds.has(employeeId))
+    .map(([, accumulator]) => accumulator);
+  return hasUnassignedShare(buckets.unassigned)
+    ? [...mechanics, buckets.unassigned]
+    : mechanics;
 }
 
 /** Sums the rows, then takes sold hours, revenue and orders from all invoices (unassigned work included). */
@@ -917,6 +957,9 @@ export class WorkshopKpiReportsService {
         timezone: site.timezone,
         groupBy: query.groupBy,
         unassigned_mechanic_count: employeesMissingSite.size,
+        unassigned_orders: [...buckets.unassignedOrders.entries()].map(
+          ([id, orderNumber]) => ({ id, order_number: orderNumber }),
+        ),
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,

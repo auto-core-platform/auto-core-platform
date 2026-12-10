@@ -1,8 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, Matches } from 'class-validator';
+import { IsOptional, IsUUID, Matches } from 'class-validator';
 
 export type WorkshopCapacityOrderStatus =
   'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+
+export type WorkshopCapacityHoursSource = 'POSITIONS' | 'APPOINTMENT';
+const WORKSHOP_CAPACITY_HOURS_SOURCES = ['POSITIONS', 'APPOINTMENT'];
 
 export class WorkshopCapacityQueryDto {
   @ApiPropertyOptional({
@@ -15,6 +18,16 @@ export class WorkshopCapacityQueryDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'weekStart must be YYYY-MM-DD' })
   weekStart?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description:
+      'View filter: show this site instead of the active site. The caller needs an active membership of the site (403 otherwise). The stored active site is never changed.',
+  })
+  @IsOptional()
+  @IsUUID()
+  siteId?: string;
 }
 
 export class WorkshopCapacityOrderDto {
@@ -38,6 +51,14 @@ export class WorkshopCapacityOrderDto {
     description: "This day's share of the order's LABOR hours.",
   })
   plannedLaborHours!: number;
+
+  @ApiProperty({
+    enum: WORKSHOP_CAPACITY_HOURS_SOURCES,
+    example: 'POSITIONS',
+    description:
+      'POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts.',
+  })
+  plannedHoursSource!: WorkshopCapacityHoursSource;
 
   @ApiProperty({
     example: 2,
