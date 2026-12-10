@@ -1,11 +1,11 @@
 import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 import {
   PayloadTooLargeException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const MAX_PROCESS_MEMORY_BYTES = 256 * 1024 * 1024;
