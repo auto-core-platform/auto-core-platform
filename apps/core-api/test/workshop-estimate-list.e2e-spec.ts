@@ -434,7 +434,10 @@ describe('Workshop estimates list (e2e)', () => {
   });
 
   /** GET and POST on the follow-up routes of a version this session must not see: 404, and nothing is written. */
-  async function expectFollowUpHidden(versionId: string, auth: object) {
+  async function expectFollowUpHidden(
+    versionId: string,
+    auth: Record<string, string>,
+  ) {
     const route = `/api/workshop/estimates/${versionId}/follow-ups`;
     const before = await prisma.followUpEntry.count({
       where: { workshop_estimate_version_id: versionId },
