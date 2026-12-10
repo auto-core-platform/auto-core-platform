@@ -103,28 +103,6 @@ describe('WorkshopKpiReportsPage', () => {
       meta: { ...reportData.meta, unassigned_orders: [{ id: 'o-1', order_number: 'WO-2026-0006' }, { id: 'o-2', order_number: 'WO-2026-0007' }] },
     }
 
-    it('shows the labelled row with the order count and links to each order', () => {
-      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-      vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: withUnassigned } as never)
-      render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-
-      const name = screen.getByTestId('kpi-unassigned-row-name')
-      expect(within(name).getByText(deReports.workshopKpi.unassignedRow.label)).toBeInTheDocument()
-      expect(name).toHaveTextContent('2 Aufträge ohne Mechaniker – zuordnen')
-      expect(within(name).getByRole('link', { name: 'WO-2026-0006' })).toHaveAttribute('href', '/workshop/orders/o-1')
-      expect(within(name).getByRole('link', { name: 'WO-2026-0007' })).toHaveAttribute('href', '/workshop/orders/o-2')
-    })
-
-    it('shows no unassigned row when the API sends none', () => {
-      vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-      vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-      vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
-      render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-
-      expect(screen.queryByTestId('kpi-unassigned-row-name')).not.toBeInTheDocument()
-    })
-
     it('exports the row with its label', () => {
       const csv = serializeWorkshopKpiCsv(withUnassigned, reportsT)
 

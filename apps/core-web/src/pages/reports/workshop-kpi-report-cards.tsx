@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { DateField } from '@/components/ui/date-field'
@@ -96,6 +96,9 @@ const MAX_UNASSIGNED_ORDER_LINKS = 5
 
 function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
   const { t } = useTranslation(['reports', 'common'])
+  const [expanded, setExpanded] = useState(false)
+  const visible = expanded ? orders : orders.slice(0, MAX_UNASSIGNED_ORDER_LINKS)
+  const hidden = orders.length - visible.length
 
   return (
     <div data-testid="kpi-unassigned-row-name">
@@ -103,7 +106,7 @@ function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
       {orders.length > 0 && (
         <div className="flex flex-wrap gap-x-3 text-xs">
           <span className="self-center">{t('workshopKpi.unassignedRow.assign', { count: orders.length })}:</span>
-          {orders.slice(0, MAX_UNASSIGNED_ORDER_LINKS).map((order) => (
+          {visible.map((order) => (
             <Link
               key={order.id}
               to={`/workshop/orders/${order.id}`}
@@ -112,8 +115,10 @@ function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
               {order.order_number}
             </Link>
           ))}
-          {orders.length > MAX_UNASSIGNED_ORDER_LINKS && (
-            <span className="self-center">+{orders.length - MAX_UNASSIGNED_ORDER_LINKS}</span>
+          {hidden > 0 && (
+            <button type="button" className="inline-flex min-h-11 items-center text-primary underline" onClick={() => setExpanded(true)}>
+              +{hidden}
+            </button>
           )}
         </div>
       )}
