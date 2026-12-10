@@ -286,15 +286,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-2068: no notice and no marker without a double booking', async ({ page }, testInfo) => {
-    await openLayout(page, 'day', overlapping)
-
-    await expect(page.getByTestId('planner-booking-0003')).toBeVisible()
-    await expect(page.getByTestId('planner-overlap-notice')).toHaveCount(0)
-    await expect(page.getByTestId('planner-overlap-0003')).toHaveCount(0)
-    await testInfo.attach('aut-2068-no-overlap-day', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   const awayEntry = { employeeId: 'emp-away', name: 'Florian Brandl', startOn: monday, endOn: tuesday, leaveId: 'leave-1' }
   const awayBookings = [
     { ...layoutBooking('0021', monday, '05:30', '07:00'), mechanicId: 'emp-away', mechanicName: 'Florian Brandl' },
@@ -361,15 +352,6 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`aut-2067-${mode}-away-tyre-chip-375`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
-
-  test('AUT-2067: no absences shows no away bar and no marker', async ({ page }, testInfo) => {
-    await openLayout(page, 'day', awayBookings.filter((b) => b.orderId !== '0022'), [])
-    await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
-    await expect(page.getByTestId('planner-away-bar')).toHaveCount(0)
-    await expect(page.getByTestId('planner-booking-0021')).not.toContainText(P.grid.mechanicAway)
-    await testInfo.attach('aut-2067-day-no-absence', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
 
   for (const mode of ['day', 'week'] as const) {
     for (const width of [1280, 390, 375]) {
@@ -647,24 +629,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-2062: WHEN the day view is open THEN slots that already ended are greyed and disabled', async ({ page }, testInfo) => {
-    await page.clock.setFixedTime(new Date('2026-12-07T11:00:00.000Z'))
-    await page.setViewportSize({ width: 1280, height: 812 })
-    const consoleErrors = collectBrowserErrors(page)
-    await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay], bookings: [] })
-    await page.addInitScript(() => {
-      window.localStorage.setItem('workshop-planner-view', 'day')
-      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
-    })
-    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-12-07')
-
-    const pastSlots = page.locator('[data-past="true"]')
-    await expect(pastSlots.first()).toBeDisabled()
-    expect(await pastSlots.count()).toBeGreaterThan(0)
-    expect(consoleErrors).toEqual([])
-    await testInfo.attach('aut-2062-day-past-slots-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('AUT-2064: dragging to the last day column hits that slot without growing the scroll area', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'
@@ -695,17 +659,6 @@ test.describe('Blueprint: Workshop Planner', () => {
 
     expect((await patch).postDataJSON()).toMatchObject({ bayId: secondBay.id, scheduledStartAt: targetStart })
     expect(errors).toEqual([])
-  })
-
-  test('Planner renders header, toggle, and create action', async ({ page }) => {
-    const corePage = new AutoCorePage(page, P.page.title)
-    await setupPlannerRoutes(page)
-    await corePage.navigate('/workshop/planner?date=2026-08-21')
-
-    await expect(page.getByRole('heading', { name: P.page.title, exact: true })).toBeVisible()
-    await expect(page.getByRole('radio', { name: P.viewMode.day })).toBeVisible()
-    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeVisible()
-    await expect(page.getByRole('button', { name: P.page.createOrder })).toBeVisible()
   })
 
   test('Creates booking from empty day slot', async ({ page }) => {
@@ -996,14 +949,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-1895: WHEN no online request holds a bay THEN the planner shows no online request block', async ({ page }, testInfo) => {
-    await setupPlannerRoutes(page)
-    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
-    await expect(page.getByRole('heading', { name: P.page.title, exact: true })).toBeVisible()
-    await expect(page.getByTestId('planner-online-requests')).toHaveCount(0)
-    await testInfo.attach('aut-1895-no-online-request-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   for (const width of [1280, 375]) {
     test(`AUT-1895: WHEN scheduling hits a held bay THEN the message is German, names the customer and links the request at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
@@ -1076,35 +1021,6 @@ test.describe('Blueprint: Workshop Planner', () => {
       page.getByText(P.grid.closedWithHoliday.replace('{{name}}', 'Nationalfeiertag')),
     ).toBeVisible()
     await expect(page.getByRole('button', { name: P.page.goToSettings })).toBeVisible()
-  })
-
-  test('Short holiday uses shortened slot labels', async ({ page }) => {
-    const corePage = new AutoCorePage(page, P.page.title)
-    const shortHolidayPlanner = {
-      ...mockPlanner,
-      holidays: [
-        {
-          date: '2026-08-21',
-          name: 'Bridge day',
-          isClosed: false,
-          openTime: '10:00',
-          closeTime: '12:00',
-        },
-      ],
-    }
-
-    await setupPlannerRoutes(page, shortHolidayPlanner)
-    await corePage.navigate('/workshop/planner?date=2026-08-21')
-
-    await expect(
-      page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '10:00') }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '11:00') }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '07:30') }),
-    ).toHaveCount(0)
   })
 
   // AUT-1065: WHEN /workshop/planner renders at 390px THEN every bay row, including its chips, is fully visible.

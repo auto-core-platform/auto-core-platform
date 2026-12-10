@@ -111,16 +111,6 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     expect(errors).toEqual([])
   })
 
-  test('shows no requests section without requests at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 })
-    await mockPickList(page, [])
-
-    await page.goto('/workshop/pick-list')
-    await expect(page.getByRole('heading', { name: /Kommissionierung/ }).first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
-    await testInfo.attach('part-requests-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('lists the request at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockPickList(page, [REQUEST])

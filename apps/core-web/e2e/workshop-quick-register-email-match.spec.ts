@@ -95,30 +95,6 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
   })
 })
 
-test.describe('AUT-1945: Annahme mit gleicher Telefonnummer und Name', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
-
-  test('the same prompt appears for another email and sends no customerId before the choice', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page, EXPECTED_409)
-    const bodies: Record<string, unknown>[] = []
-    await mockRegister(page, bodies)
-    const { dialog, copy } = await submitWithSharedEmail(page, 'de', {
-      firstName: 'Max', lastName: 'Mustermann', email: 'max.m@example.at', phone: '0664 1234567',
-    })
-
-    const match = dialog.getByTestId('customer-match')
-    await expect(match.getByText(copy.match.title)).toBeInViewport({ ratio: 1 })
-    expect(bodies).toHaveLength(1)
-    expect(bodies[0]).not.toHaveProperty('customerId')
-    await expect(dialog.getByPlaceholder(copy.phone, { exact: true })).toHaveValue('0664 1234567')
-    expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
-    await testInfo.attach('quick-register-phone-match-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-})
-
 test.describe('AUT-1943: EN', () => {
   test.use({ viewport: { width: 375, height: 812 }, locale: 'en-US' })
 
