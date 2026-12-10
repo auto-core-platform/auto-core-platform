@@ -68,12 +68,19 @@ test.describe('Workshop board search', () => {
     await expect(page).toHaveURL(/[?&]q=/)
   }
 
-  for (const query of ['W-90UA', 'W 90 UA', 'Pichler', '0004']) {
-    test(`WHEN "${query}" is typed THEN only WO-2026-0004 is highlighted`, async ({ page }) => {
+  const queries = [
+    { query: 'W-90UA', name: 'board-search-plate-dash-de-1280' },
+    { query: 'W 90 UA', name: 'board-search-plate-spaces-de-1280' },
+    { query: 'Pichler', name: 'board-search-customer-de-1280' },
+    { query: '0004', name: 'board-search-order-number-de-1280' },
+  ]
+  for (const { query, name } of queries) {
+    test(`WHEN "${query}" is typed THEN only WO-2026-0004 is highlighted`, async ({ page }, testInfo) => {
       const errors = await openBoard(page)
       await page.getByRole('searchbox', { name: search.label }).fill(query)
       await expectOnlyClioHighlighted(page)
       expect(errors).toEqual([])
+      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
