@@ -1,13 +1,9 @@
 import * as React from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
-import { readWorkshopBoardViewMode } from './workshop-board-view-mode'
+import { parseWorkshopBoardViewMode, readWorkshopBoardViewMode } from './workshop-board-view-mode'
 
 const QUERY_MAX_LENGTH = 100
-
-function parseView(value: string | null): BoardViewMode | null {
-  return value === 'mechanic' || value === 'bay' ? value : null
-}
 
 /**
  * Board view, search and filters live in the URL (`?view=`, `?q=`, `?parts=waiting`, `?overdue=1`), so reload, back
@@ -15,7 +11,7 @@ function parseView(value: string | null): BoardViewMode | null {
  */
 export function useWorkshopBoardUrlState() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const urlView = parseView(searchParams.get('view'))
+  const urlView = parseWorkshopBoardViewMode(searchParams.get('view'))
 
   const update = React.useCallback(
     (key: string, value: string | null, replace: boolean) => {

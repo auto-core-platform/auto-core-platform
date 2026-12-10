@@ -51,6 +51,11 @@ import {
   WorkshopPdfGenerationResponseDto,
 } from './dto/index.js';
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
+import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
+import {
+  CreateWorkshopEstimateQuoteDto,
+  WorkshopEstimateQuoteResponseDto,
+} from './dto/create-workshop-estimate-quote.dto.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
@@ -80,6 +85,7 @@ async function servePdfDownload(
 export class WorkshopEstimateController {
   constructor(
     private readonly estimates: WorkshopEstimateService,
+    private readonly quotes: WorkshopEstimateQuoteService,
     private readonly pdfService: WorkshopEstimatePdfService,
     private readonly approvals: WorkshopEstimateApprovalService,
     private readonly overrunNotices: WorkshopOverrunNoticeService,
@@ -92,6 +98,13 @@ export class WorkshopEstimateController {
   @ApiOkResponse({ type: WorkshopMechanicFindingListResponseDto })
   listMechanicFindings(@Param('id') id: string) {
     return this.mechanicFindings.listForOrder(id);
+  }
+
+  /** AUT-1918: customer and vehicle in, order and estimate out; no intake values needed. */
+  @Post('estimates')
+  @ApiCreatedResponse({ type: WorkshopEstimateQuoteResponseDto })
+  createQuote(@Body() body: CreateWorkshopEstimateQuoteDto) {
+    return this.quotes.create(body);
   }
 
   @Post('orders/:id/estimates')

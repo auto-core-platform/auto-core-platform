@@ -56,7 +56,13 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
                   aria-label={`${bayLabel}, ${formatDateLabel(cell.date, week.timezone)}`}
                   className="border-b border-border p-1 align-top"
                 >
-                  <CapacityCell cell={cell} bayName={bay.name} timezone={week.timezone} inactive={bay.isActive === false} />
+                  <CapacityCell
+                    cell={cell}
+                    bayName={bay.name}
+                    timezone={week.timezone}
+                    inactive={bay.isActive === false}
+                    isPast={cell.date < week.today}
+                  />
                 </TableCell>
               ))}
             </TableRow>

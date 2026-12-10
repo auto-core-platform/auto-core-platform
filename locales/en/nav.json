@@ -154,6 +154,7 @@
       "workshopOrder": "Workshop orders",
       "mechanicTask": "My tasks",
       "appointment": "Appointments",
+      "bookingRequest": "Online requests",
       "estimate": "Estimates",
       "salesOrder": "Sales orders",
       "vehicleSale": "Vehicle sales",
@@ -237,6 +238,10 @@
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
+      },
+      "createEstimate": {
+        "label": "New estimate",
+        "description": "Pick customer and vehicle, then add items."
       }
     }
   },
