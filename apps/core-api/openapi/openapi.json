@@ -42370,6 +42370,32 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderOnlineBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "receivedAt",
+          "appointmentTypeName",
+          "message",
+          "vehicleLabel"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -42679,6 +42705,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopTaskResponseDto"
             }
+          },
+          "onlineBookingRequest": {
+            "nullable": true,
+            "description": "AUT-1884: set when the order came from an accepted online booking request.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
