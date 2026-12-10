@@ -91,6 +91,9 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     });
     const order = createMockWorkshopOrder({ id: 'order-1937', order_number: 'WO-2026-1937' });
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() === 'GET') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } }) });
+      }
       if (route.request().method() !== 'POST') return route.fallback();
       orderBodies.push(route.request().postDataJSON());
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(order) });
