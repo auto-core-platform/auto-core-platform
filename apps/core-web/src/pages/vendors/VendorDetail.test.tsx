@@ -199,6 +199,7 @@ describe('VendorDetail Price List & Articles integration', () => {
     expect(screen.getByLabelText(/Zahlungsziel/)).not.toHaveAttribute('readonly')
     expect(screen.getAllByRole('button', { name: /Speichern/ }).length).toBeGreaterThan(0)
     expect(screen.getByTestId('vendor-bank-form').querySelector('button[type="submit"]')).not.toBeNull()
+    expect(screen.getByTestId('vendor-address-form').querySelector('button[type="submit"]')).not.toBeNull()
   })
 
   it('AUT-1827: a read-only role cannot change the supported brands', () => {
