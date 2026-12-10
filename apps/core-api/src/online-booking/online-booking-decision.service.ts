@@ -342,7 +342,7 @@ export class OnlineBookingDecisionService {
     const wish = [type?.name, request.message]
       .filter((part): part is string => Boolean(part))
       .join(': ');
-    const line = `Online booking request: ${wish || request.plate}`;
+    const line = `Online-Buchungsanfrage: ${wish || request.plate}`;
     await tx.workshopOrder.updateMany({
       where: { id: order.id, tenant_id: tenantId, site_id: siteId },
       data: { notes: order.notes ? `${order.notes}\n${line}` : line },

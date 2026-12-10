@@ -864,14 +864,26 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       where: { id: order.id, tenant_id: tenantId },
     });
     expect(stored.notes).toBe(
-      'Existing note\nOnline booking request: Hour: Brake noise',
+      'Existing note\nOnline-Buchungsanfrage: Hour: Brake noise',
     );
     expect(await slotIsFree(window)).toBe(true);
     expect(notifier.accepted.length).toBe(mailsBefore + 1);
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
       where: { tenant_id: tenantId, source_entity_id: id },
     });
-    expect(outbox.id).toBeTruthy();
+    // The mail names the appointment of the existing order, not the requested slot.
+    const when = (date: Date | null) =>
+      new Intl.DateTimeFormat('de-AT', {
+        timeZone: 'Europe/Vienna',
+        dateStyle: 'full',
+        timeStyle: 'short',
+      }).format(date ?? undefined);
+    expect(order.scheduled_start_at?.toISOString()).not.toBe(
+      window.start.toISOString(),
+    );
+    expect(outbox.body).toContain(when(order.scheduled_start_at));
+    expect(outbox.body).not.toContain(when(window.start));
+    expect(outbox.subject).toContain(when(order.scheduled_start_at));
   });
 
   it('AUT-1890: WHEN the target order belongs to another plate, is not live or does not exist THEN attach answers 404 and the request stays HELD', async () => {
