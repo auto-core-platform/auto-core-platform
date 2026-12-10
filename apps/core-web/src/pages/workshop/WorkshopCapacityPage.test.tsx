@@ -293,9 +293,11 @@ describe('WorkshopCapacityPage', () => {
     expect(pastCells).toHaveLength(buildBays().length)
     pastCells.forEach((cell) => {
       expect(cell.textContent).not.toMatch(/frei|free/i)
-      expect(cell.textContent).toMatch(/gebucht|Vergangen/)
+      expect(cell.textContent).not.toContain('Vergangen')
     })
-    expect(screen.getAllByText(cap.cell.past).length).toBeGreaterThan(0)
+    // only Bay 1 has bookings on the past Monday
+    expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
     expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6)
     expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
   })

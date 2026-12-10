@@ -354,6 +354,17 @@ test.describe('Workshop capacity week board', () => {
 
   for (const width of [1280, 375]) {
     test(`AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted at ${width}px`, async ({ page }, testInfo) => {
+      const consoleErrors: string[] = []
+      const failedResponses: string[] = []
+      page.on('console', (msg) => {
+        // Resource-load errors of unmocked endpoints are not part of this flow.
+        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
+          consoleErrors.push(msg.text())
+        }
+      })
+      page.on('response', (res) => {
+        if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      })
       await page.setViewportSize({ width, height: 900 })
       await setupCapacityRoutes(page, [], true, '2026-10-14')
       const corePage = new AutoCorePage(page, C.page.title)
@@ -365,8 +376,12 @@ test.describe('Workshop capacity week board', () => {
       for (const text of await pastCells.allTextContents()) {
         expect(text).not.toContain(' frei')
       }
-      await expect(page.getByText(C.cell.past, { exact: true }).first()).toBeVisible()
+      await expect(page.getByText('Vergangen', { exact: true })).toHaveCount(0)
       await expect(page.getByText(C.weekGrid.today, { exact: true })).toHaveCount(1)
+      await expect(page.locator('th[data-today="true"]')).toHaveCount(1)
+      await expect(page.locator('th[data-today="true"]')).toContainText(C.weekGrid.today)
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
 
       await testInfo.attach(`workshop-capacity-past-days-muted-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),

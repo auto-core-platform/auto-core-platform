@@ -32,6 +32,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
               <TableHead
                 key={day.date}
                 scope="col"
+                data-today={day.date === week.today ? 'true' : undefined}
                 className={cn(
                   'h-auto border-b border-border px-2 py-2 align-top font-semibold text-foreground',
                   day.date === week.today && 'bg-primary/10',

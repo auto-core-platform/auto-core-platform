@@ -61,11 +61,10 @@ function CapacityCellStatus({
 }
 
 function CapacityPastStatus({ cell }: { cell: WorkshopCapacityCell }) {
+  if (cell.bookedHours <= 0) return null
   return (
     <p className="text-xs font-medium text-muted-foreground">
-      {cell.bookedHours > 0
-        ? i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formatHours(cell.bookedHours) })
-        : i18n.t('capacity.cell.past', { ns: 'workshop' })}
+      {i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formatHours(cell.bookedHours) })}
     </p>
   )
 }
