@@ -44,15 +44,16 @@
     },
     "partsTurnover": {
       "title": "Lagerumschlag",
-      "summary": "Verbrauchskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",
+      "summary": "Abgangskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",
+      "issueSplit": "davon Werkstatt: {{workshop}} · Theke: {{counter}}",
       "unvaluedStock": "Nicht bewertete Lagerpositionen: {{count}}",
-      "slowMoversTitle": "Teile ohne Werkstattverbrauch, länger als 90 Tage am Lager",
+      "slowMoversTitle": "Teile ohne Abgang, länger als 90 Tage am Lager",
       "columns": {
         "article": "Artikel",
         "quantity": "Menge",
         "stockValue": "Lagerwert",
         "stockedSince": "Am Lager seit",
-        "daysSinceIssue": "Letzter Abgang (Tage)"
+        "daysSinceIssue": "Tage seit Abgang"
       },
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
@@ -72,7 +73,7 @@
         "closedOrders": "Abgeschlossene Aufträge",
         "avgNetRevenuePerOrderEur": "Nettoerlös je Auftrag (EUR)",
         "openLaborEntries": "Offene Zeiteinträge",
-        "issuedCostEur": "Verbrauchskosten (EUR)",
+        "issuedCostEur": "Abgangskosten (EUR)",
         "averageStockValueEur": "Durchschnittlicher Lagerwert (EUR)",
         "turnover": "Lagerumschlag",
         "unvaluedStockItems": "Nicht bewertete Lagerpositionen",
@@ -80,7 +81,7 @@
         "article": "Artikel",
         "quantity": "Menge",
         "stockValueEur": "Lagerwert (EUR)",
-        "daysSinceIssue": "Tage seit Verbrauch",
+        "daysSinceIssue": "Tage seit Abgang",
         "siteTimezone": "Standortzeitzone",
         "grouping": "Gruppierung",
         "unassignedMechanics": "Mechaniker ohne Standortzuordnung"

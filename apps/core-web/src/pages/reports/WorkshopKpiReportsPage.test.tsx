@@ -27,7 +27,7 @@ const reportData: WorkshopKpiReport = {
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
   parts_turnover: {
-    issued_cost: '40.00', average_stock_value: '200.00', turnover: '0.20',
+    issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
     slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
   },
@@ -91,6 +91,15 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getAllByText(/€\s9\.876,54/).length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText(/23500|1234567/)).not.toBeInTheDocument()
     expect(serializeWorkshopKpiCsv({ ...reportData, data: [big] }, reportsT)).toContain('23500.00;1234567.80')
+  })
+
+  it('WHEN the report has workshop and counter issues THEN the card shows the split', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByText(/davon Werkstatt:\s€\s25,00\s·\sTheke:\s€\s15,00/)).toBeInTheDocument()
   })
 
   describe('row without mechanic', () => {
