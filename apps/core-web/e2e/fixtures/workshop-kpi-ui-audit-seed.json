@@ -1,5 +1,5 @@
 {
-  "capturedWith": "npm run db:seed:ui-audit on 2026-12-06 (AUT-2087), GET /api/reports/workshop-kpis?groupBy=mechanic for site MAIN",
+  "capturedWith": "npm run db:seed:ui-audit on 2026-12-06 (AUT-2087), GET /api/reports/workshop-kpis?groupBy=mechanic for site MAIN (slow_movers emptied in report and currentMonth for AUT-1975: stock received on the seed day is under the 90-day threshold)",
   "report": {
     "data": [
       {
@@ -80,88 +80,7 @@
       "average_stock_value": "886.70",
       "turnover": "0.00",
       "unvalued_stock_item_count": 0,
-      "slow_movers": [
-        {
-          "catalog_item_id": "OF-1043-VOL",
-          "sku": "OF-1043-VOL",
-          "name": "Oil Filter - Volkswagen model 43",
-          "quantity_on_hand": "55.000",
-          "stock_value": "2915.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1047-POR",
-          "sku": "SP-1047-POR",
-          "name": "Spark Plug - Porsche model 47",
-          "quantity_on_hand": "47.000",
-          "stock_value": "2679.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1046-MER",
-          "sku": "WB-1046-MER",
-          "name": "Wiper Blades - Mercedes-Benz model 46",
-          "quantity_on_hand": "46.000",
-          "stock_value": "2576.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1044-AUD",
-          "sku": "BP-1044-AUD",
-          "name": "Brake Pads - Audi model 44",
-          "quantity_on_hand": "44.000",
-          "stock_value": "2376.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1041-CON",
-          "sku": "SP-1041-CON",
-          "name": "Spark Plug - Continental model 41",
-          "quantity_on_hand": "41.000",
-          "stock_value": "2091.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1034-BOS",
-          "sku": "WB-1034-BOS",
-          "name": "Wiper Blades - Bosch model 34",
-          "quantity_on_hand": "44.000",
-          "stock_value": "1936.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1037-CAS",
-          "sku": "OF-1037-CAS",
-          "name": "Oil Filter - Castrol model 37",
-          "quantity_on_hand": "37.000",
-          "stock_value": "1739.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1035-MAH",
-          "sku": "SP-1035-MAH",
-          "name": "Spark Plug - Mahle model 35",
-          "quantity_on_hand": "35.000",
-          "stock_value": "1575.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1032-MER",
-          "sku": "BP-1032-MER",
-          "name": "Brake Pads - Mercedes-Benz model 32",
-          "quantity_on_hand": "32.000",
-          "stock_value": "1344.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1031-BMW",
-          "sku": "OF-1031-BMW",
-          "name": "Oil Filter - BMW model 31",
-          "quantity_on_hand": "31.000",
-          "stock_value": "1271.00",
-          "days_since_last_issue": null
-        }
-      ]
+      "slow_movers": []
     }
   },
   "currentMonth": {
@@ -244,88 +163,7 @@
       "average_stock_value": "22310.52",
       "turnover": "0.00",
       "unvalued_stock_item_count": 0,
-      "slow_movers": [
-        {
-          "catalog_item_id": "OF-1043-VOL",
-          "sku": "OF-1043-VOL",
-          "name": "Oil Filter - Volkswagen model 43",
-          "quantity_on_hand": "55.000",
-          "stock_value": "2915.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1047-POR",
-          "sku": "SP-1047-POR",
-          "name": "Spark Plug - Porsche model 47",
-          "quantity_on_hand": "47.000",
-          "stock_value": "2679.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1046-MER",
-          "sku": "WB-1046-MER",
-          "name": "Wiper Blades - Mercedes-Benz model 46",
-          "quantity_on_hand": "46.000",
-          "stock_value": "2576.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1044-AUD",
-          "sku": "BP-1044-AUD",
-          "name": "Brake Pads - Audi model 44",
-          "quantity_on_hand": "44.000",
-          "stock_value": "2376.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1041-CON",
-          "sku": "SP-1041-CON",
-          "name": "Spark Plug - Continental model 41",
-          "quantity_on_hand": "41.000",
-          "stock_value": "2091.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1034-BOS",
-          "sku": "WB-1034-BOS",
-          "name": "Wiper Blades - Bosch model 34",
-          "quantity_on_hand": "44.000",
-          "stock_value": "1936.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1037-CAS",
-          "sku": "OF-1037-CAS",
-          "name": "Oil Filter - Castrol model 37",
-          "quantity_on_hand": "37.000",
-          "stock_value": "1739.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1035-MAH",
-          "sku": "SP-1035-MAH",
-          "name": "Spark Plug - Mahle model 35",
-          "quantity_on_hand": "35.000",
-          "stock_value": "1575.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1032-MER",
-          "sku": "BP-1032-MER",
-          "name": "Brake Pads - Mercedes-Benz model 32",
-          "quantity_on_hand": "32.000",
-          "stock_value": "1344.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1031-BMW",
-          "sku": "OF-1031-BMW",
-          "name": "Oil Filter - BMW model 31",
-          "quantity_on_hand": "31.000",
-          "stock_value": "1271.00",
-          "days_since_last_issue": null
-        }
-      ]
+      "slow_movers": []
     }
   },
   "previousMonth": {
