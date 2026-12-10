@@ -53,6 +53,7 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
       [qr.plate]: VEHICLE.plate,
       [qr.make]: VEHICLE.make,
       [qr.model]: VEHICLE.model,
+      [qr.year]: String(VEHICLE.year),
       [qr.firstName]: 'Erika',
       [qr.lastName]: 'Neukundin',
     }
