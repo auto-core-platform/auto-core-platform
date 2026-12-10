@@ -37,8 +37,8 @@ export type ListSiteEstimateVersionsFilters = {
   status?: WorkshopEstimateStatus;
   sentFrom?: string;
   sentTo?: string;
-  /** Only approved versions whose order is over the overrun threshold and whose customer was not informed (AUT-1928). */
-  deviating?: boolean;
+  /** Only these versions (the approved ones over the overrun threshold with the customer not informed, AUT-1928). */
+  deviatingVersionIds?: string[];
   /**
    * Leaves out versions that a newer version has replaced, so each estimate shows only its current version. It
    * only applies when no `status` is given; an explicit status (including SUPERSEDED) is always honoured.

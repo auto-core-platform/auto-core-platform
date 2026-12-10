@@ -5,6 +5,7 @@ import {
 } from '@prisma/client';
 import {
   computeEstimateDeviation,
+  findDeviatingVersionIds,
   loadEstimateDeviations,
 } from './workshop-estimate-list-deviation.js';
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.types.js';
@@ -153,5 +154,38 @@ describe('loadEstimateDeviations', () => {
     );
     expect(findMany).not.toHaveBeenCalled();
     expect(result.size).toBe(0);
+  });
+});
+
+describe('findDeviatingVersionIds', () => {
+  it('asks for over-threshold records of the tenant without a notice of the current total', async () => {
+    const detected = Symbol('detected_total_gross');
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([
+        { workshop_estimate_version_id: 'v1' },
+        { workshop_estimate_version_id: 'v2' },
+      ]);
+    const prisma = {
+      workshopEstimateOverrun: {
+        findMany,
+        fields: { detected_total_gross: detected },
+      },
+    };
+    await expect(
+      findDeviatingVersionIds(prisma as never, 'tenant-1'),
+    ).resolves.toEqual(['v1', 'v2']);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          total_over_threshold: true,
+          OR: [
+            { notified_at: null },
+            { NOT: { notified_amount_gross: { equals: detected } } },
+          ],
+        },
+      }),
+    );
   });
 });

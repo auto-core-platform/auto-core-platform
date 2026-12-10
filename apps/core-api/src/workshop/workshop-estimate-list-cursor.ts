@@ -32,6 +32,8 @@ export type WorkshopEstimateCursorQuery = {
   sentFrom?: string;
   sentTo?: string;
   deviating?: boolean;
+  /** Resolved from `deviating` by the service, see `findDeviatingVersionIds`. */
+  deviatingVersionIds?: string[];
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -155,7 +157,7 @@ export function buildWorkshopEstimateCursorWhere(
     | 'status'
     | 'sentFrom'
     | 'sentTo'
-    | 'deviating'
+    | 'deviatingVersionIds'
   >,
   timeZone: string,
   now: Date = new Date(),
@@ -168,7 +170,7 @@ export function buildWorkshopEstimateCursorWhere(
       status: query.status,
       sentFrom: query.sentFrom,
       sentTo: query.sentTo,
-      deviating: query.deviating,
+      deviatingVersionIds: query.deviatingVersionIds,
       excludeSuperseded: true,
       pageSize: WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT,
       timeZone,

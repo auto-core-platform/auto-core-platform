@@ -123,8 +123,8 @@ export function buildSiteEstimateVersionsPageWhere(
   } else if (request.excludeSuperseded) {
     andParts.push({ status: { not: WorkshopEstimateStatus.SUPERSEDED } });
   }
-  if (request.deviating) {
-    andParts.push(deviatingWhere());
+  if (request.deviatingVersionIds) {
+    andParts.push(deviatingWhere(request.deviatingVersionIds));
   }
   if (decodedCursor) {
     andParts.push(keysetAfterCursor(decodedCursor));
@@ -132,12 +132,11 @@ export function buildSiteEstimateVersionsPageWhere(
   return andParts.length === 1 ? andParts[0] : { AND: andParts };
 }
 
-/** Approved baseline with a tracked overrun over the threshold that the customer was not told about (AUT-1928). */
-export function deviatingWhere(): Prisma.WorkshopEstimateVersionWhereInput {
-  return {
-    status: WorkshopEstimateStatus.APPROVED,
-    overruns: { some: { total_over_threshold: true, notified_at: null } },
-  };
+/** The approved versions of the deviation filter (AUT-1928); the ids come from `findDeviatingVersionIds`. */
+export function deviatingWhere(
+  versionIds: string[],
+): Prisma.WorkshopEstimateVersionWhereInput {
+  return { status: WorkshopEstimateStatus.APPROVED, id: { in: versionIds } };
 }
 
 export function keysetAfterCursor(

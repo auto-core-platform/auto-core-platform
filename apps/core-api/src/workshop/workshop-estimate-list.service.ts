@@ -20,10 +20,11 @@ import {
   mapEstimateVersionListRow,
 } from './workshop-estimate-version-site-list.read.query.js';
 import {
+  findDeviatingVersionIds,
   loadEstimateDeviations,
-  readOverrunThresholdPct,
   type EstimateListDeviation,
 } from './workshop-estimate-list-deviation.js';
+import { readOverrunThresholdPct } from './workshop-estimate-overrun-sync.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 /**
@@ -58,7 +59,7 @@ export class WorkshopEstimateListService {
         );
         const baseWhere = buildWorkshopEstimateCursorWhere(
           { tenantId, siteId },
-          query,
+          await this.withDeviatingIds(query, tenantId),
           settings.timezone,
           now,
         );
@@ -118,6 +119,23 @@ export class WorkshopEstimateListService {
     );
   }
 
+  private async withDeviatingIds<
+    T extends Pick<WorkshopEstimateCursorQuery, 'deviating'>,
+  >(
+    query: T,
+    tenantId: string,
+  ): Promise<T & { deviatingVersionIds?: string[] }> {
+    return query.deviating
+      ? {
+          ...query,
+          deviatingVersionIds: await findDeviatingVersionIds(
+            this.prisma,
+            tenantId,
+          ),
+        }
+      : query;
+  }
+
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
     query: Pick<
@@ -146,7 +164,7 @@ export class WorkshopEstimateListService {
           { tenantId, siteId },
           buildWorkshopEstimateCursorWhere(
             { tenantId, siteId },
-            query,
+            await this.withDeviatingIds(query, tenantId),
             settings.timezone,
             now,
           ),

@@ -90,26 +90,96 @@ async function detectOverrunForOrder(
   if (!order) {
     return;
   }
-  const settings = await prisma.financeSettings.findFirst({
-    where: { tenant_id: tenantId },
-    select: { estimate_overrun_threshold_pct: true },
-  });
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
+  const currentLines = buildWorkshopEstimateLines(
+    collectEstimateSourceLines(order.tasks),
+  );
   const warning = computeWorkshopEstimateOverrun({
     approved: {
       total_gross: snapshot.totals.total_gross,
       lines: snapshot.lines,
     },
-    currentLines: buildWorkshopEstimateLines(
-      collectEstimateSourceLines(order.tasks),
-    ),
-    thresholdPct:
-      settings?.estimate_overrun_threshold_pct.toFixed(2) ??
-      DEFAULT_OVERRUN_THRESHOLD_PCT,
+    currentLines,
+    thresholdPct: await readOverrunThresholdPct(prisma, tenantId),
   });
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);
   }
+  await refreshOverrunTracking(
+    prisma,
+    tenantId,
+    baseline.id,
+    warning,
+    sumGross(currentLines),
+  );
+}
+
+/** The tenant's overrun threshold in percent, or the default of 15. */
+export async function readOverrunThresholdPct(
+  prisma: Pick<PrismaService, 'financeSettings'>,
+  tenantId: string,
+): Promise<string> {
+  const settings = await prisma.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { estimate_overrun_threshold_pct: true },
+  });
+  return (
+    settings?.estimate_overrun_threshold_pct.toFixed(2) ??
+    DEFAULT_OVERRUN_THRESHOLD_PCT
+  );
+}
+
+function sumGross(lines: Array<{ gross: string }>): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) => sum.add(new Prisma.Decimal(line.gross)),
+    new Prisma.Decimal(0),
+  );
+}
+
+/**
+ * Keeps the stored overrun state of the baseline in step with the order after every line write: the flags and the
+ * total of now. The estimates list filters on it, so it must say what the live warning says. Only a changed value is
+ * written, so an unchanged order adds no audit row.
+ */
+async function refreshOverrunTracking(
+  prisma: PrismaService,
+  tenantId: string,
+  baselineVersionId: string,
+  warning: WorkshopEstimateOverrunWarning | null,
+  currentGross: Prisma.Decimal,
+): Promise<void> {
+  const row = await prisma.workshopEstimateOverrun.findFirst({
+    where: {
+      tenant_id: tenantId,
+      workshop_estimate_version_id: baselineVersionId,
+    },
+    select: {
+      id: true,
+      total_over_threshold: true,
+      new_work_lines: true,
+      detected_total_gross: true,
+    },
+  });
+  if (!row) {
+    return;
+  }
+  const totalOver = warning?.total_over_threshold ?? false;
+  const newLines = warning?.new_work_lines ?? false;
+  if (
+    row.total_over_threshold === totalOver &&
+    row.new_work_lines === newLines &&
+    row.detected_total_gross.equals(currentGross)
+  ) {
+    return;
+  }
+  await prisma.workshopEstimateOverrun.updateMany({
+    where: { id: row.id, tenant_id: tenantId },
+    data: {
+      total_over_threshold: totalOver,
+      new_work_lines: newLines,
+      detected_total_gross: currentGross,
+    },
+  });
 }
 
 /**

@@ -54,6 +54,14 @@ export function createEstimateListColumns(
       ),
     },
     {
+      id: 'current_total_gross',
+      accessorFn: (row) => row.current_total_gross ?? '',
+      enableSorting: false,
+      meta: { mobile: 'additional', numeric: true, label: t('estimateList.columns.deviation') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
+      cell: ({ row }) => <EstimateDeviationCell row={row.original} />,
+    },
+    {
       accessorKey: 'sent_at',
       meta: { label: t('estimateList.columns.sentAt') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.sentAt')} />,
@@ -74,14 +82,6 @@ export function createEstimateListColumns(
       meta: { mobile: 'trailing', numeric: true, label: t('estimateList.columns.total') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.total')} />,
       cell: ({ row }) => formatEstimateMoney(row.original.total_gross),
-    },
-    {
-      id: 'current_total_gross',
-      accessorFn: (row) => row.current_total_gross ?? '',
-      enableSorting: false,
-      meta: { mobile: 'additional', numeric: true, label: t('estimateList.columns.deviation') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
-      cell: ({ row }) => <EstimateDeviationCell row={row.original} />,
     },
   ]
   return options?.hideStatusColumn

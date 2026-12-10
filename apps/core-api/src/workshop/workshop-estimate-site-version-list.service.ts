@@ -8,9 +8,10 @@ import {
   type ListSiteEstimateVersionsFilters,
 } from './workshop-estimate-version-site-list.read.js';
 import {
+  findDeviatingVersionIds,
   loadEstimateDeviations,
-  readOverrunThresholdPct,
 } from './workshop-estimate-list-deviation.js';
+import { readOverrunThresholdPct } from './workshop-estimate-overrun-sync.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 @Injectable()
@@ -28,30 +29,24 @@ export class WorkshopEstimateSiteVersionListService {
       cursor?: string;
     },
   ) {
-    const scope = await resolveEstimateScope({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      siteContext: this.siteContext,
-    });
-    const settings = await this.workshopSettings.getSettingsForSite(
-      scope.tenantId,
-      scope.siteId,
-    );
-    return listSiteEstimateVersionsPage(this.prisma, scope, {
-      ...filters,
-      timeZone: settings.timezone,
-    });
+    const scope = await this.scope();
+    return this.listForScope(scope, filters);
   }
 
-  /** The page of {@link listPage} with the deviation of each approved row (AUT-1928). */
+  /** The page of {@link listPage} with the deviation of each approved row and the deviation filter (AUT-1928). */
   async listPageWithDeviations(
-    filters: Parameters<WorkshopEstimateSiteVersionListService['listPage']>[0],
+    filters: Omit<
+      Parameters<WorkshopEstimateSiteVersionListService['listPage']>[0],
+      'deviatingVersionIds'
+    > & { deviating?: boolean },
   ) {
-    const page = await this.listPage(filters);
-    const scope = await resolveEstimateScope({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      siteContext: this.siteContext,
+    const scope = await this.scope();
+    const { deviating, ...rest } = filters;
+    const page = await this.listForScope(scope, {
+      ...rest,
+      deviatingVersionIds: deviating
+        ? await findDeviatingVersionIds(this.prisma, scope.tenantId)
+        : undefined,
     });
     const deviations = await loadEstimateDeviations(
       this.prisma.workshopOrder,
@@ -60,5 +55,30 @@ export class WorkshopEstimateSiteVersionListService {
       await readOverrunThresholdPct(this.prisma, scope.tenantId),
     );
     return { ...page, deviations };
+  }
+
+  private scope() {
+    return resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+  }
+
+  private async listForScope(
+    scope: Awaited<ReturnType<WorkshopEstimateSiteVersionListService['scope']>>,
+    filters: Omit<ListSiteEstimateVersionsFilters, 'timeZone'> & {
+      pageSize: number;
+      cursor?: string;
+    },
+  ) {
+    const settings = await this.workshopSettings.getSettingsForSite(
+      scope.tenantId,
+      scope.siteId,
+    );
+    return listSiteEstimateVersionsPage(this.prisma, scope, {
+      ...filters,
+      timeZone: settings.timezone,
+    });
   }
 }

@@ -10,8 +10,6 @@ import type { EstimateScope } from './workshop-estimate-scope.js';
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.types.js';
 import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
 
-const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
-
 /** What the estimates list shows next to an approved estimate (AUT-1928). */
 export type EstimateListDeviation = {
   current_total_gross: string | null;
@@ -24,6 +22,36 @@ export const NO_ESTIMATE_DEVIATION: EstimateListDeviation = {
   deviation_pct: null,
   deviates: false,
 };
+
+/**
+ * Versions of the deviation filter: approved baselines whose stored overrun state (kept in step with the order on every
+ * line write) is over the threshold and whose customer has not been told the current total. One rule for the filter
+ * and the chip.
+ */
+export async function findDeviatingVersionIds(
+  prisma: Pick<PrismaService, 'workshopEstimateOverrun'>,
+  tenantId: string,
+): Promise<string[]> {
+  const overruns = prisma.workshopEstimateOverrun;
+  const rows = await overruns.findMany({
+    where: {
+      tenant_id: tenantId,
+      total_over_threshold: true,
+      OR: [
+        { notified_at: null },
+        {
+          NOT: {
+            notified_amount_gross: {
+              equals: overruns.fields.detected_total_gross,
+            },
+          },
+        },
+      ],
+    },
+    select: { workshop_estimate_version_id: true },
+  });
+  return rows.map((row) => row.workshop_estimate_version_id);
+}
 
 type OrderReader = Pick<Prisma.TransactionClient['workshopOrder'], 'findMany'>;
 
@@ -64,20 +92,6 @@ export function computeEstimateDeviation(params: {
       .toFixed(1),
     deviates: overThreshold && needsCustomerNotice(current, notified),
   };
-}
-
-export async function readOverrunThresholdPct(
-  prisma: Pick<PrismaService, 'financeSettings'>,
-  tenantId: string,
-): Promise<string> {
-  const settings = await prisma.financeSettings.findFirst({
-    where: { tenant_id: tenantId },
-    select: { estimate_overrun_threshold_pct: true },
-  });
-  return (
-    settings?.estimate_overrun_threshold_pct.toFixed(2) ??
-    DEFAULT_OVERRUN_THRESHOLD_PCT
-  );
 }
 
 /**
