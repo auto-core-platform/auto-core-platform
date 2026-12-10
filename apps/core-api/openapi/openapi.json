@@ -31648,6 +31648,15 @@
           }
         }
       },
+      "PurchaseTaxCode": {
+        "type": "string",
+        "enum": [
+          "DOMESTIC",
+          "INTRA_COMMUNITY",
+          "REVERSE_CHARGE",
+          "THIRD_COUNTRY"
+        ]
+      },
       "CreatePurchaseInvoiceLineDto": {
         "type": "object",
         "properties": {
@@ -31666,6 +31675,13 @@
           },
           "taxRate": {
             "type": "number"
+          },
+          "taxCode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTaxCode"
+              }
+            ]
           }
         },
         "required": [
@@ -31802,6 +31818,13 @@
           "tax_rate": {
             "type": "number"
           },
+          "tax_code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseTaxCode"
+              }
+            ]
+          },
           "line_total": {
             "type": "string",
             "example": "10.00"
@@ -31814,6 +31837,7 @@
           "quantity",
           "unit_price",
           "tax_rate",
+          "tax_code",
           "line_total"
         ]
       },

@@ -17,6 +17,7 @@ const line: BillLine = {
   quantity: 1,
   unitCost: 100,
   taxRate: 20,
+  taxCode: 'DOMESTIC',
 }
 
 describe('usePurchaseBillAutosave', () => {

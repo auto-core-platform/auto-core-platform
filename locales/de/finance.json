@@ -91,6 +91,7 @@
     "lastCost": "Letzter EK",
     "lastRrp": "Letzter UVP",
     "creditQty": "Gutschriftmenge",
+    "taxCode": "Steuerkennz.",
     "deliveryDate": "Liefertermin"
   },
   "accountingExportReadiness": {
@@ -596,6 +597,12 @@
         "exceedsOpen": "Maximal {{open}} möglich.",
         "reasonRequired": "Bitte einen Grund angeben."
       }
+    },
+    "taxCode": {
+      "DOMESTIC": "Inland",
+      "INTRA_COMMUNITY": "Ig. Erwerb",
+      "REVERSE_CHARGE": "Reverse Charge",
+      "THIRD_COUNTRY": "Drittland"
     },
     "skonto": {
       "summary": "Skonto bis {{date}}: {{percent}} = {{amount}}",

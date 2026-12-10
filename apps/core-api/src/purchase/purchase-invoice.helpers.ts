@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, PurchaseTaxCode } from '@prisma/client';
 
 import Decimal = Prisma.Decimal;
 
@@ -18,7 +18,11 @@ export type LineInput = {
   quantity: number;
   unitPrice: number;
   taxRate?: number;
+  taxCode?: PurchaseTaxCode;
 };
+
+/** Valid Austrian VAT rates for incoming bills (AUT-1536). */
+export const ALLOWED_PURCHASE_TAX_RATES: readonly number[] = [0, 10, 13, 20];
 
 export type CalculatedLineData = {
   tenant_id: string;
@@ -27,6 +31,7 @@ export type CalculatedLineData = {
   quantity: number;
   unit_price: number;
   tax_rate: number;
+  tax_code: PurchaseTaxCode;
   line_total: number;
 };
 
@@ -137,6 +142,12 @@ export function calculateLineAmounts(
   const linesData = items.map((line) => {
     const lineNet = line.quantity * line.unitPrice;
     const taxRate = line.taxRate ?? 20;
+    if (!ALLOWED_PURCHASE_TAX_RATES.includes(taxRate)) {
+      throw new BadRequestException({
+        code: 'PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED',
+        message: 'The VAT rate must be one of 0, 10, 13 or 20 percent.',
+      });
+    }
     const lineTax = lineNet * (taxRate / 100);
     const lineTotal = lineNet + lineTax;
     totalAmount += lineTotal;
@@ -149,6 +160,7 @@ export function calculateLineAmounts(
       quantity: line.quantity,
       unit_price: line.unitPrice,
       tax_rate: taxRate,
+      tax_code: line.taxCode ?? PurchaseTaxCode.DOMESTIC,
       line_total: lineTotal,
     };
   });

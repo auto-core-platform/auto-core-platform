@@ -9690,6 +9690,8 @@ export interface components {
              */
             unitCost?: number;
         };
+        /** @enum {string} */
+        PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
         CreatePurchaseInvoiceLineDto: {
             /** Format: uuid */
             purchaseOrderItemId?: string;
@@ -9697,6 +9699,7 @@ export interface components {
             quantity: number;
             unitPrice: number;
             taxRate?: number;
+            taxCode?: components["schemas"]["PurchaseTaxCode"];
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -9734,6 +9737,7 @@ export interface components {
             /** @example 10.00 */
             unit_price: string;
             tax_rate: number;
+            tax_code: components["schemas"]["PurchaseTaxCode"];
             /** @example 10.00 */
             line_total: string;
         };
