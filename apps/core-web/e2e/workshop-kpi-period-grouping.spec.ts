@@ -65,15 +65,24 @@ test.describe('AUT-1971: KPI grouping labels', () => {
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
       await selectGroupBy(page, 'Woche')
 
-      const table = page.getByRole('table').first()
-      await expect(table.getByText('2026-W44')).toBeVisible()
-      await expect(table.getByText('Gesamt')).toHaveCount(0)
-      await expect(table.locator('tbody tr')).toHaveCount(3)
-      await expect(table.locator('tfoot').getByRole('rowheader')).toContainText('Summe Zeitraum')
-      await table.locator('tfoot').scrollIntoViewIfNeeded()
+      if (width < 1280) {
+        // Below 1280px the cards replace the table; the period labels each card and the sum sits in the tiles.
+        const cards = page.getByTestId('kpi-mechanic-card')
+        await expect(cards).toHaveCount(3)
+        await expect(cards.first()).toContainText('2026-W44')
+        await expect(cards.getByText('Gesamt')).toHaveCount(0)
+        await expect(page.getByTestId('kpi-tile-utilisation')).toBeVisible()
+      } else {
+        const table = page.getByRole('table').first()
+        await expect(table.getByText('2026-W44')).toBeVisible()
+        await expect(table.getByText('Gesamt')).toHaveCount(0)
+        await expect(table.locator('tbody tr')).toHaveCount(3)
+        await expect(table.locator('tfoot').getByRole('rowheader')).toContainText('Summe Zeitraum')
+        await table.locator('tfoot').scrollIntoViewIfNeeded()
+      }
       await page.waitForLoadState('networkidle')
       expect(errors, 'no console, page or API errors').toEqual([])
-      await attach(page.getByRole('region', { name: 'Scrollbare Tabelle' }).first(), testInfo, `aut1971-kpi-week-sum-footer-de-${width}`)
+      await attach(width < 1280 ? page.getByTestId('kpi-mechanic-cards') : page.getByRole('region', { name: 'Scrollbare Tabelle' }).first(), testInfo, `aut1971-kpi-week-sum-footer-de-${width}`)
     })
   }
 
