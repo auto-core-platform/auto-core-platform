@@ -148,6 +148,7 @@
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
     "recordPickerl": "Record Pickerl",
     "openOrder": "Open §57a order",
+    "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
     "recordContact": "Log contact",
     "callPhone": "Call",
@@ -226,6 +227,9 @@
       "followUpWeek": "In 1 week",
       "followUpClear": "Clear"
     },
+    "unknownHint_one": "{{count}} vehicle without Pickerl data",
+    "unknownHint_other": "{{count}} vehicles without Pickerl data",
+    "unknownHintAction": "Complete data",
     "followUpAria": "Filter follow-up",
     "followUpAll": "Follow-up: All",
     "followUpDue": "Follow-up due",
@@ -254,7 +258,14 @@
     },
     "unhideSuccess": "Vehicle shown again.",
     "unhideError": "The vehicle could not be shown again. Please try again.",
-    "hiddenMeta": "{{by}} · {{date}}"
+    "hiddenMeta": "{{by}} · {{date}}",
+    "switchSite": {
+      "title": "Switch site?",
+      "message": "Order {{orderNumber}} is at site {{site}}. Opening it makes that site active.",
+      "confirm": "Switch and open",
+      "cancel": "Cancel",
+      "failed": "Could not switch the site."
+    }
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -375,7 +386,8 @@
     "sourceEbv": "EBV imported",
     "sourceManual": "Manual",
     "sourceLegacy": "Legacy import",
-    "warningsInfoAria": "Show §57a calculation hints"
+    "warningsInfoAria": "Show §57a calculation hints",
+    "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."
   },
   "recordPickerlDialog": {
     "title": "Record Pickerl",
@@ -532,6 +544,14 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "selected": "{{count}} selected",
+    "bulk": {
+      "markDone": "Mark selected done",
+      "partial_one": "The notice could not be closed.",
+      "partial_other": "{{failed}} of {{count}} notices could not be closed.",
+      "done_one": "{{count}} notice closed.",
+      "done_other": "{{count}} notices closed."
+    },
     "openOrder": "Open order {{number}} ({{status}})",
     "addToOrder": "Add to order",
     "addSelected": "Add selected ({{count}})",

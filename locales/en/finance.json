@@ -22,7 +22,8 @@
     "addLine": "Add line",
     "confirmReceipt": "Confirm receipt",
     "saveVendor": "Save vendor",
-    "saveAsDraft": "Save as draft"
+    "saveAsDraft": "Save as draft",
+    "send": "Send by e-mail"
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
@@ -457,6 +458,16 @@
         "rejected_one": "{{count}} unit returned to vendor",
         "rejected_other": "{{count}} units returned to vendor"
       },
+      "send": {
+        "title": "Send order {{orderNumber}}",
+        "recipient": "Recipient (e-mail)",
+        "preview": "View PDF",
+        "submit": "Send",
+        "markOnly": "Only mark as sent",
+        "previewFailed": "PDF could not be generated",
+        "sent": "Order sent to {{email}}",
+        "sendFailed": "Order could not be sent"
+      },
       "forOrder": "for",
       "onOrderSuggestion": "{{qty}} on order",
       "alreadyOrderedPurchaseOrder": "Already {{qty}} pcs ordered from {{partner}} ({{number}})",
@@ -672,6 +683,15 @@
       "brandFilter": "Brand",
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
+      "linkPurchaseOrders_one": "{{count}} purchase order",
+      "linkPurchaseOrders_other": "{{count}} purchase orders",
+      "linkPurchaseInvoices_one": "{{count}} bill",
+      "linkPurchaseInvoices_other": "{{count}} bills",
+      "linkVehiclePurchases_one": "{{count}} vehicle purchase",
+      "linkVehiclePurchases_other": "{{count}} vehicle purchases",
+      "linkVendorArticles_one": "{{count}} article mapping",
+      "linkVendorArticles_other": "{{count}} article mappings",
+      "deleteBlockedLinks": "Cannot delete: {{links}}. Remove links first.",
       "deleted": "Vendor deleted",
       "deleteFailed": "Failed to delete vendor",
       "showInactive": "Show inactive",
@@ -696,14 +716,14 @@
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
-      "accountNumberLabel": "Account #:",
-      "accountNumberPlaceholder": "Account number",
-      "addAccountNumber": "Add account number",
-      "accountNumberAria": "Vendor account number",
+      "accountNumberLabel": "Creditor #:",
+      "accountNumberPlaceholder": "Creditor number",
+      "addAccountNumber": "Add creditor number",
+      "accountNumberAria": "Vendor creditor number",
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Account number"
+        "account_number": "Creditor number"
       },
       "tabs": {
         "activeOrders": "Orders",
@@ -823,7 +843,9 @@
     },
     "dialog": {
       "title": "Add vendor",
-      "accountNumber": "Account number",
+      "accountNumber": "Creditor number (accounting)",
+      "accountNumberHintLabel": "About the creditor number",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -835,7 +857,8 @@
         "nameTooLong": "Name must be at most {{max}} characters",
         "accountNumberTooLong": "Account number must be at most {{max}} characters"
       },
-      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
+      "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
       "duplicateMatchName": "same name",
       "duplicateMatchEmail": "same email",
       "openExisting": "Open"

@@ -86,6 +86,7 @@ describe('novaPreviewNote', () => {
     expect(note.startsWith(novaPreviewNote(false))).toBe(true);
     expect(note).toMatch(/An unconfirmed rule applies/);
     expect(note).toMatch(/Steuerberater must confirm/);
+    expect(note).toMatch(/before it is used\.$/);
   });
 });
 
@@ -370,7 +371,7 @@ describe('stock report shapes', () => {
     expect(toMcpStockAgeReport(report, scope).period).toBeNull();
   });
 
-  it('takes the margin totals from the USED block and drops the per-role blocks and the role column', () => {
+  it('takes the margin totals from the overall totals and drops the per-role blocks and the role column', () => {
     const used = {
       count: 2,
       gross_margin_known_count: 2,
@@ -384,7 +385,7 @@ describe('stock report shapes', () => {
       cost_basis_average: '11950.00',
       days_to_sell_average: '31.50',
     };
-    const empty = { ...used, count: 0 };
+    const other = { ...used, count: 1 };
     const report = {
       data: [
         {
@@ -405,16 +406,23 @@ describe('stock report shapes', () => {
         },
       ],
       meta: {
-        total: 2,
+        total: 4,
         page: 1,
         limit: 1,
         pageSize: 1,
-        totalPages: 2,
-        pageCount: 2,
+        totalPages: 4,
+        pageCount: 4,
       },
+      // The overall totals cover sales of every role; USED alone holds only part of them.
       totals: {
-        count: 2,
-        by_inventory_role: { USED: used, NEW: empty, DEMO: empty },
+        ...used,
+        count: 4,
+        by_inventory_role: {
+          USED: { ...used, count: 2 },
+          NEW: other,
+          DEMO: other,
+          UNKNOWN: other,
+        },
       },
     } as unknown as Awaited<ReturnType<VehicleStockReportsService['margin']>>;
 
@@ -425,7 +433,8 @@ describe('stock report shapes', () => {
     });
 
     expect(margin.period).toEqual({ from: '2026-10-01', to: '2026-10-31' });
-    expect(margin.totals).toEqual(used);
+    expect(margin.totals).toEqual({ ...used, count: 4 });
+    expect(margin.totals.count).toBe(margin.meta.total);
     expect(margin.data[0]).not.toHaveProperty('inventory_role');
     expect(margin.meta.next_cursor).not.toBeNull();
   });

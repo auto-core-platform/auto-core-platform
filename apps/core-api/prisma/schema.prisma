@@ -2304,8 +2304,10 @@ model Vendor {
   tenant_id         String
   tenant            Tenant   @relation(fields: [tenant_id], references: [id])
   name              String
-  email             String
-  account_number    String
+  /// AUT-1832: optional, null when unknown (no placeholder addresses).
+  email             String?
+  /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
+  account_number    String?
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
   iban              String?
   bic               String?
@@ -3263,6 +3265,7 @@ model VehicleSale {
   cost_basis_snapshot                  Decimal?             @db.Decimal(12, 2)
   margin_vat_snapshot                  Decimal?             @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
+  inventory_role_snapshot              VehicleInventoryRole?
   contract_concluded_at                DateTime?            @db.Date
   handed_over_at                       DateTime?            @db.Date
   buyer_is_consumer                    Boolean?

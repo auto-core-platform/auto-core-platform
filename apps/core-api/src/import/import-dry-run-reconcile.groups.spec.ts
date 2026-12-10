@@ -45,9 +45,8 @@ describe('computeImportDryRunReconcileRanges', () => {
       batchSize: 500,
     });
     expect(units).toEqual([{ from_row: 1, to_row: 21_000 }]);
-    const { computeImportDryRunReconcileUnits } = await import(
-      './import-dry-run-reconcile.units.js'
-    );
+    const { computeImportDryRunReconcileUnits } =
+      await import('./import-dry-run-reconcile.units.js');
     const reconcileUnits = await computeImportDryRunReconcileUnits(prisma, {
       tenantId,
       jobId,
@@ -64,9 +63,8 @@ describe('computeImportDryRunReconcileRanges', () => {
       { row_no: 600, external_id: 'mid' },
       { row_no: 21_000, external_id: 'far' },
     ]);
-    const { computeImportDryRunReconcileUnits } = await import(
-      './import-dry-run-reconcile.units.js'
-    );
+    const { computeImportDryRunReconcileUnits } =
+      await import('./import-dry-run-reconcile.units.js');
     const reconcileUnits = await computeImportDryRunReconcileUnits(prisma, {
       tenantId,
       jobId,
@@ -77,7 +75,10 @@ describe('computeImportDryRunReconcileRanges', () => {
     const replanSets = reconcileUnits
       .map((unit) => unit.replan_row_nos)
       .sort((left, right) => left[0] - right[0]);
-    expect(replanSets).toEqual([[1, 21_000], [100, 600]]);
+    expect(replanSets).toEqual([
+      [1, 21_000],
+      [100, 600],
+    ]);
 
     const ranges = await computeImportDryRunReconcileRanges(prisma, {
       tenantId,
@@ -91,9 +92,8 @@ describe('computeImportDryRunReconcileRanges', () => {
 
 describe('finalizeBackgroundDryRunReconcileIfComplete', () => {
   it('finalizes when reconcile units are exhausted', async () => {
-    const { finalizeBackgroundDryRunReconcileIfComplete } = await import(
-      './import-background-dry-run.reconcile.js'
-    );
+    const { finalizeBackgroundDryRunReconcileIfComplete } =
+      await import('./import-background-dry-run.reconcile.js');
     const totals = {
       rows: 4,
       create: 3,

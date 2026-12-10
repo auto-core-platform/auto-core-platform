@@ -25,6 +25,8 @@ export const kpiRow = (key: string, name: string | null, over: Record<string, un
 
 export const kpiEmptyTurnover = {
   issued_cost: '0.00',
+  workshop_issued_cost: '0.00',
+  counter_issued_cost: '0.00',
   average_stock_value: '0.00',
   turnover: null,
   unvalued_stock_item_count: 0,
@@ -32,10 +34,11 @@ export const kpiEmptyTurnover = {
 }
 
 /** Mocks the shell handshake and the KPI report API, then opens the report page. */
-export async function openMockedKpiReport(page: Page, report: unknown): Promise<void> {
+export async function openMockedKpiReport(page: Page, report: unknown, status = 200): Promise<void> {
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [kpiSite] }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill({ json: report }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) =>
+    status === 200 ? route.fulfill({ json: report }) : route.fulfill({ status, json: { message: 'boom' } }))
   await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 }

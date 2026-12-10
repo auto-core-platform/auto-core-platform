@@ -1,5 +1,6 @@
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import type { VehicleNotice } from '@/api/vehicle-notices'
+import type { NoticeResolveConfirm } from './NoticeResolveDialog'
 
 export { canManageVehicleParties as canManageVehicleNotices } from '@/features/actions/action-role-predicates'
 
@@ -48,4 +49,18 @@ export function selectNoticeTargets(
       id: notice.id,
       label: [formatVehicleNoticeType(notice.type), notice.external_ref, notice.title].filter(Boolean).join(' '),
     }))
+}
+
+/** DISMISSED never links an order; DONE sends the chosen order (null = none) and, without one, the reason. */
+export function buildResolveBody(status: 'DONE' | 'DISMISSED', { orderId, reason, note }: NoticeResolveConfirm) {
+  return {
+    status,
+    ...(status === 'DONE' ? { workshop_order_id: orderId } : {}),
+    ...(reason
+      ? {
+          resolution_reason: reason,
+          ...(note ? { resolution_note: note } : {}),
+        }
+      : {}),
+  }
 }

@@ -7,6 +7,7 @@ import { formatTotalBooked, formatTotalFree, utilizationLevel } from '@/features
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { cn } from '@/lib/utils'
 import { CapacityCell } from './CapacityCell'
+import { useCapacityCellActions } from './use-capacity-cell-actions'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 
 type CapacityDayViewProps = {
@@ -16,6 +17,7 @@ type CapacityDayViewProps = {
 /** One day at a time for tablet and phone: day tabs, then bays stacked, chips in full width. */
 export function CapacityDayView({ week }: CapacityDayViewProps) {
   const { t } = useTranslation('workshop')
+  const cellActions = useCapacityCellActions(week)
   const [picked, setPicked] = React.useState<string | null>(null)
   const fallback = week.days.some((day) => day.date === week.today) ? week.today : week.days[0]?.date
   const selected = week.days.find((day) => day.date === picked)?.date ?? fallback
@@ -93,6 +95,7 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
                 timezone={week.timezone}
                 inactive={bay.isActive === false}
                 isPast={cell.date < week.today}
+                {...cellActions(bay, cell)}
               />
             </li>
           )

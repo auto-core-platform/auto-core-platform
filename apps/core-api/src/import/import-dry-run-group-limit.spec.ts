@@ -34,16 +34,19 @@ describe('import dry-run group cap', () => {
       vat_id: 'vat',
       address_country: 'country',
     };
-    const rows = Array.from({ length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 }, (_, index) => [
-      `c${index}`,
-      'PRIVATE',
-      'A',
-      'One',
-      'same@example.com',
-      '',
-      '',
-      'AT',
-    ]);
+    const rows = Array.from(
+      { length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 },
+      (_, index) => [
+        `c${index}`,
+        'PRIVATE',
+        'A',
+        'One',
+        'same@example.com',
+        '',
+        '',
+        'AT',
+      ],
+    );
     const parsed = parseCsvFile(
       Buffer.from(serializeCsv(Object.values(mapping), rows), 'utf8'),
     );
@@ -66,16 +69,19 @@ describe('import dry-run group cap', () => {
       vat_id: 'vat',
       address_country: 'country',
     };
-    const rows = Array.from({ length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 }, (_, index) => [
-      `c${index}`,
-      'PRIVATE',
-      'A',
-      'One',
-      'same@example.com',
-      '',
-      '',
-      'AT',
-    ]);
+    const rows = Array.from(
+      { length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 },
+      (_, index) => [
+        `c${index}`,
+        'PRIVATE',
+        'A',
+        'One',
+        'same@example.com',
+        '',
+        '',
+        'AT',
+      ],
+    );
     const parsed = parseCsvFile(
       Buffer.from(serializeCsv(Object.values(mapping), rows), 'utf8'),
     );
@@ -83,12 +89,16 @@ describe('import dry-run group cap', () => {
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    const planned = await planCustomerDryRun(prisma as never, {
-      tenantId: 't',
-      sourceSystem: 'legacy',
-      mapping,
-      options: {},
-    }, parsed);
+    const planned = await planCustomerDryRun(
+      prisma as never,
+      {
+        tenantId: 't',
+        sourceSystem: 'legacy',
+        mapping,
+        options: {},
+      },
+      parsed,
+    );
     expect(planned).toHaveLength(IMPORT_RECONCILE_GROUP_MAX_ROWS + 1);
     for (const row of planned) {
       expect(row.errors[0]?.code).toBe(IMPORT_ERROR_CODES.GROUP_TOO_LARGE);

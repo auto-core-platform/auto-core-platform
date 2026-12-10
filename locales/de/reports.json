@@ -34,6 +34,7 @@
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
+        "feesNet": "Gebühren netto",
         "utilisation": "Auslastung",
         "productivity": "Leistungsgrad",
         "orders": "Aufträge",
@@ -43,14 +44,16 @@
     },
     "partsTurnover": {
       "title": "Lagerumschlag",
-      "summary": "Verbrauchskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",
+      "summary": "Abgangskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",
+      "issueSplit": "davon Werkstatt: {{workshop}} · Theke: {{counter}}",
       "unvaluedStock": "Nicht bewertete Lagerpositionen: {{count}}",
-      "slowMoversTitle": "Teile ohne Werkstattverbrauch in den letzten 90 Tagen",
+      "slowMoversTitle": "Teile ohne Abgang, länger als 90 Tage am Lager",
       "columns": {
         "article": "Artikel",
         "quantity": "Menge",
         "stockValue": "Lagerwert",
-        "daysSinceIssue": "Tage seit Verbrauch"
+        "stockedSince": "Am Lager seit",
+        "daysSinceIssue": "Tage seit Abgang"
       },
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
@@ -64,12 +67,13 @@
         "soldHours": "Fakturierte Stunden",
         "laborNetRevenueEur": "Nettoerlös Arbeit (EUR)",
         "partsNetRevenueEur": "Nettoerlös Teile (EUR)",
+        "feesNetRevenueEur": "Nettoerlös Gebühren (EUR)",
         "utilisationPercent": "Auslastung (%)",
         "productivityPercent": "Leistungsgrad (%)",
         "closedOrders": "Abgeschlossene Aufträge",
         "avgNetRevenuePerOrderEur": "Nettoerlös je Auftrag (EUR)",
         "openLaborEntries": "Offene Zeiteinträge",
-        "issuedCostEur": "Verbrauchskosten (EUR)",
+        "issuedCostEur": "Abgangskosten (EUR)",
         "averageStockValueEur": "Durchschnittlicher Lagerwert (EUR)",
         "turnover": "Lagerumschlag",
         "unvaluedStockItems": "Nicht bewertete Lagerpositionen",
@@ -77,7 +81,7 @@
         "article": "Artikel",
         "quantity": "Menge",
         "stockValueEur": "Lagerwert (EUR)",
-        "daysSinceIssue": "Tage seit Verbrauch",
+        "daysSinceIssue": "Tage seit Abgang",
         "siteTimezone": "Standortzeitzone",
         "grouping": "Gruppierung",
         "unassignedMechanics": "Mechaniker ohne Standortzuordnung"
@@ -88,6 +92,25 @@
         "slowMover": "Langsamläufer",
         "reportInfo": "Berichtsinfo"
       }
+    },
+    "compare": {
+      "label": "Vergleich",
+      "previous": "Vorperiode",
+      "year": "Vorjahr",
+      "off": "Aus",
+      "ppUnit": "Pp",
+      "hoursUnit": "h",
+      "range": "Vergleich: {{range}}",
+      "failed": "Vergleich konnte nicht geladen werden"
+    },
+    "tiles": {
+      "title": "Kennzahlen Gesamt",
+      "utilisation": "Auslastung",
+      "productivity": "Leistungsgrad",
+      "sold": "Fakturierte Stunden",
+      "laborNet": "Arbeit netto",
+      "orders": "Aufträge",
+      "error": "Nicht geladen"
     }
   }
 }

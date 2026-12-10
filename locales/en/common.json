@@ -23,7 +23,9 @@
     "saved": "All changes saved",
     "error": "Save failed",
     "invalid": "Not saved – check entries",
-    "checkConnection": "Please check your internet connection."
+    "checkConnection": "Please check your internet connection.",
+    "invalidFields": "Invalid input: {{fields}}",
+    "conflict": "Changed in the meantime – please reload."
   },
   "appVersion": {
     "available": "New version available",
@@ -526,6 +528,8 @@
       "updateItemFailed": "Failed to update PO item",
       "deleteItemFailed": "Failed to delete PO item",
       "deleteFailed": "Failed to delete purchase order",
+      "sendFailed": "Purchase order could not be e-mailed",
+      "pdfFailed": "Purchase order PDF could not be loaded",
       "updateDeliveryFailed": "Failed to save the delivery date"
     },
     "sales": {

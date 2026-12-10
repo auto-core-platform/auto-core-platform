@@ -70,6 +70,28 @@ describe('VendorService', () => {
     mockPrisma.vendor.findMany.mockResolvedValue([]);
   });
 
+  describe('findOne linked records (AUT-1836)', () => {
+    it('returns one total of links, tenant-scoped, without the raw _count', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        _count: {
+          purchase_orders: 1,
+          purchase_invoices: 2,
+          vehicle_purchases: 0,
+          vendorArticles: 1,
+        },
+      });
+
+      const result = await service.findOne('v-1');
+
+      expect(result?.linked_records_count).toBe(4);
+      expect(result).not.toHaveProperty('_count');
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'v-1', tenant_id: 'tenant-1' } }),
+      );
+    });
+  });
+
   describe('getOpenOrders (AUT-1842)', () => {
     it('lists only open orders at authorized sites, newest first, with a total', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
@@ -122,6 +144,27 @@ describe('VendorService', () => {
 
   describe('create', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('creates a vendor with the name only (email and account number stay null)', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-name-only' });
+      await service.create({ name: 'Händler ums Eck' });
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: 'tenant-1',
+        name: 'Händler ums Eck',
+        email: undefined,
+        account_number: null,
+      });
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+    });
+
+    it('stores a blank account number as null without a uniqueness lookup', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-blank' });
+      await service.create({ name: 'Händler ums Eck', accountNumber: '   ' });
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        account_number: null,
+      });
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+    });
 
     it('omits supportedBrands connect when brandIds is empty', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
@@ -770,8 +813,8 @@ describe('VendorService', () => {
     });
 
     it('returns the vendor when it exists', async () => {
-      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
-      await expect(service.findOne('v-1')).resolves.toEqual({ id: 'v-1' });
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1', _count: { purchase_orders: 0, purchase_invoices: 0, vehicle_purchases: 0, vendorArticles: 0 } });
+      await expect(service.findOne('v-1')).resolves.toEqual({ id: 'v-1', linked_records_count: 0 });
     });
   });
 

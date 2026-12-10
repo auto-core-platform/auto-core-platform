@@ -44,6 +44,7 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() sold_hours!: string;
   @ApiProperty() labor_net_revenue!: string;
   @ApiProperty() parts_net_revenue!: string;
+  @ApiProperty() fees_net_revenue!: string;
   @ApiProperty({ type: String, nullable: true }) utilisation_percent!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) productivity_percent!:
@@ -62,10 +63,13 @@ export class WorkshopKpiSlowMoverDto {
   @ApiProperty({ type: String, nullable: true }) stock_value!: string | null;
   @ApiProperty({ type: Number, nullable: true }) days_since_last_issue!:
     number | null;
+  @ApiProperty() last_receipt_date!: string;
 }
 
 export class WorkshopKpiPartsTurnoverDto {
   @ApiProperty() issued_cost!: string;
+  @ApiProperty() workshop_issued_cost!: string;
+  @ApiProperty() counter_issued_cost!: string;
   @ApiProperty({ type: String, nullable: true }) average_stock_value!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) turnover!: string | null;

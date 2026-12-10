@@ -1498,10 +1498,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_PLACEHOLDER_EMAIL": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VIN_CHECK_DIGIT": {
       "public": true,
       "params": []
@@ -2024,6 +2020,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_CUSTOMER_OWNED": {
+      "public": true,
+      "params": [
+        "ownerName"
+      ]
+    },
     "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
@@ -2344,6 +2346,14 @@
       "public": false,
       "params": []
     },
+    "PICKERL_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber",
+        "siteName"
+      ]
+    },
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [
@@ -2496,7 +2506,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_PDF_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -2505,6 +2523,10 @@
       "params": [
         "max"
       ]
+    },
+    "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
       "public": true,
@@ -2816,6 +2838,14 @@
     "SCANNER_USER_NOT_LINKED": {
       "public": true,
       "params": []
+    },
+    "SCHEDULED_ORDER_DECISION_REQUIRED": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber",
+        "scheduledStartAt"
+      ]
     },
     "SCHEDULE_START_IN_PAST": {
       "public": true,

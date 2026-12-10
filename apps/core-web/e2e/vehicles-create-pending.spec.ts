@@ -107,6 +107,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       [`/api/vehicles/${created.id}/inspection-records`, []],
       [`/api/vehicles/${created.id}/pickerl-open-order`, null],
       [`/api/vehicles/${created.id}/notices`, { data: [] }],
+      ['/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } }],
       [`/api/vehicles/${created.id}/notices?status=OPEN`, { data: [] }],
       ['/api/inspection-source-connections', { data: [] }],
       [`/api/tyre-sets/by-vehicle/${created.id}`, []],
@@ -149,7 +150,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
 
     await toast.getByRole('button', { name: DE_VEHICLES.detail.serviceOrder }).click()
     await expect(page).toHaveURL(/\/vehicles\/veh-1751/)
-    await expect(page.getByRole('dialog').getByRole('heading', { name: deWorkshop.startService.title })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: deWorkshop.orderIntake.title })).toBeVisible()
     await testInfo.attach('aut1751-vehicle-created-service-order-dialog-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

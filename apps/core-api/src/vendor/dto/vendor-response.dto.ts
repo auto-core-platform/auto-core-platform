@@ -24,11 +24,11 @@ export class VendorResponseDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty()
-  email!: string;
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
 
-  @ApiProperty()
-  account_number!: string;
+  @ApiProperty({ type: String, nullable: true })
+  account_number!: string | null;
 
   @ApiProperty({ type: String, nullable: true, required: false })
   phone?: string | null;
@@ -74,6 +74,14 @@ export class VendorResponseDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   vat_id?: string | null;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description:
+      'Orders, bills, vehicle purchases and article mappings that block deleting the vendor',
+  })
+  linked_records_count?: number;
+
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];
 
@@ -107,8 +115,8 @@ export class VendorDuplicateCandidateDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty()
-  accountNumber!: string;
+  @ApiProperty({ type: String, nullable: true })
+  accountNumber!: string | null;
 
   @ApiProperty({ enum: ['name', 'email'], isArray: true })
   matchedOn!: Array<'name' | 'email'>;

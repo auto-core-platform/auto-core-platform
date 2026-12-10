@@ -8,10 +8,10 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useVehicle } from '@/api/vehicles'
-import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
+import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { Badge } from '@/components/ui/badge'
 import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -27,11 +27,10 @@ import { VehicleNoticesSection } from './VehicleNoticesSection'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
 import { useChangeCustomer } from './useVehicleDetailMutations'
-import { getVehicleDescription, getVehicleTitle, type VehicleDetailResponse } from './vehicle-detail-model'
+import { getVehicleTitle, type VehicleDetailResponse } from './vehicle-detail-model'
 
 function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
-  const navigate = useNavigate()
   const actions = createVehiclePageActions(t)
   const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
@@ -113,16 +112,11 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
 
       <ChangeCustomerDialog {...customerDialogProps} />
 
-      {vehicle.customer && (
-        <StartServiceDialog
-          open={startServiceOpen}
-          onOpenChange={setStartServiceOpen}
-          customerId={vehicle.customer.id}
-          vehicleId={vehicle.id}
-          vehicleDescription={getVehicleDescription(vehicle)}
-          onCreated={(order) => navigate(`/workshop/orders/${order.id}`)}
-        />
-      )}
+      <WorkshopOrderIntakeDialog
+        open={startServiceOpen}
+        onOpenChange={setStartServiceOpen}
+        initialVehicleId={vehicle.id}
+      />
     </div>
   )
 }

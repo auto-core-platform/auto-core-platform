@@ -107,8 +107,8 @@ export function useCreateVendor() {
         mutationKey: [...vendorKeys.all, 'create'],
         mutationFn: async (data: {
             name: string;
-            email: string;
-            account_number: string;
+            email?: string | null;
+            account_number?: string | null;
             brandIds: number[];
         }) => {
             const res = await fetchWithAuth(VENDORS_API, {
@@ -116,8 +116,8 @@ export function useCreateVendor() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     name: data.name,
-                    email: data.email,
-                    accountNumber: data.account_number,
+                    email: data.email ?? null,
+                    accountNumber: data.account_number ?? null,
                     brandIds: data.brandIds
                 }),
             })
@@ -178,8 +178,9 @@ export function useUpdateVendor() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     name: data.name,
-                    email: data.email,
-                    accountNumber: data.account_number,
+                    // A cleared inline edit sends '': optional fields are stored as null.
+                    email: data.email === '' ? null : data.email,
+                    accountNumber: data.account_number === '' ? null : data.account_number,
                     phone: data.phone,
                     contacts: data.contacts,
                     iban: data.iban,
@@ -252,7 +253,7 @@ export function useVendorArticles(vendorId: string | null | undefined) {
 export type VendorDuplicateCandidate = {
     id: string
     name: string
-    accountNumber: string
+    accountNumber: string | null
     matchedOn: Array<'name' | 'email'>
 }
 
