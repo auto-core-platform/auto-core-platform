@@ -304,6 +304,7 @@ export class VehicleSaleFinalizeService {
       where: { id: posted.id },
       data: {
         cost_basis_snapshot: figures.basis,
+        inventory_role_snapshot: sale.vehicle.inventory_role,
         margin_vat_snapshot: figures.vat,
         days_to_sell_snapshot: daysInStock(
           sale.vehicle.stock_received_at,

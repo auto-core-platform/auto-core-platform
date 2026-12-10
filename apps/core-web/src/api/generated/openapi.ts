@@ -14792,8 +14792,8 @@ export interface components {
             make: string;
             model: string;
             year: number;
-            /** @enum {string} */
-            inventory_role: "USED" | "NEW" | "DEMO";
+            /** @enum {string|null} */
+            inventory_role: "USED" | "NEW" | "DEMO" | null;
             invoice_id: string;
             invoice_number: string | null;
             invoice_date: string;
@@ -14813,6 +14813,9 @@ export interface components {
             gross_margin_average: string | null;
             gross_margin_percent_average: string | null;
             sale_price_total: string;
+            sale_price_average: string | null;
+            cost_basis_total: string;
+            cost_basis_average: string | null;
             days_to_sell_average: string | null;
             by_inventory_role: {
                 [key: string]: components["schemas"]["VehicleStockMarginRoleTotalsDto"];
