@@ -21,8 +21,7 @@ export function pickerlWindowEndDate(
   today: Date,
   windowDays: PickerlWindowDays,
 ): Date {
-  const { windowEndDate } = VehiclePickerlQueryBuilder.buildCustomerWhere(
-    'fixture-tenant',
+  const windowEndDate = VehiclePickerlQueryBuilder.resolveWindowEnd(
     { window: windowDays },
     today,
   );

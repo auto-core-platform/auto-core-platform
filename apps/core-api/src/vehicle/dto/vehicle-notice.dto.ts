@@ -4,6 +4,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -283,9 +284,28 @@ export class OpenVehicleNoticeVehicleDto {
   vin!: string | null;
 }
 
+export class OpenVehicleNoticeOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: WorkshopOrderStatus, enumName: 'WorkshopOrderStatus' })
+  status!: WorkshopOrderStatus;
+}
+
 export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
   @ApiProperty({ type: () => OpenVehicleNoticeVehicleDto })
   vehicle!: OpenVehicleNoticeVehicleDto;
+
+  @ApiProperty({
+    type: () => OpenVehicleNoticeOrderDto,
+    nullable: true,
+    description:
+      'Newest open workshop order of the vehicle at the active site, if any',
+  })
+  open_order!: OpenVehicleNoticeOrderDto | null;
 }
 
 export class OpenVehicleNoticeActionDto {

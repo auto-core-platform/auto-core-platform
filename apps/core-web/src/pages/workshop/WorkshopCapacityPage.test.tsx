@@ -10,11 +10,16 @@ import * as authSessionApi from '@/api/auth-session'
 import * as sitesApi from '@/api/sites'
 import { deWorkshop } from '@/test/de-workshop'
 import { i18n } from '@/lib/i18n'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import deHr from '../../../../../locales/de/hr.json'
 
 const cap = deWorkshop.capacity
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
+const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
 
 const dayDefinitions = [
@@ -191,6 +196,13 @@ function mockCapacity(overrides: Partial<ReturnType<typeof workshopApi.useWorksh
   } as unknown as ReturnType<typeof workshopApi.useWorkshopCapacityWeek>)
 }
 
+function mockHolidays(count: number) {
+  vi.mocked(workshopApi.useWorkshopHolidays).mockReturnValue({
+    isSuccess: true,
+    data: { data: Array.from({ length: count }, (_, index) => ({ id: `h-${index}` })) },
+  } as unknown as ReturnType<typeof workshopApi.useWorkshopHolidays>)
+}
+
 describe('WorkshopCapacityPage', () => {
   beforeEach(() => {
     vi.mocked(authSessionApi.useAuthSession).mockReturnValue({
@@ -208,6 +220,8 @@ describe('WorkshopCapacityPage', () => {
       isPending: false,
     } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
     mockCapacity({})
+    session.role = 'ADMIN'
+    mockHolidays(1)
   })
 
   afterEach(() => {
@@ -538,5 +552,28 @@ describe('WorkshopCapacityPage', () => {
       expect(screen.getByTestId('capacity-no-mechanics')).toHaveTextContent(cap.page.noMechanics)
       expect(screen.queryByText(cap.page.noBays)).not.toBeInTheDocument()
     })
+  })
+
+  it('AUT-1913: WHEN the week year has no holidays THEN the shared hint with the setup link shows for admins', () => {
+    mockHolidays(0)
+    renderPage()
+
+    expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Für 2026 sind keine Feiertage hinterlegt')
+    expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute('href', '/settings/hours')
+  })
+
+  it('AUT-1913: WHEN holidays exist THEN no hint shows', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('holidays-missing')).not.toBeInTheDocument()
+  })
+
+  it('AUT-1913: WHEN the role cannot manage holidays THEN the hint shows without the setup link', () => {
+    mockHolidays(0)
+    session.role = 'SALES'
+    renderPage()
+
+    expect(screen.getByTestId('holidays-missing')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).not.toBeInTheDocument()
   })
 })

@@ -167,6 +167,11 @@
     "title": "Werkstattboard",
     "description": "Aufträge per Drag & Drop Mechanikern und Hebebühnen zuweisen.",
     "loading": "Board wird geladen…",
+    "day": {
+      "previous": "Vorheriger Tag",
+      "today": "Heute",
+      "next": "Nächster Tag"
+    },
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -798,6 +803,10 @@
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
     "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
+    "onlineRequest": "Online-Anfrage vom {{date}}",
+    "onlineRequestType": "Terminart: {{type}}",
+    "onlineRequestMessage": "Kundennachricht: {{message}}",
+    "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "printJobCard": "Jobkarte drucken",
     "startCheckIn": "Fahrzeugannahme",
     "orderInfo": "Auftragsinfo",
@@ -1030,6 +1039,9 @@
       "mechanic": "Mechaniker",
       "unassignedMechanic": "Ohne Mechaniker",
       "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
+    },
+    "dayView": {
+      "days": "Tage der Woche"
     },
     "cell": {
       "closed": "Geschlossen",

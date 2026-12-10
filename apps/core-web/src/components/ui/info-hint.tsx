@@ -44,7 +44,7 @@ function InfoHint({
                             aria-label={label}
                             data-testid={testId}
                             className={cn(
-                                "-m-3.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:m-0 sm:min-h-5 sm:min-w-5",
+                                "-m-3.5 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:m-0 sm:min-h-5 sm:min-w-5 sm:pointer-coarse:-m-3.5 sm:pointer-coarse:min-h-11 sm:pointer-coarse:min-w-11",
                                 className
                             )}
                         >

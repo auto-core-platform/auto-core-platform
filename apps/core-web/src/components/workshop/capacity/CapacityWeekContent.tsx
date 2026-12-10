@@ -5,7 +5,7 @@ import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import { CapacityMechanicGrid } from './CapacityMechanicGrid'
-import { CapacityWeekGrid } from './CapacityWeekGrid'
+import { CapacityWeekView } from './CapacityWeekView'
 import { FreeSlotSearch } from './FreeSlotSearch'
 
 type CapacityWeekContentProps = {
@@ -51,7 +51,7 @@ export function CapacityWeekContent({ week, view, isBusy }: CapacityWeekContentP
     <>
       <FreeSlotSearch bays={week.bays} />
       <div aria-busy={isBusy} className={isBusy ? 'opacity-50 transition-opacity' : undefined}>
-        {view === 'bay' ? <CapacityWeekGrid week={week} /> : <MechanicView week={week} />}
+        {view === 'bay' ? <CapacityWeekView week={week} /> : <MechanicView week={week} />}
       </div>
     </>
   )
