@@ -1,5 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
 import { RegisterIntakeDto } from './register-intake.dto.js';
 
 const base = {
@@ -84,5 +85,41 @@ describe('RegisterIntakeDto non-string identity (AUT-1948)', () => {
     const dto = plainToInstance(RegisterIntakeDto, { ...rest, ...extra });
     const errors = await validate(dto);
     expect(errors.map((e) => e.property)).toEqual([property]);
+  });
+});
+
+describe('RegisterIntakeDto required text (AUT-1946)', () => {
+  const pipe = createGlobalValidationPipe();
+  const run = (body: unknown) =>
+    pipe.transform(body, { type: 'body', metatype: RegisterIntakeDto });
+
+  it('trims valid values', async () => {
+    const dto = (await run({
+      ...base,
+      vin: ' W0L0AHL4877000778 ',
+      plate: ' W-778NEU ',
+      make: ' Opel ',
+      model: ' Astra ',
+      firstName: ' Erika ',
+      lastName: ' Neukundin ',
+    })) as RegisterIntakeDto;
+    expect(dto).toMatchObject({
+      vin: 'W0L0AHL4877000778',
+      plate: 'W-778NEU',
+      make: 'Opel',
+      model: 'Astra',
+      firstName: 'Erika',
+      lastName: 'Neukundin',
+    });
+  });
+
+  it('does not require names when an existing customer is chosen', async () => {
+    const dto = (await run({
+      ...base,
+      firstName: undefined,
+      lastName: undefined,
+      customerId: 'c-1',
+    })) as RegisterIntakeDto;
+    expect(dto.customerId).toBe('c-1');
   });
 });
