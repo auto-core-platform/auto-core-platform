@@ -54,6 +54,14 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
+  online_booking_request: {
+    select: {
+      createdAt: true,
+      message: true,
+      vehicle_label: true,
+      appointment_type: { select: { name: true } },
+    },
+  },
   invoices: { select: ORDER_INVOICE_SUMMARY_SELECT },
   loaner_bookings: {
     where: {
