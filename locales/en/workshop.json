@@ -1543,8 +1543,14 @@
     "columns": {
       "name": "Name",
       "vehicle": "Vehicle",
-      "status": "Status"
+      "status": "Status",
+      "atCustomer": "With customer",
+      "returnDue": "Return due",
+      "nextReservation": "Next reservation"
     },
+    "overdueSince_one": "overdue for {{count}} day",
+    "overdueSince_other": "overdue for {{count}} days",
+    "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
