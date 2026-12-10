@@ -11,6 +11,7 @@ const VEHICLE_KEYS: UiAuditVehicleKey[] = [
   'passat',
   'yaris',
   'golf',
+  'octavia',
 ];
 
 function buildMaster(): UiAuditMasterData {
@@ -75,6 +76,10 @@ function buildContext() {
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       // No catalog article: the pickable part line is skipped.
       catalogItem: { findFirst: jest.fn().mockResolvedValue(null) },
+      // The requested part line of UIA-WO-11.
+      $transaction: jest.fn().mockResolvedValue([]),
+      workshopTaskLineItem: { create: jest.fn() },
+      workshopTask: { updateMany: jest.fn() },
     },
     tenantId: 'tenant-1',
     sites: { main: 'site-main', graz: 'site-graz' },
@@ -138,20 +143,29 @@ describe('seedUiAuditWorkshop: finishing tasks (AUT-2273)', () => {
 });
 
 describe('seedUiAuditWorkshop: intake next to a scheduled order (AUT-1955)', () => {
-  it.each([
-    { key: 'UIA-WO-10', createSeparate: true },
-    { key: 'UIA-WO-05', createSeparate: undefined },
-  ])(
-    '$key sends createSeparate=$createSeparate',
-    async ({ key, createSeparate }) => {
-      const { ctx, intake } = buildContext();
+  it('creates UIA-WO-10 and UIA-WO-11 as separate orders, so the appointments stay scheduled', async () => {
+    const { ctx, intake } = buildContext();
 
-      await seedUiAuditWorkshop(ctx, buildMaster(), [key]);
+    await seedUiAuditWorkshop(ctx, buildMaster(), ['UIA-WO-10', 'UIA-WO-11']);
 
-      expect(intake.create).toHaveBeenCalledTimes(1);
-      expect(intake.create.mock.calls[0][0]).toEqual(
-        expect.objectContaining({ createSeparate }),
-      );
-    },
-  );
+    expect(intake.create.mock.calls.map(([dto]) => dto)).toEqual([
+      expect.objectContaining({
+        vehicleId: 'vehicle-golf',
+        createSeparate: true,
+      }),
+      expect.objectContaining({
+        vehicleId: 'vehicle-octavia',
+        createSeparate: true,
+      }),
+    ]);
+  });
+
+  it('leaves the decision open for orders without a scheduled sibling', async () => {
+    const { ctx, intake } = buildContext();
+
+    await seedUiAuditWorkshop(ctx, buildMaster(), ['UIA-WO-05']);
+
+    expect(intake.create).toHaveBeenCalledTimes(1);
+    expect(intake.create.mock.calls[0][0].createSeparate).toBeUndefined();
+  });
 });
