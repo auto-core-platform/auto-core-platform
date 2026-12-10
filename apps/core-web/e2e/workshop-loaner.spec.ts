@@ -978,7 +978,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     const handedOver = {
       ...mockBookings.data[0],
       status: 'HANDED_OVER',
-      odometerOut: 17000, // stale client value: the server minimum (18450) still has to be reported,
+      odometerOut: 17000, // stale client value: the server minimum (18450) still has to be reported
       fuelOut: 80,
       driverLicenceChecked: true,
       handedOverAt: '2026-10-10T09:00:00.000Z',
