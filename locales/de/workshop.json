@@ -1072,7 +1072,19 @@
     "checkInLater": "Check-in später",
     "successCheckInLater": "Service gestartet. Check-in später am Tablet.",
     "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden"
+    "error": "Service konnte nicht gestartet werden",
+    "loaner": {
+      "needed": "Ersatzwagen benötigt",
+      "loading": "Ersatzwagen werden geladen…",
+      "loadError": "Ersatzwagen konnten nicht geladen werden",
+      "empty": "Keine Ersatzwagen vorhanden",
+      "listAria": "Ersatzwagen heute",
+      "today": "Heute",
+      "free": "Frei",
+      "occupied": "Belegt",
+      "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
+      "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
+    }
   },
   "inspection": {
     "catalogueRef": {

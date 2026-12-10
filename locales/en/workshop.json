@@ -1072,7 +1072,19 @@
     "checkInLater": "Check-in later",
     "successCheckInLater": "Service started. Check-in later on tablet.",
     "success": "Service started",
-    "error": "Failed to start service"
+    "error": "Failed to start service",
+    "loaner": {
+      "needed": "Loaner needed",
+      "loading": "Loading loaners…",
+      "loadError": "Could not load loaners",
+      "empty": "No loaners available",
+      "listAria": "Loaners today",
+      "today": "Today",
+      "free": "Free",
+      "occupied": "Booked",
+      "pickHint": "Pick a free loaner, otherwise none is booked.",
+      "bookFailed": "Order created, loaner not booked"
+    }
   },
   "inspection": {
     "catalogueRef": {
