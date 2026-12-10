@@ -1084,19 +1084,20 @@ export type BoardAssignmentTarget = {
 
 export const boardKeys = {
   all: ['workshop'] as const,
-  resources: () => workshopKeys.boardResources(),
+  resources: (date?: string) => (date ? ([...workshopKeys.boardResources(), date] as const) : workshopKeys.boardResources()),
   /** Without a day this is the prefix of every board day (invalidation, optimistic patches). */
   active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
 }
 
 /** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
-export function useWorkshopResources() {
+export function useWorkshopResources(date?: string) {
   const access = useAccess()
   return useQuery<WorkshopResourcesResponse>({
     enabled: can(access, 'workshop.board.read'),
-    queryKey: boardKeys.resources(),
+    queryKey: boardKeys.resources(date),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/resources`)
+      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const response = await fetchWithAuth(`${WORKSHOP_API}/resources${query}`)
       if (!response.ok) throw new Error('Failed to fetch workshop resources')
       return response.json()
     },

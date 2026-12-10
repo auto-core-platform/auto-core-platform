@@ -648,6 +648,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       meta: {
         from: '2026-01-29', to: '2026-02-03', effective_to: '2026-02-03', timezone: 'Europe/Vienna', groupBy: 'week',
         unassigned_mechanic_count: 2,
+        unassigned_orders: [],
       },
       totals: {
         key: 'total', period: '2026-01-29–2026-02-03', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
@@ -722,6 +723,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         workshop_order: {
           select: {
             id: true,
+            order_number: true,
             mechanic_id: true,
             tasks: {
               where: { tenant_id: 'tenant-1' },
@@ -897,6 +899,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       meta: {
         from: '2026-03-02', to: '2026-03-02', effective_to: '2026-03-02', timezone: 'UTC', groupBy: 'mechanic',
         unassigned_mechanic_count: 2,
+        unassigned_orders: [],
       },
       totals: {
         key: 'total', period: '2026-03-02–2026-03-02', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
@@ -964,6 +967,63 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
     ]);
     expect(report.meta.unassigned_mechanic_count).toBe(2);
+  });
+
+  describe('invoiced work without a mechanic', () => {
+    const unassignedInvoice = {
+      id: 'invoice-u',
+      date: new Date('2026-03-02T15:00:00.000Z'),
+      total_net: new Prisma.Decimal('160.00'),
+      workshop_order: {
+        id: 'order-u',
+        order_number: 'WO-U',
+        mechanic_id: null,
+        tasks: [{ mechanic_id: null, line_items: [line('LABOR', 'Brake job', '2.00')] }],
+      },
+      items: [
+        invoiceItem('Brake job', '2.00', '50.00', '100.00'),
+        invoiceItem('Pads', '1.00', '60.00', '60.00', null, 'part-1'),
+      ],
+    };
+    const query = { siteId: 'site-1', from: '2026-03-02', to: '2026-03-02', groupBy: 'mechanic' as const };
+
+    it('adds an unassigned row so the rows add up to the total', async () => {
+      const { service } = reportService({
+        employees: [{ id: 'm1', name: 'Mechanic One', is_active: true }],
+        schedules: [siteSchedule('m1')],
+        invoices: [unassignedInvoice],
+      });
+
+      const report = await service.getReport(query);
+
+      expect(report.data.map((row) => row.key)).toEqual(['m1', 'unassigned']);
+      const [mechanic, unassigned] = report.data;
+      expect(mechanic).toMatchObject({ sold_hours: '0.00', closed_orders: 0 });
+      expect(unassigned).toMatchObject({
+        mechanic_id: null, mechanic_name: null,
+        sold_hours: '2.00', labor_net_revenue: '100.00', parts_net_revenue: '60.00', closed_orders: 1,
+      });
+      expect(report.totals).toMatchObject({
+        sold_hours: '2.00', labor_net_revenue: '100.00', parts_net_revenue: '60.00', closed_orders: 1,
+      });
+      expect(report.meta.unassigned_orders).toEqual([{ id: 'order-u', order_number: 'WO-U' }]);
+    });
+
+    it('omits the unassigned row when every invoice has a mechanic', async () => {
+      const { service } = reportService({
+        employees: [{ id: 'm1', name: 'Mechanic One', is_active: true }],
+        schedules: [siteSchedule('m1')],
+        invoices: [{
+          ...unassignedInvoice,
+          workshop_order: { ...unassignedInvoice.workshop_order, mechanic_id: 'm1', tasks: [{ mechanic_id: 'm1', line_items: [line('LABOR', 'Brake job', '2.00')] }] },
+        }],
+      });
+
+      const report = await service.getReport(query);
+
+      expect(report.data.map((row) => row.key)).toEqual(['m1']);
+      expect(report.meta.unassigned_orders).toEqual([]);
+    });
   });
 
   describe('availability stops at today', () => {

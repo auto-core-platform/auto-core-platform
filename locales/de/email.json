@@ -43,7 +43,9 @@
       "place": "Adresse: {{address}}",
       "phone": "Telefon: {{phone}}",
       "cancel": "Zum Absagen oder Ändern rufen Sie uns an oder antworten Sie auf diese E-Mail.",
-      "note": "Dies ist eine Terminbestätigung, keine Auftragserteilung."
+      "note": "Dies ist eine Terminbestätigung, keine Auftragserteilung.",
+      "addedSubject": "Ihre Anfrage bei {{workshop}}",
+      "addedIntro": "Ihre Anfrage wurde zu Ihrem bestehenden Auftrag bei {{workshop}} hinzugefügt. Den Termin stimmen wir mit Ihnen ab."
     },
     "rejected": {
       "subject": "Ihre Terminanfrage bei {{workshop}}",

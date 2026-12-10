@@ -5,7 +5,13 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { LegalEntityCountry, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  DiscountType,
+  LegalEntityCountry,
+  Prisma,
+  SalesOrderStatus,
+} from '@prisma/client';
+import { lineNetBeforeGlobalDiscount } from '../../invoices/invoice-snapshot-v2.js';
 import { assertPersistedSiteId } from '../../site/document-retarget.helpers.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
@@ -41,6 +47,9 @@ export type SalesOrderItemCreateData = {
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   tax_rate: Prisma.Decimal;
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
+  /** Net of the line discount. */
   total: Prisma.Decimal;
   position?: number;
 };
@@ -163,6 +172,48 @@ export function resolveSalesOrderTaxRate(
   return new Prisma.Decimal(rate);
 }
 
+function invalidLineDiscount(message: string): BadRequestException {
+  return new BadRequestException({
+    code: 'SALES_ORDER_LINE_DISCOUNT_INVALID',
+    message,
+  });
+}
+
+/** Both fields or neither; percent 0-100, flat amount not above the line value. */
+export function resolveSalesOrderLineDiscount(
+  item: Pick<
+    CreateSalesOrderItemDto,
+    'line_discount_type' | 'line_discount_value'
+  >,
+  lineGross: Prisma.Decimal,
+): {
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
+} {
+  const type = item.line_discount_type ?? null;
+  const rawValue = item.line_discount_value ?? null;
+  if (type === null && rawValue === null) {
+    return { line_discount_type: null, line_discount_value: null };
+  }
+  if (type === null || rawValue === null) {
+    throw invalidLineDiscount('Line discount requires both type and value');
+  }
+  const value = new Prisma.Decimal(rawValue).toDecimalPlaces(
+    2,
+    Prisma.Decimal.ROUND_HALF_UP,
+  );
+  if (value.lte(0)) {
+    throw invalidLineDiscount('Line discount must be greater than 0');
+  }
+  if (type === DiscountType.PERCENTAGE && value.gt(100)) {
+    throw invalidLineDiscount('Line discount cannot exceed 100 percent');
+  }
+  if (type === DiscountType.FLAT_AMOUNT && value.gt(lineGross)) {
+    throw invalidLineDiscount('Line discount cannot exceed the line value');
+  }
+  return { line_discount_type: type, line_discount_value: value };
+}
+
 export function formatSalesOrderItem(
   tenantId: string,
   item: CreateSalesOrderItemDto,
@@ -171,7 +222,13 @@ export function formatSalesOrderItem(
 ): SalesOrderItemCreateData {
   const quantity = new Prisma.Decimal(item.quantity);
   const unitPrice = new Prisma.Decimal(item.unit_price);
-  const total = quantity.mul(unitPrice);
+  const discount = resolveSalesOrderLineDiscount(item, quantity.mul(unitPrice));
+  const total = lineNetBeforeGlobalDiscount({
+    quantity,
+    unitPrice,
+    lineDiscountType: discount.line_discount_type,
+    lineDiscountValue: discount.line_discount_value,
+  });
   return {
     tenant_id: tenantId,
     catalog_item_id: item.catalog_item_id ?? null,
@@ -179,6 +236,7 @@ export function formatSalesOrderItem(
     quantity,
     unit_price: unitPrice,
     tax_rate: resolveSalesOrderTaxRate(item.tax_rate, taxPolicy, storedRate),
+    ...discount,
     total,
   };
 }
@@ -243,6 +301,8 @@ function isUnchangedLine(
     quantity: Prisma.Decimal;
     unit_price: Prisma.Decimal;
     tax_rate: Prisma.Decimal;
+    line_discount_type: DiscountType | null;
+    line_discount_value: Prisma.Decimal | null;
   },
   next: SalesOrderItemCreateData,
 ): boolean {
@@ -251,7 +311,12 @@ function isUnchangedLine(
     stored.description === next.description &&
     stored.quantity.equals(next.quantity) &&
     stored.unit_price.equals(next.unit_price) &&
-    stored.tax_rate.equals(next.tax_rate)
+    stored.tax_rate.equals(next.tax_rate) &&
+    stored.line_discount_type === next.line_discount_type &&
+    (stored.line_discount_value === null
+      ? next.line_discount_value === null
+      : next.line_discount_value !== null &&
+        stored.line_discount_value.equals(next.line_discount_value))
   );
 }
 
@@ -293,6 +358,8 @@ async function updateReconciledLines(
             quantity: item.quantity,
             unit_price: item.unit_price,
             tax_rate: item.tax_rate,
+            line_discount_type: item.line_discount_type,
+            line_discount_value: item.line_discount_value,
             total: item.total,
             position: item.position,
           },
@@ -328,6 +395,8 @@ export async function reconcileSalesOrderItems(
       quantity: true,
       unit_price: true,
       tax_rate: true,
+      line_discount_type: true,
+      line_discount_value: true,
     },
   });
   const existingById = new Map(existing.map((row) => [row.id, row]));
@@ -398,6 +467,8 @@ export async function reconcileSalesOrderItems(
         quantity: item.quantity,
         unit_price: item.unit_price,
         tax_rate: item.tax_rate,
+        line_discount_type: item.line_discount_type,
+        line_discount_value: item.line_discount_value,
         total: item.total,
         position: item.position,
         sales_order_id: params.salesOrderId,

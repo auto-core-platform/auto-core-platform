@@ -15,6 +15,7 @@ type DemoOrder = {
   dayIndex?: number
   dayCount?: number
   carriedOverFrom?: string
+  hoursSource?: 'POSITIONS' | 'APPOINTMENT'
 }
 
 const WEEK_DAYS = [
@@ -43,7 +44,7 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
       { id: 'demo-202', number: 'WO-DEMO-202', status: 'SCHEDULED', plate: 'K 222 JK', hours: 3.5, start: '2026-10-13T07:00:00.000Z' },
     ],
     '2026-10-14': [
-      { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z' },
+      { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z', hoursSource: 'APPOINTMENT' },
       { id: 'demo-205', number: 'WO-DEMO-MULTI', status: 'IN_PROGRESS', plate: 'M 777 XY', hours: 4.7, start: '2026-10-14T05:30:00.000Z', dayIndex: 1, dayCount: 3 },
     ],
     '2026-10-15': [
@@ -87,6 +88,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate =
       occupancyKind: 'BOOKING',
       plate: order.plate,
       plannedLaborHours: order.hours,
+      plannedHoursSource: order.hoursSource ?? 'POSITIONS',
       dayIndex: order.dayIndex ?? 1,
       dayCount: order.dayCount ?? 1,
       scheduledStartAt: order.start,
@@ -150,6 +152,7 @@ function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12
           occupancyKind: 'BOOKING',
           plate: order.plate,
           plannedLaborHours: order.hours,
+          plannedHoursSource: order.hoursSource ?? 'POSITIONS',
           scheduledStartAt: order.start,
           carriedOverFrom: null,
           dayIndex: 1,
@@ -583,6 +586,29 @@ test.describe('Workshop capacity week board', () => {
 
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
   })
+
+  for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+    test(`WHEN an order has no positions THEN the chip marks the appointment hours and keeps the plate (${width}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await setupCapacityRoutes(page, [], true, [NATIONAL_DAY], '2026-10-14')
+      const corePage = new AutoCorePage(page, C.page.title)
+      await corePage.navigate('/workshop/capacity')
+
+      const appointmentChip = page.getByRole('link', { name: /WO-DEMO-203/ })
+      await expect(appointmentChip.getByTestId('capacity-chip-appointment-hours')).toHaveText(C.chip.hoursAppointment)
+      await expect(appointmentChip.getByText('L 333 LM')).toBeVisible()
+      // The phone shows only today (14.10.), so use an order of that day there.
+      const [positionsOrder, positionsPlate] = width === 375 ? [/WO-DEMO-205/, 'S 666 RT'] : [/WO-DEMO-101/, 'W 123 AB']
+      const positionsChip = page.getByRole('link', { name: positionsOrder }).first()
+      await expect(positionsChip.getByTestId('capacity-chip-appointment-hours')).toHaveCount(0)
+      await expect(positionsChip.getByText(positionsPlate)).toBeVisible()
+
+      await testInfo.attach(`capacity-chip-appointment-hours-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 
   for (const width of [1280, 375]) {
     test(`AUT-1910: WHEN another site is chosen THEN only the view changes: week kept, active site untouched at ${width}px`, async ({ page }, testInfo) => {

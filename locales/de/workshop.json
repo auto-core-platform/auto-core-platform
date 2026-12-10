@@ -230,6 +230,13 @@
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
     },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Überlast +{{hours}} h",
+      "aria": "Auslastung: {{planned}} von {{target}} Stunden",
+      "ariaPlannedOnly": "Vorgabe: {{planned}} Stunden"
+    },
     "completed": {
       "title": "Fertig – abholbereit",
       "emptyTitle": "Keine fertigen Autos",
@@ -534,6 +541,7 @@
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
+    "laborHours": "{{hours}} h Vorgabe",
     "progress": "{{done}}/{{total}} Aufgaben",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",
@@ -607,6 +615,9 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "scheduleTitle": "Termin planen",
+      "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
+      "scheduleButton": "Termin speichern",
       "createButton": "+ Werkstattauftrag",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
@@ -990,6 +1001,7 @@
     "email": "E-Mail",
     "phone": "Telefon",
     "required": "Pflichtfeld",
+    "plateOrVinRequired": "Kennzeichen oder FIN angeben",
     "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
     "yearPlaceholder": "z. B. 2018",
     "yearRequired": "Baujahr angeben",
@@ -1007,7 +1019,7 @@
     "useExisting": "Dieses Fahrzeug verwenden",
     "changeOwner": "Halter wechseln",
     "match": {
-      "title": "Kunde mit dieser E-Mail vorhanden",
+      "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
@@ -1126,7 +1138,9 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
-      "occupiedSince": "Belegt seit {{date}}"
+      "occupiedSince": "Belegt seit {{date}}",
+      "hoursAppointment": "lt. Termin",
+      "noLaborTime": "Keine Vorgabezeit"
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -1663,6 +1677,11 @@
     "sendToCustomer": "An Kunden senden",
     "pdfGenerating": "PDF wird erstellt…",
     "pdfDownload": "PDF herunterladen",
+    "previewAction": "Vorschau",
+    "previewTitle": "Vorschau · Version {{version}}",
+    "previewLoading": "Vorschau wird erstellt…",
+    "previewError": "Vorschau nicht verfügbar.",
+    "previewFrameTitle": "Vorschau Kostenvoranschlag Version {{version}}",
     "versionLabel": "Version {{version}}",
     "approvalNote": " · Notiz: {{note}}",
     "recordDecision": "Bestätigung erfassen",
@@ -1694,6 +1713,11 @@
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "nextSteps": {
+      "label": "Nächste Schritte",
+      "planAppointment": "Termin planen",
+      "toBilling": "Zur Abrechnung"
+    },
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
@@ -2093,10 +2117,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2116,7 +2142,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2125,6 +2152,12 @@
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
     "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    },
     "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {
@@ -2282,7 +2315,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl. Hat das Fahrzeug schon einen offenen Auftrag, hängt „Zum Auftrag hinzufügen“ den Wunsch als Notiz an, schließt die Anfrage und gibt die Reservierung frei.",
     "type": "Terminart",
     "slot": "Termin",
     "bay": "Hebebühne",
@@ -2329,6 +2362,13 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",
+    "existingOrder": "Offener Auftrag {{orderNumber}}",
+    "existingOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
+    "attach": "Zum Auftrag hinzufügen",
+    "attachTitle": "Zum Auftrag hinzufügen?",
+    "attachConfirm": "Hinzufügen",
+    "attached": "Zu Auftrag {{orderNumber}} hinzugefügt",
+    "openOrderAction": "Auftrag öffnen",
     "customerSection": "Kunde",
     "vehicleSection": "Fahrzeug",
     "createNew": "Neu anlegen",
@@ -2369,7 +2409,9 @@
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",
-    "historyNoMatch": "Keine Treffer"
+    "historyNoMatch": "Keine Treffer",
+    "dashboardTitle": "Online-Anfragen",
+    "dashboardNextExpiry": "Läuft ab: {{time}}"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",
