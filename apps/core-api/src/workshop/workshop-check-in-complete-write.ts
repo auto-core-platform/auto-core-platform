@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma, WorkshopCheckInStatus } from '@prisma/client';
 import {
   buildWorkshopCheckInEvidenceSnapshot,
@@ -7,6 +11,20 @@ import {
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 
 export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
+
+/** The Annahme records km and fuel; a draft without them cannot be frozen into signed evidence. */
+export function requireCheckInVehicleValues(row: FrozenCheckInRow): {
+  odometer: number;
+  fuel_level: number;
+} {
+  if (row.odometer === null || row.fuel_level === null) {
+    throw new UnprocessableEntityException({
+      code: CHECK_IN_ERROR_CODES.CHECK_IN_VEHICLE_VALUES_REQUIRED,
+      message: 'Odometer and fuel level are required to complete check-in.',
+    });
+  }
+  return { odometer: row.odometer, fuel_level: row.fuel_level };
+}
 
 /** Loads media + checklist evidence and builds the frozen snapshot. */
 export async function buildFrozenSnapshot(
@@ -57,7 +75,7 @@ export async function buildFrozenSnapshot(
     : [];
 
   const snapshot = buildWorkshopCheckInEvidenceSnapshot({
-    row: existing,
+    row: { ...existing, ...requireCheckInVehicleValues(existing) },
     media,
     checklistItems: checklistItems.map((item) => ({
       id: item.id,

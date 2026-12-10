@@ -426,6 +426,10 @@
       "daysToSell": "Days to sell",
       "marginTaxation": "Margin taxation"
     },
+    "site": "Site",
+    "siteAll": "All my sites",
+    "scopeAll": "All sites",
+    "scopeSite": "Site: {{name}}",
     "sortBy": "Sort by {{column}}",
     "searchLabel": "Search vehicles",
     "searchPlaceholder": "Plate, VIN, make",

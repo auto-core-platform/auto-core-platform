@@ -14,12 +14,18 @@ const storedDay = (isoDay: string) => new Date(`${isoDay}T00:00:00.000Z`);
 describe('viennaIsoDay', () => {
   it('reads the Vienna calendar day, not the UTC day, after Vienna midnight', () => {
     // 22:30 UTC on 14 Oct is 00:30 on 15 Oct in Vienna (CEST, UTC+2).
-    expect(viennaIsoDay(new Date('2026-10-14T22:30:00.000Z'))).toBe('2026-10-15');
-    expect(viennaIsoDay(new Date('2026-10-14T21:59:59.000Z'))).toBe('2026-10-14');
+    expect(viennaIsoDay(new Date('2026-10-14T22:30:00.000Z'))).toBe(
+      '2026-10-15',
+    );
+    expect(viennaIsoDay(new Date('2026-10-14T21:59:59.000Z'))).toBe(
+      '2026-10-14',
+    );
   });
 
   it('uses winter time (UTC+1) outside daylight saving', () => {
-    expect(viennaIsoDay(new Date('2026-12-31T23:30:00.000Z'))).toBe('2027-01-01');
+    expect(viennaIsoDay(new Date('2026-12-31T23:30:00.000Z'))).toBe(
+      '2027-01-01',
+    );
   });
 });
 
@@ -88,12 +94,16 @@ describe('deriveGewaehrleistungStatus', () => {
     ['2026-11-14', 'EXPIRING_SOON'],
     ['2026-11-15', 'ACTIVE'],
   ])('a Basisfrist ending %s is %s', (endsOn, expected) => {
-    expect(deriveGewaehrleistungStatus(storedDay(endsOn), today)).toBe(expected);
+    expect(deriveGewaehrleistungStatus(storedDay(endsOn), today)).toBe(
+      expected,
+    );
   });
 
   it('uses the Vienna day, so a Basisfrist ending on the Vienna day before is already expired', () => {
     const viennaToday = viennaIsoDay(new Date('2026-10-14T22:30:00.000Z'));
 
-    expect(deriveGewaehrleistungStatus(storedDay('2026-10-14'), viennaToday)).toBe('EXPIRED');
+    expect(
+      deriveGewaehrleistungStatus(storedDay('2026-10-14'), viennaToday),
+    ).toBe('EXPIRED');
   });
 });
