@@ -24,6 +24,7 @@ import type { CatalogSearchSession } from '@/features/workshop/catalog-source-co
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
+import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -175,6 +176,7 @@ export function OrderTopBar({
                   : t('orderHeader.noScheduleOrAssignment')}
               </p>
               <OrderOnlineRequestBadge order={order} />
+              <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
               <OrderTopBarLoanerBadge order={order} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}

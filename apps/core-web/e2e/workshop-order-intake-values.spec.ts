@@ -27,6 +27,7 @@ async function openOrder(page: Page, intake: { odometer: number | null; fuel_lev
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
