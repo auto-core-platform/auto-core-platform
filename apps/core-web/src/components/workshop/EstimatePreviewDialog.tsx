@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchWorkshopEstimatePreviewPdf, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { fetchWorkshopEstimatePreview, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { getErrorMessage } from '@/lib/error-utils'
 
 function PreviewBody({ version }: { version: WorkshopEstimateVersionSummary }) {
@@ -11,12 +11,11 @@ function PreviewBody({ version }: { version: WorkshopEstimateVersionSummary }) {
   // Rendered fresh on every open: the preview follows the order lines as they are now and is never cached.
   const query = useQuery({
     queryKey: ['workshop', 'estimates', 'preview', version.id],
-    queryFn: () => fetchWorkshopEstimatePreviewPdf(version.id),
+    queryFn: () => fetchWorkshopEstimatePreview(version.id),
     gcTime: 0,
     staleTime: 0,
     retry: false,
   })
-  const url = useObjectUrl(query.data)
 
   if (query.isError) {
     return (
@@ -25,18 +24,20 @@ function PreviewBody({ version }: { version: WorkshopEstimateVersionSummary }) {
       </Alert>
     )
   }
-  if (!url) {
+  if (!query.data) {
     return (
       <p className='text-sm text-muted-foreground' role='status' data-testid='estimate-preview-loading'>
         {t('estimateCard.previewLoading')}
       </p>
     )
   }
+  // The HTML is the server's rendering of the draft. It runs in an empty sandbox: no scripts, no navigation.
   return (
     <iframe
-      src={url}
+      sandbox=''
+      srcDoc={query.data.html}
       title={t('estimateCard.previewFrameTitle', { version: version.version })}
-      className='h-[70vh] w-full rounded-md border bg-muted/30'
+      className='h-[60vh] w-full rounded-md border'
       data-testid='estimate-preview-frame'
     />
   )
@@ -51,11 +52,14 @@ export function EstimatePreviewDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation('workshop')
+  // Keeps the title filled while the dialog fades out after `version` became null.
+  const [shown, setShown] = useState(version)
+  if (version && version !== shown) setShown(version)
   return (
     <Dialog open={version !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='sm:max-w-4xl' aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{t('estimateCard.previewTitle', { version: version?.version })}</DialogTitle>
+          <DialogTitle>{t('estimateCard.previewTitle', { version: shown?.version })}</DialogTitle>
         </DialogHeader>
         {version && <PreviewBody key={version.id} version={version} />}
       </DialogContent>

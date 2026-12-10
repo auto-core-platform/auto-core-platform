@@ -98,9 +98,9 @@ describe('WorkshopEstimateService access and send gating', () => {
       (service: WorkshopEstimateService) => service.getVersionPdf('version-1'),
     ],
     [
-      'draft preview pdf',
+      'draft preview',
       (service: WorkshopEstimateService) =>
-        service.getDraftPreviewPdf('version-1'),
+        service.getDraftPreview('version-1'),
     ],
     [
       'communications',

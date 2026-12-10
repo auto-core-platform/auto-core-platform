@@ -4,8 +4,18 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-est-preview'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
-const PREVIEW = /\/api\/workshop\/estimates\/v1\/preview-pdf(\?.*)?$/
-const PDF_BYTES = Buffer.from('%PDF-1.4 workshop estimate draft preview fixture')
+const PREVIEW = /\/api\/workshop\/estimates\/v1\/preview(\?.*)?$/
+/** Shaped like the API output: customer view of the draft with the watermark on top (the real markup is covered by the API layout spec). */
+const PREVIEW_HTML = `<!doctype html><html lang="de-AT"><head><meta charset="utf-8"><style>
+html,body{background:#fff;font-family:sans-serif;color:#111;margin:0;padding:24px}
+.draft-watermark{position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-30deg);font-size:96px;font-weight:700;color:rgba(160,160,160,.35)}
+table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
+</style></head><body><div class="draft-watermark" aria-hidden="true">ENTWURF</div>
+<h1>Kostenvoranschlag</h1><p>KV-2026-0005 · Version 1</p>
+<table><tr><th>Position</th><th>Menge</th><th>Preis</th></tr>
+<tr><td>Arbeitszeit Bremsenservice</td><td>1,5</td><td>€ 114,00 netto</td></tr>
+<tr><td>Bremsbeläge vorne</td><td>1</td><td>€ 62,00 netto</td></tr></table>
+<p><strong>Gesamt brutto: € 211,20</strong></p></body></html>`
 
 function draftEstimate() {
   return {
@@ -39,9 +49,29 @@ function draftEstimate() {
   }
 }
 
+/** Reads of the order page that are not part of this flow get an empty answer, so a real error stands out. */
+const UNRELATED_READS = [
+  /\/api\/workshop-orders\/inspection-device-sources/,
+  /\/api\/workshop\/orders\/[^/]+\/mechanic-findings/,
+  /\/api\/finance\/settings/,
+  /\/api\/vehicles\/[^/]+\/inspection-records/,
+  /\/api\/tyre-sets\/by-vehicle\//,
+  /\/api\/saved-views/,
+  /\/api\/vehicles\/[^/]+(\?.*)?$/,
+]
+
+async function mockUnrelatedReads(page: Page) {
+  for (const matcher of UNRELATED_READS) {
+    await page.route(matcher, async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    })
+  }
+}
+
 /** Mocks the order and its draft estimate, and records every write the page tries. */
 async function mockDraftOrder(page: Page) {
   const writes: string[] = []
+  await mockUnrelatedReads(page)
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'INTAKE' })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
@@ -65,10 +95,25 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
   test('advisor previews the draft before sending and nothing is written', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
     const writes = await mockDraftOrder(page)
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    // The flow is the estimate card and its preview. Unrelated order-page reads that this spec leaves unmocked
+    // (the dev proxy answers 502) are not part of it.
+    const inFlow = (url: string) => /\/api\/workshop\/(estimates\/|orders\/[^/]+\/estimates)/.test(url)
+    page.on('console', (message) => {
+      if (message.type() === 'error' && (inFlow(message.location().url) || !message.text().startsWith('Failed to load resource'))) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => {
+      if (response.status() >= 400 && inFlow(response.url())) failedResponses.push(`${response.status()} ${response.url()}`)
+    })
     let previewRequests = 0
     await page.route(PREVIEW, async (route) => {
       previewRequests += 1
-      await route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF_BYTES })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ html: PREVIEW_HTML }) })
     })
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
@@ -80,7 +125,12 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'Vorschau · Version 1' })).toBeVisible()
-    await expect(dialog.getByTestId('estimate-preview-frame')).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'Vorschau · Version 1' })).toBeInViewport()
+    const frame = dialog.getByTestId('estimate-preview-frame')
+    await expect(frame).toBeVisible()
+    await expect(frame).toHaveAttribute('sandbox', '')
+    await expect(page.frameLocator('[data-testid="estimate-preview-frame"]').getByText('ENTWURF')).toBeVisible()
+    await expect(page.frameLocator('[data-testid="estimate-preview-frame"]').getByText('Bremsbeläge vorne')).toBeVisible()
     expect(previewRequests).toBe(1)
     await testInfo.attach('estimate-draft-preview-open-de-1280', {
       body: await page.screenshot(),
@@ -93,6 +143,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await expect(row).toContainText('Entwurf')
     await expect(row.getByRole('button', { name: 'An Kunden senden' })).toBeEnabled()
     expect(writes).toEqual([])
+    expect({ consoleErrors, pageErrors, failedResponses }).toEqual({ consoleErrors: [], pageErrors: [], failedResponses: [] })
   })
 
   test('shows the preview at phone width with 44px targets', async ({ page }, testInfo) => {
@@ -100,7 +151,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     const corePage = new AutoCorePage(page, 'Order')
     await mockDraftOrder(page)
     await page.route(PREVIEW, async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF_BYTES })
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ html: PREVIEW_HTML }) })
     })
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
@@ -111,6 +162,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await button.click()
 
     await expect(page.getByTestId('estimate-preview-frame')).toBeVisible()
+    await expect(page.frameLocator('[data-testid="estimate-preview-frame"]').getByText('ENTWURF')).toBeVisible()
     await testInfo.attach('estimate-draft-preview-open-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

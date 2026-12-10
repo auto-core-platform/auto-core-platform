@@ -3265,14 +3265,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workshop/estimates/{versionId}/preview-pdf": {
+    "/api/workshop/estimates/{versionId}/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["WorkshopEstimateController_getPreviewPdf"];
+        get: operations["WorkshopEstimateController_getPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13519,6 +13519,10 @@ export interface components {
             /** @enum {string} */
             customer_reaction: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             note: string;
+        };
+        WorkshopEstimatePreviewDto: {
+            /** @description Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame. */
+            html: string;
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
@@ -26303,7 +26307,7 @@ export interface operations {
             };
         };
     };
-    WorkshopEstimateController_getPreviewPdf: {
+    WorkshopEstimateController_getPreview: {
         parameters: {
             query?: never;
             header?: never;
@@ -26318,7 +26322,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimatePreviewDto"];
+                };
             };
         };
     };

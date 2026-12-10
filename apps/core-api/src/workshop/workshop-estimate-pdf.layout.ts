@@ -474,6 +474,42 @@ ${buildLegalSection(snapshot, escape)}
 </html>`;
 }
 
+/**
+ * The draft as the customer will see it, as one self-contained page for a sandboxed frame: the same body as the
+ * PDF, with the page header and footer around it and the draft watermark on top. Nothing is rendered by Chromium.
+ */
+export function buildWorkshopEstimateHtmlPreview(
+  snapshot: WorkshopEstimateSnapshot,
+  logoDataUrl: string | null,
+  fontFaceCss: string,
+  escape: EscapeHtml,
+): string {
+  const document = buildWorkshopEstimateHtmlDocument(
+    snapshot,
+    fontFaceCss,
+    escape,
+    { draftWatermark: true },
+  );
+  const header = buildWorkshopEstimateHeaderTemplate(
+    snapshot,
+    logoDataUrl,
+    escape,
+    fontFaceCss,
+  );
+  const footer = buildWorkshopEstimateFooterTemplate(
+    snapshot,
+    escape,
+    fontFaceCss,
+  ).replace(
+    /<span class="pageNumber"><\/span> \/ <span class="totalPages"><\/span>/,
+    '',
+  );
+  return document
+    .replace('</head>', '<style>html,body{background:#fff}</style></head>')
+    .replace(/<body>\n/, `<body>\n${header}\n`)
+    .replace('</body>', `${footer}\n</body>`);
+}
+
 /** Page header on every page: frozen band, logo (when pinned) and the header text. */
 export function buildWorkshopEstimateHeaderTemplate(
   snapshot: WorkshopEstimateSnapshot,

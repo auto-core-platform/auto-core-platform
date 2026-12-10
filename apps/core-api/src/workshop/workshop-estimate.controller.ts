@@ -10,6 +10,7 @@ import {
   Post,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBody,
@@ -36,6 +37,8 @@ import {
   WorkshopEstimatesCappedCountQueryDto,
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
+import { WorkshopEstimatePreviewDto } from './dto/workshop-estimate-preview.dto.js';
+import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
@@ -243,13 +246,11 @@ export class WorkshopEstimateController {
     await servePdfDownload(this.estimates.getVersionPdf(versionId), res);
   }
 
-  /** Watermarked preview of a DRAFT. Read-only: nothing is stored or frozen. */
-  @Get('estimates/:versionId/preview-pdf')
-  @ApiProduces('application/pdf')
-  async getPreviewPdf(
-    @Param('versionId', ParseUUIDPipe) versionId: string,
-    @Res() res: Response,
-  ) {
-    await servePdfDownload(this.estimates.getDraftPreviewPdf(versionId), res);
+  /** Watermarked HTML preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
+  @Get('estimates/:versionId/preview')
+  @UseGuards(WorkshopEstimatePreviewThrottlerGuard)
+  @ApiOkResponse({ type: WorkshopEstimatePreviewDto })
+  getPreview(@Param('versionId', ParseUUIDPipe) versionId: string) {
+    return this.estimates.getDraftPreview(versionId);
   }
 }

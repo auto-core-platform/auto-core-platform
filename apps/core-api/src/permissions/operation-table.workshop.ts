@@ -306,7 +306,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
-  'WorkshopEstimateController.getPreviewPdf': op(
+  'WorkshopEstimateController.getPreview': op(
     'workshop.estimate.read',
     BACK_OFFICE,
     'site',

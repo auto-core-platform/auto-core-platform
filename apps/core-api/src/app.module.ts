@@ -92,6 +92,7 @@ import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
+import { WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS } from './workshop/workshop-estimate-preview.throttling.js';
 import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
@@ -108,6 +109,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
       CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS,
       LANDING_DEMO_THROTTLER_OPTIONS,
       TYRE_SET_RESOLVE_THROTTLER_OPTIONS,
+      WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
     InventoryModule,

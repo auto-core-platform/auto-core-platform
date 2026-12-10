@@ -4,6 +4,7 @@ import {
   buildWorkshopEstimateFooterTemplate,
   buildWorkshopEstimateHeaderTemplate,
   buildWorkshopEstimateHtmlDocument,
+  buildWorkshopEstimateHtmlPreview,
   formatEstimateMoney,
 } from './workshop-estimate-pdf.layout.js';
 import {
@@ -33,6 +34,22 @@ describe('workshop estimate PDF layout', () => {
     expect(preview(de)).toContain('aria-hidden="true">ENTWURF<');
     expect(preview(en)).toContain('aria-hidden="true">DRAFT<');
     expect(preview(de)).toContain('<h1>Kostenvoranschlag</h1>');
+  });
+
+  it('wraps the preview with header, footer and logo, and keeps the watermark', () => {
+    const html = buildWorkshopEstimateHtmlPreview(
+      buildEstimateSnapshot(),
+      LOGO_URL,
+      FONT_CSS,
+      escapeHtml,
+    );
+
+    expect(html.indexOf(LOGO_URL)).toBeGreaterThan(html.indexOf('<body>'));
+    expect(html.indexOf(LOGO_URL)).toBeLessThan(html.indexOf('<h1>'));
+    expect(html).toContain('draft-watermark');
+    expect(html).toContain('KV-2026-0001 · Version 1');
+    expect(html).not.toContain('class="pageNumber"');
+    expect(html.trimEnd().endsWith('</html>')).toBe(true);
   });
 
   it('prints the title, the estimate number and version, and the exact expiry', () => {

@@ -11225,9 +11225,9 @@
         ]
       }
     },
-    "/api/workshop/estimates/{versionId}/preview-pdf": {
+    "/api/workshop/estimates/{versionId}/preview": {
       "get": {
-        "operationId": "WorkshopEstimateController_getPreviewPdf",
+        "operationId": "WorkshopEstimateController_getPreview",
         "parameters": [
           {
             "name": "versionId",
@@ -11240,7 +11240,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimatePreviewDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -44872,6 +44879,18 @@
           "amount_quoted_gross",
           "customer_reaction",
           "note"
+        ]
+      },
+      "WorkshopEstimatePreviewDto": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame."
+          }
+        },
+        "required": [
+          "html"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, FileUp, Loader2 } from 'lucide-react'
@@ -7,13 +7,26 @@ import { useUploadPurchaseInvoiceDocument, usePurchaseInvoiceDocumentBlob } from
 import type { PurchaseInvoice } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
-import { useObjectUrl } from '@/hooks/useObjectUrl'
 import { PURCHASE_DOCUMENT_ACCEPT, validatePurchaseDocumentFile } from '../document-file'
 
 type Props = {
     invoice: Pick<PurchaseInvoice, 'id' | 'document'>
     /** True while the bill is a draft: the file can be attached or replaced. */
     editable: boolean
+}
+
+function useObjectUrl(blob: Blob | undefined): string | null {
+    const [url, setUrl] = useState<string | null>(null)
+    useEffect(() => {
+        if (!blob) return
+        const next = URL.createObjectURL(blob)
+        setUrl(next)
+        return () => {
+            URL.revokeObjectURL(next)
+            setUrl(null)
+        }
+    }, [blob])
+    return url
 }
 
 function DocumentPreview({ url, filename, contentType }: { url: string; filename: string; contentType: string }) {
