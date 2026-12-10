@@ -163,6 +163,7 @@ async function openCompletedPickerlOrder(page: Page, records: Array<Record<strin
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), json(order))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/check-in`), json(null))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), json({ data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/communications`), json({ data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/mechanic-findings`), json({ data: [] }))

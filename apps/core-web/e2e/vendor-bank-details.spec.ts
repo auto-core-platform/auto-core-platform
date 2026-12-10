@@ -21,6 +21,9 @@ async function mockVendor(page: Page, state: { iban: string | null; bic: string 
   const base = createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' })
   const detail = () => ({ ...base, ...state, purchase_orders: [], purchase_invoices: [] })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
+    route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill(json(history)))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => {
     if (route.request().method() === 'PUT') {

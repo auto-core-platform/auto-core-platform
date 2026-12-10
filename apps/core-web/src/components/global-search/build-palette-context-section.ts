@@ -1,3 +1,4 @@
+import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { BookingRequestItem } from '@/api/online-booking'
@@ -196,6 +197,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
       orderStatus: order.status,
       isLocked: isWorkshopOrderLockedStatus(order.status),
       estimate: input.records.workOrderEstimate ?? null,
+      vehicleId: order.vehicle_id,
       waitingCustomerTaskCount: (order.tasks ?? []).filter(
         (task) => task.status === 'WAITING_CUSTOMER',
       ).length,
@@ -219,7 +221,8 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
           id: loaner.loanerVehicleId,
           bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
         },
-        input.runContexts.workshop,
+        // The return dialog opens on the order itself; without an open order the action opens the loaner page.
+        { ...input.runContexts.workshop, page: { return: requestLoanerReturn } },
         describeOrder,
       )
     : []
@@ -242,7 +245,7 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   const fleetItems = mapRegistryActionsToPalette(
     createLoanerFleetActions(workshop),
     input.access,
-    { vehicle: vehicle ? { id: vehicle.id } : null },
+    { vehicle: vehicle ? { id: vehicle.id, displayName: vehicle.displayName, status: vehicle.status, active: vehicle.active } : null },
     input.runContexts.workshop,
     describe,
   )
@@ -468,7 +471,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!purchaseOrder || !runContext) return []
   const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,

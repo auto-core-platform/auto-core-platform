@@ -3,16 +3,9 @@ import type { AcceptBookingRequestPayload, BookingRequestItem } from '@/api/onli
 /** A free slot the advisor picked instead of the reserved one (AUT-1887). */
 export type RescheduleSlot = { bayId: string; startAt: string; endAt: string }
 
-/** Request body of an accept: the chosen customer and, when picked, the other slot and bay. */
-export function buildAcceptPayload(
-  customerId: string | null,
-  slot: RescheduleSlot | null,
-): AcceptBookingRequestPayload | undefined {
-  const payload: AcceptBookingRequestPayload = {
-    ...(customerId ? { customerId } : {}),
-    ...(slot ? { bayId: slot.bayId, scheduledStartAt: slot.startAt, scheduledEndAt: slot.endAt } : {}),
-  }
-  return Object.keys(payload).length > 0 ? payload : undefined
+/** Request body of an accept: the chosen customer and vehicle and, when picked, the other slot and bay. */
+export function withSlot(selection: AcceptBookingRequestPayload, slot: RescheduleSlot | null): AcceptBookingRequestPayload {
+  return slot ? { ...selection, bayId: slot.bayId, scheduledStartAt: slot.startAt, scheduledEndAt: slot.endAt } : selection
 }
 
 /** The reserved length in hours as typed text ("1", "1,5"), the default duration of the slot search. */

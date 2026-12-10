@@ -5,7 +5,9 @@ import type { ImportWorkerService } from './import-worker.service.js';
 
 describe('ImportRecoveryService', () => {
   let warnSpy: jest.SpiedFunction<Logger['warn']>;
-  let recoverStaleJobs: jest.MockedFunction<ImportWorkerService['recoverStaleJobs']>;
+  let recoverStaleJobs: jest.MockedFunction<
+    ImportWorkerService['recoverStaleJobs']
+  >;
   let service: ImportRecoveryService;
 
   beforeEach(() => {

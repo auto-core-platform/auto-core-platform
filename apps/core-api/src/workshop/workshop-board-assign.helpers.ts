@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { workdayMinutesFromTimes } from '../hr/hr-work-schedule.time.js';
 import { formatLocalDate } from './workshop-planner.time.js';
 import { WORKSHOP_BOARD_ERROR_CODES } from './workshop-board-handover.helpers.js';
 
@@ -30,7 +31,18 @@ export function currentScheduleSelect(today: Date) {
     where: { effective_from: { lte: today } },
     orderBy: { effective_from: 'desc' },
     take: 1,
-    select: { site_id: true },
+    select: {
+      site_id: true,
+      days: {
+        select: {
+          weekday: true,
+          is_working: true,
+          start_time: true,
+          end_time: true,
+          break_minutes: true,
+        },
+      },
+    },
   } satisfies Prisma.Employee$workSchedulesArgs;
 }
 
@@ -138,5 +150,53 @@ export async function assertAssignableBoardResources({
   }
   if (bayId !== undefined && bayId !== null) {
     await assertAssignableBay(tx, tenantId, siteId, bayId);
+  }
+}
+
+/**
+ * Net working hours of a mechanic on `today` (start to end minus break) from the schedule version
+ * in force. Null when there is no schedule or its day is unusable; 0 on a non-working day.
+ */
+export function targetHoursForDay(
+  currentSchedule: {
+    days?: {
+      weekday: number;
+      is_working: boolean;
+      start_time: string | null;
+      end_time: string | null;
+      break_minutes: number;
+    }[];
+  }[],
+  today: Date,
+): number | null {
+  const days = currentSchedule[0]?.days;
+  if (!days) {
+    return null;
+  }
+  const isoWeekday = today.getUTCDay() === 0 ? 7 : today.getUTCDay();
+  const day = days.find((entry) => entry.weekday === isoWeekday);
+  if (!day) {
+    return null;
+  }
+  if (!day.is_working) {
+    return 0;
+  }
+  if (day.start_time == null || day.end_time == null) {
+    return null;
+  }
+  try {
+    return (
+      Math.round(
+        (workdayMinutesFromTimes(
+          day.start_time,
+          day.end_time,
+          day.break_minutes,
+        ) /
+          60) *
+          100,
+      ) / 100
+    );
+  } catch {
+    return null;
   }
 }

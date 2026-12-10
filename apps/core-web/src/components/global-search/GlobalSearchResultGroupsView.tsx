@@ -18,7 +18,7 @@ import { buildActionDialogHref } from '@/features/actions/use-action-dialog-para
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
-import { formatStatusLabel, formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
+import { formatStatusLabel, formatTyreSetStatusLabel, translateEnum } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
 import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
 
@@ -54,6 +54,11 @@ function formatResultSubtitle(item: ResultItem): string | null {
         return money ? formatCurrency(money[1], money[2]) : part
       })
       .join(' · ')
+  }
+  if (item.type === 'vehicle_notice') {
+    // `TYPE · Title`: only the leading wire type is localized.
+    const [type, ...rest] = item.subtitle.split(' · ')
+    return [translateEnum('vehicleNoticeType', type), ...rest].join(' · ')
   }
   if (item.type === 'stock_transfer') {
     // `STATUS · From → To`: only the leading wire status is localized.

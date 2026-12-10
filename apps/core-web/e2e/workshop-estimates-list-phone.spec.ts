@@ -93,7 +93,8 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
     }
     await expectNoPageScroll(page)
 
-    await page.locator('[data-table-row="true"]').first().click()
+    // The row also carries phone and follow-up now, so click the number: the middle of the row is no longer the row link.
+    await page.locator('[data-table-row="true"]').first().getByText('KV-2026-0001').click()
     await expect(page).toHaveURL(/\/workshop\/orders\/order-1#estimate-version-2$/)
   })
 

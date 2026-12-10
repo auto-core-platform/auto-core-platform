@@ -1,5 +1,5 @@
 {
-  "capturedWith": "npm run db:seed:ui-audit on 2026-12-06 (AUT-2087), GET /api/reports/workshop-kpis?groupBy=mechanic for site MAIN",
+  "capturedWith": "npm run db:seed:ui-audit on 2026-12-06 (AUT-2087), GET /api/reports/workshop-kpis?groupBy=mechanic for site MAIN (slow_movers emptied in report and currentMonth for AUT-1975: stock received on the seed day is under the 90-day threshold)",
   "report": {
     "data": [
       {
@@ -12,6 +12,7 @@
         "sold_hours": "164.70",
         "labor_net_revenue": "21081.60",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "82.94",
         "productivity_percent": "116.81",
         "closed_orders": 9,
@@ -30,6 +31,7 @@
         "sold_hours": "118.50",
         "labor_net_revenue": "15168.00",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "80.74",
         "productivity_percent": "86.34",
         "closed_orders": 9,
@@ -48,6 +50,7 @@
         "sold_hours": "150.20",
         "labor_net_revenue": "19225.60",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "85.00",
         "productivity_percent": "103.94",
         "closed_orders": 9,
@@ -62,7 +65,8 @@
       "to": "2026-12-06",
       "timezone": "Europe/Vienna",
       "groupBy": "mechanic",
-      "unassigned_mechanic_count": 0
+      "unassigned_mechanic_count": 0,
+      "unassigned_orders": []
     },
     "totals": {
       "key": "total",
@@ -73,7 +77,8 @@
       "clocked_hours": "422.75",
       "sold_hours": "437.90",
       "labor_net_revenue": "56051.20",
-      "parts_net_revenue": "320.00",
+      "parts_net_revenue": "289.00",
+      "fees_net_revenue": "31.00",
       "utilisation_percent": "82.89",
       "productivity_percent": "103.58",
       "closed_orders": 29,
@@ -84,91 +89,12 @@
     },
     "parts_turnover": {
       "issued_cost": "0.00",
+      "workshop_issued_cost": "0.00",
+      "counter_issued_cost": "0.00",
       "average_stock_value": "886.70",
       "turnover": "0.00",
       "unvalued_stock_item_count": 0,
-      "slow_movers": [
-        {
-          "catalog_item_id": "OF-1043-VOL",
-          "sku": "OF-1043-VOL",
-          "name": "Oil Filter - Volkswagen model 43",
-          "quantity_on_hand": "55.000",
-          "stock_value": "2915.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1047-POR",
-          "sku": "SP-1047-POR",
-          "name": "Spark Plug - Porsche model 47",
-          "quantity_on_hand": "47.000",
-          "stock_value": "2679.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1046-MER",
-          "sku": "WB-1046-MER",
-          "name": "Wiper Blades - Mercedes-Benz model 46",
-          "quantity_on_hand": "46.000",
-          "stock_value": "2576.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1044-AUD",
-          "sku": "BP-1044-AUD",
-          "name": "Brake Pads - Audi model 44",
-          "quantity_on_hand": "44.000",
-          "stock_value": "2376.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1041-CON",
-          "sku": "SP-1041-CON",
-          "name": "Spark Plug - Continental model 41",
-          "quantity_on_hand": "41.000",
-          "stock_value": "2091.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1034-BOS",
-          "sku": "WB-1034-BOS",
-          "name": "Wiper Blades - Bosch model 34",
-          "quantity_on_hand": "44.000",
-          "stock_value": "1936.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1037-CAS",
-          "sku": "OF-1037-CAS",
-          "name": "Oil Filter - Castrol model 37",
-          "quantity_on_hand": "37.000",
-          "stock_value": "1739.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1035-MAH",
-          "sku": "SP-1035-MAH",
-          "name": "Spark Plug - Mahle model 35",
-          "quantity_on_hand": "35.000",
-          "stock_value": "1575.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1032-MER",
-          "sku": "BP-1032-MER",
-          "name": "Brake Pads - Mercedes-Benz model 32",
-          "quantity_on_hand": "32.000",
-          "stock_value": "1344.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1031-BMW",
-          "sku": "OF-1031-BMW",
-          "name": "Oil Filter - BMW model 31",
-          "quantity_on_hand": "31.000",
-          "stock_value": "1271.00",
-          "days_since_last_issue": null
-        }
-      ]
+      "slow_movers": []
     }
   },
   "currentMonth": {
@@ -183,6 +109,7 @@
         "sold_hours": "34.20",
         "labor_net_revenue": "4377.60",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "14.92",
         "productivity_percent": "117.26",
         "closed_orders": 2,
@@ -201,6 +128,7 @@
         "sold_hours": "22.70",
         "labor_net_revenue": "2905.60",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "13.68",
         "productivity_percent": "84.86",
         "closed_orders": 2,
@@ -219,6 +147,7 @@
         "sold_hours": "30.80",
         "labor_net_revenue": "3942.40",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "17.96",
         "productivity_percent": "106.21",
         "closed_orders": 2,
@@ -233,7 +162,8 @@
       "to": "2026-12-31",
       "timezone": "Europe/Vienna",
       "groupBy": "mechanic",
-      "unassigned_mechanic_count": 0
+      "unassigned_mechanic_count": 0,
+      "unassigned_orders": []
     },
     "totals": {
       "key": "total",
@@ -244,7 +174,8 @@
       "clocked_hours": "84.92",
       "sold_hours": "92.20",
       "labor_net_revenue": "11801.60",
-      "parts_net_revenue": "320.00",
+      "parts_net_revenue": "289.00",
+      "fees_net_revenue": "31.00",
       "utilisation_percent": "15.37",
       "productivity_percent": "108.58",
       "closed_orders": 8,
@@ -255,91 +186,12 @@
     },
     "parts_turnover": {
       "issued_cost": "0.00",
+      "workshop_issued_cost": "0.00",
+      "counter_issued_cost": "0.00",
       "average_stock_value": "22310.52",
       "turnover": "0.00",
       "unvalued_stock_item_count": 0,
-      "slow_movers": [
-        {
-          "catalog_item_id": "OF-1043-VOL",
-          "sku": "OF-1043-VOL",
-          "name": "Oil Filter - Volkswagen model 43",
-          "quantity_on_hand": "55.000",
-          "stock_value": "2915.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1047-POR",
-          "sku": "SP-1047-POR",
-          "name": "Spark Plug - Porsche model 47",
-          "quantity_on_hand": "47.000",
-          "stock_value": "2679.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1046-MER",
-          "sku": "WB-1046-MER",
-          "name": "Wiper Blades - Mercedes-Benz model 46",
-          "quantity_on_hand": "46.000",
-          "stock_value": "2576.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1044-AUD",
-          "sku": "BP-1044-AUD",
-          "name": "Brake Pads - Audi model 44",
-          "quantity_on_hand": "44.000",
-          "stock_value": "2376.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1041-CON",
-          "sku": "SP-1041-CON",
-          "name": "Spark Plug - Continental model 41",
-          "quantity_on_hand": "41.000",
-          "stock_value": "2091.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "WB-1034-BOS",
-          "sku": "WB-1034-BOS",
-          "name": "Wiper Blades - Bosch model 34",
-          "quantity_on_hand": "44.000",
-          "stock_value": "1936.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1037-CAS",
-          "sku": "OF-1037-CAS",
-          "name": "Oil Filter - Castrol model 37",
-          "quantity_on_hand": "37.000",
-          "stock_value": "1739.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "SP-1035-MAH",
-          "sku": "SP-1035-MAH",
-          "name": "Spark Plug - Mahle model 35",
-          "quantity_on_hand": "35.000",
-          "stock_value": "1575.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "BP-1032-MER",
-          "sku": "BP-1032-MER",
-          "name": "Brake Pads - Mercedes-Benz model 32",
-          "quantity_on_hand": "32.000",
-          "stock_value": "1344.00",
-          "days_since_last_issue": null
-        },
-        {
-          "catalog_item_id": "OF-1031-BMW",
-          "sku": "OF-1031-BMW",
-          "name": "Oil Filter - BMW model 31",
-          "quantity_on_hand": "31.000",
-          "stock_value": "1271.00",
-          "days_since_last_issue": null
-        }
-      ]
+      "slow_movers": []
     }
   },
   "previousMonth": {
@@ -354,6 +206,7 @@
         "sold_hours": "173.40",
         "labor_net_revenue": "22195.20",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "83.01",
         "productivity_percent": "117.03",
         "closed_orders": 9,
@@ -372,6 +225,7 @@
         "sold_hours": "124.70",
         "labor_net_revenue": "15961.60",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "81.09",
         "productivity_percent": "86.15",
         "closed_orders": 9,
@@ -390,6 +244,7 @@
         "sold_hours": "157.70",
         "labor_net_revenue": "20185.60",
         "parts_net_revenue": "0.00",
+        "fees_net_revenue": "0.00",
         "utilisation_percent": "85.15",
         "productivity_percent": "103.75",
         "closed_orders": 9,
@@ -404,7 +259,8 @@
       "to": "2026-11-30",
       "timezone": "Europe/Vienna",
       "groupBy": "mechanic",
-      "unassigned_mechanic_count": 0
+      "unassigned_mechanic_count": 0,
+      "unassigned_orders": []
     },
     "totals": {
       "key": "total",
@@ -416,6 +272,7 @@
       "sold_hours": "455.80",
       "labor_net_revenue": "58342.40",
       "parts_net_revenue": "0.00",
+      "fees_net_revenue": "0.00",
       "utilisation_percent": "83.08",
       "productivity_percent": "102.45",
       "closed_orders": 27,
@@ -426,6 +283,8 @@
     },
     "parts_turnover": {
       "issued_cost": "0.00",
+      "workshop_issued_cost": "0.00",
+      "counter_issued_cost": "0.00",
       "average_stock_value": "0.00",
       "turnover": null,
       "unvalued_stock_item_count": 0,

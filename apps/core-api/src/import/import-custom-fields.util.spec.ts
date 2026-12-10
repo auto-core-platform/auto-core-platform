@@ -8,10 +8,30 @@ import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.v
 
 describe('import-custom-fields.util', () => {
   const defs: CustomFieldDefinitionLike[] = [
-    { key: 'legacy_tier', type: CustomFieldType.TEXT, options: null, archived: false },
-    { key: 'discount_pct', type: CustomFieldType.NUMBER, options: null, archived: false },
-    { key: 'member_since', type: CustomFieldType.DATE, options: null, archived: false },
-    { key: 'vip', type: CustomFieldType.BOOLEAN, options: null, archived: false },
+    {
+      key: 'legacy_tier',
+      type: CustomFieldType.TEXT,
+      options: null,
+      archived: false,
+    },
+    {
+      key: 'discount_pct',
+      type: CustomFieldType.NUMBER,
+      options: null,
+      archived: false,
+    },
+    {
+      key: 'member_since',
+      type: CustomFieldType.DATE,
+      options: null,
+      archived: false,
+    },
+    {
+      key: 'vip',
+      type: CustomFieldType.BOOLEAN,
+      options: null,
+      archived: false,
+    },
     {
       key: 'segment',
       type: CustomFieldType.SELECT,
@@ -87,7 +107,9 @@ describe('import-custom-fields.util', () => {
       'custom_fields.vip',
       'custom_fields.segment',
     ]);
-    expect(issues.every((i) => i.code === 'CUSTOM_FIELD_VALUE_INVALID')).toBe(true);
+    expect(issues.every((i) => i.code === 'CUSTOM_FIELD_VALUE_INVALID')).toBe(
+      true,
+    );
   });
 
   it('merges custom_fields on update while respecting fill_empty_only', () => {

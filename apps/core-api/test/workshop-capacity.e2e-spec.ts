@@ -2,6 +2,8 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
 import {
+  EmployeeRole,
+  LeaveRequestStatus,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -14,6 +16,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
+  seedTestEmployee,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -26,7 +29,34 @@ type CapacityWeek = {
     isClosed: boolean;
     capacityHours: number;
     bookedHours: number;
+    availableHours: number;
+    freeHours: number;
+    utilizationPercent: number | null;
   }>;
+  mechanics: Array<{
+    id: string;
+    name: string;
+    days: Array<{
+      date: string;
+      capacityHours: number;
+      bookedHours: number;
+      freeHours: number;
+      isOverbooked: boolean;
+      absence: 'LEAVE' | null;
+      orders: Array<{ orderNumber: string }>;
+    }>;
+  }>;
+  unassignedMechanic: Array<{
+    date: string;
+    bookedHours: number;
+    orders: Array<{ orderNumber: string }>;
+  }>;
+  totals: {
+    availableHours: number;
+    bookedHours: number;
+    freeHours: number;
+    utilizationPercent: number | null;
+  };
   unassigned: Array<{
     date: string;
     capacityHours: number;
@@ -70,6 +100,7 @@ describe('Workshop capacity week (e2e)', () => {
   let otherTenantId: string;
   let otherTenantSiteId: string;
   let secondSiteId: string;
+  let mechanicId: string;
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -249,6 +280,64 @@ describe('Workshop capacity week (e2e)', () => {
       },
     });
 
+    // Mechanic with an 8 h schedule (08:00-16:30, 30 min break), WO-CAP-1 assigned,
+    // booked leave Tue-Wed and a cancelled leave on Thursday.
+    const mechanic = await prisma.employee.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Capacity Mechanic',
+        role: EmployeeRole.MECHANIC,
+        is_active: true,
+      },
+    });
+    mechanicId = mechanic.id;
+    await prisma.employeeWorkSchedule.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+        days: {
+          create: Array.from({ length: 7 }, (_, index) => ({
+            weekday: index + 1,
+            is_working: index < 5,
+            start_time: index < 5 ? '08:00' : null,
+            end_time: index < 5 ? '16:30' : null,
+            break_minutes: index < 5 ? 30 : 0,
+          })),
+        },
+      },
+    });
+    await prisma.leaveRequest.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        start_on: new Date('2026-10-13T00:00:00.000Z'),
+        end_on: new Date('2026-10-14T00:00:00.000Z'),
+        status: LeaveRequestStatus.BOOKED,
+        minutes_charged: 960,
+      },
+    });
+    await prisma.leaveRequest.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        start_on: new Date('2026-10-15T00:00:00.000Z'),
+        end_on: new Date('2026-10-15T00:00:00.000Z'),
+        status: LeaveRequestStatus.CANCELLED,
+        minutes_charged: 0,
+      },
+    });
+    await prisma.workshopOrder.updateMany({
+      where: { tenant_id: tenantId, order_number: 'WO-CAP-1' },
+      data: { mechanic_id: mechanicId },
+    });
+    await seedTestEmployee(prisma, {
+      tenantId,
+      name: 'Inactive Capacity Mechanic',
+      role: EmployeeRole.MECHANIC,
+      isActive: false,
+    });
+
     const otherTenant = await createTestTenant(
       basePrisma,
       'workshop-capacity-other',
@@ -256,6 +345,11 @@ describe('Workshop capacity week (e2e)', () => {
     otherTenantId = otherTenant.tenantId;
     otherTenantSiteId = await resolveTestMainSiteId(basePrisma, otherTenantId);
     const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
+    await seedTestEmployee(otherPrisma, {
+      tenantId: otherTenantId,
+      name: 'Foreign Capacity Mechanic',
+      role: EmployeeRole.MECHANIC,
+    });
     const otherTenantVehicle = await otherPrisma.vehicle.create({
       data: {
         tenant_id: otherTenantId,
@@ -471,6 +565,30 @@ describe('Workshop capacity week (e2e)', () => {
     });
   });
 
+  it('AUT-1905: returns pooled day and week totals from the API', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+    const activeBays = week.bays.filter((bay) => bay.isActive).length;
+
+    expect(week.days[0].availableHours).toBe(9.5 * activeBays);
+    expect(week.days[0].freeHours).toBe(
+      Math.max(0, week.days[0].availableHours - week.days[0].bookedHours),
+    );
+    expect(week.days[0].utilizationPercent).toBe(
+      Math.round(
+        (week.days[0].bookedHours / week.days[0].availableHours) * 1000,
+      ) / 10,
+    );
+    expect(week.days[6]).toMatchObject({
+      availableHours: 0,
+      utilizationPercent: null,
+    });
+    const sum = (pick: (day: CapacityWeek['days'][number]) => number) =>
+      Math.round(week.days.reduce((total, day) => total + pick(day), 0) * 100) /
+      100;
+    expect(week.totals.availableHours).toBe(sum((d) => d.availableHours));
+    expect(week.totals.bookedHours).toBe(sum((d) => d.bookedHours));
+  });
+
   it('lists active orders without a bay in the unassigned row and counts them in the day total', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
@@ -492,6 +610,43 @@ describe('Workshop capacity week (e2e)', () => {
     expect(
       week.bays.flatMap((bay) => bay.days.flatMap((d) => d.orders)),
     ).not.toContainEqual(expect.objectContaining({ orderNumber: 'WO-CAP-7' }));
+  });
+
+  it('lists the mechanic with scheduled hours, booked hours and booked leave as absence (AUT-1904)', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+    const row = week.mechanics.find((item) => item.id === mechanicId);
+
+    expect(row?.name).toBe('Capacity Mechanic');
+    // Monday: 8 h from the schedule, WO-CAP-1 books 2.5 h.
+    expect(row?.days[0]).toMatchObject({
+      capacityHours: 8,
+      bookedHours: 2.5,
+      freeHours: 5.5,
+      isOverbooked: false,
+      absence: null,
+    });
+    expect(row?.days[0].orders.map((o) => o.orderNumber)).toEqual(['WO-CAP-1']);
+    // Tuesday and Wednesday: booked leave; the cancelled Thursday leave does not count.
+    expect(row?.days[1]).toMatchObject({ capacityHours: 0, absence: 'LEAVE' });
+    expect(row?.days[2]).toMatchObject({ capacityHours: 0, absence: 'LEAVE' });
+    expect(row?.days[3]).toMatchObject({ capacityHours: 8, absence: null });
+    // Saturday and Sunday are no working days in the schedule.
+    expect(row?.days[5]).toMatchObject({ capacityHours: 0, absence: null });
+  });
+
+  it('collects orders without a mechanic in their own row and leaves out inactive and foreign mechanics (AUT-1904)', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+    const withoutMechanic = week.unassignedMechanic.flatMap((day) =>
+      day.orders.map((o) => o.orderNumber),
+    );
+
+    expect(week.unassignedMechanic).toHaveLength(week.days.length);
+    expect(withoutMechanic).toContain('WO-CAP-2');
+    expect(withoutMechanic).not.toContain('WO-CAP-1');
+    expect(week.mechanics.map((item) => item.name)).toEqual([
+      'Capacity Mechanic',
+    ]);
+    expect(JSON.stringify(week)).not.toContain('Foreign Capacity Mechanic');
   });
 
   it('leaves out other sites, other tenants and finished orders', async () => {
@@ -600,6 +755,65 @@ describe('Workshop capacity week (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(400);
     expect(impossible.body.message).toMatch(/real calendar date/);
+  });
+
+  describe('siteId view filter (AUT-1910)', () => {
+    async function activeSiteOf(): Promise<string | null> {
+      const user = await basePrisma.user.findFirstOrThrow({
+        where: { memberships: { some: { tenant_id: tenantId } } },
+        select: { active_site_id: true },
+      });
+      return user.active_site_id;
+    }
+
+    it('returns 403 for a site the user is not a member of and leaves the active site alone', async () => {
+      const before = await activeSiteOf();
+      await request(app.getHttpServer())
+        .get(`/api/workshop/capacity?weekStart=${WEEK_START}&siteId=${secondSiteId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(403);
+      expect(await activeSiteOf()).toBe(before);
+    });
+
+    it('returns 403 for a foreign tenant site', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/capacity?siteId=${otherTenantSiteId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(403);
+    });
+
+    it('rejects a malformed siteId with 400', async () => {
+      await request(app.getHttpServer())
+        .get('/api/workshop/capacity?siteId=not-a-uuid')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(400);
+    });
+
+    it('shows the requested member site without changing the stored active site', async () => {
+      const member = await prisma.tenantMember.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+        select: { user_id: true },
+      });
+      const membership = await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: member.user_id,
+          site_id: secondSiteId,
+          is_active: true,
+        },
+      });
+      const before = await activeSiteOf();
+
+      const week = await getWeek(`?weekStart=${WEEK_START}&siteId=${secondSiteId}`);
+
+      expect(week.bays.map((bay) => bay.name)).toEqual(['Remote Bay']);
+      expect(cell(week, 'Remote Bay', WEEK_START).orders.map((o) => o.orderNumber)).toEqual(['WO-CAP-SITE2']);
+      expect(await activeSiteOf()).toBe(before);
+
+      const own = await getWeek(`?weekStart=${WEEK_START}`);
+      expect(own.bays.map((bay) => bay.name)).not.toContain('Remote Bay');
+      await prisma.siteMembership.delete({ where: { id: membership.id } });
+    });
   });
 
   it('requires an authenticated session', async () => {

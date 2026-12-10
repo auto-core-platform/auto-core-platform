@@ -782,7 +782,9 @@ describe('ImportService customer import (characterization)', () => {
         [createRow(1, 'K-1', { first_name: 'Anna', last_name: 'Berger' })],
       );
 
-      await expect(h.service.applyJob(JOB_ID)).rejects.toThrow('Connection lost');
+      await expect(h.service.applyJob(JOB_ID)).rejects.toThrow(
+        'Connection lost',
+      );
 
       expect(h.prisma.importJobRow.update).not.toHaveBeenCalled();
       expect(h.prisma.importJob.updateMany).toHaveBeenCalledWith(

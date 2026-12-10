@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsArray,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -20,7 +21,8 @@ import { AgentPolicyTier, AgentProposalStatus } from '@prisma/client';
 export class QueryAgentProposalsDto {
   @ApiPropertyOptional({
     enum: AgentProposalStatus,
-    description: 'Filter by proposal status',
+    description:
+      'Filter by proposal status (APPROVED also returns EXECUTED proposals)',
   })
   @IsOptional()
   @IsEnum(AgentProposalStatus)
@@ -59,6 +61,35 @@ export class QueryAgentProposalsDto {
   @ArrayMaxSize(100)
   @IsUUID('all', { each: true })
   ids?: string[];
+
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description:
+      'Search order number, customer, plate, proposal text and rejection reason',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Only proposals created at or after this instant',
+  })
+  @IsOptional()
+  @IsISO8601()
+  created_from?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Only proposals created before this instant',
+  })
+  @IsOptional()
+  @IsISO8601()
+  created_to?: string;
 }
 
 export class RejectAgentProposalDto {

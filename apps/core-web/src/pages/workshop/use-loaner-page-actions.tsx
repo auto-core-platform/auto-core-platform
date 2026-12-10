@@ -8,8 +8,9 @@ import {
   getLoanerBookingCustomerLabel,
   type LoanerBooking,
   type LoanerBookingListResponse,
+  type LoanerVehicle,
 } from '@/api/loaner-vehicles'
-import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
@@ -19,12 +20,14 @@ import {
   LOANER_VEHICLE_SEARCH_PARAM,
   loanerBookingActionId,
   runCancelLoanerBooking,
+  runMakeLoanerVehicleAvailable,
   runMarkLoanerNoShow,
   toLoanerBookingActionBooking,
   type LoanerActionContext,
   type LoanerBookingActionDefinition,
   type LoanerBookingsActionRecord,
   type LoanerFleetActionRecord,
+  type LoanerVehicleDialogMode,
 } from '@/features/actions/loaner-actions'
 
 function toBookingsRecord(vehicleId: string, bookings: LoanerBooking[]): LoanerBookingsActionRecord {
@@ -34,6 +37,10 @@ function toBookingsRecord(vehicleId: string, bookings: LoanerBooking[]): LoanerB
       toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)),
     ),
   }
+}
+
+function toFleetRef(vehicle: Pick<LoanerVehicle, 'id' | 'displayName' | 'status' | 'active'>) {
+  return { id: vehicle.id, displayName: vehicle.displayName, status: vehicle.status, active: vehicle.active }
 }
 
 function collectKnownBookings(...lists: Array<LoanerBookingListResponse | undefined>): LoanerBooking[] {
@@ -49,9 +56,11 @@ type UseLoanerPageActionsOptions = {
   /** Bookings of the selected vehicle (the timeline). */
   vehicleBookings: LoanerBooking[]
   /** The selected fleet vehicle, once the fleet loaded. */
-  selectedVehicle: { id: string } | undefined
+  selectedVehicle: LoanerVehicle | undefined
   cancelBooking: (bookingId: string) => Promise<unknown>
   markNoShow: (bookingId: string) => Promise<unknown>
+  updateVehicle: (input: { id: string; data: { status: 'AVAILABLE'; active: true } }) => Promise<unknown>
+  openVehicleDialog: (mode: LoanerVehicleDialogMode, vehicleId: string) => void
   openAddVehicle: () => void
   openBooking: () => void
   openHandOver: (booking: LoanerBooking) => void
@@ -72,6 +81,8 @@ export function useLoanerPageActions({
   selectedVehicle,
   cancelBooking,
   markNoShow,
+  updateVehicle,
+  openVehicleDialog,
   openAddVehicle,
   openBooking,
   openHandOver,
@@ -94,16 +105,18 @@ export function useLoanerPageActions({
     navigate,
     cancelLoanerBooking: (bookingId) => runCancelLoanerBooking(bookingId, cancelBooking, t),
     markLoanerNoShow: (bookingId) => runMarkLoanerNoShow(bookingId, markNoShow, t),
+    makeLoanerVehicleAvailable: (vehicleId) => runMakeLoanerVehicleAvailable(vehicleId, updateVehicle, t),
     page: {
       addVehicle: openAddVehicle,
       book: openBooking,
+      openVehicleDialog,
       handOver: withBooking(openHandOver),
       return: withBooking(openReturn),
       extend: withBooking(openExtend),
     },
   }
 
-  const fleetRecord: LoanerFleetActionRecord = { vehicle: selectedVehicle ? { id: selectedVehicle.id } : null }
+  const fleetRecord: LoanerFleetActionRecord = { vehicle: selectedVehicle ? toFleetRef(selectedVehicle) : null }
   // A `?vehicle=` link waits until that vehicle is selected, so "book" runs for the right one.
   const requestedVehicleId = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
   const fleetRecordReady = !requestedVehicleId || selectedVehicle?.id === requestedVehicleId
@@ -117,6 +130,13 @@ export function useLoanerPageActions({
   )
 
   return {
+    /** The "..." and right-click menu of one fleet row (manage actions only; add and book stay on the page). */
+    getFleetRowActions: <TRow extends Pick<LoanerVehicle, 'id' | 'displayName' | 'status' | 'active'>>(row: TRow) =>
+      toDataTableContextActions(fleetActions, access, { vehicle: toFleetRef(row) }, runContext)
+        .filter(
+          (action) => action.id !== ENTITY_ACTION_IDS.loanerVehicleAdd && action.id !== ENTITY_ACTION_IDS.loanerVehicleBook,
+        )
+        .map((action) => ({ ...action, onClick: () => action.onClick({ vehicle: toFleetRef(row) }) })),
     fleetButtonProps: { definitions: fleetActions, record: fleetRecord, runContext, access },
     bookingButtonProps: (booking: LoanerBooking): LoanerBookingButtonProps => ({
       definitions: bookingActions,

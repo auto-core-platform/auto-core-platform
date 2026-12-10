@@ -1,5 +1,5 @@
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.js';
-import type { WorkshopEstimateListRowDto } from './dto/workshop-estimate-list-page.dto.js';
+import type { WorkshopEstimateListBaseRow } from './dto/workshop-estimate-list-page.dto.js';
 
 function customerName(
   customer: SiteEstimateVersionListRow['estimate']['workshop_order']['customer'],
@@ -21,7 +21,7 @@ function customerName(
 /** One row of the estimates list page, from the same read model the MCP tool `list_estimates` maps from. */
 export function toEstimateListRowDto(
   row: SiteEstimateVersionListRow,
-): WorkshopEstimateListRowDto {
+): WorkshopEstimateListBaseRow {
   const order = row.estimate.workshop_order;
   return {
     version_id: row.id,

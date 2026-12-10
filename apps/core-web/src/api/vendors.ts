@@ -9,7 +9,7 @@ import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { buildDataTableUrl } from './data-table-query'
-import type { Vendor, VendorArticle, VendorBankChange } from './types'
+import type { Vendor, VendorArticle, VendorBankChange, VendorOpenOrders } from './types'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -28,6 +28,8 @@ export const vendorKeys = {
     detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
     duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
+    openOrders: (vendorId: string, page: number, siteId: string | null) =>
+        [...vendorKeys.all, 'open-orders', vendorId, page, siteId] as const,
     bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,
 }
 
@@ -101,8 +103,8 @@ export function useCreateVendor() {
         mutationKey: [...vendorKeys.all, 'create'],
         mutationFn: async (data: {
             name: string;
-            email: string;
-            account_number: string;
+            email?: string | null;
+            account_number?: string | null;
             brandIds: number[];
         }) => {
             const res = await fetchWithAuth(VENDORS_API, {
@@ -110,8 +112,8 @@ export function useCreateVendor() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     name: data.name,
-                    email: data.email,
-                    accountNumber: data.account_number,
+                    email: data.email ?? null,
+                    accountNumber: data.account_number ?? null,
                     brandIds: data.brandIds
                 }),
             })
@@ -172,8 +174,11 @@ export function useUpdateVendor() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     name: data.name,
-                    email: data.email,
-                    accountNumber: data.account_number,
+                    // A cleared inline edit sends '': optional fields are stored as null.
+                    email: data.email === '' ? null : data.email,
+                    accountNumber: data.account_number === '' ? null : data.account_number,
+                    phone: data.phone,
+                    contacts: data.contacts,
                     iban: data.iban,
                     bic: data.bic,
                     brandIds: data.brandIds,
@@ -244,7 +249,7 @@ export function useVendorArticles(vendorId: string | null | undefined) {
 export type VendorDuplicateCandidate = {
     id: string
     name: string
-    accountNumber: string
+    accountNumber: string | null
     matchedOn: Array<'name' | 'email'>
 }
 
@@ -278,6 +283,26 @@ export function useVendorBankHistory(vendorId: string | null | undefined) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.bankHistoryLoadFailed'))
             }
             return res.json() as Promise<VendorBankChange[]>
+        },
+    })
+}
+
+const VENDOR_OPEN_ORDERS_PAGE_SIZE = 20
+
+/** Open orders of a vendor at the caller's authorized sites, paged (AUT-1842). */
+export function useVendorOpenOrders(vendorId: string, page: number, siteId: string | null) {
+    return useQuery({
+        queryKey: vendorKeys.openOrders(vendorId, page, siteId),
+        enabled: Boolean(vendorId),
+        placeholderData: keepPreviousData,
+        queryFn: async () => {
+            const params = new URLSearchParams({ page: String(page), limit: String(VENDOR_OPEN_ORDERS_PAGE_SIZE) })
+            if (siteId) params.set('siteId', siteId)
+            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/open-orders?${params}`)
+            if (!res.ok) {
+                await throwHttpError(res, i18n.t('finance:vendors.detail.ordersLoadFailed'))
+            }
+            return res.json() as Promise<VendorOpenOrders>
         },
     })
 }

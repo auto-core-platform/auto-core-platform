@@ -22,9 +22,9 @@ import {
   VendorBrandsTab,
   VendorContactCard,
   VendorInvoicesTab,
-  VendorOrdersTab,
   type VendorDetailResponse,
 } from './vendor-detail-tabs'
+import { VendorOpenOrdersTab } from './vendor-open-orders-tab'
 import { useVendorDetailActions } from './useVendorDetailActions'
 
 function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
@@ -51,7 +51,7 @@ export default function VendorDetail() {
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
-  const { setActive, brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
@@ -68,9 +68,6 @@ export default function VendorDetail() {
   }
 
   const isInactive = vendor.is_active === false
-  const activeOrders = (vendor.purchase_orders ?? [])
-    .filter((order) => order.status !== 'COMPLETED')
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
 
   return (
     <div className='space-y-6'>
@@ -105,6 +102,7 @@ export default function VendorDetail() {
             vendor={vendor}
             canEdit={canEdit}
             onSaveField={saveField}
+            onSaveContacts={saveContacts}
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}
@@ -132,7 +130,7 @@ export default function VendorDetail() {
             </TabsList>
 
             <TabsContent value='orders' className='mt-4'>
-              <VendorOrdersTab orders={activeOrders} />
+              <VendorOpenOrdersTab vendorId={vendor.id} />
             </TabsContent>
             <TabsContent value='invoices' className='mt-4'>
               <VendorInvoicesTab invoices={vendor.purchase_invoices ?? []} />

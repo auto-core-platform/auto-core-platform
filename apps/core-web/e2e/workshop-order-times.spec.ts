@@ -55,6 +55,7 @@ test.describe('AUT-2073: order detail times', () => {
       }
       await route.fulfill({ status: 200, json: runningOrder() })
     })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) => route.fulfill({ json: [] }))
     // The detail page's side panels; empty so the error guard only sees the mocked 409.
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/communications`), (route) => route.fulfill({ json: { data: [] } }))

@@ -7,7 +7,10 @@ import {
   ImportRowAction,
   Prisma,
 } from '@prisma/client';
-import { IMPORT_ERROR_CODES, IMPORT_MAX_FILE_BYTES } from './import.constants.js';
+import {
+  IMPORT_ERROR_CODES,
+  IMPORT_MAX_FILE_BYTES,
+} from './import.constants.js';
 import {
   ACTOR_AUTH_UID,
   ACTOR_DB_ID,
@@ -120,7 +123,6 @@ describe('ImportService job lifecycle — getJob', () => {
       expect(h.prisma.importJob.findFirst).not.toHaveBeenCalled();
     });
   });
-
 });
 
 describe('ImportService job lifecycle — listJobRows', () => {
@@ -248,7 +250,6 @@ describe('ImportService job lifecycle — listJobRows', () => {
       expect(h.prisma.importJobRow.findMany).not.toHaveBeenCalled();
     });
   });
-
 });
 
 describe('ImportService getTemplate (characterization)', () => {

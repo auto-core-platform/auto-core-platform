@@ -65,10 +65,12 @@ describe('committed upload 412', () => {
                 code: 'ECONNRESET',
               });
             }
-            return [{
-              size: content.length,
-              md5Hash: createHash('md5').update(content).digest('base64'),
-            }];
+            return [
+              {
+                size: content.length,
+                md5Hash: createHash('md5').update(content).digest('base64'),
+              },
+            ];
           }),
           download: jest.fn(async () => [content]),
         }),
@@ -143,7 +145,10 @@ describe('staged upload retry', () => {
 
 describe('persisted-row byte checkpoint', () => {
   it('resumes at the first unpersisted row when planning stops early', async () => {
-    const lines = ['h1;h2', ...Array.from({ length: 6 }, (_, i) => `${i + 1};x`)];
+    const lines = [
+      'h1;h2',
+      ...Array.from({ length: 6 }, (_, i) => `${i + 1};x`),
+    ];
     const file = Buffer.from(`${lines.join('\n')}\n`, 'utf8');
     const readRange = async (start: number, end: number) =>
       file.subarray(start, Math.min(file.length, end + 1));
@@ -173,7 +178,14 @@ describe('persisted-row byte checkpoint', () => {
         throw new Error('job stuck');
       }
     }
-    expect(collected.map((row) => row[0])).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(collected.map((row) => row[0])).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+      '6',
+    ]);
     expect(worker.processed_rows).toBe(6);
   });
 });
@@ -182,13 +194,18 @@ describe('short final range', () => {
   it('finishes a 20999-row file on a short batch without reading past EOF', async () => {
     const rowCount = 20_999;
     const batch = 500;
-    const body = Array.from({ length: rowCount }, (_, index) => `${index + 1};x`).join('\n');
+    const body = Array.from(
+      { length: rowCount },
+      (_, index) => `${index + 1};x`,
+    ).join('\n');
     const file = Buffer.from(`h1;h2\n${body}\n`, 'utf8');
     let pastEof = 0;
     const readRange = async (start: number, end: number) => {
       if (start >= file.length) {
         pastEof += 1;
-        throw Object.assign(new Error('range not satisfiable'), { status: 416 });
+        throw Object.assign(new Error('range not satisfiable'), {
+          status: 416,
+        });
       }
       return file.subarray(start, Math.min(file.length, end + 1));
     };
@@ -196,7 +213,12 @@ describe('short final range', () => {
     let worker = workerAt(0, 0);
     let guard = 0;
     while (worker.processed_rows < rowCount) {
-      const slice = await readWorkerCsvBatchFromRanges(readRange, worker, batch, 'sha');
+      const slice = await readWorkerCsvBatchFromRanges(
+        readRange,
+        worker,
+        batch,
+        'sha',
+      );
       expect(slice?.rows.length).toBeGreaterThan(0);
       collected.push(...(slice?.rows ?? []));
       worker = workerAt(
@@ -219,7 +241,11 @@ describe('short final range', () => {
 });
 
 describe('412 confirmation retries', () => {
-  function storageFor(save: () => Promise<void>, committed: () => Promise<boolean>, deleteObject: jest.Mock) {
+  function storageFor(
+    save: () => Promise<void>,
+    committed: () => Promise<boolean>,
+    deleteObject: jest.Mock,
+  ) {
     return new StorageUnderTest({
       retryOptions: { autoRetry: true },
       bucket: () => ({
@@ -245,7 +271,9 @@ describe('412 confirmation retries', () => {
       async () => {
         checks += 1;
         if (checks === 1) {
-          throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+          throw Object.assign(new Error('socket hang up'), {
+            code: 'ECONNRESET',
+          });
         }
         return [{ size: content.length, md5Hash: md5 }] as unknown as boolean;
       },
@@ -270,7 +298,9 @@ describe('412 confirmation retries', () => {
         throw Object.assign(new Error('precondition'), { code: 412 });
       },
       async () => {
-        throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+        throw Object.assign(new Error('socket hang up'), {
+          code: 'ECONNRESET',
+        });
       },
       deleteObject,
     );
