@@ -2313,6 +2313,8 @@ model Vendor {
   payment_term_days Int?
   skonto_days       Int?
   skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
+  is_active         Boolean  @default(true)
   /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
   address_street    String?
   address_zip       String?
@@ -5099,6 +5101,7 @@ model WorkshopEstimateVersion {
   /// AUT-1922 advisor who sent the version; null for seed rows and sends without a signed-in user.
   sent_by_user_id        String?
   sent_by_user           User?                                @relation("WorkshopEstimateVersionSentBy", fields: [sent_by_user_id], references: [id], onDelete: SetNull)
+  sent_channel           EstimateSendChannel?
   valid_from             DateTime?
   valid_until            DateTime?
   total_net              Decimal?                             @db.Decimal(10, 2)
@@ -5202,6 +5205,12 @@ enum EstimateNotificationChannel {
   PHONE
   IN_PERSON
   EMAIL
+}
+
+/// How a sent estimate version reached the customer (AUT-1921): emailed link or handed over at the counter.
+enum EstimateSendChannel {
+  EMAIL
+  IN_PERSON
 }
 
 enum EstimateApprovalDecision {

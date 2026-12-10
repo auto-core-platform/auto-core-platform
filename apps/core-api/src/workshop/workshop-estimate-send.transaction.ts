@@ -3,7 +3,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import {
+  EstimateSendChannel,
+  Prisma,
+  WorkshopEstimateStatus,
+} from '@prisma/client';
 import {
   collectCustomerMissingFields,
   resolveBrandingSnapshot,
@@ -212,6 +216,9 @@ export async function commitSendVersionInTx(
       legal_entity_id: legalEntity.id,
       sent_at: issuedAt,
       sent_by_user_id: sentByUserId,
+      sent_channel: options.notifyCustomerByEmail
+        ? EstimateSendChannel.EMAIL
+        : EstimateSendChannel.IN_PERSON,
       valid_from: validFrom,
       valid_until: validUntil,
       total_net: new Prisma.Decimal(totals.total_net),
