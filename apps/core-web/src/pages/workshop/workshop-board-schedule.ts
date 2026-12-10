@@ -70,3 +70,12 @@ export function splitOverdueDuration(minutes: number): OverdueDuration {
   if (minutes >= 60) return { unit: 'hours', count: Math.floor(minutes / 60) }
   return { unit: 'minutes', count: minutes }
 }
+
+/** Completion stamp: "14:30" if completed today, "07.12. 14:30" otherwise (Europe/Vienna). Null if invalid. */
+export function formatBoardCompletedAt(completedAt: string, nowMs: number): { day: string | null; time: string } | null {
+  const time = formatTimeInZone(completedAt, DEFAULT_TIME_ZONE)
+  if (!time) return null
+  const day = formatLocalDateInZone(new Date(completedAt), DEFAULT_TIME_ZONE)
+  if (day === formatLocalDateInZone(new Date(nowMs), DEFAULT_TIME_ZONE)) return { day: null, time }
+  return { day: `${day.slice(8, 10)}.${day.slice(5, 7)}.`, time }
+}

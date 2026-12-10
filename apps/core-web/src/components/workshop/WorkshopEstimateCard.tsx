@@ -232,16 +232,32 @@ function EstimateHeader({
   )
 }
 
+/** AUT-1919: a completed or invoiced order names the reason instead of the generic read-only text. */
+function emptyStateKey(
+  canEdit: boolean,
+  orderStatus: string,
+):
+  | 'estimateCard.emptyEditable'
+  | 'estimateCard.emptyClosed.invoiced'
+  | 'estimateCard.emptyClosed.completed'
+  | 'estimateCard.emptyReadonly' {
+  if (canEdit) return 'estimateCard.emptyEditable'
+  if (orderStatus === 'INVOICED') return 'estimateCard.emptyClosed.invoiced'
+  if (orderStatus === 'COMPLETED') return 'estimateCard.emptyClosed.completed'
+  return 'estimateCard.emptyReadonly'
+}
+
 interface EstimateLoadStateProps {
   isLoading: boolean
   isError: boolean
   error: unknown
   hasEstimate: boolean
   canEdit: boolean
+  orderStatus: string
 }
 
 /** Loading, failure, or the empty state when the order has no estimate yet. Nothing when an estimate is shown. */
-function EstimateLoadState({ isLoading, isError, error, hasEstimate, canEdit }: EstimateLoadStateProps) {
+function EstimateLoadState({ isLoading, isError, error, hasEstimate, canEdit, orderStatus }: EstimateLoadStateProps) {
   const { t } = useTranslation('workshop')
   if (isLoading) {
     return <p className='text-sm text-muted-foreground'>{t('estimateCard.loading')}</p>
@@ -258,8 +274,8 @@ function EstimateLoadState({ isLoading, isError, error, hasEstimate, canEdit }: 
     return null
   }
   return (
-    <p className='text-sm text-muted-foreground'>
-      {canEdit ? t('estimateCard.emptyEditable') : t('estimateCard.emptyReadonly')}
+    <p className='text-sm text-muted-foreground' data-testid='estimate-empty-state'>
+      {t(emptyStateKey(canEdit, orderStatus))}
     </p>
   )
 }
@@ -1061,6 +1077,7 @@ export function WorkshopEstimateCard({
           error={estimateQuery.error}
           hasEstimate={estimate !== null}
           canEdit={canEdit}
+          orderStatus={orderStatus}
         />
 
         <EstimateOverrunBanner

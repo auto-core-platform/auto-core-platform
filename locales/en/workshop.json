@@ -175,8 +175,18 @@
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
-      "byBay": "By Bay"
+      "byBay": "By Bay",
+      "byStatus": "By Status"
     },
+    "statusColumns": {
+      "scheduled": "Scheduled",
+      "intake": "Check-in",
+      "inProgress": "In progress",
+      "waiting": "Waiting",
+      "done": "Done"
+    },
+    "statusWaitingHintAria": "Waiting hint",
+    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
     "unassigned": "Unassigned",
     "loadError": {
       "title": "Could not load board"
@@ -219,6 +229,16 @@
       "cancel": "Cancel",
       "openOnly": "Open tasks only",
       "all": "Hand over all"
+    },
+    "completed": {
+      "title": "Done – ready for pickup",
+      "emptyTitle": "No finished cars",
+      "readyAt": "done since {{time}}",
+      "readyOn": "done since {{date}}, {{time}}",
+      "openOrder": "Open order {{orderNumber}}",
+      "hintAria": "About “Done – ready for pickup”",
+      "info": "Completed, not yet invoiced. Cannot be assigned.",
+      "open": "Open"
     },
     "search": {
       "label": "Search board",
@@ -543,6 +563,11 @@
       "count_other": "{{count}} double bookings",
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
+    },
+    "onlineRequest": {
+      "region": "Online requests",
+      "label": "Online request ({{name}})",
+      "open": "Open request"
     },
     "grid": {
       "closed": "Closed",
@@ -1597,6 +1622,10 @@
     "loadErrorFallback": "Could not load estimate.",
     "emptyEditable": "No estimate for this job yet.",
     "emptyReadonly": "No estimate was created for this job.",
+    "emptyClosed": {
+      "invoiced": "Order invoiced – no new estimate possible",
+      "completed": "Order completed – no new estimate possible"
+    },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunBannerTitle": "Job exceeds approved estimate",
@@ -2075,7 +2104,8 @@
     "loadMore": "Load more",
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
-    "loadErrorFallback": "Estimates could not be loaded."
+    "loadErrorFallback": "Estimates could not be loaded.",
+    "newEstimate": "New estimate"
   },
   "orderPicker": {
     "label": "Workshop order",
@@ -2272,6 +2302,11 @@
       "EXPIRED": "No decision in time",
       "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
+    "openSearchLabel": "Search requests",
+    "openSearchPlaceholder": "Name, plate, email, phone",
+    "noMatch": "No request matches the search",
+    "openHint": "Open online request for {{date}}",
+    "openHintLabel": "Open online request",
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
@@ -2323,5 +2358,21 @@
       "workshopByStatus": "Orders by status",
       "purchaseBillsOpen": "Open vendor bills"
     }
+  },
+  "estimateQuote": {
+    "title": "New estimate",
+    "customer": "Customer",
+    "customerPick": "Select customer",
+    "vehicle": "Vehicle",
+    "vehiclePick": "Select vehicle",
+    "vehicleNeedsCustomer": "Select a customer first",
+    "vehicleNone": "No vehicles",
+    "submit": "Create",
+    "submitting": "Creating…",
+    "cancel": "Cancel",
+    "defaultTaskTitle": "Estimate",
+    "created": "Estimate created",
+    "reused": "Opened existing order",
+    "failed": "Could not create the estimate."
   }
 }

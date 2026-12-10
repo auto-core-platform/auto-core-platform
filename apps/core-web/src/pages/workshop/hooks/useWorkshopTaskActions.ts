@@ -1,3 +1,4 @@
+import { useFocusTaskPositionSearch } from './useFocusTaskPositionSearch'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -56,6 +57,7 @@ export function useWorkshopTaskActions({
   pickerl,
 }: UseWorkshopTaskActionsOptions) {
   const estimateGate = estimateApprovalGate
+  useFocusTaskPositionSearch(onExpandedTaskIdChange)
   const { t } = useTranslation('workshop')
   const createTask = useCreateWorkshopTask()
   const deleteTask = useDeleteWorkshopTask()

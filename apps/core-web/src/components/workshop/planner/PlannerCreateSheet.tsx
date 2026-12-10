@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
+import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
+import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import {
   type PlannerBooking,
   useCreateWorkshopOrder,
@@ -94,6 +96,7 @@ export function PlannerCreateSheet({
   const orderMechanicId = scheduledOrder?.mechanicId ?? scheduledOrder?.mechanic_id ?? null
 
   const [search, setSearch] = useState('')
+  const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
   const [bayId, setBayId] = useState('')
@@ -140,6 +143,7 @@ export function PlannerCreateSheet({
     setStartAt('')
     setEndAt('')
     setReportedIssue('')
+    setHeldBay(null)
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -251,6 +255,7 @@ export function PlannerCreateSheet({
       return
     }
 
+    setHeldBay(null)
     try {
       const order = await createOrder.mutateAsync({
         customerId,
@@ -266,7 +271,10 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
-      toast.error(getErrorMessage(error, t('planner.createSheet.toastCreateFailed')))
+      const message = getErrorMessage(error, t('planner.createSheet.toastCreateFailed'))
+      const requestId = heldByOnlineRequestId(error)
+      if (requestId) setHeldBay({ requestId, message })
+      else toast.error(message)
     }
   }
 
@@ -405,6 +413,8 @@ export function PlannerCreateSheet({
               </AlertDescription>
             </Alert>
           )}
+
+          {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 
           {bayCollision && (
             <Alert variant="destructive">

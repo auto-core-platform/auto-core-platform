@@ -1,0 +1,104 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { WorkshopOrderStatus } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import type {
+  CreateWorkshopEstimateQuoteDto,
+  WorkshopEstimateQuoteResponseDto,
+} from './dto/create-workshop-estimate-quote.dto.js';
+import { vehicleHasActiveOrderConflict } from './workshop-intake-insert.helpers.js';
+import { LIVE_ORDER_STATUSES } from './workshop-intake-query.helpers.js';
+import { WorkshopIntakeService } from './workshop-intake.service.js';
+import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { resolveEstimateScope } from './workshop-estimate-scope.js';
+
+const REUSABLE_STATUSES: ReadonlySet<WorkshopOrderStatus> = new Set([
+  WorkshopOrderStatus.INTAKE,
+  WorkshopOrderStatus.IN_PROGRESS,
+]);
+
+/**
+ * AUT-1918: "Neuer Kostenvoranschlag" in one call. Reuses the open order of the vehicle, otherwise opens an INTAKE
+ * order without intake values, and makes sure the order has an estimate. Rights, tenant and site are checked by
+ * the estimate scope; the order and estimate writes run through the existing commands.
+ */
+@Injectable()
+export class WorkshopEstimateQuoteService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantContextService)
+    private readonly tenantContext: TenantContextService,
+    @Inject(SiteContextService)
+    private readonly siteContext: SiteContextService,
+    @Inject(WorkshopIntakeService)
+    private readonly intake: WorkshopIntakeService,
+    @Inject(WorkshopEstimateService)
+    private readonly estimates: WorkshopEstimateService,
+  ) {}
+
+  async create(
+    dto: CreateWorkshopEstimateQuoteDto,
+  ): Promise<WorkshopEstimateQuoteResponseDto> {
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const live = await this.prisma.workshopOrder.findFirst({
+      where: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        vehicle_id: dto.vehicleId,
+        status: { in: LIVE_ORDER_STATUSES },
+      },
+      select: { id: true, order_number: true },
+    });
+    if (live) {
+      return this.reuseOpenOrder(live, scope.tenantId, dto);
+    }
+    const order = await this.intake.createForEstimate({
+      customerId: dto.customerId,
+      vehicleId: dto.vehicleId,
+      overrideCustomerBlock: dto.overrideCustomerBlock,
+      blockOverrideReason: dto.blockOverrideReason,
+    });
+    const estimate = await this.estimates.createForOrder(order.id, dto);
+    return {
+      orderId: order.id,
+      orderNumber: order.order_number,
+      estimateId: estimate.id,
+      reused: false,
+    };
+  }
+
+  private async reuseOpenOrder(
+    live: { id: string; order_number: string },
+    tenantId: string,
+    dto: CreateWorkshopEstimateQuoteDto,
+  ): Promise<WorkshopEstimateQuoteResponseDto> {
+    const order = await this.prisma.workshopOrder.findFirstOrThrow({
+      where: { id: live.id, tenant_id: tenantId },
+      select: {
+        status: true,
+        customer_id: true,
+        estimates: { select: { id: true }, take: 1 },
+      },
+    });
+    if (
+      !REUSABLE_STATUSES.has(order.status) ||
+      order.customer_id !== dto.customerId
+    ) {
+      throw vehicleHasActiveOrderConflict(live);
+    }
+    const existing = order.estimates[0];
+    const estimateId =
+      existing?.id ?? (await this.estimates.createForOrder(live.id, dto)).id;
+    return {
+      orderId: live.id,
+      orderNumber: live.order_number,
+      estimateId,
+      reused: true,
+    };
+  }
+}
