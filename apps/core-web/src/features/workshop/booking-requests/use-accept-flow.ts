@@ -11,6 +11,7 @@ import {
 } from '@/api/online-booking'
 import { orderHref } from '@/components/workshop/BookingRequestOpenOrder'
 import { getErrorBody, getErrorCode, getErrorMessage, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
+import { formatDateTime } from '@/lib/format'
 import { buildAcceptPayload, type RescheduleSlot } from './reschedule-slot'
 
 type OpenOrder = NonNullable<BookingRequestItem['openOrder']>
@@ -51,17 +52,37 @@ export function useAcceptFlow() {
     setSlot(null)
   }
   // A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
+  const notifyAccepted = (
+    result: { orderId?: string | null; orderNumber?: string | null },
+    reservedStartAt: string,
+    attachTo?: OpenOrder | null,
+  ) => {
+    if (attachTo) {
+      toast.success(t('bookingRequests.attached', { orderNumber: attachTo.orderNumber }), {
+        action: { label: t('bookingRequests.openOrderAction'), onClick: () => navigate(orderHref(attachTo.id)) },
+      })
+      return
+    }
+    const { orderId, orderNumber } = result
+    toast.success(
+      t('bookingRequests.acceptedAt', {
+        number: orderNumber ?? t('bookingRequests.order'),
+        when: formatDateTime(slot?.startAt ?? reservedStartAt),
+      }),
+      orderId
+        ? { action: { label: t('bookingRequests.openOrder'), onClick: () => navigate(orderHref(orderId)) } }
+        : undefined,
+    )
+  }
   // With an open order of the plate (AUT-1890) the request joins that order instead of scheduling a new one.
-  const confirm = async (attachTo?: OpenOrder | null) => {
+  const confirm = async (reservedStartAt: string, attachTo?: OpenOrder | null) => {
     if (!acceptId) return
     try {
-      await accept.mutateAsync({
+      const result = await accept.mutateAsync({
         id: acceptId,
         data: attachTo ? { attachToOrderId: attachTo.id } : buildAcceptPayload(customerId, slot),
       })
-      toast.success(
-        attachTo ? t('bookingRequests.attached', { orderNumber: attachTo.orderNumber }) : t('bookingRequests.accepted'),
-      )
+      notifyAccepted(result, reservedStartAt, attachTo)
       close()
     } catch (error: unknown) {
       const found = getCustomerCandidates(error)

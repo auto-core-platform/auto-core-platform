@@ -15,11 +15,11 @@ export function OpenOrderNotice({ order }: { order: OpenOrder | null | undefined
   const { t } = useTranslation('workshop')
   if (!order) return null
   const text = order.scheduledStartAt
-    ? t('bookingRequests.openOrderOn', {
+    ? t('bookingRequests.existingOrderOn', {
         orderNumber: order.orderNumber,
         date: formatDate(order.scheduledStartAt),
       })
-    : t('bookingRequests.openOrder', { orderNumber: order.orderNumber })
+    : t('bookingRequests.existingOrder', { orderNumber: order.orderNumber })
   return (
     <Link
       to={orderHref(order.id)}
