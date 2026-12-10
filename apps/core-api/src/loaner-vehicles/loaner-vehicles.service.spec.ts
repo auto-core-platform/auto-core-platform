@@ -624,61 +624,88 @@ describe('LoanerVehiclesService', () => {
   });
 
   describe('licence checker at handover (AUT-2010)', () => {
-    type Resolver = {
-      resolveLicenceChecker(
-        tenantId: string,
-        explicitId: string | undefined,
-      ): Promise<string | null>;
+    const dto = {
+      odometerOut: 15000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+    };
+    const reserved = {
+      id: 'b1',
+      loaner_vehicle_id: 'lv-1',
+      status: 'RESERVED',
     };
 
-    function build(opts: { userId?: string; employeeId?: string | null }) {
-      const employeeFindFirst = jest
-        .fn()
-        .mockResolvedValue(opts.employeeId ? { id: opts.employeeId } : null);
-      const prisma = {
-        user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
-        employee: { findFirst: employeeFindFirst },
-      };
-      const svc = new LoanerVehiclesService(
-        prisma as never,
-        {
-          getAuthenticatedUser: jest
-            .fn()
-            .mockReturnValue(opts.userId ? { userId: opts.userId } : undefined),
-        } as never,
-        {} as never,
-        {} as never,
-      );
-      return { resolver: svc as unknown as Resolver, employeeFindFirst };
-    }
-
-    it('keeps an explicit employee', async () => {
-      const { resolver } = build({ employeeId: 'emp-explicit' });
-      await expect(resolver.resolveLicenceChecker('t1', 'emp-explicit')).resolves.toBe(
-        'emp-explicit',
-      );
-    });
-
-    it('falls back to the employee of the signed-in user', async () => {
-      const { resolver, employeeFindFirst } = build({
+    it.each([
+      {
+        name: 'explicit employee',
+        userId: undefined,
+        employee: { id: 'emp-explicit' },
+        explicitId: 'emp-explicit',
+        expected: 'emp-explicit',
+      },
+      {
+        name: 'employee of the signed-in user',
         userId: 'fb-1',
-        employeeId: 'emp-me',
-      });
-      await expect(resolver.resolveLicenceChecker('t1', undefined)).resolves.toBe('emp-me');
-      expect(employeeFindFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ user_id: 'u1', tenant_id: 't1' }),
-        }),
-      );
-    });
+        employee: { id: 'emp-me' },
+        explicitId: undefined,
+        expected: 'emp-me',
+      },
+      {
+        name: 'no employee for the signed-in user',
+        userId: 'fb-1',
+        employee: null,
+        explicitId: undefined,
+        expected: null,
+      },
+      {
+        name: 'no signed-in user',
+        userId: undefined,
+        employee: null,
+        explicitId: undefined,
+        expected: null,
+      },
+    ])(
+      'writes licence_checked_by_id for $name',
+      async ({ userId, employee, explicitId, expected }) => {
+        const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+        const tx = {
+          loanerBooking: {
+            updateMany,
+            findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
+          },
+          loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
+        };
+        const prisma = {
+          user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
+          employee: { findFirst: jest.fn().mockResolvedValue(employee) },
+          loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
+          loanerVehicle: {
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ id: 'lv-1', active: true, status: 'AVAILABLE' }),
+          },
+          $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+        };
+        const svc = new LoanerVehiclesService(
+          prisma as never,
+          {
+            getTenantId: jest.fn().mockResolvedValue('t1'),
+            getAuthenticatedUser: jest
+              .fn()
+              .mockReturnValue(userId ? { userId } : undefined),
+          } as never,
+          { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+          { assertWriteAccess: jest.fn() } as never,
+        );
 
-    it('is null without an employee or without a user', async () => {
-      await expect(
-        build({ userId: 'fb-1', employeeId: null }).resolver.resolveLicenceChecker('t1', undefined),
-      ).resolves.toBeNull();
-      await expect(
-        build({}).resolver.resolveLicenceChecker('t1', undefined),
-      ).resolves.toBeNull();
-    });
+        await svc.handOverBooking('b1', { ...dto, licenceCheckedById: explicitId });
+
+        expect(updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ licence_checked_by_id: expected }),
+          }),
+        );
+      },
+    );
   });
 });

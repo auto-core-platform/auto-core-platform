@@ -77,6 +77,21 @@ const LOANER_BOOKING_INCLUDE = {
       first_name: true,
       last_name: true,
       company_name: true,
+    },
+  },
+  loaner_vehicle: {
+    select: { id: true, display_name: true, site_id: true },
+  },
+} as const;
+
+/** Protocol/print detail (AUT-2010): customer contact, vehicle ids, operator header, checker. Only for getBooking. */
+const LOANER_BOOKING_DETAIL_INCLUDE = {
+  customer: {
+    select: {
+      id: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
       phone: true,
       address_street: true,
       address_zip: true,
@@ -334,7 +349,12 @@ export class LoanerVehiclesService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const row = await this.findBookingOrThrow(tenantId, siteId, id);
+    const row = await this.findBookingOrThrow(
+      tenantId,
+      siteId,
+      id,
+      LOANER_BOOKING_DETAIL_INCLUDE,
+    );
     return mapLoanerBooking(row);
   }
 
@@ -1424,6 +1444,9 @@ export class LoanerVehiclesService {
     tenantId: string,
     siteId: string,
     id: string,
+    include:
+      | typeof LOANER_BOOKING_INCLUDE
+      | typeof LOANER_BOOKING_DETAIL_INCLUDE = LOANER_BOOKING_INCLUDE,
   ) {
     const row = await this.prisma.loanerBooking.findFirst({
       where: {
@@ -1431,7 +1454,7 @@ export class LoanerVehiclesService {
         id,
         loaner_vehicle: { site_id: siteId },
       },
-      include: LOANER_BOOKING_INCLUDE,
+      include,
     });
     if (!row) {
       throw new NotFoundException(`Loaner booking ${id} not found`);
