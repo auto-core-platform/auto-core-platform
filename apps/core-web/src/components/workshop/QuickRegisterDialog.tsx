@@ -12,6 +12,7 @@ import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegis
 import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
 
 interface QuickRegisterDialogProps {
     open: boolean
@@ -68,9 +69,14 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
     const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
             vin: defaultVin || '',
-            year: new Date().getFullYear(),
+            year: '' as unknown as number,
         }
     })
+
+    const yearMessages = {
+        required: t('quickRegister.yearRequired'),
+        range: t('quickRegister.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
+    }
 
     const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
@@ -170,9 +176,11 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                             type="number"
                             aria-invalid={Boolean(errors.year)}
                             aria-describedby={errors.year ? 'year-error' : undefined}
-                            {...register('year', { required: true, min: 1900 })}
+                            inputMode="numeric"
+                            placeholder={t('quickRegister.yearPlaceholder')}
+                            {...register('year', { validate: (value) => vehicleYearMessage(value, yearMessages) })}
                         />
-                        {errors.year && <span id="year-error" className="text-destructive text-xs">{t('quickRegister.yearInvalid')}</span>}
+                        {errors.year && <span id="year-error" className="text-destructive text-xs">{errors.year.message}</span>}
                     </div>
 
                     <div className="pt-2 border-t">

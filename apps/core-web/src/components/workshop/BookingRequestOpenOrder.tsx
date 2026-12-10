@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import type { BookingRequestItem } from '@/api/online-booking'
+import type { AcceptBookingRequestPayload, BookingRequestItem } from '@/api/online-booking'
+import { Button } from '@/components/ui/button'
+import { DialogFooter } from '@/components/ui/dialog'
 import { formatDate } from '@/lib/format/display'
 
 type OpenOrder = NonNullable<BookingRequestItem['openOrder']>
@@ -28,5 +30,33 @@ export function OpenOrderNotice({ order }: { order: OpenOrder | null | undefined
     >
       {text}
     </Link>
+  )
+}
+
+/** Dialog body when the plate has a live order (AUT-1890): no customer or vehicle choice, the request joins that order. */
+export function AttachForm({
+  order,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  order: OpenOrder
+  pending: boolean
+  onCancel: () => void
+  onConfirm: (payload: AcceptBookingRequestPayload) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <OpenOrderNotice order={order} />
+      <DialogFooter className="gap-2">
+        <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+          {t('bookingRequests.cancel')}
+        </Button>
+        <Button className="max-md:min-h-11" disabled={pending} onClick={() => onConfirm({ attachToOrderId: order.id })}>
+          {t('bookingRequests.attachConfirm')}
+        </Button>
+      </DialogFooter>
+    </>
   )
 }

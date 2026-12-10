@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsISO8601,
   IsInt,
@@ -68,6 +69,12 @@ export class BookingRequestListItemDto {
 
   @ApiProperty()
   holdExpiresAt!: string;
+
+  @ApiProperty({ enum: ['MATCHED', 'CANDIDATES', 'NEW'] })
+  customerStatus!: 'MATCHED' | 'CANDIDATES' | 'NEW';
+
+  @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
+  vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
 
   @ApiProperty({
     nullable: true,
@@ -187,6 +194,14 @@ export class AcceptBookingRequestDto {
   attachToOrderId?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Explicit choice to create a new customer although candidates exist; ignored when customerId is set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  createCustomer?: boolean;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description:
       'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',
@@ -231,4 +246,55 @@ export class BookingRequestDecisionResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderNumber!: string | null;
+}
+
+export class BookingMatchCustomerDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  firstName!: string;
+
+  @ApiProperty()
+  lastName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  email!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  phone!: string | null;
+
+  @ApiProperty()
+  blockLevel!: string;
+}
+
+export class BookingMatchVehicleDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  plate!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  label!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  customerId!: string | null;
+}
+
+export class BookingRequestMatchResponseDto {
+  @ApiProperty({ enum: ['MATCHED', 'CANDIDATES', 'NEW'] })
+  customerStatus!: 'MATCHED' | 'CANDIDATES' | 'NEW';
+
+  @ApiProperty({ nullable: true, type: BookingMatchCustomerDto })
+  customer!: BookingMatchCustomerDto | null;
+
+  @ApiProperty({ type: [BookingMatchCustomerDto] })
+  candidates!: BookingMatchCustomerDto[];
+
+  @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
+  vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
+
+  @ApiProperty({ nullable: true, type: BookingMatchVehicleDto })
+  vehicle!: BookingMatchVehicleDto | null;
 }

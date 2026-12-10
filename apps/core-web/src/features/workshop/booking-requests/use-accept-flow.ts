@@ -1,18 +1,13 @@
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import {
-  getCustomerCandidates,
-  useAcceptBookingRequest,
-  type BookingCustomerCandidate,
-  type BookingRequestItem,
-} from '@/api/online-booking'
+import { useAcceptBookingRequest, type AcceptBookingRequestPayload, type BookingRequestItem } from '@/api/online-booking'
 import { orderHref } from '@/components/workshop/BookingRequestOpenOrder'
 import { getErrorBody, getErrorCode, getErrorMessage, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
-import { buildAcceptPayload, type RescheduleSlot } from './reschedule-slot'
+import { withSlot, type RescheduleSlot } from './reschedule-slot'
 
 type OpenOrder = NonNullable<BookingRequestItem['openOrder']>
 
@@ -24,7 +19,7 @@ function activeOrderToastOptions(error: unknown, label: string, navigate: (to: s
 }
 
 /**
- * State of the accept dialog: plain accept or accept with another slot (AUT-1887), plus the customer pick of a 409.
+ * State of the accept dialog: plain accept or accept with another slot (AUT-1887),; the customer and vehicle choice lives in the dialog.
  * Every open starts clean, so a request never inherits another request's candidates, customer or slot.
  */
 export function useAcceptFlow() {
@@ -33,25 +28,19 @@ export function useAcceptFlow() {
   const accept = useAcceptBookingRequest()
   const [acceptId, setAcceptId] = useState<string | null>(null)
   const [reschedule, setReschedule] = useState(false)
-  const [candidates, setCandidates] = useState<BookingCustomerCandidate[]>([])
-  const [customerId, setCustomerId] = useState<string | null>(null)
   const [slot, setSlot] = useState<RescheduleSlot | null>(null)
 
   const open = (id: string, withSlot: boolean) => {
-    setCandidates([])
-    setCustomerId(null)
     setSlot(null)
     setReschedule(withSlot)
     setAcceptId(id)
   }
   const close = () => {
     setAcceptId(null)
-    setCandidates([])
-    setCustomerId(null)
     setReschedule(false)
     setSlot(null)
   }
-  // A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
+  // The dialog sends the chosen customer and vehicle; the slot is added when another one was picked.
   const notifyAccepted = (
     result: { orderId?: string | null; orderNumber?: string | null },
     reservedStartAt: string,
@@ -65,36 +54,27 @@ export function useAcceptFlow() {
     }
     const { orderId, orderNumber } = result
     toast.success(
-      t('bookingRequests.acceptedAt', {
-        number: orderNumber ?? t('bookingRequests.order'),
-        when: formatDateTime(slot?.startAt ?? reservedStartAt),
-      }),
-      orderId
-        ? { action: { label: t('bookingRequests.openOrder'), onClick: () => navigate(orderHref(orderId)) } }
-        : undefined,
+        t('bookingRequests.acceptedAt', {
+          number: orderNumber ?? t('bookingRequests.order'),
+          when: formatDateTime(slot?.startAt ?? reservedStartAt),
+        }),
+        orderId
+          ? { action: { label: t('bookingRequests.openOrder'), onClick: () => navigate(orderHref(orderId)) } }
+          : undefined,
     )
   }
-  // With an open order of the plate (AUT-1890) the request joins that order instead of scheduling a new one.
-  const confirm = async (reservedStartAt: string, attachTo?: OpenOrder | null) => {
+  // An attach payload (AUT-1890) joins the request to the plate's open order instead of scheduling a new one.
+  const confirm = async (selection: AcceptBookingRequestPayload, reservedStartAt: string, attachTo?: OpenOrder | null) => {
     if (!acceptId) return
     try {
-      const result = await accept.mutateAsync({
-        id: acceptId,
-        data: attachTo ? { attachToOrderId: attachTo.id } : buildAcceptPayload(customerId, slot),
-      })
+      const result = await accept.mutateAsync({ id: acceptId, data: withSlot(selection, slot) })
       notifyAccepted(result, reservedStartAt, attachTo)
-      close()
     } catch (error: unknown) {
-      const found = getCustomerCandidates(error)
-      if (found.length > 0) {
-        setCandidates(found)
-        setCustomerId(null)
-        return
-      }
       toast.error(
         getErrorMessage(error, t('bookingRequests.acceptFailed')),
         activeOrderToastOptions(error, t('bookingRequests.openOrderAction'), navigate),
       )
+    } finally {
       close()
     }
   }
@@ -102,11 +82,8 @@ export function useAcceptFlow() {
   return {
     acceptId,
     reschedule,
-    candidates,
-    customerId,
     slot,
     pending: accept.isPending,
-    setCustomerId,
     setSlot,
     openAccept: (id: string) => open(id, false),
     openReschedule: (id: string) => open(id, true),

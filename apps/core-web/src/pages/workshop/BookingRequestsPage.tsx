@@ -7,11 +7,13 @@ import {
   BOOKING_REQUEST_REJECT_REASONS,
   useBookingRequests,
   useRejectBookingRequest,
-  type BookingCustomerCandidate,
   type BookingRequestItem,
   type BookingRequestRejectReason,
 } from '@/api/online-booking'
 import type { Access } from '@/access/access'
+import { BookingAcceptDialog } from '@/components/workshop/BookingAcceptDialog'
+import { OpenOrderNotice } from '@/components/workshop/BookingRequestOpenOrder'
+import { BookingMatchBadges } from '@/components/workshop/BookingMatchBadges'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -41,13 +43,10 @@ import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButto
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { useAcceptFlow } from '@/features/workshop/booking-requests/use-accept-flow'
-import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
-import { type RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { filterBookingRequests } from '@/lib/booking-request-match'
 import { BookingRequestSearchField } from './booking-request-search'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
-import { OpenOrderNotice } from '@/components/workshop/BookingRequestOpenOrder'
 import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
@@ -104,6 +103,7 @@ function RequestCard({
             {[request.plate, request.vehicleLabel].filter(Boolean).join(' · ')}
           </p>
         </div>
+        <BookingMatchBadges customerStatus={request.customerStatus} vehicleStatus={request.vehicleStatus} />
         <RequestContact request={request} />
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
@@ -210,168 +210,6 @@ function RequestList({
         <RequestCard key={request.id} request={request} buttonProps={buttonProps} />
       ))}
     </div>
-  )
-}
-
-function CandidatePicker({
-  candidates,
-  selectedId,
-  onSelect,
-}: {
-  candidates: BookingCustomerCandidate[]
-  selectedId: string | null
-  onSelect: (id: string) => void
-}) {
-  const { t } = useTranslation('workshop')
-  return (
-    <fieldset className="space-y-2" data-testid="booking-request-candidates">
-      <legend className="text-sm font-medium">{t('bookingRequests.candidatesTitle')}</legend>
-      <p className="text-sm text-muted-foreground">{t('bookingRequests.candidatesHint')}</p>
-      {candidates.map((candidate) => (
-        <label
-          key={candidate.id}
-          className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border p-2 text-sm has-[:checked]:border-primary"
-        >
-          <input
-            type="radio"
-            name="booking-request-customer"
-            className="mt-1"
-            checked={selectedId === candidate.id}
-            onChange={() => onSelect(candidate.id)}
-          />
-          <span className="min-w-0 break-words">
-            {candidate.firstName} {candidate.lastName}
-            {candidate.blockLevel !== 'NONE' ? ` · ${t('bookingRequests.candidateBlocked')}` : ''}
-            <span className="block text-muted-foreground">
-              {[candidate.email, candidate.phone].filter(Boolean).join(' · ')}
-            </span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  )
-}
-
-function confirmKey(
-  hasCandidates: boolean,
-  reschedule: boolean,
-  attach: boolean,
-):
-  | 'bookingRequests.candidateConfirm'
-  | 'bookingRequests.rescheduleConfirm'
-  | 'bookingRequests.attachConfirm'
-  | 'bookingRequests.acceptConfirm' {
-  if (hasCandidates) return 'bookingRequests.candidateConfirm'
-  if (attach) return 'bookingRequests.attachConfirm'
-  return reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm'
-}
-
-function AcceptFooter({
-  pending,
-  hasCandidates,
-  selectedId,
-  reschedule,
-  attach,
-  slot,
-  onCancel,
-  onConfirm,
-}: {
-  pending: boolean
-  hasCandidates: boolean
-  selectedId: string | null
-  reschedule: boolean
-  attach: boolean
-  slot: RescheduleSlot | null
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const { t } = useTranslation('workshop')
-  const missingChoice = hasCandidates ? selectedId === null : reschedule && slot === null
-  return (
-    <DialogFooter className="gap-2">
-      <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
-        {t('bookingRequests.cancel')}
-      </Button>
-      <Button className="max-md:min-h-11" disabled={pending || missingChoice} onClick={onConfirm}>
-        {t(confirmKey(hasCandidates, reschedule, attach))}
-      </Button>
-    </DialogFooter>
-  )
-}
-
-function SlotSection({
-  target,
-  slot,
-  onSlot,
-}: {
-  target: RequestItem | undefined
-  slot: RescheduleSlot | null
-  onSlot: (slot: RescheduleSlot | null) => void
-}) {
-  if (!target) return null
-  return <RescheduleSlotPicker key={target.id} request={target} selected={slot} onSelect={onSlot} />
-}
-
-function acceptDialogMode(reschedule: boolean, openOrder: RequestItem['openOrder'] | undefined) {
-  if (reschedule) return { titleKey: 'bookingRequests.rescheduleTitle', attach: false } as const
-  return openOrder
-    ? ({ titleKey: 'bookingRequests.attachTitle', attach: true } as const)
-    : ({ titleKey: 'bookingRequests.acceptTitle', attach: false } as const)
-}
-
-function AcceptDialog({
-  target,
-  reschedule,
-  slot,
-  onSlot,
-  pending,
-  candidates,
-  selectedId,
-  onSelect,
-  onCancel,
-  onConfirm,
-}: {
-  target: RequestItem | undefined
-  reschedule: boolean
-  slot: RescheduleSlot | null
-  onSlot: (slot: RescheduleSlot | null) => void
-  pending: boolean
-  candidates: BookingCustomerCandidate[]
-  selectedId: string | null
-  onSelect: (id: string) => void
-  onCancel: () => void
-  onConfirm: () => void
-}) {
-  const { t } = useTranslation('workshop')
-  const { titleKey, attach } = acceptDialogMode(reschedule, target?.openOrder)
-  return (
-    <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t(titleKey)}</DialogTitle>
-          <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
-          <p aria-hidden="true" className="text-sm font-medium">
-            {target ? bookingRequestLabel(target) : ''}
-          </p>
-        </DialogHeader>
-        <OpenOrderNotice order={target?.openOrder} />
-        {candidates.length > 0 ? (
-          <CandidatePicker candidates={candidates} selectedId={selectedId} onSelect={onSelect} />
-        ) : (
-          <SlotSection target={reschedule ? target : undefined} slot={slot} onSlot={onSlot} />
-        )}
-        <AcceptFooter
-          pending={pending}
-          hasCandidates={candidates.length > 0}
-          selectedId={selectedId}
-          reschedule={reschedule}
-          attach={attach}
-          slot={slot}
-          onCancel={onCancel}
-          onConfirm={onConfirm}
-        />
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -509,17 +347,18 @@ export default function BookingRequestsPage() {
         </TabsContent>
       </Tabs>
 
-      <AcceptDialog
+      <BookingAcceptDialog
         target={acceptTarget}
+        label={acceptTarget ? bookingRequestLabel(acceptTarget) : ''}
         reschedule={flow.reschedule}
         slot={flow.slot}
         onSlot={flow.setSlot}
         pending={flow.pending}
-        candidates={flow.candidates}
-        selectedId={flow.customerId}
-        onSelect={flow.setCustomerId}
         onCancel={flow.close}
-        onConfirm={() => acceptTarget && void flow.confirm(acceptTarget.slotStartAt, flow.reschedule ? null : acceptTarget.openOrder)}
+        onConfirm={(data) =>
+          acceptTarget &&
+          void flow.confirm(data, acceptTarget.slotStartAt, data.attachToOrderId ? acceptTarget.openOrder : null)
+        }
       />
       <RejectDialog
         target={rejectTarget}

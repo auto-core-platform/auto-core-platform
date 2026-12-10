@@ -18,6 +18,7 @@ import {
   BookingRequestHistoryQueryDto,
   BookingRequestHistoryResponseDto,
   BookingRequestListResponseDto,
+  BookingRequestMatchResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
 import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
@@ -34,6 +35,15 @@ export class OnlineBookingRequestsController {
   @ApiOkResponse({ type: BookingRequestListResponseDto })
   list() {
     return this.decisions.list();
+  }
+
+  @Get(':id/match')
+  @ApiOperation({
+    summary: 'Preview the customer and vehicle an accept would use',
+  })
+  @ApiOkResponse({ type: BookingRequestMatchResponseDto })
+  match(@Param('id', ParseUUIDPipe) id: string) {
+    return this.decisions.match(id);
   }
 
   @Get('history')

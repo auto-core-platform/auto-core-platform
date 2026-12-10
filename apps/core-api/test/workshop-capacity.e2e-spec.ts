@@ -602,6 +602,65 @@ describe('Workshop capacity week (e2e)', () => {
     expect(impossible.body.message).toMatch(/real calendar date/);
   });
 
+  describe('siteId view filter (AUT-1910)', () => {
+    async function activeSiteOf(): Promise<string | null> {
+      const user = await basePrisma.user.findFirstOrThrow({
+        where: { memberships: { some: { tenant_id: tenantId } } },
+        select: { active_site_id: true },
+      });
+      return user.active_site_id;
+    }
+
+    it('returns 403 for a site the user is not a member of and leaves the active site alone', async () => {
+      const before = await activeSiteOf();
+      await request(app.getHttpServer())
+        .get(`/api/workshop/capacity?weekStart=${WEEK_START}&siteId=${secondSiteId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(403);
+      expect(await activeSiteOf()).toBe(before);
+    });
+
+    it('returns 403 for a foreign tenant site', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/capacity?siteId=${otherTenantSiteId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(403);
+    });
+
+    it('rejects a malformed siteId with 400', async () => {
+      await request(app.getHttpServer())
+        .get('/api/workshop/capacity?siteId=not-a-uuid')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(400);
+    });
+
+    it('shows the requested member site without changing the stored active site', async () => {
+      const member = await prisma.tenantMember.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+        select: { user_id: true },
+      });
+      const membership = await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: member.user_id,
+          site_id: secondSiteId,
+          is_active: true,
+        },
+      });
+      const before = await activeSiteOf();
+
+      const week = await getWeek(`?weekStart=${WEEK_START}&siteId=${secondSiteId}`);
+
+      expect(week.bays.map((bay) => bay.name)).toEqual(['Remote Bay']);
+      expect(cell(week, 'Remote Bay', WEEK_START).orders.map((o) => o.orderNumber)).toEqual(['WO-CAP-SITE2']);
+      expect(await activeSiteOf()).toBe(before);
+
+      const own = await getWeek(`?weekStart=${WEEK_START}`);
+      expect(own.bays.map((bay) => bay.name)).not.toContain('Remote Bay');
+      await prisma.siteMembership.delete({ where: { id: membership.id } });
+    });
+  });
+
   it('requires an authenticated session', async () => {
     await request(app.getHttpServer())
       .get('/api/workshop/capacity')
