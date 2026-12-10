@@ -501,7 +501,27 @@
     "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
     "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
     "scheduleStartMissed": "Start verpasst",
-    "scheduleWindowAria": "Termin {{window}}"
+    "scheduleWindowAria": "Termin {{window}}",
+    "progress": "{{done}}/{{total}} Aufgaben",
+    "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
+    "tasksToggle": "Aufgaben ein-/ausklappen",
+    "runningSince": "Läuft seit {{time}} ({{name}})",
+    "paused": "Pausiert: {{reason}}",
+    "pauseReasons": {
+      "WAITING_PARTS": "wartet auf Teile",
+      "WAITING_CUSTOMER": "wartet auf Kunde",
+      "AUTO_SHIFT_CLOSE": "Schichtende",
+      "SWITCHED_TO_HIGHER_PRIORITY": "Wechsel auf höhere Priorität",
+      "OTHER": "Sonstiges"
+    },
+    "taskStatus": {
+      "NOT_STARTED": "Offen",
+      "IN_PROGRESS": "In Arbeit",
+      "WAITING_PARTS": "Wartet auf Teile",
+      "WAITING_CUSTOMER": "Wartet auf Kunde",
+      "PAUSED": "Pausiert",
+      "DONE": "Erledigt"
+    }
   },
   "planner": {
     "viewMode": {

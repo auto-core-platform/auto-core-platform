@@ -12681,6 +12681,18 @@ export interface components {
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Own mechanic of the task; it takes precedence over the order mechanic. */
             mechanicId: string | null;
+            /**
+             * Format: date-time
+             * @description Start of the open labor entry; null when nobody is clocked in.
+             */
+            runningSince?: string | null;
+            /** @description Name of the mechanic with the open labor entry. */
+            runningMechanicName?: string | null;
+            /**
+             * @description Reason of the latest pause while the task is paused or waiting.
+             * @enum {string|null}
+             */
+            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
