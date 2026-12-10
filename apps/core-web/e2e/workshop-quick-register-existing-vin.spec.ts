@@ -34,6 +34,14 @@ test.describe('AUT-1942/AUT-1961: Annahme mit vorhandener FIN', () => {
       plate: 'W-12345AB',
       customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann', block_level: 'NONE' },
     })
+    // Continuing with the found vehicle selects it on the existing-vehicle tab, which looks up its appointments
+    // (AUT-1955) and searches its plate; unmocked, both answered 502 whenever they landed before the error check.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+        : route.fallback(),
+    )
+    await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 0, totalPages: 0 } })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
       bodies.push(route.request().postDataJSON() as Record<string, unknown>)
       await route.fulfill({ status: 409, json: EXISTING })
