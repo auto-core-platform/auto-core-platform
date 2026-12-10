@@ -120,7 +120,7 @@ export function getActiveOrders(vehicle: VehicleDetailResponse): ActiveOrderRow[
     }))
 
   const activeWorkshopOrders: ActiveOrderRow[] = (vehicle.workshop_orders ?? [])
-    .filter((order) => order.status !== 'INVOICED')
+    .filter((order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED')
     .map((order) => ({
       id: order.id,
       type: 'Service',

@@ -97,6 +97,7 @@ describe('invoice-issue.helpers', () => {
           tenantId: 'tenant-1',
           invoiceId: 'inv-not-found',
           snapshotCommit: mockSnapshotCommit as any,
+          domainEventStore: { appendInTx: jest.fn() },
         }),
       ).rejects.toThrow(NotFoundException);
     });
@@ -139,6 +140,7 @@ describe('invoice-issue.helpers', () => {
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
         snapshotCommit: mockSnapshotCommit as any,
+        domainEventStore: { appendInTx: jest.fn() },
       });
 
       expect(mockSnapshotCommit.lockInvoiceRow).toHaveBeenCalledWith(
@@ -220,6 +222,7 @@ describe('invoice-issue.helpers', () => {
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
         snapshotCommit: mockSnapshotCommit as any,
+        domainEventStore: { appendInTx: jest.fn() },
       });
 
       expect(mockTx.invoice.count).toHaveBeenCalledWith({

@@ -67,6 +67,7 @@ describe('WorkshopOrderCompletionService', () => {
       { completeStockPrep: jest.fn() } as never,
       { onOrderCompletedInTx: jest.fn() } as never,
       { enqueue: jest.fn() } as never,
+      { appendInTx: jest.fn() },
     );
   }
 
