@@ -5,7 +5,7 @@ import {
 } from '@prisma/client';
 import { APPOINTMENT_TYPE_SEEDS } from '../../online-booking/online-booking.constants.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
-import { viennaDateTime } from './ui-audit-dates.js';
+import { viennaDate, viennaDateTime } from './ui-audit-dates.js';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 
 /** Fixed public booking link of MAIN, so the audit URL does not change between resets. */
@@ -23,7 +23,7 @@ export type UiAuditBookingSpec = {
   appointmentTypeKey: (typeof APPOINTMENT_TYPE_SEEDS)[number]['key'];
   /** Index into the MAIN bays; HELD requests only. */
   bay?: number;
-  /** Days from today and Vienna start hour of the requested slot. */
+  /** Workdays from today (Mon-Fri) and Vienna start hour of the requested slot. */
   slot: { day: number; hour: number };
   /** HELD only: hours until the reservation lapses. */
   holdHours?: number;
@@ -155,6 +155,20 @@ export function bookingReason(
   return null;
 }
 
+/** The Vienna calendar day offset of the `n`-th workday (Mon-Fri) after today, so no slot falls on a weekend. */
+export function workdayOffset(n: number, now: Date): number {
+  let offset = 0;
+  let left = n;
+  while (left > 0) {
+    offset += 1;
+    const weekday = new Date(
+      `${viennaDate(offset, now)}T12:00:00Z`,
+    ).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) left -= 1;
+  }
+  return offset;
+}
+
 /** The row for one request; every time is relative to `now` (pure, so it is unit-tested). */
 export function buildBookingRow(
   spec: UiAuditBookingSpec,
@@ -163,7 +177,12 @@ export function buildBookingRow(
   now: Date,
 ): Prisma.WorkshopBookingRequestUncheckedCreateInput {
   const held = spec.status === 'HELD';
-  const start = viennaDateTime(spec.slot.day, spec.slot.hour, 0, now);
+  const start = viennaDateTime(
+    workdayOffset(spec.slot.day, now),
+    spec.slot.hour,
+    0,
+    now,
+  );
   return {
     tenant_id: place.tenantId,
     site_id: place.siteId,
@@ -245,7 +264,7 @@ async function seededMarkers(ctx: UiAuditSeedContext): Promise<Set<string>> {
  */
 export async function seedUiAuditBooking(
   ctx: UiAuditSeedContext,
-  master: UiAuditMasterData,
+  master: Pick<UiAuditMasterData, 'bays'>,
 ): Promise<void> {
   await enableOnlineBooking(ctx);
   const types = await ctx.prisma.workshopAppointmentType.findMany({
@@ -254,9 +273,15 @@ export async function seedUiAuditBooking(
   });
   const now = new Date();
   const todo = missingBookingSpecs(await seededMarkers(ctx));
+  let created = 0;
   for (const spec of todo) {
     const type = types.find((row) => row.seed_key === spec.appointmentTypeKey);
-    if (!type) continue;
+    if (!type) {
+      ctx.log(
+        `booking: no appointment type "${spec.appointmentTypeKey}", request ${spec.key} skipped`,
+      );
+      continue;
+    }
     const place = {
       tenantId: ctx.tenantId,
       siteId: ctx.sites.main,
@@ -265,8 +290,9 @@ export async function seedUiAuditBooking(
     await ctx.prisma.workshopBookingRequest.create({
       data: buildBookingRow(spec, type, place, now),
     });
+    created += 1;
   }
   ctx.log(
-    `booking: online booking on, slug ${UI_AUDIT_BOOKING_SLUG}, ${todo.length} requests created, ${UI_AUDIT_BOOKING_SPECS.length - todo.length} already present`,
+    `booking: online booking on, slug ${UI_AUDIT_BOOKING_SLUG}, ${created} requests created, ${UI_AUDIT_BOOKING_SPECS.length - todo.length} already present`,
   );
 }

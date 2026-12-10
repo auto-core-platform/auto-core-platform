@@ -1,5 +1,6 @@
 import {
   UI_AUDIT_BOOKING_SPECS,
+  workdayOffset,
   bookingReason,
   buildBookingRow,
   missingBookingSpecs,
@@ -9,30 +10,67 @@ import {
 describe('ui-audit-booking', () => {
   const held = UI_AUDIT_BOOKING_SPECS.filter((spec) => spec.status === 'HELD');
 
-  it('covers the held cases plus a rejected and an expired request', () => {
-    expect(held.length).toBeGreaterThanOrEqual(5);
-    expect(UI_AUDIT_BOOKING_SPECS.some((s) => s.status === 'REJECTED')).toBe(
-      true,
-    );
-    expect(UI_AUDIT_BOOKING_SPECS.some((s) => s.status === 'EXPIRED')).toBe(
-      true,
-    );
-    expect(held.some((spec) => spec.holdHours === 1)).toBe(true);
+  it('covers the six named held cases plus a rejected and an expired request', () => {
+    expect(held.map((spec) => spec.key)).toEqual([
+      '01',
+      '02',
+      '03',
+      '04',
+      '05',
+      '06',
+    ]);
+    expect(UI_AUDIT_BOOKING_SPECS.map((spec) => spec.status).slice(6)).toEqual([
+      'REJECTED',
+      'EXPIRED',
+    ]);
+    expect(held.filter((spec) => spec.holdHours === 1)).toHaveLength(1);
   });
 
-  it('never holds one bay twice at the same slot', () => {
-    const slots = held.map(
-      (spec) => `${spec.bay}:${spec.slot.day}:${spec.slot.hour}`,
-    );
-    expect(new Set(slots).size).toBe(slots.length);
-  });
-
-  it('keeps held slots after the seed orders (last order day is +1)', () => {
-    for (const spec of held) {
-      expect(spec.slot.day).toBeGreaterThanOrEqual(2);
-      expect(spec.bay).toBeDefined();
+  it('never lets two held requests overlap on one bay', () => {
+    const minutes = {
+      service: 120,
+      inspection_57a: 60,
+      tyre_change: 30,
+      diagnosis: 60,
+      other: 60,
+    };
+    const ranges = held.map((spec) => ({
+      bay: spec.bay,
+      start: spec.slot.day * 24 * 60 + spec.slot.hour * 60,
+      end:
+        spec.slot.day * 24 * 60 +
+        spec.slot.hour * 60 +
+        minutes[spec.appointmentTypeKey],
+    }));
+    for (const [index, a] of ranges.entries()) {
+      for (const b of ranges.slice(index + 1)) {
+        if (a.bay === b.bay) {
+          expect(a.start < b.end && b.start < a.end).toBe(false);
+        }
+      }
     }
   });
+
+  it.each(UI_AUDIT_BOOKING_SPECS.filter((spec) => spec.status === 'HELD'))(
+    'puts held request $key on a MAIN bay at least two workdays out',
+    (spec) => {
+      expect(spec.bay).toBeGreaterThanOrEqual(0);
+      expect(spec.bay).toBeLessThan(3);
+      expect(spec.slot.day).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it.each([
+    ['2026-12-14T10:00:00.000Z', 2, 2],
+    ['2026-12-10T10:00:00.000Z', 2, 4],
+    ['2026-12-11T10:00:00.000Z', 2, 4],
+    ['2026-12-12T10:00:00.000Z', 1, 2],
+  ])(
+    'counts workdays after %s: %i -> +%i days, never a weekend',
+    (iso, n, offset) => {
+      expect(workdayOffset(n, new Date(iso))).toBe(offset);
+    },
+  );
 
   it('uses unique markers', () => {
     const keys = UI_AUDIT_BOOKING_SPECS.map((spec) => spec.key);

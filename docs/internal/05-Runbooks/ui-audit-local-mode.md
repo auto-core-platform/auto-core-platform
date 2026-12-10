@@ -34,7 +34,7 @@ Switch the role by running `up` again, for example `npm run ui-audit:up -- --rol
 
 ## Online booking requests (AUT-1897)
 
-`db:seed:ui-audit` switches online booking on for MAIN (flag, five appointment types, fixed link `ui-audit-main`), so the menu item "Buchungsanfragen" (`/workshop/booking-requests`) is visible after `--reset`. No OTP code or SQL is needed: the requests are already verified. Their slots lie on day +2 and +3 (relative to the seed run), each `HELD` request on its own bay and hour, so no bay overlaps a seed order.
+`db:seed:ui-audit` switches online booking on for MAIN (flag, five appointment types, fixed link `ui-audit-main`), so the menu item "Buchungsanfragen" (`/workshop/booking-requests`) is visible after `--reset`. No OTP code or SQL is needed: the requests are already verified. Their slots lie on the 2nd and 3rd workday after the seed run (Mon-Fri), each `HELD` request on its own bay and hour, so no bay overlaps a seed order.
 
 | Marker | State | Case |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ Switch the role by running `up` again, for example `npm run ui-audit:up -- --rol
 | `UIA-BR-07` | REJECTED | Rejected, no capacity |
 | `UIA-BR-08` | EXPIRED | Expired |
 
-The marker is the start of the request message. Re-running the seed adds nothing; after a day the "1 hour" hold is expired, so use `--reset` for a fresh set. Public requests (`/book/ui-audit-main`) still stop at the unsent OTP code (AUT-1876).
+The marker is the start of the request message. `UIA-BR-07` and `UIA-BR-08` exist only as data: the list shows `HELD` requests only. Re-running the seed adds nothing. After 1 h `UIA-BR-06` leaves the list, after 24 h all requests do (holds last 24 h), and a run without `--reset` does not refill it. Use `--reset` for a fresh set. Public requests (`/book/ui-audit-main`) still stop at the unsent OTP code (AUT-1876).
 
 ## When the seed aborts
 
