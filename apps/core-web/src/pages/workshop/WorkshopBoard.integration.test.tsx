@@ -111,6 +111,18 @@ describe('WorkshopBoard integration', () => {
     cleanup()
   })
 
+  // AUT-1864: the order number is a real link to the order detail.
+  it('renders the order number as a link to the order detail', async () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const link = await screen.findByRole('link', { name: 'WO-2026-0001' })
+    expect(link).toHaveAttribute('href', '/workshop/orders/order-1')
+  })
+
   it('sends non-null mechanicId to /board/assign when quick-assigning a mechanic', async () => {
     const queryClient = createQueryClient()
 

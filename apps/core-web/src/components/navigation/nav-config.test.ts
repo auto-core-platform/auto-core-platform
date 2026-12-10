@@ -54,7 +54,6 @@ const UNGATED_ROUTES = [
   '/workshop/tyre-storage',
   '/inventory',
   '/stock-transfers',
-  '/vendors',
   '/purchase-bills',
   '/settings',
   '/settings/finance',
@@ -90,6 +89,8 @@ const VEHICLE_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO'
 const STOCK_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehicle-stock/reports']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+/** `/vendors` follows `vendor.read`: ACCOUNTING and TECH do not hold it (AUT-1827). */
+const VENDOR_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
 
 /** Board and capacity follow `workshop.board.read` / `workshop.capacity.read`: ACCOUNTING and TECH lack both (AUT-1854). */
 const WORKSHOP_BOARD_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
@@ -238,8 +239,9 @@ describe('nav config: visibility per role (ticket table)', () => {
     const board = WORKSHOP_BOARD_ROLES.includes(roleCase.role) ? ['/workshop/board', '/workshop/capacity'] : []
     const pickerl = PICKERL_ROLES.includes(roleCase.role) ? ['/vehicles/pickerl-due'] : []
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
+    const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...vehicles, ...board, ...pickerl, ...stock, ...vendors, ...roleCase.gated].sort(),
     )
   })
 
