@@ -12748,7 +12748,7 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             /**
-             * @description KVA-Stand of the newest estimate version (AUT-1927).
+             * @description KVA state of the newest estimate version (AUT-1927).
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
@@ -12971,7 +12971,7 @@ export interface components {
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
-             * @description KVA-Stand of the newest estimate version; only set on list rows (AUT-1927).
+             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
              * @enum {string|null}
              */
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;

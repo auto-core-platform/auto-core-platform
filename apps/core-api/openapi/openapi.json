@@ -42266,7 +42266,7 @@
               "DEVIATES"
             ],
             "nullable": true,
-            "description": "KVA-Stand of the newest estimate version (AUT-1927)."
+            "description": "KVA state of the newest estimate version (AUT-1927)."
           },
           "tasks": {
             "type": "array",
@@ -43062,7 +43062,7 @@
               "DEVIATES"
             ],
             "nullable": true,
-            "description": "KVA-Stand of the newest estimate version; only set on list rows (AUT-1927)."
+            "description": "KVA state of the newest estimate version; only set on list rows (AUT-1927)."
           },
           "customer_id": {
             "type": "string",
