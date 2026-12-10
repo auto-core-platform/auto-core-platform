@@ -81,6 +81,7 @@ function order(
     mechanicId: 'm-1',
     plate: null,
     plannedLaborHours: new Prisma.Decimal(6),
+    plannedHoursSource: 'POSITIONS',
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
