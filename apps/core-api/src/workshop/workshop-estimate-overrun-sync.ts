@@ -140,6 +140,9 @@ async function syncOpenMarker(
     where: {
       tenant_id: tenantId,
       workshop_estimate_version_id: baselineVersionId,
+      // Guarded by what was read, so a notice written meanwhile is not overwritten with a stale value.
+      is_open: row.is_open,
+      customer_reaction: row.customer_reaction,
     },
     data: { is_open: isOpen },
   });

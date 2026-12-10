@@ -15,6 +15,6 @@ CREATE INDEX "workshop_estimate_versions_tenant_id_is_latest_status_idx"
 
 ALTER TABLE "workshop_estimate_overruns" ADD COLUMN "is_open" BOOLEAN NOT NULL DEFAULT true;
 
--- Existing rows: open until the customer agreed. The next sync or read settles it against the live total.
+-- Existing rows: open until the customer agreed. The next estimate read or line write settles it against the live total.
 UPDATE "workshop_estimate_overruns"
    SET "is_open" = ("customer_reaction" IS DISTINCT FROM 'AGREED');

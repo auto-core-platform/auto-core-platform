@@ -62,6 +62,23 @@ function prismaStub() {
 
 describe('WorkshopEstimateOverrunService', () => {
   describe('observe', () => {
+    it('closes a marker left open when the read finds no live overrun (resolved, migrated or threshold raised)', async () => {
+      const { client, service } = prismaStub();
+
+      const view = await service.observe('tenant-1', 'version-1', null);
+
+      expect(view).toBeNull();
+      expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          workshop_estimate_version_id: 'version-1',
+          is_open: true,
+        },
+        data: { is_open: false },
+      });
+      expect(client.$transaction).not.toHaveBeenCalled();
+    });
+
     it('closes the open marker once the customer agreed to the current total', async () => {
       const { client, service } = prismaStub();
       client.workshopEstimateOverrun.findFirst.mockResolvedValue({

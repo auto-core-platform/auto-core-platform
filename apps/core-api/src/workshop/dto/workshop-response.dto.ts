@@ -50,7 +50,7 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
     description:
-      'KVA-Stand of the newest estimate version; only set on list rows (AUT-1927).',
+      'KVA state of the newest estimate version; only set on list rows (AUT-1927).',
   })
   estimateState?: WorkshopOrderEstimateState | null;
 

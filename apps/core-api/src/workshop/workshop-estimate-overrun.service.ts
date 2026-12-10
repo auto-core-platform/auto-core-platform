@@ -60,7 +60,27 @@ export class WorkshopEstimateOverrunService {
     tenantId: string,
     baselineVersionId: string,
     warning: WorkshopEstimateOverrunWarning,
-  ): Promise<WorkshopEstimateOverrunView> {
+  ): Promise<WorkshopEstimateOverrunView>;
+  /** Without a live warning nothing is recorded, and a marker left open is closed (the overrun is resolved). */
+  async observe(
+    tenantId: string,
+    baselineVersionId: string,
+    warning: null,
+  ): Promise<null>;
+  async observe(
+    tenantId: string,
+    baselineVersionId: string,
+    warning: WorkshopEstimateOverrunWarning | null,
+  ): Promise<WorkshopEstimateOverrunView | null>;
+  async observe(
+    tenantId: string,
+    baselineVersionId: string,
+    warning: WorkshopEstimateOverrunWarning | null,
+  ): Promise<WorkshopEstimateOverrunView | null> {
+    if (!warning) {
+      await this.setOpen(tenantId, baselineVersionId, false);
+      return null;
+    }
     const row =
       (await this.findRow(tenantId, baselineVersionId)) ??
       (await this.detect(tenantId, baselineVersionId, warning));

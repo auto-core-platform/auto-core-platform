@@ -211,7 +211,7 @@ export class BoardOrderDto {
     enum: WORKSHOP_ORDER_ESTIMATE_STATES,
     nullable: true,
     required: false,
-    description: 'KVA-Stand of the newest estimate version (AUT-1927).',
+    description: 'KVA state of the newest estimate version (AUT-1927).',
   })
   estimateState?: WorkshopOrderEstimateState | null;
 

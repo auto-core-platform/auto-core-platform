@@ -151,7 +151,12 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
     await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
 
     expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', workshop_estimate_version_id: 'version-1' },
+      where: {
+        tenant_id: 'tenant-1',
+        workshop_estimate_version_id: 'version-1',
+        is_open: true,
+        customer_reaction: null,
+      },
       data: { is_open: false },
     });
   });
@@ -173,7 +178,12 @@ describe('syncWorkshopEstimateOverrunAfterWrite', () => {
     await syncWorkshopEstimateOverrunAfterWrite(prisma, activeSite(), 'tenant-1', 'order-1');
 
     expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
-      where: { tenant_id: 'tenant-1', workshop_estimate_version_id: 'version-1' },
+      where: {
+        tenant_id: 'tenant-1',
+        workshop_estimate_version_id: 'version-1',
+        is_open: false,
+        customer_reaction: 'AGREED',
+      },
       data: { is_open: true },
     });
   });
