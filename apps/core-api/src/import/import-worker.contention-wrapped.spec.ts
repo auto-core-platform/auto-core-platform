@@ -29,7 +29,9 @@ describe('import worker contention (wrapped errors)', () => {
 
   it('retries a fetch failure whose reset is on the cause', () => {
     const reset = new TypeError('fetch failed', {
-      cause: Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+      cause: Object.assign(new Error('read ECONNRESET'), {
+        code: 'ECONNRESET',
+      }),
     });
     const hungUp = new TypeError('fetch failed', {
       cause: new Error('socket hang up'),

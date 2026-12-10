@@ -24,11 +24,11 @@ export class VendorResponseDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty()
-  email!: string;
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
 
-  @ApiProperty()
-  account_number!: string;
+  @ApiProperty({ type: String, nullable: true })
+  account_number!: string | null;
 
   @ApiProperty({ type: String, nullable: true, required: false })
   phone?: string | null;
@@ -115,8 +115,8 @@ export class VendorDuplicateCandidateDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty()
-  accountNumber!: string;
+  @ApiProperty({ type: String, nullable: true })
+  accountNumber!: string | null;
 
   @ApiProperty({ enum: ['name', 'email'], isArray: true })
   matchedOn!: Array<'name' | 'email'>;

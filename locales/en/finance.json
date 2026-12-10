@@ -714,14 +714,14 @@
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
       "emailInvalid": "Not a valid email address",
-      "accountNumberLabel": "Account #:",
-      "accountNumberPlaceholder": "Account number",
-      "addAccountNumber": "Add account number",
-      "accountNumberAria": "Vendor account number",
+      "accountNumberLabel": "Creditor #:",
+      "accountNumberPlaceholder": "Creditor number",
+      "addAccountNumber": "Add creditor number",
+      "accountNumberAria": "Vendor creditor number",
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Account number"
+        "account_number": "Creditor number"
       },
       "tabs": {
         "activeOrders": "Orders",
@@ -827,7 +827,9 @@
     },
     "dialog": {
       "title": "Add vendor",
-      "accountNumber": "Account number",
+      "accountNumber": "Creditor number (accounting)",
+      "accountNumberHintLabel": "About the creditor number",
+      "accountNumberHint": "The vendor's creditor account number in bookkeeping. Only needed for the accounting export. Leave empty if unknown.",
       "supportedBrandsAria": "Select supported brands for new vendor",
       "saveVendor": "Save vendor",
       "created": "Vendor created",
@@ -839,7 +841,8 @@
         "nameTooLong": "Name must be at most {{max}} characters",
         "accountNumberTooLong": "Account number must be at most {{max}} characters"
       },
-      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateHint": "Vendor “{{name}}” already exists (creditor number {{accountNumber}}):",
+      "duplicateHintNoAccount": "Vendor “{{name}}” already exists:",
       "duplicateMatchName": "same name",
       "duplicateMatchEmail": "same email",
       "openExisting": "Open"

@@ -6,6 +6,7 @@ import { useAccess } from '@/access/use-access'
 import { IntakeWriteGate } from './IntakeWriteGate'
 import { IntakeSearchResults } from './IntakeSearchResults'
 import { IntakeNoResults } from './IntakeNoResults'
+import { IntakeTodayList } from './IntakeTodayList'
 import { useIntakeDashboardPrefill } from './use-intake-dashboard-prefill'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -70,6 +71,8 @@ export function IntakeDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      <IntakeTodayList search={debouncedSearch} />
 
       {data && (
         <IntakeSearchResults

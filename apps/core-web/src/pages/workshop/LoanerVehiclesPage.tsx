@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
+import { occupancyOf, sortOverdueFirst } from './loaner-fleet-occupancy'
 import { Plus } from 'lucide-react'
 import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -71,6 +72,11 @@ type FleetRow = {
   status: LoanerVehicle['status']
   dailyRate: string
   active: boolean
+  customerId: string
+  customerName: string
+  returnDue: string
+  overdueDays: number
+  nextReservation: string
 }
 
 function fleetVehicleLabel(vehicle: LoanerVehicle) {
@@ -151,15 +157,31 @@ export default function LoanerVehiclesPage() {
   }, [bookingsData, selectedVehicleId])
 
   const rows = useMemo<FleetRow[]>(() => {
-    return (fleetData?.data ?? []).map((vehicle) => ({
-      id: vehicle.id,
-      displayName: vehicle.displayName,
-      vehicleLabel: fleetVehicleLabel(vehicle),
-      status: vehicle.status,
-      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
-      active: vehicle.active,
-    }))
-  }, [fleetData, t])
+    const now = new Date()
+    const allBookings = bookingsData?.data ?? []
+    const mapped = (fleetData?.data ?? []).map((vehicle) => {
+      const { current, next, overdueDays } = occupancyOf(allBookings, vehicle.id, now)
+      return {
+        id: vehicle.id,
+        displayName: vehicle.displayName,
+        vehicleLabel: fleetVehicleLabel(vehicle),
+        status: vehicle.status,
+        dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
+        active: vehicle.active,
+        customerId: current?.customerId ?? '',
+        customerName: current ? getLoanerBookingCustomerLabel(current) : '',
+        returnDue: current ? formatDateTime(current.plannedTo) : '',
+        overdueDays,
+        nextReservation: next
+          ? `${getLoanerBookingCustomerLabel(next)} · ${t('loaner.nextReservationRange', {
+              from: formatDateTime(next.plannedFrom),
+              to: formatDateTime(next.plannedTo),
+            })}`
+          : '',
+      }
+    })
+    return sortOverdueFirst(mapped)
+  }, [fleetData, bookingsData, t])
 
   const columns: ColumnDef<FleetRow>[] = [
     {
@@ -171,6 +193,42 @@ export default function LoanerVehiclesPage() {
       accessorKey: 'vehicleLabel',
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.vehicle')} />,
+    },
+    {
+      accessorKey: 'customerName',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.atCustomer'),
+      cell: ({ row }) =>
+        row.original.customerName ? (
+          <Link
+            to={`/customers/${row.original.customerId}`}
+            className='inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline'
+            onClick={(event) => event.stopPropagation()}
+          >
+            {row.original.customerName}
+          </Link>
+        ) : null,
+    },
+    {
+      accessorKey: 'returnDue',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.returnDue'),
+      cell: ({ row }) =>
+        row.original.returnDue ? (
+          <span className={row.original.overdueDays > 0 ? 'font-medium text-destructive' : undefined}>
+            {row.original.returnDue}
+            {row.original.overdueDays > 0 ? (
+              <Badge variant='destructive' className='ml-2'>
+                {t('loaner.overdueSince', { count: row.original.overdueDays })}
+              </Badge>
+            ) : null}
+          </span>
+        ) : null,
+    },
+    {
+      accessorKey: 'nextReservation',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.nextReservation'),
     },
     {
       accessorKey: 'dailyRate',

@@ -52,7 +52,8 @@ export type LoanerPageHandlers = {
   /** Opens the dialog of the fleet vehicle action (edit, maintenance, retire, remove) for that vehicle. */
   openVehicleDialog?: (mode: LoanerVehicleDialogMode, vehicleId: string) => void
   handOver?: (bookingId: string) => void
-  return?: (bookingId: string) => void
+  /** Returns false when it could not open the dialog in place, so the action falls back to the loaner page. */
+  return?: (bookingId: string) => boolean | void
   extend?: (bookingId: string) => void
 }
 
@@ -218,8 +219,9 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       icon: LogIn,
       isAvailable: (booking) => booking.status === 'HANDED_OVER',
       runChild: (booking, context, childId) => {
-        if (context.page?.return) context.page.return(booking.id)
-        else openOnLoanerPage(booking, context, childId)
+        if (context.page?.return?.(booking.id) === false || !context.page?.return) {
+          openOnLoanerPage(booking, context, childId)
+        }
       },
     }),
     bookingAction(t, {

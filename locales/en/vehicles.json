@@ -148,6 +148,7 @@
     "searchPlaceholder": "Search plate, vehicle, customer, phone, or email…",
     "recordPickerl": "Record Pickerl",
     "openOrder": "Open §57a order",
+    "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "Create §57a order",
     "recordContact": "Log contact",
     "callPhone": "Call",
@@ -257,7 +258,14 @@
     },
     "unhideSuccess": "Vehicle shown again.",
     "unhideError": "The vehicle could not be shown again. Please try again.",
-    "hiddenMeta": "{{by}} · {{date}}"
+    "hiddenMeta": "{{by}} · {{date}}",
+    "switchSite": {
+      "title": "Switch site?",
+      "message": "Order {{orderNumber}} is at site {{site}}. Opening it makes that site active.",
+      "confirm": "Switch and open",
+      "cancel": "Cancel",
+      "failed": "Could not switch the site."
+    }
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -378,7 +386,8 @@
     "sourceEbv": "EBV imported",
     "sourceManual": "Manual",
     "sourceLegacy": "Legacy import",
-    "warningsInfoAria": "Show §57a calculation hints"
+    "warningsInfoAria": "Show §57a calculation hints",
+    "openOrderOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open."
   },
   "recordPickerlDialog": {
     "title": "Record Pickerl",

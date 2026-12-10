@@ -1,8 +1,6 @@
 import { ImportJobStatus, ImportRowAction } from '@prisma/client';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
-import {
-  importJobRowPurgeCutoffs,
-} from './import-retention.helpers.js';
+import { importJobRowPurgeCutoffs } from './import-retention.helpers.js';
 import { ImportRetentionService } from './import-retention.service.js';
 import { createImportRetentionPrismaFake } from './import-retention.spec.support.js';
 
@@ -12,7 +10,9 @@ describe('ImportRetentionService', () => {
   const cutoffs = importJobRowPurgeCutoffs(now);
   const staleAppliedAt = new Date(cutoffs.appliedCutoff.getTime() - 1);
   const staleDryRunCreatedAt = new Date(cutoffs.dryRunCutoff.getTime() - 1);
-  const freshDryRunCreatedAt = new Date(cutoffs.dryRunCutoff.getTime() + 60_000);
+  const freshDryRunCreatedAt = new Date(
+    cutoffs.dryRunCutoff.getTime() + 60_000,
+  );
   const staleFailedAt = new Date(cutoffs.failedCutoff.getTime() - 1);
 
   it('purgeForTenant purges stale rows across applied, cancelled, failed, and expired dry runs while keeping fresh dry runs untouched', async () => {

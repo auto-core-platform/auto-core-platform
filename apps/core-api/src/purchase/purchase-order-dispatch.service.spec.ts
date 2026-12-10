@@ -174,6 +174,16 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(purchase.markAsSent).not.toHaveBeenCalled();
   });
 
+  it('rejects sending when the vendor has no email and no recipient is given (AUT-1832)', async () => {
+    const none = build({
+      order: { ...orderRow, vendor: { ...orderRow.vendor, email: null } },
+    });
+    await expect(none.service.send('po-1', {})).rejects.toMatchObject({
+      response: { code: 'PURCHASE_ORDER_RECIPIENT_INVALID' },
+    });
+    expect(none.send).not.toHaveBeenCalled();
+  });
+
   it('rejects an invalid vendor address and a non-draft order', async () => {
     const bad = build({
       order: { ...orderRow, vendor: { ...orderRow.vendor, email: 'nope' } },

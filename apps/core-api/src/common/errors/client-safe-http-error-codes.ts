@@ -10,6 +10,7 @@ import { IMPORT_ERROR_CODES } from '../../import/import.constants.js';
  * with WARRANTY_CLAIM_ERROR_CODES in warranty-claim.rules.ts.
  */
 export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
+  'PICKERL_ORDER_AT_OTHER_SITE',
   'LIST_CURSOR_INVALID',
   'PICKERL_CONSENT_BLOCKED',
   'LIST_CURSOR_SORT_UNSUPPORTED',
@@ -656,7 +657,6 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED',
   'IMPORT_VENDOR_NAME_REQUIRED',
   'IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR',
-  'IMPORT_VENDOR_PLACEHOLDER_EMAIL',
   'IMPORT_VIN_CHECK_DIGIT',
   'IMPORT_VIN_INVALID',
   'IMPORT_VIN_REQUIRED',
@@ -855,6 +855,7 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
 > = {
   VEHICLE_PURCHASE_YEAR_INVALID: ['maxYear'],
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  PICKERL_ORDER_AT_OTHER_SITE: ['orderId', 'orderNumber', 'siteName'],
   VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER: ['customerName'],
   // Employee delete conflicts (AUT-1399): name and number of blocking records.
   // isActive lets the client offer "deactivate instead" from the server's current state.

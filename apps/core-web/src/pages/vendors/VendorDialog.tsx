@@ -10,11 +10,15 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { VendorDuplicateHint } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
+
+/** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
+const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
 
 function blankFieldError(show: boolean, value: string, message: string): string | null {
     return show && !value.trim() ? message : null
@@ -32,7 +36,7 @@ interface VendorTextFieldProps {
 function VendorTextField({ id, label, value, onChange, maxLength, error }: VendorTextFieldProps) {
     return (
         <div className="grid gap-2">
-            <Label htmlFor={id}>{label}</Label>
+            <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{label}</Label>
             <Input
                 id={id}
                 value={value}
@@ -70,11 +74,6 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
     const [showErrors, setShowErrors] = useState(false)
     const submitted = useRef(false)
     const nameError = blankFieldError(showErrors, name, t('vendors.dialog.errors.nameRequired'))
-    const accountError = blankFieldError(
-        showErrors,
-        accountNumber,
-        t('vendors.dialog.errors.accountNumberRequired'),
-    )
 
     useEffect(() => {
         if (open) submitted.current = false
@@ -83,15 +82,15 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         if (submitted.current) return
-        if (!name.trim() || !accountNumber.trim()) {
+        if (!name.trim()) {
             setShowErrors(true)
             return
         }
         submitted.current = true
         onCreate({
             name: name.trim(),
-            email,
-            account_number: accountNumber.trim(),
+            email: email.trim() || null,
+            account_number: accountNumber.trim() || null,
             brandIds: selectedBrandIds,
         })
         onOpenChange(false)
@@ -133,18 +132,23 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            required
                         />
                     </div>
                     <VendorDuplicateHint name={name} email={email} />
-                    <VendorTextField
-                        id="accountNumber"
-                        label={t('vendors.dialog.accountNumber')}
-                        value={accountNumber}
-                        onChange={setAccountNumber}
-                        maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
-                        error={accountError}
-                    />
+                    <div className="grid gap-2">
+                        <div className="flex items-center gap-1">
+                            <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
+                            <InfoHint label={t('vendors.dialog.accountNumberHintLabel')}>
+                                {t('vendors.dialog.accountNumberHint')}
+                            </InfoHint>
+                        </div>
+                        <Input
+                            id="accountNumber"
+                            value={accountNumber}
+                            onChange={(e) => setAccountNumber(e.target.value)}
+                            maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
+                        />
+                    </div>
                     <div className="grid gap-2">
                         <Label>{t('columns.supportedBrands')}</Label>
                         <BrandMultiSelect 

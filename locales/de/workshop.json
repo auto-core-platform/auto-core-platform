@@ -897,6 +897,13 @@
     "noScheduleOrAssignment": "Noch nicht terminiert / zugewiesen",
     "notSet": "Nicht gesetzt",
     "unassigned": "Nicht zugewiesen",
+    "loanerOpenTitle": "Ersatzwagen noch nicht zurück",
+    "loanerOpenBody": "{{label}} beim Kunden bis {{date}}",
+    "loanerReservedTitle": "Reservierung nicht abgeholt",
+    "loanerReservedBody": "{{label}} reserviert bis {{date}}",
+    "loanerOpenReturn": "Rückgabe jetzt erfassen",
+    "loanerOpenNoShow": "Nicht erschienen",
+    "loanerOpenCancel": "Reservierung stornieren",
     "loanerUntil": "Ersatzwagen: {{label}} bis {{date}}",
     "onlineRequest": "Online-Anfrage vom {{date}}",
     "onlineRequestType": "Terminart: {{type}}",
@@ -1070,8 +1077,9 @@
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
     "checkInLater": "Check-in später",
-    "successCheckInLater": "Service gestartet. Check-in später am Tablet.",
-    "success": "Service gestartet",
+    "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Check-in später am Tablet.",
+    "success": "Auftrag {{orderNumber}} angelegt",
+    "openOrder": "Öffnen",
     "error": "Service konnte nicht gestartet werden",
     "loaner": {
       "needed": "Ersatzwagen benötigt",
@@ -1175,6 +1183,9 @@
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
+      "plan": "Planen",
+      "planAria": "{{bay}}, {{date}} im Planer planen",
+      "spaceHint": "Platz am selben Tag: {{bays}}",
       "bookedOfAvailable": "{{booked}} / {{available}}",
       "notWorking": "Arbeitsfrei",
       "absence": {
@@ -1221,6 +1232,15 @@
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
       "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
+    },
+    "move": {
+      "trigger": "{{number}} verschieben",
+      "toBay": "Auf Bühne verschieben",
+      "toDay": "Auf Tag verschieben",
+      "noTargets": "Kein freier Platz",
+      "done": "Auftrag verschoben",
+      "failed": "Verschieben fehlgeschlagen",
+      "occupied": "Bühne zu dieser Zeit belegt"
     }
   },
   "catalog": {
@@ -1294,7 +1314,20 @@
     "orderScheduled": "Termin {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
     "openOrder": "Auftrag öffnen",
-    "acceptAppointment": "Termin annehmen"
+    "acceptAppointment": "Termin annehmen",
+    "today": {
+      "expectedTitle": "Heute erwartet",
+      "acceptedTitle": "Heute angenommen",
+      "expectedEmpty": "Keine offenen Termine.",
+      "acceptedEmpty": "Noch nichts angenommen.",
+      "loading": "Termine laden…",
+      "loadError": "Termine konnten nicht geladen werden.",
+      "state": {
+        "expected": "Erwartet",
+        "overdue": "Überfällig",
+        "accepted": "Angenommen"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
@@ -1528,8 +1561,14 @@
     "columns": {
       "name": "Name",
       "vehicle": "Fahrzeug",
-      "status": "Status"
+      "status": "Status",
+      "atCustomer": "Bei Kunde",
+      "returnDue": "Zurück am",
+      "nextReservation": "Nächste Reservierung"
     },
+    "overdueSince_one": "überfällig seit {{count}} Tag",
+    "overdueSince_other": "überfällig seit {{count}} Tagen",
+    "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
     "noBookings": "Keine Buchungen für dieses Fahrzeug.",
@@ -1896,7 +1935,9 @@
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
     "activeOrderConflict": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
-    "na": "k. A."
+    "na": "k. A.",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
+    "pickerlOtherSiteConfirm": "Trotzdem anlegen"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",

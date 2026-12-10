@@ -138,6 +138,15 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     });
   });
 
+  it('blocks a bill whose vendor has no creditor account at all (null)', () => {
+    const blockers = collectBlockersForPurchaseInvoice(
+      bill({ vendor: { name: 'Teile GmbH', account_number: null } }),
+    );
+    expect(blockers.map((blocker) => blocker.code)).toEqual([
+      'MISSING_CREDITOR_ACCOUNT',
+    ]);
+  });
+
   it('exports a zero-rate bill without a tax key', () => {
     const candidate = buildPurchaseInvoiceCandidate(
       {

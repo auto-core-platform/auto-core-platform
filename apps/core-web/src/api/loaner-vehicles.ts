@@ -1,6 +1,7 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
+import { workshopKeys } from './workshop'
 
 const LOANER_VEHICLES_API = '/api/workshop/loaner-vehicles'
 export const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
@@ -245,11 +246,17 @@ function invalidateLoanerBooking(queryClient: QueryClient, booking: LoanerBookin
   queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
 }
 
+/** A cancelled or no-show booking also leaves the `loanerBooking` summary of its work order (notice, header badge). */
+function invalidateClosedLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
+  invalidateLoanerBooking(queryClient, booking)
+  queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+}
+
 export function useCancelLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => postLoanerBookingAction(id, 'cancel', 'Failed to cancel loaner booking'),
-    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
+    onSuccess: (booking) => invalidateClosedLoanerBooking(queryClient, booking),
   });
 }
 
@@ -258,7 +265,7 @@ export function useNoShowLoanerBooking() {
   return useMutation({
     mutationKey: ['loaner', 'no-show'],
     mutationFn: (id: string) => postLoanerBookingAction(id, 'no-show', 'Failed to record no-show'),
-    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
+    onSuccess: (booking) => invalidateClosedLoanerBooking(queryClient, booking),
   });
 }
 

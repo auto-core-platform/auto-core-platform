@@ -88,7 +88,7 @@ export class PurchaseOrderDispatchService {
         message: 'Add at least one item before marking the order as sent.',
       });
     }
-    const recipient = (dto.recipientEmail ?? loaded.vendor.email).trim();
+    const recipient = (dto.recipientEmail ?? loaded.vendor.email ?? '').trim();
     if (!isPlainEmailAddress(recipient)) {
       throw new BadRequestException({
         code: CODES.PURCHASE_ORDER_RECIPIENT_INVALID,

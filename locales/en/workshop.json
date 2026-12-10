@@ -897,6 +897,13 @@
     "noScheduleOrAssignment": "Not scheduled / unassigned",
     "notSet": "Not set",
     "unassigned": "Unassigned",
+    "loanerOpenTitle": "Loaner not returned yet",
+    "loanerOpenBody": "{{label}} with customer until {{date}}",
+    "loanerReservedTitle": "Reservation not picked up",
+    "loanerReservedBody": "{{label}} reserved until {{date}}",
+    "loanerOpenReturn": "Record return now",
+    "loanerOpenNoShow": "No-show",
+    "loanerOpenCancel": "Cancel reservation",
     "loanerUntil": "Loaner: {{label}} until {{date}}",
     "onlineRequest": "Online request from {{date}}",
     "onlineRequestType": "Appointment type: {{type}}",
@@ -1070,8 +1077,9 @@
     "creating": "Creating order...",
     "submit": "Start service",
     "checkInLater": "Check-in later",
-    "successCheckInLater": "Service started. Check-in later on tablet.",
-    "success": "Service started",
+    "successCheckInLater": "Order {{orderNumber}} created. Check-in later on tablet.",
+    "success": "Order {{orderNumber}} created",
+    "openOrder": "Open",
     "error": "Failed to start service",
     "loaner": {
       "needed": "Loaner needed",
@@ -1175,6 +1183,9 @@
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}",
+      "plan": "Plan",
+      "planAria": "Plan {{bay}}, {{date}} in the planner",
+      "spaceHint": "Room the same day: {{bays}}",
       "bookedOfAvailable": "{{booked}} / {{available}}",
       "notWorking": "Day off",
       "absence": {
@@ -1221,6 +1232,15 @@
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
       "invalidHours": "Enter {{min}} to {{max}} hours."
+    },
+    "move": {
+      "trigger": "Move {{number}}",
+      "toBay": "Move to bay",
+      "toDay": "Move to day",
+      "noTargets": "No free room",
+      "done": "Order moved",
+      "failed": "Move failed",
+      "occupied": "Bay is taken at that time"
     }
   },
   "catalog": {
@@ -1294,7 +1314,20 @@
     "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
     "openOrder": "Open order",
-    "acceptAppointment": "Accept appointment"
+    "acceptAppointment": "Accept appointment",
+    "today": {
+      "expectedTitle": "Expected today",
+      "acceptedTitle": "Accepted today",
+      "expectedEmpty": "No open appointments.",
+      "acceptedEmpty": "Nothing accepted yet.",
+      "loading": "Loading appointments…",
+      "loadError": "Could not load appointments.",
+      "state": {
+        "expected": "Expected",
+        "overdue": "Overdue",
+        "accepted": "Accepted"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1528,8 +1561,14 @@
     "columns": {
       "name": "Name",
       "vehicle": "Vehicle",
-      "status": "Status"
+      "status": "Status",
+      "atCustomer": "With customer",
+      "returnDue": "Return due",
+      "nextReservation": "Next reservation"
     },
+    "overdueSince_one": "overdue for {{count}} day",
+    "overdueSince_other": "overdue for {{count}} days",
+    "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
@@ -1896,7 +1935,9 @@
     "toastCreateFailed": "Failed to create workshop order",
     "activeOrderConflict": "This vehicle already has an open workshop order ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
-    "na": "N/A"
+    "na": "N/A",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
+    "pickerlOtherSiteConfirm": "Create anyway"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
