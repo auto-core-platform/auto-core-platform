@@ -52,6 +52,11 @@ async function openNovember(page: Page) {
   await page.locator('#workshop-report-to').fill('30.11.2026')
 }
 
+/** Only the delta shown at the current viewport (table at xl, cards below it). */
+function visibleDelta(page: Page, testId: string) {
+  return page.locator(`[data-testid="${testId}"]:visible`)
+}
+
 test.describe('AUT-1978: KPI report comparison', () => {
   test('WHEN November is shown THEN deltas vs October appear per mechanic and in total (375px)', async ({ page }, testInfo) => {
     const requests: URLSearchParams[] = []
@@ -61,17 +66,17 @@ test.describe('AUT-1978: KPI report comparison', () => {
     await openNovember(page)
 
     await expect(page.getByTestId('kpi-compare-range')).toContainText('01.10.2026')
-    await expect(page.getByTestId('kpi-delta-utilisation')).toHaveCount(2)
-    await expect(page.getByTestId('kpi-delta-utilisation').first()).toHaveText('▲ +4,2 Pp')
-    await expect(page.getByTestId('kpi-delta-sold').first()).toHaveText('▲ +10,0 h')
-    await expect(page.getByTestId('kpi-delta-productivity').first()).toHaveText('= 0,0 Pp')
+    await expect(visibleDelta(page, 'kpi-delta-utilisation')).toHaveCount(2)
+    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toHaveText('▲ +4,2 Pp')
+    await expect(visibleDelta(page, 'kpi-delta-sold').first()).toHaveText('▲ +10,0 h')
+    await expect(visibleDelta(page, 'kpi-delta-productivity').first()).toHaveText('= 0,0 Pp')
     expect(requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toContain('2026-10-01..2026-10-31')
-    await expect(page.getByTestId('kpi-delta-laborNet').first()).toHaveText(/^= €\s0,00$/)
+    await expect(visibleDelta(page, 'kpi-delta-laborNet').first()).toHaveText(/^= €\s0,00$/)
     expect(errors).toEqual([])
     const card = page.locator('div.rounded-xl').filter({ hasText: 'Arbeitsleistung' }).first()
     await card.scrollIntoViewIfNeeded()
     await testInfo.attach('aut1978-compare-previous-rows-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await page.getByTestId('kpi-delta-sold').first().scrollIntoViewIfNeeded()
+    await visibleDelta(page, 'kpi-delta-sold').first().scrollIntoViewIfNeeded()
     await testInfo.attach('aut1978-compare-previous-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -85,7 +90,7 @@ test.describe('AUT-1978: KPI report comparison', () => {
     await page.getByRole('option', { name: 'Vorjahr' }).click()
 
     await expect.poll(() => requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toContain('2025-11-01..2025-11-30')
-    await expect(page.getByTestId('kpi-delta-utilisation').first()).toBeVisible()
+    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut1978-compare-year-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -95,11 +100,11 @@ test.describe('AUT-1978: KPI report comparison', () => {
     const errors = trackErrors(page)
     await mockApi(page, [])
     await openNovember(page)
-    await expect(page.getByTestId('kpi-delta-utilisation').first()).toBeVisible()
+    await expect(visibleDelta(page, 'kpi-delta-utilisation').first()).toBeVisible()
     await page.locator('#workshop-report-compare').click()
     await page.getByRole('option', { name: 'Aus' }).click()
 
-    await expect(page.getByTestId('kpi-delta-utilisation')).toHaveCount(0)
+    await expect(visibleDelta(page, 'kpi-delta-utilisation')).toHaveCount(0)
     await expect(page.getByTestId('kpi-compare-range')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut1978-compare-off-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -110,11 +115,11 @@ test.describe('AUT-1978: KPI report comparison', () => {
     await mockApi(page, [], 500)
     await openNovember(page)
 
-    await expect(page.getByText('Müller')).toBeVisible()
+    await expect(page.getByText('Müller').locator('visible=true')).toBeVisible()
     await expect(page.getByTestId('dashboard-card-error')).toContainText('Vergleich konnte nicht geladen werden')
     await expect(page.getByTestId('kpi-compare-range')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
-    await expect(page.getByTestId('kpi-delta-utilisation')).toHaveCount(0)
+    await expect(visibleDelta(page, 'kpi-delta-utilisation')).toHaveCount(0)
     await testInfo.attach('aut1978-compare-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

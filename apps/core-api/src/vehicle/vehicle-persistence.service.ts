@@ -18,7 +18,10 @@ import {
   workshopOrdersHistorySlice,
 } from '../common/queries/entity-history.query.js';
 import { DEFAULT_HISTORY_LIMIT } from '../common/utils/history-pagination.util.js';
-import { PICKERL_TASK_TITLE } from '../workshop/workshop-pickerl.helpers.js';
+import {
+  PICKERL_TASK_TITLE,
+  pickerlOrderMatch,
+} from '../workshop/workshop-pickerl.helpers.js';
 import type { ExistingVehicleIdentity } from './vehicle-write.mapper.js';
 import { buildVehicleIdentityGuard } from './vehicle-write.mapper.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -198,6 +201,7 @@ export class VehiclePersistenceService {
     data: Prisma.VehicleUncheckedUpdateManyInput;
     customerId: string | null;
     today: string;
+    ownerValidFrom?: string;
     resolveCustomFields?: ResolveCustomFields;
   }): Promise<number> {
     const { id, tenantId, existingVehicle, customerId, today } = input;
@@ -226,6 +230,7 @@ export class VehiclePersistenceService {
           id,
           customerId,
           VehicleRecordSource.MANUAL,
+          input.ownerValidFrom,
         );
       }
       return count;
@@ -512,39 +517,47 @@ export class VehiclePersistenceService {
 
   async findOpenPickerlOrders(
     tenantId: string,
-    siteId: string,
+    siteIds: readonly string[],
     vehicleIds: string[],
   ) {
     return this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [...siteIds] },
         vehicle_id: { in: vehicleIds },
         status: { in: OPEN_PICKERL_ORDER_STATUSES },
-        tasks: { some: { title: PICKERL_TASK_TITLE } },
+        ...pickerlOrderMatch(tenantId),
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true, vehicle_id: true },
+      select: {
+        id: true,
+        order_number: true,
+        vehicle_id: true,
+        site_id: true,
+        site: { select: { name: true } },
+      },
     });
   }
 
   async findOpenPickerlOrder(
     vehicleId: string,
     tenantId: string,
-    siteId: string,
+    siteIds: readonly string[],
   ) {
     const order = await this.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
-        site_id: siteId,
+        site_id: { in: [...siteIds] },
         vehicle_id: vehicleId,
         status: { in: OPEN_PICKERL_ORDER_STATUSES },
-        tasks: { some: { title: PICKERL_TASK_TITLE } },
+        ...pickerlOrderMatch(tenantId),
       },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         order_number: true,
+        site_id: true,
+        site: { select: { name: true } },
         tasks: {
           where: { tenant_id: tenantId, title: PICKERL_TASK_TITLE },
           orderBy: { createdAt: 'asc' },
@@ -558,6 +571,8 @@ export class VehiclePersistenceService {
     return {
       id: order.id,
       order_number: order.order_number,
+      site_id: order.site_id,
+      site: order.site,
       pickerl_task_id: task?.id ?? null,
       pickerl_task_status: task?.status ?? null,
     };

@@ -12,8 +12,8 @@ type EnqueueImportWorkerArgs = {
 describe('requeueImportWorkerAfterLeaseSkip', () => {
   it('enqueues duplicate lease-skips under the same successor task name', async () => {
     const leaseUntil = new Date(Date.now() + 30_000).toISOString();
-    const enqueueImportWorker = jest.fn(async (_args: EnqueueImportWorkerArgs) =>
-      undefined,
+    const enqueueImportWorker = jest.fn(
+      async (_args: EnqueueImportWorkerArgs) => undefined,
     );
     const touchWorkerHandoff = jest.fn(async () => ({ count: 1 }));
     const findJob = jest.fn(async () => ({
@@ -80,14 +80,14 @@ describe('requeueImportWorkerAfterLeaseSkip', () => {
         recoverySeq: firstIdentity?.recoverySeq ?? 0,
       }),
     ).toBe(expectedName);
-    expect(enqueueImportWorker.mock.calls[0]?.[0]?.delaySeconds).toBeGreaterThan(
-      0,
-    );
+    expect(
+      enqueueImportWorker.mock.calls[0]?.[0]?.delaySeconds,
+    ).toBeGreaterThan(0);
   });
 
   it('enqueues immediately when the lease has expired (claim contention)', async () => {
-    const enqueueImportWorker = jest.fn(async (_args: EnqueueImportWorkerArgs) =>
-      undefined,
+    const enqueueImportWorker = jest.fn(
+      async (_args: EnqueueImportWorkerArgs) => undefined,
     );
     const touchWorkerHandoff = jest.fn(async () => ({ count: 1 }));
     const findJob = jest.fn(async () => ({

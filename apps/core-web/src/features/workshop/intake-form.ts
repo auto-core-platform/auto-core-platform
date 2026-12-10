@@ -1,6 +1,9 @@
+import { vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import type { RegisterIntakePayload } from '@/api/types'
 import { i18n } from '@/lib/i18n'
 import { getErrorBody, getErrorCode, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
+
+const PICKERL_ORDER_AT_OTHER_SITE_CODE = 'PICKERL_ORDER_AT_OTHER_SITE'
 
 function activeOrderConflictMessage(orderNumber?: string): string {
   if (orderNumber) {
@@ -27,6 +30,23 @@ export interface NewCustomerForm {
   phone: string
 }
 
+/** A §57a order already open at another site: creating one more needs the advisor's confirmation. */
+export interface OtherSitePickerlOrder {
+  orderNumber: string
+  siteName: string
+  vehicleId: string
+}
+
+export function otherSitePickerlOrderFromError(error: unknown, vehicleId: string): OtherSitePickerlOrder | null {
+  if (getErrorCode(error) !== PICKERL_ORDER_AT_OTHER_SITE_CODE) return null
+  const body = getErrorBody(error)
+  return {
+    orderNumber: typeof body?.orderNumber === 'string' ? body.orderNumber : '',
+    siteName: typeof body?.siteName === 'string' ? body.siteName : '',
+    vehicleId,
+  }
+}
+
 /** A live order that blocked an intake attempt, shown on the tab that produced it. */
 export interface ExistingOrderConflict {
   message: string
@@ -39,7 +59,7 @@ export interface ExistingOrderConflict {
 }
 
 export function emptyVehicleForm(): NewVehicleForm {
-  return { vin: '', plate: '', make: '', model: '', year: String(new Date().getFullYear()) }
+  return { vin: '', plate: '', make: '', model: '', year: '' }
 }
 
 export function emptyCustomerForm(): NewCustomerForm {
@@ -82,8 +102,8 @@ export function canSubmitOrder(input: {
 
   const { newVehicle, newCustomer } = input
   const vehicleValid =
-    Boolean(newVehicle.vin.trim() && newVehicle.plate.trim() && newVehicle.make.trim() && newVehicle.model.trim()) &&
-    Number(newVehicle.year) >= 1900
+    Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim()) &&
+    vehicleYearProblem(newVehicle.year) === null
   if (!vehicleValid || !intakeValid) {
     return false
   }
@@ -100,8 +120,9 @@ export function buildRegisterPayload(
   selectedCustomerId?: string,
 ): RegisterIntakePayload {
   const payload: RegisterIntakePayload = {
-    vin: newVehicle.vin.trim(),
-    plate: newVehicle.plate.trim(),
+    // Plate or VIN is enough (AUT-1948): a blank one is left out so the API never receives "".
+    ...(newVehicle.vin.trim() ? { vin: newVehicle.vin.trim() } : {}),
+    ...(newVehicle.plate.trim() ? { plate: newVehicle.plate.trim() } : {}),
     make: newVehicle.make.trim(),
     model: newVehicle.model.trim(),
     year: Number(newVehicle.year),

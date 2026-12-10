@@ -780,6 +780,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_PREVIEW_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_REACTION_MISMATCH": {
       "public": true,
       "params": []
@@ -1494,10 +1498,6 @@
       "public": true,
       "params": []
     },
-    "IMPORT_VENDOR_PLACEHOLDER_EMAIL": {
-      "public": true,
-      "params": []
-    },
     "IMPORT_VIN_CHECK_DIGIT": {
       "public": true,
       "params": []
@@ -2020,6 +2020,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_CUSTOMER_OWNED": {
+      "public": true,
+      "params": [
+        "ownerName"
+      ]
+    },
     "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
@@ -2340,6 +2346,14 @@
       "public": false,
       "params": []
     },
+    "PICKERL_ORDER_AT_OTHER_SITE": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber",
+        "siteName"
+      ]
+    },
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [
@@ -2464,6 +2478,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
       "params": []
@@ -2488,7 +2506,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_PDF_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -2497,6 +2523,10 @@
       "params": [
         "max"
       ]
+    },
+    "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
       "public": true,
@@ -2718,6 +2748,10 @@
       ]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_LINE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
     },
@@ -3770,6 +3804,18 @@
       ]
     },
     "WORKSHOP_PICK_TOTE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },

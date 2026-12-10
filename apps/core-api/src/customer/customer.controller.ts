@@ -75,47 +75,38 @@ async function findAllCustomersOffset(
     queryParams.filters = [{ field: 'type', operator: 'equals', value: type }];
   }
 
-  if (search || Object.keys(queryParams).length > 0) {
-    const whitelist = [
-      'first_name',
-      'last_name',
-      'company_name',
-      'email',
-      'type',
-      'phone',
-      'address_city',
-      'createdAt',
-    ];
-    const prismaQuery = QueryBuilder.buildPrismaQuery(queryParams, whitelist);
-    const result = await customerService.findAll(
-      prismaQuery,
-      search,
-      query.restricted,
-    );
-
-    return {
-      data: result.data,
-      meta: {
-        total: result.total,
-        page: queryParams.page ?? 1,
-        pageSize: queryParams.pageSize ?? 25,
-        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
-      },
-    };
-  }
-
+  const whitelist = [
+    'first_name',
+    'last_name',
+    'company_name',
+    'email',
+    'type',
+    'phone',
+    'address_city',
+    'createdAt',
+  ];
+  const prismaQuery = QueryBuilder.buildPrismaQuery(queryParams, whitelist);
+  const pageSizeApplied = prismaQuery.take;
   const result = await customerService.findAll(
+    {
+      ...prismaQuery,
+      orderBy: prismaQuery.orderBy ?? [
+        { company_name: 'asc' },
+        { last_name: 'asc' },
+        { id: 'asc' },
+      ],
+    },
     search,
-    undefined,
     query.restricted,
   );
+
   return {
     data: result.data,
     meta: {
       total: result.total,
-      page: 1,
-      pageSize: result.data.length || 1,
-      pageCount: 1,
+      page: Math.floor(prismaQuery.skip / pageSizeApplied) + 1,
+      pageSize: pageSizeApplied,
+      pageCount: Math.ceil(result.total / pageSizeApplied),
     },
   };
 }

@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopEstimateStatus } from '@prisma/client';
+import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
+
+/** Row fields that come from the version itself; contact and follow-up are attached per page. */
+export type WorkshopEstimateListBaseRow = Omit<
+  WorkshopEstimateListRowDto,
+  'customer_phone' | 'phone_consent_allowed' | 'follow_up'
+>;
 
 export class WorkshopEstimateListRowDto {
   /** The estimate version; the id of `GET /workshop/estimates/:versionId`. */
@@ -47,6 +54,18 @@ export class WorkshopEstimateListRowDto {
   /** Decimal as a string with two places. */
   @ApiProperty({ type: String, nullable: true })
   total_gross!: string | null;
+
+  /** Phone of the customer of the order (AUT-1929); null without customer or number. */
+  @ApiProperty({ type: String, nullable: true })
+  customer_phone!: string | null;
+
+  /** False without active phone consent or when the customer is contact-blocked: the list warns before anyone calls. */
+  @ApiProperty()
+  phone_consent_allowed!: boolean;
+
+  /** Current follow-up entry (who, when, result, note); null while nobody has followed up. */
+  @ApiProperty({ type: FollowUpEntryResponseDto, nullable: true })
+  follow_up!: FollowUpEntryResponseDto | null;
 }
 
 export class WorkshopEstimateListPageMetaDto {

@@ -6,10 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { formatNumber } from '@/lib/format'
-import { formatKpiPeriod, money, number } from './workshop-kpi-format'
+import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
+import { LaborCards, UnassignedRowName, type UnassignedOrders } from './workshop-kpi-summary'
 import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
@@ -110,28 +111,40 @@ type LaborRow = WorkshopKpiReport['data'][number]
 
 type PreviousRow = LaborRow | undefined
 
-function LaborRowCells({ row, previous, missing }: { row: LaborRow; previous: PreviousRow; missing: string }) {
+function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, unassignedOrders }: { row: LaborRow; previous: PreviousRow; missing: string; periodGrouped: boolean; isTotal?: boolean; unassignedOrders: UnassignedOrders }) {
   const { t } = useTranslation(['reports', 'common'])
   const delta = (metric: KpiDeltaMetric) => <KpiDelta metric={metric} diff={deltaValue(metric, row, previous)} />
+  const period = formatKpiPeriod(row.period)
+  const label = isTotal ? t('workshopKpi.totalPeriod') : row.mechanic_name
+  const first = periodGrouped ? (isTotal ? `${label} · ${period}` : period) : label
+  const FirstCell = isTotal ? TableHead : TableCell
+  const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
 
   return (
     <>
-      <TableCell>
-        {row.mechanic_name ?? t('workshopKpi.total')}
-        {row.mechanic_inactive && (
-          <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
+      <FirstCell {...(isTotal ? { scope: 'row' as const, className: 'h-auto whitespace-nowrap text-foreground' } : { className: 'whitespace-nowrap' })}>
+        {unassigned ? (
+          <UnassignedRowName orders={unassignedOrders} />
+        ) : (
+          <>
+            {first}
+            {row.mechanic_inactive && (
+              <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
+            )}
+          </>
         )}
-      </TableCell>
-      <TableCell>{formatKpiPeriod(row.period)}</TableCell>
-      <TableCell>{number(row.available_hours, '', missing)}</TableCell>
-      <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
+      </FirstCell>
+      {!periodGrouped && <TableCell>{period}</TableCell>}
+      <TableCell>{number(row.utilisation_percent, ' %', missing)}{delta('utilisation')}</TableCell>
+      <TableCell>{number(row.productivity_percent, ' %', missing)}{delta('productivity')}</TableCell>
       <TableCell>{number(row.sold_hours, '', missing)}{delta('sold')}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}{delta('laborNet')}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
-      <TableCell>{number(row.utilisation_percent, ' %', missing)}{delta('utilisation')}</TableCell>
-      <TableCell>{number(row.productivity_percent, ' %', missing)}{delta('productivity')}</TableCell>
+      <TableCell>{money(row.fees_net_revenue, missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
+      <TableCell>{number(row.available_hours, '', missing)}</TableCell>
+      <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
       <TableCell>{row.open_labor_entry_count}</TableCell>
     </>
   )
@@ -142,21 +155,23 @@ function LaborBody({
   previousReport,
   isLoading,
   missing,
+  cols,
 }: {
   report: WorkshopKpiReport | undefined
   previousReport: WorkshopKpiReport | undefined
   isLoading: boolean
   missing: string
+  cols: number
 }) {
   const { t } = useTranslation(['reports', 'common'])
 
-  if (isLoading) return <TableSkeleton cols={12} />
-  const rows = report ? [...report.data, report.totals] : []
-  if (!report?.data.length) return <EmptyRow colSpan={12}>{t('workshopKpi.laborPerformance.empty')}</EmptyRow>
+  if (isLoading) return <TableSkeleton cols={cols} />
+  if (!report?.data.length) return <EmptyRow colSpan={cols}>{t('workshopKpi.laborPerformance.empty')}</EmptyRow>
+  const { rows, periodGrouped } = splitKpiRows(report)
 
   return rows.map((row) => (
     <TableRow key={row.key}>
-      <LaborRowCells row={row} previous={previousRowFor(row, previousReport, report?.meta.groupBy ?? 'mechanic')} missing={missing} />
+      <LaborRowCells row={row} previous={previousRowFor(row, previousReport, report.meta.groupBy)} missing={missing} periodGrouped={periodGrouped} unassignedOrders={report.meta.unassigned_orders} />
     </TableRow>
   ))
 }
@@ -173,23 +188,27 @@ export function LaborPerformanceCard({
   missing: string
 }) {
   const { t } = useTranslation(['reports', 'common'])
+  const periodGrouped = Boolean(report && report.meta.groupBy !== 'mechanic')
   const headings = useMemo(
     () => [
-      t('workshopKpi.laborPerformance.columns.mechanic'),
-      t('workshopKpi.laborPerformance.columns.period'),
-      t('workshopKpi.laborPerformance.columns.available'),
-      t('workshopKpi.laborPerformance.columns.clocked'),
+      ...(periodGrouped
+        ? [t('workshopKpi.laborPerformance.columns.period')]
+        : [t('workshopKpi.laborPerformance.columns.mechanic'), t('workshopKpi.laborPerformance.columns.period')]),
+      t('workshopKpi.laborPerformance.columns.utilisation'),
+      t('workshopKpi.laborPerformance.columns.productivity'),
       t('workshopKpi.laborPerformance.columns.sold'),
       t('workshopKpi.laborPerformance.columns.laborNet'),
       t('workshopKpi.laborPerformance.columns.partsNet'),
-      t('workshopKpi.laborPerformance.columns.utilisation'),
-      t('workshopKpi.laborPerformance.columns.productivity'),
+      t('workshopKpi.laborPerformance.columns.feesNet'),
       t('workshopKpi.laborPerformance.columns.orders'),
       t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
+      t('workshopKpi.laborPerformance.columns.available'),
+      t('workshopKpi.laborPerformance.columns.clocked'),
       t('workshopKpi.laborPerformance.columns.openTimes'),
     ],
-    [t],
+    [t, periodGrouped],
   )
+  const totals = report && report.data.length > 0 ? splitKpiRows(report).totals : null
 
   return (
     <Card>
@@ -197,7 +216,9 @@ export function LaborPerformanceCard({
         <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
       </CardHeader>
       <CardContent className="[contain:inline-size]">
-        <Table className="max-sm:min-w-max max-sm:whitespace-nowrap">
+        <LaborCards report={report} previousReport={previousReport} isLoading={isLoading} missing={missing} />
+        <div className="hidden xl:block">
+        <Table>
           <TableHeader>
             <TableRow>
               {headings.map((heading) => (
@@ -206,9 +227,17 @@ export function LaborPerformanceCard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            <LaborBody report={report} previousReport={previousReport} isLoading={isLoading} missing={missing} />
+            <LaborBody report={report} previousReport={previousReport} isLoading={isLoading} missing={missing} cols={headings.length} />
           </TableBody>
+          {!isLoading && totals && (
+            <TableFooter className="border-t-2 border-border font-semibold">
+              <TableRow>
+                <LaborRowCells row={totals} previous={previousRowFor(totals, previousReport, report?.meta.groupBy ?? 'mechanic')} missing={missing} periodGrouped={periodGrouped} isTotal unassignedOrders={report?.meta.unassigned_orders ?? []} />
+              </TableRow>
+            </TableFooter>
+          )}
         </Table>
+        </div>
         {report && (
           <p className="mt-3 text-xs text-muted-foreground">
             {t('workshopKpi.laborPerformance.metaFooter', {
@@ -226,7 +255,7 @@ function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefi
   const { t } = useTranslation(['reports', 'common'])
   const movers = report?.parts_turnover.slow_movers ?? []
 
-  if (movers.length === 0) return <EmptyRow colSpan={4}>{t('workshopKpi.partsTurnover.slowMoversEmpty')}</EmptyRow>
+  if (movers.length === 0) return <EmptyRow colSpan={5}>{t('workshopKpi.partsTurnover.slowMoversEmpty')}</EmptyRow>
 
   return movers.map((part) => (
     <TableRow key={part.catalog_item_id}>
@@ -235,6 +264,7 @@ function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefi
         {formatNumber(Number(part.quantity_on_hand), { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
       </TableCell>
       <TableCell>{money(part.stock_value, missing)}</TableCell>
+      <TableCell>{formatIsoDateOnly(part.last_receipt_date)}</TableCell>
       <TableCell>{part.days_since_last_issue ?? t('workshopKpi.never')}</TableCell>
     </TableRow>
   ))
@@ -268,6 +298,7 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
                 <TableHead>{t('workshopKpi.partsTurnover.columns.article')}</TableHead>
                 <TableHead>{t('workshopKpi.partsTurnover.columns.quantity')}</TableHead>
                 <TableHead>{t('workshopKpi.partsTurnover.columns.stockValue')}</TableHead>
+                <TableHead>{t('workshopKpi.partsTurnover.columns.stockedSince')}</TableHead>
                 <TableHead>{t('workshopKpi.partsTurnover.columns.daysSinceIssue')}</TableHead>
               </TableRow>
             </TableHeader>

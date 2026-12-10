@@ -1,0 +1,64 @@
+import type { BookingRequestMatch } from '@/api/online-booking'
+import { customerName, type AcceptSelection } from './accept-selection'
+
+export const NEW_KEY = 'new'
+
+export type ChoiceOption = {
+  key: string
+  label: string
+  detail?: string
+  note?: string
+  href?: string
+}
+
+export type ChoiceCopy = { blocked: string; ownerOther: string; createNew: string }
+
+function customerOption(customer: BookingRequestMatch['candidates'][number], copy: ChoiceCopy): ChoiceOption {
+  return {
+    key: customer.id,
+    label: customerName(customer),
+    note: customer.blockLevel !== 'NONE' ? copy.blocked : undefined,
+    detail: [customer.email, customer.phone].filter(Boolean).join(' · '),
+    href: `/customers/${customer.id}`,
+  }
+}
+
+/** Suggested customers, a searched one and the explicit "new" choice. */
+export function customerOptions(match: BookingRequestMatch, selection: AcceptSelection, copy: ChoiceCopy): ChoiceOption[] {
+  const known = [...(match.customer ? [match.customer] : []), ...match.candidates].map((c) => customerOption(c, copy))
+  const picked = selection.customer?.kind === 'existing' ? selection.customer : null
+  const searched = picked && !known.some((option) => option.key === picked.id)
+  return [
+    ...known,
+    ...(searched ? [{ key: picked.id, label: picked.name, href: `/customers/${picked.id}` }] : []),
+    // An exact e-mail match is never silently replaced: a new customer is offered only without one.
+    ...(match.customerStatus === 'MATCHED' ? [] : [{ key: NEW_KEY, label: copy.createNew }]),
+  ]
+}
+
+/** The plate's vehicle (flagged when another owner holds it), a searched one, and "new" only for an unknown plate. */
+export function vehicleOptions(match: BookingRequestMatch, selection: AcceptSelection, copy: ChoiceCopy): ChoiceOption[] {
+  const suggested = match.vehicle
+  const picked = selection.vehicle?.kind === 'existing' ? selection.vehicle : null
+  const searched = picked && picked.id !== suggested?.id
+  return [
+    ...(suggested
+      ? [
+          {
+            key: suggested.id,
+            label: suggested.plate ?? suggested.id,
+            note: match.vehicleStatus === 'OTHER_OWNER' ? copy.ownerOther : undefined,
+            detail: suggested.label ?? undefined,
+            href: `/vehicles/${suggested.id}`,
+          },
+        ]
+      : []),
+    ...(searched ? [{ key: picked.id, label: picked.label, href: `/vehicles/${picked.id}` }] : []),
+    ...(suggested ? [] : [{ key: NEW_KEY, label: copy.createNew }]),
+  ]
+}
+
+export function selectedKey(choice: { kind: 'existing'; id: string } | { kind: 'new' } | null): string | null {
+  if (!choice) return null
+  return choice.kind === 'existing' ? choice.id : NEW_KEY
+}

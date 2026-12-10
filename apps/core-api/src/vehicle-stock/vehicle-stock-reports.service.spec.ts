@@ -266,46 +266,98 @@ describe('VehicleStockReportsService', () => {
     });
   });
 
-  it('uses invoice net for margin and pages without requiring the vehicle current site', async () => {
-    prisma.vehicleSale.findMany.mockResolvedValue([
-      {
-        id: 'sale-1',
-        sale_number: 'VS-1',
-        vehicle_id: 'vehicle-1',
-        cost_basis_snapshot: new Prisma.Decimal('10000.00'),
-        days_to_sell_snapshot: 4,
+  type SaleFixture = {
+    role: 'USED' | 'NEW' | 'DEMO' | null;
+    net: string;
+    cost: string | null;
+    days?: number;
+    tax_mode?: string;
+    company?: string;
+  };
+  const dec = (value: string | null) =>
+    value === null ? null : new Prisma.Decimal(value);
+  const average = (values: string[]) =>
+    values.length === 0
+      ? null
+      : new Prisma.Decimal(
+          values
+            .reduce((sum, v) => sum.add(v), new Prisma.Decimal(0))
+            .div(values.length),
+        );
+  const sum = (values: string[]) =>
+    values.length === 0
+      ? null
+      : values.reduce((acc, v) => acc.add(v), new Prisma.Decimal(0));
+
+  /** Answers every sale/invoice query from the fixtures, honouring the role-snapshot filter. */
+  function mockSales(fixtures: SaleFixture[]) {
+    const inScope = (where: {
+      inventory_role_snapshot?: string | null;
+      cost_basis_snapshot?: unknown;
+    }) =>
+      fixtures.filter(
+        (f) =>
+          (where.inventory_role_snapshot === undefined ||
+            where.inventory_role_snapshot === f.role) &&
+          (where.cost_basis_snapshot === undefined || f.cost !== null),
+      );
+    prisma.vehicleSale.findMany.mockResolvedValue(
+      fixtures.map((f, index) => ({
+        id: `sale-${index}`,
+        sale_number: `VS-${index}`,
+        vehicle_id: `vehicle-${index}`,
+        inventory_role_snapshot: f.role,
+        cost_basis_snapshot: dec(f.cost),
+        days_to_sell_snapshot: f.days ?? null,
         invoice: {
           id: 'invoice-1',
           invoice_number: 'RE-2026-0001',
           date: new Date('2026-10-05T00:00:00Z'),
-          total_net: new Prisma.Decimal('11666.67'),
-          tax_mode: 'MARGIN_SCHEME',
+          total_net: dec(f.net),
+          tax_mode: f.tax_mode ?? 'MARGIN_SCHEME',
         },
-        vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2020 },
         customer: {
-          company_name: null,
+          company_name: f.company ?? null,
           first_name: 'Max',
           last_name: 'Muster',
         },
-      },
-    ]);
-    prisma.vehicleSale.count.mockResolvedValueOnce(1).mockResolvedValueOnce(1);
-    prisma.vehicleSale.aggregate.mockResolvedValue({
-      _sum: { cost_basis_snapshot: new Prisma.Decimal('10000') },
-      _avg: {
-        cost_basis_snapshot: new Prisma.Decimal('10000'),
-        days_to_sell_snapshot: new Prisma.Decimal('4'),
-      },
-    });
-    prisma.invoice.aggregate
-      .mockResolvedValueOnce({
-        _count: { _all: 1 },
-        _sum: { total_net: new Prisma.Decimal('11666.67') },
-      })
-      .mockResolvedValueOnce({
-        _count: { _all: 1 },
-        _sum: { total_net: new Prisma.Decimal('11666.67') },
+        vehicle: {
+          id: `vehicle-${index}`,
+          make: 'Audi',
+          model: 'A4',
+          year: 2020,
+        },
+      })),
+    );
+    prisma.vehicleSale.count.mockImplementation(({ where }) =>
+      Promise.resolve(inScope(where).length),
+    );
+    prisma.vehicleSale.aggregate.mockImplementation(({ where }) => {
+      const rows = inScope(where);
+      const costs = rows.flatMap((f) => (f.cost ? [f.cost] : []));
+      const days = rows.flatMap((f) =>
+        f.days === undefined ? [] : [String(f.days)],
+      );
+      return Promise.resolve({
+        _sum: { cost_basis_snapshot: sum(costs) },
+        _avg: {
+          cost_basis_snapshot: average(costs),
+          days_to_sell_snapshot: average(days),
+        },
       });
+    });
+    prisma.invoice.aggregate.mockImplementation(({ where }) => {
+      const rows = inScope(where.vehicle_sale.is);
+      const nets = rows.map((f) => f.net);
+      return Promise.resolve({
+        _count: { _all: nets.length },
+        _sum: { total_net: sum(nets) },
+      });
+    });
+  }
+
+  it('uses invoice net for margin and pages without requiring the vehicle current site', async () => {
+    mockSales([{ role: 'USED', net: '11666.67', cost: '10000.00', days: 4 }]);
 
     const report = await service.margin({
       from: '2026-10-01',
@@ -355,46 +407,98 @@ describe('VehicleStockReportsService', () => {
     });
     expect(pageQuery.where.invoice.is).not.toHaveProperty('credit_notes');
     expect(pageQuery.where.vehicle).not.toHaveProperty('site_id');
-    expect(prisma.vehicleSale.count).toHaveBeenNthCalledWith(1, {
-      where: pageQuery.where,
+    // Every role bucket query keeps the tenant scope.
+    for (const [{ where }] of prisma.vehicleSale.count.mock.calls) {
+      expect(where).toMatchObject({ tenant_id: 'tenant-1' });
+    }
+  });
+
+  it('reports the role snapshot per row and sums totals per role for USED, NEW, DEMO and unknown sales', async () => {
+    mockSales([
+      { role: 'USED', net: '10000', cost: '8000', days: 10 },
+      { role: 'NEW', net: '30000', cost: '27000', days: 20 },
+      { role: 'DEMO', net: '20000', cost: '17000', days: 30 },
+      { role: null, net: '5000', cost: null },
+    ]);
+
+    const report = await service.margin({
+      from: '2026-10-01',
+      to: '2026-10-31',
     });
+
+    expect(report.data.map((row) => row.inventory_role)).toEqual([
+      'USED',
+      'NEW',
+      'DEMO',
+      null,
+    ]);
+    const byRole = report.totals.by_inventory_role;
+    expect(byRole.USED).toMatchObject({
+      count: 1,
+      gross_margin_total: '2000.00',
+      sale_price_total: '10000.00',
+    });
+    expect(byRole.NEW).toMatchObject({
+      count: 1,
+      gross_margin_total: '3000.00',
+      sale_price_total: '30000.00',
+      days_to_sell_average: '20.00',
+    });
+    expect(byRole.DEMO).toMatchObject({
+      count: 1,
+      gross_margin_total: '3000.00',
+      sale_price_total: '20000.00',
+    });
+    expect(byRole.UNKNOWN).toMatchObject({
+      count: 1,
+      gross_margin_known_count: 0,
+      gross_margin_unknown_count: 1,
+      sale_price_total: '5000.00',
+    });
+    expect(report.totals.count).toBe(4);
+    expect(report.totals.gross_margin_total).toBe('8000.00');
+  });
+
+  it('nets a partial credit only in the role bucket of the credited sale', async () => {
+    mockSales([
+      { role: 'USED', net: '10000', cost: '8000' },
+      { role: 'NEW', net: '30000', cost: '27000' },
+    ]);
+    prisma.invoice.findMany.mockResolvedValue([
+      {
+        id: 'inv-new',
+        total_net: new Prisma.Decimal('30000'),
+        vehicle_sale: {
+          cost_basis_snapshot: new Prisma.Decimal('27000'),
+          inventory_role_snapshot: 'NEW',
+        },
+        credit_notes: [{ total_net: new Prisma.Decimal('1000') }],
+      },
+    ]);
+
+    const report = await service.margin({
+      from: '2026-10-01',
+      to: '2026-10-31',
+    });
+
+    const byRole = report.totals.by_inventory_role;
+    expect(byRole.NEW.sale_price_total).toBe('29000.00');
+    expect(byRole.NEW.gross_margin_total).toBe('2000.00');
+    expect(byRole.USED.sale_price_total).toBe('10000.00');
+    expect(byRole.USED.gross_margin_total).toBe('2000.00');
+    expect(report.totals.gross_margin_total).toBe('4000.00');
   });
 
   it('reports standard-tax invoices as not margin taxed and preserves missing margin values', async () => {
-    prisma.vehicleSale.findMany.mockResolvedValue([
+    mockSales([
       {
-        id: 'sale-2',
-        sale_number: 'VS-2',
-        vehicle_id: 'vehicle-2',
-        cost_basis_snapshot: null,
-        days_to_sell_snapshot: null,
-        invoice: {
-          date: new Date('2026-10-05T00:00:00Z'),
-          total_net: new Prisma.Decimal('10000'),
-          tax_mode: 'STANDARD',
-        },
-        vehicle: { id: 'vehicle-2', make: 'VW', model: 'Golf', year: 2022 },
-        customer: {
-          company_name: ' Autohaus Beta GmbH ',
-          first_name: 'Max',
-          last_name: 'Muster',
-        },
+        role: null,
+        net: '10000',
+        cost: null,
+        tax_mode: 'STANDARD',
+        company: ' Autohaus Beta GmbH ',
       },
     ]);
-    prisma.vehicleSale.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
-    prisma.vehicleSale.aggregate.mockResolvedValue({
-      _sum: { cost_basis_snapshot: null },
-      _avg: { cost_basis_snapshot: null, days_to_sell_snapshot: null },
-    });
-    prisma.invoice.aggregate
-      .mockResolvedValueOnce({
-        _count: { _all: 1 },
-        _sum: { total_net: new Prisma.Decimal('10000') },
-      })
-      .mockResolvedValueOnce({
-        _count: { _all: 0 },
-        _sum: { total_net: null },
-      });
 
     const report = await service.margin({
       from: '2026-10-01',
@@ -768,7 +872,10 @@ describe('VehicleStockReportsService', () => {
         {
           id: 'inv-1',
           total_net: net('10000'),
-          vehicle_sale: { cost_basis_snapshot: net('8000') },
+          vehicle_sale: {
+            cost_basis_snapshot: net('8000'),
+            inventory_role_snapshot: 'USED',
+          },
           credit_notes: [{ total_net: net('500') }],
         },
       ]);
@@ -804,7 +911,10 @@ describe('VehicleStockReportsService', () => {
         {
           id: 'inv-1',
           total_net: net('10000'),
-          vehicle_sale: { cost_basis_snapshot: net('8000') },
+          vehicle_sale: {
+            cost_basis_snapshot: net('8000'),
+            inventory_role_snapshot: 'USED',
+          },
           credit_notes: [
             { total_net: net('6000') },
             { total_net: net('4000') },

@@ -28,7 +28,7 @@ const order: BoardOrder = {
 describe('workshop-board-model', () => {
   it('builds mechanic and bay assign targets', () => {
     const targets = buildQuickAssignTargets({
-      mechanics: [{ id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC' }],
+      mechanics: [{ id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC', presenceStatus: 'NOT_PRESENT', presentSince: null, leaveUntil: null }],
       bays: [{ id: 'b1', name: 'Bay 1', isActive: true, sortOrder: 1 }],
     })
     expect(targets).toHaveLength(2)
@@ -96,6 +96,21 @@ describe('workshop-board-model', () => {
   it('omits the reassign column when all resources are known', () => {
     const columns = buildWorkshopBoardColumns('mechanic', [{ id: 'm1', name: 'A' }], [order], 'U', 'R')
     expect(columns.some((c) => c.id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID)).toBe(false)
+  })
+})
+
+describe('board presence columns (AUT-1868)', () => {
+  const mechanics = [
+    { id: 'm1', name: 'Alex', presenceStatus: 'PRESENT' as const, presentSince: '2026-12-10T06:02:00.000Z', leaveUntil: null },
+    { id: 'm2', name: 'Bea', presenceStatus: 'ON_LEAVE' as const, presentSince: null, leaveUntil: '2026-12-12' },
+    { id: 'm3', name: 'Cem', presenceStatus: 'UNKNOWN' as const, presentSince: null, leaveUntil: null },
+  ]
+
+  it('shows a status line per mechanic, none for UNKNOWN (no attendance right or another day)', () => {
+    const columns = buildWorkshopBoardColumns('mechanic', mechanics, [], 'u', 'r')
+    expect(columns.find((column) => column.id === 'm1')?.presence?.presenceStatus).toBe('PRESENT')
+    expect(columns.find((column) => column.id === 'm2')?.presence?.presenceStatus).toBe('ON_LEAVE')
+    expect(columns.find((column) => column.id === 'm3')?.presence).toBeUndefined()
   })
 })
 
