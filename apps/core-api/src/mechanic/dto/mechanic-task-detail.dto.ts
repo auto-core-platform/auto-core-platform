@@ -147,8 +147,8 @@ export class MechanicTaskDetailDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
   @ApiProperty({ type: () => MechanicTaskVehicleDto })
   vehicle!: MechanicTaskVehicleDto;

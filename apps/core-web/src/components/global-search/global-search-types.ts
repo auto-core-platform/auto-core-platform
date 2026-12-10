@@ -1,6 +1,7 @@
 import {
   ArrowRightLeft,
   Building2,
+  CalendarCheck,
   Calendar,
   Car,
   CarFront,
@@ -49,6 +50,7 @@ export const SEARCH_TYPE_REGISTRY: Record<SearchResultType, SearchTypeEntry> = {
     prefix: 'mt',
   },
   appointment: { icon: Calendar, labelKey: 'nav:globalSearch.groups.appointment', prefix: 'tm' },
+  booking_request: { icon: CalendarCheck, labelKey: 'nav:globalSearch.groups.bookingRequest', prefix: 'oa' },
   estimate: { icon: FileSignature, labelKey: 'nav:globalSearch.groups.estimate', prefix: 'kv' },
   sales_order: { icon: ClipboardList, labelKey: 'nav:globalSearch.groups.salesOrder', prefix: 'ka' },
   vehicle_sale: { icon: CarFront, labelKey: 'nav:globalSearch.groups.vehicleSale', prefix: 'vk' },

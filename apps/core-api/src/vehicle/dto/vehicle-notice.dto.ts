@@ -4,6 +4,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -117,6 +118,13 @@ export class ListVehicleNoticesQueryDto {
   status?: VehicleNoticeStatus;
 }
 
+export const OPEN_NOTICE_STATES = [
+  'OPEN',
+  'PLANNED',
+  'DONE',
+  'DISMISSED',
+] as const;
+
 export class ListOpenVehicleNoticesQueryDto {
   @ApiPropertyOptional({ description: 'Campaign code, case-insensitive part.' })
   @IsOptional()
@@ -146,6 +154,24 @@ export class ListOpenVehicleNoticesQueryDto {
   @IsOptional()
   @IsIn([VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL])
   type?: 'CAMPAIGN' | 'RECALL';
+
+  @ApiPropertyOptional({
+    description: 'Exact campaign code of one action (summary row click).',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  action_ref?: string;
+
+  @ApiPropertyOptional({
+    enum: OPEN_NOTICE_STATES,
+    enumName: 'OpenVehicleNoticeState',
+    description:
+      'OPEN = open and not planned, PLANNED = open with a workshop order, DONE, DISMISSED. Omitted = open incl. planned.',
+  })
+  @IsOptional()
+  @IsIn(OPEN_NOTICE_STATES)
+  state?: (typeof OPEN_NOTICE_STATES)[number];
 
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
@@ -258,9 +284,60 @@ export class OpenVehicleNoticeVehicleDto {
   vin!: string | null;
 }
 
+export class OpenVehicleNoticeOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: WorkshopOrderStatus, enumName: 'WorkshopOrderStatus' })
+  status!: WorkshopOrderStatus;
+}
+
 export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
   @ApiProperty({ type: () => OpenVehicleNoticeVehicleDto })
   vehicle!: OpenVehicleNoticeVehicleDto;
+
+  @ApiProperty({
+    type: () => OpenVehicleNoticeOrderDto,
+    nullable: true,
+    description:
+      'Newest open workshop order of the vehicle at the active site, if any',
+  })
+  open_order!: OpenVehicleNoticeOrderDto | null;
+}
+
+export class OpenVehicleNoticeActionDto {
+  @ApiProperty({ type: String, nullable: true })
+  external_ref!: string | null;
+
+  @ApiProperty({
+    enum: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL],
+    enumName: 'VehicleActionNoticeType',
+  })
+  type!: 'CAMPAIGN' | 'RECALL';
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  due_date!: string | null;
+
+  @ApiProperty({ description: 'Vehicles affected: all states.' })
+  total!: number;
+
+  @ApiProperty({ description: 'Open and not yet planned.' })
+  open!: number;
+
+  @ApiProperty({ description: 'Open with a planned workshop order.' })
+  planned!: number;
+
+  @ApiProperty()
+  done!: number;
+
+  @ApiProperty()
+  dismissed!: number;
 }
 
 export class OpenVehicleNoticesResponseDto {
@@ -275,6 +352,16 @@ export class OpenVehicleNoticesResponseDto {
 
   @ApiProperty()
   limit!: number;
+
+  @ApiProperty({
+    type: [OpenVehicleNoticeActionDto],
+    description:
+      'Counts per action over all states, tenant-scoped. Finished actions are left out unless state is DONE/DISMISSED; capped at 50.',
+  })
+  actions!: OpenVehicleNoticeActionDto[];
+
+  @ApiProperty({ description: 'Number of actions before the cap.' })
+  actions_total!: number;
 }
 
 export class VehicleOpenNoticeDto {

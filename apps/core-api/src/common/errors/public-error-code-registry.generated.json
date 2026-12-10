@@ -381,6 +381,10 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_VEHICLE_VALUES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_ZONE_INVALID": {
       "public": true,
       "params": []
@@ -688,6 +692,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_APPROVAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -697,6 +705,10 @@
       "params": []
     },
     "ESTIMATE_APPROVAL_RATE_LIMITED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_APPROVAL_SUPERSEDED": {
       "public": true,
       "params": []
     },
@@ -1471,10 +1483,6 @@
       "params": []
     },
     "IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED": {
-      "public": true,
-      "params": []
-    },
-    "IMPORT_VENDOR_ADDRESS_NOT_STORED": {
       "public": true,
       "params": []
     },
@@ -2306,6 +2314,26 @@
     },
     "PICKERL_57A_PREP": {
       "public": false,
+      "params": []
+    },
+    "PICKERL_CONSENT_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PICKERL_CONTACT_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "PICKERL_CONTACT_TOO_OLD": {
+      "public": true,
+      "params": []
+    },
+    "PICKERL_DUE_MONTH_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PICKERL_FOLLOW_UP_IN_PAST": {
+      "public": true,
       "params": []
     },
     "PICKERL_NO_CONSENT_REASON_REQUIRED": {
@@ -3466,7 +3494,30 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_YEAR_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ACCOUNT_NUMBER_TAKEN": {
+      "public": true,
+      "params": [
+        "existingVendorId",
+        "existingVendorName"
+      ]
+    },
     "VENDOR_BIC_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_TOO_LONG": {
       "public": true,
       "params": []
     },
@@ -3484,6 +3535,10 @@
       "params": []
     },
     "VENDOR_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_VAT_ID_INVALID": {
       "public": true,
       "params": []
     },
@@ -3551,7 +3606,55 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+      "public": true,
+      "params": [
+        "bookingRequestId",
+        "customerName",
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
+      "public": true,
+      "params": [
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BOARD_BAY_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_BAY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -3667,6 +3770,18 @@
       ]
     },
     "WORKSHOP_PICK_TOTE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },

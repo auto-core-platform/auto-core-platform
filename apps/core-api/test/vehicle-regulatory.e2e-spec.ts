@@ -8,6 +8,7 @@ import {
   VEHICLE_FIRST_REGISTRATION_DATE_INVALID_CODE,
   VEHICLE_NOVA_CLASS_INVALID_CODE,
 } from '../src/vehicle/vehicle-regulatory.validation.js';
+import { VEHICLE_YEAR_OUT_OF_RANGE_CODE } from '../src/vehicle/vehicle-year.validation.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
@@ -118,6 +119,25 @@ describe('Vehicle regulatory fields (e2e)', () => {
       where: { id: vehicleId, tenant_id: tenantId },
     });
     expect(row?.co2_wltp_g_km).toBe(99);
+  });
+
+  it('rejects a build year after next year with a stable error code (AUT-1750)', async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+
+    await request(app.getHttpServer())
+      .post('/api/vehicles')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ make: 'Neg', model: 'Y2099', year: 2099 })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body.code).toBe(VEHICLE_YEAR_OUT_OF_RANGE_CODE);
+      });
+
+    await request(app.getHttpServer())
+      .post('/api/vehicles')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ make: 'Neg', model: 'Next', year: nextYear })
+      .expect(201);
   });
 
   it('rejects invalid regulatory values with stable error codes', async () => {

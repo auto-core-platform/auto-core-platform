@@ -95,6 +95,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
     await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')
     await expect(dialog.getByLabel(DE_VEHICLES.dialog.model)).toHaveValue('Octavia')
+    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2021')
     await testInfo.attach('aut1764-create-minimum-filled-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
     await expect(dialog).toBeHidden()
@@ -113,6 +114,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     })
     await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda')
     await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Octavia')
+    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2021')
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click()
     await dialog.getByLabel(FIELD.typenschein).fill('TS-1')
     await dialog.getByLabel(FIELD.co2Wltp).fill('118')
@@ -125,6 +127,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     const second = page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle })
     await second.getByLabel(DE_VEHICLES.dialog.make).fill('VW')
     await second.getByLabel(DE_VEHICLES.dialog.model).fill('Golf')
+    await second.getByLabel(DE_VEHICLES.dialog.year).fill('2019')
     await expect(second.getByLabel(FIELD.typenschein)).toBeHidden()
     await testInfo.attach('aut1764-create-second-vehicle-clean-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     await second.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
@@ -147,7 +150,7 @@ test.describe('Vehicle create dialog, quick create (AUT-1764)', () => {
     for (const year of ['2020.5', '1800']) {
       await dialog.getByLabel(DE_VEHICLES.dialog.year).fill(year)
       await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
-      await expect(dialog.getByText(DE_VEHICLES.dialog.yearInvalid)).toBeVisible()
+      await expect(dialog.getByText(/^Baujahr zwischen 1900 und \d{4} angeben$/)).toBeVisible()
     }
     await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020')
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()

@@ -91,7 +91,7 @@ export class VendorSearchProvider implements SearchProvider {
       (tier) => matchWhere(ctx.query, tier),
       (match) =>
         this.prisma.vendor.findMany({
-          where: { ...match, tenant_id: ctx.tenantId },
+          where: { ...match, tenant_id: ctx.tenantId, is_active: true },
           select: SELECT,
           orderBy: ORDER_BY,
           take: ctx.limit,
@@ -105,6 +105,7 @@ export class VendorSearchProvider implements SearchProvider {
         this.prisma.vendor.findMany({
           where: {
             tenant_id: ctx.tenantId,
+            is_active: true,
             OR: anchorConditions<Prisma.VendorWhereInput>(['name'], anchors),
           },
           select: SELECT,
