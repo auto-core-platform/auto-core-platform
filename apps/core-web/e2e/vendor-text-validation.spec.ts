@@ -67,6 +67,9 @@ for (const { width, height } of viewports) {
       const writes = trackWrites(page)
       const detail = { ...VENDOR, purchase_orders: [], purchase_invoices: [], iban: null, bic: null }
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}/articles`), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}/open-orders`), (route) =>
+        route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })),
+      )
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}/bank-history`), (route) => route.fulfill(json([])))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR.id}`), (route) => route.fulfill(json(detail)))
       await new AutoCorePage(page, VENDOR.name).navigate(`/vendors/${VENDOR.id}`)

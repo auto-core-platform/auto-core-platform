@@ -28,6 +28,8 @@ export interface InventoryResponse {
 }
 
 export type Vendor = OpenApiSchemas['VendorResponseDto']
+export type VendorOpenOrders = OpenApiSchemas['VendorOpenOrdersResponseDto']
+export type VendorOpenOrder = OpenApiSchemas['VendorOpenOrderResponseDto']
 export type VendorBankChange = OpenApiSchemas['VendorBankChangeResponseDto']
 export type Brand = OpenApiSchemas['BrandResponseDto']
 export type Customer = OpenApiSchemas['CustomerResponseDto']
