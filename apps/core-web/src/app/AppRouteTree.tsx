@@ -213,7 +213,9 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopPickList} element={<Lazy.WorkshopPickList />} />
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
-                <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
+                <Route element={<LazyNamespaceLayout namespaces={['hr']} />}>
+                  <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
+                </Route>
                 <Route
                   path={APP_ROUTE_PATHS.workshopBookingRequests}
                   element={

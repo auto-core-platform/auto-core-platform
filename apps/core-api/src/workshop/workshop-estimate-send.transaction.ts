@@ -1,5 +1,9 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import {
+  EstimateSendChannel,
+  Prisma,
+  WorkshopEstimateStatus,
+} from '@prisma/client';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { hashWorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { buildEstimateSnapshotInTx } from './workshop-estimate-snapshot-builder.js';
@@ -93,6 +97,9 @@ export async function commitSendVersionInTx(
       status: WorkshopEstimateStatus.SENT,
       legal_entity_id: legalEntity.id,
       sent_at: issuedAt,
+      sent_channel: options.notifyCustomerByEmail
+        ? EstimateSendChannel.EMAIL
+        : EstimateSendChannel.IN_PERSON,
       valid_from: validFrom,
       valid_until: validUntil,
       total_net: new Prisma.Decimal(totals.total_net),

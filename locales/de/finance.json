@@ -659,7 +659,12 @@
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
-      "deleteFailed": "Lieferant konnte nicht gelöscht werden"
+      "deleteFailed": "Lieferant konnte nicht gelöscht werden",
+      "showInactive": "Inaktive anzeigen",
+      "statusInactive": "Inaktiv",
+      "deactivateInstead": "Stattdessen deaktivieren",
+      "deactivated": "Lieferant deaktiviert",
+      "deactivateFailed": "Lieferant konnte nicht deaktiviert werden"
     },
     "detail": {
       "loading": "Lieferantendetails werden geladen…",
@@ -697,6 +702,7 @@
         "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
+      "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
@@ -708,7 +714,10 @@
         "updated": "Lieferant aktualisiert",
         "updateFailed": "Lieferant konnte nicht aktualisiert werden",
         "brandsUpdated": "Unterstützte Marken aktualisiert",
-        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden"
+        "brandsUpdateFailed": "Marken konnten nicht aktualisiert werden",
+        "deactivated": "Lieferant deaktiviert",
+        "activated": "Lieferant aktiviert",
+        "statusFailed": "Status konnte nicht geändert werden"
       },
       "paymentTerms": {
         "title": "Zahlungsbedingungen",
@@ -726,6 +735,11 @@
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
       },
+      "deactivate": "Deaktivieren",
+      "activate": "Aktivieren",
+      "inactiveBadge": "Inaktiv",
+      "inactiveHintLabel": "Hinweis zu inaktiven Lieferanten",
+      "inactiveHint": "Inaktive Lieferanten fehlen in der Auswahl für neue Bestellungen, Rechnungen und Ankäufe. Bestehende Belege bleiben unverändert.",
       "address": {
         "title": "Anschrift und UID",
         "street": "Straße",
@@ -766,7 +780,17 @@
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
       "createFailed": "Lieferant konnte nicht angelegt werden",
-      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen."
+      "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
+      "errors": {
+        "nameRequired": "Name darf nicht leer sein",
+        "accountNumberRequired": "Kontonummer darf nicht leer sein",
+        "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+      },
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "duplicateMatchName": "gleicher Name",
+      "duplicateMatchEmail": "gleiche E-Mail",
+      "openExisting": "Öffnen"
     }
   },
   "purchaseInvoices": {

@@ -16,7 +16,7 @@ import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDial
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
-import type { EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
+import type { EstimateSendChannel, EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -348,9 +348,11 @@ function versionSubline(version: WorkshopEstimateVersionSummary, t: TFunction<'w
   if (version.status === 'DRAFT') {
     return t('estimateCard.versionDraftSubline')
   }
-  return t('estimateCard.versionSentSubline', {
-    sent: formatEstimateDateTime(version.sent_at),
-    validUntil: formatEstimateDateTime(version.valid_until),
+  const values = { sent: formatEstimateDateTime(version.sent_at), validUntil: formatEstimateDateTime(version.valid_until) }
+  if (!version.sent_channel) return t('estimateCard.versionSentSubline', values)
+  return t('estimateCard.versionSentSublineChannel', {
+    ...values,
+    channel: t(`estimateCard.sentChannel.${version.sent_channel}`),
   })
 }
 
@@ -952,7 +954,8 @@ function useEstimateCardHandlers({
     toast.success(t('estimateCard.toast.noticeRecorded'))
   }
 
-  const handleSend = async (version: WorkshopEstimateVersionSummary, notifyCustomerByEmail: boolean) => {
+  const handleSend = async (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => {
+    const notifyCustomerByEmail = channel === 'EMAIL'
     await sendVersion.mutateAsync({ orderId, versionId: version.id, notifyCustomerByEmail })
     setSendTarget(null)
     toast.success(
@@ -960,6 +963,8 @@ function useEstimateCardHandlers({
         ? t('estimateCard.toast.sentWithEmail', { version: version.version })
         : t('estimateCard.toast.sent', { version: version.version }),
     )
+    // Counter hand-over: the version is frozen now, so the PDF opens in the same step.
+    if (!notifyCustomerByEmail) onDownloadSync({ ...version, status: 'SENT' })
   }
 
   const onNotifySync = useCallback(() => setNoticeOpen(true), [])

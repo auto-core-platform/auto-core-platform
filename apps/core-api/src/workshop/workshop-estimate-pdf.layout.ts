@@ -161,7 +161,10 @@ function buildMetaSection(
   );
   const validUntilSuffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
   const validUntil = `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until))}${validUntilSuffix}`;
-  const odometer = `${new Intl.NumberFormat('de-AT').format(snapshot.order.odometer)} km`;
+  const odometer =
+    snapshot.order.odometer === null
+      ? '—'
+      : `${new Intl.NumberFormat('de-AT').format(snapshot.order.odometer)} km`;
   const dateLabel = t ? t('estimate.dateLabel') : 'Datum';
   const validUntilLabel = t ? t('estimate.validUntilLabel') : 'Gültig bis';
   const orderLabel = t ? t('estimate.orderLabel') : 'Auftrag';

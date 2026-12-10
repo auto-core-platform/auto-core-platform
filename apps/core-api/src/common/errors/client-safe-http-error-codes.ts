@@ -64,6 +64,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'HR_ATTENDANCE_LATER_EVENT_EXISTS',
   'HR_ATTENDANCE_INVALID_TRANSITION',
   'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+  // AUT-1895: staff scheduling onto a bay that a verified online request holds.
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+  'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS',
   'SCHEDULE_START_IN_PAST',
   'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS',
   'VEHICLE_COST_ENTRY_NOT_FOUND',
@@ -125,6 +128,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'VENDOR_VALIDATION_FAILED',
   'VENDOR_IBAN_INVALID',
   'VENDOR_BIC_INVALID',
+  // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
+  'VENDOR_FIELD_BLANK',
+  'VENDOR_FIELD_TOO_LONG',
   'VEHICLE_ALREADY_EXISTS',
   'RESOURCE_AMBIGUOUS',
   'RESOURCE_MISSING',
@@ -231,6 +237,13 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'WARRANTY_CLAIM_STATE_CHANGED',
   'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED',
   'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE',
+  'WORKSHOP_BOARD_ORDER_NOT_FOUND',
+  'WORKSHOP_BOARD_ORDER_NOT_ACTIVE',
+  'WORKSHOP_BOARD_MECHANIC_NOT_FOUND',
+  'WORKSHOP_BOARD_MECHANIC_INACTIVE',
+  'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE',
+  'WORKSHOP_BOARD_BAY_NOT_FOUND',
+  'WORKSHOP_BOARD_BAY_INACTIVE',
   'NOT_A_CATALOG_LINE',
   // ADR-0037 guarded parts price (AUT-929).
   'GUARDED_REQUEST_INVALID',
@@ -344,6 +357,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_EMAIL_TAKEN',
   'VEHICLE_VIN_DUPLICATE',
+  'VENDOR_ACCOUNT_NUMBER_TAKEN',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
   'CUSTOMER_RETENTION_BLOCKS_DELETE',
@@ -470,6 +484,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CHECK_IN_ZONE_INVALID',
   'CHECK_IN_DAMAGE_TYPE_INVALID',
   'CHECK_IN_SIGNATURE_REQUIRED',
+  'CHECK_IN_VEHICLE_VALUES_REQUIRED',
   'CHECK_IN_MEDIA_UPLOADER_REQUIRED',
   'UPLOAD_ID_REUSED',
   // Vehicle listing export (AUT-569).
@@ -837,6 +852,14 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Stale punch (AUT-1380): names the person and the state that is actually current.
   HR_ATTENDANCE_INVALID_TRANSITION: ['employeeName', 'currentState', 'since'],
   STAGING_TOTE_OCCUPIED: ['orderNumber'],
+  // AUT-1895: names the online request that holds the bay, so the client can link it.
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST: [
+    'bookingRequestId',
+    'customerName',
+    'startAt',
+    'endAt',
+  ],
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS: ['startAt', 'endAt'],
   // Existing vehicle (same VIN) found during intake registration.
   VEHICLE_ALREADY_EXISTS: [
     'vehicleId',
@@ -856,6 +879,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   CUSTOMER_EMAIL_TAKEN: ['existingCustomerId', 'existingCustomerName'],
   // Names the vehicle of the same tenant that already has the VIN (AUT-1747).
   VEHICLE_VIN_DUPLICATE: ['existingVehicleId', 'existingVehicleLabel'],
+  // Names the vendor of the same tenant that already uses the account number (AUT-1833).
+  VENDOR_ACCOUNT_NUMBER_TAKEN: ['existingVendorId', 'existingVendorName'],
   PLATFORM_TENANT_SLUG_TAKEN: ['existingTenantName', 'suggestedSlug'],
   // Highest issued invoice number of the sequence, so the field can name it (AUT-1652).
   INVOICE_NEXT_NUMBER_TOO_LOW: ['highestIssued'],

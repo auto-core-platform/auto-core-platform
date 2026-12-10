@@ -381,6 +381,10 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_VEHICLE_VALUES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_ZONE_INVALID": {
       "public": true,
       "params": []
@@ -3486,11 +3490,26 @@
       "public": true,
       "params": []
     },
+    "VENDOR_ACCOUNT_NUMBER_TAKEN": {
+      "public": true,
+      "params": [
+        "existingVendorId",
+        "existingVendorName"
+      ]
+    },
     "VENDOR_BIC_INVALID": {
       "public": true,
       "params": []
     },
     "VENDOR_COUNTRY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_TOO_LONG": {
       "public": true,
       "params": []
     },
@@ -3579,11 +3598,55 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+      "public": true,
+      "params": [
+        "bookingRequestId",
+        "customerName",
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
+      "public": true,
+      "params": [
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BOARD_BAY_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_BAY_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
       "public": true,
       "params": []
     },
+    "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
       "public": true,
       "params": []
     },
