@@ -55,7 +55,9 @@ export function OrderPickupField({ order, canEdit }: { order: WorkshopOrder; can
               className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (iso) void save(iso)
+                const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+                if (submitter?.value === 'clear') void save(null)
+                else if (iso) void save(iso)
               }}
             >
               <div className="space-y-1">
@@ -70,7 +72,7 @@ export function OrderPickupField({ order, canEdit }: { order: WorkshopOrder; can
               </div>
               <div className="flex justify-end gap-2">
                 {current ? (
-                  <Button type="button" variant="outline" className="min-h-11" disabled={updateOrder.isPending} onClick={() => void save(null)}>
+                  <Button type="submit" value="clear" variant="outline" className="min-h-11" disabled={updateOrder.isPending}>
                     {t('orderHeader.pickup.clear')}
                   </Button>
                 ) : null}
