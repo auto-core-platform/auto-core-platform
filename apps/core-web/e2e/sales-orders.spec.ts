@@ -27,6 +27,10 @@ for (const viewport of [
     await mockScopeContextHandshake(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    // The editable detail lines search the parts inventory for "Position hinzufügen".
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )
@@ -170,10 +174,18 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
 
   test('list shows the new status after creating the invoice and going back', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
-    const draft = { ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }), items: [{ id: 'line-1' }], invoice: null }
+    // The detail page edits the lines until the invoice exists, so the order needs a complete line.
+    const draft = {
+      ...createMockSalesOrder({ id: 'so-invoice', order_number: 'SO-2026-1301', status: 'DRAFT' }),
+      items: [{ id: 'line-1', description: 'Ölfilter', quantity: '1', unit_price: '18.00', total: '18.00', tax_rate: 20, picked_quantity: '0' }],
+      invoice: null,
+    }
     let invoiceCreated = false
     const rows = [draft]
     await mockCursorList(page, { path: '/api/sales-orders', rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${draft.id}`), (route) =>
       route.fulfill({ json: { ...draft, status: invoiceCreated ? 'CONFIRMED' : 'DRAFT' } }),
     )
@@ -853,6 +865,8 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     const errors = watchErrors(page)
     const order = {
       ...createMockSalesOrder({ id: 'so-disc', status: 'DRAFT', total_amount: '90.00' }),
+      // An order with an invoice keeps the read-only table; without one the lines are editable.
+      invoice: { id: 'inv-disc-1', invoice_number: 'RE-2026-9', status: 'ISSUED' },
       items: [
         {
           id: 'line-d1',
@@ -996,9 +1010,17 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
   })
 
   test('a refused create (race) shows the message and opens the existing draft', async ({ page }, testInfo) => {
-    const order = { ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }), items: [{ id: 'line-1' }], invoice: null }
+    // The detail page edits the lines until the invoice exists, so the order needs a complete line.
+    const order = {
+      ...createMockSalesOrder({ id: 'so-race', status: 'CONFIRMED' }),
+      items: [{ id: 'line-1', description: 'Ölfilter', quantity: '1', unit_price: '18.00', total: '18.00', tax_rate: 20, picked_quantity: '0' }],
+      invoice: null,
+    }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}/create-invoice`), (route) =>
       route.fulfill({
@@ -1089,10 +1111,13 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
       await expect(page.getByTestId('order-total-gross')).toContainText('118,80')
       await expect(page.getByRole('cell').filter({ hasText: /^USt\.\s*20 %$/ }).or(page.getByRole('cell', { name: '20 %', exact: true }))).toHaveCount(2)
       if (label === '1280') {
-        const description = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.description }).boundingBox())!
-        const qty = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.qty, exact: true }).boundingBox())!
+        // The lines of an order without an invoice are editable and too wide for a table row in this column,
+        // so each line is a card: the description field spans the row instead of collapsing to a column.
+        const description = (await page.locator('#line-0-description').boundingBox())!
+        const qty = (await page.locator('#line-0-quantity').boundingBox())!
         expect(description.width).toBeGreaterThanOrEqual(128)
-        expect(description.x + description.width).toBeLessThanOrEqual(qty.x)
+        expect(qty.y).toBeGreaterThanOrEqual(description.y + description.height)
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       }
       await totals.scrollIntoViewIfNeeded()
       await testInfo.attach(`sales-order-detail-net-vat-gross-de-${label}`, {
@@ -1104,7 +1129,12 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
 
   test('detail columns stay inside the card just above the table breakpoint (1200px)', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 })
-    const order = { ...createMockSalesOrder({ id: 'so-tax-4', total_amount: '99.00' }), items: parts }
+    // An order with an invoice keeps the read-only table; the editable lines are cards at this width.
+    const order = {
+      ...createMockSalesOrder({ id: 'so-tax-4', total_amount: '99.00' }),
+      items: parts,
+      invoice: { id: 'inv-tax-4', invoice_number: 'RE-2026-4', status: 'ISSUED' },
+    }
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )

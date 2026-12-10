@@ -234,6 +234,9 @@
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "tableAria": "Auftragspositionen",
       "orderTotal": "Auftragssumme",
+      "lockedTitle": "Bereits verrechnet",
+      "lockedAria": "Hinweis zu gesperrten Positionen",
+      "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
       "discountLine": "Rabatt {{value}}",
       "subtotal": "Zwischensumme",
       "discountTotal": "Rabatt gesamt"
@@ -270,6 +273,7 @@
       "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
+      "fieldAria": "{{field}}: {{label}}",
       "removeLineAria": "Position {{label}} entfernen",
       "rowNumber": "#",
       "tableAria": "Positionen",

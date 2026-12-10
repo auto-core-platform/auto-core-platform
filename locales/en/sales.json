@@ -234,6 +234,9 @@
       "noItems": "No items on this order.",
       "tableAria": "Order line items",
       "orderTotal": "Order Total",
+      "lockedTitle": "Already invoiced",
+      "lockedAria": "Note on locked lines",
+      "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
       "discountLine": "Discount {{value}}",
       "subtotal": "Subtotal",
       "discountTotal": "Total discount"
@@ -270,6 +273,7 @@
       "stock": {"available": "{{count}} available", "none": "out of stock", "location": "Bin {{location}}"},
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
+      "fieldAria": "{{field}}: {{label}}",
       "removeLineAria": "Remove {{label}}",
       "rowNumber": "#",
       "tableAria": "Line items",

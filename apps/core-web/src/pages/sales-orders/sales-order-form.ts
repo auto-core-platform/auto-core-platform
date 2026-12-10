@@ -25,9 +25,9 @@ export interface SalesOrderForm {
 
 /** Request body of a sales order draft: the form with numeric fields normalized. */
 export type SalesOrderPayload = {
-  customer_id: string
-  vehicle_id: string | null
-  notes: string
+  customer_id?: string
+  vehicle_id?: string | null
+  notes?: string
   items: Array<{
     id?: string
     catalog_item_id?: string
@@ -113,6 +113,33 @@ export function getLineErrors(item: SalesOrderItemForm): SalesOrderLineErrors {
 
 export function hasInvalidLines(items: SalesOrderItemForm[]): boolean {
   return items.some((item) => Object.keys(getLineErrors(item)).length > 0)
+}
+
+/** Form rows of a stored order: every row keeps its server id so autosave updates it in place. */
+export function orderItemsToForm(
+  items: Array<{
+    id: string
+    catalog_item_id?: string | null
+    description: string
+    quantity: number | string
+    unit_price: number | string
+    tax_rate?: number | string | null
+    line_discount_type?: DiscountType | null
+    line_discount_value?: number | string | null
+  }>,
+): SalesOrderItemForm[] {
+  return items.map((item) => ({
+    order_item_id: item.id,
+    ...(item.catalog_item_id ? { catalog_item_id: item.catalog_item_id } : {}),
+    description: item.description,
+    quantity: Number(item.quantity),
+    unit_price: Number(item.unit_price),
+    ...(item.tax_rate == null ? {} : { tax_rate: Number(item.tax_rate) }),
+    // A stored discount has to reach the form, otherwise the next save would clear it.
+    ...(item.line_discount_type && item.line_discount_value != null && String(item.line_discount_value).trim() !== ''
+      ? { line_discount_type: item.line_discount_type, line_discount_value: item.line_discount_value }
+      : {}),
+  }))
 }
 
 /** Plate first, then make and model; empty parts are left out. */
