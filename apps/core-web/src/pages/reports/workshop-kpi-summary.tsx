@@ -130,6 +130,8 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
     productivity: t('workshopKpi.laborPerformance.columns.productivity'),
     sold: t('workshopKpi.laborPerformance.columns.sold'),
     laborNet: t('workshopKpi.laborPerformance.columns.laborNet'),
+    partsNet: t('workshopKpi.laborPerformance.columns.partsNet'),
+    feesNet: t('workshopKpi.laborPerformance.columns.feesNet'),
     orders: t('workshopKpi.laborPerformance.columns.orders'),
   }
   return (
@@ -150,6 +152,8 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
               <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} />
               <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} />
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} />
+              <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
+              <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
               <CardValue label={label.orders} value={String(row.closed_orders)} />
             </dl>
           </li>

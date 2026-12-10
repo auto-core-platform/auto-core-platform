@@ -35,6 +35,7 @@ async function openReport(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 })
   await page.clock.setFixedTime(new Date('2026-12-06T08:00:00+01:00'))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => route.fulfill({ json: report }))
   await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 }
@@ -45,12 +46,17 @@ test.describe('AUT-1973: workshop KPI fees column', () => {
       const browserErrors = collectBrowserErrors(page)
       await openReport(page, width)
 
-      const header = page.getByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.feesNet })
-      await expect(header).toBeVisible()
-      const totalRow = page.getByRole('row').filter({ hasText: '350,00' }).last()
-      await expect(totalRow).toContainText('289,00')
-      await expect(totalRow).toContainText('31,00')
-      await header.scrollIntoViewIfNeeded()
+      const columns = deReports.workshopKpi.laborPerformance.columns
+      // Below xl the report is a card list, from xl on a table; both show labor, parts and fees.
+      const total = width < 1280
+        ? page.getByTestId('kpi-mechanic-card').last()
+        : page.getByRole('row').filter({ hasText: '350,00' }).last()
+      if (width < 1280) await expect(total).toContainText(columns.feesNet)
+      await expect(total).toContainText('350,00')
+      await expect(total).toContainText('289,00')
+      await expect(total).toContainText('31,00')
+      if (width >= 1280) await expect(page.getByRole('columnheader', { name: columns.feesNet })).toBeVisible()
+      await total.scrollIntoViewIfNeeded()
       expect(browserErrors).toEqual([])
       await testInfo.attach(`aut1973-kpi-fees-column-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
