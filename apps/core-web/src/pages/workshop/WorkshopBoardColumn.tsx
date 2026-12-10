@@ -33,6 +33,18 @@ function columnBorderClassName(isReassign: boolean, isOver: boolean) {
   return isOver ? 'border-muted-foreground/60 bg-muted' : 'border-border'
 }
 
+/** Lane classes: pinned unassigned lane, border by drag state, dimmed while the mechanic is on leave (AUT-1868). */
+function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolean; isOver: boolean; onLeave: boolean }) {
+  return [
+    workshopBoardColumnClassName,
+    state.isUnassigned && workshopBoardUnassignedColumnClassName,
+    columnBorderClassName(state.isReassign, state.isOver),
+    state.onLeave && 'opacity-70',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 function ColumnOrderCards({
   orders,
   activeId,
@@ -167,9 +179,7 @@ export function WorkshopBoardColumn({
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={`${workshopBoardColumnClassName} ${
-        isUnassigned ? `${workshopBoardUnassignedColumnClassName} ` : ''
-      }${columnBorderClassName(isReassign, isOver)}${onLeave ? ' opacity-70' : ''}`}
+      className={boardColumnClassName({ isUnassigned, isReassign, isOver, onLeave })}
     >
       <WorkshopBoardColumnHeader
         label={label}

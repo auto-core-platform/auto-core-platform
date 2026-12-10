@@ -488,6 +488,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
           getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
         } as never,
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        SETTINGS as never,
       );
 
       const result = await service.getBoardResources();
