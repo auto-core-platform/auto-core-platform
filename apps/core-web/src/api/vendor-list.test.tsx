@@ -57,6 +57,24 @@ describe('supplier list state (AUT-961)', () => {
     }
   })
 
+  it('WHEN inactive vendors are shown THEN list and count requests carry includeInactive', async () => {
+    const { result } = renderHook(() => useVendorListState(query(), true), { wrapper: wrapper() })
+
+    await waitFor(() => expect(result.current.vendors).toEqual([{ id: 'v-1' }]))
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
+    expect(urls.find((url) => url.pathname === '/api/vendors')?.searchParams.get('includeInactive')).toBe('true')
+    expect(urls.find((url) => url.pathname === '/api/vendors/capped-count')?.searchParams.get('includeInactive')).toBe('true')
+  })
+
+  it('WHEN inactive vendors are not shown THEN no request carries includeInactive', async () => {
+    const { result } = renderHook(() => useVendorListState(query()), { wrapper: wrapper() })
+
+    await waitFor(() => expect(result.current.vendors).toEqual([{ id: 'v-1' }]))
+    for (const url of vi.mocked(fetchWithAuth).mock.calls.map(urlOf)) {
+      expect(url.searchParams.has('includeInactive')).toBe(false)
+    }
+  })
+
   it('WHEN a search is set THEN blocks load in cursor mode with it and a capped count is read', async () => {
     const { result } = renderHook(() => useVendorListState(query({ search: 'nord', sortField: 'name', sortDirection: 'asc' })), {
       wrapper: wrapper(),
