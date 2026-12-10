@@ -31,6 +31,13 @@ const READS: Route[] = [
     method: 'GET',
     path: '/api/vendors/v1/bank-history',
   },
+  {
+    handler: 'payablesByVendor',
+    method: 'GET',
+    path: '/api/vendors/payables',
+  },
+  { handler: 'getPayables', method: 'GET', path: '/api/vendors/v1/payables' },
+  { handler: 'getInvoices', method: 'GET', path: '/api/vendors/v1/invoices' },
 ];
 
 const OPEN_ORDERS_ROUTE: Route = {

@@ -186,6 +186,13 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   'VendorController.findDuplicates': op('vendor.create', BACK_OFFICE, 'tenant'),
   'VendorController.findOne': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.update': op('vendor.update', BACK_OFFICE, 'tenant'),
+  'VendorController.payablesByVendor': op(
+    'vendor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VendorController.getPayables': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'VendorController.getInvoices': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.getArticles': op('vendor.read', BACK_OFFICE_DEMO, 'tenant'),
   'VendorController.getOpenOrders': op(
     'vendor.read',

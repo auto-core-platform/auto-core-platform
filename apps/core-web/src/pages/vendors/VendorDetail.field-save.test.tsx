@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
-import { vendorKeys } from '@/api/vendors'
+import { vendorKeys } from '@/api/vendor-keys'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorDetail from './VendorDetail'

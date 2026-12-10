@@ -1371,6 +1371,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and overdue amount per supplier (AUT-1841) */
+        get: operations["VendorController_payablesByVendor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/duplicates": {
         parameters: {
             query?: never;
@@ -1399,6 +1416,40 @@ export interface paths {
         put: operations["VendorController_update"];
         post?: never;
         delete: operations["VendorController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/payables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and overdue amount of one supplier (AUT-1841) */
+        get: operations["VendorController_getPayables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paged bill history of one supplier (AUT-1841) */
+        get: operations["VendorController_getInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10487,6 +10538,15 @@ export interface components {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        VendorPayablesRowDto: {
+            /** @description Open amount of all posted bills */
+            open_amount: string;
+            /** @description Part of the open amount past its due date */
+            overdue_amount: string;
+            open_count: number;
+            overdue_count: number;
+            vendor_id: string;
+        };
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
@@ -10495,6 +10555,34 @@ export interface components {
         };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+        };
+        VendorPayablesDto: {
+            /** @description Open amount of all posted bills */
+            open_amount: string;
+            /** @description Part of the open amount past its due date */
+            overdue_amount: string;
+            open_count: number;
+            overdue_count: number;
+        };
+        VendorInvoiceRowDto: {
+            id: string;
+            invoice_number: string | null;
+            vendor_invoice_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
+            /** Format: date-time */
+            invoice_date: string;
+            /** Format: date-time */
+            due_date: string;
+            /** @description Decimal string */
+            total_amount: string;
+            /** @description Decimal string; 0.00 unless the bill is posted */
+            open_amount: string;
+            is_overdue: boolean;
+        };
+        VendorInvoicePageDto: {
+            data: components["schemas"]["VendorInvoiceRowDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
         };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -23244,6 +23332,25 @@ export interface operations {
             };
         };
     };
+    VendorController_payablesByVendor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPayablesRowDto"][];
+                };
+            };
+        };
+    };
     VendorController_findDuplicates: {
         parameters: {
             query?: {
@@ -23344,6 +23451,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VendorController_getPayables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPayablesDto"];
+                };
+            };
+        };
+    };
+    VendorController_getInvoices: {
+        parameters: {
+            query?: {
+                openOnly?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorInvoicePageDto"];
+                };
             };
         };
     };

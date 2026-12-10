@@ -547,6 +547,8 @@
     },
     "vendors": {
       "articlesLoadFailed": "Failed to load vendor articles",
+      "invoicesLoadFailed": "Failed to load bills",
+      "payablesLoadFailed": "Failed to load payables",
       "bankHistoryLoadFailed": "Failed to load bank details history"
     },
     "workshop": {

@@ -11,7 +11,7 @@ import { salesOrderKeys } from "@/api/sales-orders";
 import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
 import { vehicleGewaehrleistungKeys, vehicleStockKeys } from "@/api/vehicle-stock";
-import { vendorKeys } from "@/api/vendors";
+import { vendorKeys } from "@/api/vendor-keys";
 import { workshopKeys } from "@/api/workshop";
 import {
   getDashboardSourceKeysForEntityType,
