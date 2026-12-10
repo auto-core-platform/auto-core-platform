@@ -47,6 +47,9 @@ export type DiscountType = NonNullable<Invoice['global_discount_type']>
 export type PurchaseOrder = OpenApiSchemas['PurchaseOrderResponseDto']
 export type PurchaseOrderStatus = PurchaseOrder['status']
 export type PurchaseOrderItem = PurchaseOrder['items'][number]
+export type PurchaseOrderJobReservation = NonNullable<PurchaseOrderItem['job_reservation']>
+export type PartsShortage = OpenApiSchemas['PartsShortageResponseDto']
+export type PartsRequisition = OpenApiSchemas['PartsRequisitionResponseDto']
 export type PurchaseReceipt = OpenApiSchemas['PurchaseReceiptResponseDto']
 
 export type PurchaseInvoice = OpenApiSchemas['PurchaseInvoiceResponseDto']

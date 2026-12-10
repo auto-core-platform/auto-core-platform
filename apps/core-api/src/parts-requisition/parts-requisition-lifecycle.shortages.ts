@@ -45,6 +45,8 @@ export async function fetchShortages(
       item_no: true,
       description: true,
       quantity: true,
+      catalog_item_id: true,
+      catalog_item: { select: { cost_price: true } },
       parts_reservations: {
         where: { tenant_id: tenantId },
         select: {
@@ -63,10 +65,12 @@ export async function fetchShortages(
               id: true,
               order_number: true,
               site_id: true,
+              scheduled_start_at: true,
               vehicle: {
                 select: {
                   make: true,
                   make_brand_id: true,
+                  plate: true,
                 },
               },
             },
