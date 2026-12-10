@@ -1078,7 +1078,8 @@ export type BoardAssignmentTarget = {
 export const boardKeys = {
   all: ['workshop'] as const,
   resources: () => workshopKeys.boardResources(),
-  active: () => workshopKeys.boardActive(),
+  /** Without a day this is the prefix of every board day (invalidation, optimistic patches). */
+  active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
 }
 
 /** Mechanics and bays need `workshop.board.read`; without it no request is sent and the lists stay empty. */
@@ -1095,11 +1096,19 @@ export function useWorkshopResources() {
   })
 }
 
-export function useBoardActive() {
+/**
+ * `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. `includeDone` adds orders
+ * finished that day (status view) and has its own cache entry under the same prefix.
+ */
+export function useBoardActive(date?: string, includeDone = false) {
   return useQuery<BoardActiveResponse>({
-    queryKey: boardKeys.active(),
+    queryKey: includeDone ? [...boardKeys.active(date), 'with-done'] : boardKeys.active(date),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active`)
+      const params = new URLSearchParams()
+      if (date) params.set('date', date)
+      if (includeDone) params.set('includeDone', 'true')
+      const query = params.size > 0 ? `?${params.toString()}` : ''
+      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active${query}`)
       if (!response.ok) throw new Error('Failed to fetch active board')
       return response.json()
     },
@@ -1148,7 +1157,7 @@ export function useAssignBoard() {
           ...(updated.updatedAt !== undefined && { updatedAt: updated.updatedAt }),
         }
       })
-      queryClient.setQueryData<BoardActiveResponse>(boardKeys.active(), (current) => {
+      queryClient.setQueriesData<BoardActiveResponse>({ queryKey: boardKeys.active() }, (current) => {
         if (!current) return current
         return {
           ...current,

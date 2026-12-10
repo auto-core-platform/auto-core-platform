@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -12,6 +16,8 @@ describe('VendorService', () => {
     vendor: {
       create: jest.fn(),
       findUnique: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
       findFirst: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -56,6 +62,7 @@ describe('VendorService', () => {
 
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
+    mockPrisma.vendor.findMany.mockResolvedValue([]);
   });
 
   describe('create', () => {
@@ -184,6 +191,241 @@ describe('VendorService', () => {
     });
   });
 
+  describe('account number unique per tenant (AUT-1833)', () => {
+    const base = {
+      name: 'Bosch Parts Direct',
+      email: 'sales@bosch-parts.com',
+      accountNumber: ' VEND-BOS ',
+    };
+
+    beforeEach(() => {
+      mockPrisma.vendor.findFirst.mockReset();
+      mockPrisma.vendor.findMany.mockReset();
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+    });
+
+    it('answers 409 VENDOR_ACCOUNT_NUMBER_TAKEN naming the existing vendor and does not create', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-existing',
+          name: 'Bosch Parts Direct',
+          account_number: 'vend-bos',
+        },
+      ]);
+
+      const error = await service.create(base).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).getResponse()).toMatchObject({
+        code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+        existingVendorId: 'v-existing',
+        existingVendorName: 'Bosch Parts Direct',
+      });
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-1',
+        account_number: { contains: 'VEND-BOS', mode: 'insensitive' },
+      });
+    });
+
+    it('finds a legacy value with surrounding spaces (existing "VEND-BOS ", new "VEND-BOS")', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-legacy',
+          name: 'Bosch Parts Direct',
+          account_number: 'VEND-BOS ',
+        },
+      ]);
+
+      await expect(
+        service.create({ ...base, accountNumber: 'VEND-BOS' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+          existingVendorId: 'v-legacy',
+          existingVendorName: 'Bosch Parts Direct',
+        },
+      });
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('ignores database matches that only overlap (wildcards, longer numbers)', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        { id: 'v-x', name: 'Other', account_number: 'VEND-01' },
+        { id: 'v-y', name: 'Other', account_number: 'VEND_01-B' },
+      ]);
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({ ...base, accountNumber: 'VEND_01' });
+
+      expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps looking on the next page when the first page holds no exact match', async () => {
+      const filler = Array.from({ length: 100 }, (_, i) => ({
+        id: `f-${i}`,
+        name: 'Filler',
+        account_number: `VEND-BOS-${i}`,
+      }));
+      mockPrisma.vendor.findMany
+        .mockResolvedValueOnce(filler)
+        .mockResolvedValueOnce([
+          { id: 'v-late', name: 'Late', account_number: 'VEND-BOS' },
+        ]);
+
+      await expect(service.create(base)).rejects.toMatchObject({
+        response: { existingVendorId: 'v-late' },
+      });
+      expect(mockPrisma.vendor.findMany.mock.calls[1][0]).toMatchObject({
+        cursor: { id: 'f-99' },
+        skip: 1,
+      });
+    });
+
+    it('stores the trimmed account number when it is free', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create(base);
+
+      expect(
+        mockPrisma.vendor.create.mock.calls[0][0].data.account_number,
+      ).toBe('VEND-BOS');
+    });
+
+    it('maps a lost race at the unique index to the same 409', async () => {
+      mockPrisma.vendor.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: 'v-winner',
+            name: 'Bosch Parts Direct',
+            account_number: 'VEND-BOS',
+          },
+        ]);
+      mockPrisma.vendor.create.mockRejectedValue({ code: 'P2002' });
+
+      await expect(service.create(base)).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+          existingVendorId: 'v-winner',
+        },
+      });
+    });
+
+    it('rethrows other create errors unchanged', async () => {
+      const boom = new Error('db down');
+      mockPrisma.vendor.create.mockRejectedValue(boom);
+
+      await expect(service.create(base)).rejects.toBe(boom);
+    });
+
+    it('update refuses an account number another vendor holds', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValueOnce({
+        id: 'v-1',
+        account_number: 'OLD-1',
+      });
+      mockPrisma.vendor.findMany.mockResolvedValueOnce([
+        { id: 'v-2', name: 'Other', account_number: 'VEND-BOS' },
+      ]);
+
+      await expect(
+        service.update('v-1', { accountNumber: 'VEND-BOS' }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_ACCOUNT_NUMBER_TAKEN',
+          existingVendorId: 'v-2',
+        },
+      });
+      expect(mockPrisma.vendor.update).not.toHaveBeenCalled();
+    });
+
+    it('update keeps an unchanged account number without a lookup (existing duplicates stay editable)', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValueOnce({
+        id: 'v-1',
+        account_number: 'VEND-BOS',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { accountNumber: 'vend-bos', name: 'New' });
+
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+      expect(mockPrisma.vendor.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'v-1' },
+          data: expect.objectContaining({
+            account_number: 'vend-bos',
+            name: 'New',
+          }),
+        }),
+      );
+    });
+
+    it('lists same-name and same-email vendors of the tenant as hints', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-1',
+          name: 'Bosch Parts Direct',
+          email: 'other@x.at',
+          account_number: 'A-1',
+        },
+        {
+          id: 'v-2',
+          name: 'Other',
+          email: 'Sales@Bosch-Parts.com',
+          account_number: 'A-2',
+        },
+      ]);
+
+      const result = await service.findDuplicateCandidates({
+        name: ' bosch parts direct ',
+        email: 'sales@bosch-parts.com',
+      });
+
+      expect(result).toEqual([
+        {
+          id: 'v-1',
+          name: 'Bosch Parts Direct',
+          accountNumber: 'A-1',
+          matchedOn: ['name'],
+        },
+        {
+          id: 'v-2',
+          name: 'Other',
+          accountNumber: 'A-2',
+          matchedOn: ['email'],
+        },
+      ]);
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where.tenant_id).toBe(
+        'tenant-1',
+      );
+    });
+
+    it('drops candidates that only match through LIKE wildcards', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([
+        {
+          id: 'v-1',
+          name: '100X Teile',
+          email: 'a@x.at',
+          account_number: 'A-1',
+        },
+      ]);
+
+      await expect(
+        service.findDuplicateCandidates({ name: '100% Teile' }),
+      ).resolves.toEqual([]);
+    });
+
+    it('returns no hints and does not query for empty input', async () => {
+      await expect(
+        service.findDuplicateCandidates({ name: '  ' }),
+      ).resolves.toEqual([]);
+      expect(mockPrisma.vendor.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('payment terms (AUT-1537)', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 
@@ -252,6 +494,53 @@ describe('VendorService', () => {
     });
   });
 
+  describe('active status (AUT-1835)', () => {
+    it('lists only active vendors unless includeInactive is set', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+
+      await service.findAll();
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toEqual({
+        is_active: true,
+        tenant_id: 'tenant-1',
+      });
+
+      await service.findAll(undefined, true);
+      expect(mockPrisma.vendor.findMany.mock.calls[1][0].where).toEqual({
+        tenant_id: 'tenant-1',
+      });
+    });
+
+    it('applies the active filter to paged lists and their count', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+      mockPrisma.vendor.count.mockResolvedValue(0);
+
+      await service.findAll({ where: { name: 'x' }, skip: 0, take: 10 });
+
+      const where = { name: 'x', is_active: true, tenant_id: 'tenant-1' };
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toEqual(where);
+      expect(mockPrisma.vendor.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('deactivates and reactivates through update', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { isActive: false });
+      expect(mockPrisma.vendor.update.mock.calls[0][0].data.is_active).toBe(
+        false,
+      );
+      await service.update('v-1', { isActive: true });
+      expect(mockPrisma.vendor.update.mock.calls[1][0].data.is_active).toBe(
+        true,
+      );
+    });
+  });
+
   describe('address and VAT ID (AUT-1829)', () => {
     const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
 
@@ -289,8 +578,16 @@ describe('VendorService', () => {
 
     it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
       mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
-      await service.create({ ...base, addressCountry: 'FR', vatId: 'FR12345678901' });
-      await service.create({ ...base, addressCountry: 'GR', vatId: 'EL123456789' });
+      await service.create({
+        ...base,
+        addressCountry: 'FR',
+        vatId: 'FR12345678901',
+      });
+      await service.create({
+        ...base,
+        addressCountry: 'GR',
+        vatId: 'EL123456789',
+      });
       expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(2);
     });
 

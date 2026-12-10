@@ -16,6 +16,7 @@ const vendor = {
   name: 'Lieferant',
   email: 'a@example.test',
   account_number: '70001',
+  is_active: true,
   iban: null,
   bic: null,
   createdAt: '2026-01-01T00:00:00.000Z',

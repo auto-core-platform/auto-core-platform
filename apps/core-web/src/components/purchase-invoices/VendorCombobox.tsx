@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/popover'
 import { useVendors } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
+import { selectableVendors } from '@/lib/selectable-vendors'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 interface VendorComboboxProps {
@@ -38,11 +39,14 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear }: VendorC
 
   const [open, setOpen] = React.useState(false)
   // As a list filter the vendors load once the picker opens or a vendor is applied, not on every list visit.
-  const { data: responseData } = useVendors(undefined, { enabled: !onClear || open || Boolean(value) })
-  
-  const vendors = (Array.isArray(responseData) ? responseData : responseData?.data || []) as Vendor[]
+  // AUT-1835: inactive vendors are not offered for new documents; the one already selected stays visible.
+  const { data: responseData } = useVendors(undefined, { enabled: !onClear || open || Boolean(value), includeInactive: true })
 
-  const selectedVendor = vendors?.find((v) => v.id === value)
+  const allVendors = (Array.isArray(responseData) ? responseData : responseData?.data || []) as Vendor[]
+  // As a list filter (`onClear`) every vendor stays selectable, so the bills of an inactive vendor can still be found.
+  const vendors = onClear ? allVendors : selectableVendors(allVendors, value)
+
+  const selectedVendor = allVendors.find((v) => v.id === value)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formattedHours } from '@/test/format-assertions'
 import WorkshopCapacityPage from './WorkshopCapacityPage'
@@ -10,11 +10,16 @@ import * as authSessionApi from '@/api/auth-session'
 import * as sitesApi from '@/api/sites'
 import { deWorkshop } from '@/test/de-workshop'
 import { i18n } from '@/lib/i18n'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import deHr from '../../../../../locales/de/hr.json'
 
 const cap = deWorkshop.capacity
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
+const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
 
 const dayDefinitions = [
@@ -167,10 +172,16 @@ function createQueryClient() {
   })
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location-search">{location.search}</output>
+}
+
+function renderPage(initialEntry = '/workshop/capacity') {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LocationProbe />
         <WorkshopCapacityPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -185,6 +196,13 @@ function mockCapacity(overrides: Partial<ReturnType<typeof workshopApi.useWorksh
     refetch: vi.fn(),
     ...overrides,
   } as unknown as ReturnType<typeof workshopApi.useWorkshopCapacityWeek>)
+}
+
+function mockHolidays(count: number) {
+  vi.mocked(workshopApi.useWorkshopHolidays).mockReturnValue({
+    isSuccess: true,
+    data: { data: Array.from({ length: count }, (_, index) => ({ id: `h-${index}` })) },
+  } as unknown as ReturnType<typeof workshopApi.useWorkshopHolidays>)
 }
 
 describe('WorkshopCapacityPage', () => {
@@ -204,11 +222,44 @@ describe('WorkshopCapacityPage', () => {
       isPending: false,
     } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
     mockCapacity({})
+    session.role = 'ADMIN'
+    mockHolidays(1)
   })
 
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it.each([
+    ['2026-12-07', '2026-12-07'],
+    ['2026-12-10', '2026-12-07'],
+    ['nonsense', undefined],
+    ['2026-13-45', undefined],
+  ])('AUT-1908: WHEN ?week=%s is in the URL THEN the week %s is requested', (param, expected) => {
+    renderPage(`/workshop/capacity?week=${param}`)
+
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(expected)
+  })
+
+  it('AUT-1908: WHEN the next week is clicked THEN ?week= is written and "this week" clears it', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19')
+
+    fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
+    expect(screen.getByTestId('location-search')).toBeEmptyDOMElement()
+  })
+
+  it('AUT-1908: WHEN a date is typed in the jump field THEN the page jumps to that date\'s week', () => {
+    renderPage()
+
+    const input = screen.getByLabelText(cap.page.jumpToDate)
+    fireEvent.change(input, { target: { value: '10.12.2026' } })
+
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-12-07')
   })
 
   it('renders bays as rows and all seven days as columns', () => {
@@ -507,5 +558,28 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.queryByText(cap.page.overbookedHint)).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('capacity-overbooked-info'))
     expect(screen.getByText(cap.page.overbookedHint)).toBeInTheDocument()
+  })
+
+  it('AUT-1913: WHEN the week year has no holidays THEN the shared hint with the setup link shows for admins', () => {
+    mockHolidays(0)
+    renderPage()
+
+    expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Für 2026 sind keine Feiertage hinterlegt')
+    expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute('href', '/settings/hours')
+  })
+
+  it('AUT-1913: WHEN holidays exist THEN no hint shows', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('holidays-missing')).not.toBeInTheDocument()
+  })
+
+  it('AUT-1913: WHEN the role cannot manage holidays THEN the hint shows without the setup link', () => {
+    mockHolidays(0)
+    session.role = 'SALES'
+    renderPage()
+
+    expect(screen.getByTestId('holidays-missing')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).not.toBeInTheDocument()
   })
 })

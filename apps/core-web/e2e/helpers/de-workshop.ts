@@ -5,6 +5,8 @@ export const DE_WORKSHOP = {
   board: {
     title: deWorkshop.board.title,
     viewMode: deWorkshop.board.viewMode,
+    search: deWorkshop.board.search,
+    day: deWorkshop.board.day,
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
     emptyColumn: deWorkshop.board.emptyColumn,
@@ -30,6 +32,8 @@ export const DE_WORKSHOP = {
   },
   orderHeader: {
     orderInfo: deWorkshop.orderHeader.orderInfo,
+    mileage: deWorkshop.orderHeader.mileage,
+    fuel: deWorkshop.orderHeader.fuel,
   },
   orders: {
     list: {

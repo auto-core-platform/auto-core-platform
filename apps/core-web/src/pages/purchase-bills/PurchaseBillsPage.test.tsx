@@ -31,6 +31,7 @@ const vendor = {
   name: 'Bosch',
   email: 'bosch@example.com',
   account_number: 'A-1',
+  is_active: true,
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',
 }
