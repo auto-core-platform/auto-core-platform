@@ -13,6 +13,7 @@ import {
   SerializedStockTransfer,
   StockTransferWithSitesAndLines,
 } from './stock-transfer-serializer.js';
+import { attachLineAvailability } from './stock-transfer-availability.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
 
 @Injectable()
@@ -100,10 +101,17 @@ export class StockTransferQueryService {
       throw new NotFoundException('Stock transfer not found');
     }
     await attachLineBins(this.prisma, access.tenantId, [transfer]);
-    return serializeStockTransfer(transfer, {
+    const serialized = serializeStockTransfer(transfer, {
       includeSourceBin,
       viewerUserId: access.userId,
     });
+    await attachLineAvailability(
+      this.prisma,
+      access.tenantId,
+      serialized,
+      includeSourceBin,
+    );
+    return serialized;
   }
 
   /** Response reads resolve line bins in one extra query (AUT-909). */

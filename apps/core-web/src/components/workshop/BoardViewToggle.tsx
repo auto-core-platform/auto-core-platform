@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { Wrench, Construction } from 'lucide-react'
+import { Wrench, Construction, Columns3 } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
-export type BoardViewMode = 'mechanic' | 'bay'
+export type BoardViewMode = 'mechanic' | 'bay' | 'status'
 
 interface BoardViewToggleProps {
   value: BoardViewMode
@@ -11,15 +11,15 @@ interface BoardViewToggleProps {
 
 export function BoardViewToggle({ value, onChange }: BoardViewToggleProps) {
   const { t } = useTranslation('workshop')
-  // Pair wraps under 360px so a 320px reflow does not scroll the page; one row from 360px up.
+  // The three options wrap so a 320px reflow does not scroll the page.
   return (
     <ToggleGroup
       type="single"
       value={value}
       onValueChange={(val) => {
-        if (val === 'mechanic' || val === 'bay') onChange(val)
+        if (val === 'mechanic' || val === 'bay' || val === 'status') onChange(val)
       }}
-      className="flex max-w-full flex-wrap rounded-md border border-border bg-card p-0.5 min-[360px]:flex-nowrap"
+      className="flex max-w-full flex-wrap rounded-md border border-border bg-card p-0.5"
     >
       <ToggleGroupItem
         value="mechanic"
@@ -34,6 +34,13 @@ export function BoardViewToggle({ value, onChange }: BoardViewToggleProps) {
       >
         <Construction className="h-3.5 w-3.5" />
         {t('board.viewMode.byBay')}
+      </ToggleGroupItem>
+      <ToggleGroupItem
+        value="status"
+        className="gap-1.5 rounded-sm px-3 py-1.5 text-sm data-[state=on]:bg-foreground data-[state=on]:text-background max-sm:min-h-11 max-sm:px-2"
+      >
+        <Columns3 className="h-3.5 w-3.5" />
+        {t('board.viewMode.byStatus')}
       </ToggleGroupItem>
     </ToggleGroup>
   )
