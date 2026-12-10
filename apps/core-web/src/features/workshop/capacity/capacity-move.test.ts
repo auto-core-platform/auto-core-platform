@@ -4,6 +4,7 @@ import {
   buildCapacityCellPlannerHref,
   buildMoveOptions,
   dayDeltaBetween,
+  dayDeltaToDate,
   listSpaceOnSameDay,
   shiftSchedule,
 } from './capacity-move'
@@ -63,6 +64,13 @@ describe('capacity move helpers', () => {
   it('computes whole-day deltas', () => {
     expect(dayDeltaBetween('2026-12-07', '2026-12-09')).toBe(2)
     expect(dayDeltaBetween('2026-12-09', '2026-12-07')).toBe(-2)
+  })
+
+  it('measures the shift from the order start day, not the cell day (carried-over order)', () => {
+    // Order starts Tue 13.10. but sits in the Wed 14.10. cell.
+    expect(dayDeltaToDate('2026-10-13T06:00:00.000Z', '2026-10-14', 'Europe/Vienna')).toBe(1)
+    expect(dayDeltaToDate('2026-10-13T06:00:00.000Z', '2026-10-15', 'Europe/Vienna')).toBe(2)
+    expect(dayDeltaToDate('2026-10-13T06:00:00.000Z', '2026-10-12', 'Europe/Vienna')).toBe(-1)
   })
 
   it('shifts start and end keeping wall-clock time and duration across a DST change', () => {

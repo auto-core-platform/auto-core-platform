@@ -14,8 +14,8 @@ export type CapacityMoveOptions = {
 export type CapacityMoveRequest = {
   orderId: string
   bayId?: string
-  /** Whole days to shift the schedule by (negative = earlier). */
-  dayDelta: number
+  /** Local day the order should start on; omitted keeps the order's own day. */
+  targetDate?: string
 }
 
 export type CapacitySpaceHint = { name: string; hours: string }
@@ -60,6 +60,11 @@ export function dayDeltaBetween(fromDate: string, toDate: string): number {
   const from = parseLocalDate(fromDate)
   const to = parseLocalDate(toDate)
   return Math.round((Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day)) / 86_400_000)
+}
+
+/** Whole local days from the order's own start day to `targetDate`, which may differ from the cell's day (carried-over orders). */
+export function dayDeltaToDate(startIso: string, targetDate: string, timezone: string): number {
+  return dayDeltaBetween(formatLocalDate(new Date(startIso), timezone), targetDate)
 }
 
 /** New start/end for a schedule shifted by whole local days; keeps the wall-clock time and the duration. */

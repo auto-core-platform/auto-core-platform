@@ -1,5 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { expectNoPageScroll } from './utils/phone-layout'
 
@@ -70,8 +71,10 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
   },
 }
 
-function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number]) {
-  const orders = DEMO_ORDERS[bayName]?.[day.date] ?? []
+type DemoOrders = typeof DEMO_ORDERS
+
+function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], source: DemoOrders = DEMO_ORDERS) {
+  const orders = source[bayName]?.[day.date] ?? []
   const booked = orders.reduce((sum, order) => sum + order.hours, 0)
   return {
     date: day.date,
@@ -107,14 +110,14 @@ function formatHoursDe(hours: number): string {
   return `${String(Math.round(hours * 100) / 100).replace('.', ',')} h`
 }
 
-function dayBookedHours(weekDate: string): number {
-  return Object.values(DEMO_ORDERS).reduce(
+function dayBookedHours(weekDate: string, source: DemoOrders = DEMO_ORDERS): number {
+  return Object.values(source).reduce(
     (sum, byDay) => sum + (byDay[weekDate] ?? []).reduce((daySum, order) => daySum + order.hours, 0),
     0,
   )
 }
 
-function buildWeek(weekStart: string, withUnassigned = true) {
+function buildWeek(weekStart: string, withUnassigned = true, source: DemoOrders = DEMO_ORDERS) {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
     date: addDays(weekStart, index),
@@ -131,7 +134,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
       openTime,
       closeTime,
       capacityHours,
-      bookedHours: dayBookedHours(WEEK_DAYS[dayIndex].date) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
+      bookedHours: dayBookedHours(WEEK_DAYS[dayIndex].date, source) + (withUnassigned && dayIndex === 2 ? UNASSIGNED_ORDER.hours : 0),
       holidayName,
     })),
     unassigned: days.map((day, dayIndex) => {
@@ -160,7 +163,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
       id: `bay-demo-${index + 1}`,
       name,
       sortOrder: index + 1,
-      days: WEEK_DAYS.map((day, dayIndex) => buildCell(name, { ...day, date: days[dayIndex].date })),
+      days: WEEK_DAYS.map((day, dayIndex) => buildCell(name, { ...day, date: days[dayIndex].date }, source)),
     })),
   }
 }
@@ -170,7 +173,7 @@ function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true) {
+async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true, getSource: () => DemoOrders = () => DEMO_ORDERS) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
     const url = new URL(route.request().url())
     requestedUrls.push(url.search)
@@ -178,7 +181,7 @@ async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnas
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildWeek(weekStart, withUnassigned)),
+      body: JSON.stringify(buildWeek(weekStart, withUnassigned, getSource())),
     })
   })
 }
@@ -438,7 +441,7 @@ async function setupPlannerRoutes(page: Page) {
     )
 }
 
-async function attach(page: Page, testInfo: import('@playwright/test').TestInfo, name: string) {
+async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
@@ -524,24 +527,79 @@ const MOVE_ORDER = {
   scheduledEndAt: '2026-10-13T10:30:00.000Z',
 }
 
+// WO-DEMO-206 starts on 13.10. but is carried over into today's (14.10.) cell of Bay 3.
+const CARRIED_ORDER = {
+  id: 'demo-206',
+  bayId: 'bay-demo-3',
+  scheduledStartAt: '2026-10-13T06:00:00.000Z',
+  scheduledEndAt: '2026-10-13T07:00:00.000Z',
+}
+
+const MOVE_ORDERS: Record<string, typeof MOVE_ORDER> = { [MOVE_ORDER.id]: MOVE_ORDER, [CARRIED_ORDER.id]: CARRIED_ORDER }
+const BAY_NAMES: Record<string, string> = { 'bay-demo-1': 'Bay 1', 'bay-demo-2': 'Bay 2', 'bay-demo-3': 'Bay 3' }
+
+/** The demo week after the PATCH: the order sits in the target bay on the target day. */
+function applyMove(source: DemoOrders, orderId: string, patch: { bayId: string; scheduledStartAt: string }): DemoOrders {
+  const next: DemoOrders = JSON.parse(JSON.stringify(source))
+  let moved: DemoOrder | undefined
+  for (const byDay of Object.values(next)) {
+    for (const [date, orders] of Object.entries(byDay)) {
+      const found = orders.find((order) => order.id === orderId)
+      if (found) {
+        moved = found
+        byDay[date] = orders.filter((order) => order !== found)
+      }
+    }
+  }
+  if (!moved) return next
+  const date = patch.scheduledStartAt.slice(0, 10)
+  const bay = BAY_NAMES[patch.bayId]
+  next[bay][date] = [...(next[bay][date] ?? []), { ...moved, start: patch.scheduledStartAt, carriedOverFrom: undefined }]
+  return next
+}
+
 async function setupMoveRoutes(page: Page, patches: Record<string, unknown>[], patchStatus = 200) {
-  await setupCapacityRoutes(page, [])
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/demo-202'), async (route) => {
+  let source: DemoOrders = DEMO_ORDERS
+  await setupCapacityRoutes(page, [], true, () => source)
+  await page.route(/\/api\/workshop\/orders\/demo-\d+(\?.*)?$/, async (route) => {
+    const orderId = new URL(route.request().url()).pathname.split('/').pop() ?? ''
+    const order = MOVE_ORDERS[orderId]
     if (route.request().method() === 'PATCH') {
-      patches.push(route.request().postDataJSON())
+      const patch = route.request().postDataJSON()
+      patches.push(patch)
+      if (patchStatus === 200) source = applyMove(source, orderId, patch)
       await route.fulfill({
         status: patchStatus,
         contentType: 'application/json',
-        body: JSON.stringify(patchStatus === 200 ? { ...MOVE_ORDER, ...route.request().postDataJSON() } : { message: 'Bay is occupied' }),
+        body: JSON.stringify(patchStatus === 200 ? { ...order, ...patch } : { message: 'Bay is occupied' }),
       })
       return
     }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MOVE_ORDER) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
   })
+}
+
+/** The app shell asks for sites and saved views; answer them so flow-error checks see only this flow. */
+async function setupShellRoutes(page: Page) {
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+}
+
+/** Waits until the newest sonner toast is fully faded in, so a screenshot shows it. */
+async function expectToastShown(page: Page, text: string) {
+  const toast = page.locator('[data-sonner-toast][data-visible="true"]').filter({ hasText: text })
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveCSS('opacity', '1')
+  await toast.scrollIntoViewIfNeeded()
 }
 
 test.describe('AUT-1907 capacity cells lead somewhere', () => {
   test('WHEN a free cell is clicked THEN the planner opens on that day with the bay preselected', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await setupShellRoutes(page)
     await setupCapacityRoutes(page, [])
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
@@ -553,6 +611,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await expect(sheet).toBeVisible()
     await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 1' })).toBeVisible()
     await attach(page, testInfo, 'capacity-free-cell-planner-de-1280')
+    expect(errors).toEqual([])
   })
 
   test('WHEN a cell is overbooked THEN it names the bays with room the same day', async ({ page }, testInfo) => {
@@ -562,44 +621,79 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     const hint = page.getByTestId('capacity-space-hint')
     await expect(hint).toHaveCount(1)
     await expect(hint).toHaveText(C.cell.spaceHint.replace('{{bays}}', 'Bay 3 (9,5 h), Bay 1 (3,5 h)'))
+    await hint.scrollIntoViewIfNeeded()
     await attach(page, testInfo, 'capacity-overbooked-space-hint-de-1280')
   })
 
-  test('WHEN a move target bay is chosen from the menu THEN the order is patched to that bay and the week reloads', async ({ page }, testInfo) => {
+  type MoveScenario = { pick: { name: string | RegExp }; patch: Record<string, string>; cell: RegExp }
+
+  async function moveWhere(page: Page, scenario: MoveScenario, onMenuOpen?: () => Promise<void>) {
+    const errors = collectFlowErrors(page)
+    await setupShellRoutes(page)
     const patches: Record<string, unknown>[] = []
     await setupMoveRoutes(page, patches)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
     await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
     await expect(page.getByRole('menuitem', { name: 'Bay 3' })).toBeVisible()
-    await attach(page, testInfo, 'capacity-move-menu-open-de-1280')
-    await page.getByRole('menuitem', { name: 'Bay 3' }).click()
+    await onMenuOpen?.()
+    await page.getByRole('menuitem', scenario.pick).click()
 
-    await expect(page.getByText(C.move.done)).toBeVisible()
+    await expect(page.getByRole('cell', { name: scenario.cell }).getByRole('link', { name: /WO-DEMO-202/ })).toBeVisible()
+    await expectToastShown(page, C.move.done)
     expect(patches).toHaveLength(1)
-    expect(patches[0]).toMatchObject({
-      bayId: 'bay-demo-3',
-      scheduledStartAt: MOVE_ORDER.scheduledStartAt,
-      scheduledEndAt: MOVE_ORDER.scheduledEndAt,
-    })
+    expect(patches[0]).toMatchObject(scenario.patch)
+    return errors
+  }
+
+  test('WHEN a move target bay is chosen from the menu THEN the order is patched to that bay and the week shows it there', async ({ page }, testInfo) => {
+    const errors = await moveWhere(
+      page,
+      {
+        pick: { name: 'Bay 3' },
+        patch: { bayId: 'bay-demo-3', scheduledStartAt: MOVE_ORDER.scheduledStartAt, scheduledEndAt: MOVE_ORDER.scheduledEndAt },
+        cell: /Bay 3, Di\., 13\. Okt/,
+      },
+      () => attach(page, testInfo, 'capacity-move-menu-open-de-1280'),
+    )
     await attach(page, testInfo, 'capacity-move-to-bay-done-de-1280')
+    expect(errors).toEqual([])
   })
 
-  test('WHEN a move target day is chosen THEN start and end shift by whole days', async ({ page }, testInfo) => {
+  test('WHEN a move target day is chosen THEN start and end shift by whole days and the week shows it there', async ({ page }, testInfo) => {
+    const errors = await moveWhere(page, {
+      pick: { name: /Do\., 15\. Okt/ },
+      patch: { bayId: 'bay-demo-2', scheduledStartAt: '2026-10-15T07:00:00.000Z', scheduledEndAt: '2026-10-15T10:30:00.000Z' },
+      cell: /Bay 2, Do\., 15\. Okt/,
+    })
+    await attach(page, testInfo, 'capacity-move-to-day-done-de-1280')
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN a carried-over order is moved THEN the shift is measured from its own start day', async ({ page }, testInfo) => {
     const patches: Record<string, unknown>[] = []
     await setupMoveRoutes(page, patches)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
 
-    await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
-    await page.getByRole('menuitem', { name: /Do\., 15\. Okt/ }).click()
+    // WO-DEMO-206 starts 13.10. but is shown on Wed 14.10.; "Fr., 16. Okt." must become 16.10., not 15.10.
+    await page.getByRole('button', { name: 'WO-DEMO-206 verschieben' }).click()
+    await page.getByRole('menuitem', { name: /Fr\., 16\. Okt/ }).click()
+    await expect(page.getByRole('cell', { name: /Bay 3, Fr\., 16\. Okt/ }).getByRole('link', { name: /WO-DEMO-206/ })).toBeVisible()
+    expect(patches[0]).toMatchObject({ bayId: 'bay-demo-3', scheduledStartAt: '2026-10-16T06:00:00.000Z' })
+    await attach(page, testInfo, 'capacity-move-carried-over-day-de-1280')
+  })
 
-    await expect(page.getByText(C.move.done)).toBeVisible()
-    expect(patches[0]).toMatchObject({
-      bayId: 'bay-demo-2',
-      scheduledStartAt: '2026-10-15T07:00:00.000Z',
-      scheduledEndAt: '2026-10-15T10:30:00.000Z',
-    })
-    await attach(page, testInfo, 'capacity-move-to-day-done-de-1280')
+  test('WHEN a carried-over order is moved to another bay THEN it lands on the day of its cell', async ({ page }, testInfo) => {
+    const patches: Record<string, unknown>[] = []
+    await setupMoveRoutes(page, patches)
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    // WO-DEMO-206 starts 13.10. but is shown on Wed 14.10.: the bay offered for 14.10. must also mean 14.10.
+    await page.getByRole('button', { name: 'WO-DEMO-206 verschieben' }).click()
+    await page.getByRole('menuitem', { name: 'Bay 1' }).click()
+    await expect(page.getByRole('cell', { name: /Bay 1, Mi\., 14\. Okt/ }).getByRole('link', { name: /WO-DEMO-206/ })).toBeVisible()
+    expect(patches[0]).toMatchObject({ bayId: 'bay-demo-1', scheduledStartAt: '2026-10-14T06:00:00.000Z' })
+    await attach(page, testInfo, 'capacity-move-carried-over-bay-de-1280')
   })
 
   test('WHEN the move is refused THEN an error is shown', async ({ page }, testInfo) => {
@@ -609,7 +703,8 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await page.getByRole('button', { name: 'WO-DEMO-202 verschieben' }).click()
     await page.getByRole('menuitem', { name: 'Bay 3' }).click()
 
-    await expect(page.getByText('Bay is occupied').or(page.getByText(C.move.failed))).toBeVisible()
+    await expectToastShown(page, C.move.failed)
+    await expect(page.getByRole('cell', { name: /Bay 2, Di\., 13\. Okt/ }).getByRole('link', { name: /WO-DEMO-202/ })).toBeVisible()
     await attach(page, testInfo, 'capacity-move-failed-de-1280')
   })
 
@@ -621,8 +716,12 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     const trigger = page.getByRole('button', { name: 'WO-DEMO-202 verschieben' })
     await trigger.scrollIntoViewIfNeeded()
     expect((await trigger.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    const planLink = page.getByRole('link', { name: /Bay 1, .*12\. Okt.* im Planer planen/ })
+    expect((await planLink.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await trigger.click()
-    await expect(page.getByRole('menuitem', { name: 'Bay 3' })).toBeVisible()
+    const item = page.getByRole('menuitem', { name: 'Bay 3' })
+    await expect(item).toBeVisible()
+    expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, 'capacity-move-menu-open-de-375')
   })
 })

@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, workshopKeys, workshopOrderDetailQueryOptions } from '@/api/workshop'
-import { shiftSchedule, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
+import { dayDeltaToDate, shiftSchedule, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
 /** Moves an order to another bay and/or day; the API scopes the order to the active tenant and site. */
@@ -14,7 +14,7 @@ export function useCapacityOrderMove(timezone: string) {
   const [movingId, setMovingId] = React.useState<string | null>(null)
 
   const move = React.useCallback(
-    async ({ orderId, bayId, dayDelta }: CapacityMoveRequest) => {
+    async ({ orderId, bayId, targetDate }: CapacityMoveRequest) => {
       setMovingId(orderId)
       try {
         const order = await queryClient.fetchQuery({ ...workshopOrderDetailQueryOptions(orderId), staleTime: 0 })
@@ -23,6 +23,7 @@ export function useCapacityOrderMove(timezone: string) {
           toast.error(t('capacity.move.failed'))
           return
         }
+        const dayDelta = targetDate ? dayDeltaToDate(order.scheduledStartAt, targetDate, timezone) : 0
         const { startIso, endIso } = shiftSchedule(order.scheduledStartAt, order.scheduledEndAt, dayDelta, timezone)
         await updateOrder.mutateAsync({
           id: orderId,

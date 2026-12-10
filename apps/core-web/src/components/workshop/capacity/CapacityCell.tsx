@@ -88,6 +88,7 @@ function CapacityCellOrders({ cell, timezone, moveOptions, movingId = null, onMo
               date={cell.date}
               timezone={timezone}
               options={moveOptions}
+              carriedOver={!!order.carriedOverFrom}
               disabled={movingId === order.orderId}
               onMove={onMove}
             />
