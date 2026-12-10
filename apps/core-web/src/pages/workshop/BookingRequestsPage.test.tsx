@@ -302,7 +302,7 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
 
     const fetchNextPage = mockHistory({ items: [done({})], hasNextPage: true })
     renderPage('/workshop/booking-requests?tab=done')
-    fireEvent.click(screen.getByRole('button', { name: copy.loadMore }))
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
     expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 })

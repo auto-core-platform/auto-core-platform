@@ -2219,8 +2219,7 @@
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",
-    "historyNoMatch": "Keine Treffer",
-    "loadMore": "Mehr laden"
+    "historyNoMatch": "Keine Treffer"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

@@ -2219,8 +2219,7 @@
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",
-    "historyNoMatch": "No matches",
-    "loadMore": "Load more"
+    "historyNoMatch": "No matches"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

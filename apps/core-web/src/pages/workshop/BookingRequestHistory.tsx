@@ -1,16 +1,55 @@
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import {
   useBookingRequestHistory,
   type BookingRequestHistoryItem,
 } from '@/api/online-booking'
+import { LoadMoreButton } from '@/components/list/LoadMoreButton'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
+
+const SEARCH_DEBOUNCE_MS = 300
+
+/** AUT-1891: tab (`tab=done`) and search (`q`) live in the URL, so a view can be bookmarked and survives reload. */
+export function useHistoryView() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'done' ? 'done' : 'open'
+  const q = searchParams.get('q') ?? ''
+  const [draft, setDraft] = useState(q)
+  useEffect(() => {
+    if (draft === q) return undefined
+    const timer = window.setTimeout(() => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (draft.trim()) next.set('q', draft.trim())
+          else next.delete('q')
+          return next
+        },
+        { replace: true },
+      )
+    }, SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [draft, q, setSearchParams])
+  const setTab = (value: string) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        if (value === 'done') next.set('tab', 'done')
+        else next.delete('tab')
+        return next
+      },
+      { replace: true },
+    )
+  return { tab, q, draft, setDraft, setTab }
+}
 
 function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
   const { t } = useTranslation('workshop')
@@ -62,7 +101,7 @@ function HistoryCard({ item }: { item: BookingRequestHistoryItem }) {
   )
 }
 
-export function BookingRequestHistory({ q }: { q: string }) {
+function BookingRequestHistory({ q }: { q: string }) {
   const { t } = useTranslation('workshop')
   const history = useBookingRequestHistory(q)
   if (history.isError && !history.data) {
@@ -93,15 +132,34 @@ export function BookingRequestHistory({ q }: { q: string }) {
         </div>
       )}
       {history.hasNextPage ? (
-        <Button
-          variant="outline"
-          className="max-md:min-h-11"
-          disabled={history.isFetchingNextPage}
-          onClick={() => void history.fetchNextPage()}
-        >
-          {t('bookingRequests.loadMore')}
-        </Button>
+        <LoadMoreButton isLoading={history.isFetchingNextPage} onLoadMore={() => void history.fetchNextPage()} />
       ) : null}
     </div>
+  )
+}
+
+export function BookingRequestDoneTab({
+  q,
+  draft,
+  onDraft,
+}: {
+  q: string
+  draft: string
+  onDraft: (value: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <Input
+        type="search"
+        value={draft}
+        onChange={(event) => onDraft(event.target.value)}
+        placeholder={t('bookingRequests.searchPlaceholder')}
+        aria-label={t('bookingRequests.searchLabel')}
+        maxLength={120}
+        data-testid="booking-requests-search"
+      />
+      <BookingRequestHistory q={q} />
+    </>
   )
 }

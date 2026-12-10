@@ -744,6 +744,44 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(stored.status).toBe('HELD');
   });
 
+  it('Feature flag: WHEN online_booking is off THEN list, accept and reject are denied', async () => {
+    const { id } = await heldRequest();
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: false },
+    });
+    try {
+      const list = await request(app.getHttpServer())
+        .get('/api/online-booking/requests')
+        .set(headers(salesToken))
+        .expect(403);
+      expect(list.body.code).toBe('ONLINE_BOOKING_DISABLED');
+      await post(salesToken, `${id}/accept`).expect(403);
+      await post(salesToken, `${id}/reject`, { reason: 'OTHER' }).expect(403);
+    } finally {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { online_booking_enabled: true },
+      });
+    }
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+  });
+
+  it('Anti-criterion: the decision and expiry services call no mail provider directly', () => {
+    for (const file of [
+      '../src/online-booking/online-booking-decision.service.ts',
+      '../src/online-booking/online-booking-request-expiry.service.ts',
+    ]) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(source).not.toMatch(
+        /nodemailer|smtp|sendgrid|postmark|resend|sendMail/i,
+      );
+    }
+  });
+
   it('AUT-1891: WHEN requests were rejected, expired or accepted THEN the history lists them with status, reason, date and order, filtered by search and cursor', async () => {
     const tag = randomUUID().slice(0, 8).toUpperCase();
     const decidedAt = new Date();
@@ -840,43 +878,5 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     ).toEqual([rejected.id, lapsed.id, expired.id, accepted.id].sort());
 
     await history('', techToken).expect(403);
-  });
-
-  it('Feature flag: WHEN online_booking is off THEN list, accept and reject are denied', async () => {
-    const { id } = await heldRequest();
-    await prisma.tenant.update({
-      where: { id: tenantId },
-      data: { online_booking_enabled: false },
-    });
-    try {
-      const list = await request(app.getHttpServer())
-        .get('/api/online-booking/requests')
-        .set(headers(salesToken))
-        .expect(403);
-      expect(list.body.code).toBe('ONLINE_BOOKING_DISABLED');
-      await post(salesToken, `${id}/accept`).expect(403);
-      await post(salesToken, `${id}/reject`, { reason: 'OTHER' }).expect(403);
-    } finally {
-      await prisma.tenant.update({
-        where: { id: tenantId },
-        data: { online_booking_enabled: true },
-      });
-    }
-    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
-      where: { id, tenant_id: tenantId },
-    });
-    expect(stored.status).toBe('HELD');
-  });
-
-  it('Anti-criterion: the decision and expiry services call no mail provider directly', () => {
-    for (const file of [
-      '../src/online-booking/online-booking-decision.service.ts',
-      '../src/online-booking/online-booking-request-expiry.service.ts',
-    ]) {
-      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
-      expect(source).not.toMatch(
-        /nodemailer|smtp|sendgrid|postmark|resend|sendMail/i,
-      );
-    }
   });
 });
