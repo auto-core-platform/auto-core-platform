@@ -161,7 +161,7 @@ function VendorContactsDialog({ vendor, onSave }: DialogProps) {
 }
 
 /** E-mail, switchboard phone and contact persons as `mailto:`/`tel:` links; edited only through the pencil. */
-export function VendorContactDetails({ vendor, onSave }: { vendor: Vendor; onSave: DialogProps['onSave'] }) {
+export function VendorContactDetails({ vendor, canEdit, onSave }: { vendor: Vendor; canEdit: boolean; onSave: DialogProps['onSave'] }) {
   const { t } = useTranslation('finance')
   const contacts = vendor.contacts ?? []
 
@@ -176,7 +176,7 @@ export function VendorContactDetails({ vendor, onSave }: { vendor: Vendor; onSav
             <div className='text-sm text-muted-foreground'>{t('vendors.detail.contacts.noPhone')}</div>
           )}
         </div>
-        <VendorContactsDialog vendor={vendor} onSave={onSave} />
+        {canEdit && <VendorContactsDialog vendor={vendor} onSave={onSave} />}
       </div>
       <div className='space-y-2 pt-2 border-t'>
         <div className='text-sm font-medium'>{t('vendors.detail.contacts.persons')}</div>

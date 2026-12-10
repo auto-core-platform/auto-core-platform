@@ -79,8 +79,10 @@ export function VendorContactCard({
   failures,
   onRetryField,
   onDismissField,
+  canEdit,
 }: {
   vendor: Vendor
+  canEdit: boolean
   onSaveField: (field: VendorField, value: string) => Promise<void> | void
   onSaveContacts: (payload: VendorContactsSave) => Promise<void>
   failures: Array<{ field: VendorField; value: string }>
@@ -115,9 +117,10 @@ export function VendorContactCard({
             placeholder={t('vendors.detail.vendorNamePlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addVendorName', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorNameAria', { ns: 'finance' })}
+            readOnly={!canEdit}
           />
         </div>
-        <VendorContactDetails vendor={vendor} onSave={onSaveContacts} />
+        <VendorContactDetails vendor={vendor} canEdit={canEdit} onSave={onSaveContacts} />
         <div className='pt-2 border-t'>
           <span className='text-sm font-medium'>{t('vendors.detail.accountNumberLabel', { ns: 'finance' })}</span>
           <div className='mt-1'>
@@ -127,6 +130,7 @@ export function VendorContactCard({
               placeholder={t('vendors.detail.accountNumberPlaceholder', { ns: 'finance' })}
               emptyText={t('vendors.detail.addAccountNumber', { ns: 'finance' })}
               ariaLabel={t('vendors.detail.accountNumberAria', { ns: 'finance' })}
+              readOnly={!canEdit}
             />
           </div>
         </div>
@@ -230,8 +234,10 @@ export function VendorBrandsTab({
   brandIds,
   isUpdating,
   onChange,
+  canEdit,
 }: {
   vendor: Vendor
+  canEdit: boolean
   brandIds: number[]
   isUpdating: boolean
   onChange: (brandIds: number[]) => Promise<void>
@@ -251,6 +257,7 @@ export function VendorBrandsTab({
           value={brandIds}
           onChange={onChange}
           isUpdating={isUpdating}
+          disabled={!canEdit}
           ariaLabel={t('vendors.detail.brandsAria', { ns: 'finance', name: vendor.name })}
         />
         <p className='text-xs text-muted-foreground mt-3'>{t('vendors.detail.brandsHint', { ns: 'finance' })}</p>
