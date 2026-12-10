@@ -245,7 +245,38 @@ export class BoardOrderDto {
   updatedAt!: Date;
 }
 
+export class BoardCompletedOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({
+    type: () => BoardCustomerDto,
+    required: false,
+    nullable: true,
+  })
+  customer?: BoardCustomerDto | null;
+
+  @ApiProperty({ type: () => BoardVehicleDto })
+  vehicle!: BoardVehicleDto;
+
+  @ApiProperty({
+    type: Date,
+    description: 'Last order update, used as the completion time.',
+  })
+  completedAt!: Date;
+}
+
 export class BoardActiveResponseDto {
   @ApiProperty({ type: [BoardOrderDto] })
   data!: BoardOrderDto[];
+
+  @ApiProperty({
+    type: [BoardCompletedOrderDto],
+    description:
+      'Completed orders without a live invoice (ready for pickup); not assignable.',
+  })
+  completed!: BoardCompletedOrderDto[];
 }

@@ -26,6 +26,8 @@ export function PickerlContactCell({
   contactedAt,
   channel,
   actorName,
+  note,
+  followUpOn,
   outcome,
   emDash,
   dimmed,
@@ -33,6 +35,8 @@ export function PickerlContactCell({
   contactedAt: string | null
   channel: PickerlContactChannel | null
   actorName: string | null
+  note?: string | null
+  followUpOn?: string | null
   outcome?: PickerlContactOutcome | null
   emDash: string
   dimmed?: boolean
@@ -56,6 +60,16 @@ export function PickerlContactCell({
       <span className="min-w-0 break-words">
         {dateLabel} · {channelLabel}
         {actorName ? ` · ${actorName}` : ''}
+        {note ? (
+          <span className="block text-xs text-muted-foreground" data-testid="pickerl-contact-note">
+            {note}
+          </span>
+        ) : null}
+        {followUpOn ? (
+          <span className="block text-xs font-medium" data-testid="pickerl-contact-follow-up">
+            {t('pickerlDue.followUpLabel', { date: formatDate(followUpOn) })}
+          </span>
+        ) : null}
         {outcome && (
           <span
             data-testid="pickerl-contact-outcome"

@@ -11,6 +11,7 @@ import {
   PageContainerWithBreadcrumbs,
 } from '@/components/layout/PageBreadcrumbs'
 
+vi.mock('@/components/online-booking/OpenBookingRequestsHint', () => ({ OpenBookingRequestsHint: () => null }))
 vi.mock('@/api/customers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/customers')>()
   return {
