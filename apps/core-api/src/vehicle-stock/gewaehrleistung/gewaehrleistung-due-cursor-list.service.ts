@@ -13,6 +13,7 @@ import {
   resolveGewaehrleistungDueCursorSort,
   type GewaehrleistungDueCursorQuery,
 } from './gewaehrleistung-due-cursor.js';
+import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
 
@@ -57,6 +58,8 @@ export class GewaehrleistungDueCursorListService {
               tenantId,
               siteId,
               query,
+              new Date(),
+              query.followUpStand,
             ),
           },
           {
@@ -76,7 +79,11 @@ export class GewaehrleistungDueCursorListService {
         );
         return {
           ...page,
-          data: await this.contact.withPhoneConsent(tenantId, page.data),
+          data: await attachFollowUpState(
+            tx,
+            { tenantId, siteId },
+            await this.contact.withPhoneConsent(tenantId, page.data),
+          ),
         };
       },
     );
@@ -86,7 +93,11 @@ export class GewaehrleistungDueCursorListService {
   cappedListCount(
     query: Pick<
       GewaehrleistungDueCursorQuery,
-      'endsWithinDays' | 'expiredWithinDays' | 'page' | 'pageSize'
+      | 'endsWithinDays'
+      | 'expiredWithinDays'
+      | 'followUpStand'
+      | 'page'
+      | 'pageSize'
     >,
     scopeContextHeader: string | undefined,
   ) {
@@ -98,7 +109,13 @@ export class GewaehrleistungDueCursorListService {
         return cappedGewaehrleistungDueListCount(
           tx,
           { tenantId, siteId },
-          buildGewaehrleistungDueCursorWhere(tenantId, siteId, query),
+          buildGewaehrleistungDueCursorWhere(
+            tenantId,
+            siteId,
+            query,
+            new Date(),
+            query.followUpStand,
+          ),
         );
       },
     );
