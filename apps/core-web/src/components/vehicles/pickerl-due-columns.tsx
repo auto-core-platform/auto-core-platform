@@ -1,4 +1,5 @@
 import type { components } from '@/api/generated/openapi'
+import type { PickerlHideReason } from '@/api/vehicles'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { format } from 'date-fns'
@@ -9,6 +10,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { PickerlStatusBadge } from './PickerlStatusBadge'
 import { formatIsoDateOnly } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import {
   PickerlContactCell,
@@ -36,6 +38,14 @@ export type PickerlDueRow = {
   phone: string
   email: string
   openPickerlOrder: { id: string; order_number: string } | null
+  hidden: PickerlHiddenInfo | null
+}
+
+export type PickerlHiddenInfo = {
+  reason: PickerlHideReason
+  note: string | null
+  hiddenAt: string
+  hiddenBy: string | null
 }
 
 export type PickerlDueQueryParams = {
@@ -43,6 +53,7 @@ export type PickerlDueQueryParams = {
   status?: string
   contacted?: ContactedFilter
   contactedDays?: number
+  hidden?: 'only'
   search?: string
   page?: number
   pageSize?: number
@@ -67,6 +78,9 @@ export function buildPickerlDueQueryParams(
   const statusFilter = columnFilters.find((f) => f.id === 'status')
   if (statusFilter?.value) {
     params.status = statusFilter.value as string
+  }
+  if (columnFilters.some((f) => f.id === 'hidden' && f.value === 'only')) {
+    params.hidden = 'only'
   }
   const contactedFilter = columnFilters.find((f) => f.id === 'contacted')
   if (contactedFilter?.value) {
@@ -124,7 +138,36 @@ export function mapPickerlDueRow(
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
+    hidden: vehicle.pickerl_hidden
+      ? {
+          reason: vehicle.pickerl_hidden.reason,
+          note: vehicle.pickerl_hidden.note,
+          hiddenAt: formatDate(vehicle.pickerl_hidden.hidden_at),
+          hiddenBy: vehicle.pickerl_hidden.hidden_by,
+        }
+      : null,
   }
+}
+
+function PickerlHiddenCell({
+  hidden,
+  t,
+  emDash,
+}: {
+  hidden: PickerlHiddenInfo | null
+  t: TFunction<'vehicles'>
+  emDash: string
+}) {
+  if (!hidden) return <span>{emDash}</span>
+  return (
+    <div className="space-y-0.5">
+      <div>{t(`pickerlDue.hideDialog.reasons.${hidden.reason}`)}</div>
+      <div className="text-xs text-muted-foreground">
+        {t('pickerlDue.hiddenMeta', { by: hidden.hiddenBy ?? emDash, date: hidden.hiddenAt })}
+      </div>
+      {hidden.note ? <div className="text-xs text-muted-foreground">{hidden.note}</div> : null}
+    </div>
+  )
 }
 
 function remainingText(t: TFunction<'vehicles'>, days: number): string {
@@ -139,6 +182,8 @@ export function buildPickerlDueColumns({
   onRecordPickerl,
   onOpenOrder,
   onCreateOrder,
+  onHide,
+  onUnhide,
 }: {
   t: TFunction<'vehicles'>
   emDash: string
@@ -147,6 +192,8 @@ export function buildPickerlDueColumns({
   onRecordPickerl: (vehicleId: string) => void
   onOpenOrder: (orderId: string) => void
   onCreateOrder: (vehicleId: string) => void
+  onHide: (row: PickerlDueRow) => void
+  onUnhide: (vehicleId: string) => void
 }): ColumnDef<PickerlDueRow>[] {
   const dim = (row: PickerlDueRow) =>
     cn(!row.phoneConsentAllowed && 'text-muted-foreground opacity-60')
@@ -270,6 +317,14 @@ export function buildPickerlDueColumns({
       cell: ({ row }) => <span className={dim(row.original)}>{row.original.email}</span>,
     },
     {
+      id: 'hidden',
+      enableSorting: false,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pickerlDue.columns.hidden')} />
+      ),
+      cell: ({ row }) => <PickerlHiddenCell hidden={row.original.hidden} t={t} emDash={emDash} />,
+    },
+    {
       id: 'actions',
       enableSorting: false,
       cell: ({ row }) => (
@@ -279,7 +334,18 @@ export function buildPickerlDueColumns({
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}
         >
-          {canManagePickerl ? (
+          {canManagePickerl && row.original.hidden ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-sm:min-h-11"
+              data-action-id={ENTITY_ACTION_IDS.vehiclePickerlUnhide}
+              onClick={() => onUnhide(row.original.id)}
+            >
+              {t('pickerlDue.unhideAction')}
+            </Button>
+          ) : null}
+          {canManagePickerl && !row.original.hidden ? (
             <>
               <Button
                 variant="outline"
@@ -317,6 +383,15 @@ export function buildPickerlDueColumns({
                   {t('pickerlDue.createOrder')}
                 </Button>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-sm:min-h-11"
+                data-action-id={ENTITY_ACTION_IDS.vehiclePickerlHide}
+                onClick={() => onHide(row.original)}
+              >
+                {t('pickerlDue.hideAction')}
+              </Button>
             </>
           ) : null}
         </div>
