@@ -62,6 +62,8 @@ async function openCreateDialog(page: Page) {
   const dialog = page.getByRole('dialog', { name: deVehicles.dialog.addTitle })
   await dialog.getByLabel(deVehicles.dialog.make).fill('Opel')
   await dialog.getByLabel(deVehicles.dialog.model).fill('Corsa')
+  // The build year is a required field and starts empty, so a create without it never reaches the guard.
+  await dialog.getByRole('spinbutton', { name: deVehicles.dialog.year }).fill('2019')
   return dialog
 }
 
