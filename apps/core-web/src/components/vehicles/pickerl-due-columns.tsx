@@ -113,6 +113,30 @@ function formatCustomerName(
   return `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()
 }
 
+function mapLastContact(vehicle: components['schemas']['VehicleResponseDto']) {
+  return {
+    lastContactedAt: vehicle.last_contacted_at ?? null,
+    lastContactChannel:
+      (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
+    lastContactBy: vehicle.last_contact_by ?? null,
+    lastContactNote: vehicle.last_contact_note ?? null,
+    followUpOn: vehicle.follow_up_on ?? null,
+    lastContactOutcome: vehicle.last_contact_outcome ?? null,
+  }
+}
+
+function mapHiddenInfo(
+  hidden: components['schemas']['VehicleResponseDto']['pickerl_hidden'],
+): PickerlHiddenInfo | null {
+  if (!hidden) return null
+  return {
+    reason: hidden.reason,
+    note: hidden.note,
+    hiddenAt: formatDate(hidden.hidden_at),
+    hiddenBy: hidden.hidden_by,
+  }
+}
+
 export function mapPickerlDueRow(
   vehicle: components['schemas']['VehicleResponseDto'],
   emDash: string,
@@ -135,25 +159,12 @@ export function mapPickerlDueRow(
     lastInspection: lastInspectedOn
       ? format(new Date(`${lastInspectedOn}T00:00:00.000Z`), 'PP')
       : null,
-    lastContactedAt: vehicle.last_contacted_at ?? null,
-    lastContactChannel:
-      (vehicle.last_contact_channel as PickerlContactChannel | null | undefined) ?? null,
-    lastContactBy: vehicle.last_contact_by ?? null,
-    lastContactNote: vehicle.last_contact_note ?? null,
-    followUpOn: vehicle.follow_up_on ?? null,
-    lastContactOutcome: vehicle.last_contact_outcome ?? null,
+    ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
-    hidden: vehicle.pickerl_hidden
-      ? {
-          reason: vehicle.pickerl_hidden.reason,
-          note: vehicle.pickerl_hidden.note,
-          hiddenAt: formatDate(vehicle.pickerl_hidden.hidden_at),
-          hiddenBy: vehicle.pickerl_hidden.hidden_by,
-        }
-      : null,
+    hidden: mapHiddenInfo(vehicle.pickerl_hidden),
   }
 }
 
