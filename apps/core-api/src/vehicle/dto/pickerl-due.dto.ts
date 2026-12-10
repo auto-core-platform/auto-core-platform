@@ -48,10 +48,30 @@ export class PickerlDueDto {
   due_month!: string | null;
 
   @ApiProperty({
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
+    enum: ['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'],
     enumName: 'PickerlDueStatus',
   })
-  status!: 'OK' | 'DUE_SOON' | 'OVERDUE' | 'UNKNOWN';
+  status!: 'OK' | 'DUE_SOON' | 'IN_GRACE' | 'OVERDUE' | 'UNKNOWN';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description:
+      'Last day the sticker is still tolerated (YYYY-MM-DD, 2027 cap included); null while UNKNOWN',
+    example: '2026-12-31',
+  })
+  latest_valid_until?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    description:
+      'Days left until latest_valid_until; set only while DUE_SOON or IN_GRACE',
+    example: 25,
+  })
+  days_remaining?: number | null;
 
   @ApiProperty()
   rule_id!: string;

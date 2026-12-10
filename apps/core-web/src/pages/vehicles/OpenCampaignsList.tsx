@@ -13,9 +13,11 @@ import { Label } from '@/components/ui/label'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import { translateEnum } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
+import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
 
 const PAGE_SIZE = 25
 
@@ -69,6 +71,7 @@ function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] 
         <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
         {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
         <span className='break-words font-medium'>{row.title}</span>
+        {row.status !== 'OPEN' ? <Badge variant='secondary'>{translateEnum('vehicleNoticeStatus', row.status)}</Badge> : null}
       </div>
       <CampaignDue row={row} />
       <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
@@ -133,6 +136,8 @@ function useCampaignFilters() {
   // The code lives in the URL so a palette hit works while the list is already open.
   const code = searchParams.get('code') ?? ''
   const [make, setMake] = useState('')
+  const [actionRef, setActionRef] = useState<string | undefined>()
+  const [state, setState] = useState<OpenCampaignStateFilter>()
   const [page, setPage] = useState(1)
   const [seenCode, setSeenCode] = useState(code)
   if (seenCode !== code) {
@@ -157,6 +162,8 @@ function useCampaignFilters() {
     search: search.trim() || undefined,
     external_ref: code.trim() || undefined,
     make: make.trim() || undefined,
+    action_ref: actionRef,
+    state,
     page,
     limit: PAGE_SIZE,
   }
@@ -167,6 +174,13 @@ function useCampaignFilters() {
     make,
     page,
     filters,
+    actionRef,
+    state,
+    onAction: (ref: string | undefined) => {
+      setActionRef(ref)
+      setPage(1)
+    },
+    onState: setFilter((value) => setState(stateFromSelectValue(value))),
     onCode: setFilter(setCode),
     onMake: setFilter(setMake),
     onPage: (delta: -1 | 1) => setPage((current) => current + delta),
@@ -177,11 +191,13 @@ function CampaignsStatus({
   isError,
   isLoading,
   isEmpty,
+  filtered,
   onRetry,
 }: {
   isError: boolean
   isLoading: boolean
   isEmpty: boolean
+  filtered: boolean
   onRetry: () => void
 }) {
   const { t } = useTranslation('vehicles')
@@ -196,7 +212,7 @@ function CampaignsStatus({
   }
   return isEmpty ? (
     <Empty>
-      <EmptyDescription>{t('openCampaigns.empty')}</EmptyDescription>
+      <EmptyDescription>{t(filtered ? 'openCampaigns.emptyState' : 'openCampaigns.empty')}</EmptyDescription>
     </Empty>
   ) : null
 }
@@ -207,7 +223,7 @@ export default function OpenCampaignsList() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const { search, onSearch, code, make, page, filters, onCode, onMake, onPage } = useCampaignFilters()
+  const { search, onSearch, code, make, page, filters, actionRef, state, onAction, onState, onCode, onMake, onPage } = useCampaignFilters()
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
@@ -224,11 +240,24 @@ export default function OpenCampaignsList() {
         />
         <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
         <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
+        <StateSelect value={state} onChange={onState} />
       </div>
+      <OpenCampaignsSummary
+        actions={query.data?.actions ?? []}
+        actionsTotal={query.data?.actions_total ?? 0}
+        selectedRef={actionRef}
+        onSelect={onAction}
+      />
+      {query.isSuccess ? (
+        <p className='text-sm text-muted-foreground' data-testid='open-campaigns-total'>
+          {t('openCampaigns.total', { count: query.data.total })}
+        </p>
+      ) : null}
       <CampaignsStatus
         isError={query.isError}
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
+        filtered={state !== undefined || actionRef !== undefined || [search, code, make].some((value) => value.trim() !== '')}
         onRetry={() => void query.refetch()}
       />
       <ul className='space-y-3' data-testid='open-campaigns-list'>

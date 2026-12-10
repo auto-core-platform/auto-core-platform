@@ -270,8 +270,19 @@ export function canCreateBillFromPurchaseOrder(access: Access | null | undefined
   return can(access, 'purchase.invoice.create')
 }
 
-export function canManageVendors(access: Access | null | undefined): boolean {
-  return isSignedInMember(access) && !isMechanicProfile(access)
+/** Mirrors backend `vendor.create` (AUT-1827): reading vendors alone offers no "new vendor" entry. */
+export function canCreateVendor(access: Access | null | undefined): boolean {
+  return can(access, 'vendor.create')
+}
+
+/** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
+export function canUpdateVendor(access: Access | null | undefined): boolean {
+  return can(access, 'vendor.update')
+}
+
+/** Mirrors backend `vendor.delete`. */
+export function canDeleteVendor(access: Access | null | undefined): boolean {
+  return can(access, 'vendor.delete')
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
