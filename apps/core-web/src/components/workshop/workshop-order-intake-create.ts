@@ -207,18 +207,19 @@ async function registeredVehicleForIntake(deps: IntakeCreateDeps): Promise<Exist
   return vehicle
 }
 
-async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeCreateDeps): Promise<void> {
-  const payload: CreateOrderPayload = {
+function intakeOrderPayload(vehicle: ExistingVehicle, deps: IntakeCreateDeps): CreateOrderPayload {
+  const pickerl = deps.activeTab === 'existing' && deps.pickerlMode
+  return {
     customerId: vehicle.customer?.id ?? '',
     vehicleId: vehicle.id,
-    ...(deps.activeTab === 'existing' && deps.pickerlMode
-      ? {
-          ...deps.orderPayload,
-          createPickerlTask: true,
-          ...(deps.confirmPickerlOtherSite ? { confirmPickerlOtherSite: true } : {}),
-        }
-      : deps.orderPayload),
+    ...deps.orderPayload,
+    ...(pickerl && { createPickerlTask: true }),
+    ...(pickerl && deps.confirmPickerlOtherSite && { confirmPickerlOtherSite: true }),
   }
+}
+
+async function createResolvedIntakeOrder(vehicle: ExistingVehicle, deps: IntakeCreateDeps): Promise<void> {
+  const payload = intakeOrderPayload(vehicle, deps)
   const successMessage =
     deps.pickerlMode && deps.activeTab === 'existing' ? deps.messages.pickerlOpened : deps.messages.orderCreated
   const pendingLocalId = startPendingWorkshopOrder(vehicle, payload, deps.pendingCallbacks)

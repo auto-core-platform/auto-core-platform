@@ -170,6 +170,40 @@ function usePickerlDueDefaults(
   return { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount }
 }
 
+type PickerlDueColumnsArgs = {
+  hiddenView: boolean
+  canManagePickerl: boolean
+  emDash: string
+  t: Parameters<typeof buildPickerlDueColumns>[0]['t']
+  unhide: Parameters<typeof buildPickerlDueColumns>[0]['onUnhide']
+  setHideVehicle: (row: PickerlDueRow | null) => void
+  setContactVehicle: (row: PickerlDueRow | null) => void
+  setRecordPickerlVehicleId: (id: string | null) => void
+  setIntakeVehicleId: (id: string | null) => void
+}
+
+function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
+  const { hiddenView, canManagePickerl, emDash, t, unhide } = args
+  const { setHideVehicle, setContactVehicle, setRecordPickerlVehicleId, setIntakeVehicleId } = args
+  const openOrder = useOpenPickerlOrder()
+  const columns = useMemo(
+    () =>
+      buildPickerlDueColumns({
+        onHide: setHideVehicle,
+        onUnhide: unhide,
+        t,
+        emDash,
+        canManagePickerl,
+        onRecordContact: setContactVehicle,
+        onRecordPickerl: setRecordPickerlVehicleId,
+        onOpenOrder: openOrder.request,
+        onCreateOrder: setIntakeVehicleId,
+      }).filter((column) => hiddenView || column.id !== 'hidden'),
+    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicleId, t, unhide],
+  )
+  return { columns, openOrder }
+}
+
 export default function PickerlDueList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -208,7 +242,6 @@ export default function PickerlDueList() {
 
   const [recordPickerlVehicleId, setRecordPickerlVehicleId] = useState<string | null>(null)
   const [intakeVehicleId, setIntakeVehicleId] = useState<string | null>(null)
-  const openOrder = useOpenPickerlOrder()
   const [contactVehicle, setContactVehicle] = useState<PickerlDueRow | null>(null)
   const [hideVehicle, setHideVehicle] = useState<PickerlDueRow | null>(null)
   const unhide = useUnhidePickerlAction()
@@ -223,21 +256,17 @@ export default function PickerlDueList() {
   const getRowContextActions = (row: PickerlDueRow) =>
     pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide })
 
-  const columns = useMemo(
-    () =>
-      buildPickerlDueColumns({
-        onHide: setHideVehicle,
-        onUnhide: unhide,
-        t,
-        emDash,
-        canManagePickerl,
-        onRecordContact: setContactVehicle,
-        onRecordPickerl: setRecordPickerlVehicleId,
-        onOpenOrder: openOrder.request,
-        onCreateOrder: setIntakeVehicleId,
-      }).filter((column) => hiddenView || column.id !== 'hidden'),
-    [canManagePickerl, emDash, hiddenView, openOrder.request, t, unhide],
-  )
+  const { columns, openOrder } = usePickerlDueColumns({
+    hiddenView,
+    canManagePickerl,
+    emDash,
+    t,
+    unhide,
+    setHideVehicle,
+    setContactVehicle,
+    setRecordPickerlVehicleId,
+    setIntakeVehicleId,
+  })
 
   return (
     <div className="space-y-6">
