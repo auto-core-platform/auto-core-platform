@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import type { DocumentBrandAsset } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
@@ -14,6 +15,7 @@ import {
   validateBrandAssetBytes,
 } from './document-branding-upload-validation.js';
 
+const logger = new Logger('DocumentBrandingUploadWorkerValidate');
 const VALIDATION_LEASE_MS = 15 * 60 * 1000;
 
 type PublishedGeneration = {
@@ -105,19 +107,15 @@ export async function runUploadWorkerValidation(params: {
         });
       }
     }
-    const rootKey = `tenants/${tenantId}/legal-entities/${current.legal_entity_id}/document-branding`;
-    const extension =
-      current.detected_mime_type === 'application/pdf' ? 'pdf' : 'png';
-    const objectKey = `${rootKey}/assets/${assetId}.${extension}`;
-    const stored = await storage.storeImmutable({
+    const { objectKey, previewObjectKey } = fixedObjectKeys(current);
+    const stored = await storage.storeImmutableOrAdopt({
       objectKey,
       bytes: validated.bytes,
       contentType: current.detected_mime_type ?? 'application/octet-stream',
     });
     published = { ...stored, objectKey };
     if (validated.pagePreviewPng) {
-      const previewObjectKey = `${rootKey}/assets/${assetId}-page1.png`;
-      const previewStored = await storage.storeImmutable({
+      const previewStored = await storage.storeImmutableOrAdopt({
         objectKey: previewObjectKey,
         bytes: validated.pagePreviewPng,
         contentType: 'image/png',
@@ -185,7 +183,7 @@ export async function runUploadWorkerValidation(params: {
     }
     if (readyPersisted) throw error;
     if (isBrandAssetValidationError(error)) {
-      await prisma.documentBrandAsset.updateMany({
+      const rejected = await prisma.documentBrandAsset.updateMany({
         where: {
           id: assetId,
           tenant_id: tenantId,
@@ -199,10 +197,13 @@ export async function runUploadWorkerValidation(params: {
           validation_lease_until: null,
         },
       });
+      if (rejected.count === 1) {
+        await removeFixedObjects(storage, current, published?.bucket);
+      }
       return { state: 'REJECTED' };
     }
     const exhausted = current.validation_attempt_count + 1 >= 3;
-    await prisma.documentBrandAsset.updateMany({
+    const failed = await prisma.documentBrandAsset.updateMany({
       where: {
         id: assetId,
         tenant_id: tenantId,
@@ -218,7 +219,41 @@ export async function runUploadWorkerValidation(params: {
         validation_lease_until: null,
       },
     });
+    if (exhausted && failed.count === 1) {
+      await removeFixedObjects(storage, current, published?.bucket);
+    }
     throw error;
+  }
+}
+
+function fixedObjectKeys(current: DocumentBrandAsset) {
+  const rootKey = `tenants/${current.tenant_id}/legal-entities/${current.legal_entity_id}/document-branding`;
+  const extension =
+    current.detected_mime_type === 'application/pdf' ? 'pdf' : 'png';
+  return {
+    objectKey: `${rootKey}/assets/${current.id}.${extension}`,
+    previewObjectKey: `${rootKey}/assets/${current.id}-page1.png`,
+  };
+}
+
+/** Best-effort: a REJECTED asset has no DB reference to leftover objects. */
+async function removeFixedObjects(
+  storage: DocumentBrandingAssetStorage,
+  current: DocumentBrandAsset,
+  publishedBucket: string | undefined,
+) {
+  const bucket =
+    publishedBucket ?? process.env.DOCUMENT_BRANDING_BUCKET?.trim();
+  if (!bucket) return;
+  const { objectKey, previewObjectKey } = fixedObjectKeys(current);
+  for (const key of [objectKey, previewObjectKey]) {
+    try {
+      await storage.deleteObjectIfPresent(bucket, key);
+    } catch (cleanupError) {
+      logger.warn(
+        `Could not remove leftover branding object ${key}: ${String(cleanupError)}`,
+      );
+    }
   }
 }
 
