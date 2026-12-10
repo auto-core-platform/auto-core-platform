@@ -134,11 +134,12 @@ test.describe('AUT-1852: Workshop board reassign column', () => {
     await testInfo.attach('aut-1869-unassign-done-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('AUT-1869: WHEN an order has no mechanic and no bay THEN the Zuweisen menu has no remove entries', async ({ page }) => {
+  test('AUT-1869: WHEN an order has no mechanic and no bay THEN the Zuweisen menu has no remove entries', async ({ page }, testInfo) => {
     await setup(page)
     await page.getByTestId('workshop-order-card-o4').getByRole('button', { name: workshopOrderAssignAria('WO-4') }).click()
     await expect(page.getByTestId(`assign-mechanic-${ACTIVE_ID}`)).toBeVisible()
     await expect(page.getByTestId('unassign-mechanic')).toHaveCount(0)
     await expect(page.getByTestId('unassign-bay')).toHaveCount(0)
+    await testInfo.attach('aut-1869-unassign-none-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
