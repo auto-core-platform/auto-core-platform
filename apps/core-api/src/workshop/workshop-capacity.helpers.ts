@@ -331,6 +331,10 @@ export function plannedLaborHoursOnDay(
   week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
   day: string,
 ): number {
+  // Finished orders (the board's status view lists them too) never load a day.
+  if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS'].includes(order.status)) {
+    return 0;
+  }
   if (order.scheduled_start_at === null && order.status === 'SCHEDULED') {
     return 0;
   }

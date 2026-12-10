@@ -1097,12 +1097,18 @@ export function useWorkshopResources(date?: string) {
   })
 }
 
-/** `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. */
-export function useBoardActive(date?: string) {
+/**
+ * `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. `includeDone` adds orders
+ * finished that day (status view) and has its own cache entry under the same prefix.
+ */
+export function useBoardActive(date?: string, includeDone = false) {
   return useQuery<BoardActiveResponse>({
-    queryKey: boardKeys.active(date),
+    queryKey: includeDone ? [...boardKeys.active(date), 'with-done'] : boardKeys.active(date),
     queryFn: async () => {
-      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const params = new URLSearchParams()
+      if (date) params.set('date', date)
+      if (includeDone) params.set('includeDone', 'true')
+      const query = params.size > 0 ? `?${params.toString()}` : ''
       const response = await fetchWithAuth(`${WORKSHOP_API}/board/active${query}`)
       if (!response.ok) throw new Error('Failed to fetch active board')
       return response.json()

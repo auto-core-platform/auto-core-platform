@@ -175,8 +175,18 @@
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
-      "byBay": "By Bay"
+      "byBay": "By Bay",
+      "byStatus": "By Status"
     },
+    "statusColumns": {
+      "scheduled": "Scheduled",
+      "intake": "Check-in",
+      "inProgress": "In progress",
+      "waiting": "Waiting",
+      "done": "Done"
+    },
+    "statusWaitingHintAria": "Waiting hint",
+    "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
     "unassigned": "Unassigned",
     "loadError": {
       "title": "Could not load board"
@@ -919,18 +929,17 @@
     }
   },
   "estimateSend": {
-    "title": "Send version {{version}} to customer?",
+    "title": "Hand over version {{version}}?",
     "description": "Sending freezes the job as a snapshot. Later job changes apply only after a new version.",
     "recipient": "Recipient:",
     "validity": "Validity:",
     "validityValue": "valid 14 days from send",
-    "notifyEmail": "Send by email to customer",
     "emailMissing": "Customer email is missing for email send.",
-    "recordOnly": "Send is recorded on the job only. No email is sent.",
     "emailConfirmed": "The customer provided this email for job communication.",
     "cancel": "Cancel",
+    "sendEmail": "Send by email",
+    "printHandOver": "Print and hand over",
     "sending": "Sending…",
-    "send": "Send",
     "genericError": "Could not send estimate.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
@@ -1105,6 +1114,7 @@
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
+      "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
@@ -1609,6 +1619,11 @@
     "reviseAndSend": "Send revised estimate",
     "versionDraftSubline": "Draft · not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
+    "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
+    "sentChannel": {
+      "EMAIL": "by email",
+      "IN_PERSON": "in person"
+    },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
     "sendDisabledTitle": "Customer send is not available right now",
@@ -1640,7 +1655,7 @@
       "decisionRecorded": "Confirmation recorded for version {{version}}",
       "noticeRecorded": "Customer notice recorded",
       "sentWithEmail": "Version {{version}} sent; customer email is being sent",
-      "sent": "Version {{version}} sent",
+      "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed"
     },
@@ -2252,7 +2267,9 @@
     "candidateBlocked": "Blocked",
     "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
-    "accepted": "Request accepted",
+    "acceptedAt": "{{number}} created for {{when}}",
+    "openOrder": "Open order",
+    "order": "Order",
     "rejectTitle": "Reject request?",
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",
@@ -2261,12 +2278,29 @@
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",
       "CONTACT_US": "Please call us",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "EXPIRED": "No decision in time",
+      "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
-    "rejectFailed": "Reject failed"
+    "rejectFailed": "Reject failed",
+    "tabOpen": "Open",
+    "tabDone": "Done",
+    "searchLabel": "Search done requests",
+    "searchPlaceholder": "Name, plate or email",
+    "status": {
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Rejected",
+      "EXPIRED": "Expired"
+    },
+    "decidedAt": "Decided",
+    "openOrder": "Open order {{number}}",
+    "expiredThisWeek_one": "{{count}} request expired this week",
+    "expiredThisWeek_other": "{{count}} requests expired this week",
+    "historyEmpty": "No done requests yet",
+    "historyNoMatch": "No matches"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

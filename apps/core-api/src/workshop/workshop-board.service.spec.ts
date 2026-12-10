@@ -240,6 +240,46 @@ describe('WorkshopBoardService.getBoardActive', () => {
   });
 });
 
+describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
+  function build(findMany: jest.Mock) {
+    const prisma = {
+      workshopOrder: { findMany },
+      workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      SETTINGS as never,
+    );
+  }
+
+  it('adds only orders finished on the board day, still scoped to tenant and site', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).getBoardActive('2026-12-07', true);
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(where.OR).toHaveLength(2);
+    expect(where.OR[1].status.in).toEqual(['COMPLETED', 'INVOICED']);
+    // Vienna is UTC+1 in December: the day runs from 2026-12-06T23:00Z to 2026-12-07T23:00Z.
+    expect(where.OR[1].updatedAt).toEqual({
+      gte: new Date('2026-12-06T23:00:00.000Z'),
+      lt: new Date('2026-12-07T23:00:00.000Z'),
+    });
+  });
+
+  it('keeps finished orders out by default', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).getBoardActive('2026-12-07');
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.status.in).toEqual(['SCHEDULED', 'INTAKE', 'IN_PROGRESS']);
+  });
+});
+
 describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
   it.each([
     'WORKSHOP_MANAGER',
@@ -513,6 +553,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
     ['single-day order today counts fully', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-09T11:00:00.000Z', hours: 4 }, 4, 4, undefined],
     ['multi-day order counts only its share of today', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-11T15:00:00.000Z', hours: 15 }, 5, 15, undefined],
     ['overdue active order is carried over to today', { start: '2026-12-07T07:00:00.000Z', end: '2026-12-07T11:00:00.000Z', hours: 3 }, 3, 3, undefined],
+    ['a finished order never loads the day', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-09T11:00:00.000Z', hours: 4, status: 'COMPLETED' }, 0, 4, undefined],
     ['SCHEDULED order without a start counts nothing', { start: null, hours: 6, status: 'SCHEDULED' }, 0, 6, undefined],
     ['order on the floor without a start counts today', { start: null, hours: 2, status: 'INTAKE' }, 2, 2, undefined],
     ['a later board day gets only its share of a multi-day order', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-11T15:00:00.000Z', hours: 15 }, 5, 15, '2026-12-11'],

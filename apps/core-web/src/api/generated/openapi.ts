@@ -7947,6 +7947,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/requests/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Decided and expired booking requests of the active site */
+        get: operations["OnlineBookingRequestsController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/online-booking/requests/{id}/accept": {
         parameters: {
             query?: never;
@@ -9398,6 +9415,8 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            /** @description false = deactivated (AUT-1835) */
+            is_active: boolean;
             address_street?: string | null;
             address_zip?: string | null;
             address_city?: string | null;
@@ -13301,6 +13320,11 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
             sent_at: string | null;
+            /**
+             * @description How the version reached the customer; null while a draft.
+             * @enum {string|null}
+             */
+            sent_channel: "EMAIL" | "IN_PERSON" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
@@ -13459,6 +13483,11 @@ export interface components {
             /** @enum {string} */
             status: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
             sent_at: string | null;
+            /**
+             * @description How the version reached the customer; null while a draft.
+             * @enum {string|null}
+             */
+            sent_channel: "EMAIL" | "IN_PERSON" | null;
             valid_from: string | null;
             valid_until: string | null;
             total_net: string | null;
@@ -18947,6 +18976,29 @@ export interface components {
         BookingRequestListResponseDto: {
             items: components["schemas"]["BookingRequestListItemDto"][];
         };
+        BookingRequestHistoryItemDto: {
+            id: string;
+            customerName: string;
+            email: string;
+            plate: string;
+            vehicleLabel: string | null;
+            appointmentTypeName: string;
+            slotStartAt: string | null;
+            /** @enum {string} */
+            status: "ACCEPTED" | "REJECTED" | "EXPIRED";
+            /** @enum {string|null} */
+            reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER" | "EXPIRED" | "ONLINE_BOOKING_DISABLED" | null;
+            /** @description Decision time; the hold expiry for a lapsed hold. */
+            decidedAt: string;
+            orderId: string | null;
+            orderNumber: string | null;
+        };
+        BookingRequestHistoryResponseDto: {
+            items: components["schemas"]["BookingRequestHistoryItemDto"][];
+            nextCursor: string | null;
+            /** @description Requests that lapsed since Monday 00:00 UTC. */
+            expiredThisWeek: number;
+        };
         AcceptBookingRequestDto: {
             /** @description Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created. */
             customerId?: string;
@@ -18973,6 +19025,7 @@ export interface components {
             /** @enum {string} */
             status: "ACCEPTED" | "REJECTED";
             orderId: string | null;
+            orderNumber: string | null;
         };
         RejectBookingRequestDto: {
             /** @enum {string} */
@@ -22189,6 +22242,8 @@ export interface operations {
                 brandIds?: string;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                /** @description true also lists deactivated suppliers (default: active only). */
+                includeInactive?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 page?: number;
@@ -22246,6 +22301,7 @@ export interface operations {
             query: {
                 /** @description Comma-separated brand ids; suppliers carrying any of them. */
                 brandIds?: string;
+                includeInactive?: boolean;
                 page: string;
                 pageSize: string;
                 search?: string;
@@ -25374,6 +25430,8 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
+                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                includeDone?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -25396,6 +25454,8 @@ export interface operations {
             query?: {
                 /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
                 date?: string;
+                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                includeDone?: "true" | "false";
             };
             header?: never;
             path?: never;
@@ -35409,6 +35469,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_history: {
+        parameters: {
+            query?: {
+                /** @description Cursor of the previous page. */
+                cursor?: string;
+                limit?: number;
+                /** @description Name, plate or email. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestHistoryResponseDto"];
                 };
             };
         };
