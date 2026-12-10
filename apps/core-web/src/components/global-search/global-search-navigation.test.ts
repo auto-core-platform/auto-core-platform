@@ -158,6 +158,23 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(found.flatMap((section) => hrefs(section))).toEqual([href])
   })
 
+  it('offers Neuer Kostenvoranschlag with customer and vehicle of the context, not to TECH (AUT-1918)', () => {
+    const base = '/workshop/estimates?action=estimate.create'
+    expect(createHrefs('SALES')).toContain(base)
+    const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
+    const vehicleId = '5c1f0f0e-2a55-4f67-8d0f-5d3d1b6a7c22'
+    const prefilled = getGlobalSearchQuickActionSections({ customerId, vehicleId }, accessForRole('SALES')).flatMap((section) => hrefs(section))
+    const href = prefilled.find((item) => item.startsWith('/workshop/estimates'))
+    const params = new URL(href ?? '', 'http://x').searchParams
+    expect(params.get('action')).toBe('estimate.create')
+    expect(params.get('quoteCustomerId')).toBe(customerId)
+    expect(params.get('quoteVehicleId')).toBe(vehicleId)
+    const found = filterQuickActionSections(getGlobalSearchQuickActionSections(null, accessForRole('SALES')), 'Kostenvoranschlag')
+    expect(found.flatMap((section) => hrefs(section))).toEqual([base])
+    const tech = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
+    expect(tech).not.toContain(base)
+  })
+
   it('keeps the intake prefill for the work order entry', () => {
     const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
     const items = getGlobalSearchQuickActionSections({ customerId }, accessForRole('ADMIN')).flatMap((section) => hrefs(section))

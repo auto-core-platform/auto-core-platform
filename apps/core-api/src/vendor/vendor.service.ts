@@ -81,6 +81,44 @@ function assertValidPaymentTerms(terms: {
   }
 }
 
+export type VendorContactInput = {
+  name: string;
+  role?: string | null;
+  phone?: string | null;
+  email?: string | null;
+};
+
+function normalizeText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+/** Stored as a JSON list; blank optional fields are dropped so the UI never renders empty links. */
+function normalizeContacts(
+  contacts: VendorContactInput[] | undefined,
+): Prisma.InputJsonValue {
+  return (contacts ?? []).map((contact) => ({
+    name: contact.name.trim(),
+    role: normalizeText(contact.role),
+    phone: normalizeText(contact.phone),
+    email: normalizeText(contact.email),
+  }));
+}
+
+/** Phone and contacts of a create or update; fields that were not sent stay untouched. */
+function contactPatch(data: {
+  phone?: string | null;
+  contacts?: VendorContactInput[];
+}) {
+  return {
+    phone: data.phone === undefined ? undefined : normalizeText(data.phone),
+    contacts:
+      data.contacts === undefined
+        ? undefined
+        : normalizeContacts(data.contacts),
+  };
+}
+
 @Injectable()
 export class VendorService {
   constructor(
@@ -94,12 +132,15 @@ export class VendorService {
       name: string;
       email: string;
       accountNumber: string;
+      phone?: string | null;
+      contacts?: VendorContactInput[];
       iban?: string | null;
       bic?: string | null;
       brandIds?: number[];
       paymentTermDays?: number | null;
       skontoDays?: number | null;
       skontoPercent?: number | null;
+      isActive?: boolean;
     } & VendorAddressInput,
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -136,10 +177,12 @@ export class VendorService {
           name: data.name,
           email: data.email,
           account_number: accountNumber,
+          ...contactPatch(data),
           ...bank,
           payment_term_days: data.paymentTermDays,
           skonto_days: data.skontoDays,
           skonto_percent: data.skontoPercent,
+          is_active: data.isActive,
           ...address,
           supportedBrands: data.brandIds?.length
             ? {
@@ -282,11 +325,17 @@ export class VendorService {
       .slice(0, DUPLICATE_CANDIDATE_LIMIT);
   }
 
-  async findAll(params?: Prisma.VendorFindManyArgs): Promise<{
+  async findAll(
+    params?: Prisma.VendorFindManyArgs,
+    includeInactive = false,
+  ): Promise<{
     data: Prisma.VendorGetPayload<{ include: { supportedBrands: true } }>[];
     total: number;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
+    const activeOnly: Prisma.VendorWhereInput = includeInactive
+      ? {}
+      : { is_active: true };
     // return type any to support paginated response
     if (
       params &&
@@ -295,20 +344,28 @@ export class VendorService {
       const [data, total] = await Promise.all([
         this.prisma.vendor.findMany({
           ...params,
-          where: { ...(params.where ?? {}), tenant_id: tenantId },
+          where: {
+            ...(params.where ?? {}),
+            ...activeOnly,
+            tenant_id: tenantId,
+          },
           include: {
             supportedBrands: true,
           },
         }),
         this.prisma.vendor.count({
-          where: { ...(params.where ?? {}), tenant_id: tenantId },
+          where: {
+            ...(params.where ?? {}),
+            ...activeOnly,
+            tenant_id: tenantId,
+          },
         }),
       ]);
       return { data, total };
     }
 
     const result = await this.prisma.vendor.findMany({
-      where: { tenant_id: tenantId },
+      where: { ...activeOnly, tenant_id: tenantId },
       include: {
         supportedBrands: true,
       },
@@ -360,12 +417,15 @@ export class VendorService {
       name?: string;
       email?: string;
       accountNumber?: string;
+      phone?: string | null;
+      contacts?: VendorContactInput[];
       iban?: string | null;
       bic?: string | null;
       brandIds?: number[];
       paymentTermDays?: number | null;
       skontoDays?: number | null;
       skontoPercent?: number | null;
+      isActive?: boolean;
     } & VendorAddressInput,
   ): Promise<Vendor> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -422,10 +482,12 @@ export class VendorService {
           name: data.name,
           email: data.email,
           account_number: accountNumber,
+          ...contactPatch(data),
           ...bank,
           payment_term_days: data.paymentTermDays,
           skonto_days: data.skontoDays,
           skonto_percent: data.skontoPercent,
+          is_active: data.isActive,
           ...address,
           supportedBrands: data.brandIds
             ? {

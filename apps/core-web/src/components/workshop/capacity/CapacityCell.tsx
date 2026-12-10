@@ -10,6 +10,8 @@ type CapacityCellProps = {
   timezone: string
   /** Deactivated bay: orders only, no capacity or free-hours status. */
   inactive?: boolean
+  /** Day before today: muted, no free-hours status (booked hours only). */
+  isPast?: boolean
 }
 
 function CapacityCellStatus({
@@ -58,25 +60,55 @@ function CapacityCellStatus({
   )
 }
 
-export function CapacityCell({ cell, bayName, timezone, inactive = false }: CapacityCellProps) {
+function CapacityPastStatus({ cell }: { cell: WorkshopCapacityCell }) {
+  if (cell.bookedHours <= 0) return null
+  return (
+    <p className="text-xs font-medium text-muted-foreground">
+      {i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formatHours(cell.bookedHours) })}
+    </p>
+  )
+}
+
+function cellSurfaceClass(isAlert: boolean, isClosed: boolean): string {
+  if (isAlert) return 'border-destructive/40 bg-destructive/10'
+  return isClosed ? 'border-border bg-muted/50' : 'border-border bg-card'
+}
+
+function CapacityCellHeader({
+  cell,
+  bayName,
+  inactive,
+  isPast,
+  isAlert,
+}: {
+  cell: WorkshopCapacityCell
+  bayName: string
+  inactive: boolean
+  isPast: boolean
+  isAlert: boolean
+}) {
+  if (inactive) return null
+  if (isPast) return <CapacityPastStatus cell={cell} />
+  return <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
+}
+
+export function CapacityCell({ cell, bayName, timezone, inactive = false, isPast = false }: CapacityCellProps) {
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
-  const isClosedConflict = !inactive && cell.capacityHours === 0 && cell.orders.length > 0
-  const isAlert = cell.isOverbooked || isClosedConflict
+  const isClosedConflict = !isPast && !inactive && cell.capacityHours === 0 && cell.orders.length > 0
+  const isAlert = !isPast && (cell.isOverbooked || isClosedConflict)
 
   return (
     <div
       data-overbooked={cell.isOverbooked ? 'true' : 'false'}
       data-closed-conflict={isClosedConflict ? 'true' : 'false'}
+      data-past={isPast ? 'true' : 'false'}
       className={cn(
+        isPast && 'opacity-60',
         'flex h-full min-h-28 flex-col gap-2 rounded-md border p-1.5',
-        isAlert
-          ? 'border-destructive/40 bg-destructive/10'
-          : isClosed
-            ? 'border-border bg-muted/50'
-            : 'border-border bg-card',
+        cellSurfaceClass(isAlert, isClosed),
       )}
     >
-      {inactive ? null : <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />}
+      <CapacityCellHeader cell={cell} bayName={bayName} inactive={inactive} isPast={isPast} isAlert={isAlert} />
       {cell.orders.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {cell.orders.map((order) => (

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VendorInvoicePage, VendorInvoiceRow, VendorPayables } from '@/api/vendor-payables'
@@ -64,7 +65,7 @@ describe('VendorInvoicesTab (AUT-1841)', () => {
 
   it('shows due date, open amount and the overdue status', () => {
     api.invoices.mockReturnValue(page([row({}), row({ id: 'i2', invoice_number: 'ER-2', status: 'PAID', open_amount: '0.00', is_overdue: false })]))
-    render(<VendorInvoicesTab vendorId='v1' />)
+    render(<MemoryRouter><VendorInvoicesTab vendorId='v1' /></MemoryRouter>)
     expect(screen.getByText('Überfällig').tagName).toBe('SPAN')
     expect(screen.getByText('Bezahlt').tagName).toBe('SPAN')
     expect(screen.getAllByText('30.11.2026')).toHaveLength(2)
@@ -73,7 +74,7 @@ describe('VendorInvoicesTab (AUT-1841)', () => {
 
   it('open-only filter requests posted bills and resets to page 1', () => {
     api.invoices.mockReturnValue(page([row({})], 3))
-    render(<VendorInvoicesTab vendorId='v1' />)
+    render(<MemoryRouter><VendorInvoicesTab vendorId='v1' /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }))
     expect(api.invoices).toHaveBeenLastCalledWith({ page: 2, pageSize: 10, openOnly: false })
     fireEvent.click(screen.getByRole('button', { name: 'Nur offene' }))
@@ -82,14 +83,14 @@ describe('VendorInvoicesTab (AUT-1841)', () => {
 
   it('shows the empty state for the open-only filter', () => {
     api.invoices.mockReturnValue(page([]))
-    render(<VendorInvoicesTab vendorId='v1' />)
+    render(<MemoryRouter><VendorInvoicesTab vendorId='v1' /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: 'Nur offene' }))
     expect(screen.getByText('Keine offenen Rechnungen').tagName).toBe('TD')
   })
 
   it('shows the load error', () => {
     api.invoices.mockReturnValue({ data: undefined, error: new Error('nope') })
-    render(<VendorInvoicesTab vendorId='v1' />)
+    render(<MemoryRouter><VendorInvoicesTab vendorId='v1' /></MemoryRouter>)
     expect(screen.getByRole('alert').textContent).toMatch(/Fehler/)
   })
 })

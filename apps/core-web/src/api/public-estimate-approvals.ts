@@ -80,6 +80,8 @@ export interface PublicEstimateView {
     paragraphs: string[]
   }
   tyre_report: PublicTyreReportView | null
+  /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
+  decision: PublicEstimateDecisionResult | null
 }
 
 type TyreWheelDto = components['schemas']['TyreWheelResponseDto']

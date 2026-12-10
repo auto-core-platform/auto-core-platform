@@ -4,6 +4,7 @@ import {
   formatUtcDate,
   isValidIsoDate,
   isoMondayOnOrBefore,
+  upcomingIsoMonday,
 } from './workshop-planner.time.js';
 
 describe('workshop-planner.time', () => {
@@ -42,6 +43,15 @@ describe('workshop-planner.time', () => {
       expect(isoMondayOnOrBefore('2026-10-14')).toBe('2026-10-12'); // Wednesday
       expect(isoMondayOnOrBefore('2026-10-17')).toBe('2026-10-12'); // Saturday
       expect(isoMondayOnOrBefore('2026-10-18')).toBe('2026-10-12'); // Sunday ends the week
+    });
+  });
+
+  describe('upcomingIsoMonday', () => {
+    it('keeps the current week on weekdays and moves to the next on the weekend', () => {
+      expect(upcomingIsoMonday('2026-12-04')).toBe('2026-11-30'); // Friday
+      expect(upcomingIsoMonday('2026-12-05')).toBe('2026-12-07'); // Saturday
+      expect(upcomingIsoMonday('2026-12-06')).toBe('2026-12-07'); // Sunday
+      expect(upcomingIsoMonday('2026-12-07')).toBe('2026-12-07'); // Monday
     });
   });
 

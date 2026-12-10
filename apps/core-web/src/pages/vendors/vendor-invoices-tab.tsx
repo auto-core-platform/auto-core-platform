@@ -10,6 +10,7 @@ import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
+import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-link'
 
 const PAGE_SIZE = 10
 
@@ -48,10 +49,23 @@ export function VendorPayablesSummary({ vendorId }: { vendorId: string }) {
   )
 }
 
+// Stretched link: the ::after layer covers the whole (relative) row, so the full row is clickable (AUT-1840).
+const LINK_CLASS = 'min-h-11 min-w-11 after:absolute after:inset-0 after:content-[""]'
+
 function InvoiceRow({ invoice, missing, draftLabel }: { invoice: VendorInvoiceRow; missing: string; draftLabel: string }) {
+  const { t } = useTranslation(['finance'])
+  const number = invoice.invoice_number || invoice.vendor_invoice_number || draftLabel
   return (
-    <TableRow>
-      <TableCell className='font-medium'>{invoice.invoice_number || invoice.vendor_invoice_number || draftLabel}</TableCell>
+    <TableRow className='relative hover:bg-accent/50'>
+      <TableCell className='font-medium'>
+        <DataTableRowDetailLink
+          href={`/purchase-bills/${invoice.id}`}
+          accessibleName={t('vendors.detail.openInvoiceAria', { number })}
+          className={LINK_CLASS}
+        >
+          {number}
+        </DataTableRowDetailLink>
+      </TableCell>
       <TableCell>{dayLabel(invoice.invoice_date, missing)}</TableCell>
       <TableCell>{dayLabel(invoice.due_date, missing)}</TableCell>
       <TableCell><StatusBadge status={invoice.is_overdue ? 'OVERDUE' : invoice.status} /></TableCell>

@@ -692,6 +692,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_APPROVAL_EXPIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_APPROVAL_LINK_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -701,6 +705,10 @@
       "params": []
     },
     "ESTIMATE_APPROVAL_RATE_LIMITED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_APPROVAL_SUPERSEDED": {
       "public": true,
       "params": []
     },
@@ -769,6 +777,10 @@
       "params": []
     },
     "ESTIMATE_PDF_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_PREVIEW_NOT_DRAFT": {
       "public": true,
       "params": []
     },
@@ -2324,6 +2336,10 @@
       "public": true,
       "params": []
     },
+    "PICKERL_FOLLOW_UP_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "PICKERL_NO_CONSENT_REASON_REQUIRED": {
       "public": false,
       "params": []
@@ -2706,6 +2722,10 @@
       ]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_LINE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
     },
@@ -3501,6 +3521,14 @@
       "public": true,
       "params": []
     },
+    "VENDOR_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_HAS_LINKED_RECORDS": {
       "public": true,
       "params": [
@@ -3585,6 +3613,22 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+      "public": true,
+      "params": [
+        "bookingRequestId",
+        "customerName",
+        "startAt",
+        "endAt"
+      ]
+    },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": {
+      "public": true,
+      "params": [
+        "startAt",
+        "endAt"
+      ]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
@@ -3734,6 +3778,18 @@
       ]
     },
     "WORKSHOP_PICK_TOTE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },

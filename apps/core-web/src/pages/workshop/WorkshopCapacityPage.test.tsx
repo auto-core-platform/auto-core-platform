@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formattedHours } from '@/test/format-assertions'
 import WorkshopCapacityPage from './WorkshopCapacityPage'
@@ -20,7 +20,7 @@ vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 const dayDefinitions = [
   { date: '2026-10-12', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
@@ -43,10 +43,10 @@ function emptyCell(date: string, capacityHours: number) {
   }
 }
 
-function buildWeek(bays: WorkshopCapacityBay[] = buildBays()): WorkshopCapacityWeek {
+function buildWeek(bays: WorkshopCapacityBay[] = buildBays(), today = '2026-10-12'): WorkshopCapacityWeek {
   return {
     timezone: 'Europe/Vienna',
-    today: '2026-10-13',
+    today,
     weekStart: '2026-10-12',
     days: dayDefinitions.map((day) => ({
       date: day.date,
@@ -75,6 +75,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-CAP-1',
         plannedLaborHours: 2.5,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
@@ -87,6 +88,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-CAP-2',
         plannedLaborHours: 4,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T08:00:00.000Z',
@@ -107,6 +109,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: null,
         plannedLaborHours: 10,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-13T06:00:00.000Z',
@@ -126,6 +129,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-SUN',
         plannedLaborHours: 3,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-18T08:00:00.000Z',
@@ -168,10 +172,16 @@ function createQueryClient() {
   })
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location-search">{location.search}</output>
+}
+
+function renderPage(initialEntry = '/workshop/capacity') {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LocationProbe />
         <WorkshopCapacityPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -207,10 +217,6 @@ describe('WorkshopCapacityPage', () => {
       ],
       isLoading: false,
     } as unknown as ReturnType<typeof sitesApi.useMySites>)
-    vi.mocked(sitesApi.useSetActiveSite).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
     mockCapacity({})
     session.role = 'ADMIN'
     mockHolidays(1)
@@ -219,6 +225,37 @@ describe('WorkshopCapacityPage', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it.each([
+    ['2026-12-07', '2026-12-07'],
+    ['2026-12-10', '2026-12-07'],
+    ['nonsense', undefined],
+    ['2026-13-45', undefined],
+  ])('AUT-1908: WHEN ?week=%s is in the URL THEN the week %s is requested', (param, expected) => {
+    renderPage(`/workshop/capacity?week=${param}`)
+
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(expected, undefined)
+  })
+
+  it('AUT-1908: WHEN the next week is clicked THEN ?week= is written and "this week" clears it', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19', undefined)
+
+    fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
+    expect(screen.getByTestId('location-search')).toBeEmptyDOMElement()
+  })
+
+  it('AUT-1908: WHEN a date is typed in the jump field THEN the page jumps to that date\'s week', () => {
+    renderPage()
+
+    const input = screen.getByLabelText(cap.page.jumpToDate)
+    fireEvent.change(input, { target: { value: '10.12.2026' } })
+
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-12-07')
   })
 
   it('renders bays as rows and all seven days as columns', () => {
@@ -247,6 +284,7 @@ describe('WorkshopCapacityPage', () => {
           occupancyKind: 'BOOKING',
           plate: 'W-9',
           plannedLaborHours: 0.4,
+          plannedHoursSource: 'POSITIONS' as const,
           scheduledStartAt: '2026-10-12T07:00:00.000Z',
           carriedOverFrom: null,
           dayIndex: 1,
@@ -298,6 +336,24 @@ describe('WorkshopCapacityPage', () => {
     )
   })
 
+  it('AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted', () => {
+    mockCapacity({ data: buildWeek(buildBays(), '2026-10-13') })
+    renderPage()
+
+    // today is Tue 13.10.: only Mon 12.10. is past
+    const pastCells = document.querySelectorAll('[data-past="true"]')
+    expect(pastCells).toHaveLength(buildBays().length)
+    pastCells.forEach((cell) => {
+      expect(cell.textContent).not.toMatch(/frei|free/i)
+      expect(cell.textContent).not.toContain('Vergangen')
+    })
+    // only Bay 1 has bookings on the past Monday
+    expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
+    expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
+    expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6)
+    expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
+  })
+
   it('shows a multi-day order as a chip with its day marker on every occupied day', () => {
     const bays = buildBays()
     const multiDay = (date: string, dayIndex: number) => ({
@@ -312,6 +368,7 @@ describe('WorkshopCapacityPage', () => {
           occupancyKind: 'BOOKING' as const,
           plate: 'W-MULTI',
           plannedLaborHours: 4.67,
+          plannedHoursSource: 'POSITIONS' as const,
           dayIndex,
           dayCount: 3,
           scheduledStartAt: '2026-10-12T08:00:00.000Z',
@@ -361,13 +418,13 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.previousWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-12')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-12', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined)
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined, undefined)
   })
 
   it('marks carried-over orders on today: overdue when scheduled, occupied when on the floor', () => {
@@ -393,6 +450,7 @@ describe('WorkshopCapacityPage', () => {
                       occupancyKind: 'BOOKING' as const,
                       plate: 'W-LATE',
                       plannedLaborHours: 2,
+                      plannedHoursSource: 'POSITIONS' as const,
                       dayIndex: 1,
                       dayCount: 1,
                       scheduledStartAt: '2026-10-12T06:00:00.000Z',
@@ -405,6 +463,7 @@ describe('WorkshopCapacityPage', () => {
                       occupancyKind: 'BOOKING' as const,
                       plate: 'W-BUSY',
                       plannedLaborHours: 3,
+                      plannedHoursSource: 'POSITIONS' as const,
                       dayIndex: 1,
                       dayCount: 1,
                       scheduledStartAt: '2026-10-05T06:00:00.000Z',
@@ -424,6 +483,20 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getAllByTestId('capacity-chip-carried-over')).toHaveLength(2)
   })
 
+  it('AUT-1901: marks only appointment-based hours and keeps the plate visible', () => {
+    const bays = buildBays()
+    bays[0].days[0].orders[1] = { ...bays[0].days[0].orders[1], plannedHoursSource: 'APPOINTMENT' }
+    mockCapacity({ data: buildWeek(bays) })
+    renderPage()
+    const appointment = screen.getByRole('link', { name: /WO-CAP-2/ })
+    const badge = within(appointment).getByTestId('capacity-chip-appointment-hours')
+    expect(badge).toHaveTextContent(i18n.t('capacity.chip.hoursAppointment', { ns: 'workshop' }))
+    expect(badge).toHaveAttribute('title', i18n.t('capacity.chip.noLaborTime', { ns: 'workshop' }))
+    expect(within(appointment).getByText('W-CAP-2')).toBeInTheDocument()
+    const positions = screen.getByRole('link', { name: /WO-CAP-1/ })
+    expect(within(positions).queryByTestId('capacity-chip-appointment-hours')).not.toBeInTheDocument()
+  })
+
   it('shows no carried-over marker for orders on their planned day', () => {
     renderPage()
 
@@ -435,6 +508,46 @@ describe('WorkshopCapacityPage', () => {
 
     expect(screen.getByRole('combobox', { name: cap.page.switchSite })).toBeInTheDocument()
   })
+
+  it('AUT-1910: WHEN another site is viewed THEN it is requested for that site, the week is kept and the active site is not changed', () => {
+    renderPage('/?siteId=site-second')
+    fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
+
+    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)).toEqual(['2026-10-19', 'site-second'])
+    expect(screen.getByTestId('capacity-view-site-note')).toHaveTextContent('Second site')
+  })
+
+  it('AUT-1910: WHEN another site is viewed THEN order chips are not links and the free-slot search is hidden', () => {
+    renderPage('/?siteId=site-second')
+
+    expect(screen.getByText('WO-CAP-1')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /WO-CAP-1/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: cap.slots.title })).not.toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN the active site is shown THEN order chips link to the order and the free-slot search is offered', () => {
+    renderPage()
+
+    expect(screen.getByRole('link', { name: /WO-CAP-1/ })).toHaveAttribute('href', '/workshop/orders/order-1')
+    expect(screen.getByRole('heading', { name: cap.slots.title })).toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN another site without bays is viewed THEN no bay settings link is offered', () => {
+    mockCapacity({ data: buildWeek([]) })
+    renderPage('/?siteId=site-second')
+
+    expect(screen.getByText(cap.page.noBays)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: cap.page.openBaySettings })).not.toBeInTheDocument()
+  })
+
+  it.each(['/?siteId=site-main', '/?siteId=foreign'])(
+    'AUT-1910: WHEN the url is %s THEN the active site is shown without a note',
+    (entry) => {
+      renderPage(entry)
+      expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
+      expect(screen.queryByTestId('capacity-view-site-note')).not.toBeInTheDocument()
+    },
+  )
 
   it('explains when the active site has no bays yet', () => {
     mockCapacity({ data: buildWeek([]) })
@@ -477,6 +590,13 @@ describe('WorkshopCapacityPage', () => {
 
     expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Für 2026 sind keine Feiertage hinterlegt')
     expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute('href', '/settings/hours')
+  })
+
+  it('AUT-1910: WHEN another site is viewed THEN the active-site holidays hint is not shown', () => {
+    mockHolidays(0)
+    renderPage('/workshop/capacity?siteId=site-second')
+
+    expect(screen.queryByTestId('holidays-missing')).not.toBeInTheDocument()
   })
 
   it('AUT-1913: WHEN holidays exist THEN no hint shows', () => {

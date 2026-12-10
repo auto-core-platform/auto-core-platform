@@ -1,4 +1,8 @@
 import {
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+} from '../workshop/workshop-booking-holds.js';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -16,11 +20,9 @@ import {
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
-import {
-  normalizePhone,
-  withPhoneDigits,
-} from '../customer/customer-phone.util.js';
+import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { formatPlate, normalizePlate } from '../vehicle/vehicle-plate.util.js';
@@ -33,6 +35,7 @@ import {
   resolveCreateBillToCustomerId,
   validateCreatePrerequisites,
 } from '../workshop/workshop-intake-create.helpers.js';
+import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
@@ -40,9 +43,22 @@ import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
+  type BookingRequestOpenOrderDto,
+  BookingRequestHistoryItemDto,
+  BookingRequestHistoryQueryDto,
+  BookingRequestHistoryResponseDto,
   BookingRequestListResponseDto,
+  BookingRequestSummaryResponseDto,
+  BookingRequestMatchResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
+import {
+  batchMatchStatuses,
+  findCustomerMatch,
+  findVehicleByPlate,
+  splitName,
+  toMatchResponse,
+} from './online-booking-match.js';
 import {
   OnlineBookingNotificationService,
   type OnlineBookingEmailResult,
@@ -51,6 +67,7 @@ import {
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
+  ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
@@ -73,6 +90,17 @@ function notHeld(): ConflictException {
     code: ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
     message: 'The booking request is no longer open.',
   });
+}
+
+const BAY_HELD_CODES: readonly string[] = [
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+];
+
+/** A booking-guard conflict: no domain code (bay taken by an order) or a bay held by an online request. */
+function isBayConflict(error: ConflictException): boolean {
+  const code = (error.getResponse() as { code?: unknown }).code;
+  return typeof code !== 'string' || BAY_HELD_CODES.includes(code);
 }
 
 function slotTaken(): ConflictException {
@@ -114,9 +142,71 @@ function vehicleOwnerMismatch(vehicleId: string): ConflictException {
   });
 }
 
-function splitName(name: string): { first: string; last: string } {
-  const [first = name, ...rest] = name.trim().split(/\s+/);
-  return { first, last: rest.join(' ') || '-' };
+const HISTORY_PAGE_SIZE = 20;
+const DECIDED_STATUSES = [
+  WorkshopBookingRequestStatus.ACCEPTED,
+  WorkshopBookingRequestStatus.REJECTED,
+  WorkshopBookingRequestStatus.EXPIRED,
+];
+
+function parseHistoryCursor(
+  raw: string | undefined,
+): { updatedAt: Date; id: string } | null {
+  const [time, id] = raw?.split('|') ?? [];
+  const updatedAt = time ? new Date(time) : null;
+  if (!updatedAt || Number.isNaN(updatedAt.getTime()) || !id) return null;
+  return { updatedAt, id };
+}
+
+type HistoryRow = WorkshopBookingRequest & {
+  appointment_type: { name: string };
+  order: { id: string; order_number: string } | null;
+};
+
+/** A hold that ran out before the cron wrote it still reads as expired. */
+function historyOutcome(row: HistoryRow): {
+  status: BookingRequestHistoryItemDto['status'];
+  reason: WorkshopBookingRequestReason | null;
+} {
+  if (row.status === WorkshopBookingRequestStatus.HELD) {
+    return {
+      status: WorkshopBookingRequestStatus.EXPIRED,
+      reason: WorkshopBookingRequestReason.EXPIRED,
+    };
+  }
+  return {
+    status: row.status as BookingRequestHistoryItemDto['status'],
+    reason: row.reason,
+  };
+}
+
+function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    email: row.email,
+    plate: row.plate,
+    vehicleLabel: row.vehicle_label,
+    appointmentTypeName: row.appointment_type.name,
+    slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
+    ...historyOutcome(row),
+    decidedAt: (
+      row.decided_at ??
+      row.hold_expires_at ??
+      row.updatedAt
+    ).toISOString(),
+    orderId: row.order?.id ?? null,
+    orderNumber: row.order?.order_number ?? null,
+  };
+}
+
+/** Monday 00:00 UTC of the week of `now`. */
+function startOfWeekUtc(now: Date): Date {
+  const day = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day;
 }
 
 /** AUT-1887: start and end move together; a half window is a client error, never a silent fallback. */
@@ -176,7 +266,47 @@ export class OnlineBookingDecisionService {
     private readonly scheduleService: WorkshopScheduleService,
     private readonly domainEventStore: DomainEventStoreService,
     private readonly notifications: OnlineBookingNotificationService,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
+
+  /** Open (undecided, unexpired) requests of the active site and the soonest hold expiry (AUT-1885). */
+  async summary(now = new Date()): Promise<BookingRequestSummaryResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const where = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      status: WorkshopBookingRequestStatus.HELD,
+      hold_expires_at: { gt: now },
+    };
+    const [count, soonest] = await Promise.all([
+      this.prisma.workshopBookingRequest.count({ where }),
+      this.prisma.workshopBookingRequest.findFirst({
+        where,
+        orderBy: { hold_expires_at: 'asc' },
+        select: { hold_expires_at: true },
+      }),
+    ]);
+    return {
+      count,
+      nextExpiresAt: soonest?.hold_expires_at?.toISOString() ?? null,
+    };
+  }
+
+  private emitDecided(
+    tenantId: string,
+    siteId: string,
+    requestId: string,
+    status: 'ACCEPTED' | 'REJECTED',
+  ): void {
+    this.realtime.emitEntityUpdated(tenantId, {
+      type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
+      action: 'UPDATED',
+      entityId: requestId,
+      siteId,
+      status,
+    });
+  }
 
   async list(now = new Date()): Promise<BookingRequestListResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
@@ -194,8 +324,17 @@ export class OnlineBookingDecisionService {
         bay: { select: { name: true } },
       },
     });
+    const held = rows.filter(isHeld);
+    const statuses = await batchMatchStatuses(this.prisma, tenantId, held);
+    const openOrders = await this.findOpenOrders(
+      tenantId,
+      siteId,
+      held.map((row) => row.plate_normalized),
+    );
     return {
-      items: rows.filter(isHeld).map((row) => ({
+      items: held.map((row, index) => ({
+        customerStatus: statuses[index].customerStatus,
+        vehicleStatus: statuses[index].vehicleStatus,
         id: row.id,
         customerName: row.customer_name,
         email: row.email,
@@ -210,8 +349,159 @@ export class OnlineBookingDecisionService {
         holdExpiresAt: (
           row.hold_expires_at ?? row.scheduled_start_at
         ).toISOString(),
+        openOrder: openOrders.get(row.plate_normalized) ?? null,
       })),
     };
+  }
+
+  /** Earliest live order per requested plate at this site, so staff see it before they decide. */
+  private async findOpenOrders(
+    tenantId: string,
+    siteId: string,
+    plates: string[],
+  ): Promise<Map<string, BookingRequestOpenOrderDto>> {
+    const found = new Map<string, BookingRequestOpenOrderDto>();
+    if (plates.length === 0) return found;
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: { in: LIVE_ORDER_STATUSES },
+        vehicle: { tenant_id: tenantId, plate_normalized: { in: plates } },
+      },
+      orderBy: [{ scheduled_start_at: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        order_number: true,
+        scheduled_start_at: true,
+        vehicle: { select: { plate_normalized: true } },
+      },
+    });
+    for (const order of orders) {
+      const plate = order.vehicle.plate_normalized;
+      if (!plate || found.has(plate)) continue;
+      found.set(plate, {
+        id: order.id,
+        orderNumber: order.order_number,
+        scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
+      });
+    }
+    return found;
+  }
+
+  /**
+   * AUT-1891: everything decided or lapsed, newest change first. A `HELD` row whose hold already ran out counts as
+   * `EXPIRED` even before the cron wrote it (same rule as the open list). Keyset cursor on `(updatedAt, id)`.
+   */
+  async history(
+    query: BookingRequestHistoryQueryDto,
+    now = new Date(),
+  ): Promise<BookingRequestHistoryResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const limit = query.limit ?? HISTORY_PAGE_SIZE;
+    const and: Prisma.WorkshopBookingRequestWhereInput[] = [
+      {
+        OR: [
+          { status: { in: DECIDED_STATUSES } },
+          {
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { lte: now },
+          },
+        ],
+      },
+    ];
+    const term = query.q?.trim();
+    if (term) {
+      const plate = normalizePlate(term);
+      and.push({
+        OR: [
+          { customer_name: { contains: term, mode: 'insensitive' } },
+          { email_normalized: { contains: term.toLowerCase() } },
+          ...(plate ? [{ plate_normalized: { contains: plate } }] : []),
+        ],
+      });
+    }
+    const cursor = parseHistoryCursor(query.cursor);
+    if (cursor) {
+      and.push({
+        OR: [
+          { updatedAt: { lt: cursor.updatedAt } },
+          { updatedAt: cursor.updatedAt, id: { lt: cursor.id } },
+        ],
+      });
+    }
+    const rows = await this.prisma.workshopBookingRequest.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, AND: and },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: {
+        appointment_type: { select: { name: true } },
+        order: { select: { id: true, order_number: true } },
+      },
+    });
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    const expiredThisWeek = await this.prisma.workshopBookingRequest.count({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        OR: [
+          {
+            status: WorkshopBookingRequestStatus.EXPIRED,
+            decided_at: { gte: startOfWeekUtc(now) },
+          },
+          {
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { gte: startOfWeekUtc(now), lte: now },
+          },
+        ],
+      },
+    });
+    return {
+      items: page.map(toHistoryItem),
+      nextCursor:
+        rows.length > limit && last
+          ? `${last.updatedAt.toISOString()}|${last.id}`
+          : null,
+      expiredThisWeek,
+    };
+  }
+
+  /**
+   * Read-only preview of what `accept` would use (AUT-1881): the customer and vehicle the request matches, the
+   * candidates, and whether a new record would be created. Tenant- and site-scoped; only open holds.
+   */
+  async match(
+    requestId: string,
+    now = new Date(),
+  ): Promise<BookingRequestMatchResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const request = await this.prisma.workshopBookingRequest.findFirst({
+      where: {
+        id: requestId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopBookingRequestStatus.HELD,
+        hold_expires_at: { gt: now },
+      },
+    });
+    if (!request) {
+      throw notFound();
+    }
+    const { exact, candidates } = await findCustomerMatch(
+      this.prisma,
+      tenantId,
+      request,
+    );
+    const vehicle = await findVehicleByPlate(
+      this.prisma,
+      tenantId,
+      request.plate_normalized,
+      exact?.id ?? null,
+    );
+    return toMatchResponse(exact, candidates, vehicle);
   }
 
   /**
@@ -240,6 +530,16 @@ export class OnlineBookingDecisionService {
         claimed,
         dto,
       );
+      if (dto.attachToOrderId) {
+        return this.attachToOrder(
+          tx,
+          tenantId,
+          siteId,
+          request,
+          dto.attachToOrderId,
+          now,
+        );
+      }
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
       const vehicleId = await this.resolveVehicle(
         tx,
@@ -302,10 +602,79 @@ export class OnlineBookingDecisionService {
         siteId,
         requestId: request.id,
       });
-      return { orderId: order.id, mail };
+      return { orderId: order.id, orderNumber: order.order_number, mail };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
-    return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
+    this.emitDecided(tenantId, siteId, requestId, 'ACCEPTED');
+    return {
+      requestId,
+      status: 'ACCEPTED',
+      orderId: outcome.orderId,
+      orderNumber: outcome.orderNumber,
+    };
+  }
+
+  /**
+   * The requested plate already has a live order: the request is closed as accepted without a second order. Its
+   * wish goes into the order notes and the mail names the order's appointment. The hold is released with the
+   * status change, like any other accept.
+   */
+  private async attachToOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    request: HeldRequest,
+    orderId: string,
+    now: Date,
+  ): Promise<{
+    orderId: string;
+    orderNumber: string;
+    mail: OnlineBookingEmailResult;
+  }> {
+    const order = await tx.workshopOrder.findFirst({
+      where: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: { in: LIVE_ORDER_STATUSES },
+        vehicle: {
+          tenant_id: tenantId,
+          plate_normalized: request.plate_normalized,
+        },
+      },
+      select: {
+        id: true,
+        order_number: true,
+        notes: true,
+        scheduled_start_at: true,
+      },
+    });
+    if (!order) {
+      throw new NotFoundException('Workshop order not found');
+    }
+    const type = await tx.workshopAppointmentType.findFirst({
+      where: { id: request.appointment_type_id, tenant_id: tenantId },
+      select: { name: true },
+    });
+    const wish = [type?.name, request.message]
+      .filter((part): part is string => Boolean(part))
+      .join(': ');
+    const line = `Online-Buchungsanfrage: ${wish || request.plate}`;
+    await tx.workshopOrder.updateMany({
+      where: { id: order.id, tenant_id: tenantId, site_id: siteId },
+      data: { notes: order.notes ? `${order.notes}\n${line}` : line },
+    });
+    const mail = await this.notifications.enqueueAcceptedInTx(tx, {
+      tenantId,
+      siteId,
+      requestId: request.id,
+      // An appointment that has passed is not announced; the mail then names no time.
+      startAt:
+        order.scheduled_start_at && order.scheduled_start_at > now
+          ? order.scheduled_start_at
+          : null,
+    });
+    return { orderId: order.id, orderNumber: order.order_number, mail };
   }
 
   /**
@@ -378,7 +747,8 @@ export class OnlineBookingDecisionService {
       },
     );
     await this.notifications.wakeUp(mail, tenantId);
-    return { requestId, status: 'REJECTED', orderId: null };
+    this.emitDecided(tenantId, siteId, requestId, 'REJECTED');
+    return { requestId, status: 'REJECTED', orderId: null, orderNumber: null };
   }
 
   /** ADR-0041 §4: guarded `HELD` transition; an expired hold is no longer decidable, whether or not the cron ran. */
@@ -442,11 +812,8 @@ export class OnlineBookingDecisionService {
           generateNextWorkshopOrderNumber(client, tenantId),
       });
     } catch (error) {
-      // The booking guard names the order that holds the bay; staff see a stable code instead.
-      if (
-        error instanceof ConflictException &&
-        typeof (error.getResponse() as { code?: unknown }).code !== 'string'
-      ) {
+      // The booking guard names the order or online request that holds the bay; staff see a stable code instead.
+      if (error instanceof ConflictException && isBayConflict(error)) {
         throw slotTaken();
       }
       throw error;
@@ -462,51 +829,19 @@ export class OnlineBookingDecisionService {
     if (dto.customerId) {
       return dto.customerId;
     }
-    const existing = await tx.customer.findFirst({
-      where: {
-        tenant_id: tenantId,
-        email: { equals: request.email_normalized, mode: 'insensitive' },
-      },
-      select: { id: true },
-    });
-    if (existing) {
-      return existing.id;
+    const { exact, candidates } = await findCustomerMatch(
+      tx,
+      tenantId,
+      request,
+    );
+    if (exact) {
+      return exact.id;
     }
-    const { first, last } = splitName(request.customer_name);
-    // A different e-mail must not silently create a duplicate: same phone, or same name + plate, means the
-    // customer is probably known (blocked ones included). Staff pick one via `customerId`.
-    const phoneDigits = normalizePhone(request.phone);
-    const candidates = await tx.customer.findMany({
-      where: {
-        tenant_id: tenantId,
-        OR: [
-          ...(phoneDigits ? [{ phone_digits: phoneDigits }] : []),
-          {
-            first_name: { equals: first, mode: 'insensitive' },
-            last_name: { equals: last, mode: 'insensitive' },
-            vehicles: {
-              some: {
-                tenant_id: tenantId,
-                plate_normalized: request.plate_normalized,
-              },
-            },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        first_name: true,
-        last_name: true,
-        email: true,
-        phone: true,
-        block_level: true,
-      },
-      orderBy: { createdAt: 'asc' },
-      take: 10,
-    });
-    if (candidates.length > 0) {
+    // Staff may explicitly choose to create a new customer despite candidates (`createCustomer`).
+    if (candidates.length > 0 && !dto.createCustomer) {
       throw customerCandidates(candidates);
     }
+    const { first, last } = splitName(request.customer_name);
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,

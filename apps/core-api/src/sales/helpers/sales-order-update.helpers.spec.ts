@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, SalesOrderStatus } from '@prisma/client';
+import { DiscountType, Prisma, SalesOrderStatus } from '@prisma/client';
 import {
   assertSalesOrderStatusTransition,
   formatSalesOrderItem,
@@ -77,6 +77,65 @@ describe('sales-order-update.helpers', () => {
 
       expect(item.total).toEqual(new Prisma.Decimal(30));
       expect(item.tax_rate).toEqual(new Prisma.Decimal(20));
+    });
+
+    describe('line discount', () => {
+      const discounted = (
+        line_discount_type: DiscountType | null,
+        line_discount_value: number | null,
+      ) =>
+        formatSalesOrderItem(
+          'tenant-1',
+          {
+            catalog_item_id: 'item-1',
+            description: 'Oil Filter',
+            quantity: 3,
+            unit_price: 10,
+            line_discount_type,
+            line_discount_value,
+          },
+          AT_POLICY,
+        );
+
+      it('stores a 10 percent discount and a net line total', () => {
+        const item = discounted(DiscountType.PERCENTAGE, 10);
+        expect(item.line_discount_type).toBe(DiscountType.PERCENTAGE);
+        expect(item.line_discount_value).toEqual(new Prisma.Decimal(10));
+        expect(item.total).toEqual(new Prisma.Decimal(27));
+      });
+
+      it('stores a flat amount discount', () => {
+        expect(discounted(DiscountType.FLAT_AMOUNT, 5).total).toEqual(
+          new Prisma.Decimal(25),
+        );
+      });
+
+      it('has no discount when both fields are null', () => {
+        const item = discounted(null, null);
+        expect(item.line_discount_type).toBeNull();
+        expect(item.line_discount_value).toBeNull();
+        expect(item.total).toEqual(new Prisma.Decimal(30));
+      });
+
+      it.each([
+        ['over 100 percent', DiscountType.PERCENTAGE, 100.01],
+        ['flat above the line value', DiscountType.FLAT_AMOUNT, 30.01],
+        ['zero', DiscountType.PERCENTAGE, 0],
+        ['negative', DiscountType.FLAT_AMOUNT, -1],
+        ['type without value', DiscountType.PERCENTAGE, null],
+        ['value without type', null, 10],
+      ])('rejects %s', (_label, type, value) => {
+        expect(() => discounted(type, value)).toThrow(BadRequestException);
+      });
+
+      it('accepts exactly 100 percent and a flat amount equal to the line', () => {
+        expect(discounted(DiscountType.PERCENTAGE, 100).total).toEqual(
+          new Prisma.Decimal(0),
+        );
+        expect(discounted(DiscountType.FLAT_AMOUNT, 30).total).toEqual(
+          new Prisma.Decimal(0),
+        );
+      });
     });
 
     const line = (tax_rate?: number, policy = AT_POLICY) =>
@@ -299,6 +358,8 @@ describe('sales-order-update.helpers', () => {
       quantity: new Prisma.Decimal(quantity),
       unit_price: new Prisma.Decimal(10),
       tax_rate: new Prisma.Decimal(20),
+      line_discount_type: null,
+      line_discount_value: null,
     });
 
     beforeEach(() => {
@@ -375,6 +436,31 @@ describe('sales-order-update.helpers', () => {
       expect(tx.salesOrderItem.createMany).toHaveBeenCalledWith({
         data: [expect.objectContaining({ id: 'new', position: 0 })],
       });
+    });
+
+    it('updates a line when only its discount changed', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [
+          {
+            ...make('keep', 1),
+            line_discount_type: DiscountType.PERCENTAGE,
+            line_discount_value: new Prisma.Decimal(10),
+          },
+        ],
+      });
+
+      expect(tx.salesOrderItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            line_discount_type: DiscountType.PERCENTAGE,
+            line_discount_value: new Prisma.Decimal(10),
+          }),
+        }),
+      );
     });
 
     it('does not release when quantity grows', async () => {

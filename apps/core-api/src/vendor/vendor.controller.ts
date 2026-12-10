@@ -44,6 +44,7 @@ import {
   VendorPayablesRowDto,
 } from './dto/vendor-payables.dto.js';
 import {
+  parseIncludeInactive,
   parseVendorSortDirection,
   vendorBrandWhere,
 } from './vendor-list-cursor.js';
@@ -105,6 +106,11 @@ export class VendorController {
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    schema: { type: 'boolean' },
+  })
+  @ApiQuery({
     name: 'brandIds',
     required: false,
     description: 'Comma-separated brand ids; suppliers carrying any of them.',
@@ -117,11 +123,13 @@ export class VendorController {
     @Query('brandIds') brandIds?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
     return this.vendorList.cappedListCount(
       {
         search: search || undefined,
+        includeInactive: parseIncludeInactive(includeInactive),
         brandIds: brandIds || undefined,
         page,
         pageSize,
@@ -132,6 +140,13 @@ export class VendorController {
 
   @Get()
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'includeInactive',
+    required: false,
+    description:
+      'true also lists deactivated suppliers (default: active only).',
+    schema: { type: 'boolean' },
+  })
   @ApiQuery({
     name: 'brandIds',
     required: false,
@@ -170,12 +185,15 @@ export class VendorController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
+    const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
       return this.vendorList.findAllWithCursor(
         {
           search: search || undefined,
+          includeInactive: withInactive,
           brandIds: brandIds || undefined,
           page,
           pageSize,
@@ -196,15 +214,20 @@ export class VendorController {
         sortDirection,
       }),
       vendorBrandWhere(brandIds),
+      withInactive,
     );
   }
 
   private async findAllOffset(
     queryParams: QueryParams,
-    brandWhere?: Prisma.VendorWhereInput,
+    brandWhere: Prisma.VendorWhereInput | undefined,
+    includeInactive: boolean,
   ) {
     if (Object.keys(queryParams).length === 0 && !brandWhere) {
-      const result = await this.vendorService.findAll();
+      const result = await this.vendorService.findAll(
+        undefined,
+        includeInactive,
+      );
       return {
         data: result.data,
         meta: {
@@ -227,6 +250,7 @@ export class VendorController {
             where: { AND: [prismaQuery.where ?? {}, brandWhere] },
           }
         : prismaQuery,
+      includeInactive,
     );
     return {
       data: result.data,

@@ -10,9 +10,10 @@ import VendorDetail from './VendorDetail'
 
 const roleMock = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' | 'DEMO' | 'SALES' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(roleMock.role) }))
+const invoicesMock = vi.hoisted(() => ({ data: undefined as unknown }))
 vi.mock('@/api/vendor-payables', () => ({
   useVendorPayables: () => ({ data: undefined, error: null }),
-  useVendorInvoices: () => ({ data: undefined, error: null }),
+  useVendorInvoices: () => ({ data: invoicesMock.data, error: null }),
 }))
 vi.mock('@/api/vendors', () => ({
   useVendor: vi.fn(),
@@ -166,6 +167,7 @@ describe('VendorDetail Price List & Articles integration', () => {
 
   afterEach(() => {
     cleanup()
+    invoicesMock.data = undefined
     roleMock.role = 'ADMIN'
   })
 
@@ -179,6 +181,30 @@ describe('VendorDetail Price List & Articles integration', () => {
       expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
       cleanup()
     }
+  })
+
+  it('AUT-1835: deactivates an active vendor through the status button', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    renderComponent()
+    expect(screen.queryByTestId('vendor-inactive-badge')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Deaktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: false } })
+  })
+
+  it('AUT-1835: shows an inactive vendor with a badge, reactivates it and offers no new purchase order', () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    ;(vendorsApi.useUpdateVendor as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...mockVendor, is_active: false },
+      isLoading: false,
+    })
+    renderComponent()
+    expect(screen.getByTestId('vendor-inactive-badge')).toBeInTheDocument()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseOrder"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="vendor.newPurchaseBill"]')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Aktivieren' }))
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'vendor-1', data: { isActive: true } })
   })
 
   it('AUT-1844: hides the price list import for roles without access to the admin data import', () => {
@@ -269,5 +295,34 @@ describe('VendorDetail Price List & Articles integration', () => {
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent('Lieferant nicht gefunden (evtl. gelöscht).')
     expect(screen.getByRole('link', { name: 'Zur Lieferantenliste' })).toHaveAttribute('href', '/vendors')
+  })
+
+  it('AUT-1840: WHEN the history tabs are shown THEN bills and orders are real links', () => {
+    ;(vendorsApi.useVendor as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        ...mockVendor,
+        purchase_orders: [{ id: 'po-1', order_number: 'PO-1', status: 'SENT', createdAt: '2026-01-02T00:00:00.000Z', items: [] }],
+        purchase_invoices: [],
+      },
+      isLoading: false,
+    })
+    invoicesMock.data = {
+      data: [
+        {
+          id: 'bill-1', invoice_number: null, vendor_invoice_number: 'UIA-ER-02', status: 'POSTED',
+          invoice_date: '2026-01-03', due_date: '2026-01-17', total_amount: '10', open_amount: '10', is_overdue: false,
+        },
+      ],
+      meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+    }
+    renderComponent()
+    expect(screen.getByRole('link', { name: 'Bestellung PO-1 öffnen' })).toHaveAttribute('href', '/purchase-orders/po-1')
+    const tabs = screen.getAllByRole('tab')
+    fireEvent.click(tabs.find((tab) => /Rechnung/i.test(tab.textContent ?? ''))!)
+    const billLink = screen.getByRole('link', { name: 'Eingangsrechnung UIA-ER-02 öffnen' })
+    expect(billLink).toHaveAttribute('href', '/purchase-bills/bill-1')
+    expect(billLink).not.toHaveAttribute('tabindex', '-1')
+    expect(billLink.className).toContain('after:inset-0')
+    expect(billLink.closest('tr')).toHaveClass('relative')
   })
 })

@@ -26,10 +26,13 @@ export interface BoardHandoverContext {
   mechanicNameById: ReadonlyMap<string, string>
 }
 
+type BoardAssignmentKind = BoardAssignmentTarget['kind']
+
 interface PendingHandover {
   orderId: string
   target: BoardAssignmentTarget | null
   payload: AssignBoardPayload
+  clearKind?: BoardAssignmentKind
   request: BoardHandoverRequest
 }
 
@@ -48,13 +51,22 @@ function buildBoardAssignPayload(
   orderId: string,
   target: BoardAssignmentTarget | null,
   viewMode: BoardViewMode,
+  clearKind?: BoardAssignmentKind,
 ): AssignBoardPayload {
+  if (clearKind === 'mechanic') return { orderId, mechanicId: null }
+  if (clearKind === 'bay') return { orderId, bayId: null }
   if (target?.kind === 'mechanic') return { orderId, mechanicId: target.id }
   if (target?.kind === 'bay') return { orderId, bayId: target.id }
   return viewMode === 'mechanic' ? { orderId, mechanicId: null } : { orderId, bayId: null }
 }
 
-function getBoardAssignSuccessKey(target: BoardAssignmentTarget | null, viewMode: BoardViewMode) {
+function getBoardAssignSuccessKey(
+  target: BoardAssignmentTarget | null,
+  viewMode: BoardViewMode,
+  clearKind?: BoardAssignmentKind,
+) {
+  if (clearKind === 'mechanic') return 'orderDetail.toast.technicianUnassigned' as const
+  if (clearKind === 'bay') return 'board.bayUnassigned' as const
   if (target?.kind === 'mechanic') return 'orderDetail.toast.technicianAssigned' as const
   if (target?.kind === 'bay') return 'board.bayAssigned' as const
   return viewMode === 'mechanic'
@@ -84,10 +96,15 @@ export function useWorkshopBoardAssignment(
   )
 
   const execute = React.useCallback(
-    (orderId: string, target: BoardAssignmentTarget | null, payload: AssignBoardPayload) => {
+    (
+      orderId: string,
+      target: BoardAssignmentTarget | null,
+      payload: AssignBoardPayload,
+      clearKind?: BoardAssignmentKind,
+    ) => {
       // One move per card at a time: the second drop would be validated against a board the first has not changed yet.
       if (inFlight.current.has(orderId)) return
-      const successMessage = t(getBoardAssignSuccessKey(target, viewMode))
+      const successMessage = t(getBoardAssignSuccessKey(target, viewMode, clearKind))
 
       inFlight.current.add(orderId)
       setPendingMoves((previous) =>
@@ -104,6 +121,7 @@ export function useWorkshopBoardAssignment(
               orderId,
               target,
               payload,
+              clearKind,
               request: buildHandoverRequest(orderId, target, []),
             })
             return
@@ -124,15 +142,21 @@ export function useWorkshopBoardAssignment(
   )
 
   const assign = React.useCallback(
-    (orderId: string, target: BoardAssignmentTarget | null) => {
-      const payload = buildBoardAssignPayload(orderId, target, viewMode)
+    (orderId: string, target: BoardAssignmentTarget | null, clearKind?: BoardAssignmentKind) => {
+      const payload = buildBoardAssignPayload(orderId, target, viewMode, clearKind)
       const order = orders.find((candidate) => candidate.id === orderId)
       const taskTitles = findStartedTaskTitles(order, payload)
       if (taskTitles.length > 0 && !inFlight.current.has(orderId)) {
-        setPendingHandover({ orderId, target, payload, request: buildHandoverRequest(orderId, target, taskTitles) })
+        setPendingHandover({
+          orderId,
+          target,
+          payload,
+          clearKind,
+          request: buildHandoverRequest(orderId, target, taskTitles),
+        })
         return
       }
-      execute(orderId, target, payload)
+      execute(orderId, target, payload, clearKind)
     },
     [buildHandoverRequest, execute, orders, viewMode],
   )
@@ -141,7 +165,12 @@ export function useWorkshopBoardAssignment(
     (handover: BoardHandoverMode) => {
       if (!pendingHandover) return
       setPendingHandover(null)
-      execute(pendingHandover.orderId, pendingHandover.target, { ...pendingHandover.payload, handover })
+      execute(
+        pendingHandover.orderId,
+        pendingHandover.target,
+        { ...pendingHandover.payload, handover },
+        pendingHandover.clearKind,
+      )
     },
     [execute, pendingHandover],
   )

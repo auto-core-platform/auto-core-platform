@@ -55,16 +55,19 @@ export class WorkshopController {
 
   @Get('resources')
   @ApiOkResponse({ type: WorkshopResourcesResponseDto })
-  getBoardResources() {
+  getBoardResources(@Query() query: BoardActiveQueryDto) {
     this.logAction('getBoardResources');
-    return this.boardService.getBoardResources();
+    return this.boardService.getBoardResources(query.date);
   }
 
   @Get('board/active')
   @ApiOkResponse({ type: BoardActiveResponseDto })
   getBoardActive(@Query() query: BoardActiveQueryDto) {
     this.logAction('getBoardActive');
-    return this.boardService.getBoardActive(query.date);
+    return this.boardService.getBoardActive(
+      query.date,
+      query.includeDone === 'true',
+    );
   }
 
   @Patch('board/assign')
