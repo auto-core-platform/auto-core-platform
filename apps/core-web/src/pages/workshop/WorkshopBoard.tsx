@@ -21,7 +21,7 @@ import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
-import { buildQuickAssignTargets, withoutBoardPresence } from './workshop-board-model'
+import { buildQuickAssignTargets } from './workshop-board-model'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
@@ -69,14 +69,9 @@ export default function WorkshopBoard() {
   }, [viewMode])
 
   const boardDay = useBoardDay()
-  const { resourcesData: allDaysResourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
     boardDay.date,
     viewMode === 'status',
-  )
-  // Presence is today's state (clock events, leave today): on another day's board it would be wrong, so it is dropped.
-  const resourcesData = React.useMemo(
-    () => (boardDay.isToday ? allDaysResourcesData : withoutBoardPresence(allDaysResourcesData)),
-    [allDaysResourcesData, boardDay.isToday],
   )
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
@@ -95,6 +90,10 @@ export default function WorkshopBoard() {
   )
   const presenceByMechanicId = React.useMemo(
     () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic])),
+    [resourcesData],
+  )
+  const targetHoursById = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.targetHoursOnDay ?? null])),
     [resourcesData],
   )
   const handoverContext = React.useMemo(
@@ -188,6 +187,7 @@ export default function WorkshopBoard() {
                   onQuickAssign={performBoardAssign}
                   onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
+                  targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={completedOrders} />

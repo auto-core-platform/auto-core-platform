@@ -3,13 +3,12 @@ import {
   buildQuickAssignTargets,
   buildWorkshopBoardColumns,
   buildWorkshopBoardStatusColumns,
-  withoutBoardPresence,
 } from './workshop-board-model'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
 } from './workshop-board-announcements'
-import type { BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
+import type { BoardOrder } from '@/api/workshop'
 
 const order: BoardOrder = {
   id: 'o1',
@@ -100,30 +99,18 @@ describe('workshop-board-model', () => {
   })
 })
 
-describe('board presence on other days (AUT-1868)', () => {
-  const resources = {
-    mechanics: [
-      { id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC', presenceStatus: 'PRESENT', presentSince: '2026-12-10T06:02:00.000Z', leaveUntil: null },
-      { id: 'm2', name: 'Bea', isActive: true, sortOrder: 2, role: 'MECHANIC', presenceStatus: 'ON_LEAVE', presentSince: null, leaveUntil: '2026-12-12' },
-    ],
-    bays: [],
-  } as WorkshopResourcesResponse
+describe('board presence columns (AUT-1868)', () => {
+  const mechanics = [
+    { id: 'm1', name: 'Alex', presenceStatus: 'PRESENT' as const, presentSince: '2026-12-10T06:02:00.000Z', leaveUntil: null },
+    { id: 'm2', name: 'Bea', presenceStatus: 'ON_LEAVE' as const, presentSince: null, leaveUntil: '2026-12-12' },
+    { id: 'm3', name: 'Cem', presenceStatus: 'UNKNOWN' as const, presentSince: null, leaveUntil: null },
+  ]
 
-  it('shows a status line per mechanic for today', () => {
-    const columns = buildWorkshopBoardColumns('mechanic', resources.mechanics, [], 'u', 'r')
+  it('shows a status line per mechanic, none for UNKNOWN (no attendance right or another day)', () => {
+    const columns = buildWorkshopBoardColumns('mechanic', mechanics, [], 'u', 'r')
     expect(columns.find((column) => column.id === 'm1')?.presence?.presenceStatus).toBe('PRESENT')
     expect(columns.find((column) => column.id === 'm2')?.presence?.presenceStatus).toBe('ON_LEAVE')
-  })
-
-  it('shows no status line and no absence hint once the presence is dropped for another day', () => {
-    const stripped = withoutBoardPresence(resources)
-    const columns = buildWorkshopBoardColumns('mechanic', stripped?.mechanics ?? [], [], 'u', 'r')
-    expect(columns.every((column) => column.presence === undefined)).toBe(true)
-    expect(stripped?.mechanics.map((mechanic) => mechanic.presenceStatus)).toEqual(['UNKNOWN', 'UNKNOWN'])
-  })
-
-  it('keeps an undefined response undefined', () => {
-    expect(withoutBoardPresence(undefined)).toBeUndefined()
+    expect(columns.find((column) => column.id === 'm3')?.presence).toBeUndefined()
   })
 })
 

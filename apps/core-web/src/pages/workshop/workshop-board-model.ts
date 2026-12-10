@@ -15,22 +15,6 @@ export type WorkshopBoardColumnModel = {
   presence?: BoardPresence
 }
 
-/** Presence is today's state: on another day's board every mechanic reads as UNKNOWN (no status line, no hint). */
-export function withoutBoardPresence(
-  resourcesData: WorkshopResourcesResponse | undefined,
-): WorkshopResourcesResponse | undefined {
-  if (!resourcesData) return resourcesData
-  return {
-    ...resourcesData,
-    mechanics: resourcesData.mechanics.map((mechanic) => ({
-      ...mechanic,
-      presenceStatus: 'UNKNOWN' as const,
-      presentSince: null,
-      leaveUntil: null,
-    })),
-  }
-}
-
 /** Columns of the active view: mechanics or bays (none in the status view). */
 export function pickBoardResources(
   resourcesData: WorkshopResourcesResponse | undefined,

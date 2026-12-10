@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAcceptPayload, requestDurationHours } from './reschedule-slot'
+import { requestDurationHours, withSlot } from './reschedule-slot'
 
 const slot = { bayId: 'bay-2', startAt: '2026-12-11T09:00:00.000Z', endAt: '2026-12-11T10:00:00.000Z' }
 
-describe('buildAcceptPayload', () => {
-  it('sends nothing for a plain accept', () => {
-    expect(buildAcceptPayload(null, null)).toBeUndefined()
+describe('withSlot', () => {
+  it('keeps the selection for a plain accept', () => {
+    expect(withSlot({ customerId: 'cust-1', vehicleId: 'v-1' }, null)).toEqual({ customerId: 'cust-1', vehicleId: 'v-1' })
   })
-  it('sends only the customer after a candidate pick', () => {
-    expect(buildAcceptPayload('cust-1', null)).toEqual({ customerId: 'cust-1' })
-  })
-  it('sends bay and window of the chosen slot, with the customer when picked', () => {
-    expect(buildAcceptPayload('cust-1', slot)).toEqual({
-      customerId: 'cust-1',
+  it('adds bay and window of the chosen slot to the selection', () => {
+    expect(withSlot({ createCustomer: true }, slot)).toEqual({
+      createCustomer: true,
       bayId: 'bay-2',
       scheduledStartAt: slot.startAt,
       scheduledEndAt: slot.endAt,

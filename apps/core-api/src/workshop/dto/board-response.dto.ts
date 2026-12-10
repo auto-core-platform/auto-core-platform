@@ -37,6 +37,16 @@ export class WorkshopMechanicDto {
 
   @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
   leaveUntil!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    example: 7.7,
+    description:
+      "Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.",
+  })
+  targetHoursOnDay?: number | null;
 }
 
 export class WorkshopBayDto {
@@ -213,6 +223,22 @@ export class BoardOrderDto {
 
   @ApiProperty({ enum: PartsStatus })
   partsStatus!: PartsStatus;
+
+  @ApiProperty({
+    required: false,
+    example: 2.5,
+    description:
+      'Sum of the LABOR hours of all tasks, counted like the capacity grid.',
+  })
+  plannedLaborHours?: number;
+
+  @ApiProperty({
+    required: false,
+    example: 1.5,
+    description:
+      "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
+  })
+  plannedLaborHoursOnDay?: number;
 
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];

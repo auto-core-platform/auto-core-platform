@@ -767,4 +767,46 @@ describe('VendorService', () => {
       );
     });
   });
+  describe('phone and contacts (AUT-1830)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores the phone and contact persons on create, dropping blank fields', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        phone: ' +43 1 234 ',
+        contacts: [
+          { name: ' Huber ', role: 'Außendienst', phone: '', email: 'h@b.at' },
+        ],
+      });
+
+      const arg = mockPrisma.vendor.create.mock.calls[0][0];
+      expect(arg.data.tenant_id).toBe('tenant-1');
+      expect(arg.data.phone).toBe('+43 1 234');
+      expect(arg.data.contacts).toEqual([
+        { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
+      ]);
+    });
+
+    it('keeps phone and contacts untouched on update when not sent, clears them when empty', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { name: 'New' });
+      const untouched = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(untouched.data.phone).toBeUndefined();
+      expect(untouched.data.contacts).toBeUndefined();
+
+      await service.update('v-1', { phone: '', contacts: [] });
+      const cleared = mockPrisma.vendor.update.mock.calls[1][0];
+      expect(cleared.data.phone).toBeNull();
+      expect(cleared.data.contacts).toEqual([]);
+    });
+  });
 });
