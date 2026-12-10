@@ -26,6 +26,8 @@ export type CapacityOrderRow = {
   occupancyKind: 'BOOKING' | 'UNSCHEDULED_ON_FLOOR';
   /** Null when the order has no bay yet. */
   bayId: string | null;
+  /** Null when the order has no mechanic yet. */
+  mechanicId: string | null;
   /** Site-local day the order's planned hours count against. */
   localDate: string;
   plate: string | null;
@@ -56,6 +58,7 @@ export type CapacitySourceOrder = {
   order_number: string;
   status: string;
   bay_id: string | null;
+  mechanic_id: string | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
   vehicle: { plate: string | null };
@@ -72,7 +75,7 @@ export type CapacityWindow = {
   hoursFor: (date: string) => EffectiveHours;
 };
 
-const ZERO = new Prisma.Decimal(0);
+export const ZERO = new Prisma.Decimal(0);
 
 /** Hours a bay can work on a day: the open window, zero when closed. */
 export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
@@ -202,30 +205,33 @@ export function buildCapacityBays(input: {
 }
 
 /**
- * Orders without a bay as one row of cells, one per day. They have no bay
- * capacity of their own, so free hours stay zero and the row never overbooks.
+ * Orders without a bay (or, with `by: 'mechanic'`, without a mechanic) as one
+ * row of cells, one per day. They have no capacity of their own, so free hours
+ * stay zero and the row never overbooks.
  */
 export function buildUnassignedCells(input: {
   days: CapacityDayInput[];
   orders: CapacityOrderRow[];
+  by?: 'bay' | 'mechanic';
 }): WorkshopCapacityCellDto[] {
+  const resource = input.by === 'mechanic' ? 'mechanicId' : 'bayId';
   return input.days.map(({ date }) => ({
     ...buildCapacityCell({
       date,
       capacity: ZERO,
       orders: input.orders
-        .filter((order) => order.bayId === null && order.localDate === date)
+        .filter((order) => order[resource] === null && order.localDate === date)
         .sort(compareOrders),
     }),
     isOverbooked: false,
   }));
 }
 
-function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
+export function sumHours(orders: CapacityOrderRow[]): Prisma.Decimal {
   return orders.reduce((sum, order) => sum.plus(order.plannedLaborHours), ZERO);
 }
 
-function buildCapacityCell(input: {
+export function buildCapacityCell(input: {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
@@ -259,7 +265,10 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
 }
 
 /** Unscheduled work already on the floor first, then by planned start. */
-function compareOrders(a: CapacityOrderRow, b: CapacityOrderRow): number {
+export function compareOrders(
+  a: CapacityOrderRow,
+  b: CapacityOrderRow,
+): number {
   const aStart = a.scheduledStartAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   const bStart = b.scheduledStartAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   if (aStart === bStart) {
@@ -309,6 +318,7 @@ export function toCapacityOrderRows(
       status: order.status as WorkshopCapacityOrderStatus,
       occupancyKind: scheduled ? 'BOOKING' : 'UNSCHEDULED_ON_FLOOR',
       bayId: order.bay_id ?? null,
+      mechanicId: order.mechanic_id ?? null,
       localDate: share.date,
       plate: order.vehicle.plate,
       plannedLaborHours: share.hours,
@@ -480,6 +490,7 @@ export function plannedLaborHoursOnDay(
   const rows = toCapacityOrderRows(
     {
       ...order,
+      mechanic_id: null,
       vehicle: { plate: order.vehicle.plate ?? null },
       tasks: order.tasks.map((task) => ({
         line_items: task.line_items
