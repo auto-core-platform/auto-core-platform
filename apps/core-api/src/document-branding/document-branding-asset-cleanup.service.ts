@@ -34,10 +34,23 @@ export class DocumentBrandingAssetCleanupService {
     const expired = await this.prisma.documentBrandAsset.findMany({
       where: {
         expires_at: { lte: now },
-        state: { in: ['READY', 'QUARANTINED', 'REJECTED', 'DELETING'] },
         // A sent estimate version pins its logo (ADR-0025 §3). Skip pinned logos here so
         // they do not fill the batch on every run.
         workshopEstimateReferences: { none: {} },
+        OR: [
+          // A started deletion is always continued.
+          { state: 'DELETING' },
+          // Assets that a profile (active logo, draft logo, draft source) or an invoice
+          // still references are skipped as well: markForDeletion would keep them anyway,
+          // but only after locking the legal entity, and they would fill the batch.
+          {
+            state: { in: ['READY', 'QUARANTINED', 'REJECTED'] },
+            activeForProfiles: { none: {} },
+            draftForProfiles: { none: {} },
+            draftSourceForProfiles: { none: {} },
+            invoiceReferences: { none: {} },
+          },
+        ],
       },
       select: { id: true, tenant_id: true, legal_entity_id: true },
       take: 100,

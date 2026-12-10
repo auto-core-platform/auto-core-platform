@@ -113,8 +113,27 @@ type BookingRequestHistoryPage = components['schemas']['BookingRequestHistoryRes
 
 export const bookingRequestKeys = {
   all: ['online-booking', 'requests'] as const,
+  summary: () => [...bookingRequestKeys.all, 'summary'] as const,
   match: (id: string) => [...bookingRequestKeys.all, 'match', id] as const,
   history: (q: string) => [...bookingRequestKeys.all, 'history', q] as const,
+}
+
+export type BookingRequestSummary = components['schemas']['BookingRequestSummaryResponseDto']
+
+/** Open requests of the active site and the soonest hold expiry (AUT-1885). Under `all`, so realtime and decisions refresh it. */
+export function useBookingRequestSummary(options?: { enabled?: boolean }) {
+  return useQuery<BookingRequestSummary>({
+    queryKey: bookingRequestKeys.summary(),
+    enabled: options?.enabled ?? true,
+    // The "expires soon" colour is derived from the clock, so re-read once a minute even without realtime events.
+    refetchInterval: 60_000,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<BookingRequestSummary>(
+        '/api/online-booking/requests/summary',
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      ),
+  })
 }
 
 /** AUT-1891: decided and expired requests, newest first, cursor-paged. */

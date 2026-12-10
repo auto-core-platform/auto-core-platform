@@ -12,6 +12,7 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { findOccupyingHolds } from '../workshop/workshop-booking-holds.js';
@@ -60,6 +61,7 @@ import {
   ONLINE_BOOKING_OTP_EXPIRED_CODE,
   ONLINE_BOOKING_OTP_INVALID_CODE,
   ONLINE_BOOKING_REQUEST_GONE_CODE,
+  ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   OTP_MAX_ATTEMPTS,
   OTP_VALIDITY_MS,
@@ -125,6 +127,7 @@ export class OnlineBookingRequestService {
     private readonly settingsService: WorkshopSettingsService,
     private readonly scheduleService: WorkshopScheduleService,
     private readonly otpDelivery: OnlineBookingOtpDelivery,
+    private readonly realtime: DashboardRealtimeService,
   ) {}
 
   /** Unknown slug, flag off, inactive tenant or site: one and the same 404. */
@@ -225,9 +228,17 @@ export class OnlineBookingRequestService {
     this.assertOtp(request, dto.code, now);
 
     try {
-      return await this.prisma.$transaction((tx) =>
+      const hold = await this.prisma.$transaction((tx) =>
         this.hold(tx, site, request, dto, idempotencyKey, hash, now),
       );
+      this.realtime.emitEntityUpdated(site.tenantId, {
+        type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
+        action: 'CREATED',
+        entityId: request.id,
+        siteId: site.siteId,
+        status: 'HELD',
+      });
+      return hold;
     } catch (error) {
       if (isUniqueViolation(error)) {
         const raced = await this.findIdempotent(

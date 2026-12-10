@@ -8,6 +8,12 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import {
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+  type WorkshopOrderEstimateState,
+} from '../workshop-order-estimate-state.js';
+
+import { BoardPresenceStatus } from '../workshop-board-presence.helpers.js';
 
 // ─── Resources Endpoint DTOs ─────────────────────────────────────────────────
 
@@ -26,6 +32,25 @@ export class WorkshopMechanicDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  @ApiProperty({ enum: BoardPresenceStatus, enumName: 'BoardPresenceStatus' })
+  presenceStatus!: BoardPresenceStatus;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  presentSince!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
+  leaveUntil!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    example: 7.7,
+    description:
+      "Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.",
+  })
+  targetHoursOnDay?: number | null;
 }
 
 export class WorkshopBayDto {
@@ -202,6 +227,30 @@ export class BoardOrderDto {
 
   @ApiProperty({ enum: PartsStatus })
   partsStatus!: PartsStatus;
+
+  @ApiProperty({
+    enum: WORKSHOP_ORDER_ESTIMATE_STATES,
+    nullable: true,
+    required: false,
+    description: 'KVA state of the newest estimate version (AUT-1927).',
+  })
+  estimateState?: WorkshopOrderEstimateState | null;
+
+  @ApiProperty({
+    required: false,
+    example: 2.5,
+    description:
+      'Sum of the LABOR hours of all tasks, counted like the capacity grid.',
+  })
+  plannedLaborHours?: number;
+
+  @ApiProperty({
+    required: false,
+    example: 1.5,
+    description:
+      "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
+  })
+  plannedLaborHoursOnDay?: number;
 
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];

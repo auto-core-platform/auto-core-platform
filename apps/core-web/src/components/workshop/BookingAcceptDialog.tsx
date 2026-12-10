@@ -26,6 +26,7 @@ import {
   vehicleOptions,
   type ChoiceCopy,
 } from '@/features/booking-requests/accept-options'
+import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
 import { BookingAcceptChoice } from './BookingAcceptChoice'
 import { BookingVehiclePicker } from './BookingVehiclePicker'
 
@@ -188,6 +189,11 @@ function MatchLoader({
   return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
 }
 
+function dialogTitleKey(reschedule: boolean, attachTo: unknown) {
+  if (reschedule) return 'bookingRequests.rescheduleTitle'
+  return attachTo ? 'bookingRequests.attachTitle' : 'bookingRequests.acceptTitle'
+}
+
 export function BookingAcceptDialog({
   target,
   label,
@@ -208,18 +214,20 @@ export function BookingAcceptDialog({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
+  const attachTo = reschedule ? null : (target?.openOrder ?? null)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t(reschedule ? 'bookingRequests.rescheduleTitle' : 'bookingRequests.acceptTitle')}</DialogTitle>
+          <DialogTitle>{t(dialogTitleKey(reschedule, attachTo))}</DialogTitle>
           <DialogDescription className="sr-only">{label}</DialogDescription>
           <p aria-hidden="true" className="text-sm font-medium">
             {label}
           </p>
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
-        {target ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {attachTo ? <AttachForm order={attachTo} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
   )

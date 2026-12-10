@@ -35,6 +35,15 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
           {formatHours(order.plannedLaborHours)}
         </span>
       </span>
+      {order.plannedHoursSource === 'APPOINTMENT' ? (
+        <span
+          data-testid="capacity-chip-appointment-hours"
+          title={t('capacity.chip.noLaborTime')}
+          className="w-fit max-w-full truncate rounded-full border border-warning px-1.5 text-xs font-medium text-warning"
+        >
+          {t('capacity.chip.hoursAppointment')}
+        </span>
+      ) : null}
       <span className="flex flex-wrap items-center gap-1">
         <StatusBadge status={order.status} className="whitespace-nowrap" />
         {order.dayCount > 1 ? (

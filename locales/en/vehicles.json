@@ -107,10 +107,17 @@
       "service": "Service"
     },
     "changeCustomerDialog": {
-      "title": "Change vehicle customer",
-      "save": "Save",
+      "title": "Change of owner",
+      "save": "Save owner change",
       "cancel": "Cancel",
       "unassign": "Unassign",
+      "validFrom": "Valid from",
+      "summary": "{{from}} until {{date}} → {{to}} from {{date}}",
+      "summaryNoPrevious": "{{to}} from {{date}}",
+      "noOwner": "no owner",
+      "dateRequired": "Pick a date",
+      "dateInFuture": "Not in the future",
+      "dateBeforeOwnerStart": "After the current owner started",
       "openOrders_one": "{{name}}: 1 open order stays with the previous holder",
       "openOrders_other": "{{name}}: {{count}} open orders stay with the previous holder"
     },
@@ -517,6 +524,7 @@
       "search": "Plate, VIN, customer",
       "code": "Campaign code",
       "make": "Make",
+      "allMakes": "All makes",
       "state": "Status"
     },
     "loadFailed": "Campaigns could not be loaded.",
@@ -565,6 +573,13 @@
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
     }
+  },
+  "plateConflict": {
+    "message": "Plate is already on {{vehicle}}",
+    "messageWithCustomer": "Plate is already on {{vehicle}} ({{customer}})",
+    "open": "Open vehicle",
+    "createAnyway": "Create anyway",
+    "saveAnyway": "Save anyway"
   },
   "followUp": {
     "title": "Follow up",

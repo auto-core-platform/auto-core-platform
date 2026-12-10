@@ -7,7 +7,7 @@ import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv } from './WorkshopKpiReportsPage'
-import { formatKpiPeriod } from './workshop-kpi-format'
+import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -25,11 +25,11 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
-  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
-    slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120 }],
+    slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
   },
   open_labor_entries: [],
 }
@@ -93,6 +93,25 @@ describe('WorkshopKpiReportsPage', () => {
     expect(serializeWorkshopKpiCsv({ ...reportData, data: [big] }, reportsT)).toContain('23500.00;1234567.80')
   })
 
+  describe('row without mechanic', () => {
+    const unassignedRow: WorkshopKpiReportRow = {
+      ...row, key: 'unassigned', mechanic_id: null, mechanic_name: null,
+      sold_hours: '4.50', labor_net_revenue: '576.00', parts_net_revenue: '320.00', closed_orders: 2,
+    }
+    const withUnassigned: WorkshopKpiReport = {
+      ...reportData,
+      data: [{ ...row, sold_hours: '0.00' }, unassignedRow],
+      meta: { ...reportData.meta, unassigned_orders: [{ id: 'o-1', order_number: 'WO-2026-0006' }, { id: 'o-2', order_number: 'WO-2026-0007' }] },
+    }
+
+    it('exports the row with its label', () => {
+      const csv = serializeWorkshopKpiCsv(withUnassigned, reportsT)
+
+      expect(csv).toContain(`${deReports.workshopKpi.unassignedRow.label};2026-01`)
+      expect(csv).toContain('4.50;576.00;320.00')
+    })
+  })
+
   it('exports parts turnover and slow movers with the work performance rows', () => {
     const csv = serializeWorkshopKpiCsv(reportData, reportsT)
 
@@ -138,6 +157,9 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     for (const table of tables) expect(table.closest('[role="region"]')).not.toBeNull()
     expect(within(regions[0]).getByText('Müller')).toBeInTheDocument()
     expect(within(regions[1]).getByText(/FILTER-1/)).toBeInTheDocument()
+    expect(within(regions[1]).getByText('Am Lager seit')).toBeInTheDocument()
+    expect(within(regions[1]).getByText('15.01.2026')).toBeInTheDocument()
+    expect(within(regions[1]).getByText('120')).toBeInTheDocument()
   })
 
   it('WHEN a row belongs to an inactive mechanic THEN the inaktiv badge is shown only on that row', () => {
@@ -173,3 +195,39 @@ describe('KPI period on screen', () => {
 })
 
 
+
+describe('KPI period grouping (AUT-1971)', () => {
+  const periodRow = (period: string, closedOrders: number) => ({ ...row, key: period, period, mechanic_id: null, mechanic_name: null, closed_orders: closedOrders })
+  const totals = { ...row, key: 'total', period: '2026-11-01 – 2026-11-30', mechanic_id: null, mechanic_name: null, closed_orders: 1, average_net_revenue_per_order: '251.00' }
+  const periodReport = (data: ReturnType<typeof periodRow>[], groupBy: 'week' | 'month'): WorkshopKpiReport => ({
+    ...reportData, data, totals, meta: { ...reportData.meta, groupBy },
+  })
+
+  it('WHEN a month has one period whose order count differs from the sum THEN the row shows the sum figures under the period label', () => {
+    const split = splitKpiRows(periodReport([periodRow('2026-11', 2)], 'month'))
+
+    expect(split.totals).toBeNull()
+    expect(split.rows).toHaveLength(1)
+    expect(split.rows[0]).toMatchObject({ key: '2026-11', period: '2026-11', closed_orders: 1, average_net_revenue_per_order: '251.00' })
+  })
+
+  it('WHEN several periods exist THEN rows stay as they are and the sum is kept', () => {
+    const split = splitKpiRows(periodReport([periodRow('2026-W44', 2), periodRow('2026-W45', 3)], 'week'))
+
+    expect(split.rows.map((r) => r.closed_orders)).toEqual([2, 3])
+    expect(split.totals).toBe(totals)
+  })
+
+  it('WHEN the CSV is built THEN period rows carry no Gesamt label and the sum row says Summe Zeitraum once', () => {
+    const csv = serializeWorkshopKpiCsv(periodReport([periodRow('2026-W44', 2), periodRow('2026-W45', 3)], 'week'), reportsT)
+    expect(csv).not.toContain('Gesamt')
+    expect(csv.split('Summe Zeitraum')).toHaveLength(2)
+  })
+
+  it('WHEN the CSV has a single period THEN it has one row with the sum figures and no sum row', () => {
+    const csv = serializeWorkshopKpiCsv(periodReport([periodRow('2026-11', 2)], 'month'), reportsT)
+    expect(csv).not.toContain('Summe Zeitraum')
+    expect(csv).toContain('2026-11;')
+    expect(csv).toContain('251.00')
+  })
+})

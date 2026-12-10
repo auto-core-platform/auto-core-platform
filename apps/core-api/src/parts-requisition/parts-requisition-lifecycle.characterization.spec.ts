@@ -115,6 +115,8 @@ describe('parts-requisition-lifecycle characterization', () => {
               item_no: 'P-1',
               description: 'Widget',
               quantity: new Prisma.Decimal(5),
+              catalog_item_id: 'cat-1',
+              catalog_item: { cost_price: new Prisma.Decimal('3.5') },
               parts_reservations: [
                 {
                   quantity: new Prisma.Decimal(1),
@@ -130,7 +132,8 @@ describe('parts-requisition-lifecycle characterization', () => {
                   id: 'order-1',
                   order_number: 'WO-9',
                   site_id: siteId,
-                  vehicle: { make: 'Audi', make_brand_id: 7 },
+                  scheduled_start_at: null,
+                  vehicle: { make: 'Audi', make_brand_id: 7, plate: 'W-1' },
                 },
               },
             },
@@ -140,6 +143,8 @@ describe('parts-requisition-lifecycle characterization', () => {
               item_no: 'P-2',
               description: 'Bolt',
               quantity: new Prisma.Decimal(2),
+              catalog_item_id: null,
+              catalog_item: null,
               parts_reservations: [
                 {
                   quantity: new Prisma.Decimal(2),
@@ -155,7 +160,8 @@ describe('parts-requisition-lifecycle characterization', () => {
                   id: 'order-2',
                   order_number: 'WO-10',
                   site_id: siteId,
-                  vehicle: { make: 'Audi', make_brand_id: 7 },
+                  scheduled_start_at: null,
+                  vehicle: { make: 'Audi', make_brand_id: 7, plate: 'W-1' },
                 },
               },
             },

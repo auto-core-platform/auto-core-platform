@@ -18,6 +18,7 @@ const base: BookingRequestItem = {
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
   customerStatus: 'NEW',
   vehicleStatus: 'NEW',
+  openOrder: null,
 }
 
 describe('matchesBookingRequest', () => {
