@@ -14241,6 +14241,10 @@ export interface components {
             location_id?: Record<string, never> | null;
             expectedLocationId?: string;
             reserved_for_customer_id?: Record<string, never> | null;
+            /** @description Last day the reservation holds (YYYY-MM-DD). */
+            reserved_until?: Record<string, never> | null;
+            reservation_note?: Record<string, never> | null;
+            reservation_deposit?: Record<string, never> | null;
             mileage?: number;
             color?: string;
             key_number?: string;
@@ -27621,7 +27625,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT";
+                stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED";
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
