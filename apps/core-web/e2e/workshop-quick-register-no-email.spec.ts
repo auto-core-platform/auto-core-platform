@@ -55,4 +55,30 @@ test.describe('AUT-1941: Schnellanlage ohne E-Mail', () => {
       contentType: 'image/png',
     })
   })
+
+  test('AUT-1946: required fields with only spaces show Pflichtfeld and send nothing', async ({ page }, testInfo) => {
+    let posted = false
+    const problems = watchForErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
+      posted = true
+      await route.fulfill({ status: 201, json: { id: 'veh-1' } })
+    })
+    const dialog = await openQuickRegisterDialog(page, deWorkshop.intakeDashboard.quickRegister, {
+      [qr.vin]: ' ',
+      [qr.plate]: ' ',
+      [qr.make]: ' ',
+      [qr.model]: ' ',
+      [qr.firstName]: ' ',
+      [qr.lastName]: ' ',
+    })
+    await dialog.getByRole('button', { name: qr.register }).click()
+
+    await expect(dialog.getByText(qr.required)).toHaveCount(6)
+    expect(posted).toBe(false)
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('quick-register-blank-required-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
 })

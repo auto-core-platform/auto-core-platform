@@ -533,6 +533,36 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(res.body.vin).toBe('NEWVIN123');
   });
 
+  it('/api/workshop/register (POST) - AUT-1946 rejects whitespace-only required fields and creates nothing', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/workshop/register')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vin: '   ',
+        plate: ' ',
+        make: ' ',
+        model: ' ',
+        year: 2026,
+        firstName: ' ',
+        lastName: ' ',
+        email: 'blank-aut1946@test.com',
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('WORKSHOP_REGISTER_VALIDATION_FAILED');
+    const issues = res.body.field_issues as { field: string; code: string }[];
+    expect(issues.map((i) => i.field).sort()).toEqual(
+      ['firstName', 'lastName', 'make', 'model', 'plate', 'vin'].sort(),
+    );
+    expect(issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK')).toBe(
+      true,
+    );
+    const created = await prisma.customer.count({
+      where: { email: 'blank-aut1946@test.com' },
+    });
+    expect(created).toBe(0);
+  });
+
   it('/api/workshop/register (POST) - AUT-1947: refuses build year 2099 with 400 and error code', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/workshop/register')

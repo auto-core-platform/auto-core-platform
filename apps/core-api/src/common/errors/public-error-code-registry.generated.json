@@ -3773,6 +3773,18 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_REGISTER_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_VALIDATION_FAILED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ROLE_FORBIDDEN": {
       "public": true,
       "params": []
