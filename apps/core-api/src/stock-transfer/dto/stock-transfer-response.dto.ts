@@ -1,6 +1,20 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { StockTransferReturnReason, StockTransferStatus } from '@prisma/client';
 
+export class StockTransferLineBinAvailabilityDto {
+  @ApiProperty()
+  locationId!: string;
+
+  @ApiProperty({ example: 'QA-BIN-MAIN-01' })
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ example: '5.000' })
+  qty!: string;
+}
+
 export class StockTransferLineResponseDto {
   @ApiProperty()
   id!: string;
@@ -46,6 +60,21 @@ export class StockTransferLineResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   toBinName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '5.000',
+    description:
+      'Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.',
+  })
+  availableQty!: string | null;
+
+  @ApiProperty({
+    type: [StockTransferLineBinAvailabilityDto],
+    nullable: true,
+  })
+  availableByBin!: StockTransferLineBinAvailabilityDto[] | null;
 }
 
 export class StockTransferResponseDto {
@@ -105,6 +134,15 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: [StockTransferLineResponseDto] })
   lines!: StockTransferLineResponseDto[];
+}
+
+export class StockTransferOpenStepsResponseDto {
+  @ApiProperty({
+    example: 3,
+    description:
+      'Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination.',
+  })
+  count!: number;
 }
 
 export class StockTransferHistoryLineDto {

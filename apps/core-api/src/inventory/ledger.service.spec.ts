@@ -739,7 +739,7 @@ describe('LedgerService', () => {
       parts_reservation: null,
       cost_basis: new Prisma.Decimal('12.5'),
       createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, 100 - index)),
-      item: { sku: 'SKU-1', name: 'Item 1' },
+      item: { sku: 'SKU-1', name: 'Item 1', unit: 'l' },
       location: { name: 'Bin A1', code: 'A1' },
     });
 
@@ -763,7 +763,7 @@ describe('LedgerService', () => {
         select: expect.objectContaining({
           id: true,
           seq: true,
-          item: { select: { sku: true, name: true } },
+          item: { select: { sku: true, name: true, unit: true } },
         }),
         orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }, { id: 'desc' }],
         take: 21,

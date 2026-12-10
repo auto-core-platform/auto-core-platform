@@ -58,7 +58,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await corePage.navigate('/vehicles/gewaehrleistung-due');
     await expect(page.getByRole('heading', { name: DE_VEHICLES.gewaehrleistungDue.title })).toBeVisible();
 
-    const rowLink = page.getByRole('link', { name: deVehicleListRowAria('GW-2020-OCT · 2020') });
+    const rowLink = page.getByRole('link', { name: deVehicleListRowAria('GW-2020-OCT Skoda Octavia · 2020') });
     const box = await rowLink.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
   });
@@ -292,6 +292,7 @@ test.describe('Blueprint: Vehicles Module', () => {
     await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Tesla');
     await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Model 3');
     await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2023');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.moreDetails }).click();
     await expect(
       dialog.getByText('Zulassung & Emissionen'),
     ).toBeVisible();

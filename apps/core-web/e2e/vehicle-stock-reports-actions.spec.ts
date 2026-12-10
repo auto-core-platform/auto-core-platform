@@ -291,3 +291,100 @@ for (const { name, width, height } of [
     await testInfo.attach(`vehicle-stock-reports-margin-kpis-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
+
+/** AUT-1728: reports cover one site or all authorized sites; the page says which. */
+const SITE_WIEN = { id: '11111111-1111-4111-8111-111111111111', code: 'W', name: 'Wien', legalEntityId: 'le-1' };
+const SITE_GRAZ = { id: '22222222-2222-4222-8222-222222222222', code: 'G', name: 'Graz', legalEntityId: 'le-1' };
+
+const SITE_AGE_REPORT = {
+  meta: { total: 2, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+};
+/** The all-sites totals are the sum of the per-site totals (Wien 10.000 EUR, Graz 12.000 EUR). */
+function siteAgeSummary(count: number, costBasis: string) {
+  return {
+    over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {},
+    totals: { count, cost_basis: costBasis, average_days_in_stock: 10, over_90_count: 0, over_90_cost_basis: '0.00', over_90_share_percent: 0 },
+  };
+}
+
+function ageRow(id: string, siteId: string, costBasis: string) {
+  return {
+    id, make: 'VW', model: id === 'v-g' ? 'Polo' : 'Golf', year: 2020, vin: null, plate: null, inventory_role: 'USED', stock_status: 'IN_STOCK',
+    days_in_stock: 10, missing_stock_in_date: false, stock_in_date: null, age_bucket: '0_30', cost_basis: costBasis,
+    asking_price: null, location: null, site_id: siteId,
+  };
+}
+
+for (const { name, width, height } of [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
+]) {
+  test(`reports page: site selector shows all sites and one site (${name})`, async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await page.setViewportSize({ width, height });
+    await ensureDefaultScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill({ json: { count: 0 } }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([SITE_WIEN, SITE_GRAZ]) }),
+    );
+    const requestedSites: (string | null)[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) => {
+      const siteId = new URL(route.request().url()).searchParams.get('siteId');
+      requestedSites.push(siteId);
+      const wien = ageRow('v-w', SITE_WIEN.id, '10000.00');
+      const graz = ageRow('v-g', SITE_GRAZ.id, '12000.00');
+      const body = siteId === SITE_GRAZ.id
+        ? { ...SITE_AGE_REPORT, data: [graz], summary: siteAgeSummary(1, '12000.00') }
+        : { ...SITE_AGE_REPORT, data: [wien, graz], summary: siteAgeSummary(2, '22000.00') };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/margin'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [],
+          meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
+          totals: { count: 0, gross_margin_total: '0.00', gross_margin_average: null, gross_margin_known_count: 0, gross_margin_unknown_count: 0, by_inventory_role: {} },
+        }),
+      }),
+    );
+    await page.goto('/vehicle-stock/reports');
+
+    const picker = page.getByRole('combobox', { name: 'Standort' });
+    // Sites loaded, but the active site is none of them: no scope is claimed.
+    await expect(picker).toBeVisible();
+    await expect(page.getByTestId('reports-site-scope')).toHaveCount(0);
+    await picker.click();
+    await page.getByRole('option', { name: 'Alle meine Standorte' }).click();
+    await expect(page.getByTestId('reports-site-scope')).toHaveText('Alle Standorte');
+    // 375px shows cards (site in the subtitle), wider screens the table with a site column.
+    const siteView = width < 768 ? page.locator('#main-content') : page.getByRole('table');
+    if (width >= 768) {
+      await expect(page.getByRole('columnheader', { name: 'Standort', exact: true })).toBeVisible();
+      await expect(page.getByRole('columnheader', { name: 'Stellplatz' })).toBeVisible();
+    }
+    await expect(siteView.getByText('Wien').first()).toBeVisible();
+    await expect(siteView.getByText('Graz').first()).toBeVisible();
+    // Sums: the all-sites total is Wien (10.000) plus Graz (12.000).
+    await expect(page.getByText(/22\.000,00/).first()).toBeVisible();
+    await expect(page.getByText('VW Golf (2020)').first()).toBeVisible();
+    await expect(page.getByText('VW Polo (2020)').first()).toBeVisible();
+    expect(requestedSites).toContain('ALL');
+    await testInfo.attach(`vehicle-stock-reports-all-sites-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+
+    await picker.click();
+    await page.getByRole('option', { name: 'Graz' }).click();
+    await expect(page.getByTestId('reports-site-scope')).toHaveText('Standort: Graz');
+    await expect(siteView.getByText('Wien')).toHaveCount(0);
+    await expect(page.getByText(/12\.000,00/).first()).toBeVisible();
+    await expect(page.getByText(/22\.000,00/)).toHaveCount(0);
+    expect(requestedSites).toContain(SITE_GRAZ.id);
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+    expect(errors, 'console, page or network errors during the flow').toEqual([]);
+    await testInfo.attach(`vehicle-stock-reports-one-site-${name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+}

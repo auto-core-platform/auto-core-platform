@@ -26,8 +26,11 @@ import { formatNumber } from '@/lib/format'
 import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { defaultApproveQty, lineHasQtyDeviation } from './stock-transfer-detail-logic'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { AvailabilityCell } from './StockTransferAvailability'
+import { hasAvailability } from './stock-transfer-approval-shortfall'
 import { buildShipSourceOptions, pickDefaultShipSource } from './ship-source-options'
 import { shouldShowSourceBinDetails } from './stock-transfer-permissions'
+import { outstandingQty } from './stock-transfer-progress'
 import type { TransferLineInputs, useTransferLabels } from './use-stock-transfer-detail'
 
 type TransferLine = StockTransfer['lines'][number]
@@ -50,10 +53,6 @@ interface LineProps {
 function formatQty(value: string) {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? formatNumber(parsed) : value
-}
-
-function outstandingQty(line: TransferLine) {
-  return Number(line.shippedQty) - Number(line.receivedQty) - Number(line.returnedQty)
 }
 
 /** The controls a line gets; desktop and phone render exactly this set. */
@@ -398,6 +397,14 @@ function LinePhoneDetails({ line, ctx }: LineProps) {
             </dd>
           </div>
         ))}
+        {hasAvailability(line) ? (
+          <div>
+            <dt className="text-xs text-muted-foreground">{t('inventory:stockTransfers.detail.columns.available')}</dt>
+            <dd>
+              <AvailabilityCell line={line} transfer={ctx.transfer} />
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <PhoneQtyBlock line={line} ctx={ctx} />
       {actions.ship ? <ShipSourceSelect line={line} ctx={ctx} /> : null}
@@ -421,6 +428,15 @@ function PartCell({ line, ctx }: LineProps) {
         </p>
       ) : null}
     </div>
+  )
+}
+
+function OutstandingCell({ line }: { line: TransferLine }) {
+  const outstanding = outstandingQty(line)
+  return (
+    <span className={outstanding > 0 ? 'font-semibold text-warning' : undefined} data-testid="outstanding-qty">
+      {formatNumber(outstanding)}
+    </span>
   )
 }
 
@@ -472,6 +488,24 @@ function buildLineColumns(
       meta: { mobile: 'title' as const },
     },
     ...quantityColumns,
+    ...(ctx.transfer.lines.some(hasAvailability)
+      ? [
+          {
+            id: 'available',
+            header: t('stockTransfers.detail.columns.available'),
+            cell: ({ row }: { row: { original: TransferLine } }) => (
+              <AvailabilityCell line={row.original} transfer={ctx.transfer} />
+            ),
+            meta: { mobile: 'hidden' as const },
+          } satisfies ColumnDef<TransferLine>,
+        ]
+      : []),
+    {
+      id: 'outstanding',
+      header: t('stockTransfers.detail.columns.outstanding'),
+      cell: ({ row }) => <OutstandingCell line={row.original} />,
+      meta: { numeric: true, mobile: 'hidden' as const },
+    },
     {
       id: 'sourceBin',
       header: t('stockTransfers.detail.columns.sourceBin'),

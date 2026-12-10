@@ -19,7 +19,13 @@
   },
   "aria": {
     "mainNavigation": "Main navigation",
-    "navigatedTo": "Navigated to {{title}}"
+    "navigatedTo": "Navigated to {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} open step",
+    "stockTransfersOpenSteps_other": "{{count}} open steps",
+    "bookingRequestsOpen_one": "{{count}} open booking request",
+    "bookingRequestsOpen_other": "{{count}} open booking requests",
+    "bookingRequestsOpenExpiring_one": "{{count}} open booking request, one expires soon",
+    "bookingRequestsOpenExpiring_other": "{{count}} open booking requests, one expires soon"
   },
   "phoneNav": {
     "aria": "Quick access",
@@ -152,6 +158,7 @@
       "workshopOrder": "Workshop orders",
       "mechanicTask": "My tasks",
       "appointment": "Appointments",
+      "bookingRequest": "Online requests",
       "estimate": "Estimates",
       "salesOrder": "Sales orders",
       "vehicleSale": "Vehicle sales",
@@ -235,6 +242,10 @@
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
+      },
+      "createEstimate": {
+        "label": "New estimate",
+        "description": "Pick customer and vehicle, then add items."
       }
     }
   },

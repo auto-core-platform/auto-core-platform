@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsString,
@@ -12,6 +13,7 @@ import {
 } from 'class-validator';
 import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 import { trimSku } from '../catalog-item-sku.js';
+import { INVENTORY_UNITS } from '../inventory-unit.js';
 import { TrimText } from '../../common/validation/trimmed-text.js';
 
 export class InitialStockDto {
@@ -43,6 +45,11 @@ export class CreateInventoryItemDto {
   @Min(0)
   retail_price!: number;
 
+  @ApiPropertyOptional({
+    enum: INVENTORY_UNITS,
+    default: 'pcs',
+    description: 'Unit of measure; defaults to pcs.',
+  })
   @IsString()
   @IsOptional()
   unit?: string;

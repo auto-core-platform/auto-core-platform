@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Loading…",
     "searching": "Searching…",
-    "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -129,7 +128,6 @@
       "defaultLocation": "Default bin",
       "onOrder": "On order"
     },
-    "quantityPieces": "{{qty}} pcs",
     "lowStock": "Low stock",
     "notAvailable": "N/A",
     "onOrderPurchaseOrder": "Order {{number}}",
@@ -490,9 +488,14 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines"
+        "lines": "Lines",
+        "receiptProgress": "Receipt"
       },
       "partialApproval": "Partial"
+    },
+    "progress": {
+      "partial": "Partially received",
+      "difference": "Completed with difference"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -512,8 +515,10 @@
         "shipped": "Shipped",
         "received": "Received",
         "returned": "Returned",
+        "outstanding": "Open",
         "sourceBin": "Source bin",
-        "destBin": "Dest bin"
+        "destBin": "Dest bin",
+        "available": "Available"
       },
       "confirmSourceBin": "Confirm source bin",
       "noSourceStock": "No stock at this site",
@@ -574,6 +579,19 @@
         "enterReturnQty": "Enter return quantity for at least one line",
         "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
       },
+      "availability": {
+        "binsLabel": "Available per bin",
+        "none": "No stock",
+        "short": "Only {{available}} of {{requested}} available"
+      },
+      "approveShortfall": {
+        "title": "Not enough stock",
+        "line": "{{sku}}: {{available}} of {{requested}} available",
+        "partial": "Approve available only",
+        "force": "Approve anyway",
+        "back": "Back",
+        "lead": "Less available than requested."
+      },
       "history": {
         "title": "History",
         "empty": "No steps yet",
@@ -631,6 +649,13 @@
       "receiveFailed": "Failed to receive stock transfer",
       "returnFailed": "Failed to return stock transfer",
       "historyLoadFailed": "Could not load history"
+    },
+    "notices": {
+      "requested": "New request {{number}} from {{site}}",
+      "approved": "{{number}} approved",
+      "rejected": "{{number}} rejected: {{reason}}",
+      "shipped": "{{number}} shipped ({{count}} items)",
+      "rejectedNoReason": "{{number}} rejected"
     }
   },
   "tyreStorage": {
@@ -888,6 +913,24 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    }
+  },
+  "unit": {
+    "label": "Unit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "pcs",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "set"
+    },
+    "option": {
+      "pcs": "Pieces (pcs)",
+      "l": "Litres (l)",
+      "m": "Metres (m)",
+      "kg": "Kilograms (kg)",
+      "set": "Set"
     }
   }
 }

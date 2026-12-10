@@ -250,8 +250,8 @@ describe('VehicleStockReportsPage', () => {
     renderPage()
 
     const cells = within(screen.getByRole('table')).getAllByRole('cell')
-    // Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 7th to 9th cells.
-    expect([cells[6], cells[7], cells[8]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
+    // The site column (all sites, no active site) is the 2nd cell, so Kostenbasis, Angebotspreis and Kalk. Rohertrag are the 8th to 10th.
+    expect([cells[7], cells[8], cells[9]].map((cell) => cell.textContent)).toEqual(['—', '—', '—'])
   })
 
   it('exports the exact visible stock age rows as German semicolon CSV', async () => {
@@ -269,7 +269,7 @@ describe('VehicleStockReportsPage', () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const csv = await blob.text()
       expect(csv).toContain('Marke;Modell;Baujahr')
-      expect(csv).toContain('Angebotspreis (EUR);Kalk. Rohertrag (EUR);Standort')
+      expect(csv).toContain('Angebotspreis (EUR);Kalk. Rohertrag (EUR);Stellplatz')
       expect(csv).toContain('Audi;A4;2020;"\'\t=HYPERLINK(""https://bad"")";W-123AB;Gebraucht;IN_STOCK;95;12345,60;15000,00;181,07;Halle 1')
     })
   })
@@ -413,7 +413,8 @@ describe('VehicleStockReportsPage', () => {
     const table = within(screen.getByRole('table'))
     expect(table.queryByRole('link', { name: /RE-/ })).not.toBeInTheDocument()
     const saleRow = table.getByRole('link', { name: 'VS-1' }).closest('tr')!
-    expect(within(saleRow).getAllByRole('cell')[4]).toHaveTextContent('—')
+    // Cells: Rechnungsdatum, Standort (all sites), Verkaufsnummer, Käufer, Fahrzeug, Rechnungsnummer.
+    expect(within(saleRow).getAllByRole('cell')[5]).toHaveTextContent('—')
     expect(table.getByRole('link', { name: 'VS-1' })).toBeInTheDocument()
   })
 
@@ -428,7 +429,7 @@ describe('VehicleStockReportsPage', () => {
       const lines = (await blob.text()).split('\r\n').filter((line) => line.length > 0)
       expect(lines).toHaveLength(31)
     })
-    expect(vehicleStockApi.fetchAllVehicleStockAgeRows).toHaveBeenCalledWith({}, 2000)
+    expect(vehicleStockApi.fetchAllVehicleStockAgeRows).toHaveBeenCalledWith({ siteId: 'ALL' }, 2000)
     expect(toast.warning).not.toHaveBeenCalled()
   })
 
@@ -445,7 +446,7 @@ describe('VehicleStockReportsPage', () => {
       expect((await blob.text()).split('\r\n').filter((line) => line.length > 0)).toHaveLength(31)
     })
     expect(vehicleStockApi.fetchAllVehicleStockMarginRows).toHaveBeenCalledWith(
-      { from: expect.stringMatching(/^\d{4}-01-01$/), to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) }, 2000,
+      { from: expect.stringMatching(/^\d{4}-01-01$/), to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), siteId: 'ALL' }, 2000,
     )
   })
 

@@ -17,7 +17,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createStockTransferDetailActions,
@@ -26,8 +25,10 @@ import {
 } from '@/features/actions/stock-transfer-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime } from '@/lib/format'
+import { useApproveWithShortfallCheck } from './ApproveShortfallDialog'
 import { StockTransferReturnDialog } from './StockTransferReturnDialog'
 import type { TransferAccess } from './stock-transfer-detail-logic'
+import { TransferStatusBadge } from './stock-transfer-progress'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
 interface ReasonDialogProps {
@@ -87,6 +88,7 @@ interface TransferActionButtonsProps {
   shipReady: boolean
   requestActions: ReturnType<typeof useRequestActions>
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
+  approveQtyByLine: Record<string, string>
 }
 
 function TransferActionButtons({
@@ -95,11 +97,13 @@ function TransferActionButtons({
   shipReady,
   requestActions,
   fulfilmentActions,
+  approveQtyByLine,
 }: TransferActionButtonsProps) {
   const { t } = useTranslation(['inventory', 'common'])
   const actionAccess = useAccess()
   const [rejectOpen, setRejectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const approveGuard = useApproveWithShortfallCheck({ transfer, access, requestActions, approveQtyByLine })
   const [returnOpen, setReturnOpen] = useState(false)
 
   const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
@@ -128,7 +132,7 @@ function TransferActionButtons({
 
   const runContext: StockTransferDetailActionContext = useMemo(
     () => ({
-      approve: (target) => requestActions.approve(target),
+      approve: approveGuard.approve,
       openRejectDialog: () => setRejectOpen(true),
       openCancelDialog: () => setCancelOpen(true),
       ship: (target) => fulfilmentActions.ship(target),
@@ -137,7 +141,7 @@ function TransferActionButtons({
         if (fulfilmentActions.hasReturnLines(target)) setReturnOpen(true)
       },
     }),
-    [fulfilmentActions, requestActions],
+    [approveGuard.approve, fulfilmentActions],
   )
 
   usePublishCurrentRecordActions(
@@ -162,6 +166,8 @@ function TransferActionButtons({
         aria-busy={requestActions.approvePending}
         loading={requestActions.approvePending}
       />
+
+      {approveGuard.dialog}
 
       <RegistryActionButton
         action={rejectAction}
@@ -280,7 +286,7 @@ export function StockTransferDetailHeader(props: TransferActionButtonsProps) {
         <div>
           <h1 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
             {transfer.transferNumber}
-            <StatusBadge status={transfer.status} />
+            <TransferStatusBadge transfer={transfer} />
           </h1>
           <p className="text-muted-foreground">
             {t('inventory:stockTransfers.detail.requestedAt', {

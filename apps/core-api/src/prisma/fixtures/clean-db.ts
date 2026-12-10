@@ -439,8 +439,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'vehicle_parties', clean: (p) => p.vehicleParty.deleteMany() },
   { table: 'vehicle_notices', clean: (p) => p.vehicleNotice.deleteMany() },
   {
+    table: 'follow_up_entries',
+    clean: (p) => p.followUpEntry.deleteMany(),
+  },
+  {
     table: 'pickerl_contact_logs',
     clean: (p) => p.pickerlContactLog.deleteMany(),
+  },
+  {
+    table: 'pickerl_hidden_vehicles',
+    clean: (p) => p.pickerlHiddenVehicle.deleteMany(),
   },
   {
     table: 'customer_dunning_blocks',

@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Laden…",
     "searching": "Suche…",
-    "units": "{{count}} Stk.",
     "noVehicle": "Kein Fahrzeug",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -129,7 +128,6 @@
       "defaultLocation": "Standardplatz",
       "onOrder": "Bestellt"
     },
-    "quantityPieces": "{{qty}} Stk.",
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
@@ -490,9 +488,14 @@
         "to": "Nach",
         "status": "Status",
         "requested": "Angefragt",
-        "lines": "Positionen"
+        "lines": "Positionen",
+        "receiptProgress": "Empfang"
       },
       "partialApproval": "Teilmenge"
+    },
+    "progress": {
+      "partial": "Teilweise empfangen",
+      "difference": "Abgeschlossen mit Differenz"
     },
     "detail": {
       "loading": "Umlagerung wird geladen…",
@@ -512,8 +515,10 @@
         "shipped": "Versendet",
         "received": "Empfangen",
         "returned": "Zurückgebucht",
+        "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
-        "destBin": "Ziel-Lagerplatz"
+        "destBin": "Ziel-Lagerplatz",
+        "available": "Verfügbar"
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
@@ -574,6 +579,19 @@
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
         "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
       },
+      "availability": {
+        "binsLabel": "Verfügbar je Lagerplatz",
+        "none": "Kein Bestand",
+        "short": "Nur {{available}} von {{requested}} verfügbar"
+      },
+      "approveShortfall": {
+        "title": "Bestand reicht nicht aus",
+        "line": "{{sku}}: {{available}} von {{requested}} verfügbar",
+        "partial": "Nur Verfügbares freigeben",
+        "force": "Trotzdem freigeben",
+        "back": "Zurück",
+        "lead": "Weniger verfügbar als angefragt."
+      },
       "history": {
         "title": "Verlauf",
         "empty": "Noch keine Schritte",
@@ -631,6 +649,13 @@
       "receiveFailed": "Umlagerung konnte nicht empfangen werden",
       "returnFailed": "Umlagerung konnte nicht zurückgebucht werden",
       "historyLoadFailed": "Verlauf konnte nicht geladen werden"
+    },
+    "notices": {
+      "requested": "Neue Anfrage {{number}} aus {{site}}",
+      "approved": "{{number}} freigegeben",
+      "rejected": "{{number}} abgelehnt: {{reason}}",
+      "shipped": "{{number}} versendet ({{count}} Pos.)",
+      "rejectedNoReason": "{{number}} abgelehnt"
     }
   },
   "tyreStorage": {
@@ -888,6 +913,24 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    }
+  },
+  "unit": {
+    "label": "Einheit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "Stk.",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "Satz"
+    },
+    "option": {
+      "pcs": "Stück (Stk.)",
+      "l": "Liter (l)",
+      "m": "Meter (m)",
+      "kg": "Kilogramm (kg)",
+      "set": "Satz"
     }
   }
 }

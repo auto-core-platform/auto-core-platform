@@ -50,7 +50,8 @@
     "draftAge_other": "created {{count}} days ago",
     "draftAgeToday": "created today",
     "draftStale": "Clean up",
-    "draftDelete": "Delete draft"
+    "draftDelete": "Delete draft",
+    "reservationExpiredFilter": "Reservation expired"
   },
   "stockDetail": {
     "keyFigures": "Key figures",
@@ -72,7 +73,12 @@
     "seller": "Seller",
     "noOrigin": "No purchase recorded",
     "listingLoadFailed": "Price not loadable",
-    "kindValues": {"USED": "Used", "NEW": "New", "DEMO": "Demo", "CUSTOMER": "Customer vehicle"},
+    "kindValues": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo",
+      "CUSTOMER": "Customer vehicle"
+    },
     "loading": "Loading stock vehicle...",
     "loadFailed": "Stock vehicle could not be loaded.",
     "noVin": "No VIN",
@@ -423,7 +429,19 @@
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
       "marginTaxation": "Margin taxation"
-    }
+    },
+    "site": "Site",
+    "siteAll": "All my sites",
+    "scopeAll": "All sites",
+    "scopeSite": "Site: {{name}}",
+    "sortBy": "Sort by {{column}}",
+    "searchLabel": "Search vehicles",
+    "searchPlaceholder": "Plate, VIN, make",
+    "searchNoResults": "No vehicle matches the search.",
+    "sortLabel": "Sort",
+    "sortDefault": "Default order",
+    "sortHighest": "{{column}}: highest first",
+    "sortLowest": "{{column}}: lowest first"
   },
   "listing": {
     "title": "Edit listing",
@@ -579,6 +597,42 @@
       "service": "Service",
       "pickerl": "§57a inspection",
       "repairs": "Repairs per purchase report"
+    }
+  },
+  "reservation": {
+    "none": "Not reserved",
+    "reserve": "Reserve",
+    "change": "Re-reserve",
+    "release": "Release",
+    "dialogTitle": "Reserve vehicle",
+    "customer": "Customer",
+    "until": "Valid until",
+    "note": "Note",
+    "deposit": "Deposit (€)",
+    "save": "Reserve",
+    "cancel": "Cancel",
+    "expired": "Expired",
+    "summaryUntil": "{{name}} until {{date}}",
+    "by": "(by {{name}})",
+    "untilShort": "until {{date}}",
+    "depositLine": "Deposit {{amount}}",
+    "history": "History",
+    "events": {
+      "RESERVED": "Reserved for {{name}}",
+      "RESERVATION_CHANGED": "Re-reserved from {{previous}} to {{name}}",
+      "RESERVATION_RELEASED": "Reservation released ({{previous}})"
+    },
+    "confirm": {
+      "change": {
+        "title": "Re-reserve?",
+        "question": "Replaced and logged.",
+        "action": "Re-reserve"
+      },
+      "release": {
+        "title": "Release reservation?",
+        "question": "Vehicle becomes free. Logged.",
+        "action": "Release"
+      }
     }
   }
 }

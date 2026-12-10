@@ -283,6 +283,7 @@ type MockInventoryItem = {
   price: number;
   stock_quantity: number;
   quantity_available: number;
+  unit?: string;
 };
 
 export const createMockInventoryItem = (
@@ -1194,6 +1195,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
     paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'],
   },
   tyre_report: null,
+  decision: null,
   ...overrides,
 })
 

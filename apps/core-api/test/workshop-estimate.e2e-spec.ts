@@ -303,6 +303,7 @@ describe('Workshop estimates (e2e)', () => {
 
     expect(sent.body).toMatchObject({
       status: 'SENT',
+      sent_channel: 'IN_PERSON',
       version: 1,
       total_gross: '192.00',
       legal_text_version: 'kv-legal-de-v1',
@@ -391,6 +392,7 @@ describe('Workshop estimates (e2e)', () => {
       .send({ notifyCustomerByEmail: true })
       .expect(200);
     expect(JSON.stringify(sent.body)).not.toContain('/approve/');
+    expect(sent.body.sent_channel).toBe('EMAIL');
     expect(wakeUp).toHaveBeenCalledTimes(1);
     expect(rowVisibleAtWakeUp).toBe(true);
 

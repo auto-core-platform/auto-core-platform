@@ -10,6 +10,7 @@ import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { PickerlDueDto } from './pickerl-due.dto.js';
+import { PickerlHiddenDto } from './pickerl-hide.dto.js';
 import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
@@ -21,6 +22,12 @@ export class OpenPickerlOrderDto {
 
   @ApiProperty()
   order_number!: string;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickerl_task_id?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickerl_task_status?: string | null;
 }
 
 export class VehicleResponseDto extends DryRunMetaDto {
@@ -181,8 +188,27 @@ export class VehicleResponseDto extends DryRunMetaDto {
   @ApiProperty({ enum: PickerlContactOutcome, required: false, nullable: true })
   last_contact_outcome?: PickerlContactOutcome | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  last_contact_note?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Follow-up day (YYYY-MM-DD) of the latest contact.',
+  })
+  follow_up_on?: string | null;
+
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
+
+  @ApiProperty({
+    type: () => PickerlHiddenDto,
+    required: false,
+    nullable: true,
+    description: 'Set when the vehicle is hidden from the Pickerl due list.',
+  })
+  pickerl_hidden?: PickerlHiddenDto | null;
 
   @ApiProperty({
     type: Object,
