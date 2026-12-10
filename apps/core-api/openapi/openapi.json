@@ -40036,6 +40036,20 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "description": "Line discount type. Requires line_discount_value; null clears the discount.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Line discount: percent (0-100) or flat amount up to the line value."
           }
         },
         "required": [
@@ -40116,6 +40130,19 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "string",
+            "nullable": true,
+            "example": "10.00"
           },
           "picked_quantity": {
             "type": "string",
@@ -40300,6 +40327,20 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "description": "Line discount type. Requires line_discount_value; null clears the discount.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "number",
+            "nullable": true,
+            "description": "Line discount: percent (0-100) or flat amount up to the line value."
           },
           "id": {
             "type": "string",

@@ -2725,6 +2725,10 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_LINE_DISCOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_NO_ITEMS": {
       "public": true,
       "params": []

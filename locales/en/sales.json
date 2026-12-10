@@ -233,7 +233,10 @@
       "picksReleased": "Picking reset",
       "noItems": "No items on this order.",
       "tableAria": "Order line items",
-      "orderTotal": "Order Total"
+      "orderTotal": "Order Total",
+      "discountLine": "Discount {{value}}",
+      "subtotal": "Subtotal",
+      "discountTotal": "Total discount"
     },
     "create": {
       "backAria": "Go back",
@@ -256,7 +259,8 @@
         "qty": "Qty",
         "price": "Price",
         "tax": "VAT",
-        "total": "Net"
+        "total": "Net",
+        "discount": "Discount"
       },
       "done": "Done",
       "descriptionPlaceholder": "Description",
@@ -272,7 +276,8 @@
       "errors": {
         "descriptionRequired": "Description required",
         "quantityPositive": "Quantity must be greater than 0",
-        "priceNegative": "Price must not be negative"
+        "priceNegative": "Price must not be negative",
+        "discountInvalid": "Invalid discount (0–100 % or at most the line value)"
       },
       "customerRequired": "Please select a customer",
       "leave": {
@@ -281,6 +286,14 @@
         "stay": "Stay",
         "discard": "Discard"
       },
+      "discountTypeAria": "Discount type line {{index}}",
+      "discountValueAria": "Discount line {{index}}",
+      "discountType": {
+        "PERCENTAGE": "%",
+        "FLAT_AMOUNT": "€"
+      },
+      "subtotal": "Subtotal",
+      "discountTotal": "Total discount",
       "taxRateAria": "VAT rate line {{index}}"
     },
     "totals": {
@@ -306,7 +319,8 @@
         "totalNegative": "Total below 0. Use a credit note.",
         "taxRate": "Choose a VAT rate"
       },
-      "addLine": "Add line item"
+      "addLine": "Add line item",
+      "discountLine": "Discount {{value}}"
     },
     "finalizeDialog": {
       "title": "Finalize invoice?",
