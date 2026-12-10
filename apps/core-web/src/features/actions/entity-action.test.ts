@@ -48,7 +48,12 @@ import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
 import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './vehicle-notice-actions'
-import { createVehiclePickerlContactAction, createVehicleRowActions } from './vehicle-row-actions'
+import {
+  createVehiclePickerlContactAction,
+  createVehiclePickerlHideAction,
+  createVehiclePickerlUnhideAction,
+  createVehicleRowActions,
+} from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
@@ -188,6 +193,8 @@ describe('entity action registry helpers', () => {
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
