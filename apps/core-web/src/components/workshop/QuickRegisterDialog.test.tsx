@@ -99,6 +99,52 @@ describe('QuickRegisterDialog', () => {
     expect(mutate).not.toHaveBeenCalled()
   })
 
+  it('hands the registered vehicle to the page after closing', async () => {
+    const mutate = vi.fn((_data, opts) =>
+      opts.onSuccess({
+        id: 'veh-1',
+        make: 'Opel',
+        model: 'Astra',
+        plate: 'W-778NEU',
+        customer: { id: 'cust-1' },
+      }),
+    )
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutate,
+      isPending: false,
+    })
+    const onRegistered = vi.fn()
+    const onOpenChange = vi.fn()
+    render(<QuickRegisterDialog open onOpenChange={onOpenChange} onRegistered={onRegistered} />)
+    fillRequired()
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await waitFor(() => expect(onRegistered).toHaveBeenCalledTimes(1))
+    expect(onRegistered).toHaveBeenCalledWith({
+      id: 'veh-1',
+      customerId: 'cust-1',
+      plate: 'W-778NEU',
+      description: 'Opel Astra (W-778NEU)',
+    })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('only closes when the response carries no vehicle with customer', async () => {
+    const mutate = vi.fn((_data, opts) => opts.onSuccess({ id: 'veh-1' }))
+    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      mutate,
+      isPending: false,
+    })
+    const onRegistered = vi.fn()
+    const onOpenChange = vi.fn()
+    render(<QuickRegisterDialog open onOpenChange={onOpenChange} onRegistered={onRegistered} />)
+    fillRequired()
+    fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(onRegistered).not.toHaveBeenCalled()
+  })
+
   it('maps a server email rejection to the email field instead of a toast', async () => {
     const mutate = vi.fn((_data, opts) =>
       opts.onError(

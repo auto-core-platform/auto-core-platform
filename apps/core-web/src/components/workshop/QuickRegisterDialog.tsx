@@ -19,6 +19,21 @@ interface QuickRegisterDialogProps {
     defaultVin?: string
     /** Continues with the vehicle that already exists (e.g. starts the service for it). */
     onUseExistingVehicle?: (vehicle: { id: string, description: string, customerId: string }) => void
+    /** Continues with the vehicle that was just registered (e.g. starts the service for it). */
+    onRegistered?: (vehicle: RegisteredVehicle) => void
+}
+
+export type RegisteredVehicle = { id: string, description: string, customerId: string, plate: string }
+
+/** Reads the vehicle (with its customer) the register endpoint returns; null when the shape is unexpected. */
+function parseRegisteredVehicle(result: unknown): RegisteredVehicle | null {
+    if (typeof result !== 'object' || result === null) return null
+    const { id, make, model, plate, customer } = result as Record<string, unknown>
+    const customerId = typeof customer === 'object' && customer !== null ? (customer as Record<string, unknown>).id : undefined
+    if (typeof id !== 'string' || typeof customerId !== 'string') return null
+    const plateText = typeof plate === 'string' ? plate : ''
+    const label = [make, model].filter((part) => typeof part === 'string' && part).join(' ')
+    return { id, customerId, plate: plateText, description: plateText ? `${label} (${plateText})` : label }
 }
 
 /** Drops blank optional fields so the API never receives "" and coerces the year. */
@@ -33,6 +48,11 @@ export function toRegisterPayload(data: RegisterIntakePayload): RegisterIntakePa
         }
     }
     return payload
+}
+
+function handOverRegisteredVehicle(result: unknown, onRegistered?: (vehicle: RegisteredVehicle) => void) {
+    const vehicle = parseRegisteredVehicle(result)
+    if (vehicle) onRegistered?.(vehicle)
 }
 
 function hasEmailFieldError(error: unknown): boolean {
@@ -63,7 +83,7 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
     else toast.error(t('quickRegister.error'))
 }
 
-export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
+export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle, onRegistered }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
     const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
@@ -74,9 +94,10 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
 
     const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
-        onRegistered: () => {
+        onRegistered: (result) => {
             onOpenChange(false)
             reset()
+            handOverRegisteredVehicle(result, onRegistered)
         },
         onOtherError: (error) => reportRegisterError(error, t, () => setError('email', { type: 'server' })),
     })
