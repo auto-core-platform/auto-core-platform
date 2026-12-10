@@ -168,6 +168,17 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       vehicle: { make: 'VW', model: 'Golf', plate: 'W 12345 A' },
     },
   },
+  booking_request: {
+    model: 'workshopBookingRequest',
+    q: 'IL-4WD1',
+    row: {
+      id: 'br1',
+      site_id: 'site-a',
+      customer_name: 'Anna Alpin',
+      plate: 'IL-4WD1',
+      scheduled_start_at: new Date('2026-12-10T09:00:00.000Z'),
+    },
+  },
   estimate: {
     model: 'workshopEstimate',
     q: 'KV-2026-1',

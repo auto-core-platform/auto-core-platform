@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockCustomerDetailResponse } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
@@ -294,5 +295,111 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expect(page).toHaveURL(/\/workshop\/booking-requests/)
       await expect(page.getByTestId('booking-request-card')).toBeVisible()
     }
+  })
+  test('WHEN the advisor types a plate in the page search THEN only matching requests show and the term is in the URL', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, {
+      items: [REQUEST, { ...REQUEST, id: 'req-2', customerName: 'Anna Alpin', email: 'anna@alpin.at', plate: 'IL-4WD1', phone: '+43 664 1234567' }],
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(2)
+      const search = page.getByRole('searchbox', { name: de.searchLabel })
+      if (width === 375) expect((await search.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      await search.fill('il4wd1')
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      await expect(page.getByTestId('booking-request-card')).toContainText('Anna Alpin')
+      await expect(page).toHaveURL(/[?&]q=il4wd1/)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-search-plate-de-${width}`)
+
+      await search.fill('niemand')
+      await expect(page.getByText(de.noMatch)).toBeVisible()
+      await attach(page, testInfo, `booking-requests-search-empty-de-${width}`)
+
+      await page.goto('/workshop/booking-requests?q=%2B43%20664%201234567')
+      await expect(page.getByTestId('booking-request-card')).toHaveCount(1)
+      await expect(search).toHaveValue('+43 664 1234567')
+    }
+  })
+
+  test('WHEN Cmd+K finds an open request by plate THEN the hit opens the filtered page', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, id: 'req-2', customerName: 'Anna Alpin', plate: 'IL-4WD1' }] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/x-ndjson',
+        body: `${JSON.stringify({
+          type: 'booking_request',
+          results: [{ type: 'booking_request', id: 'req-2', title: 'Anna Alpin', subtitle: 'IL-4WD1 · 10.12.26, 10:00', href: '/workshop/booking-requests?q=IL-4WD1', score: 1, siteId: 'site-1' }],
+        })}\n`,
+      }),
+    )
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/dashboard')
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await page.keyboard.press('ControlOrMeta+k')
+      const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
+      await input.fill('IL-4WD1')
+      const option = page.getByRole('option', { name: /Anna Alpin/ })
+      await expect(option).toBeVisible()
+      await expect(page.getByText(deNav.globalSearch.groups.bookingRequest).first()).toBeVisible()
+      await attach(page, testInfo, `booking-requests-cmdk-hit-de-${width}`)
+      await option.click()
+      await expect(page).toHaveURL(/\/workshop\/booking-requests\?q=IL-4WD1/)
+      await expect(page.getByTestId('booking-request-card')).toContainText('Anna Alpin')
+    }
+  })
+
+  test('WHEN a customer has an open request THEN the customer detail links it with accept and reject, without console errors', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    const errors: string[] = []
+    page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()))
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-erika'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockCustomerDetailResponse({ id: 'cust-erika', first_name: 'Erika', last_name: 'Muster', email: 'Erika@Example.com' })),
+      }),
+    )
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/customers/cust-erika')
+      const hint = page.getByTestId('open-booking-requests-hint')
+      await expect(hint).toBeVisible()
+      await expect(hint).toContainText(de.openHint.split('{{')[0])
+      if (width === 375) await expectTapTarget(hint.getByRole('link', { name: de.accept }))
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-customer-hint-de-${width}`)
+
+      await hint.getByRole('link', { name: de.accept }).click()
+      await expect(page).toHaveURL(/\/workshop\/booking-requests/)
+      await expect(page.getByRole('dialog')).toBeVisible()
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('WHEN the user has no booking-request right THEN the customer detail shows no hint', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'ACCOUNTING' })
+    await mockRequests(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-erika'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockCustomerDetailResponse({ id: 'cust-erika', first_name: 'Erika', last_name: 'Muster', email: 'erika@example.com' })),
+      }),
+    )
+    await page.goto('/customers/cust-erika')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await expect(page.getByTestId('open-booking-requests-hint')).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-customer-hint-no-right-de-1280')
   })
 })

@@ -43,6 +43,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { BookingRequestSearchField, useBookingRequestSearch } from './booking-request-search'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
   return `${request.customerName} · ${request.plate} · ${formatDateTime(request.slotStartAt)}`
@@ -133,10 +134,12 @@ async function runDecision(
 function RequestList({
   requests,
   items,
+  searching,
   buttonProps,
 }: {
   requests: ReturnType<typeof useBookingRequests>
   items: RequestItem[]
+  searching: boolean
   buttonProps: ButtonProps
 }) {
   const { t } = useTranslation('workshop')
@@ -151,7 +154,7 @@ function RequestList({
   if (items.length === 0) {
     return (
       <Empty className="rounded-xl border">
-        <EmptyDescription>{t('bookingRequests.empty')}</EmptyDescription>
+        <EmptyDescription>{t(searching ? 'bookingRequests.noMatch' : 'bookingRequests.empty')}</EmptyDescription>
       </Empty>
     )
   }
@@ -319,6 +322,7 @@ export default function BookingRequestsPage() {
   const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
 
   const items = useMemo(() => requests.data ?? [], [requests.data])
+  const { query, setQuery, visibleItems } = useBookingRequestSearch(items)
   const actions = useMemo(() => createBookingRequestActions(t), [t])
   const record: BookingRequestsActionRecord = {
     id: 'booking-requests',
@@ -397,7 +401,9 @@ export default function BookingRequestsPage() {
         }
       />
 
-      <RequestList requests={requests} items={items} buttonProps={buttonProps} />
+      <BookingRequestSearchField value={query} onChange={setQuery} />
+
+      <RequestList requests={requests} items={visibleItems} searching={query.trim() !== ''} buttonProps={buttonProps} />
 
       <AcceptDialog
         target={acceptTarget}

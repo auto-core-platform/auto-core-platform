@@ -14,6 +14,7 @@ import { ArrowLeft, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
+import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -115,6 +116,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
       />
 
       <CustomerReceivablesCredit customerId={customer.id} />
+
+      <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         <div className='lg:col-span-1 space-y-6'>

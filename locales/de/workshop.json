@@ -2200,6 +2200,11 @@
       "OTHER": "Sonstiges"
     },
     "empty": "Keine offenen Anfragen",
+    "searchLabel": "Anfragen durchsuchen",
+    "searchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
+    "noMatch": "Keine Anfrage passt zur Suche",
+    "openHint": "Offene Online-Anfrage für {{date}}",
+    "openHintLabel": "Offene Online-Anfrage",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen"

@@ -2199,6 +2199,11 @@
       "CONTACT_US": "Please call us",
       "OTHER": "Other"
     },
+    "searchLabel": "Search requests",
+    "searchPlaceholder": "Name, plate, email, phone",
+    "noMatch": "No request matches the search",
+    "openHint": "Open online request for {{date}}",
+    "openHintLabel": "Open online request",
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
