@@ -1010,7 +1010,17 @@
     "creating": "Creating order...",
     "submit": "Start service",
     "success": "Service started",
-    "error": "Failed to start service"
+    "error": "Failed to start service",
+    "loaner": {
+      "needed": "Loaner needed",
+      "loading": "Loading loaners…",
+      "loadError": "Could not load loaners",
+      "empty": "No loaners available",
+      "listAria": "Loaners today",
+      "free": "Free today",
+      "occupied": "Booked today",
+      "bookFailed": "Order created, loaner not booked"
+    }
   },
   "inspection": {
     "catalogueRef": {

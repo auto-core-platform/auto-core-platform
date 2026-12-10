@@ -39,6 +39,11 @@ async function submitWithOdometer() {
 }
 
 vi.mock('@/api/workshop')
+vi.mock('@/api/loaner-vehicles', () => ({
+  useLoanerAvailability: () => ({ data: undefined, isLoading: false, isError: false }),
+  useCreateLoanerBooking: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ permissions: new Set<string>() }) }))
 const attachNoticeTasks = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', () => ({

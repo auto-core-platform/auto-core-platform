@@ -1010,7 +1010,17 @@
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
     "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden"
+    "error": "Service konnte nicht gestartet werden",
+    "loaner": {
+      "needed": "Ersatzwagen benötigt",
+      "loading": "Ersatzwagen werden geladen…",
+      "loadError": "Ersatzwagen konnten nicht geladen werden",
+      "empty": "Keine Ersatzwagen vorhanden",
+      "listAria": "Ersatzwagen heute",
+      "free": "Frei heute",
+      "occupied": "Belegt heute",
+      "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
+    }
   },
   "inspection": {
     "catalogueRef": {
