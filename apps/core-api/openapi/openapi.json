@@ -62611,6 +62611,21 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "bayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site."
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window."
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other end than the reserved one; requires scheduledStartAt."
           }
         }
       },

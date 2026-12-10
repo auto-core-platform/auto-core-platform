@@ -18925,6 +18925,21 @@ export interface components {
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
+            /**
+             * Format: uuid
+             * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
+             */
+            bayId?: string;
+            /**
+             * Format: date-time
+             * @description Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window.
+             */
+            scheduledStartAt?: string;
+            /**
+             * Format: date-time
+             * @description Other end than the reserved one; requires scheduledStartAt.
+             */
+            scheduledEndAt?: string;
         };
         BookingRequestDecisionResponseDto: {
             requestId: string;
