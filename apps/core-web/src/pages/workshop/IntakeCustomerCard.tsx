@@ -1,0 +1,63 @@
+import { useTranslation } from 'react-i18next'
+import { Card, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import type { WorkshopSearchResponse } from '@/api/types'
+import { IntakeWriteGate } from './IntakeWriteGate'
+
+type SearchCustomer = WorkshopSearchResponse['data']['customers'][number]
+
+interface IntakeCustomerCardProps {
+  customer: SearchCustomer
+  canRegister: boolean
+  canCreateOrder: boolean
+  /** "+ Fahrzeug": opens the quick registration with this customer preselected. */
+  onAddVehicle: (customer: { id: string, name: string }) => void
+  onService: (vehicle: { id: string, description: string, customerId: string }) => void
+}
+
+/** Customer hit of the intake search: its vehicles with "Service" and "+ Fahrzeug", also without vehicles. */
+export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAddVehicle, onService }: IntakeCustomerCardProps) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Card className="hover:bg-muted/50 transition-colors">
+      <CardContent className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="font-bold">{customer.first_name} {customer.last_name}</div>
+            <div className="text-sm text-muted-foreground">{customer.email}</div>
+          </div>
+          <IntakeWriteGate allowed={canRegister}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-md:min-h-11"
+              onClick={() => onAddVehicle({ id: customer.id, name: `${customer.first_name} ${customer.last_name}` })}
+            >
+              {t('intakeDashboard.addVehicle')}
+            </Button>
+          </IntakeWriteGate>
+        </div>
+        {customer.vehicles && customer.vehicles.length > 0 && (
+          <div className="mt-2 pl-2 border-l-2 space-y-2">
+            <div className="text-sm font-medium">{t('intakeDashboard.vehiclesLabel')}</div>
+            {customer.vehicles.map(v => (
+              <div key={v.id} className="text-sm flex justify-between items-center bg-card p-2 rounded border">
+                <span>{v.make} {v.model} ({v.plate})</span>
+                <IntakeWriteGate allowed={canCreateOrder}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7"
+                    onClick={() => onService({ id: v.id, description: `${v.make} ${v.model}`, customerId: customer.id })}
+                  >
+                    {t('intakeDashboard.service')}
+                  </Button>
+                </IntakeWriteGate>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

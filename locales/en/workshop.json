@@ -982,7 +982,12 @@
       "title": "Customer with this email exists",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
-    }
+    },
+    "existingCustomer": "Existing customer",
+    "searchCustomer": "Search customer (name, phone)",
+    "noCustomers": "No customers found.",
+    "changeCustomer": "Change",
+    "customerRequired": "Select a customer"
   },
   "startService": {
     "title": "Start service",
@@ -1182,7 +1187,8 @@
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
     "noResults": "No results found.",
-    "registerNew": "Register new vehicle"
+    "registerNew": "Register new vehicle",
+    "addVehicle": "+ Vehicle"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",

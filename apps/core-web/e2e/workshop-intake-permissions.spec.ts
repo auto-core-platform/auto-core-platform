@@ -41,6 +41,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '+ Fahrzeug' })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
