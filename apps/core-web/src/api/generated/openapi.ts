@@ -3121,6 +3121,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_listPage"];
+        put?: never;
+        post: operations["WorkshopEstimateController_createQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/estimates": {
         parameters: {
             query?: never;
@@ -3178,22 +3194,6 @@ export interface paths {
         };
         /** Bounded match count for the workshop estimates list (ADR-0035) */
         get: operations["WorkshopEstimateController_cappedCount"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workshop/estimates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["WorkshopEstimateController_listPage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13294,6 +13294,23 @@ export interface components {
         };
         WorkshopMechanicFindingListResponseDto: {
             data: components["schemas"]["WorkshopMechanicFindingDto"][];
+        };
+        CreateWorkshopEstimateQuoteDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            vehicleId: string;
+        };
+        WorkshopEstimateQuoteResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            estimateId: string;
+            /** @description True when the vehicle already had an open order (and estimate) that was reused. */
+            reused: boolean;
         };
         WorkshopEstimateApprovalDto: {
             id: string;
@@ -26147,6 +26164,71 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_listPage: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                customerId?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                orderId?: string;
+                /** @description Rejected in cursor mode with 400 LIST_CURSOR_PARAM_FORBIDDEN. */
+                page?: string;
+                pageSize?: number;
+                /** @description Use `cursor` for ADR-0035 keyset paging. Omit or `offset` keeps the legacy Load more contract. */
+                pagination?: "offset" | "cursor";
+                /** @description Cursor mode only: free-text search across estimate number, work order number, customer name, and vehicle plate. */
+                search?: string;
+                sentFrom?: string;
+                sentTo?: string;
+                /** @description Cursor mode only: sort direction */
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: field name to sort by */
+                sortField?: string;
+                status?: components["schemas"]["WorkshopEstimateStatus"];
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateListPageResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_createQuote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopEstimateQuoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateQuoteResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_list: {
         parameters: {
             query?: never;
@@ -26259,48 +26341,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
-                };
-            };
-        };
-    };
-    WorkshopEstimateController_listPage: {
-        parameters: {
-            query?: {
-                cursor?: string;
-                customerId?: string;
-                /** @description Cursor mode only. Default 50, maximum 100. */
-                limit?: string;
-                orderId?: string;
-                /** @description Rejected in cursor mode with 400 LIST_CURSOR_PARAM_FORBIDDEN. */
-                page?: string;
-                pageSize?: number;
-                /** @description Use `cursor` for ADR-0035 keyset paging. Omit or `offset` keeps the legacy Load more contract. */
-                pagination?: "offset" | "cursor";
-                /** @description Cursor mode only: free-text search across estimate number, work order number, customer name, and vehicle plate. */
-                search?: string;
-                sentFrom?: string;
-                sentTo?: string;
-                /** @description Cursor mode only: sort direction */
-                sortDirection?: "asc" | "desc";
-                /** @description Cursor mode only: field name to sort by */
-                sortField?: string;
-                status?: components["schemas"]["WorkshopEstimateStatus"];
-            };
-            header?: {
-                /** @description Required in cursor mode (ADR-0038). */
-                "X-ACP-Scope-Context"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkshopEstimateListPageResponseDto"];
                 };
             };
         };

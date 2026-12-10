@@ -2082,7 +2082,8 @@
     "loadMore": "Weitere laden",
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
-    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden."
+    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {
     "label": "Werkstattauftrag",
@@ -2330,5 +2331,21 @@
       "workshopByStatus": "Aufträge nach Status",
       "purchaseBillsOpen": "Offene Eingangsrechnungen"
     }
+  },
+  "estimateQuote": {
+    "title": "Neuer Kostenvoranschlag",
+    "customer": "Kunde",
+    "customerPick": "Kunde wählen",
+    "vehicle": "Fahrzeug",
+    "vehiclePick": "Fahrzeug wählen",
+    "vehicleNeedsCustomer": "Zuerst Kunde wählen",
+    "vehicleNone": "Keine Fahrzeuge",
+    "submit": "Anlegen",
+    "submitting": "Wird angelegt…",
+    "cancel": "Abbrechen",
+    "defaultTaskTitle": "Kostenvoranschlag",
+    "created": "Kostenvoranschlag angelegt",
+    "reused": "Offener Auftrag geöffnet",
+    "failed": "Kostenvoranschlag konnte nicht angelegt werden."
   }
 }
