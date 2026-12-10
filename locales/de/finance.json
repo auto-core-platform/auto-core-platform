@@ -679,6 +679,7 @@
       "emailPlaceholder": "lieferant@beispiel.at",
       "addEmail": "E-Mail hinzufügen",
       "vendorEmailAria": "Lieferanten-E-Mail",
+      "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kreditorennr.:",
       "accountNumberPlaceholder": "Kreditorennummer",
       "addAccountNumber": "Kreditorennummer hinzufügen",

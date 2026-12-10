@@ -97,6 +97,7 @@ import {
   createVehicleStockDeleteDraftAction,
   createVehicleCostActions,
   createVehicleStockDetailActions,
+  createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
@@ -232,6 +233,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehicleStockReservationActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleCostActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),

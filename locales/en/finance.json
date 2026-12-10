@@ -679,6 +679,7 @@
       "emailPlaceholder": "vendor@example.com",
       "addEmail": "Add email",
       "vendorEmailAria": "Vendor email",
+      "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Creditor #:",
       "accountNumberPlaceholder": "Creditor number",
       "addAccountNumber": "Add creditor number",
