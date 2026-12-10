@@ -1,18 +1,17 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
 import {
   DndContext,
   DragOverlay,
 } from '@dnd-kit/core'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import type { BoardOrder } from '@/api/workshop'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
-import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
@@ -21,45 +20,40 @@ import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadE
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import {
   buildQuickAssignTargets,
-  buildWorkshopBoardColumns,
-  buildWorkshopBoardStatusColumns,
 } from './workshop-board-model'
-import {
-  readWorkshopBoardViewMode,
-  WORKSHOP_BOARD_VIEW_MODE_KEY,
-  WORKSHOP_BOARD_VIEW_PARAM,
-} from './workshop-board-view-mode'
+import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
+import { useWorkshopBoardViewMode } from './workshop-board-view-mode'
 import { BoardDayNav } from './BoardDayNav'
 import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 
+function WorkshopBoardSkeleton() {
+  const { t } = useTranslation('workshop')
+  return (
+    <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <span className="sr-only">{t('board.loading')}</span>
+      {Array.from({ length: 4 }, (_, index) => (
+        <CardSkeleton key={index} lines={4} />
+      ))}
+    </div>
+  )
+}
+
+function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
+  if (!order) return null
+  return (
+    <div className="w-[min(17rem,100vw-3rem)]">
+      <WorkshopOrderCardOverlay order={order} />
+    </div>
+  )
+}
+
 export default function WorkshopBoard() {
   const { t } = useTranslation('workshop')
-  const [searchParams, setSearchParams] = useSearchParams()
-  const viewMode = readWorkshopBoardViewMode(searchParams.get(WORKSHOP_BOARD_VIEW_PARAM))
-  const setViewMode = React.useCallback(
-    (mode: BoardViewMode) =>
-      setSearchParams(
-        (previous) => {
-          const next = new URLSearchParams(previous)
-          next.set(WORKSHOP_BOARD_VIEW_PARAM, mode)
-          return next
-        },
-        { replace: true },
-      ),
-    [setSearchParams],
-  )
+  const [viewMode, setViewMode] = useWorkshopBoardViewMode()
   const [activeId, setActiveId] = React.useState<string | null>(null)
-
-  React.useEffect(() => {
-    try {
-      window.localStorage.setItem(WORKSHOP_BOARD_VIEW_MODE_KEY, viewMode)
-    } catch {
-      // ignore
-    }
-  }, [viewMode])
 
   const boardDay = useBoardDay()
   const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
@@ -72,16 +66,6 @@ export default function WorkshopBoard() {
   const quickAssignTargets = React.useMemo(
     () => buildQuickAssignTargets(resourcesData),
     [resourcesData],
-  )
-
-  const resources = React.useMemo(
-    () =>
-      viewMode === 'mechanic'
-        ? (resourcesData?.mechanics ?? [])
-        : viewMode === 'bay'
-          ? (resourcesData?.bays ?? [])
-          : [],
-    [resourcesData, viewMode],
   )
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
@@ -99,18 +83,11 @@ export default function WorkshopBoard() {
     cancelHandover,
   } = useWorkshopBoardAssignment(viewMode, handoverContext)
 
-  const columns = React.useMemo(
-    () =>
-      viewMode === 'status'
-        ? buildWorkshopBoardStatusColumns(orders, (id) => t(`board.statusColumns.${id}`))
-        : buildWorkshopBoardColumns(
-            viewMode,
-            resources,
-            orders,
-            t('board.unassigned'),
-            t('board.reassign.title'),
-          ),
-    [resources, orders, viewMode, t],
+  const { columns, showEmptyResources, lanesAssignable } = useWorkshopBoardLanes(
+    viewMode,
+    resourcesData,
+    orders,
+    canAssign,
   )
 
   const accessibility = React.useMemo(
@@ -136,17 +113,12 @@ export default function WorkshopBoard() {
       <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
 
       {isLoading ? (
-        <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <span className="sr-only">{t('board.loading')}</span>
-          {Array.from({ length: 4 }, (_, index) => (
-            <CardSkeleton key={index} lines={4} />
-          ))}
-        </div>
+        <WorkshopBoardSkeleton />
       ) : hasLoadError ? (
         <WorkshopBoardLoadError onRetry={retryLoad} />
       ) : (
         <>
-          {viewMode !== 'status' && resources.length === 0 && <WorkshopBoardEmptyResources mode={viewMode} />}
+          {showEmptyResources && <WorkshopBoardEmptyResources mode={viewMode} />}
 
           <DndContext
             sensors={sensors}
@@ -171,17 +143,13 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
-                  canAssign={canAssign && viewMode !== 'status'}
+                  canAssign={lanesAssignable}
                 />
               ))}
             </HorizontalScrollArea>
 
             <DragOverlay dropAnimation={null}>
-              {activeOrder ? (
-                <div className="w-[min(17rem,100vw-3rem)]">
-                  <WorkshopOrderCardOverlay order={activeOrder} />
-                </div>
-              ) : null}
+              <WorkshopBoardDragPreview order={activeOrder} />
             </DragOverlay>
           </DndContext>
 

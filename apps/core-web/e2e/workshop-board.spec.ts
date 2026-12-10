@@ -250,6 +250,8 @@ test.describe('Blueprint: Workshop Board', () => {
     async function setup(page: import('@playwright/test').Page, failBoard = false, empty = false) {
       const boardUrls: string[] = []
       await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
         boardUrls.push(route.request().url())
         if (failBoard) {
