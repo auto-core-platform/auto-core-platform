@@ -59,10 +59,17 @@ function json(body: unknown, status = 200) {
 /** Order-page endpoints that are not mocked here answer 502 from the offline harness; only the estimate flow counts. */
 const FLOW_URL = /\/(estimates|communications|customers)\b|\/api\/workshop\/orders\/[^/?]+(\?.*)?$/
 
-/** Page errors and failed or >= 400 responses of the estimate flow's own endpoints, plus uncaught exceptions. */
+/** Console errors, uncaught exceptions and failed or >= 400 responses of the estimate flow's own endpoints. */
 function collectProblems(page: Page): string[] {
   const problems: string[] = []
   page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`))
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return
+    // "Failed to load resource" lines carry the URL of the failed request: only the flow's own endpoints count.
+    const url = msg.location().url
+    if (url && !FLOW_URL.test(url) && /^http/.test(url) && msg.text().startsWith('Failed to load resource')) return
+    problems.push(`console: ${msg.text()}`)
+  })
   page.on('requestfailed', (req) => {
     if (FLOW_URL.test(req.url())) problems.push(`requestfailed: ${req.url()}`)
   })
