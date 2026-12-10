@@ -12415,7 +12415,10 @@ export interface components {
             availableHours: number;
             /** @example 48.5 */
             bookedHours: number;
-            /** @example 122.5 */
+            /**
+             * @description Free hours from today on (past days no longer count), never below 0.
+             * @example 122.5
+             */
             freeHours: number;
             /**
              * @description Week booked / available in percent. Null when nothing is available.

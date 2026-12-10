@@ -393,15 +393,16 @@ describe('WorkshopCapacityPage', () => {
 
     // today is Tue 13.10.: only Mon 12.10. is past
     const pastCells = document.querySelectorAll('[data-past="true"]')
-    expect(pastCells).toHaveLength(buildBays().length)
+    // the bay cells plus the Gesamt footer cell of Monday
+    expect(pastCells).toHaveLength(buildBays().length + 1)
     pastCells.forEach((cell) => {
-      expect(cell.textContent).not.toMatch(/frei|free/i)
+      expect(cell.textContent).not.toMatch(/frei|free|%/i)
       expect(cell.textContent).not.toContain('Vergangen')
     })
     // only Bay 1 has bookings on the past Monday
     expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
     expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
-    expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6)
+    expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6 + 6)
     expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
   })
 

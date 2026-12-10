@@ -59,11 +59,12 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
           {day.bookedHours > 0 ? ` · ${t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}` : ''}
           {day.date === week.today ? ` · ${t('capacity.weekGrid.today')}` : ''}
         </p>
-        {day.availableHours > 0 ? (
+        {day.date >= week.today && day.availableHours > 0 ? (
           <p
             className={cn('mt-1 text-xs', utilizationLevel(day.utilizationPercent) !== 'normal' && 'font-medium text-destructive')}
             data-testid="capacity-day-total"
             data-utilization={utilizationLevel(day.utilizationPercent)}
+            data-past="false"
           >
             <span className="font-semibold">{t('capacity.weekGrid.total')}: </span>
             {formatTotalBooked(day)} · {formatTotalFree(day)}

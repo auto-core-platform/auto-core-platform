@@ -104,23 +104,36 @@ export function buildCapacityDays(
 }
 
 /**
- * Week totals from the unrounded day figures, so they match the day rows and
- * the browser never has to sum.
+ * Week totals from the unrounded day figures, so the browser never has to sum.
+ * Booked, available and utilization cover the whole week; free hours only count
+ * days from `today` on, because past capacity can no longer be booked. Hours
+ * booked on closed days and overbooking are netted against the remaining days,
+ * so free can differ from the sum of the day rows.
  */
 export function buildCapacityTotals(
   days: CapacityDayInput[],
   orders: CapacityOrderRow[],
   activeBayCount: number,
+  today: string,
 ): WorkshopCapacityTotalsDto {
   const dates = new Set(days.map((day) => day.date));
-  const available = days.reduce(
-    (sum, { hours }) => sum.plus(openWindowHours(hours).times(activeBayCount)),
-    ZERO,
-  );
+  const upcoming = days.filter((day) => day.date >= today);
+  const upcomingDates = new Set(upcoming.map((day) => day.date));
+  const capacityOf = (list: CapacityDayInput[]) =>
+    list.reduce(
+      (sum, { hours }) =>
+        sum.plus(openWindowHours(hours).times(activeBayCount)),
+      ZERO,
+    );
+  const available = capacityOf(days);
   const booked = sumHours(orders.filter((order) => dates.has(order.localDate)));
+  const upcomingFree = capacityOf(upcoming).minus(
+    sumHours(orders.filter((order) => upcomingDates.has(order.localDate))),
+  );
   return {
     bookedHours: roundHours(booked),
     ...poolFigures(available, booked),
+    freeHours: roundHours(upcomingFree.isNegative() ? ZERO : upcomingFree),
   };
 }
 

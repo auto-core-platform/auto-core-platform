@@ -592,10 +592,12 @@ test.describe('Workshop capacity week board', () => {
       const isDayView = width < 768
       if (isDayView) await page.getByTestId('capacity-day-view').getByRole('button').first().click()
       const pastCells = page.locator('[data-past="true"]')
-      await expect(pastCells).toHaveCount(isDayView ? 3 : 6)
+      await expect(pastCells).toHaveCount(isDayView ? 3 : 8) // bay cells + the Gesamt footer cells (day view: past day shows no total)
       for (const text of await pastCells.allTextContents()) {
         expect(text).not.toContain(' frei')
+        expect(text).not.toMatch(/%/)
       }
+      if (isDayView) await expect(page.getByTestId('capacity-day-total')).toHaveCount(0)
       await expect(page.getByText('Vergangen', { exact: true })).toHaveCount(0)
       const todayMarker = page.locator('[data-today="true"]')
       await expect(todayMarker).toHaveCount(1)

@@ -163,10 +163,10 @@ describe('workshop-capacity.helpers', () => {
       ).toBeNull();
     });
 
-    it('sums the week from unrounded figures and matches the day rows', () => {
+    it('sums the week from unrounded figures ', () => {
       const days = [monday, saturday];
       const orders = [booked('12'), booked('1', null)];
-      const totals = buildCapacityTotals(days, orders, 3);
+      const totals = buildCapacityTotals(days, orders, 3, '2026-10-12');
       expect(totals).toEqual({
         availableHours: 40.5,
         bookedHours: 13,
@@ -175,8 +175,20 @@ describe('workshop-capacity.helpers', () => {
       });
     });
 
+    it('counts free hours only from today on while booked and percent cover the week', () => {
+      const days = [monday, saturday];
+      const orders = [booked('12'), booked('1', null)];
+      const totals = buildCapacityTotals(days, orders, 3, '2026-10-17');
+      expect(totals).toEqual({
+        availableHours: 40.5,
+        bookedHours: 13,
+        freeHours: 12,
+        utilizationPercent: 32.1,
+      });
+    });
+
     it('returns an empty week as zero hours and null percent', () => {
-      expect(buildCapacityTotals([], [], 3)).toEqual({
+      expect(buildCapacityTotals([], [], 3, '2026-10-12')).toEqual({
         availableHours: 0,
         bookedHours: 0,
         freeHours: 0,

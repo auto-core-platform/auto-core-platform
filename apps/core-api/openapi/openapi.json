@@ -41045,7 +41045,8 @@
           },
           "freeHours": {
             "type": "number",
-            "example": 122.5
+            "example": 122.5,
+            "description": "Free hours from today on (past days no longer count), never below 0."
           },
           "utilizationPercent": {
             "type": "number",

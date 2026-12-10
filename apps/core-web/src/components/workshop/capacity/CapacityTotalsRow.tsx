@@ -20,15 +20,27 @@ export function CapacityTotalsRow({ week }: { week: WorkshopCapacityWeek }) {
           {t('capacity.weekGrid.total')}
         </TableHead>
         {week.days.map((day) => {
-          const level = utilizationLevel(day.utilizationPercent)
+          const isPast = day.date < week.today
+          const level = isPast ? 'normal' : utilizationLevel(day.utilizationPercent)
           return (
             <TableCell
               key={day.date}
               aria-label={`${t('capacity.weekGrid.total')}, ${formatDateLabel(day.date, week.timezone)}`}
               data-utilization={level}
-              className={cn('border-t border-border p-2 align-top text-xs', level !== 'normal' && 'text-destructive')}
+              data-past={isPast ? 'true' : 'false'}
+              className={cn(
+                'border-t border-border p-2 align-top text-xs',
+                isPast && 'opacity-60',
+                level !== 'normal' && 'text-destructive',
+              )}
             >
-              {day.availableHours > 0 ? (
+              {isPast ? (
+                day.bookedHours > 0 ? (
+                  <span className="block text-muted-foreground">
+                    {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
+                  </span>
+                ) : null
+              ) : day.availableHours > 0 ? (
                 <>
                   <span className="block font-semibold">{formatTotalBooked(day)}</span>
                   <span className="block">{formatTotalFree(day)}</span>

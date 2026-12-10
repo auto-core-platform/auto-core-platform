@@ -120,7 +120,11 @@ export class WorkshopCapacityTotalsDto {
   @ApiProperty({ example: 48.5 })
   bookedHours!: number;
 
-  @ApiProperty({ example: 122.5 })
+  @ApiProperty({
+    example: 122.5,
+    description:
+      'Free hours from today on (past days no longer count), never below 0.',
+  })
   freeHours!: number;
 
   @ApiProperty({

@@ -176,7 +176,7 @@ export class WorkshopCapacityService {
       today,
       weekStart,
       days: buildCapacityDays(dayInputs, orderRows, bays.length),
-      totals: buildCapacityTotals(dayInputs, orderRows, bays.length),
+      totals: buildCapacityTotals(dayInputs, orderRows, bays.length, today),
       bays: buildCapacityBays({
         bays: allBays.map((bay) => ({
           id: bay.id,

@@ -20,6 +20,11 @@ export function utilizationLevel(percent: number | null): UtilizationLevel {
   return percent > HIGH_UTILIZATION_PERCENT ? 'high' : 'normal'
 }
 
+/** Keeps the number and its percent sign on one line. */
+function percentText(percent: number | null): string {
+  return formatPercent(percent).replace(/\s+(?=%)/, '\u00a0')
+}
+
 export function formatTotalBooked(figures: CapacityTotalsFigures): string {
   return i18n.t('capacity.weekGrid.totalBooked', {
     ns: 'workshop',
@@ -32,7 +37,7 @@ export function formatTotalFree(figures: CapacityTotalsFigures): string {
   return i18n.t('capacity.weekGrid.totalFree', {
     ns: 'workshop',
     hours: formatHours(figures.freeHours),
-    percent: formatPercent(figures.utilizationPercent),
+    percent: percentText(figures.utilizationPercent),
   })
 }
 
@@ -42,6 +47,6 @@ export function formatWeekTotal(figures: CapacityTotalsFigures): string {
     booked: formatHours(figures.bookedHours),
     available: formatHours(figures.availableHours),
     free: formatHours(figures.freeHours),
-    percent: formatPercent(figures.utilizationPercent),
+    percent: percentText(figures.utilizationPercent),
   })
 }
