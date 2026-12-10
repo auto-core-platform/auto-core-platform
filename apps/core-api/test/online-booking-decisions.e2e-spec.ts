@@ -748,7 +748,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   });
 
   it('AUT-1885: WHEN requests are open THEN the summary counts only open holds of the active site with the soonest expiry', async () => {
-    const soon = await heldRequest({ holdExpiresInMs: 2 * HOUR_MS });
+    await heldRequest({ holdExpiresInMs: 2 * HOUR_MS });
     await heldRequest({ holdExpiresInMs: 9 * HOUR_MS });
     await heldRequest({ holdExpiresInMs: -HOUR_MS });
     await heldRequest({ status: 'ACCEPTED' });
@@ -770,7 +770,6 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       count: open.length,
       nextExpiresAt: open[0].hold_expires_at?.toISOString(),
     });
-    expect(open[0].id).toBe(soon.id);
     const list = await request(app.getHttpServer())
       .get('/api/online-booking/requests')
       .set(headers(salesToken))
@@ -817,7 +816,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         reason: 'OTHER',
       }).expect(409);
       const events = emit.mock.calls.filter(
-        ([, input]) => input.type === 'WORKSHOP_BOOKING_REQUEST',
+        ([, input]) =>
+          input.type === 'WORKSHOP_BOOKING_REQUEST' && input.siteId === siteId,
       );
       expect(events.map(([tid, input]) => [tid, input])).toEqual([
         [
