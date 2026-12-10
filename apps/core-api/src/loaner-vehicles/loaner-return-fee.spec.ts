@@ -216,7 +216,9 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
   });
 
   it('answers 403 on preview and return for roles without write access', async () => {
-    const deny = jest.fn().mockRejectedValue(new ForbiddenException());
+    const deny = jest.fn(() => {
+      throw new ForbiddenException();
+    });
     const { service, prisma, lineCreate } = setup({
       orderId: 'o-1',
       assertWriteAccess: deny,

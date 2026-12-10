@@ -160,6 +160,7 @@ export type PlannerGridResponse = components['schemas']['PlannerGridResponseDto'
 export type PlannerBooking = components['schemas']['PlannerBookingDto']
 export type WorkshopCapacityWeek = components['schemas']['WorkshopCapacityWeekDto']
 export type WorkshopCapacityBay = components['schemas']['WorkshopCapacityBayDto']
+export type WorkshopCapacityMechanicCell = components['schemas']['WorkshopCapacityMechanicCellDto']
 export type WorkshopCapacityCell = components['schemas']['WorkshopCapacityCellDto']
 export type WorkshopCapacityOrder = components['schemas']['WorkshopCapacityOrderDto']
 

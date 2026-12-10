@@ -22,7 +22,8 @@
     "addLine": "Add line",
     "confirmReceipt": "Confirm receipt",
     "saveVendor": "Save vendor",
-    "saveAsDraft": "Save as draft"
+    "saveAsDraft": "Save as draft",
+    "send": "Send by e-mail"
   },
   "shared": {
     "draftLabel": "Draft {{id}}",
@@ -454,6 +455,16 @@
         "accepted_other": "{{count}} units over-delivery accepted",
         "rejected_one": "{{count}} unit returned to vendor",
         "rejected_other": "{{count}} units returned to vendor"
+      },
+      "send": {
+        "title": "Send order {{orderNumber}}",
+        "recipient": "Recipient (e-mail)",
+        "preview": "View PDF",
+        "submit": "Send",
+        "markOnly": "Only mark as sent",
+        "previewFailed": "PDF could not be generated",
+        "sent": "Order sent to {{email}}",
+        "sendFailed": "Order could not be sent"
       },
       "forOrder": "for",
       "onOrderSuggestion": "{{qty}} on order",

@@ -326,6 +326,40 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect.poll(() => patchBody?.dailyRateCents).toBe(3900)
   })
 
+  test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
+    await testInfo.attach('loaner-sales-write-actions-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2009: read-only permissions hide booking, add vehicle and daily rate (de, 375px)', async ({ page }, testInfo) => {
+    await page.addInitScript(() =>
+      window.localStorage.setItem(
+        'e2e-permissions-override',
+        JSON.stringify(['loaner.vehicle.read', 'loaner.booking.read', 'loaner.vehicle.availability.read']),
+      ),
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await expect(page.getByText('Golf Ersatz').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Buchung' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug' })).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
+    await testInfo.attach('loaner-read-only-no-write-actions-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   /** Collects browser errors so a test can assert nothing beyond the intended mocked 4xx appeared. */
   function trackBrowserErrors(page: Page, intendedStatus: number) {
     const problems: string[] = []
