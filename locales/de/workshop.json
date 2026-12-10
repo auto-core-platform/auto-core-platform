@@ -1073,7 +1073,19 @@
     "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Check-in später am Tablet.",
     "success": "Auftrag {{orderNumber}} angelegt",
     "openOrder": "Öffnen",
-    "error": "Service konnte nicht gestartet werden"
+    "error": "Service konnte nicht gestartet werden",
+    "loaner": {
+      "needed": "Ersatzwagen benötigt",
+      "loading": "Ersatzwagen werden geladen…",
+      "loadError": "Ersatzwagen konnten nicht geladen werden",
+      "empty": "Keine Ersatzwagen vorhanden",
+      "listAria": "Ersatzwagen heute",
+      "today": "Heute",
+      "free": "Frei",
+      "occupied": "Belegt",
+      "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
+      "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
+    }
   },
   "inspection": {
     "catalogueRef": {
@@ -1146,7 +1158,10 @@
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} frei · {{percent}}",
       "totalHigh": "Hohe Auslastung",
-      "inactiveBay": "inaktiv"
+      "inactiveBay": "inaktiv",
+      "mechanic": "Mechaniker",
+      "unassignedMechanic": "Ohne Mechaniker",
+      "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
     },
     "dayView": {
       "days": "Tage der Woche"
@@ -1160,7 +1175,13 @@
       "free": "{{hours}} frei",
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
-      "meterValue": "{{booked}} von {{capacity}}"
+      "meterValue": "{{booked}} von {{capacity}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Arbeitsfrei",
+      "absence": {
+        "LEAVE": "Urlaub"
+      },
+      "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {
       "day": "Tag {{index}}/{{count}}",
@@ -1188,7 +1209,8 @@
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
-      "openBaySettings": "Hebebühnen-Einstellungen öffnen"
+      "openBaySettings": "Hebebühnen-Einstellungen öffnen",
+      "noMechanics": "Keine Mechaniker oder Aufträge in dieser Woche."
     },
     "slots": {
       "title": "Freien Termin suchen",

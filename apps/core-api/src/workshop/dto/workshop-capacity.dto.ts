@@ -196,6 +196,27 @@ export class WorkshopCapacityBayDto {
   days!: WorkshopCapacityCellDto[];
 }
 
+export class WorkshopCapacityMechanicCellDto extends WorkshopCapacityCellDto {
+  @ApiProperty({
+    enum: ['LEAVE'],
+    nullable: true,
+    description:
+      'Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.',
+  })
+  absence!: 'LEAVE' | null;
+}
+
+export class WorkshopCapacityMechanicDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ type: [WorkshopCapacityMechanicCellDto] })
+  days!: WorkshopCapacityMechanicCellDto[];
+}
+
 export class WorkshopCapacityWeekDto {
   @ApiProperty()
   timezone!: string;
@@ -225,4 +246,18 @@ export class WorkshopCapacityWeekDto {
       'Active orders without a bay, one cell per day (no capacity of their own).',
   })
   unassigned!: WorkshopCapacityCellDto[];
+
+  @ApiProperty({
+    type: [WorkshopCapacityMechanicDto],
+    description:
+      'One row per mechanic of the site: hours from the work schedule, leave as absence.',
+  })
+  mechanics!: WorkshopCapacityMechanicDto[];
+
+  @ApiProperty({
+    type: [WorkshopCapacityCellDto],
+    description:
+      'Active orders without a mechanic, one cell per day (no capacity of their own).',
+  })
+  unassignedMechanic!: WorkshopCapacityCellDto[];
 }

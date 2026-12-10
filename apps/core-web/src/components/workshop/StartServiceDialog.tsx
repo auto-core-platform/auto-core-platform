@@ -14,6 +14,8 @@ import { Alert, AlertDescription } from '../ui/alert'
 import { conflictFromError, type ExistingOrderConflict } from '@/features/workshop/intake-form'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-tasks'
+import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
+import { IntakeLoanerSection } from './IntakeLoanerSection'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
@@ -73,6 +75,23 @@ function fuelErrorKey(type: string): 'startService.required' | 'startService.fue
     return type === 'required' ? 'startService.required' : 'startService.fuelRange'
 }
 
+function ConflictAlert({ conflict, onOpen }: { conflict: ExistingOrderConflict | null; onOpen: (orderId: string) => void }) {
+    const { t } = useTranslation('workshop')
+    if (!conflict) return null
+    return (
+        <Alert>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>{conflict.message}</span>
+                <Button type="button" variant="link" className="h-auto min-h-11 p-0" onClick={() => onOpen(conflict.orderId)}>
+                    {conflict.orderNumber
+                        ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
+                        : t('orderIntake.openExistingOrder')}
+                </Button>
+            </AlertDescription>
+        </Alert>
+    )
+}
+
 function successKey(later: boolean): 'startService.successCheckInLater' | 'startService.success' {
     return later ? 'startService.successCheckInLater' : 'startService.success'
 }
@@ -112,7 +131,8 @@ function StartServiceDialogForm({
     const mutation = useCreateWorkshopOrder()
     const noticeTasks = useIntakeNoticeTasks(vehicleId)
     const navigate = useNavigate()
-    const busy = [mutation.isPending, noticeTasks.attaching].some(Boolean)
+    const loaner = useIntakeLoaner(customerId)
+    const busy = [mutation.isPending, noticeTasks.attaching, loaner.pending].some(Boolean)
     const [conflict, setConflict] = useState<ExistingOrderConflict | null>(null)
 
     const onSubmit = (data: CreateWorkshopOrderPayload, later = false) => {
@@ -133,6 +153,7 @@ function StartServiceDialogForm({
                     },
                 })
                 await noticeTasks.attach(order.id)
+                await loaner.book(order.id, t('startService.loaner.bookFailed'))
                 onOpenChange(false)
                 reset()
                 onCreated?.(order)
@@ -200,26 +221,12 @@ function StartServiceDialogForm({
                     />
                 </div>
 
-                {conflict ? (
-                    <Alert>
-                        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{conflict.message}</span>
-                            <Button
-                                type="button"
-                                variant="link"
-                                className="h-auto min-h-11 p-0"
-                                onClick={() => {
-                                    onOpenChange(false)
-                                    navigate(`/workshop/orders/${conflict.orderId}`)
-                                }}
-                            >
-                                {conflict.orderNumber
-                                    ? t('orderIntake.openOrderNumber', { orderNumber: conflict.orderNumber })
-                                    : t('orderIntake.openExistingOrder')}
-                            </Button>
-                        </AlertDescription>
-                    </Alert>
-                ) : null}
+                <IntakeLoanerSection loaner={loaner} />
+
+                <ConflictAlert conflict={conflict} onOpen={(orderId) => {
+                    onOpenChange(false)
+                    navigate(`/workshop/orders/${orderId}`)
+                }} />
 
                 <StartServiceActions busy={busy} offerCheckIn={offerCheckIn} onLater={handleSubmit((data) => onSubmit(data, true))} />
             </form>

@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
@@ -37,6 +38,7 @@ import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./rece
 import { ListChecksIcon } from "lucide-react";
 import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
+import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
@@ -62,6 +64,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 function usePurchaseOrderActionParams(
   po: PurchaseOrder | undefined,
   setReceiveOpen: (open: boolean) => void,
+  setSendOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
 ) {
   const poLoaded = Boolean(po);
@@ -70,6 +73,11 @@ function usePurchaseOrderActionParams(
   const dispatch = useCallback((actionId: string) => {
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderReceive) {
       setReceiveOpen(true);
+      return true;
+    }
+    if (actionId === ENTITY_ACTION_IDS.purchaseOrderSend) {
+      if (!poLoaded) return false;
+      setSendOpen(true);
       return true;
     }
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderEdit) {
@@ -82,10 +90,11 @@ function usePurchaseOrderActionParams(
     if (!poLoaded || !itemInputRef.current) return false;
     itemInputRef.current.focus();
     return true;
-  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen]);
+  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen, setSendOpen]);
 
   useActionParamDispatch(dispatch);
-  return editAccess;
+  const openSend = useCallback(() => setSendOpen(true), [setSendOpen]);
+  return { ...editAccess, openSend };
 }
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
@@ -93,6 +102,42 @@ function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
   return unbilledItems.filter(
     (item) => item.purchaseOrderNumber === po?.order_number,
   ).length;
+}
+
+function purchaseOrderLoadState({
+  isLoading,
+  hasError,
+  found,
+  t,
+}: {
+  isLoading: boolean;
+  hasError: boolean;
+  found: boolean;
+  t: TFunction<"finance">;
+}) {
+  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
+  if (!hasError && found) return null;
+  const key = hasError ? "purchaseOrders.detail.loadError" : "purchaseOrders.detail.notFound";
+  return (
+    <Empty>
+      <EmptyDescription>{t(key)}</EmptyDescription>
+    </Empty>
+  );
+}
+
+async function markPurchaseOrderSent(
+  orderId: string,
+  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
+  markAsSent: ReturnType<typeof useMarkPOSent>,
+  t: TFunction<"finance">,
+) {
+  const pendingSave = lineEditing.flushPendingEdit();
+  if (pendingSave) await pendingSave;
+  toast.promise(markAsSent.mutateAsync(orderId), {
+    loading: t("purchaseOrders.detail.toast.markingSent"),
+    success: t("purchaseOrders.detail.toast.markedSent"),
+    error: t("purchaseOrders.detail.toast.markSentFailed"),
+  });
 }
 
 export default function PurchaseOrderDetail() {
@@ -106,6 +151,7 @@ export default function PurchaseOrderDetail() {
   const { data: po, isLoading, error } = usePurchaseOrder(id!);
   useDocumentTitle(po?.order_number);
   const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
+  const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
 
   const mergeFeedback = useMergeFeedback();
   const quickAdd = usePurchaseOrderQuickAdd({
@@ -114,35 +160,14 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
-  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, quickAdd.itemInputRef);
+  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, setIsSendDialogOpen, quickAdd.itemInputRef);
 
   const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
 
-  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
-  if (error) {
-    return (
-      <Empty>
-        <EmptyDescription>{t("purchaseOrders.detail.loadError")}</EmptyDescription>
-      </Empty>
-    );
-  }
-  if (!po) {
-    return (
-      <Empty>
-        <EmptyDescription>{t("purchaseOrders.detail.notFound")}</EmptyDescription>
-      </Empty>
-    );
-  }
+  const loadState = purchaseOrderLoadState({ isLoading, hasError: Boolean(error), found: Boolean(po), t });
+  if (loadState || !po) return loadState;
 
-  const handleMarkAsSent = async () => {
-    const pendingSave = lineEditing.flushPendingEdit();
-    if (pendingSave) await pendingSave;
-    toast.promise(markAsSent.mutateAsync(po.id), {
-      loading: t("purchaseOrders.detail.toast.markingSent"),
-      success: t("purchaseOrders.detail.toast.markedSent"),
-      error: t("purchaseOrders.detail.toast.markSentFailed"),
-    });
-  };
+  const handleMarkAsSent = () => markPurchaseOrderSent(po.id, lineEditing, markAsSent, t);
 
   return (
     <div className="space-y-8">
@@ -152,6 +177,7 @@ export default function PurchaseOrderDetail() {
         unbilledCount={poUnbilledCount}
         isMarkingSent={markAsSent.isPending}
         onMarkAsSent={handleMarkAsSent}
+        onSend={editAccess.openSend}
         onReceive={() => setIsReceiveDialogOpen(true)}
       />
 
@@ -171,6 +197,14 @@ export default function PurchaseOrderDetail() {
           <PurchaseOrderReceipts po={po} />
         </div>
       </div>
+
+      <PurchaseOrderSendDialog
+        open={isSendDialogOpen}
+        onOpenChange={setIsSendDialogOpen}
+        po={po}
+        beforeSend={lineEditing.flushPendingEdit}
+        onMarkOnly={handleMarkAsSent}
+      />
 
       <ReceiveGoodsDialog
         open={isReceiveDialogOpen}
