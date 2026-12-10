@@ -10221,7 +10221,7 @@ export interface components {
             pickerl_task_status?: string | null;
         };
         /** @enum {string} */
-        PickerlDueStatus: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+        PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
             code: string;
             message: string;
@@ -10251,6 +10251,16 @@ export interface components {
              */
             due_month: string | null;
             status: components["schemas"]["PickerlDueStatus"];
+            /**
+             * @description Last day the sticker is still tolerated (YYYY-MM-DD, 2027 cap included); null while UNKNOWN
+             * @example 2026-12-31
+             */
+            latest_valid_until?: string | null;
+            /**
+             * @description Days left until latest_valid_until; set only while DUE_SOON or IN_GRACE
+             * @example 25
+             */
+            days_remaining?: number | null;
             rule_id: string;
             warnings: components["schemas"]["PickerlWarningDto"][];
             /**
@@ -15822,6 +15832,8 @@ export interface components {
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
+        OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
+        /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
         /**
          * @description Why the notice was closed without a workshop order.
@@ -15862,11 +15874,30 @@ export interface components {
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
         };
+        OpenVehicleNoticeActionDto: {
+            external_ref: string | null;
+            type: components["schemas"]["VehicleActionNoticeType"];
+            title: string;
+            /** Format: date */
+            due_date: string | null;
+            /** @description Vehicles affected: all states. */
+            total: number;
+            /** @description Open and not yet planned. */
+            open: number;
+            /** @description Open with a planned workshop order. */
+            planned: number;
+            done: number;
+            dismissed: number;
+        };
         OpenVehicleNoticesResponseDto: {
             data: components["schemas"]["OpenVehicleNoticeItemDto"][];
             total: number;
             page: number;
             limit: number;
+            /** @description Counts per action over all states, tenant-scoped. Finished actions are left out unless state is DONE/DISMISSED; capped at 50. */
+            actions: components["schemas"]["OpenVehicleNoticeActionDto"][];
+            /** @description Number of actions before the cap. */
+            actions_total: number;
         };
         VehicleNoticeResponseDto: {
             id: string;
@@ -27581,6 +27612,10 @@ export interface operations {
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 limit?: number;
                 page?: number;
+                /** @description Search in plate, VIN, make and model */
+                q?: string;
+                /** @description Sort as field:direction, e.g. cost_basis:desc */
+                sort?: "cost_basis:asc" | "cost_basis:desc" | "days_in_stock:asc" | "days_in_stock:desc" | "asking_price:asc" | "asking_price:desc";
                 stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
             };
             header?: never;
@@ -27606,6 +27641,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Sort as field:direction, e.g. cost_basis:desc */
+                sort?: "invoice_date:asc" | "invoice_date:desc" | "gross_margin_eur:asc" | "gross_margin_eur:desc" | "gross_margin_percent:asc" | "gross_margin_percent:desc";
                 to: string;
             };
             header?: never;
@@ -29999,7 +30036,7 @@ export interface operations {
     VehicleController_findPickerlDue: {
         parameters: {
             query?: {
-                contacted?: "yes" | "no" | "older_than";
+                contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
                 /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
                 exclude_unknown?: "true";
@@ -30008,7 +30045,7 @@ export interface operations {
                 pageSize?: number;
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
-                status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+                status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
             header?: never;
@@ -30030,13 +30067,13 @@ export interface operations {
     VehicleController_exportPickerlDue: {
         parameters: {
             query?: {
-                contacted?: "yes" | "no" | "older_than";
+                contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
                 /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
                 exclude_unknown?: "true";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
-                status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+                status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
             header?: never;
@@ -30555,6 +30592,8 @@ export interface operations {
     VehicleNoticeController_listOpen: {
         parameters: {
             query?: {
+                /** @description Exact campaign code of one action (summary row click). */
+                action_ref?: string;
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;
@@ -30563,6 +30602,8 @@ export interface operations {
                 page?: number;
                 /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
                 search?: string;
+                /** @description OPEN = open and not planned, PLANNED = open with a workshop order, DONE, DISMISSED. Omitted = open incl. planned. */
+                state?: components["schemas"]["OpenVehicleNoticeState"];
                 type?: components["schemas"]["VehicleActionNoticeType"];
             };
             header?: never;
