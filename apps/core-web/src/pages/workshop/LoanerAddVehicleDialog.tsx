@@ -273,9 +273,13 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
               placeholder={t('loaner.displayNamePlaceholder')}
             />
           </div>
-          <Button type='button' variant='link' className='min-h-11 px-0' onClick={() => setCreatingNew(!creatingNew)}>
+          <button
+            type='button'
+            className='min-h-11 text-sm font-medium text-primary underline-offset-4 hover:underline'
+            onClick={() => setCreatingNew(!creatingNew)}
+          >
             {creatingNew ? t('loaner.newVehicle.backToSearch') : t('loaner.newVehicle.open')}
-          </Button>
+          </button>
         </div>
         <DialogFooter>
           <Button variant='outline' onClick={close}>
