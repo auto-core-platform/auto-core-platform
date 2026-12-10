@@ -194,7 +194,7 @@ describe('StartServiceDialog', () => {
     fireEvent.change(screen.getByLabelText(ss.notes), { target: { value: 'Kunde wartet' } })
     fireEvent.click(screen.getByRole('button', { name: ss.submit }))
 
-    await vi.waitFor(() => expect(mutate).toHaveBeenCalled())
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
     expect(mutate.mock.calls[0][0]).toMatchObject({
       reportedIssue: 'Bremsen vorne quietschen',
       notes: 'Kunde wartet',
@@ -206,7 +206,7 @@ describe('StartServiceDialog', () => {
     ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
     await submitWithOdometer()
 
-    await vi.waitFor(() => expect(mutate).toHaveBeenCalled())
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
     const payload = mutate.mock.calls[0][0]
     expect(payload.reportedIssue).toBeUndefined()
     expect(payload.notes).toBeUndefined()
