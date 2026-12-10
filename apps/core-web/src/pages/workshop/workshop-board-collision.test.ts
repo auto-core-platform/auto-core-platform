@@ -35,6 +35,8 @@ describe('workshopBoardCollisionDetection', () => {
   })
 
   it('falls back to rectangle intersection without a pointer (keyboard)', () => {
-    expect(run(null).length).toBeGreaterThan(0)
+    const ids = run(null).map((c) => c.id)
+    expect(ids).toContain(WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID)
+    expect(ids).not.toContain('m-visible')
   })
 })
