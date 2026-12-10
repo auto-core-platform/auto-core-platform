@@ -752,31 +752,48 @@ it('leaves the resume-waiting-tasks link for the panel to handle', () => {
   expect(screen.getByRole('status')).toHaveTextContent('?action=workOrder.resumeWaitingTasks')
 })
 
-describe('next steps after the customer decided (AUT-1926)', () => {
-  it('offers "Termin planen" with the order vehicle prefilled once the estimate is approved', () => {
-    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
-    renderCard()
+function CurrentUrl() {
+  const location = useLocation()
+  return <output data-testid='current-url'>{location.pathname + location.search}</output>
+}
 
-    const link = within(screen.getByTestId('estimate-next-steps')).getByRole('link', { name: 'Termin planen' })
-    expect(link).toHaveAttribute('href', '/workshop/planner?action=create&vehicleId=veh-1')
+describe('next steps after the customer decided (AUT-1926)', () => {
+  it('"Termin planen" opens the planner for this order and its vehicle once the estimate is approved', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
+    syncStore()
+    render(withClient(<>{card()}<CurrentUrl /></>))
+
+    fireEvent.click(within(screen.getByTestId('estimate-next-steps')).getByRole('button', { name: 'Termin planen' }))
+
+    expect(screen.getByTestId('current-url')).toHaveTextContent(
+      `/workshop/planner?action=create&vehicleId=veh-1&orderId=${ORDER_ID}`,
+    )
   })
 
-  it('offers "Auftrag abschließen" instead after a decline', () => {
+  it('offers "Zur Abrechnung" instead after a decline and moves focus to the checkout bar', () => {
     store.versions = [{ ...sentVersion('v1', 1), status: 'DECLINED' }]
     renderCard()
+    const footer = document.createElement('section')
+    footer.id = 'order-checkout'
+    footer.scrollIntoView = vi.fn()
+    const billing = document.createElement('button')
+    footer.appendChild(billing)
+    document.body.appendChild(footer)
 
     const next = screen.getByTestId('estimate-next-steps')
-    expect(within(next).getByRole('button', { name: 'Auftrag abschließen' })).toBeInTheDocument()
-    expect(within(next).queryByRole('link', { name: 'Termin planen' })).toBeNull()
+    expect(within(next).queryByRole('button', { name: 'Termin planen' })).toBeNull()
+    fireEvent.click(within(next).getByRole('button', { name: 'Zur Abrechnung' }))
+
+    expect(billing).toHaveFocus()
+    footer.remove()
   })
 
-  it('shows no next step while the customer has not decided, or on a locked order', () => {
-    store.versions = [sentVersion('v1', 1)]
-    const view = renderCard()
-    expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
-
-    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
-    rerenderCard(view, 'INVOICED', true)
+  it.each([
+    ['not yet decided', 'IN_PROGRESS', false, 'SENT'],
+    ['locked order', 'INVOICED', true, 'APPROVED'],
+  ] as const)('shows no next step: %s', (_name, orderStatus, isLocked, status) => {
+    store.versions = [{ ...sentVersion('v1', 1), status }]
+    renderCard(orderStatus, isLocked)
     expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
   })
 })

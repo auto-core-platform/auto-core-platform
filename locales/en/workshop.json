@@ -1631,7 +1631,7 @@
     "nextSteps": {
       "label": "Next steps",
       "planAppointment": "Plan appointment",
-      "closeOrder": "Close order"
+      "toBilling": "Go to billing"
     },
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",

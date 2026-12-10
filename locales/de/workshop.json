@@ -1631,7 +1631,7 @@
     "nextSteps": {
       "label": "Nächste Schritte",
       "planAppointment": "Termin planen",
-      "closeOrder": "Auftrag abschließen"
+      "toBilling": "Zur Abrechnung"
     },
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",

@@ -195,6 +195,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
       orderStatus: order.status,
       isLocked: isWorkshopOrderLockedStatus(order.status),
       estimate: input.records.workOrderEstimate ?? null,
+      vehicleId: order.vehicle_id,
       waitingCustomerTaskCount: (order.tasks ?? []).filter(
         (task) => task.status === 'WAITING_CUSTOMER',
       ).length,

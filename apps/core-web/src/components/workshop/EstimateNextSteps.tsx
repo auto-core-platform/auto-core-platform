@@ -1,7 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import type { Access } from '@/access/access'
 import { Button } from '@/components/ui/button'
-import { buildPlannerCreateHref } from '@/features/workshop/planner/free-slots'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import type {
+  WorkOrderEstimateActionContext,
+  WorkOrderEstimateActionDefinition,
+  WorkOrderEstimateActionRecord,
+} from '@/features/actions/work-order-estimate-actions'
 import type { WorkshopEstimateStatus } from '@/api/workshop-estimates'
 
 const CHECKOUT_FOOTER_ID = 'order-checkout'
@@ -12,32 +18,37 @@ function focusCheckout() {
   footer?.querySelector<HTMLElement>('button')?.focus()
 }
 
-/** After the customer decided: approved goes on to the planner (vehicle prefilled), declined to closing the order. */
-export function EstimateNextSteps({
-  status,
-  vehicleId,
-  canEdit,
-}: {
+interface EstimateNextStepsProps {
   status: WorkshopEstimateStatus | undefined
-  vehicleId?: string | null
   canEdit: boolean
-}) {
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  access: Access
+}
+
+/** After the customer decided: approved goes on to scheduling this order, declined to the billing bar. */
+export function EstimateNextSteps({ status, canEdit, actions, actionRecord, runContext, access }: EstimateNextStepsProps) {
   const { t } = useTranslation('workshop')
-  if (!canEdit) return null
-  const action =
-    status === 'APPROVED' && vehicleId ? (
-      <Button asChild size='sm' className='min-h-11'>
-        <Link to={buildPlannerCreateHref({ vehicleId })}>{t('estimateCard.nextSteps.planAppointment')}</Link>
-      </Button>
-    ) : status === 'DECLINED' ? (
-      <Button type='button' size='sm' variant='outline' className='min-h-11' onClick={focusCheckout}>
-        {t('estimateCard.nextSteps.closeOrder')}
-      </Button>
-    ) : null
-  if (!action) return null
+  if (!canEdit || (status !== 'APPROVED' && status !== 'DECLINED')) return null
   return (
     <div className='flex flex-wrap items-center gap-2' role='group' aria-label={t('estimateCard.nextSteps.label')} data-testid='estimate-next-steps'>
-      {action}
+      {status === 'APPROVED' ? (
+        <RegistryActionByIdButton
+          definitions={actions}
+          actionId={ENTITY_ACTION_IDS.workOrderPlanAppointment}
+          record={actionRecord}
+          runContext={runContext}
+          access={access}
+          size='sm'
+          showIcon={false}
+          className='min-h-11'
+        />
+      ) : (
+        <Button type='button' size='sm' variant='outline' className='min-h-11' onClick={focusCheckout}>
+          {t('estimateCard.nextSteps.toBilling')}
+        </Button>
+      )}
     </div>
   )
 }

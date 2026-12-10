@@ -137,6 +137,17 @@ describe('work order estimate registry actions', () => {
     ])
   })
 
+  it('offers planAppointment for an approved estimate with a vehicle, to SALES and not to TECH', () => {
+    const record = makeRecord({
+      vehicleId: 'veh-1',
+      estimate: makeEstimate([makeVersion({ status: 'APPROVED' })]),
+    })
+    expect(visibleIds('SALES', record)).toContain(ENTITY_ACTION_IDS.workOrderPlanAppointment)
+    expect(visibleIds('TECH', record)).toEqual([])
+    expect(visibleIds('SALES', { ...record, vehicleId: null })).not.toContain(ENTITY_ACTION_IDS.workOrderPlanAppointment)
+    expect(visibleIds('SALES', { ...record, isLocked: true })).not.toContain(ENTITY_ACTION_IDS.workOrderPlanAppointment)
+  })
+
   it('offers overrun actions when overrun warning is active and requires customer notice', () => {
     const overrunRecord = makeRecord({
       estimate: makeEstimate([makeVersion({ status: 'APPROVED' })], {

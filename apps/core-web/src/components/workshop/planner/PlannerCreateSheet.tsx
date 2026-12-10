@@ -6,6 +6,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import {
   type PlannerBooking,
   useCreateWorkshopOrder,
+  useUpdateWorkshopOrder,
   useWorkshopResources,
 } from '@/api/workshop'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
@@ -55,6 +56,8 @@ export type PlannerCreatePrefill = {
   vehicleId?: string
   /** Prefills "Gemeldetes Problem". */
   reportedProblem?: string
+  /** An existing order without a slot: the sheet schedules it (bay, times, mechanic) instead of creating a new one. */
+  orderId?: string
 }
 
 type PlannerCreateSheetProps = {
@@ -83,6 +86,7 @@ export function PlannerCreateSheet({
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const createOrder = useCreateWorkshopOrder()
+  const updateOrder = useUpdateWorkshopOrder()
   const { data: resources } = useWorkshopResources()
 
   const [search, setSearch] = useState('')
@@ -193,7 +197,8 @@ export function PlannerCreateSheet({
     !!endAt &&
     new Date(endAt) > new Date(startAt) &&
     !bayCollision &&
-    !createOrder.isPending
+    !createOrder.isPending &&
+    !updateOrder.isPending
 
   async function handleCreate() {
     if (!selectedVehicle?.customer?.id) {
@@ -202,6 +207,20 @@ export function PlannerCreateSheet({
     }
 
     try {
+      const existingOrderId = open ? prefill?.orderId : undefined
+      if (existingOrderId) {
+        await updateOrder.mutateAsync({
+          id: existingOrderId,
+          bayId,
+          mechanicId,
+          scheduledStartAt: startAt,
+          scheduledEndAt: endAt,
+        })
+        toast.success(t('planner.createSheet.toastScheduled'))
+        handleOpenChange(false)
+        navigate(`/workshop/orders/${existingOrderId}`)
+        return
+      }
       const order = await createOrder.mutateAsync({
         customerId: selectedVehicle.customer.id,
         vehicleId: selectedVehicle.id,

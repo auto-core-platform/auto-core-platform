@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -35,6 +35,16 @@ type MockState = {
   communications: Array<Record<string, unknown>>
   overrunNotice: null | Record<string, unknown>
   overrunWarning: null | Record<string, unknown>
+}
+
+/** Page errors and console errors of the flow. Unmocked background reads of the order page are not part of it. */
+function watchForErrors(page: Page): string[] {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  return problems
 }
 
 const SENT_AT = '2026-10-10T08:05:00.000Z'
@@ -77,6 +87,7 @@ function estimateResponse(state: MockState) {
 
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
   test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS', vehicle_id: 'veh-est-1' })
     const customer = createMockCustomer()
@@ -177,13 +188,17 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Freigabe telefonisch')
     await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
-    const planLink = page.getByTestId('estimate-next-steps').getByRole('link', { name: 'Termin planen' })
-    await expect(planLink).toHaveAttribute('href', '/workshop/planner?action=create&vehicleId=veh-est-1')
-    await planLink.scrollIntoViewIfNeeded()
+    const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })
+    await expect(planButton).toBeVisible()
+    await planButton.scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-approved-plan-appointment-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+    await planButton.click()
+    await expect(page).toHaveURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`))
   })
 
-  test('after a decline the card offers to close the order', async ({ page }, testInfo) => {
+  test('after a decline the card offers to go to billing', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0779', status: 'IN_PROGRESS', vehicle_id: 'veh-est-1' })
     const state: MockState = {
@@ -204,10 +219,13 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
 
-    const closeButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Auftrag abschließen' })
+    const closeButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Zur Abrechnung' })
     await expect(closeButton).toBeVisible()
     await closeButton.scrollIntoViewIfNeeded()
-    await testInfo.attach('estimate-declined-close-order-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await closeButton.click()
+    await expect(page.locator('#order-checkout button').first()).toBeFocused()
+    await testInfo.attach('estimate-declined-to-billing-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
   test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }) => {

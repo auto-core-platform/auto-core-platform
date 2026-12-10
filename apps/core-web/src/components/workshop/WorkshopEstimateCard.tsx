@@ -721,6 +721,7 @@ function EstimateVersions({
 
 function useEstimateCardActionBinding({
   orderId,
+  vehicleId,
   orderStatus,
   isLocked,
   estimate,
@@ -736,6 +737,7 @@ function useEstimateCardActionBinding({
   onDownload,
 }: {
   orderId: string
+  vehicleId: string | null
   orderStatus: string
   isLocked: boolean
   estimate: WorkshopEstimate | null
@@ -757,8 +759,8 @@ function useEstimateCardActionBinding({
     [t],
   )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
-    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0 }),
-    [estimate, isLocked, orderId, orderStatus],
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId }),
+    [estimate, isLocked, orderId, orderStatus, vehicleId],
   )
   const runContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
@@ -1006,6 +1008,7 @@ export function WorkshopEstimateCard({
 
   const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
+    vehicleId,
     orderStatus,
     isLocked,
     estimate,
@@ -1083,7 +1086,14 @@ export function WorkshopEstimateCard({
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
-        <EstimateNextSteps status={latest?.status} vehicleId={vehicleId} canEdit={canEdit} />
+        <EstimateNextSteps
+          status={latest?.status}
+          canEdit={canEdit}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
+        />
       </CardContent>
 
       <RecordEstimateDecisionDialog
