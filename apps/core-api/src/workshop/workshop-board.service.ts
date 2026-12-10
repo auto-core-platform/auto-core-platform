@@ -1,5 +1,6 @@
 import {
   Inject,
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -17,6 +18,13 @@ import {
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
 import {
+  addIsoDays,
+  formatLocalDate,
+  isValidIsoDate,
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from './workshop-planner.time.js';
+import {
   applyBoardHandover,
   assertHandoverConfirmed,
   findRunningBoardWork,
@@ -33,6 +41,14 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+const BOARD_TIME_ZONE = 'Europe/Vienna';
+
+/** UTC instant at which the day after `isoDate` starts in the board time zone. */
+function endOfBoardDayUtc(isoDate: string): Date {
+  const { year, month, day } = parseLocalDate(addIsoDays(isoDate, 1));
+  return zonedWallClockToUtc(BOARD_TIME_ZONE, year, month, day, 0, 0);
+}
 
 @Injectable()
 export class WorkshopBoardService {
@@ -96,33 +112,51 @@ export class WorkshopBoardService {
     };
   }
 
-  async getBoardActive(options: { includeDoneToday?: boolean } = {}) {
+  /**
+   * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
+   * floor and unplanned orders. Later appointments are left out. `includeDone` (status view) also returns orders
+   * completed or invoiced on that day, never the history.
+   */
+  async getBoardActive(date?: string, includeDone = false) {
+    const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
+    if (!isValidIsoDate(day)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
+    const dayEnd = endOfBoardDayUtc(day);
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
-    // Finished orders stay bounded: only those finished today (site time), never the history.
-    const statusScope = options.includeDoneToday
-      ? [
-          { status: { in: ACTIVE_ORDER_STATUSES } },
-          {
-            status: { in: DONE_ORDER_STATUSES },
-            updatedAt: {
-              gte: await resolveSiteToday(this.prisma, tenantId, siteId),
+    const activeScope = {
+      status: { in: ACTIVE_ORDER_STATUSES },
+      OR: [
+        { status: { not: WorkshopOrderStatus.SCHEDULED } },
+        { scheduled_start_at: null },
+        { scheduled_start_at: { lt: dayEnd } },
+      ],
+    };
+    const scope = includeDone
+      ? {
+          OR: [
+            activeScope,
+            {
+              status: { in: DONE_ORDER_STATUSES },
+              updatedAt: {
+                gte: endOfBoardDayUtc(addIsoDays(day, -1)),
+                lt: dayEnd,
+              },
             },
-          },
-        ]
-      : null;
+          ],
+        }
+      : activeScope;
 
     // Query 1: all active workshop orders with their tasks and line items
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        ...(statusScope
-          ? { OR: statusScope }
-          : { status: { in: ACTIVE_ORDER_STATUSES } }),
+        ...scope,
       },
       include: {
         customer: true,

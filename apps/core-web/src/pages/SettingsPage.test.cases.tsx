@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
 import { accessState, authSessionResult, createLocationResult, locationTreeResult } from './SettingsPage.test.support.test'
+
+vi.mock('sonner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('sonner')>()),
+  toast: Object.assign(vi.fn(), { info: vi.fn(), success: vi.fn(), error: vi.fn() }),
+}))
 
 function LocationProbe() {
   const location = useLocation()
@@ -124,6 +130,21 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
     },
   )
+
+  it.each([
+    ['unknown section', 'ADMIN', '/settings/does-not-exist'],
+    ['admin, custom fields off', 'ADMIN', '/settings/custom-fields'],
+    ['admin, webhooks off', 'ADMIN', '/settings/webhooks'],
+    ['mechanic, tyre storage hidden', 'TECH', '/settings/tyre-storage'],
+  ] as const)('AUT-1844: no admin-only hint for %s', async (_label, role, path) => {
+    accessState.role = role
+    vi.mocked(toast.info).mockClear()
+    renderSettingsRouter(path)
+    await waitFor(() => {
+      expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings')
+    })
+    expect(toast.info).not.toHaveBeenCalled()
+  })
 })
 
 describe('SettingsPage storage locations: Kundenlager (AUT-2088)', () => {

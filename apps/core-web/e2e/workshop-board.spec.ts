@@ -416,6 +416,92 @@ test.describe('Blueprint: Workshop Board', () => {
     await expect(page.getByText(DE_WORKSHOP.board.unassigned)).toBeVisible()
   })
 
+  test.describe('AUT-1860 day filter', () => {
+    const TOMORROW_ORDER = {
+      ...mockUnassignedOrder,
+      id: 'ws-board-tomorrow',
+      orderNumber: 'WO-2026-0001-LATER',
+      mechanicId: MECHANIC_ID,
+    }
+
+    /** Mirrors the server: the later order only appears once the selected day reaches its appointment. */
+    async function routeBoardByDate(page: import('@playwright/test').Page, requestedDates: string[]) {
+      await setupBoardRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+      const tomorrow = '2999-01-02'
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
+        const date = new URL(route.request().url()).searchParams.get('date') ?? ''
+        requestedDates.push(date)
+        const data = date >= tomorrow ? [mockOrder, TOMORROW_ORDER] : [mockOrder]
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+      })
+    }
+
+    for (const width of [1280, 375] as const) {
+      test(`WHEN the board opens at ${width}px THEN it shows today and a later appointment is not in the column`, async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        await page.setViewportSize({ width, height: 812 })
+        const requestedDates: string[] = []
+        await routeBoardByDate(page, requestedDates)
+        await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+        await expect(page.getByText('WO-2026-0001', { exact: true })).toBeVisible()
+        await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
+        await expect(page.getByRole('button', { name: DE_WORKSHOP.board.day.today })).toBeDisabled()
+        expect(requestedDates[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        if (width === 375) {
+          await expectNoPageScroll(page)
+          const next = await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).boundingBox()
+          expect(next?.width ?? 0).toBeGreaterThanOrEqual(44)
+          expect(next?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+        expect(errors).toEqual([])
+        await testInfo.attach(`workshop-board-day-today-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+
+    test('WHEN ?date= names the appointment day THEN the later order shows and a reload keeps the day', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requestedDates: string[] = []
+      await routeBoardByDate(page, requestedDates)
+      const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
+      await corePage.navigate('/workshop/board?date=2999-01-02')
+
+      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+      await page.reload()
+      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+      expect(page.url()).toContain('date=2999-01-02')
+      expect(requestedDates.at(-1)).toBe('2999-01-02')
+      expect(errors).toEqual([])
+      await testInfo.attach('workshop-board-day-later-date-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN next day is clicked THEN ?date= changes and the board reloads for that day', async ({ page }, testInfo) => {
+      const requestedDates: string[] = []
+      await routeBoardByDate(page, requestedDates)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?date=2999-01-01')
+      await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
+
+      await page.getByRole('link', { name: DE_WORKSHOP.board.day.next }).click()
+
+      await expect(page.getByText('WO-2026-0001-LATER')).toBeVisible()
+      await expect(page).toHaveURL(/date=2999-01-02/)
+      await page.getByRole('link', { name: DE_WORKSHOP.board.day.today }).click()
+      await expect(page).not.toHaveURL(/date=/)
+      await testInfo.attach('workshop-board-day-next-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  })
+
   for (const endpoint of ['/api/workshop/board/active', '/api/workshop/resources'] as const) {
     const slug = endpoint.split('/').pop()
     test(`WHEN ${endpoint} fails THEN an error with retry replaces the empty states and retry reloads`, async ({ page }, testInfo) => {

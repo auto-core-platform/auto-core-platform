@@ -29,6 +29,8 @@ import {
   WORKSHOP_BOARD_VIEW_MODE_KEY,
   WORKSHOP_BOARD_VIEW_PARAM,
 } from './workshop-board-view-mode'
+import { BoardDayNav } from './BoardDayNav'
+import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
@@ -59,7 +61,11 @@ export default function WorkshopBoard() {
     }
   }, [viewMode])
 
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(viewMode === 'status')
+  const boardDay = useBoardDay()
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
+    boardDay.date,
+    viewMode === 'status',
+  )
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
@@ -126,6 +132,8 @@ export default function WorkshopBoard() {
         title={t('board.title')}
         actions={<BoardViewToggle value={viewMode} onChange={setViewMode} />}
       />
+
+      <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
 
       {isLoading ? (
         <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -8,14 +8,10 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import {
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   AssignBoardDto,
+  BoardActiveQueryDto,
   BoardActiveResponseDto,
   RegisterIntakeDto,
   WorkshopResourcesResponseDto,
@@ -66,18 +62,12 @@ export class WorkshopController {
 
   @Get('board/active')
   @ApiOkResponse({ type: BoardActiveResponseDto })
-  @ApiQuery({
-    name: 'includeDone',
-    required: false,
-    type: Boolean,
-    description:
-      'Also return orders completed or invoiced today (site time), for the status view.',
-  })
-  getBoardActive(@Query('includeDone') includeDone?: string) {
+  getBoardActive(@Query() query: BoardActiveQueryDto) {
     this.logAction('getBoardActive');
-    return this.boardService.getBoardActive({
-      includeDoneToday: includeDone === 'true',
-    });
+    return this.boardService.getBoardActive(
+      query.date,
+      query.includeDone === 'true',
+    );
   }
 
   @Patch('board/assign')
