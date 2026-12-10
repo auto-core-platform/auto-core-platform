@@ -63,8 +63,19 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
 test.describe('AUT-1976: parts turnover counts counter sales', () => {
   for (const width of [375, 1280]) {
     test(`WHEN the report has workshop and counter issues THEN the card shows the split (${width}px)`, async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+      })
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+      page.on('response', (response) => {
+        if (response.url().includes('/api/') && response.status() >= 400) {
+          errors.push(`http ${response.status()}: ${response.url()}`)
+        }
+      })
       await page.setViewportSize({ width, height: 900 })
       await mockApi(page, [])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
       await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
         const q = new URL(route.request().url()).searchParams
         const base = report(q.get('from')!, q.get('to')!, q.get('to')!)
@@ -86,6 +97,8 @@ test.describe('AUT-1976: parts turnover counts counter sales', () => {
 
       const split = page.getByText(/davon Werkstatt:.*100,00.*Theke:.*200,00/)
       await expect(split).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'no console, page or API errors').toEqual([])
       await split.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut1976-parts-turnover-split-de-${width}`, {
         body: await page.screenshot(),
