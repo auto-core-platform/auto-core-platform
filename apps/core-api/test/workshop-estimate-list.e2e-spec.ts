@@ -338,7 +338,10 @@ describe('Workshop estimates list (e2e)', () => {
   it('carries the phone of the customer, no call permission without consent and no follow-up yet (AUT-1929)', async () => {
     const response = await list().expect(200);
 
-    expect(response.body.data[0]).toMatchObject({
+    const row = response.body.data.find(
+      (entry: { version_id: string }) => entry.version_id === versionIds.A,
+    );
+    expect(row).toMatchObject({
       version_id: versionIds.A,
       customer_phone: '+43 660 1234567',
       phone_consent_allowed: false,
