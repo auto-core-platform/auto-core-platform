@@ -2056,7 +2056,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",

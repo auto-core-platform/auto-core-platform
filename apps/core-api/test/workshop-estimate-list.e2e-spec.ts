@@ -433,6 +433,21 @@ describe('Workshop estimates list (e2e)', () => {
     await api().post(route).set(tech).send({ outcome: 'REACHED' }).expect(403);
   });
 
+  /** GET and POST on the follow-up routes of a version this session must not see: 404, and nothing is written. */
+  async function expectFollowUpHidden(versionId: string, auth: object) {
+    const route = `/api/workshop/estimates/${versionId}/follow-ups`;
+    const before = await prisma.followUpEntry.count({
+      where: { workshop_estimate_version_id: versionId },
+    });
+    await api().get(route).set(auth).expect(404);
+    await api().post(route).set(auth).send({ outcome: 'REACHED' }).expect(404);
+    expect(
+      await prisma.followUpEntry.count({
+        where: { workshop_estimate_version_id: versionId },
+      }),
+    ).toBe(before);
+  }
+
   it('does not list the estimates of another tenant', async () => {
     const otherTenant = await createTestTenant(basePrisma);
     const other = {
@@ -441,6 +456,7 @@ describe('Workshop estimates list (e2e)', () => {
 
     const response = await list({}, other).expect(200);
     expect(response.body.data).toEqual([]);
+    await expectFollowUpHidden(versionIds.A, other);
   });
 
   it('lists only the estimates of the active site, never those of another site of the tenant', async () => {
@@ -471,6 +487,7 @@ describe('Workshop estimates list (e2e)', () => {
     try {
       // Nothing of the first site shows up, and an estimate made on the second site appears only here.
       expect((await list().expect(200)).body.data).toEqual([]);
+      await expectFollowUpHidden(versionIds.A, adminAuth());
       const onSecond = await createEstimateVersion('S2');
       await setVersion(onSecond.versionId, {
         status: WorkshopEstimateStatus.SENT,

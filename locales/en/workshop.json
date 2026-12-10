@@ -2056,7 +2056,8 @@
       "rangeHint": "The range applies once both days are set and “from” is not after “to”."
     },
     "actions": {
-      "open": "Open estimate"
+      "open": "Open estimate",
+      "followUp": "Follow up"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",

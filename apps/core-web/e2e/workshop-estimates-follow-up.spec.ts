@@ -102,9 +102,9 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-async function open(page: Page, width: number) {
+async function open(page: Page, width: number, path = PATH) {
   await page.setViewportSize({ width, height: width < 768 ? 812 : 800 })
-  await new AutoCorePage(page, deWorkshop.estimateList.title).navigate(PATH)
+  await new AutoCorePage(page, deWorkshop.estimateList.title).navigate(path)
   await expect(rowLocator(page, width).first()).toBeVisible()
 }
 
@@ -164,6 +164,21 @@ test.describe('Kostenvoranschläge "Gesendet": Nachfassen (AUT-1929)', () => {
       if (width < 768) await expectNoPageScroll(page)
       await attach(testInfo, `estimates-follow-up-in-progress-de-${width}`, page)
       expect(errors).toEqual([])
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`sorts by expiry, the estimate that runs out first on top (${width}px)`, async ({ page }, testInfo) => {
+      await mockEstimates(page)
+      await open(page, width, `${PATH}?sortField=valid_until&sortDirection=asc`)
+
+      const rows = rowLocator(page, width)
+      await expect(rows).toHaveCount(3)
+      await expect(rows.nth(0)).toContainText('KV-2026-0103')
+      await expect(rows.nth(1)).toContainText('KV-2026-0101')
+      await expect(rows.nth(2)).toContainText('KV-2026-0102')
+      await expect(rows.nth(0).getByText('läuft morgen ab')).toBeVisible()
+      await attach(testInfo, `estimates-sorted-by-expiry-de-${width}`, page)
     })
   }
 

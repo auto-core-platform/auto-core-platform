@@ -31,7 +31,7 @@ import { createCustomerNoteActions } from './customer-note-actions'
 import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderLineReleasePicksAction, createSalesOrderRowActions } from './sales-order-row-actions'
-import { createEstimateFollowUpAction, createEstimateRowActions } from './estimate-row-actions'
+import { createEstimateRowActions } from './estimate-row-actions'
 import {
   ENTITY_ACTION_IDS,
   executeEntityAction,
@@ -200,7 +200,6 @@ describe('entity action registry helpers', () => {
       createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
-      createEstimateFollowUpAction(passthroughT as TFunction<'vehicles'>),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
