@@ -1,0 +1,215 @@
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { expectNoPageScroll } from './utils/phone-layout'
+import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
+
+/** AUT-1769: Bearbeitungsstand je Fall der Liste "Gewährleistung fällig" (Ergebnis erfassen, Stand, Filter, Auftrag). */
+const PATH = '/vehicles/gewaehrleistung-due'
+const API = '/api/vehicle-stock/gewaehrleistung-due'
+const FOLLOW_UPS = '/api/follow-ups'
+const followUp = deVehicles.followUp
+
+type Entry = {
+  id: string
+  outcome: 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
+  status: 'IN_PROGRESS' | 'DONE'
+  note: string | null
+  follow_up_on: string | null
+  actor_name: string | null
+  created_at: string
+  is_current: boolean
+}
+
+const baseRows = () =>
+  [1, 2, 3].map((n) => ({
+    id: `gwl-fu-${n}`,
+    sale_number: `V-${2000 + n}`,
+    vehicle_id: `veh-fu-${n}`,
+    customer_id: `cust-fu-${n}`,
+    vehicle: { id: `veh-fu-${n}`, make: 'Skoda', model: 'Octavia', year: 2020, plate: `W-FU${n}`, vin: null },
+    customer: { id: `cust-fu-${n}`, first_name: 'Maria', last_name: `Gruber ${n}`, company_name: null },
+    handed_over_at: '2026-01-10T00:00:00.000Z',
+    gewaehrleistung_ends_on: '2027-01-10T00:00:00.000Z',
+    presumption_ends_on: null,
+    gewaehrleistung_rule_version: null,
+    follow_up: null as Entry | null,
+    work_order:
+      n === 3
+        ? { id: 'wo-fu-3', order_number: 'WO-2026-0009', status: 'SCHEDULED', scheduled_start_at: '2026-12-12T08:00:00.000Z' }
+        : null,
+  }))
+
+/** Server state of the mock: entries per sale (newest first); the list answers by the requested stand. */
+async function mockFollowUps(page: Page, options: { failSave?: boolean } = {}) {
+  const rows = baseRows()
+  const history = new Map<string, Entry[]>()
+  const standOf = (row: (typeof rows)[number]) => row.follow_up?.status ?? 'OPEN'
+  const filterRows = (all: typeof rows, params: URLSearchParams) => {
+    const stand = params.get('followUpStand') ?? 'ALL'
+    return all.filter((row) => {
+      if (stand === 'ALL') return true
+      if (stand === 'ACTIVE') return standOf(row) !== 'DONE'
+      return standOf(row) === stand
+    })
+  }
+  await mockCursorList(page, { path: API, rows, filterRows, unpaged: 'offset' })
+  await page.route(AutoCorePage.apiRouteMatcher(API), async (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('pagination') === 'cursor') {
+      await route.fallback()
+      return
+    }
+    const data = filterRows(rows, url.searchParams)
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data, meta: { total: data.length, page: 1, pageSize: data.length, pageCount: 1 } }),
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(FOLLOW_UPS), async (route) => {
+    const request = route.request()
+    if (request.method() === 'GET') {
+      const id = new URL(request.url()).searchParams.get('subject_id') ?? ''
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: history.get(id) ?? [] }) })
+      return
+    }
+    if (options.failSave) {
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) })
+      return
+    }
+    const body = request.postDataJSON() as { subject_id: string; outcome: Entry['outcome']; note?: string; follow_up_on?: string }
+    const entry: Entry = {
+      id: `fu-${history.size}-${Date.now()}`,
+      outcome: body.outcome,
+      status: body.outcome === 'APPOINTMENT_BOOKED' || body.outcome === 'DECLINED' ? 'DONE' : 'IN_PROGRESS',
+      note: body.note ?? null,
+      follow_up_on: body.follow_up_on ?? null,
+      actor_name: 'Eva Berger',
+      created_at: '2026-12-09T09:00:00.000Z',
+      is_current: true,
+    }
+    const earlier = (history.get(body.subject_id) ?? []).map((e) => ({ ...e, is_current: false }))
+    history.set(body.subject_id, [entry, ...earlier])
+    const row = rows.find((candidate) => candidate.id === body.subject_id)
+    if (row) row.follow_up = entry
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(entry) })
+  })
+  return { rows }
+}
+
+/**
+ * Collects console errors, page errors and failed list / follow-up responses (status >= 400) of the flow. "Failed to
+ * load resource" console lines are covered by the response check, scoped to the two APIs, so unmocked shell calls
+ * (sites, saved views) do not count.
+ */
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    const url = response.url()
+    if (response.status() >= 400 && (url.includes(API) || url.includes(FOLLOW_UPS))) errors.push(`http ${response.status()}: ${url}`)
+  })
+  return errors
+}
+
+const rowLocator = (page: Page, width: number) =>
+  width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
+
+async function attach(testInfo: TestInfo, name: string, page: Page) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+async function open(page: Page, width: number) {
+  await page.setViewportSize({ width, height: width < 768 ? 812 : 800 })
+  await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
+  await expect(rowLocator(page, width).first()).toBeVisible()
+}
+
+async function recordFollowUp(page: Page, width: number, plate: string, outcomeLabel: string, note: string) {
+  await rowLocator(page, width).filter({ hasText: plate }).getByRole('button', { name: followUp.action }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('combobox', { name: followUp.outcome }).click()
+  await page.getByRole('option', { name: outcomeLabel, exact: true }).click()
+  await dialog.getByLabel(followUp.note).fill(note)
+  return dialog
+}
+
+test.describe('Gewährleistung fällig: Bearbeitungsstand (AUT-1769)', () => {
+  for (const width of [1280, 375]) {
+    test(`records a result and the stand stays after a reload (${width}px)`, async ({ page }, testInfo) => {
+      await mockFollowUps(page)
+      const errors = collectBrowserErrors(page)
+      await open(page, width)
+      await expect(rowLocator(page, width).first().getByText(followUp.stand.OPEN, { exact: true })).toBeVisible()
+      await attach(testInfo, `gewaehrleistung-follow-up-open-de-${width}`, page)
+
+      const dialog = await recordFollowUp(page, width, 'W-FU1', followUp.outcomes.NO_ANSWER, 'Mailbox, morgen erneut')
+      await attach(testInfo, `gewaehrleistung-follow-up-dialog-de-${width}`, page)
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect(dialog).toHaveCount(0)
+
+      const row = rowLocator(page, width).filter({ hasText: 'W-FU1' })
+      await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+      await expect(row.getByText('Mailbox, morgen erneut')).toBeVisible()
+      await expect(row.getByText(/Eva Berger/)).toBeVisible()
+
+      await page.reload()
+      await expect(row.getByText(followUp.stand.IN_PROGRESS, { exact: true })).toBeVisible()
+      if (width < 768) await expectNoPageScroll(page)
+      await attach(testInfo, `gewaehrleistung-follow-up-in-progress-de-${width}`, page)
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('shows the open work order with a link in the row', async ({ page }, testInfo) => {
+    await mockFollowUps(page)
+    await open(page, 1280)
+    const link = rowLocator(page, 1280).filter({ hasText: 'W-FU3' }).getByRole('link', { name: /Auftrag WO-2026-0009 · Termin/ })
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute('href', '/workshop/orders/wo-fu-3')
+    await link.scrollIntoViewIfNeeded()
+    await attach(testInfo, 'gewaehrleistung-follow-up-work-order-de-1280', page)
+  })
+
+  test('a finished case leaves the default view and shows under "Erledigt"', async ({ page }, testInfo) => {
+    await mockFollowUps(page)
+    const errors = collectBrowserErrors(page)
+    await open(page, 1280)
+    const dialog = await recordFollowUp(page, 1280, 'W-FU2', followUp.outcomes.APPOINTMENT_BOOKED, 'Termin 12.12.')
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+    await expect(rowLocator(page, 1280).filter({ hasText: 'W-FU2' })).toHaveCount(0)
+    await expect(rowLocator(page, 1280)).toHaveCount(2)
+    await attach(testInfo, 'gewaehrleistung-follow-up-done-hidden-de-1280', page)
+
+    await page.getByLabel(followUp.filterAria).selectOption('DONE')
+    await expect(rowLocator(page, 1280)).toHaveCount(1)
+    await expect(rowLocator(page, 1280).filter({ hasText: 'W-FU2' }).getByText(followUp.stand.DONE, { exact: true })).toBeVisible()
+    await attach(testInfo, 'gewaehrleistung-follow-up-done-filter-de-1280', page)
+    expect(errors).toEqual([])
+  })
+
+  test('keeps the dialog open and shows an error when saving fails', async ({ page }, testInfo) => {
+    await mockFollowUps(page, { failSave: true })
+    await open(page, 375)
+    const dialog = await recordFollowUp(page, 375, 'W-FU1', followUp.outcomes.REACHED, 'Test')
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.locator('[data-sonner-toast]')).toContainText(/unerwarteter Fehler/)
+    await expect(dialog).toBeVisible()
+    await attach(testInfo, 'gewaehrleistung-follow-up-error-de-375', page)
+  })
+
+  test('shows the empty state when no case matches the stand', async ({ page }, testInfo) => {
+    await mockFollowUps(page)
+    await open(page, 375)
+    await page.getByLabel(followUp.filterAria).selectOption('DONE')
+    await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
+    await expect(rowLocator(page, 375)).toHaveCount(0)
+    await attach(testInfo, 'gewaehrleistung-follow-up-empty-de-375', page)
+  })
+})

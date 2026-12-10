@@ -6,6 +6,7 @@ export const DE_WORKSHOP = {
     title: deWorkshop.board.title,
     viewMode: deWorkshop.board.viewMode,
     search: deWorkshop.board.search,
+    day: deWorkshop.board.day,
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
     emptyColumn: deWorkshop.board.emptyColumn,

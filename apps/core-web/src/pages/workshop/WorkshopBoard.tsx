@@ -23,6 +23,8 @@ import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
 import { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
 import { WorkshopBoardSearchBar } from './WorkshopBoardSearchBar'
+import { BoardDayNav } from './BoardDayNav'
+import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
@@ -62,7 +64,8 @@ export default function WorkshopBoard() {
     }
   }, [viewMode])
 
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData()
+  const boardDay = useBoardDay()
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(boardDay.date)
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
@@ -120,6 +123,8 @@ export default function WorkshopBoard() {
         title={t('board.title')}
         actions={<BoardViewToggle value={viewMode} onChange={setViewMode} />}
       />
+
+      <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
 
       {isLoading ? (
         <WorkshopBoardLoading />
