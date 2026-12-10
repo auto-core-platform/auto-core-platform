@@ -1,9 +1,48 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
+
+export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
+
+const MAX_UNASSIGNED_ORDER_LINKS = 5
+
+/** Label of the "without mechanic" row with links to the orders to assign; shared by table and cards. */
+export function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
+  const { t } = useTranslation(['reports', 'common'])
+  const [expanded, setExpanded] = useState(false)
+  const visible = expanded ? orders : orders.slice(0, MAX_UNASSIGNED_ORDER_LINKS)
+  const hidden = orders.length - visible.length
+
+  return (
+    <div data-testid="kpi-unassigned-row-name">
+      <span>{t('workshopKpi.unassignedRow.label')}</span>
+      {orders.length > 0 && (
+        <div className="flex flex-wrap gap-x-3 text-xs">
+          <span className="self-center">{t('workshopKpi.unassignedRow.assign', { count: orders.length })}:</span>
+          {visible.map((order) => (
+            <Link
+              key={order.id}
+              to={`/workshop/orders/${order.id}`}
+              className="inline-flex min-h-11 items-center text-primary underline"
+            >
+              {order.order_number}
+            </Link>
+          ))}
+          {hidden > 0 && (
+            <button type="button" className="inline-flex min-h-11 items-center text-primary underline" onClick={() => setExpanded(true)}>
+              +{hidden}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 type Totals = WorkshopKpiReport['totals']
 
@@ -97,14 +136,15 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
     <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
       {rows.map((row) => {
         const period = formatKpiPeriod(row.period)
-        const title = periodGrouped ? period : row.key === KPI_UNASSIGNED_ROW_KEY ? t('workshopKpi.unassignedRow.label') : (row.mechanic_name ?? t('workshopKpi.totalPeriod'))
+        const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
+        const title = periodGrouped ? period : (row.mechanic_name ?? t('workshopKpi.totalPeriod'))
         return (
           <li key={row.key} className="rounded-lg border p-3" data-testid="kpi-mechanic-card">
-            <p className="font-medium">
-              {title}
+            <div className="font-medium">
+              {unassigned ? <UnassignedRowName orders={report.meta.unassigned_orders} /> : title}
               {row.mechanic_inactive && <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>}
-            </p>
-            {!periodGrouped && <p className="text-xs text-muted-foreground">{period}</p>}
+            </div>
+            {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
               <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} />
               <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} />

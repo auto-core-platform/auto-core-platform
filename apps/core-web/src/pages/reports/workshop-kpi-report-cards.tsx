@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import { DateField } from '@/components/ui/date-field'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,7 +10,7 @@ import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, Table
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatNumber } from '@/lib/format'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
-import { LaborCards } from './workshop-kpi-summary'
+import { LaborCards, UnassignedRowName, type UnassignedOrders } from './workshop-kpi-summary'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
 
@@ -91,41 +90,6 @@ export function KpiFilters({
 }
 
 type LaborRow = WorkshopKpiReport['data'][number]
-type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
-
-const MAX_UNASSIGNED_ORDER_LINKS = 5
-
-function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
-  const { t } = useTranslation(['reports', 'common'])
-  const [expanded, setExpanded] = useState(false)
-  const visible = expanded ? orders : orders.slice(0, MAX_UNASSIGNED_ORDER_LINKS)
-  const hidden = orders.length - visible.length
-
-  return (
-    <div data-testid="kpi-unassigned-row-name">
-      <span>{t('workshopKpi.unassignedRow.label')}</span>
-      {orders.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 text-xs">
-          <span className="self-center">{t('workshopKpi.unassignedRow.assign', { count: orders.length })}:</span>
-          {visible.map((order) => (
-            <Link
-              key={order.id}
-              to={`/workshop/orders/${order.id}`}
-              className="inline-flex min-h-11 items-center text-primary underline"
-            >
-              {order.order_number}
-            </Link>
-          ))}
-          {hidden > 0 && (
-            <button type="button" className="inline-flex min-h-11 items-center text-primary underline" onClick={() => setExpanded(true)}>
-              +{hidden}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function LaborRowCells({ row, missing, periodGrouped, isTotal, unassignedOrders }: { row: LaborRow; missing: string; periodGrouped: boolean; isTotal?: boolean; unassignedOrders: UnassignedOrders }) {
   const { t } = useTranslation(['reports', 'common'])
