@@ -286,7 +286,8 @@ export class WorkshopBoardService {
   /**
    * Completed orders of the site that have no live invoice yet ("ready for pickup"). Kept apart
    * from the draggable `data` list: they cannot be assigned. `completedAt` is the last order
-   * update, the closest available stamp of the COMPLETED transition.
+   * update, the closest available stamp of the COMPLETED transition. Independent of the board day
+   * filter on purpose: it is the current yard status, not a day plan.
    */
   private async getCompletedUninvoiced(tenantId: string, siteId: string) {
     const orders = await this.prisma.workshopOrder.findMany({
