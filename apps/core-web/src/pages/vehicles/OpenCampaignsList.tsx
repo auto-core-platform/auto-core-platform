@@ -318,17 +318,45 @@ function CampaignsStatus({
   ) : null
 }
 
+type CampaignFilterState = ReturnType<typeof useCampaignFilters>
+
+function CampaignFilterGrid({ f }: { f: CampaignFilterState }) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+      <FilterField id='open-campaigns-search' label={t('openCampaigns.filters.search')} value={f.search} onChange={f.onSearch} />
+      <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={f.code} onChange={f.onCode} />
+      <MakeSelect value={f.make} onChange={f.onMake} />
+      <StateSelect value={f.state} onChange={f.onState} />
+    </div>
+  )
+}
+
+function CampaignsTotal({ total }: { total: number | undefined }) {
+  const { t } = useTranslation('vehicles')
+  if (total === undefined) return null
+  return (
+    <p className='text-sm text-muted-foreground' data-testid='open-campaigns-total'>
+      {t('openCampaigns.total', { count: total })}
+    </p>
+  )
+}
+
+function isFiltered(f: CampaignFilterState) {
+  return f.state !== undefined || f.actionRef !== undefined || [f.search, f.code, f.make].some((value) => value.trim() !== '')
+}
+
 /** "Offene Aktionen": open campaigns and recalls across vehicles, filtered by campaign code and make. */
 export default function OpenCampaignsList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const { search, onSearch, code, make, page, filters, clampPage, actionRef, state: stateFilter, onAction, onState, onCode, onMake, onPage } = useCampaignFilters()
-  const query = useOpenVehicleNotices(filters)
+  const f = useCampaignFilters()
+  const query = useOpenVehicleNotices(f.filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
-  useClampedPage(query.isSuccess && !query.isPlaceholderData, pageCount, clampPage)
+  useClampedPage(query.isSuccess && !query.isPlaceholderData, pageCount, f.clampPage)
   const canPlan = canOpenBackOfficeDetail(useAccess())
   const state = useOpenCampaignActions(rows, canPlan)
   const planning = useCampaignPlanning(rows, canPlan, state)
@@ -337,33 +365,19 @@ export default function OpenCampaignsList() {
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <CampaignResolveDialog state={state} />
       <PageHeader className='mb-0' title={t('openCampaigns.title')} />
-      <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-        <FilterField
-          id='open-campaigns-search'
-          label={t('openCampaigns.filters.search')}
-          value={search}
-          onChange={onSearch}
-        />
-        <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
-        <MakeSelect value={make} onChange={onMake} />
-        <StateSelect value={stateFilter} onChange={onState} />
-      </div>
+      <CampaignFilterGrid f={f} />
       <OpenCampaignsSummary
         actions={query.data?.actions ?? []}
         actionsTotal={query.data?.actions_total ?? 0}
-        selectedRef={actionRef}
-        onSelect={onAction}
+        selectedRef={f.actionRef}
+        onSelect={f.onAction}
       />
-      {query.isSuccess ? (
-        <p className='text-sm text-muted-foreground' data-testid='open-campaigns-total'>
-          {t('openCampaigns.total', { count: query.data.total })}
-        </p>
-      ) : null}
+      <CampaignsTotal total={query.data?.total} />
       <CampaignsStatus
         isError={query.isError}
         isLoading={query.isPending}
         isEmpty={query.isSuccess && rows.length === 0}
-        filtered={stateFilter !== undefined || actionRef !== undefined || [search, code, make].some((value) => value.trim() !== '')}
+        filtered={isFiltered(f)}
         onRetry={() => void query.refetch()}
       />
       <BulkPlanningBar planning={planning} state={state} />
@@ -372,7 +386,7 @@ export default function OpenCampaignsList() {
           <CampaignRow key={row.id} row={row} planning={planning} state={state} />
         ))}
       </ul>
-      {pageCount > 1 ? <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} /> : null}
+      {pageCount > 1 ? <CampaignsPager page={f.page} pageCount={pageCount} onPage={f.onPage} /> : null}
     </div>
   )
 }
