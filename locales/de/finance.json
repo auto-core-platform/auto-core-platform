@@ -694,10 +694,10 @@
         "account_number": "Kontonummer"
       },
       "tabs": {
-        "activeOrders": "Aktive Bestellungen",
-        "invoiceHistory": "Rechnungsverlauf",
-        "supportedBrands": "Unterstützte Marken",
-        "vendorArticles": "Lieferanten-Artikelnummern"
+        "activeOrders": "Bestellungen",
+        "invoiceHistory": "Rechnungen",
+        "supportedBrands": "Marken",
+        "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",

@@ -8,7 +8,9 @@ import {
   canCreateBillFromPurchaseOrder,
   canCreatePurchaseOrder,
   canDeletePurchaseOrder,
-  canManageVendors,
+  canCreateVendor,
+  canDeleteVendor,
+  canUpdateVendor,
   canReadPurchaseOrder,
   canReceivePurchaseOrder,
   canSendPurchaseOrder,
@@ -242,7 +244,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
     kind: 'dialog',
     label: t('vendors.list.create'),
     icon: Plus,
-    isAllowed: canManageVendors,
+    isAllowed: canCreateVendor,
     isEnabled: () => true,
     run: (_record, { onOpenCreate }) => onOpenCreate(),
   }
@@ -258,7 +260,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
       description: t('vendors.list.deleteConfirm'),
       confirmLabel: t('actions.delete'),
     },
-    isAllowed: canManageVendors,
+    isAllowed: canDeleteVendor,
     isEnabled: () => true,
     run: (vendor, { onDelete }) => {
       void onDelete(vendor.id)
@@ -274,7 +276,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     kind: 'navigate',
     label: t('vendors.detail.importPriceList'),
     icon: FileUp,
-    isAllowed: canManageVendors,
+    isAllowed: canUpdateVendor,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`)
@@ -298,7 +300,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     kind: 'navigate',
     label: t('vendors.detail.purchaseBill'),
     icon: ReceiptText,
-    isAllowed: canManageVendors,
+    isAllowed: canCreateBillFromPurchaseOrder,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-bills/new?vendorId=${vendor.id}`)
@@ -311,7 +313,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     kind: 'run',
     label: t(isActive ? 'vendors.detail.deactivate' : 'vendors.detail.activate'),
     icon: Power,
-    isAllowed: canManageVendors,
+    isAllowed: canUpdateVendor,
     isEnabled: () => true,
     run: (vendor, { onSetActive }) => onSetActive(vendor.id, !vendor.is_active),
   }

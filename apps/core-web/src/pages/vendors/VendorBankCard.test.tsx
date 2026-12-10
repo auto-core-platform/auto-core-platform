@@ -37,7 +37,7 @@ function renderCard() {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <VendorBankCard vendor={vendor} />
+        <VendorBankCard vendor={vendor} canEdit />
       </MemoryRouter>
     </QueryClientProvider>,
   )
