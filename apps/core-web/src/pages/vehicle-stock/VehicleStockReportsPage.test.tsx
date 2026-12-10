@@ -302,6 +302,46 @@ describe('VehicleStockReportsPage', () => {
     })
   })
 
+  it('shows New, Demo and Unknown roles per margin row and in the CSV', async () => {
+    const row = (id: string, role: 'NEW' | 'DEMO' | null) => ({
+      id, sale_number: id, vehicle_id: `v-${id}`, buyer_name: 'Max Muster', make: 'Audi', model: 'A4', year: 2024,
+      inventory_role: role, invoice_date: '2026-10-05T00:00:00.000Z', sale_price: '9500.00',
+      cost_basis_snapshot: '9000.00', gross_margin_eur: '500.00', gross_margin_percent: '5.26',
+      days_to_sell: 10, margin_taxed: true, invoice_id: `inv-${id}`, invoice_number: null, site_id: null,
+    })
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: {
+        data: [row('VS-N', 'NEW'), row('VS-D', 'DEMO'), row('VS-U', null)],
+        meta: { total: 3, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        totals: {
+          count: 3, gross_margin_total: '1500.00', gross_margin_average: '500.00',
+          gross_margin_known_count: 3, gross_margin_unknown_count: 0, by_inventory_role: {},
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockMarginRows).mockResolvedValue({
+      rows: [row('VS-N', 'NEW'), row('VS-D', 'DEMO'), row('VS-U', null)], capped: false,
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    const table = within(screen.getByRole('table'))
+    expect(table.getByText('Neu')).toBeInTheDocument()
+    expect(table.getByText('Vorführwagen')).toBeInTheDocument()
+    expect(table.getByText('Unbekannt')).toBeInTheDocument()
+    expect(table.queryByText('Gebraucht')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+
+    await waitFor(async () => {
+      const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
+      const csv = await blob.text()
+      expect(csv).toContain('VS-N;Audi;A4;2024;Neu;')
+      expect(csv).toContain('VS-D;Audi;A4;2024;Vorführwagen;')
+      expect(csv).toContain('VS-U;Audi;A4;2024;Unbekannt;')
+    })
+  })
+
   it('shows how many sales have a known cost basis in margin totals', () => {
     mockMarginReport([], {
       count: 2, gross_margin_total: '1666.67', gross_margin_average: '1666.67',
@@ -347,6 +387,42 @@ describe('VehicleStockReportsPage', () => {
       gross_margin_known_count: 0,
     })
     expect(totals).toHaveTextContent('Ø Standzeit bis Verkauf—')
+  })
+
+  it('AUT-1716: age tab shows an error with retry and dashes instead of zeros when loading fails', () => {
+    const refetch = vi.fn()
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: undefined, isLoading: false, isError: true, error: new Error('boom'), refetch,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    renderPage()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Bericht konnte nicht geladen werden')
+    expect(screen.getByRole('button', { name: /Über 90 Tage \(—\)/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Kennzahlen Standzeit' })).getAllByText('—').length).toBeGreaterThanOrEqual(4)
+    expect(screen.getByText('Seite 1 von —')).toBeInTheDocument()
+    expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByText(/\(0\)/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-1716: margin tab shows an error with retry and dashes instead of zeros when loading fails', () => {
+    const refetch = vi.fn()
+    vi.mocked(vehicleStockApi.useVehicleStockMarginReport).mockReturnValue({
+      data: undefined, isLoading: false, isError: true, error: new Error('boom'), refetch,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockMarginReport>)
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Bericht konnte nicht geladen werden')
+    expect(screen.getByText('Rohertrag gesamt (—/— bekannt)')).toBeInTheDocument()
+    expect(screen.queryByText('€ 0,00')).not.toBeInTheDocument()
+    expect(screen.queryByText('Keine Fahrzeuge für diese Auswahl.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('margin rows link sale, vehicle and invoice and open the sale on row click', () => {

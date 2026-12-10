@@ -12,7 +12,11 @@ describe('import upload retention helpers', () => {
   it('targets only terminal jobs older than the retention cutoff', () => {
     const where = buildTerminalImportUploadRetentionWhere(cutoff);
     expect(where.status).toEqual({
-      in: [ImportJobStatus.APPLIED, ImportJobStatus.CANCELLED, ImportJobStatus.FAILED],
+      in: [
+        ImportJobStatus.APPLIED,
+        ImportJobStatus.CANCELLED,
+        ImportJobStatus.FAILED,
+      ],
     });
     expect(where.OR).toEqual(
       expect.arrayContaining([

@@ -61,7 +61,7 @@ describe('intake form helpers', () => {
   it('needs a customer and a valid vehicle before a new-vehicle order can be submitted', () => {
     const base = {
       tab: 'new-vehicle' as const,
-      newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf' },
+      newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf', year: '2018' },
       newCustomer: emptyCustomerForm(),
       customerMode: 'existing' as const,
       odometer: '12000',
@@ -74,6 +74,8 @@ describe('intake form helpers', () => {
     expect(
       canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '1800' }, selectedCustomerId: 'c-1' }),
     ).toBe(false)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '' }, selectedCustomerId: 'c-1' })).toBe(false)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '2099' }, selectedCustomerId: 'c-1' })).toBe(false)
   })
 
   it('builds the registration payload from the form', () => {
@@ -85,6 +87,24 @@ describe('intake form helpers', () => {
     expect(payload).toMatchObject({ vin: 'VIN', plate: 'P', year: 2019, firstName: 'Max', lastName: 'M' })
     expect(payload.email).toBeUndefined()
     expect(payload.phone).toBeUndefined()
+  })
+
+  it('accepts plate or VIN alone and leaves the blank one out of the payload (AUT-1948)', () => {
+    const base = {
+      tab: 'new-vehicle' as const,
+      newVehicle: { ...emptyVehicleForm(), plate: 'W-1', make: 'VW', model: 'Golf', year: '2018' },
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '12000',
+      fuelLevel: '50',
+      selectedCustomerId: 'c-1',
+    }
+    expect(canSubmitOrder(base)).toBe(true)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, plate: '', vin: 'VIN' } })).toBe(true)
+    expect(canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, plate: ' ' } })).toBe(false)
+    const payload = buildRegisterPayload({ ...base.newVehicle, vin: ' ' }, emptyCustomerForm(), 'existing', 'c-1')
+    expect(payload).not.toHaveProperty('vin')
+    expect(payload.plate).toBe('W-1')
   })
 
   it('sends no km or fuel for a §57a create and never turns an empty field into 0', () => {

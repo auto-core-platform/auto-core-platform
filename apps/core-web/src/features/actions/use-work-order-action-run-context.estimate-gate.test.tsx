@@ -15,7 +15,7 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopResources: () => ({ data: undefined }),
   downloadWorkshopPdf: vi.fn(),
 }))
-vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
 
 const refusal = {
   response: {

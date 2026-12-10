@@ -11,9 +11,7 @@ describe('isImportWorkerHandoffStale', () => {
 
   it('treats a fresh handoff as not stale', () => {
     const now = Date.now();
-    expect(
-      isImportWorkerHandoffStale(new Date(now - 60_000), now),
-    ).toBe(false);
+    expect(isImportWorkerHandoffStale(new Date(now - 60_000), now)).toBe(false);
   });
 
   it('treats a handoff older than the grace period as stale', () => {

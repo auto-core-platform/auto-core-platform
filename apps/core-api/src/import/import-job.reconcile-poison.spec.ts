@@ -52,7 +52,10 @@ function applyJobUpdate(job: InMemoryJob, data: Record<string, unknown>) {
   if (typeof data.attempts_without_progress === 'number') {
     job.attempts_without_progress = data.attempts_without_progress;
   }
-  if (data.status === ImportJobStatus.APPLYING || data.status === ImportJobStatus.FAILED) {
+  if (
+    data.status === ImportJobStatus.APPLYING ||
+    data.status === ImportJobStatus.FAILED
+  ) {
     job.status = data.status;
   }
 }
@@ -148,7 +151,11 @@ describe('reconcile poison progress', () => {
     };
     const store = createStore(job);
 
-    const claimed = await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run');
+    const claimed = await store.claimWorkerLease(
+      'tenant-1',
+      'job-1',
+      'dry_run',
+    );
     expect(claimed).not.toBeNull();
     if (!claimed) {
       return;
@@ -187,7 +194,11 @@ describe('reconcile poison progress', () => {
     expect(job.attempts_without_progress).toBe(0);
     expect(job.options_json.worker?.dry_run_reconcile_cursor).toBe(1);
 
-    const reclaimed = await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run');
+    const reclaimed = await store.claimWorkerLease(
+      'tenant-1',
+      'job-1',
+      'dry_run',
+    );
     expect(reclaimed).not.toBeNull();
     if (!reclaimed) {
       return;
@@ -214,8 +225,16 @@ describe('reconcile poison progress', () => {
     }
     const store = createStore(job);
 
-    for (let attempt = 0; attempt < IMPORT_WORKER_POISON_ATTEMPTS_WITHOUT_PROGRESS - 1; attempt += 1) {
-      const claimed = await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run');
+    for (
+      let attempt = 0;
+      attempt < IMPORT_WORKER_POISON_ATTEMPTS_WITHOUT_PROGRESS - 1;
+      attempt += 1
+    ) {
+      const claimed = await store.claimWorkerLease(
+        'tenant-1',
+        'job-1',
+        'dry_run',
+      );
       expect(claimed).not.toBeNull();
       expect(job.options_json.worker?.dry_run_reconcile_cursor).toBe(0);
       expect(job.attempts_without_progress).toBe(attempt + 1);
@@ -260,10 +279,13 @@ describe('reconcile poison progress', () => {
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
         transactionAttempts += 1;
         if (transactionAttempts <= 2) {
-          throw new Prisma.PrismaClientKnownRequestError('transaction expired', {
-            code: 'P2028',
-            clientVersion: 'test',
-          });
+          throw new Prisma.PrismaClientKnownRequestError(
+            'transaction expired',
+            {
+              code: 'P2028',
+              clientVersion: 'test',
+            },
+          );
         }
         return fn({
           importJob: {

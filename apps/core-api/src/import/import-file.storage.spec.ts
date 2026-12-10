@@ -47,11 +47,13 @@ describe('import file storage path safety', () => {
     });
 
     expect(ref.object_key).toBe('tenant-a/job-b/data.csv');
-    expect(buildGcsImportObjectKey({
-      tenantId: 'tenant-a',
-      jobId: 'job-b',
-      fileName: 'data.csv',
-    })).toBe('tenants/tenant-a/imports/job-b/data.csv');
+    expect(
+      buildGcsImportObjectKey({
+        tenantId: 'tenant-a',
+        jobId: 'job-b',
+        fileName: 'data.csv',
+      }),
+    ).toBe('tenants/tenant-a/imports/job-b/data.csv');
 
     const bytes = await storage.readBytes(ref);
     expect(bytes.toString('utf8')).toContain('a,b');

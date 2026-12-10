@@ -42,7 +42,7 @@ export type ExportPurchaseInvoice = {
   vendor_invoice_number: string;
   invoice_date: Date;
   total_amount: Prisma.Decimal;
-  vendor: { name: string; account_number: string };
+  vendor: { name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
 };
 
@@ -163,7 +163,7 @@ export function collectBlockersForPurchaseInvoice(
   invoice: ExportPurchaseInvoice,
 ): AccountingExportBlocker[] {
   const blockers: AccountingExportBlocker[] = [];
-  if (!ACCOUNT_PATTERN.test(invoice.vendor.account_number.trim())) {
+  if (!ACCOUNT_PATTERN.test((invoice.vendor.account_number ?? '').trim())) {
     blockers.push(
       blocker(
         invoice,
@@ -212,7 +212,7 @@ export function buildPurchaseInvoiceRows(
       tax: bucket.gross.minus(bucket.net).toFixed(2),
       taxRate: rate,
       gross: bucket.gross.toFixed(2),
-      debtorAccount: invoice.vendor.account_number.trim(),
+      debtorAccount: (invoice.vendor.account_number ?? '').trim(),
       revenueAccount: expenseAccount,
       buKey: DATEV_INPUT_TAX_KEY_BY_RATE.get(rate) ?? null,
       bookingText: `ER ${invoice.vendor_invoice_number}`.slice(0, 60),

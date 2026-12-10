@@ -1,6 +1,6 @@
 import {
   EstimateNotificationChannel,
-  type EstimateCustomerReaction,
+  EstimateCustomerReaction,
   Prisma,
 } from '@prisma/client';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
@@ -16,6 +16,7 @@ export type OverrunTrackingRow = {
   notified_amount_gross: Prisma.Decimal | null;
   customer_reaction: EstimateCustomerReaction | null;
   note: string | null;
+  is_open: boolean;
 };
 
 /**
@@ -42,6 +43,21 @@ export function needsCustomerNotice(
   }
   return !new Prisma.Decimal(currentTotalGross).equals(
     row.notified_amount_gross,
+  );
+}
+
+/** The overrun is live and not settled: the customer has not agreed, or the total moved since the notice. */
+export function isOverrunOpen(
+  warning: Pick<WorkshopEstimateOverrunWarning, 'current_total_gross'> | null,
+  row: Pick<
+    OverrunTrackingRow,
+    'notified_at' | 'notified_amount_gross' | 'customer_reaction'
+  >,
+): boolean {
+  if (!warning) return false;
+  return (
+    row.customer_reaction !== EstimateCustomerReaction.AGREED ||
+    needsCustomerNotice(warning.current_total_gross, row)
   );
 }
 

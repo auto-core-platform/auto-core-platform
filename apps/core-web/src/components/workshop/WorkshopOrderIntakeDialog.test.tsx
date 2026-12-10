@@ -24,6 +24,10 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+vi.mock('@/features/workshop/intake-loaner', () => ({
+  useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
+}))
+vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -127,6 +131,21 @@ describe('WorkshopOrderIntakeDialog', () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(oi.toastCreateFailed)
     })
+  })
+
+  it('sends the reported issue and the internal note as separate fields and omits an empty note', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByPlaceholderText(oi.notesPlaceholder), { target: { value: 'Bremsen quietschen' } })
+    fireEvent.change(screen.getByLabelText(oi.internalNote), { target: { value: 'Kunde wartet' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(1))
+    expect(createOrder.mock.calls[0][0]).toMatchObject({ reportedIssue: 'Bremsen quietschen', notes: 'Kunde wartet' })
   })
 
   it('fills the screen on a phone, stacks the tabs and keeps the actions in a pinned footer', () => {
@@ -441,6 +460,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
     fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
@@ -495,6 +515,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.change(screen.getByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
     fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'Volkswagen' } })
     fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf VII' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
     fireEvent.click(screen.getByRole('button', { name: /Max Mustermann/i }))
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))

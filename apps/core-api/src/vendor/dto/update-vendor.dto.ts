@@ -1,5 +1,4 @@
 import {
-  IsNotEmpty,
   IsEmail,
   IsArray,
   IsBoolean,
@@ -29,16 +28,15 @@ export class UpdateVendorDto {
   name?: string;
 
   @IsEmail()
-  @IsNotEmpty()
   @IsOptional()
-  email?: string;
+  email?: string | null;
 
   @TrimmedNonEmptyString(
     VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
     VENDOR_TEXT_ERROR_CODES,
   )
   @IsOptional()
-  accountNumber?: string;
+  accountNumber?: string | null;
 
   @IsString()
   @MaxLength(40)
