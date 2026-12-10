@@ -479,9 +479,11 @@ test.describe('Workshop capacity week board', () => {
       const appointmentChip = page.getByRole('link', { name: /WO-DEMO-203/ })
       await expect(appointmentChip.getByTestId('capacity-chip-appointment-hours')).toHaveText(C.chip.hoursAppointment)
       await expect(appointmentChip.getByText('L 333 LM')).toBeVisible()
-      const positionsChip = page.getByRole('link', { name: /WO-DEMO-101/ })
+      // The phone shows only today (14.10.), so use an order of that day there.
+      const [positionsOrder, positionsPlate] = width === 375 ? [/WO-DEMO-205/, 'S 666 RT'] : [/WO-DEMO-101/, 'W 123 AB']
+      const positionsChip = page.getByRole('link', { name: positionsOrder }).first()
       await expect(positionsChip.getByTestId('capacity-chip-appointment-hours')).toHaveCount(0)
-      await expect(positionsChip.getByText('W 123 AB')).toBeVisible()
+      await expect(positionsChip.getByText(positionsPlate)).toBeVisible()
 
       await testInfo.attach(`capacity-chip-appointment-hours-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
