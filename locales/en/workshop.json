@@ -1070,8 +1070,9 @@
     "creating": "Creating order...",
     "submit": "Start service",
     "checkInLater": "Check-in later",
-    "successCheckInLater": "Service started. Check-in later on tablet.",
-    "success": "Service started",
+    "successCheckInLater": "Order {{orderNumber}} created. Check-in later on tablet.",
+    "success": "Order {{orderNumber}} created",
+    "openOrder": "Open",
     "error": "Failed to start service",
     "loaner": {
       "needed": "Loaner needed",

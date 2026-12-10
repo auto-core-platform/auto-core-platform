@@ -146,7 +146,12 @@ function StartServiceDialogForm({
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
-                toast.success(t(successKey(offerCheckIn && later)))
+                toast.success(t(successKey(offerCheckIn && later), { orderNumber: order.order_number }), {
+                    action: {
+                        label: t('startService.openOrder'),
+                        onClick: () => navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', order.id)),
+                    },
+                })
                 await noticeTasks.attach(order.id)
                 await loaner.book(order.id, t('startService.loaner.bookFailed'))
                 onOpenChange(false)

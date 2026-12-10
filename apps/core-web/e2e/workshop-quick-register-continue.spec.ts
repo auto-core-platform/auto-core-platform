@@ -73,7 +73,7 @@ test.describe('AUT-1950: Schnellanlage geht direkt in "Service starten"', () => 
     await page.getByLabel(deWorkshop.startService.notes, { exact: true }).fill('Bremsen quietschen')
     await page.getByRole('button', { name: deWorkshop.startService.checkInLater, exact: true }).click()
 
-    await expect(page.getByText(deWorkshop.startService.successCheckInLater)).toBeVisible()
+    await expect(page.getByText(deWorkshop.startService.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-0001'))).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     expect(orderBodies).toHaveLength(1)
     expect(orderBodies[0]).toMatchObject({ vehicleId: 'veh-neu', customerId: 'cust-neu', odometer: 120000, fuelLevel: 50 })
