@@ -76,6 +76,15 @@ export function workshopEstimatePdfPath(versionId: string): string {
   return `${WORKSHOP_API}/estimates/${versionId}/pdf`
 }
 
+/** The unsent draft as the customer will see it, rendered with the "Entwurf" watermark. Nothing is stored. */
+export async function fetchWorkshopEstimatePreviewPdf(versionId: string): Promise<Blob> {
+  const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview-pdf`)
+  if (!response.ok) {
+    await throwHttpError(response, 'Vorschau konnte nicht erstellt werden.')
+  }
+  return response.blob()
+}
+
 /** Polling check for the async PDF: the safe error text of the last render, or null. */
 export async function fetchWorkshopEstimatePdfError(versionId: string): Promise<string | null> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}`)

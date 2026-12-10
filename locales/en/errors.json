@@ -190,6 +190,7 @@
     "ESTIMATE_NO_LINES": "The estimate needs at least one labor or parts line.",
     "ESTIMATE_PDF_NOT_SENT": "Only a sent estimate version has a PDF.",
     "ESTIMATE_PDF_NOT_STORED": "The estimate PDF could not be stored. Please try again.",
+    "ESTIMATE_PREVIEW_NOT_DRAFT": "Only a draft has a preview. The sent version has a PDF.",
     "ESTIMATE_REACTION_MISMATCH": "The customer reaction does not match the selected decision.",
     "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
     "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": "Only the email channel is supported for estimate send.",

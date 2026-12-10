@@ -426,10 +426,19 @@ function buildLegalSection(
 }
 
 /** Full document for the body pages. The branded header and footer are separate templates. */
+const DRAFT_WATERMARK_STYLE = `.draft-watermark{position:fixed;top:45%;left:0;right:0;text-align:center;transform:rotate(-30deg);font-size:96pt;font-weight:700;letter-spacing:8pt;color:rgba(160,160,160,.28);pointer-events:none;z-index:1000}`;
+
+/** Repeats on every printed page, so an unsent preview can never pass for the frozen document. */
+function buildDraftWatermark(documentLocale: string): string {
+  const text = documentLocale === 'en' ? 'DRAFT' : 'ENTWURF';
+  return `<div class="draft-watermark" aria-hidden="true">${text}</div>`;
+}
+
 export function buildWorkshopEstimateHtmlDocument(
   snapshot: WorkshopEstimateSnapshot,
   fontFaceCss: string,
   escape: EscapeHtml,
+  options: { draftWatermark?: boolean } = {},
 ): string {
   const primary = safeColor(snapshot.branding.tokens.primary_color);
   const documentLocale = resolveDocumentLanguage(snapshot);
@@ -448,9 +457,11 @@ export function buildWorkshopEstimateHtmlDocument(
 ${fontFaceCss}
 ${buildBasePdfStyles()}
 ${buildWorkshopEstimateStyles(primary)}
+${options.draftWatermark ? DRAFT_WATERMARK_STYLE : ''}
 </style>
 </head>
 <body>
+${options.draftWatermark ? buildDraftWatermark(documentLocale) : ''}
 ${buildTitleSection(snapshot, escape, t)}
 ${buildMetaSection(snapshot, escape, t)}
 ${buildPartiesSection(snapshot, escape, t)}

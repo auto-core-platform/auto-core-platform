@@ -20,6 +20,21 @@ const FONT_CSS = '/* font fixture */';
 const LOGO_URL = 'data:image/png;base64,AAAA';
 
 describe('workshop estimate PDF layout', () => {
+  it('marks only the preview with the draft watermark, in the document language', () => {
+    const de = buildEstimateSnapshot();
+    const en = buildEstimateSnapshot({ documentLocale: 'en' });
+    const frozen = buildWorkshopEstimateHtmlDocument(de, FONT_CSS, escapeHtml);
+    const preview = (snapshot: typeof de) =>
+      buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml, {
+        draftWatermark: true,
+      });
+
+    expect(frozen).not.toContain('draft-watermark');
+    expect(preview(de)).toContain('aria-hidden="true">ENTWURF<');
+    expect(preview(en)).toContain('aria-hidden="true">DRAFT<');
+    expect(preview(de)).toContain('<h1>Kostenvoranschlag</h1>');
+  });
+
   it('prints the title, the estimate number and version, and the exact expiry', () => {
     const snapshot = buildEstimateSnapshot();
     const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);

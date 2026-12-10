@@ -23,6 +23,7 @@ import {
   verifyFrozenAssetMetadata,
   verifyFrozenLogoHash,
 } from '../invoices/invoice-pdf-branding.helpers.js';
+import { buildEstimateSnapshotInTx } from './workshop-estimate-snapshot-builder.js';
 import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js';
 import {
   WORKSHOP_ESTIMATE_SNAPSHOT_SCHEMA_VERSION,
@@ -77,7 +78,9 @@ const PDF_VERSION_SELECT = {
   pdf_archive_generation: true,
   pdf_sha256: true,
   pdf_generated_at: true,
-  estimate: { select: { estimate_number: true } },
+  estimate: {
+    select: { estimate_number: true, workshop_order_id: true },
+  },
 } satisfies Prisma.WorkshopEstimateVersionSelect;
 
 type PdfVersionRow = Prisma.WorkshopEstimateVersionGetPayload<{
@@ -317,6 +320,60 @@ export class WorkshopEstimatePdfService {
         }
       },
     );
+  }
+
+  /**
+   * Renders a DRAFT as the customer would see it, with the "Entwurf" watermark. Nothing is stored: no status,
+   * number, snapshot, archive or PDF pointer changes, and the order rows are only read.
+   */
+  async renderDraftPreview(
+    scope: WorkshopEstimatePdfScope,
+    versionId: string,
+  ): Promise<WorkshopEstimatePdfStream> {
+    const row = await this.findVersionInScope(scope, versionId);
+    if (row.status !== WorkshopEstimateStatus.DRAFT) {
+      throw new ConflictException({
+        code: 'ESTIMATE_PREVIEW_NOT_DRAFT',
+        message: 'Only a draft estimate version has a preview.',
+      });
+    }
+    const { snapshot } = await this.prisma.$transaction((tx) =>
+      buildEstimateSnapshotInTx(tx, {
+        scope,
+        version: row,
+        mode: 'preview',
+      }),
+    );
+    const logoPng = snapshot.branding.logo
+      ? await this.readPreviewLogo(snapshot)
+      : undefined;
+    const pdf = await this.renderer.render({
+      snapshot,
+      logoPng,
+      draftWatermark: true,
+    });
+    return {
+      filename: `${WORKSHOP_ESTIMATE_TITLE}-${row.estimate.estimate_number}-v${row.version}-draft.pdf`,
+      contentType: PDF_CONTENT_TYPE,
+      contentLength: pdf.length,
+      stream: Readable.from(pdf),
+    };
+  }
+
+  private async readPreviewLogo(
+    snapshot: WorkshopEstimateSnapshot,
+  ): Promise<Buffer> {
+    const logo = snapshot.branding.logo;
+    if (!logo) throw brandRenderInputUnavailable();
+    const bytes = await this.brandingStorage.readGeneration(
+      logo.bucket,
+      logo.key,
+      logo.generation,
+    );
+    if (!verifyFrozenLogoHash(bytes, logo.sha256)) {
+      throw brandRenderInputUnavailable();
+    }
+    return bytes;
   }
 
   /** Serves the archived bytes after checking the key, the identity and the SHA-256. */

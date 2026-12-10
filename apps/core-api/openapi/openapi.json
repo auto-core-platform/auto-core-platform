@@ -11225,6 +11225,29 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/preview-pdf": {
+      "get": {
+        "operationId": "WorkshopEstimateController_getPreviewPdf",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks/resume-waiting": {
       "post": {
         "operationId": "WorkshopWaitingTasksController_resumeWaitingTasks",

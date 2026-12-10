@@ -18,6 +18,8 @@ export type WorkshopEstimateRenderInput = {
   snapshot: WorkshopEstimateSnapshot;
   /** Frozen logo bytes. The caller has checked them against the snapshot hash. */
   logoPng?: Buffer;
+  /** Unsent preview: prints the "Entwurf" watermark on every page. */
+  draftWatermark?: boolean;
 };
 
 @Injectable()
@@ -33,6 +35,7 @@ export class WorkshopEstimatePdfRenderer {
   async render({
     snapshot,
     logoPng,
+    draftWatermark,
   }: WorkshopEstimateRenderInput): Promise<Buffer> {
     const logoDataUrl = this.resolveLogoDataUrl(snapshot, logoPng);
     const fontFaceCss = await this.loadBundledFontCss();
@@ -50,6 +53,7 @@ export class WorkshopEstimatePdfRenderer {
             snapshot,
             fontFaceCss,
             escapeHtml,
+            { draftWatermark },
           );
           await page.setContent(html, { timeout: 10_000 });
 

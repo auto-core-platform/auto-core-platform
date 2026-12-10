@@ -136,6 +136,13 @@ export class WorkshopEstimateService {
     return this.pdf.getPdf(scope, versionId);
   }
 
+  async getDraftPreviewPdf(
+    versionId: string,
+  ): Promise<WorkshopEstimatePdfStream> {
+    const scope = await this.resolveScope();
+    return this.pdf.renderDraftPreview(scope, versionId);
+  }
+
   private async resolveScope() {
     return resolveEstimateScope({
       prisma: this.prisma,

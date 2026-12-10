@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ClipboardCheck,
   Download,
+  Eye,
   PlayCircle,
   Plus,
   Send,
@@ -36,6 +37,7 @@ export type WorkOrderEstimatePageHandlers = {
   reviseAndSendEstimate?: () => void
   sendEstimate?: () => void
   recordEstimateDecision?: () => void
+  previewEstimate?: () => void
   downloadEstimatePdf?: () => void
 }
 
@@ -207,6 +209,18 @@ export function createWorkOrderEstimateActions(
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderRecordEstimateDecision,
         (page) => page.recordEstimateDecision,
+      ),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderPreviewEstimate,
+      kind: 'dialog',
+      label: t('estimateCard.previewAction'),
+      icon: Eye,
+      isAllowed: canOpenEstimate,
+      isEnabled: (record) => latestEstimateVersion(record.estimate)?.status === 'DRAFT',
+      run: pageOrLink(
+        ENTITY_ACTION_IDS.workOrderPreviewEstimate,
+        (page) => page.previewEstimate,
       ),
     },
     {

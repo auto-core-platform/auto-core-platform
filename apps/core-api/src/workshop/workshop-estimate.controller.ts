@@ -50,7 +50,10 @@ import {
   SendWorkshopEstimateVersionDto,
   WorkshopPdfGenerationResponseDto,
 } from './dto/index.js';
-import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
+import {
+  WorkshopEstimatePdfService,
+  type WorkshopEstimatePdfStream,
+} from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
 import { WorkshopOverrunNoticeService } from './workshop-overrun-notice.service.js';
@@ -58,12 +61,10 @@ import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.serv
 import { WorkshopMechanicFindingListResponseDto } from './dto/workshop-mechanic-finding.dto.js';
 
 async function servePdfDownload(
-  estimates: WorkshopEstimateService,
-  versionId: string,
+  load: Promise<WorkshopEstimatePdfStream>,
   res: Response,
 ) {
-  const { stream, filename, contentType, contentLength } =
-    await estimates.getVersionPdf(versionId);
+  const { stream, filename, contentType, contentLength } = await load;
   const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   res.set({
     'Content-Type': contentType,
@@ -239,6 +240,16 @@ export class WorkshopEstimateController {
     @Param('versionId', ParseUUIDPipe) versionId: string,
     @Res() res: Response,
   ) {
-    await servePdfDownload(this.estimates, versionId, res);
+    await servePdfDownload(this.estimates.getVersionPdf(versionId), res);
+  }
+
+  /** Watermarked preview of a DRAFT. Read-only: nothing is stored or frozen. */
+  @Get('estimates/:versionId/preview-pdf')
+  @ApiProduces('application/pdf')
+  async getPreviewPdf(
+    @Param('versionId', ParseUUIDPipe) versionId: string,
+    @Res() res: Response,
+  ) {
+    await servePdfDownload(this.estimates.getDraftPreviewPdf(versionId), res);
   }
 }
