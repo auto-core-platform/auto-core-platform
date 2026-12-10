@@ -323,6 +323,7 @@ function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
 
 const invoiceItemSelect = {
   workshop_task_line_item_id: true,
+  is_shop_supplies: true,
   quantity: true,
   unit_price: true,
   line_total: true,
@@ -608,16 +609,22 @@ function emptyAmounts(): InvoiceAmounts {
   };
 }
 
-type ClassifiableLine = { workshop_task_line_item_id: string | null };
+type ClassifiableLine = {
+  workshop_task_line_item_id: string | null;
+  is_shop_supplies: boolean;
+};
 
 /**
  * Type of an invoice line from the workshop line it references; never from text or
- * revenue group. Lines without a workshop line (manual lines) count as parts.
+ * revenue group. The shop-supplies surcharge counts as fee; other lines without a
+ * workshop line (manual lines) count as parts.
  */
 function invoiceLineType(
   item: ClassifiableLine,
   index: LineTypeIndex,
 ): WorkshopLineItemType {
+  // The automatic shop-supplies surcharge has no workshop line; a structural flag types it.
+  if (item.is_shop_supplies) return WorkshopLineItemType.FEE;
   return (
     (item.workshop_task_line_item_id
       ? index.get(item.workshop_task_line_item_id)

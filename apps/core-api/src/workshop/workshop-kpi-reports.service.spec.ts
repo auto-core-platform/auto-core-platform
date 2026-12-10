@@ -484,9 +484,11 @@ function invoiceItem(
   unitPrice: string,
   lineTotal: string | null,
   workshopLineId: string | null = null,
+  isShopSupplies = false,
 ) {
   return {
     workshop_task_line_item_id: workshopLineId,
+    is_shop_supplies: isShopSupplies,
     quantity: new Prisma.Decimal(quantity),
     unit_price: new Prisma.Decimal(unitPrice),
     line_total: lineTotal === null ? null : new Prisma.Decimal(lineTotal),
@@ -775,6 +777,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           where: { tenant_id: 'tenant-1' },
           select: {
             workshop_task_line_item_id: true,
+            is_shop_supplies: true,
             quantity: true,
             unit_price: true,
             line_total: true,
@@ -1538,6 +1541,22 @@ describe('WorkshopKpiReportsService.getReport line classification', () => {
       labor_net_revenue: '350.00',
       parts_net_revenue: '289.00',
       fees_net_revenue: '31.00',
+      sold_hours: '3.50',
+    });
+  });
+
+  it('books the unlinked shop-supplies surcharge as a fee, not as parts', async () => {
+    const report = await reportFor([
+      invoiceOf('367.50', [
+        invoiceItem('3.50', '100.00', '350.00', lineId('LABOR', 'Timing belt labor')),
+        invoiceItem('1.00', '17.50', '17.50', null, true),
+      ]),
+    ]);
+
+    expect(report.totals).toMatchObject({
+      labor_net_revenue: '350.00',
+      parts_net_revenue: '0.00',
+      fees_net_revenue: '17.50',
       sold_hours: '3.50',
     });
   });
