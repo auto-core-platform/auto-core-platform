@@ -1107,6 +1107,10 @@
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
+      "total": "Gesamt",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} frei · {{percent}}",
+      "totalHigh": "Hohe Auslastung",
       "inactiveBay": "inaktiv",
       "mechanic": "Mechaniker",
       "unassignedMechanic": "Ohne Mechaniker",
@@ -1151,6 +1155,8 @@
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "weekTotal": "Woche gesamt",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
@@ -1237,7 +1243,11 @@
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
     "noResults": "Keine Treffer.",
-    "registerNew": "Neues Fahrzeug anlegen"
+    "registerNew": "Neues Fahrzeug anlegen",
+    "orderScheduled": "Termin {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
+    "openOrder": "Auftrag öffnen",
+    "acceptAppointment": "Termin annehmen"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",

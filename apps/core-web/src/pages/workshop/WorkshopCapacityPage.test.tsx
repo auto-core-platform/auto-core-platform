@@ -55,8 +55,12 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays(), today = '2026-10-1
       closeTime: day.closeTime,
       capacityHours: day.capacityHours,
       bookedHours: 0,
+      availableHours: day.capacityHours * 2,
+      freeHours: day.capacityHours * 2,
+      utilizationPercent: day.capacityHours > 0 ? 0 : null,
       holidayName: null,
     })),
+    totals: { availableHours: 95, bookedHours: 0, freeHours: 95, utilizationPercent: 0 },
     bays,
     unassigned: dayDefinitions.map((day) => emptyCell(day.date, 0)),
     mechanics: [],
@@ -267,6 +271,7 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
       'Bay 1',
       'Bay 2',
+      cap.weekGrid.total,
     ])
     expect(screen.getAllByRole('columnheader')).toHaveLength(8)
   })
@@ -301,6 +306,7 @@ describe('WorkshopCapacityPage', () => {
       cap.weekGrid.unassigned,
       'Bay 1',
       'Bay 2',
+      cap.weekGrid.total,
     ])
     expect(screen.getByRole('link', { name: /WO-CAP-9/ })).toHaveAttribute('href', '/workshop/orders/order-9')
     expect(
@@ -316,10 +322,56 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
       'Bay 1 (inaktiv)',
       'Bay 2',
+      cap.weekGrid.total,
     ])
     const inactiveRow = screen.getByRole('rowheader', { name: 'Bay 1 (inaktiv)' }).closest('tr')!
     expect(inactiveRow.querySelector('[role="meter"]')).toBeNull()
     expect(inactiveRow).not.toHaveTextContent(/frei/)
+  })
+
+  it('AUT-1905: WHEN the week has data THEN each day shows a Gesamt footer and the head shows the week total', () => {
+    const week = buildWeek()
+    week.days[0] = { ...week.days[0], bookedHours: 17.1, availableHours: 19, freeHours: 1.9, utilizationPercent: 90 }
+    week.days[1] = { ...week.days[1], bookedHours: 19.5, availableHours: 19, freeHours: 0, utilizationPercent: 102.6 }
+    week.totals = { availableHours: 95, bookedHours: 36.6, freeHours: 58.4, utilizationPercent: 38.5 }
+    mockCapacity({ data: week })
+    renderPage()
+
+    const row = screen.getByTestId('capacity-totals-row')
+    expect(row).toHaveTextContent(cap.weekGrid.total)
+    const cells = row.querySelectorAll('td')
+    expect(cells).toHaveLength(7)
+    expect(cells[0]).toHaveTextContent(
+      `${formattedHours(17.1)} / ${formattedHours(19)}${formattedHours(1.9)} frei · 90 %`,
+    )
+    expect(cells[0]).toHaveAttribute('data-utilization', 'normal')
+    expect(cells[1]).toHaveAttribute('data-utilization', 'over')
+    expect(cells[1]).toHaveTextContent(cap.weekGrid.totalHigh)
+    expect(cells[1]).toHaveTextContent('102,6 %')
+    expect(cells[2]).toHaveTextContent('0 %')
+    expect(cells[5]).toHaveTextContent('0 %')
+    expect(cells[6]).toHaveTextContent(cap.cell.closed)
+    expect(screen.getByTestId('capacity-week-total')).toHaveTextContent(
+      `${cap.page.weekTotal}: ${formattedHours(36.6)} / ${formattedHours(95)} · ${formattedHours(58.4)} frei · 38,5 %`,
+    )
+  })
+
+  it('AUT-1905: WHEN a day is closed but has orders THEN the footer shows the booked hours', () => {
+    const week = buildWeek()
+    week.days[6] = { ...week.days[6], bookedHours: 3 }
+    mockCapacity({ data: week })
+    renderPage()
+
+    const cells = screen.getByTestId('capacity-totals-row').querySelectorAll('td')
+    expect(cells[6]).toHaveTextContent(i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formattedHours(3) }))
+  })
+
+  it('AUT-1905: WHEN there are no bays THEN neither totals footer nor week total render', () => {
+    mockCapacity({ data: buildWeek([]) })
+    renderPage()
+
+    expect(screen.queryByTestId('capacity-totals-row')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('capacity-week-total')).not.toBeInTheDocument()
   })
 
   it('hides the unassigned row when every order has a bay', () => {
@@ -344,15 +396,16 @@ describe('WorkshopCapacityPage', () => {
 
     // today is Tue 13.10.: only Mon 12.10. is past
     const pastCells = document.querySelectorAll('[data-past="true"]')
-    expect(pastCells).toHaveLength(buildBays().length)
+    // the bay cells plus the Gesamt footer cell of Monday
+    expect(pastCells).toHaveLength(buildBays().length + 1)
     pastCells.forEach((cell) => {
-      expect(cell.textContent).not.toMatch(/frei|free/i)
+      expect(cell.textContent).not.toMatch(/frei|free|%/i)
       expect(cell.textContent).not.toContain('Vergangen')
     })
     // only Bay 1 has bookings on the past Monday
     expect(screen.getAllByText(/gebucht/).length).toBeGreaterThan(0)
     expect(document.querySelectorAll('th[data-today="true"]')).toHaveLength(1)
-    expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6)
+    expect(document.querySelectorAll('[data-past="false"]')).toHaveLength(buildBays().length * 6 + 6)
     expect(screen.getAllByText(cap.weekGrid.today)).toHaveLength(1)
   })
 

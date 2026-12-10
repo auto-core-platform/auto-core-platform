@@ -6,6 +6,7 @@ import { CapacityCell } from './CapacityCell'
 import { CapacityGridHeader } from './CapacityGridHeader'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
+import { CapacityTotalsRow } from './CapacityTotalsRow'
 
 type CapacityWeekGridProps = {
   week: WorkshopCapacityWeek
@@ -69,6 +70,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
             )
           })}
         </TableBody>
+        <CapacityTotalsRow week={week} />
       </Table>
     </div>
   )
