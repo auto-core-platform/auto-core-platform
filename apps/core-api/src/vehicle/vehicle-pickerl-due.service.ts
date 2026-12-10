@@ -117,14 +117,7 @@ export class VehiclePickerlDueService {
         );
         return {
           ...vehicle,
-          last_contacted_at: latestContact
-            ? latestContact.contacted_at.toISOString()
-            : null,
-          last_contact_channel: latestContact?.channel ?? null,
-          last_contact_by: formatActorName(latestContact?.actor_member?.user),
-          last_contact_outcome: latestContact?.outcome ?? null,
-          last_contact_note: latestContact?.note ?? null,
-          follow_up_on: formatFollowUpDay(latestContact?.follow_up_on),
+          ...mapLatestContact(latestContact),
           phone_consent_allowed: vehicle.customer_id
             ? (phoneConsentMap.get(vehicle.customer_id) ?? false)
             : false,
@@ -447,6 +440,23 @@ function resolvePhoneConsentAfter(
     return false;
   }
   return hasPhoneConsent || Boolean(dto.grant_phone_consent);
+}
+
+type LatestPickerlContact = Awaited<
+  ReturnType<VehiclePersistenceService['findPickerlContactLogs']>
+>[number];
+
+function mapLatestContact(latestContact: LatestPickerlContact | undefined) {
+  return {
+    last_contacted_at: latestContact
+      ? latestContact.contacted_at.toISOString()
+      : null,
+    last_contact_channel: latestContact?.channel ?? null,
+    last_contact_by: formatActorName(latestContact?.actor_member?.user),
+    last_contact_outcome: latestContact?.outcome ?? null,
+    last_contact_note: latestContact?.note ?? null,
+    follow_up_on: formatFollowUpDay(latestContact?.follow_up_on),
+  };
 }
 
 function assertFollowUpDay(day: string | undefined, now: Date): void {
