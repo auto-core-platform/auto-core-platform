@@ -202,7 +202,7 @@ test.describe('Blueprint: Workshop Board', () => {
     { width: 1280, height: 800 },
     { width: 375, height: 800 },
   ]) {
-    test(`Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
+    test(`AUT-1861 Board shows finished uninvoiced cars in the pickup section (${viewport.width}px)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
       await page.setViewportSize(viewport)
@@ -245,7 +245,7 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   }
 
-  test('Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
+  test('AUT-1861 Board shows the empty pickup section when no finished cars exist', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const corePage = new AutoCorePage(page, DE_WORKSHOP.board.title)
     await setupBoardRoutes(page)
