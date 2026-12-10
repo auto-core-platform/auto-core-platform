@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import { DateField } from '@/components/ui/date-field'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,6 +11,7 @@ import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 import { OpenEntriesCell } from './workshop-kpi-open-entries'
+import { LaborCards, UnassignedRowName } from './workshop-kpi-summary'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
 
@@ -91,41 +91,6 @@ export function KpiFilters({
 }
 
 type LaborRow = WorkshopKpiReport['data'][number]
-type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
-
-const MAX_UNASSIGNED_ORDER_LINKS = 5
-
-function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
-  const { t } = useTranslation(['reports', 'common'])
-  const [expanded, setExpanded] = useState(false)
-  const visible = expanded ? orders : orders.slice(0, MAX_UNASSIGNED_ORDER_LINKS)
-  const hidden = orders.length - visible.length
-
-  return (
-    <div data-testid="kpi-unassigned-row-name">
-      <span>{t('workshopKpi.unassignedRow.label')}</span>
-      {orders.length > 0 && (
-        <div className="flex flex-wrap gap-x-3 text-xs">
-          <span className="self-center">{t('workshopKpi.unassignedRow.assign', { count: orders.length })}:</span>
-          {visible.map((order) => (
-            <Link
-              key={order.id}
-              to={`/workshop/orders/${order.id}`}
-              className="inline-flex min-h-11 items-center text-primary underline"
-            >
-              {order.order_number}
-            </Link>
-          ))}
-          {hidden > 0 && (
-            <button type="button" className="inline-flex min-h-11 items-center text-primary underline" onClick={() => setExpanded(true)}>
-              +{hidden}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
 
 function LaborRowCells({ row, missing, periodGrouped, isTotal, report }: { row: LaborRow; missing: string; periodGrouped: boolean; isTotal?: boolean; report: WorkshopKpiReport }) {
   const { t } = useTranslation(['reports', 'common'])
@@ -150,15 +115,16 @@ function LaborRowCells({ row, missing, periodGrouped, isTotal, report }: { row: 
         )}
       </FirstCell>
       {!periodGrouped && <TableCell>{period}</TableCell>}
-      <TableCell>{number(row.available_hours, '', missing)}</TableCell>
-      <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
+      <TableCell>{number(row.utilisation_percent, ' %', missing)}</TableCell>
+      <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
       <TableCell>{number(row.sold_hours, '', missing)}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
-      <TableCell>{number(row.utilisation_percent, ' %', missing)}</TableCell>
-      <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
+      <TableCell>{money(row.fees_net_revenue, missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
+      <TableCell>{number(row.available_hours, '', missing)}</TableCell>
+      <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
       <TableCell>
         <OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />
       </TableCell>
@@ -196,15 +162,16 @@ export function LaborPerformanceCard({
       ...(periodGrouped
         ? [t('workshopKpi.laborPerformance.columns.period')]
         : [t('workshopKpi.laborPerformance.columns.mechanic'), t('workshopKpi.laborPerformance.columns.period')]),
-      t('workshopKpi.laborPerformance.columns.available'),
-      t('workshopKpi.laborPerformance.columns.clocked'),
+      t('workshopKpi.laborPerformance.columns.utilisation'),
+      t('workshopKpi.laborPerformance.columns.productivity'),
       t('workshopKpi.laborPerformance.columns.sold'),
       t('workshopKpi.laborPerformance.columns.laborNet'),
       t('workshopKpi.laborPerformance.columns.partsNet'),
-      t('workshopKpi.laborPerformance.columns.utilisation'),
-      t('workshopKpi.laborPerformance.columns.productivity'),
+      t('workshopKpi.laborPerformance.columns.feesNet'),
       t('workshopKpi.laborPerformance.columns.orders'),
       t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
+      t('workshopKpi.laborPerformance.columns.available'),
+      t('workshopKpi.laborPerformance.columns.clocked'),
       t('workshopKpi.laborPerformance.columns.openTimes'),
     ],
     [t, periodGrouped],
@@ -217,7 +184,9 @@ export function LaborPerformanceCard({
         <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
       </CardHeader>
       <CardContent className="[contain:inline-size]">
-        <Table className="max-sm:min-w-max max-sm:whitespace-nowrap">
+        <LaborCards report={report} isLoading={isLoading} missing={missing} />
+        <div className="hidden xl:block">
+        <Table>
           <TableHeader>
             <TableRow>
               {headings.map((heading) => (
@@ -236,6 +205,7 @@ export function LaborPerformanceCard({
             </TableFooter>
           )}
         </Table>
+        </div>
         {report && (
           <p className="mt-3 text-xs text-muted-foreground">
             {t('workshopKpi.laborPerformance.metaFooter', {

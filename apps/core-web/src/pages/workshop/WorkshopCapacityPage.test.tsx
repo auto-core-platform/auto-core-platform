@@ -63,6 +63,8 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays(), today = '2026-10-1
     totals: { availableHours: 95, bookedHours: 0, freeHours: 95, utilizationPercent: 0 },
     bays,
     unassigned: dayDefinitions.map((day) => emptyCell(day.date, 0)),
+    mechanics: [],
+    unassignedMechanic: dayDefinitions.map((day) => emptyCell(day.date, 0)),
   }
 }
 
@@ -635,6 +637,82 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.queryByText(cap.page.overbookedHint)).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('capacity-overbooked-info'))
     expect(screen.getByText(cap.page.overbookedHint)).toBeInTheDocument()
+  })
+
+  describe('mechanic view', () => {
+    function mechanicOrder(orderId: string, orderNumber: string, hours: number) {
+      return {
+        orderId,
+        orderNumber,
+        status: 'SCHEDULED' as const,
+        occupancyKind: 'BOOKING' as const,
+        plate: 'W-MECH',
+        plannedLaborHours: hours,
+        plannedHoursSource: 'POSITIONS' as const,
+        dayIndex: 1,
+        dayCount: 1,
+        scheduledStartAt: '2026-10-12T06:00:00.000Z',
+        carriedOverFrom: null,
+      }
+    }
+
+    function mechanicWeek() {
+      const week = buildWeek()
+      week.mechanics = [
+        {
+          id: 'mech-1',
+          name: 'Lukas Hofer',
+          days: dayDefinitions.map((day) =>
+            day.date === '2026-10-12'
+              ? {
+                  ...emptyCell(day.date, 8),
+                  bookedHours: 6,
+                  freeHours: 2,
+                  absence: null,
+                  orders: [mechanicOrder('order-m1', 'WO-MECH-1', 6)],
+                }
+              : day.date === '2026-10-13'
+                ? { ...emptyCell(day.date, 0), absence: 'LEAVE' as const }
+                : { ...emptyCell(day.date, 8), absence: null },
+          ),
+        },
+        {
+          id: 'mech-2',
+          name: 'Florian Brandl',
+          days: dayDefinitions.map((day) => ({ ...emptyCell(day.date, 0), absence: 'LEAVE' as const })),
+        },
+      ]
+      week.unassignedMechanic = week.unassignedMechanic.map((cell) =>
+        cell.date === '2026-10-14'
+          ? { ...cell, bookedHours: 2, orders: [mechanicOrder('order-m2', 'WO-NOMECH', 2)] }
+          : cell,
+      )
+      return week
+    }
+
+    it('flags orders planned on a day the mechanic is on leave', () => {
+      const week = mechanicWeek()
+      week.mechanics[1].days[0] = {
+        ...week.mechanics[1].days[0],
+        bookedHours: 3,
+        isOverbooked: true,
+        orders: [mechanicOrder('order-m3', 'WO-LEAVE', 3)],
+      }
+      mockCapacity({ data: week })
+      renderPage('/workshop/capacity?view=mechanic')
+
+      const cell = screen.getByText(cap.cell.absenceWithOrders).closest('[data-absence]')
+      expect(cell).toHaveAttribute('data-overbooked', 'true')
+      expect(screen.getByRole('link', { name: /WO-LEAVE/ })).toBeInTheDocument()
+    })
+
+    it('shows an empty state when the week has no mechanics and no orders without mechanic', () => {
+      mockCapacity({ data: { ...buildWeek(), bays: [] } })
+      renderPage('/workshop/capacity?view=mechanic')
+
+      expect(screen.getByTestId('capacity-no-mechanics')).toHaveTextContent(cap.page.noMechanics)
+      expect(screen.queryByText(cap.page.noBays)).not.toBeInTheDocument()
+    })
   })
 
   it('AUT-1913: WHEN the week year has no holidays THEN the shared hint with the setup link shows for admins', () => {

@@ -22,7 +22,9 @@ for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 812 })
     await openMockedKpiReport(page, report)
 
-    const unassignedRow = page.getByRole('row', { name: /Ohne Mechaniker/ })
+    const unassignedRow = width < 1280
+      ? page.getByTestId('kpi-mechanic-card').filter({ hasText: 'Ohne Mechaniker' })
+      : page.getByRole('row', { name: /Ohne Mechaniker/ })
     await expect(unassignedRow).toContainText('2 Aufträge ohne Mechaniker – zuordnen')
     await expect(unassignedRow.getByRole('link', { name: 'WO-2026-0006' })).toHaveAttribute('href', '/workshop/orders/order-6')
     await expect(unassignedRow.getByRole('link', { name: 'WO-2026-0007' })).toHaveAttribute('href', '/workshop/orders/order-7')

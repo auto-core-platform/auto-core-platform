@@ -19,6 +19,7 @@ const kpiRow = (key: string, mechanic: string | null) => ({
   sold_hours: '142.25',
   labor_net_revenue: '12450.00',
   parts_net_revenue: '8120.50',
+  fees_net_revenue: '310.00',
   utilisation_percent: '82.19',
   productivity_percent: '108.17',
   closed_orders: 38,
@@ -145,7 +146,11 @@ test.describe('Page content on a phone (AUT-752)', () => {
       await expect(issueCell).toBeInViewport()
       await testInfo.attach(`workshop-kpi-slow-movers-last-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      for (const table of await page.locator('main table').all()) {
+      // AUT-1977: the labor table gives way to mechanic cards on narrow screens, so only visible tables are checked.
+      await expect(page.getByTestId('kpi-mechanic-cards')).toBeVisible()
+      const tables = await page.locator('main table:visible').all()
+      expect(tables.length, 'the parts table stays visible').toBeGreaterThan(0)
+      for (const table of tables) {
         // ui/table wraps every table in its own focusable scroll region.
         const scroller = table.locator('xpath=ancestor::*[@role="region"][1]')
         const box = await scroller.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))

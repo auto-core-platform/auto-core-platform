@@ -40,6 +40,7 @@
         "sold": "Sold",
         "laborNet": "Labor net",
         "partsNet": "Parts net",
+        "feesNet": "Fees net",
         "utilisation": "Utilisation",
         "productivity": "Productivity",
         "orders": "Orders",
@@ -71,6 +72,7 @@
         "soldHours": "Sold hours",
         "laborNetRevenueEur": "Labor net revenue (EUR)",
         "partsNetRevenueEur": "Parts net revenue (EUR)",
+        "feesNetRevenueEur": "Fees net revenue (EUR)",
         "utilisationPercent": "Utilisation (%)",
         "productivityPercent": "Productivity (%)",
         "closedOrders": "Closed orders",
@@ -95,6 +97,15 @@
         "slowMover": "Slow mover",
         "reportInfo": "Report info"
       }
+    },
+    "tiles": {
+      "title": "Totals",
+      "utilisation": "Utilisation",
+      "productivity": "Productivity",
+      "sold": "Invoiced hours",
+      "laborNet": "Labor net",
+      "orders": "Orders",
+      "error": "Not loaded"
     }
   }
 }

@@ -9,13 +9,17 @@ import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import PickerlDueList from "./PickerlDueList";
 import { deVehicles } from "@/test/de-vehicles";
 import deCommon from "../../../../../locales/de/common.json";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as vehiclesApi from "@/api/vehicles";
 import { accessForRole } from "@/access/test-access";
 import { fetchWithAuth } from "@/api/client";
 import { SavedViewsProvider } from "@/features/saved-views/SavedViewsProvider";
 
+const mockSetActiveSite = vi.hoisted(() => vi.fn());
+vi.mock("@/api/sites", () => ({
+  useSetActiveSite: () => ({ mutateAsync: mockSetActiveSite, isPending: false }),
+}));
 vi.mock("@/api/vehicles");
 vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole("SALES") }));
 vi.mock("@/lib/download", () => ({ triggerBlobDownload: vi.fn() }));
@@ -42,7 +46,10 @@ function renderList(initialEntry = "/vehicles/pickerl-due") {
     <QueryClientProvider client={mockQueryClient}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <SavedViewsProvider userKey="test-user">
-          <PickerlDueList />
+          <Routes>
+            <Route path="/workshop/orders/:id" element={<div>order-detail-page</div>} />
+            <Route path="*" element={<PickerlDueList />} />
+          </Routes>
         </SavedViewsProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -144,6 +151,68 @@ describe("PickerlDueList", () => {
     });
   });
 
+  it("defaults to the 30-day window without URL parameters", async () => {
+    renderList();
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(
+        expect.objectContaining({ window: 30, exclude_unknown: "true" }),
+      );
+    });
+  });
+
+  it.each([
+    ["/vehicles/pickerl-due?filter_window=60", { window: 60, exclude_unknown: "true" }, ["status"]],
+    ["/vehicles/pickerl-due?filter_window=30&filter_status=UNKNOWN", { window: 30, status: "UNKNOWN" }, ["exclude_unknown"]],
+  ])("keeps vehicles without Pickerl data out of windowed %s only without a status", async (url, expected, absentKeys) => {
+    renderList(url);
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining(expected));
+    });
+    for (const [params] of vi.mocked(vehiclesApi.usePickerlDueList).mock.calls) {
+      if (params.status === "UNKNOWN" && params.pageSize === 1) continue;
+      for (const key of absentKeys) expect(params).not.toHaveProperty(key);
+    }
+  });
+
+  it.each([
+    ["/vehicles/pickerl-due?filter_window=ALL", { exclude_unknown: "true" }, ["window", "status"]],
+    ["/vehicles/pickerl-due?filter_status=UNKNOWN", { status: "UNKNOWN" }, ["window", "exclude_unknown"]],
+    ["/vehicles/pickerl-due?filter_contacted=no", { contacted: "no", exclude_unknown: "true" }, ["window", "status"]],
+    ["/vehicles/pickerl-due?filter_status=OK", { status: "OK" }, ["window", "exclude_unknown"]],
+  ])("sends the legacy meaning of %s", async (url, expected, absentKeys) => {
+    renderList(url);
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining(expected));
+    });
+    for (const [params] of vi.mocked(vehiclesApi.usePickerlDueList).mock.calls) {
+      if (params.status === "UNKNOWN" && params.pageSize === 1) continue;
+      for (const key of absentKeys) expect(params).not.toHaveProperty(key);
+    }
+  });
+
+  it("shows the unknown hint with count and switches to the UNKNOWN status filter", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { data: [], meta: { total: 17, page: 1, pageSize: 25, pageCount: 1 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("17 Fahrzeuge ohne Pickerl-Daten");
+    fireEvent.click(screen.getByRole("button", { name: "Nachpflegen" }));
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ status: "UNKNOWN" }));
+      expect(screen.queryByTestId("pickerl-unknown-hint")).not.toBeInTheDocument();
+    });
+  });
+
+  it("uses the singular hint text for one vehicle", async () => {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: { data: [], meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+    renderList();
+    expect(await screen.findByTestId("pickerl-unknown-hint")).toHaveTextContent("1 Fahrzeug ohne Pickerl-Daten");
+  });
+
   it("requests CSV export from the API", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue({
       ok: true,
@@ -158,7 +227,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?",
+        "/api/vehicles/pickerl-due/export?window=30&exclude_unknown=true",
       );
     });
   });
@@ -215,7 +284,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?search=W-PK20",
+        "/api/vehicles/pickerl-due/export?window=30&exclude_unknown=true&search=W-PK20",
       );
     });
   });
@@ -310,6 +379,9 @@ describe("PickerlDueList", () => {
             open_pickerl_order: {
               id: "order-existing",
               order_number: "WO-57A-1",
+              site_id: "site-vienna",
+              site_name: "Wien",
+              is_active_site: false,
             },
           },
         ],
@@ -326,6 +398,61 @@ describe("PickerlDueList", () => {
     expect(
       screen.queryByRole("button", { name: "§57a-Auftrag anlegen" }),
     ).not.toBeInTheDocument();
+    expect(screen.getByTestId("pickerl-open-order-site")).toHaveTextContent(
+      "WO-57A-1 · Wien",
+    );
+  });
+
+  function mockOpenOrderRow(isActiveSite: boolean) {
+    vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
+      data: {
+        data: [
+          {
+            id: "vehicle-due",
+            make: "VW",
+            model: "Golf",
+            plate: "W-PK04",
+            customer: { first_name: "Jane", last_name: "Doe", type: "PRIVATE" },
+            pickerl_due: { status: "OVERDUE", due_month: "2026-01", warnings: [] },
+            open_pickerl_order: {
+              id: "order-existing",
+              order_number: "WO-57A-1",
+              site_id: "site-vienna",
+              site_name: "Wien",
+              is_active_site: isActiveSite,
+            },
+          },
+        ],
+        meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehiclesApi.usePickerlDueList>);
+  }
+
+  it("switches to the order's site after confirmation before opening an order at another site", async () => {
+    mockOpenOrderRow(false);
+    mockSetActiveSite.mockResolvedValue({});
+    renderList();
+
+    fireEvent.click(await screen.findByRole("button", { name: "§57a-Auftrag öffnen" }));
+    expect(await screen.findByText("Standort wechseln?")).toBeInTheDocument();
+    expect(mockSetActiveSite).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Wechseln und öffnen" }));
+
+    expect(await screen.findByText("order-detail-page")).toBeInTheDocument();
+    expect(mockSetActiveSite).toHaveBeenCalledWith("site-vienna");
+  });
+
+  it("opens an order at the active site directly without switching sites", async () => {
+    mockOpenOrderRow(true);
+    renderList();
+
+    fireEvent.click(await screen.findByRole("button", { name: "§57a-Auftrag öffnen" }));
+
+    expect(await screen.findByText("order-detail-page")).toBeInTheDocument();
+    expect(mockSetActiveSite).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("pickerl-open-order-site")).not.toBeInTheDocument();
   });
 
   it("renders last contact date, channel, and actor name and enables tel: link when phone consent is active", async () => {

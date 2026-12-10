@@ -34,4 +34,10 @@ describe("validateLoanerProtocol", () => {
       licence: "licenceRequired",
     });
   });
+  it("rejects a return reading below the hand-over odometer", () => {
+    expect(validateLoanerProtocol({ odometer: "17999", fuel: "50", minOdometer: 18000 })).toEqual({
+      odometer: "odometerBelowOut",
+    });
+    expect(validateLoanerProtocol({ odometer: "18000", fuel: "50", minOdometer: 18000 })).toEqual({});
+  });
 });

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 
@@ -68,8 +69,8 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
   })
 
   for (const [term, field, label] of [
-    ['WVWZZZ1KZAW000777', 'vin', 'fin'],
-    ['W-777NEU', 'plate', 'plate'],
+    ['WVWZZZ1KZAW000777', 'FIN', 'fin'],
+    ['W-777NEU', 'Kennzeichen', 'plate'],
   ] as const) {
     test(`AUT-1949: WHEN no match for ${label} search THEN Neues Fahrzeug anlegen prefills the field`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
@@ -79,7 +80,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
       )
       await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill(term)
       await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
-      await expect(page.locator(`#${field}`)).toHaveValue(term)
+      await expect(page.getByRole('dialog').getByPlaceholder(field, { exact: true })).toHaveValue(term)
       expect(errors).toEqual([])
       await testInfo.attach(`aut-1949-quick-register-prefill-${label}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -94,15 +95,17 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     const search = page.getByPlaceholder('FIN, Kennzeichen, Kunde')
     await search.fill('WVWZZZ1KZAW000777')
     await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
-    await expect(page.locator('#vin')).toHaveValue('WVWZZZ1KZAW000777')
-    await page.locator('#make').fill('Opel')
+    const dialog = page.getByRole('dialog')
+    const field = (name: string) => dialog.getByPlaceholder(name, { exact: true })
+    await expect(field('FIN')).toHaveValue('WVWZZZ1KZAW000777')
+    await field('Marke').fill('Opel')
     await page.keyboard.press('Escape')
-    await expect(page.locator('#vin')).toBeHidden()
+    await expect(dialog).toBeHidden()
     await search.fill('W-777NEU')
     await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
-    await expect(page.locator('#plate')).toHaveValue('W-777NEU')
-    await expect(page.locator('#vin')).toHaveValue('')
-    await expect(page.locator('#make')).toHaveValue('')
+    await expect(field('Kennzeichen')).toHaveValue('W-777NEU')
+    await expect(field('FIN')).toHaveValue('')
+    await expect(field('Marke')).toHaveValue('')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1949-quick-register-reopen-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -124,8 +127,14 @@ test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
       let body: Record<string, unknown> | null = null
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) => {
         body = route.request().postDataJSON()
-        return route.fulfill({ json: { id: 'ord-1' } })
+        return route.fulfill({ json: { id: 'veh-new', customer: { id: 'cus-max' } } })
       })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+        route.request().method() === 'POST' ? route.fulfill({ status: 201, json: { id: 'wo-1' } }) : route.fallback(),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-max'), (route) =>
+        route.fulfill({ json: CUSTOMER_WITHOUT_VEHICLE.data.customers[0] }),
+      )
       await open(page, SALES, viewport, CUSTOMER_WITHOUT_VEHICLE, 'Mustermann')
 
       const addVehicle = page.getByRole('button', { name: '+ Fahrzeug' })
@@ -135,18 +144,20 @@ test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
 
       await addVehicle.click()
       const dialog = page.getByRole('dialog')
-      await expect(dialog.getByTestId('quick-register-customer')).toHaveText(/Max Mustermann/)
-      await expect(dialog.getByLabel('Vorname')).toHaveCount(0)
+      await expect(dialog.getByRole('button', { name: /Max Mustermann/ })).toHaveClass(/bg-accent/)
+      await expect(dialog.getByPlaceholder('Vorname', { exact: true })).toHaveCount(0)
       await testInfo.attach(`aut-1944-add-vehicle-customer-preselected-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await dialog.getByLabel('FIN').fill('WVWZZZ1KZAW000001')
-      await dialog.getByLabel('Kennzeichen').fill('W-ZWEIT')
-      await dialog.getByLabel('Marke').fill('VW')
-      await dialog.getByLabel('Modell').fill('Golf')
-      await dialog.getByLabel('Baujahr').fill('2022')
-      await dialog.getByRole('button', { name: 'Registrieren' }).click()
+      await dialog.getByPlaceholder('FIN', { exact: true }).fill('WVWZZZ1KZAW000001')
+      await dialog.getByPlaceholder('Kennzeichen', { exact: true }).fill('W-ZWEIT')
+      await dialog.getByPlaceholder('Marke', { exact: true }).fill('VW')
+      await dialog.getByPlaceholder('Modell', { exact: true }).fill('Golf')
+      await dialog.getByPlaceholder('Baujahr', { exact: true }).fill('2022')
+      await dialog.getByPlaceholder('Kilometerstand (km)').fill('1000')
+      await dialog.getByPlaceholder('Tankfüllung (%)').fill('50')
+      await dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder, exact: true }).click()
 
-      await expect(dialog).toBeHidden()
+      await expect.poll(() => body).not.toBeNull()
       expect(body).toMatchObject({ customerId: 'cus-max', vin: 'WVWZZZ1KZAW000001' })
       expect(body).not.toHaveProperty('firstName')
       expect(errors).toEqual([])
@@ -155,12 +166,15 @@ test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
 
   test('WHEN the advisor switches to Neuer Kunde THEN the name fields appear', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-max'), (route) =>
+      route.fulfill({ json: CUSTOMER_WITHOUT_VEHICLE.data.customers[0] }),
+    )
     await open(page, SALES, { width: 1280, height: 800 }, CUSTOMER_WITHOUT_VEHICLE, 'Mustermann')
     await page.getByRole('button', { name: '+ Fahrzeug' }).click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: 'Neuer Kunde' }).click()
-    await expect(dialog.getByLabel('Vorname')).toBeVisible()
-    await expect(dialog.getByLabel('Nachname')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Neu anlegen' }).click()
+    await expect(dialog.getByPlaceholder('Vorname', { exact: true })).toBeVisible()
+    await expect(dialog.getByPlaceholder('Nachname', { exact: true })).toBeVisible()
     expect(errors).toEqual([])
     await testInfo.attach('aut-1944-add-vehicle-new-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

@@ -40,6 +40,7 @@
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
+        "feesNet": "Gebühren netto",
         "utilisation": "Auslastung",
         "productivity": "Leistungsgrad",
         "orders": "Aufträge",
@@ -71,6 +72,7 @@
         "soldHours": "Fakturierte Stunden",
         "laborNetRevenueEur": "Nettoerlös Arbeit (EUR)",
         "partsNetRevenueEur": "Nettoerlös Teile (EUR)",
+        "feesNetRevenueEur": "Nettoerlös Gebühren (EUR)",
         "utilisationPercent": "Auslastung (%)",
         "productivityPercent": "Leistungsgrad (%)",
         "closedOrders": "Abgeschlossene Aufträge",
@@ -95,6 +97,15 @@
         "slowMover": "Langsamläufer",
         "reportInfo": "Berichtsinfo"
       }
+    },
+    "tiles": {
+      "title": "Kennzahlen Gesamt",
+      "utilisation": "Auslastung",
+      "productivity": "Leistungsgrad",
+      "sold": "Fakturierte Stunden",
+      "laborNet": "Arbeit netto",
+      "orders": "Aufträge",
+      "error": "Nicht geladen"
     }
   }
 }

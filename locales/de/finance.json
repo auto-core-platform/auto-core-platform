@@ -22,7 +22,8 @@
     "addLine": "Position hinzufügen",
     "confirmReceipt": "Wareneingang bestätigen",
     "saveVendor": "Lieferant speichern",
-    "saveAsDraft": "Als Entwurf speichern"
+    "saveAsDraft": "Als Entwurf speichern",
+    "send": "Per E-Mail senden"
   },
   "shared": {
     "draftLabel": "Entwurf {{id}}",
@@ -455,6 +456,16 @@
         "rejected_one": "{{count}} Stück an Lieferant zurückgesendet",
         "rejected_other": "{{count}} Stück an Lieferant zurückgesendet"
       },
+      "send": {
+        "title": "Bestellung {{orderNumber}} senden",
+        "recipient": "Empfänger (E-Mail)",
+        "preview": "PDF ansehen",
+        "submit": "Senden",
+        "markOnly": "Nur als gesendet markieren",
+        "previewFailed": "PDF konnte nicht erstellt werden",
+        "sent": "Bestellung an {{email}} gesendet",
+        "sendFailed": "Bestellung konnte nicht gesendet werden"
+      },
       "forOrder": "für",
       "onOrderSuggestion": "{{qty}} bestellt",
       "alreadyOrderedPurchaseOrder": "Bereits {{qty}} Stk. bei {{partner}} bestellt ({{number}})",
@@ -670,6 +681,15 @@
       "brandFilter": "Marke",
       "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
+      "linkPurchaseOrders_one": "{{count}} Bestellung",
+      "linkPurchaseOrders_other": "{{count}} Bestellungen",
+      "linkPurchaseInvoices_one": "{{count}} Eingangsrechnung",
+      "linkPurchaseInvoices_other": "{{count}} Eingangsrechnungen",
+      "linkVehiclePurchases_one": "{{count}} Fahrzeugankauf",
+      "linkVehiclePurchases_other": "{{count}} Fahrzeugankäufe",
+      "linkVendorArticles_one": "{{count}} Artikelzuordnung",
+      "linkVendorArticles_other": "{{count}} Artikelzuordnungen",
+      "deleteBlockedLinks": "Löschen nicht möglich: {{links}}. Erst Verknüpfungen lösen.",
       "deleted": "Lieferant gelöscht",
       "deleteFailed": "Lieferant konnte nicht gelöscht werden",
       "showInactive": "Inaktive anzeigen",
@@ -694,14 +714,14 @@
       "addVendorName": "Lieferantennamen hinzufügen",
       "vendorNameAria": "Lieferantenname",
       "emailInvalid": "Keine gültige E-Mail-Adresse",
-      "accountNumberLabel": "Kontonr.:",
-      "accountNumberPlaceholder": "Kontonummer",
-      "addAccountNumber": "Kontonummer hinzufügen",
-      "accountNumberAria": "Lieferanten-Kontonummer",
+      "accountNumberLabel": "Kreditorennr.:",
+      "accountNumberPlaceholder": "Kreditorennummer",
+      "addAccountNumber": "Kreditorennummer hinzufügen",
+      "accountNumberAria": "Lieferanten-Kreditorennummer",
       "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
       "fieldLabels": {
         "name": "Name",
-        "account_number": "Kontonummer"
+        "account_number": "Kreditorennummer"
       },
       "tabs": {
         "activeOrders": "Bestellungen",
@@ -807,7 +827,9 @@
     },
     "dialog": {
       "title": "Lieferant anlegen",
-      "accountNumber": "Kontonummer",
+      "accountNumber": "Kreditorennummer (Buchhaltung)",
+      "accountNumberHintLabel": "Hinweis zur Kreditorennummer",
+      "accountNumberHint": "Nummer des Lieferanten als Kreditor in der Buchhaltung. Nur für den Buchhaltungsexport nötig. Leer lassen, wenn unbekannt.",
       "supportedBrandsAria": "Unterstützte Marken für neuen Lieferanten wählen",
       "saveVendor": "Lieferant speichern",
       "created": "Lieferant angelegt",
@@ -819,7 +841,8 @@
         "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
         "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
       },
-      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kontonummer {{accountNumber}}):",
+      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kreditorennummer {{accountNumber}}):",
+      "duplicateHintNoAccount": "Lieferant „{{name}}“ existiert schon:",
       "duplicateMatchName": "gleicher Name",
       "duplicateMatchEmail": "gleiche E-Mail",
       "openExisting": "Öffnen"

@@ -17,7 +17,7 @@ const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
   key: 'm1', period: '2026-01', mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false,
-  available_hours: '10.00', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50',
+  available_hours: '10.00', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
   utilisation_percent: '75.00', productivity_percent: '80.00', closed_orders: 2,
   average_net_revenue_per_order: '125.50', open_labor_entry_count: 0,
 }
@@ -40,7 +40,7 @@ describe('WorkshopKpiReportsPage', () => {
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    expect(screen.getByText(deReports.workshopKpi.laborPerformance.empty)).toBeInTheDocument()
+    expect(screen.getAllByText(deReports.workshopKpi.laborPerformance.empty)).not.toHaveLength(0)
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
     expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
   })
@@ -53,8 +53,9 @@ describe('WorkshopKpiReportsPage', () => {
       data: reportData,
     } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
-    expect(screen.getAllByText('75,00 %')).toHaveLength(2)
-    expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;75.00;80.00')
+    expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('75,00 %')
+    expect(screen.getAllByText('75,00 %').length).toBeGreaterThanOrEqual(2)
+    expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10.00;7.50;6.00;100.00;25.50;31.00;75.00;80.00')
   })
 
   it.each([
@@ -120,13 +121,13 @@ describe('WorkshopKpiReportsPage', () => {
   })
 })
 
-describe('WorkshopKpiReportsPage states (AUT-659)', () => {
-  function mockReport(result: Record<string, unknown>) {
-    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    vi.mocked(useWorkshopKpiReport).mockReturnValue(result as never)
-  }
+function mockReport(result: Record<string, unknown>) {
+  vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+  vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+  vi.mocked(useWorkshopKpiReport).mockReturnValue(result as never)
+}
 
+describe('WorkshopKpiReportsPage states (AUT-659)', () => {
   // Regression: the loading state was a text row inside a raw table.
   it('WHEN the KPI report is loading THEN skeleton rows are shown instead of the loading text', async () => {
     mockReport({ isLoading: true, isError: false, data: undefined })
@@ -167,9 +168,78 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     mockReport({ isLoading: false, isError: false, data: { ...reportData, data: [row, inactiveRow] } })
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    const badges = screen.getAllByText(deReports.workshopKpi.inactive)
+    const badges = within(screen.getAllByRole('region', { name: 'Scrollbare Tabelle' })[0]).getAllByText(deReports.workshopKpi.inactive)
     expect(badges).toHaveLength(1)
     expect(badges[0].closest('td')).toHaveTextContent('Alfred Ausgeschieden')
+  })
+})
+
+describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
+  it('WHEN the report is loaded THEN the five core tiles show the totals', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('Auslastung75,00 %')
+    expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('Leistungsgrad80,00 %')
+    expect(screen.getByTestId('kpi-tile-sold')).toHaveTextContent('6,00 h')
+    expect(screen.getByTestId('kpi-tile-laborNet')).toHaveTextContent(/€\s100,00/)
+    expect(screen.getByTestId('kpi-tile-orders')).toHaveTextContent('Aufträge2')
+  })
+
+  it('WHEN the load fails THEN the tiles show an error, not 0 or a dash', () => {
+    mockReport({ isLoading: false, isError: true, error: new Error('x'), data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
+      expect(screen.getByTestId(`kpi-tile-${key}`)).toHaveTextContent(deReports.workshopKpi.tiles.error)
+    }
+  })
+
+  it('WHEN the report is loading THEN skeleton tiles are shown', () => {
+    mockReport({ isLoading: true, isError: false, data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-tiles-loading')).toBeInTheDocument()
+  })
+
+  it('WHEN the report has no rows THEN no tiles and no mechanic cards are shown', () => {
+    mockReport({ isLoading: false, isError: false, data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.queryByTestId('kpi-tile-utilisation')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-mechanic-cards')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the report has an empty data list THEN the cards branch shows the empty text, also below the table breakpoint', () => {
+    mockReport({ isLoading: false, isError: false, data: { ...reportData, data: [] } })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(within(screen.getByTestId('kpi-mechanic-cards-empty')).getByText(deReports.workshopKpi.laborPerformance.empty)).toBeInTheDocument()
+  })
+
+  it('WHEN the report is loading THEN the cards branch shows skeletons', () => {
+    mockReport({ isLoading: true, isError: false, data: undefined })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-mechanic-cards-loading')).toBeInTheDocument()
+  })
+
+  it('WHEN rows exist THEN each mechanic card shows utilisation and productivity', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-mechanic-card')
+    expect(card).toHaveTextContent('Müller')
+    expect(card).toHaveTextContent('Auslastung75,00 %')
+    expect(card).toHaveTextContent('Leistungsgrad80,00 %')
+  })
+
+  it('WHEN the table renders THEN utilisation and productivity come right after the period', () => {
+    mockReport({ isLoading: false, isError: false, data: reportData })
+    const { container } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const heads = [...container.querySelectorAll('table')[0].querySelectorAll('th')].map((th) => th.textContent)
+    expect(heads.slice(0, 4)).toEqual(['Mechaniker', 'Zeitraum', 'Auslastung', 'Leistungsgrad'])
   })
 })
 

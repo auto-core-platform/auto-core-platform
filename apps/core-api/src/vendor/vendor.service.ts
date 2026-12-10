@@ -15,6 +15,7 @@ import {
   accountNumberTaken,
   isUniqueViolation,
   normalizeVendorAccountNumber,
+  normalizeOptionalAccountNumber,
   type VendorMatchReason,
 } from './vendor-duplicate.js';
 import {
@@ -59,7 +60,7 @@ const HOLDER_LOOKUP_PAGE_SIZE = 100;
 export type VendorDuplicateCandidate = {
   id: string;
   name: string;
-  accountNumber: string;
+  accountNumber: string | null;
   matchedOn: VendorMatchReason[];
 };
 
@@ -83,6 +84,28 @@ function assertValidPaymentTerms(terms: {
       'Skonto days must be shorter than the payment term',
     );
   }
+}
+
+/** Link types that block deleting a vendor (tenant-wide). */
+export const VENDOR_LINKED_COUNT_SELECT = {
+  purchase_orders: true,
+  purchase_invoices: true,
+  vehicle_purchases: true,
+  vendorArticles: true,
+} as const;
+
+export function sumLinkedRecords(count: {
+  purchase_orders: number;
+  purchase_invoices: number;
+  vehicle_purchases: number;
+  vendorArticles: number;
+}): number {
+  return (
+    count.purchase_orders +
+    count.purchase_invoices +
+    count.vehicle_purchases +
+    count.vendorArticles
+  );
 }
 
 export type VendorContactInput = {
@@ -134,8 +157,8 @@ export class VendorService {
   async create(
     data: {
       name: string;
-      email: string;
-      accountNumber: string;
+      email?: string | null;
+      accountNumber?: string | null;
       phone?: string | null;
       contacts?: VendorContactInput[];
       iban?: string | null;
@@ -171,8 +194,10 @@ export class VendorService {
     );
     const bank = normalizeVendorBank(data);
 
-    const accountNumber = normalizeVendorAccountNumber(data.accountNumber);
-    await this.assertAccountNumberFree(tenantId, accountNumber);
+    const accountNumber = normalizeOptionalAccountNumber(data.accountNumber);
+    if (accountNumber !== null) {
+      await this.assertAccountNumberFree(tenantId, accountNumber);
+    }
 
     const vendor = await this.prisma.vendor
       .create({
@@ -246,8 +271,9 @@ export class VendorService {
       });
       const holder = page.find(
         (row) =>
-          normalizeVendorAccountNumber(row.account_number).toUpperCase() ===
-          wanted,
+          normalizeVendorAccountNumber(
+            row.account_number ?? '',
+          ).toUpperCase() === wanted,
       );
       if (holder) return { id: holder.id, name: holder.name };
       if (page.length < HOLDER_LOOKUP_PAGE_SIZE) return null;
@@ -259,10 +285,10 @@ export class VendorService {
   private async rethrowAccountNumberTaken(
     error: unknown,
     tenantId: string,
-    accountNumber: string,
+    accountNumber: string | null,
     excludeId?: string,
   ): Promise<never> {
-    if (!isUniqueViolation(error)) throw error;
+    if (accountNumber === null || !isUniqueViolation(error)) throw error;
     const holder = await this.findAccountNumberHolder(
       tenantId,
       accountNumber,
@@ -276,13 +302,14 @@ export class VendorService {
   private async checkedAccountNumberChange(
     tenantId: string,
     existing: Vendor,
-    requested: string | undefined,
-  ): Promise<string | undefined> {
+    requested: string | null | undefined,
+  ): Promise<string | null | undefined> {
     if (requested === undefined) return undefined;
-    const accountNumber = normalizeVendorAccountNumber(requested);
+    const accountNumber = normalizeOptionalAccountNumber(requested);
+    if (accountNumber === null) return null;
     const unchanged =
       accountNumber.toUpperCase() ===
-      normalizeVendorAccountNumber(existing.account_number).toUpperCase();
+      normalizeVendorAccountNumber(existing.account_number ?? '').toUpperCase();
     if (!unchanged) {
       await this.assertAccountNumberFree(tenantId, accountNumber, existing.id);
     }
@@ -313,8 +340,10 @@ export class VendorService {
       // The insensitive `equals` may treat `_` and `%` as wildcards: read more, keep the exact matches.
       take: DUPLICATE_CANDIDATE_LIMIT * 10,
     });
-    const same = (a: string, b?: string) =>
-      b !== undefined && a.trim().toLowerCase() === b.toLowerCase();
+    const same = (a: string | null, b?: string) =>
+      a !== null &&
+      b !== undefined &&
+      a.trim().toLowerCase() === b.toLowerCase();
     return rows
       .map((row) => ({
         id: row.id,
@@ -384,12 +413,13 @@ export class VendorService {
         supportedBrands: true;
         purchase_invoices: true;
       };
-    }>
+    }> & { linked_records_count: number }
   > {
     const tenantId = await this.tenantContext.getTenantId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
+        _count: { select: VENDOR_LINKED_COUNT_SELECT },
         supportedBrands: true,
         purchase_invoices: {
           orderBy: { createdAt: 'desc' },
@@ -400,7 +430,8 @@ export class VendorService {
     if (!vendor) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
-    return vendor;
+    const { _count, ...rest } = vendor;
+    return { ...rest, linked_records_count: sumLinkedRecords(_count) };
   }
 
   /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */
@@ -449,8 +480,8 @@ export class VendorService {
     id: string,
     data: {
       name?: string;
-      email?: string;
-      accountNumber?: string;
+      email?: string | null;
+      accountNumber?: string | null;
       phone?: string | null;
       contacts?: VendorContactInput[];
       iban?: string | null;
@@ -533,14 +564,11 @@ export class VendorService {
           supportedBrands: true,
         },
       })
-      .catch((error: unknown) =>
-        this.rethrowAccountNumberTaken(
-          error,
-          tenantId,
-          accountNumber ?? existing.account_number,
-          id,
-        ),
-      );
+      .catch((error: unknown) => {
+        const checked =
+          accountNumber === undefined ? existing.account_number : accountNumber;
+        return this.rethrowAccountNumberTaken(error, tenantId, checked, id);
+      });
 
     return vendor;
   }

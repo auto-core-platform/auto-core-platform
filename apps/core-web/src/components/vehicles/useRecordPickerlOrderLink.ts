@@ -18,7 +18,8 @@ export function useRecordPickerlOrderLink(vehicleId: string, open: boolean, work
   const found = openOrderQuery.data
   // With a known task (completion flow) only the order that owns that task may be offered.
   const matchesTask = !workshopTaskId || found?.pickerl_task_id === workshopTaskId
-  const openOrder = found?.pickerl_task_id && matchesTask ? found : null
+  // AUT-1807: an order at another site cannot be opened or completed from the active site, so it is never offered.
+  const openOrder = found?.pickerl_task_id && matchesTask && found.is_active_site !== false ? found : null
   const canMarkDone = Boolean(openOrder && openOrder.pickerl_task_status !== 'DONE')
 
   async function completeTaskIfChosen() {

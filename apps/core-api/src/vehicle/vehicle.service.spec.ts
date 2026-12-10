@@ -208,16 +208,21 @@ describe('VehicleService', () => {
     });
   });
 
-  it('finds an existing Pickerl order only in the active tenant and site', async () => {
+  it('finds an existing Pickerl order in the authorized sites of the tenant and flags the active site', async () => {
     prisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'order-1',
       order_number: 'WO-57A-1',
+      site_id: 'site-1',
+      site: { name: 'Graz' },
       tasks: [{ id: 'task-1', status: 'NOT_STARTED' }],
     });
 
     await expect(service.findOpenPickerlWorkshopOrder(vehicleId)).resolves.toEqual({
       id: 'order-1',
       order_number: 'WO-57A-1',
+      site_id: 'site-1',
+      site_name: 'Graz',
+      is_active_site: true,
       pickerl_task_id: 'task-1',
       pickerl_task_status: 'NOT_STARTED',
     });
@@ -225,15 +230,24 @@ describe('VehicleService', () => {
     expect(prisma.workshopOrder.findFirst).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
-        site_id: 'site-1',
+        site_id: { in: ['site-1'] },
         vehicle_id: vehicleId,
         status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
-        tasks: { some: { title: '§57a Begutachtung' } },
+        inspections: {
+          some: {
+            inspection_template: {
+              tenant_id: tenantId,
+              code: 'PICKERL_57A_PREP',
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
         order_number: true,
+        site_id: true,
+        site: { select: { name: true } },
         tasks: {
           where: { tenant_id: tenantId, title: '§57a Begutachtung' },
           orderBy: { createdAt: 'asc' },

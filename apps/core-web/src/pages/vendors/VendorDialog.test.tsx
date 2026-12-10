@@ -28,12 +28,16 @@ describe('VendorDialog text validation (AUT-1834)', () => {
     )
   })
 
-  it('blocks whitespace-only name and account number with field errors', () => {
-    fill('   ', '  ')
+  it('blocks a whitespace-only name with a field error', () => {
+    fill('   ', '')
     expect(onCreate).not.toHaveBeenCalled()
     expect(screen.getByText(deFinance.vendors.dialog.errors.nameRequired)).toBeInTheDocument()
-    expect(screen.getByText(deFinance.vendors.dialog.errors.accountNumberRequired)).toBeInTheDocument()
     expect(screen.getByLabelText(deFinance.columns.name)).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('sends a blank account number as null', () => {
+    fill('Bosch', '  ')
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Bosch', account_number: null }))
   })
 
   it('submits trimmed values', () => {

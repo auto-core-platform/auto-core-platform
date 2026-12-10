@@ -13,6 +13,16 @@ import {
   LOANER_VEHICLE_SEARCH_PARAM,
 } from '@/features/actions/loaner-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import {
+  formatFuelPercent,
+  formatOdometer,
+  LoanerLicenceText,
+  LoanerPrintCustomer,
+  LoanerPrintLetterhead,
+  LoanerPrintSignature,
+  LoanerPrintTerms,
+  LoanerPrintVehicle,
+} from './loaner-print-sections'
 
 function getLoanerBookingTitle(booking: LoanerBooking): string | undefined {
   const vehicle = booking.loanerVehicle?.displayName
@@ -60,7 +70,6 @@ export default function LoanerBookingPrintPage() {
     return <p className='p-8 text-destructive'>{t('loanerPrint.notFound')}</p>
   }
 
-  const loanerLabel = booking.loanerVehicle?.displayName ?? booking.loanerVehicleId
   const emDash = t('loanerPrint.emDash')
 
   return (
@@ -71,10 +80,12 @@ export default function LoanerBookingPrintPage() {
           body { background: white; }
         }
       `}</style>
-      <div className='mx-auto max-w-3xl space-y-8 p-8 print:p-0'>
+      <div className='mx-auto max-w-3xl space-y-8 p-8 print:space-y-3 print:p-0'>
         <div className='loaner-print-actions flex justify-end gap-2'>
           <LoanerPrintActions booking={booking} />
         </div>
+
+        <LoanerPrintLetterhead booking={booking} />
 
         <header className='space-y-2 border-b border-border pb-4'>
           <h1 className='text-2xl font-semibold'>{t('loanerPrint.title')}</h1>
@@ -89,26 +100,22 @@ export default function LoanerBookingPrintPage() {
           </div>
         </header>
 
-        <section className='space-y-2'>
-          <h2 className='text-lg font-medium'>{t('loanerPrint.loanerSection')}</h2>
-          <p className='font-medium'>{loanerLabel}</p>
-        </section>
+        <LoanerPrintVehicle booking={booking} />
 
-        <section className='space-y-2'>
-          <h2 className='text-lg font-medium'>{t('loanerPrint.customerSection')}</h2>
-          <p>{getLoanerBookingCustomerLabel(booking)}</p>
-          {booking.workshopOrderId ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('loanerPrint.workshopOrderLabel')}{' '}
-              <Link
-                className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline print:min-h-0'
-                to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
-              >
-                {booking.workshopOrder?.orderNumber ?? t('loanerPrint.workshopOrderOpen')}
-              </Link>
-            </p>
-          ) : null}
-        </section>
+        <LoanerPrintCustomer booking={booking} name={getLoanerBookingCustomerLabel(booking)} />
+        {booking.workshopOrderId ? (
+          <p className='text-sm text-muted-foreground'>
+            {t('loanerPrint.workshopOrderLabel')}{' '}
+            <Link
+              className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline print:min-h-0'
+              to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
+            >
+              {booking.workshopOrder?.orderNumber ?? t('loanerPrint.workshopOrderOpen')}
+            </Link>
+          </p>
+        ) : null}
+
+        <LoanerPrintTerms booking={booking} />
 
         <section className='grid gap-6 sm:grid-cols-2'>
           <div className='space-y-3 rounded-lg border border-border p-4'>
@@ -124,25 +131,22 @@ export default function LoanerBookingPrintPage() {
               </div>
               <div className='flex justify-between gap-4'>
                 <dt className='text-muted-foreground'>{t('loanerPrint.odometer')}</dt>
-                <dd>{booking.odometerOut ?? emDash}</dd>
+                <dd>{formatOdometer(booking.odometerOut) ?? emDash}</dd>
               </div>
               <div className='flex justify-between gap-4'>
                 <dt className='text-muted-foreground'>{t('loanerPrint.fuel')}</dt>
-                <dd>{booking.fuelOut ?? emDash}</dd>
+                <dd>{formatFuelPercent(booking.fuelOut) ?? emDash}</dd>
               </div>
               <div className='flex justify-between gap-4'>
                 <dt className='text-muted-foreground'>{t('loanerPrint.licenceChecked')}</dt>
-                <dd>{booking.driverLicenceChecked ? t('loanerPrint.yes') : t('loanerPrint.no')}</dd>
+                <dd className='text-right'><LoanerLicenceText booking={booking} /></dd>
               </div>
               <div>
                 <dt className='text-muted-foreground'>{t('loanerPrint.damageNotes')}</dt>
                 <dd className='mt-1 whitespace-pre-wrap'>{booking.damageNotesOut || emDash}</dd>
               </div>
             </dl>
-            <div className='mt-8 border-t border-dashed border-border pt-4'>
-              <p className='text-sm text-muted-foreground'>{t('loanerPrint.signatureHandover')}</p>
-              <div className='mt-10 h-10 border-b border-muted-foreground/60' />
-            </div>
+            <LoanerPrintSignature label={t('loanerPrint.signatureHandover')} />
           </div>
 
           <div className='space-y-3 rounded-lg border border-border p-4'>
@@ -156,21 +160,18 @@ export default function LoanerBookingPrintPage() {
               </div>
               <div className='flex justify-between gap-4'>
                 <dt className='text-muted-foreground'>{t('loanerPrint.odometer')}</dt>
-                <dd>{booking.odometerIn ?? emDash}</dd>
+                <dd>{formatOdometer(booking.odometerIn) ?? emDash}</dd>
               </div>
               <div className='flex justify-between gap-4'>
                 <dt className='text-muted-foreground'>{t('loanerPrint.fuel')}</dt>
-                <dd>{booking.fuelIn ?? emDash}</dd>
+                <dd>{formatFuelPercent(booking.fuelIn) ?? emDash}</dd>
               </div>
               <div>
                 <dt className='text-muted-foreground'>{t('loanerPrint.damageNotes')}</dt>
                 <dd className='mt-1 whitespace-pre-wrap'>{booking.damageNotesIn || emDash}</dd>
               </div>
             </dl>
-            <div className='mt-8 border-t border-dashed border-border pt-4'>
-              <p className='text-sm text-muted-foreground'>{t('loanerPrint.signatureReturn')}</p>
-              <div className='mt-10 h-10 border-b border-muted-foreground/60' />
-            </div>
+            <LoanerPrintSignature label={t('loanerPrint.signatureReturn')} />
           </div>
         </section>
 

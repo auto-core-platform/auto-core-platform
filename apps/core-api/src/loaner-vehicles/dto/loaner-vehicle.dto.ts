@@ -75,7 +75,7 @@ export class UpdateLoanerVehicleDto {
   @Min(0)
   dailyRateCents?: number | null;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
   @IsString()
   insuranceNote?: string | null;

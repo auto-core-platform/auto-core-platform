@@ -47,6 +47,7 @@ import {
   type LoanerOverlapPeriod,
   loanerOverlapException,
   loanerReturnBeforeHandoverException,
+  loanerVehicleCustomerOwnedException,
   loanerVehicleOnLoanException,
   loanerVehicleOverdueException,
 } from './loaner.errors.js';
@@ -85,6 +86,60 @@ const LOANER_BOOKING_INCLUDE = {
   // Relation is keyed on (tenant_id, workshop_order_id), so it stays tenant-scoped.
   workshop_order: {
     select: { id: true, order_number: true },
+  },
+} as const;
+
+/** Protocol/print detail (AUT-2010): customer contact, vehicle ids, operator header, checker. Only for getBooking. */
+const LOANER_BOOKING_DETAIL_INCLUDE = {
+  customer: {
+    select: {
+      id: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
+      phone: true,
+      address_street: true,
+      address_zip: true,
+      address_city: true,
+      address_country: true,
+    },
+  },
+  workshop_order: { select: { id: true, order_number: true } },
+  licence_checked_by: { select: { id: true, name: true } },
+  loaner_vehicle: {
+    select: {
+      id: true,
+      display_name: true,
+      site_id: true,
+      daily_rate_cents: true,
+      insurance_note: true,
+      vehicle: {
+        select: {
+          id: true,
+          make: true,
+          model: true,
+          year: true,
+          plate: true,
+          vin: true,
+        },
+      },
+      site: {
+        select: {
+          legal_entity: {
+            select: {
+              name: true,
+              address_street: true,
+              address_line2: true,
+              address_zip: true,
+              address_city: true,
+              phone: true,
+              email: true,
+              vat_id: true,
+            },
+          },
+        },
+      },
+    },
   },
 } as const;
 
@@ -134,7 +189,7 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
 
-    await this.assertVehicleInTenant(tenantId, dto.vehicleId);
+    await this.assertVehicleFleetEligible(tenantId, dto.vehicleId);
 
     try {
       const created = await this.prisma.loanerVehicle.create({
@@ -300,7 +355,12 @@ export class LoanerVehiclesService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const row = await this.findBookingOrThrow(tenantId, siteId, id);
+    const row = await this.findBookingOrThrow(
+      tenantId,
+      siteId,
+      id,
+      LOANER_BOOKING_DETAIL_INCLUDE,
+    );
     return mapLoanerBooking(row);
   }
 
@@ -699,9 +759,10 @@ export class LoanerVehiclesService {
         'Driver licence must be checked before handover.',
       );
     }
-    if (dto.licenceCheckedById) {
-      await this.assertEmployeeInTenant(tenantId, dto.licenceCheckedById);
-    }
+    const licenceCheckedById = await this.resolveLicenceChecker(
+      tenantId,
+      dto.licenceCheckedById,
+    );
 
     const fleetVehicle = await this.findFleetVehicleOrThrow(
       tenantId,
@@ -726,7 +787,7 @@ export class LoanerVehiclesService {
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
-            licence_checked_by_id: dto.licenceCheckedById ?? null,
+            licence_checked_by_id: licenceCheckedById,
             damage_notes_out: dto.damageNotesOut ?? null,
           },
         });
@@ -1389,6 +1450,9 @@ export class LoanerVehiclesService {
     tenantId: string,
     siteId: string,
     id: string,
+    include:
+      | typeof LOANER_BOOKING_INCLUDE
+      | typeof LOANER_BOOKING_DETAIL_INCLUDE = LOANER_BOOKING_INCLUDE,
   ) {
     const row = await this.prisma.loanerBooking.findFirst({
       where: {
@@ -1396,7 +1460,7 @@ export class LoanerVehiclesService {
         id,
         loaner_vehicle: { site_id: siteId },
       },
-      include: LOANER_BOOKING_INCLUDE,
+      include,
     });
     if (!row) {
       throw new NotFoundException(`Loaner booking ${id} not found`);
@@ -1404,13 +1468,30 @@ export class LoanerVehiclesService {
     return row;
   }
 
-  private async assertVehicleInTenant(tenantId: string, vehicleId: string) {
+  /** Only vehicles without a customer holder (house vehicles) may join the loaner fleet. */
+  private async assertVehicleFleetEligible(
+    tenantId: string,
+    vehicleId: string,
+  ) {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { tenant_id: tenantId, id: vehicleId },
-      select: { id: true },
+      select: {
+        id: true,
+        customer: {
+          select: { first_name: true, last_name: true, company_name: true },
+        },
+      },
     });
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    }
+    if (vehicle.customer) {
+      const { company_name, first_name, last_name } = vehicle.customer;
+      throw loanerVehicleCustomerOwnedException(
+        company_name ||
+          [first_name, last_name].filter(Boolean).join(' ') ||
+          '–',
+      );
     }
   }
 
@@ -1452,6 +1533,26 @@ export class LoanerVehiclesService {
     if (!employee) {
       throw new NotFoundException(`Employee ${employeeId} not found`);
     }
+  }
+
+  /** Explicit employee, else the employee linked to the signed-in user (AUT-2010). */
+  private async resolveLicenceChecker(
+    tenantId: string,
+    explicitId: string | undefined,
+  ): Promise<string | null> {
+    if (explicitId) {
+      await this.assertEmployeeInTenant(tenantId, explicitId);
+      return explicitId;
+    }
+    const authUser = this.tenantContext.getAuthenticatedUser();
+    if (!authUser?.userId) return null;
+    const userId = await this.resolveInternalUserId(authUser.userId, tenantId);
+    if (!userId) return null;
+    const employee = await this.prisma.employee.findFirst({
+      where: { tenant_id: tenantId, user_id: userId, is_active: true },
+      select: { id: true },
+    });
+    return employee?.id ?? null;
   }
 
   private async resolveInternalUserId(
