@@ -49,7 +49,8 @@ export default function WorkshopCapacityPage() {
         <CapacityOverbookedInfoPopover />
       </div>
 
-      <CapacityHolidaysHint weekStart={shownWeekStart} />
+      {/* Holidays are checked for the active site only: no hint while another site is viewed. */}
+      {siteView.viewSite ? null : <CapacityHolidaysHint weekStart={shownWeekStart} />}
 
       {capacity.isError && !week ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">

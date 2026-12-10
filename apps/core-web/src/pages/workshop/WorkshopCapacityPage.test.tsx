@@ -552,6 +552,13 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute('href', '/settings/hours')
   })
 
+  it('AUT-1910: WHEN another site is viewed THEN the active-site holidays hint is not shown', () => {
+    mockHolidays(0)
+    renderPage('/workshop/capacity?siteId=site-second')
+
+    expect(screen.queryByTestId('holidays-missing')).not.toBeInTheDocument()
+  })
+
   it('AUT-1913: WHEN holidays exist THEN no hint shows', () => {
     renderPage()
 
