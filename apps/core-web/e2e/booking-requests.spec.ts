@@ -99,6 +99,25 @@ async function expectTapTarget(locator: ReturnType<Page['getByRole']>) {
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
 }
 
+/** Collects console errors, page errors and failed online-booking request responses. */
+function collectErrors(page: Page) {
+  const consoleErrors: string[] = []
+  const failedResponses: number[] = []
+  // Resource-load console lines (unmocked background calls) are judged by URL and status instead.
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      consoleErrors.push(message.text())
+    }
+  })
+  page.on('pageerror', (error) => consoleErrors.push(error.message))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
+      failedResponses.push(response.status())
+    }
+  })
+  return { consoleErrors, failedResponses }
+}
+
 const de = deWorkshop.bookingRequests
 const en = enWorkshop.bookingRequests
 
@@ -130,6 +149,66 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(decisions[0]?.url).toContain('/requests/req-1/accept')
   })
 
+  test('WHEN a request has phone and email THEN the card shows tel/mailto links and the bay with 44px targets', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [{ ...REQUEST, phone: '+43 676 1234567' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      const phone = card.locator('a[href^="tel:"]')
+      const mail = card.locator('a[href^="mailto:"]')
+      await expect(phone).toHaveAttribute('href', 'tel:+436761234567')
+      await expect(mail).toHaveAttribute('href', 'mailto:erika@example.com')
+      await expect(card).toContainText(de.bay)
+      await expect(card).toContainText('Bay 1')
+      await expectNoOverflow(page)
+      if (width === 375) {
+        await expectTapTarget(phone)
+        await expectTapTarget(mail)
+      }
+      await attach(page, testInfo, `booking-requests-contact-bay-de-${width}`)
+    }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test.describe('touch tablet', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 768, height: 1024 } })
+
+    test('WHEN a request has phone and email THEN the links are 44px tall on a touch tablet', async ({ page }, testInfo) => {
+      await setFlags(page, { enabled: true, role: 'SALES' })
+      await mockRequests(page, { items: [{ ...REQUEST, phone: '+43 676 1234567' }] })
+      const { consoleErrors, failedResponses } = collectErrors(page)
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      const phone = card.locator('a[href^="tel:"]')
+      const mail = card.locator('a[href^="mailto:"]')
+      await expect(phone).toBeVisible()
+      await expectTapTarget(phone)
+      await expectTapTarget(mail)
+      await expectNoOverflow(page)
+      await attach(page, testInfo, 'booking-requests-contact-bay-de-768')
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+    })
+  })
+
+  test('WHEN a request has no phone THEN only the email link shows', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockRequests(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/booking-requests')
+    const card = page.getByTestId('booking-request-card')
+    await expect(card.locator('a[href^="mailto:"]')).toHaveCount(1)
+    await expect(card.locator('a[href^="tel:"]')).toHaveCount(0)
+    await expect(card).toContainText(en.bay)
+    await expect(card).toContainText('Bay 1')
+    await attach(page, testInfo, 'booking-requests-no-phone-en-375')
+  })
+
   test('WHEN the phone matches an existing customer THEN the advisor picks the customer and accept sends customerId without console errors', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, {
@@ -149,20 +228,7 @@ test.describe('Booking requests (AUT-1153)', () => {
         { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' } },
       ],
     })
-    const consoleErrors: string[] = []
-    // Resource-load console lines (unmocked background calls) are judged below by URL and status instead.
-    page.on('console', (message) => {
-      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
-        consoleErrors.push(message.text())
-      }
-    })
-    page.on('pageerror', (error) => consoleErrors.push(error.message))
-    const failedDecisions: number[] = []
-    page.on('response', (response) => {
-      if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
-        failedDecisions.push(response.status())
-      }
-    })
+    const { consoleErrors, failedResponses: failedDecisions } = collectErrors(page)
 
     for (const { width, height } of SIZES) {
       await page.setViewportSize({ width, height })

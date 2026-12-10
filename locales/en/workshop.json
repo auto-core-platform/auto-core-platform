@@ -2190,6 +2190,7 @@
     "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
     "type": "Type",
     "slot": "Slot",
+    "bay": "Bay",
     "holdUntil": "Held until",
     "accept": "Accept",
     "reject": "Reject",

@@ -2190,6 +2190,7 @@
     "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
     "type": "Terminart",
     "slot": "Termin",
+    "bay": "Hebebühne",
     "holdUntil": "Reserviert bis",
     "accept": "Annehmen",
     "reject": "Ablehnen",
