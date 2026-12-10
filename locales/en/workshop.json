@@ -2265,7 +2265,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are preselected and can be changed in the dialog; creating a new record is an explicit choice.",
     "type": "Type",
     "slot": "Slot",
     "bay": "Bay",
@@ -2285,10 +2285,8 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
-    "candidatesTitle": "Select customer",
     "candidatesHint": "Same phone number, or same name and plate:",
     "candidateBlocked": "Blocked",
-    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
     "openOrder": "Open order",
@@ -2314,6 +2312,32 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
+    "customerSection": "Customer",
+    "vehicleSection": "Vehicle",
+    "createNew": "Create new",
+    "open": "Open",
+    "customerSearch": "Search other customer",
+    "customerSearchPlaceholder": "Name, email, phone",
+    "vehicleSearch": "Search other vehicle",
+    "vehicleSearchPlaceholder": "Plate, make, model",
+    "searchLoading": "Loading …",
+    "searchEmpty": "No results",
+    "ownerOther": "Other owner",
+    "matchLoading": "Checking match",
+    "matchFailed": "Could not load the match",
+    "retry": "Retry",
+    "match": {
+      "customer": {
+        "MATCHED": "Existing customer",
+        "CANDIDATES": "Check customer",
+        "NEW": "New customer"
+      },
+      "vehicle": {
+        "KNOWN": "Vehicle known",
+        "OTHER_OWNER": "Other owner",
+        "NEW": "New vehicle"
+      }
+    },
     "tabOpen": "Open",
     "tabDone": "Done",
     "searchLabel": "Search done requests",

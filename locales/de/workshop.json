@@ -2265,7 +2265,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl.",
     "type": "Terminart",
     "slot": "Termin",
     "bay": "Hebebühne",
@@ -2285,10 +2285,8 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesTitle": "Kunde auswählen",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
     "candidateBlocked": "Gesperrt",
-    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
     "openOrder": "Auftrag öffnen",
@@ -2314,6 +2312,32 @@
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
     "rejectFailed": "Ablehnen fehlgeschlagen",
+    "customerSection": "Kunde",
+    "vehicleSection": "Fahrzeug",
+    "createNew": "Neu anlegen",
+    "open": "Öffnen",
+    "customerSearch": "Anderen Kunden suchen",
+    "customerSearchPlaceholder": "Name, E-Mail, Telefon",
+    "vehicleSearch": "Anderes Fahrzeug suchen",
+    "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
+    "searchLoading": "Lädt …",
+    "searchEmpty": "Keine Treffer",
+    "ownerOther": "Anderer Halter",
+    "matchLoading": "Zuordnung wird geprüft",
+    "matchFailed": "Zuordnung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "match": {
+      "customer": {
+        "MATCHED": "Stammkunde",
+        "CANDIDATES": "Kunde prüfen",
+        "NEW": "Neukunde"
+      },
+      "vehicle": {
+        "KNOWN": "Fahrzeug bekannt",
+        "OTHER_OWNER": "Anderer Halter",
+        "NEW": "Neues Fahrzeug"
+      }
+    },
     "tabOpen": "Offen",
     "tabDone": "Erledigt",
     "searchLabel": "Erledigte Anfragen durchsuchen",
