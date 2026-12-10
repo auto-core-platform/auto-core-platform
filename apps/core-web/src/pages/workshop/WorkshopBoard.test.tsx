@@ -247,7 +247,7 @@ describe('WorkshopBoard', () => {
     expect(assignMutate).not.toHaveBeenCalled()
   })
 
-  it('WHEN the status toggle is clicked THEN the view is written to the URL', () => {
+  it('WHEN the status toggle is clicked THEN the status view and its lanes show', () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <MemoryRouter>

@@ -23,6 +23,11 @@ import {
   NO_RUNNING_BOARD_WORK,
 } from './workshop-board-handover.helpers.js';
 
+const DONE_ORDER_STATUSES: WorkshopOrderStatus[] = [
+  WorkshopOrderStatus.COMPLETED,
+  WorkshopOrderStatus.INVOICED,
+];
+
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
@@ -91,18 +96,33 @@ export class WorkshopBoardService {
     };
   }
 
-  async getBoardActive() {
+  async getBoardActive(options: { includeDoneToday?: boolean } = {}) {
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
+
+    // Finished orders stay bounded: only those finished today (site time), never the history.
+    const statusScope = options.includeDoneToday
+      ? [
+          { status: { in: ACTIVE_ORDER_STATUSES } },
+          {
+            status: { in: DONE_ORDER_STATUSES },
+            updatedAt: {
+              gte: await resolveSiteToday(this.prisma, tenantId, siteId),
+            },
+          },
+        ]
+      : null;
 
     // Query 1: all active workshop orders with their tasks and line items
     const orders = await this.prisma.workshopOrder.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
-        status: { in: ACTIVE_ORDER_STATUSES },
+        ...(statusScope
+          ? { OR: statusScope }
+          : { status: { in: ACTIVE_ORDER_STATUSES } }),
       },
       include: {
         customer: true,

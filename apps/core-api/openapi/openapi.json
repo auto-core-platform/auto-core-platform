@@ -9419,7 +9419,17 @@
     "/api/workshop/board/active": {
       "get": {
         "operationId": "WorkshopController_getBoardActive",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "includeDone",
+            "required": false,
+            "in": "query",
+            "description": "Also return orders completed or invoiced today (site time), for the status view.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",

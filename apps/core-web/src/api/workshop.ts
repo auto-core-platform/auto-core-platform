@@ -1095,11 +1095,14 @@ export function useWorkshopResources() {
   })
 }
 
-export function useBoardActive() {
+/** `includeDone` adds orders finished today (status view); it has its own cache entry under the same prefix. */
+export function useBoardActive(includeDone = false) {
   return useQuery<BoardActiveResponse>({
-    queryKey: boardKeys.active(),
+    queryKey: includeDone ? [...boardKeys.active(), 'with-done'] : boardKeys.active(),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/board/active`)
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/board/active${includeDone ? '?includeDone=true' : ''}`,
+      )
       if (!response.ok) throw new Error('Failed to fetch active board')
       return response.json()
     },

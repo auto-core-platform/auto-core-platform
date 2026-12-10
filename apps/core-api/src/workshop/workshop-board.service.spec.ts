@@ -67,6 +67,43 @@ describe('WorkshopBoardService.getBoardActive', () => {
   });
 });
 
+describe('WorkshopBoardService.getBoardActive includeDoneToday (AUT-1863)', () => {
+  function build(findMany: jest.Mock) {
+    const prisma = {
+      workshopOrder: { findMany },
+      site: { findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }) },
+      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+      catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+  }
+
+  it('adds only orders finished today, still scoped to tenant and site', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).getBoardActive({ includeDoneToday: true });
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(where.OR).toHaveLength(2);
+    expect(where.OR[1].status.in).toEqual(['COMPLETED', 'INVOICED']);
+    expect(where.OR[1].updatedAt.gte).toBeInstanceOf(Date);
+    expect(where.status).toBeUndefined();
+  });
+
+  it('keeps finished orders out by default', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await build(findMany).getBoardActive();
+
+    const where = findMany.mock.calls[0][0].where;
+    expect(where.status.in).toEqual(['SCHEDULED', 'INTAKE', 'IN_PROGRESS']);
+    expect(where.OR).toBeUndefined();
+  });
+});
+
 describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
   it.each(['WORKSHOP_MANAGER', 'SALES', 'ACCOUNTING', 'APPRENTICE', 'DETAILER', 'OTHER'])(
     'lists only active MECHANIC rows of the tenant, never %s staff',

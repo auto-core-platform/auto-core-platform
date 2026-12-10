@@ -59,7 +59,7 @@ export default function WorkshopBoard() {
     }
   }, [viewMode])
 
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData()
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(viewMode === 'status')
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 

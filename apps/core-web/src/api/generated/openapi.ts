@@ -25225,7 +25225,10 @@ export interface operations {
     };
     WorkshopController_getBoardActive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Also return orders completed or invoiced today (site time), for the status view. */
+                includeDone?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
