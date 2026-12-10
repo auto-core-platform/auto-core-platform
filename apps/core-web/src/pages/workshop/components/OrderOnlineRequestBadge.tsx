@@ -12,7 +12,7 @@ export function OrderOnlineRequestBadge({ order }: { order: WorkshopOrder }) {
   return (
     <div
       data-testid='order-online-request'
-      className='min-w-0 space-y-1 rounded-md border border-info/30 bg-info/10 px-2.5 py-1.5 text-xs text-info'
+      className='min-w-0 space-y-1 rounded-md border border bg-muted/40 px-2.5 py-1.5 text-xs text-foreground'
     >
       <p className='flex min-w-0 items-center gap-1.5 font-medium'>
         <Globe className='h-3.5 w-3.5 shrink-0' aria-hidden />

@@ -21,6 +21,10 @@ function openingHours() {
 function start(daysAhead: number, minutes = 0): Date {
   const day = new Date(Date.now() + daysAhead * DAY_MS);
   day.setUTCHours(11, minutes, 0, 0);
+  // Opening hours are weekdays only: roll a weekend forward so the test does not depend on the weekday it runs.
+  while ([0, 6].includes(day.getUTCDay())) {
+    day.setTime(day.getTime() + DAY_MS);
+  }
   return day;
 }
 
