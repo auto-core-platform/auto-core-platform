@@ -117,6 +117,22 @@ describe('BookingRequestsPage', () => {
     expect(screen.getByText(copy.empty).textContent).toBe(copy.empty)
   })
 
+  it('filters the list by the q search param and shows the no-match state', async () => {
+    mockList({ data: [request, { ...request, id: 'req-2', customerName: 'Anna Alpin', plate: 'IL-4WD1' }] })
+    mockMutations()
+    renderPage('/workshop/booking-requests?q=il4wd1')
+    expect(screen.getAllByTestId('booking-request-card')).toHaveLength(1)
+    expect(screen.getByTestId('booking-request-card').textContent).toContain('Anna Alpin')
+    const search = screen.getByRole('searchbox', { name: copy.openSearchLabel })
+    expect((search as HTMLInputElement).value).toBe('il4wd1')
+    // The term is debounced into the URL, the list follows the URL.
+    fireEvent.change(search, { target: { value: 'niemand' } })
+    await waitFor(() => expect(screen.queryByTestId('booking-request-card')).toBeNull())
+    expect(screen.getByText(copy.noMatch)).toBeTruthy()
+    fireEvent.change(search, { target: { value: '' } })
+    await waitFor(() => expect(screen.getAllByTestId('booking-request-card')).toHaveLength(2))
+  })
+
   it('shows the error state when loading fails', () => {
     mockList({ isError: true })
     mockMutations()

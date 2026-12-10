@@ -1,4 +1,8 @@
 import {
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+} from '../workshop/workshop-booking-holds.js';
+import {
   BadRequestException,
   ConflictException,
   Injectable,
@@ -78,6 +82,17 @@ function notHeld(): ConflictException {
     code: ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
     message: 'The booking request is no longer open.',
   });
+}
+
+const BAY_HELD_CODES: readonly string[] = [
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+];
+
+/** A booking-guard conflict: no domain code (bay taken by an order) or a bay held by an online request. */
+function isBayConflict(error: ConflictException): boolean {
+  const code = (error.getResponse() as { code?: unknown }).code;
+  return typeof code !== 'string' || BAY_HELD_CODES.includes(code);
 }
 
 function slotTaken(): ConflictException {
@@ -713,11 +728,8 @@ export class OnlineBookingDecisionService {
           generateNextWorkshopOrderNumber(client, tenantId),
       });
     } catch (error) {
-      // The booking guard names the order that holds the bay; staff see a stable code instead.
-      if (
-        error instanceof ConflictException &&
-        typeof (error.getResponse() as { code?: unknown }).code !== 'string'
-      ) {
+      // The booking guard names the order or online request that holds the bay; staff see a stable code instead.
+      if (error instanceof ConflictException && isBayConflict(error)) {
         throw slotTaken();
       }
       throw error;

@@ -64,7 +64,10 @@ export class WorkshopController {
   @ApiOkResponse({ type: BoardActiveResponseDto })
   getBoardActive(@Query() query: BoardActiveQueryDto) {
     this.logAction('getBoardActive');
-    return this.boardService.getBoardActive(query.date);
+    return this.boardService.getBoardActive(
+      query.date,
+      query.includeDone === 'true',
+    );
   }
 
   @Patch('board/assign')
