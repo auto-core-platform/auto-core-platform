@@ -21,19 +21,19 @@ export class PickerlDueListQueryDto {
 
   @ApiProperty({
     required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
+    enum: ['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'],
   })
   @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
+  @IsIn(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'])
   status?: PickerlDueStatus;
 
   @ApiProperty({
     required: false,
-    enum: ['yes', 'no', 'older_than'],
+    enum: ['yes', 'no', 'older_than', 'no_answer', 'declined'],
   })
   @IsOptional()
-  @IsIn(['yes', 'no', 'older_than'])
-  contacted?: 'yes' | 'no' | 'older_than';
+  @IsIn(['yes', 'no', 'older_than', 'no_answer', 'declined'])
+  contacted?: 'yes' | 'no' | 'older_than' | 'no_answer' | 'declined';
 
   @ApiProperty({
     required: false,
@@ -93,19 +93,19 @@ export class PickerlDueListExportQueryDto {
 
   @ApiProperty({
     required: false,
-    enum: ['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'],
+    enum: ['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'],
   })
   @IsOptional()
-  @IsIn(['OK', 'DUE_SOON', 'OVERDUE', 'UNKNOWN'])
+  @IsIn(['OK', 'DUE_SOON', 'IN_GRACE', 'OVERDUE', 'UNKNOWN'])
   status?: PickerlDueStatus;
 
   @ApiProperty({
     required: false,
-    enum: ['yes', 'no', 'older_than'],
+    enum: ['yes', 'no', 'older_than', 'no_answer', 'declined'],
   })
   @IsOptional()
-  @IsIn(['yes', 'no', 'older_than'])
-  contacted?: 'yes' | 'no' | 'older_than';
+  @IsIn(['yes', 'no', 'older_than', 'no_answer', 'declined'])
+  contacted?: 'yes' | 'no' | 'older_than' | 'no_answer' | 'declined';
 
   @ApiProperty({ required: false, minimum: 1, type: Number })
   @IsOptional()

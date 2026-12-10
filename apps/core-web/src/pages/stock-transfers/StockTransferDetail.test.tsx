@@ -386,6 +386,17 @@ describe('StockTransferDetail', () => {
       expect(cells[5]).toHaveTextContent('n/a')
     })
 
+    it('AUT-1676: shows the open quantity per line and the partial-receipt badge', () => {
+      setup({
+        transfer: { status: 'SHIPPED' },
+        lines: [{ ...baseLine, shippedQty: '3.000', receivedQty: '2.000', returnedQty: '0.000' }],
+      })
+      renderPage()
+
+      expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent(formatNumber(1))
+      expect(screen.getAllByText(/Teilweise empfangen|Partially received/).length).toBeGreaterThan(0)
+    })
+
     it('falls back to the catalog item id and omits the name when the line has no part label', () => {
       setup({ catalog: [] })
       renderPage()
@@ -398,8 +409,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent(emDash)
       expect(cells[7]).toHaveTextContent(emDash)
+      expect(cells[8]).toHaveTextContent(emDash)
     })
 
     it('hides the source bin without membership of the source site', () => {
@@ -410,8 +421,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent(emDash)
-      expect(cells[6]).not.toHaveTextContent('A-1')
+      expect(cells[7]).toHaveTextContent(emDash)
+      expect(cells[7]).not.toHaveTextContent('A-1')
     })
 
     it('labels bins from the loaded locations and falls back to the raw id', () => {
@@ -423,8 +434,8 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent('A-1 — Regal 1')
-      expect(cells[7]).toHaveTextContent('bin-unknown')
+      expect(cells[7]).toHaveTextContent('A-1 — Regal 1')
+      expect(cells[8]).toHaveTextContent('bin-unknown')
     })
 
     it('AUT-909: shows the API bin codes for source and destination instead of raw ids', () => {
@@ -444,10 +455,10 @@ describe('StockTransferDetail', () => {
       renderPage()
 
       const cells = within(lineRow()).getAllByRole('cell')
-      expect(cells[6]).toHaveTextContent('QA-BIN-MAIN-01 — Main Bin')
-      expect(cells[6]).not.toHaveTextContent('5814c62c')
-      expect(cells[7]).toHaveTextContent('QA-BIN-GRZ-01 — Graz Bin')
+      expect(cells[7]).toHaveTextContent('QA-BIN-MAIN-01 — Main Bin')
       expect(cells[7]).not.toHaveTextContent('5814c62c')
+      expect(cells[8]).toHaveTextContent('QA-BIN-GRZ-01 — Graz Bin')
+      expect(cells[8]).not.toHaveTextContent('5814c62c')
     })
 
     it('shows the raw source bin id while locations are not loaded', () => {
@@ -455,7 +466,7 @@ describe('StockTransferDetail', () => {
       apiMocks.useLocations.mockReturnValue({ data: undefined })
       renderPage()
 
-      expect(within(lineRow()).getAllByRole('cell')[6]).toHaveTextContent('bin-1')
+      expect(within(lineRow()).getAllByRole('cell')[7]).toHaveTextContent('bin-1')
     })
 
     it('loads locations only while approve, ship or receive controls are visible', () => {

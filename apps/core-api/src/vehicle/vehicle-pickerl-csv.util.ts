@@ -1,7 +1,7 @@
 import { csvEscape } from '../common/utils/csv-export.util.js';
 
 export const PICKERL_DUE_CSV_HEADER =
-  'plate,vehicle,customer,due_month,status,last_inspected_on,phone,email';
+  'plate,vehicle,customer,due_month,status,last_inspected_on,phone,email,latest_valid_until';
 
 export interface PickerlDueCsvRow {
   plate: string | null;
@@ -18,6 +18,7 @@ export interface PickerlDueCsvRow {
     due_month: string | null;
     status: string;
     last_inspected_on?: string | null;
+    latest_valid_until?: string | null;
   };
 }
 
@@ -36,6 +37,7 @@ function toPickerlDueCsvLine(row: PickerlDueCsvRow): string {
     csvEscape(row.pickerl_due.last_inspected_on ?? ''),
     csvEscape(row.customer?.phone),
     csvEscape(row.customer?.email),
+    csvEscape(row.pickerl_due.latest_valid_until ?? ''),
   ].join(',');
 }
 

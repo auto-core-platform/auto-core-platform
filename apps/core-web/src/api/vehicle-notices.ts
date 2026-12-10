@@ -10,8 +10,13 @@ type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
 export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
 
+export type OpenNoticeState = 'OPEN' | 'PLANNED' | 'DONE' | 'DISMISSED'
+export type OpenNoticeAction = OpenVehicleNoticesResponse['actions'][number]
+
 export type OpenNoticeFilters = {
   external_ref?: string
+  action_ref?: string
+  state?: OpenNoticeState
   make?: string
   search?: string
   type?: 'CAMPAIGN' | 'RECALL'
@@ -49,6 +54,8 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
       const params = new URLSearchParams({ page: String(filters.page), limit: String(filters.limit) })
       if (filters.external_ref) params.set('external_ref', filters.external_ref)
       if (filters.make) params.set('make', filters.make)
+      if (filters.action_ref) params.set('action_ref', filters.action_ref)
+      if (filters.state) params.set('state', filters.state)
       if (filters.search) params.set('search', filters.search)
       if (filters.type) params.set('type', filters.type)
       return requestNotice<OpenVehicleNoticesResponse>(
@@ -108,16 +115,19 @@ export function useResolveVehicleNotice(vehicleId: string) {
 }
 
 /** Adds the campaign task of an open campaign or recall notice to a workshop order. */
+export function addNoticeTask(orderId: string, noticeId: string) {
+  return requestNotice<{ id: string }>(
+    `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
+    { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
+    'Failed to add campaign task',
+  )
+}
+
 export function useAddNoticeTask(vehicleId: string, orderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...vehicleNoticeKeys.all, 'add-task'],
-    mutationFn: (noticeId: string) =>
-      requestNotice<{ id: string }>(
-        `/api/workshop/orders/${encodeURIComponent(orderId)}/notice-tasks`,
-        { method: 'POST', body: JSON.stringify({ notice_id: noticeId }) },
-        'Failed to add campaign task',
-      ),
+    mutationFn: (noticeId: string) => addNoticeTask(orderId, noticeId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vehicleNoticeKeys.forVehicle(vehicleId) })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.all })

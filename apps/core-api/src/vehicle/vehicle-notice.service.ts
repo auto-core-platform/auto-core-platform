@@ -21,8 +21,12 @@ import type {
   ResolveVehicleNoticeDto,
   UpdateVehicleNoticeDto,
 } from './dto/vehicle-notice.dto.js';
+import {
+  openNoticeScope,
+  openNoticeStateFilter,
+  summarizeOpenNoticeActions,
+} from './vehicle-notice-open.query.js';
 import { writeNoticeAudit } from './vehicle-notice-audit.js';
-import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import {
   NOTICE_ORDER_SELECT,
   toNoticeResponse,
@@ -111,20 +115,12 @@ export class VehicleNoticeService {
     const tenantId = await this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const scope = openNoticeScope(tenantId, query);
     const where: Prisma.VehicleNoticeWhereInput = {
-      tenant_id: tenantId,
-      status: VehicleNoticeStatus.OPEN,
-      type: query.type
-        ? VehicleNoticeType[query.type]
-        : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
-      ...(query.external_ref
-        ? {
-            external_ref: { contains: query.external_ref, mode: 'insensitive' },
-          }
-        : {}),
-      ...openNoticeVehicleFilter(query),
+      ...scope,
+      ...openNoticeStateFilter(query.state),
     };
-    const [rows, total] = await Promise.all([
+    const [rows, total, summary] = await Promise.all([
       this.prisma.vehicleNotice.findMany({
         where,
         include: {
@@ -144,6 +140,12 @@ export class VehicleNoticeService {
         take: limit,
       }),
       this.prisma.vehicleNotice.count({ where }),
+      summarizeOpenNoticeActions(
+        this.prisma,
+        // The overview ignores the selected action so the other cards stay available.
+        openNoticeScope(tenantId, { ...query, action_ref: undefined }),
+        query.state,
+      ),
     ]);
     return {
       data: rows.map((row) => ({
@@ -153,6 +155,8 @@ export class VehicleNoticeService {
       total,
       page,
       limit,
+      actions: summary.actions,
+      actions_total: summary.actions_total,
     };
   }
 
