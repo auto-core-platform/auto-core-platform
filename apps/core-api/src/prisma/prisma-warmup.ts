@@ -39,13 +39,13 @@ async function runWarmup(client: WarmupClient): Promise<void> {
   });
 }
 
-function timeoutAfter(ms: number): { promise: Promise<never>; clear: () => void } {
+function timeoutAfter(ms: number): {
+  promise: Promise<never>;
+  clear: () => void;
+} {
   let timer: NodeJS.Timeout | undefined;
   const promise = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`timed out after ${ms} ms`)),
-      ms,
-    );
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms);
     timer.unref?.();
   });
   return { promise, clear: () => clearTimeout(timer) };
