@@ -41,6 +41,10 @@ function stub(
             workshop_estimate_version_id: `v${i}`,
             total_over_threshold: false,
             new_work_lines: storedNewWork,
+            notified_at: null,
+            notified_amount_gross: null,
+            customer_reaction: null,
+            is_open: true,
             detected_total_gross: new Prisma.Decimal('192.00'),
           }))
         : [],
@@ -85,7 +89,7 @@ describe('refreshSiteOverrunState', () => {
       }),
     );
     expect(prisma.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
-      where: { id: 'o0', tenant_id: 'tenant-1' },
+      where: { id: 'o0', tenant_id: 'tenant-1', customer_reaction: null },
       data: expect.objectContaining({ total_over_threshold: true }),
     });
   });

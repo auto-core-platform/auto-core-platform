@@ -9,6 +9,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopEstimateOverrunWarning } from './workshop-estimate-overrun.helpers.js';
+import { isOverrunOpen } from './workshop-estimate-overrun-tracking.helpers.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import {
   ORDER_LINES_SELECT,
@@ -63,6 +64,8 @@ type Detection = {
 type Chunk = Awaited<ReturnType<typeof loadChunk>>;
 type StoredUpdate = {
   id: string;
+  /** The reaction that was read: a notice written meanwhile is not overwritten with a stale marker. */
+  reaction: Prisma.WorkshopEstimateOverrunWhereInput['customer_reaction'];
   data: Prisma.WorkshopEstimateOverrunUpdateManyMutationInput;
 };
 
@@ -86,7 +89,11 @@ async function refreshChunk(
   }
   for (const update of updates) {
     await prisma.workshopEstimateOverrun.updateMany({
-      where: { id: update.id, tenant_id: scope.tenantId },
+      where: {
+        id: update.id,
+        tenant_id: scope.tenantId,
+        customer_reaction: update.reaction,
+      },
       data: update.data,
     });
   }
@@ -143,6 +150,10 @@ async function loadChunk(
         total_over_threshold: true,
         new_work_lines: true,
         detected_total_gross: true,
+        notified_at: true,
+        notified_amount_gross: true,
+        customer_reaction: true,
+        is_open: true,
       },
     }),
   ]);
@@ -181,14 +192,18 @@ function planChunk(
     }
     const totalOver = warning?.total_over_threshold ?? false;
     const newLines = warning?.new_work_lines ?? false;
+    const isOpen = isOverrunOpen(warning, row);
     const unchanged =
       row.total_over_threshold === totalOver &&
       row.new_work_lines === newLines &&
-      row.detected_total_gross.equals(currentGross);
+      row.detected_total_gross.equals(currentGross) &&
+      row.is_open === isOpen;
     if (!unchanged) {
       updates.push({
         id: row.id,
+        reaction: row.customer_reaction,
         data: {
+          is_open: isOpen,
           total_over_threshold: totalOver,
           new_work_lines: newLines,
           detected_total_gross: currentGross,
