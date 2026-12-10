@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +11,7 @@ import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
 import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
 import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
+import { registerDefaults } from './quick-register-prefill'
 
 /** A required text field counts as filled only with non-blank content. */
 const isFilled = (value: string | undefined) => Boolean(value?.trim())
@@ -20,7 +22,8 @@ import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN } from '@/componen
 interface QuickRegisterDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
-    defaultVin?: string
+    /** Current search term; opening the dialog prefills VIN, plate or last name from it. */
+    searchTerm?: string
     /** Continues with the vehicle that already exists (e.g. starts the service for it). */
     onUseExistingVehicle?: (vehicle: { id: string, description: string, customerId: string }) => void
 }
@@ -67,19 +70,21 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
     else toast.error(t('quickRegister.error'))
 }
 
-export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
+export function QuickRegisterDialog({ open, onOpenChange, searchTerm, onUseExistingVehicle }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
     const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
-        defaultValues: {
-            vin: defaultVin || '',
-            year: '' as unknown as number,
-        }
+        defaultValues: registerDefaults(searchTerm)
     })
+
+    useEffect(() => {
+        if (open) reset(registerDefaults(searchTerm))
+    }, [open, searchTerm, reset])
 
     const yearMessages = {
         required: t('quickRegister.yearRequired'),
         range: t('quickRegister.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
     }
+
 
     const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
