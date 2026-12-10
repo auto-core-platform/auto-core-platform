@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { collectFlowErrors } from './helpers/flow-errors'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-est-smoke'
@@ -70,6 +71,30 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     const customer = createMockCustomer()
     const customerState = { contact_email_ok: false }
     const state: MockEstimateState = { versions: [] }
+    const flowErrors = collectFlowErrors(page)
+
+    // Side panels of the order page that this flow does not exercise answer empty, so any real error stands out.
+    const emptyPanels: Array<[string | RegExp, unknown]> = [
+      ['/api/finance/settings', {}],
+      ['/api/me/sites', []],
+      ['/api/saved-views', []],
+      ['/api/settings/catalog-providers', []],
+      [/\/api\/tyre-sets\/by-vehicle\/.*/, []],
+      [/\/api\/vehicles\/veh-123(\?.*)?$/, {}],
+      [/\/api\/vehicles\/veh-123\/(inspection-records|notices)(\?.*)?$/, []],
+      ['/api/workshop-orders/inspection-device-sources', []],
+      [/\/api\/workshop-orders\/order-est-smoke\/(measurements|tyre-measurements(\/media)?)(\?.*)?$/, { data: [] }],
+      [`/api/workshop/orders/${ORDER_ID}/mechanic-findings`, { data: [] }],
+      ['/api/workshop/resources', { mechanics: [], bays: [] }],
+    ]
+    for (const [path, body] of emptyPanels) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+      })
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/communications`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    })
 
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
@@ -177,6 +202,11 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     const sendDialog = page.getByRole('dialog')
     await sendDialog.getByRole('checkbox', { name: CONTACT_CONFIRMATION }).check()
     await expect(sendDialog.getByRole('button', { name: 'Drucken und aushändigen' })).toBeVisible()
+    const dialogBox = await sendDialog.boundingBox()
+    for (const name of ['Abbrechen', 'Per E-Mail senden', 'Drucken und aushändigen']) {
+      const box = await sendDialog.getByRole('button', { name }).boundingBox()
+      expect(box && dialogBox && box.x >= dialogBox.x && box.x + box.width <= dialogBox.x + dialogBox.width).toBe(true)
+    }
     await testInfo.attach('estimate-send-dialog-two-ways-de', { body: await page.screenshot(), contentType: 'image/png' })
     await sendDialog.getByRole('button', { name: 'Per E-Mail senden' }).click()
     await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
@@ -204,5 +234,8 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     const download = page.waitForEvent('download')
     await page.getByTestId('estimate-version-2').getByRole('button', { name: 'PDF herunterladen' }).click()
     expect((await download).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
+
+    // No console, page or API errors in the whole flow.
+    expect(flowErrors).toEqual([])
   })
 })

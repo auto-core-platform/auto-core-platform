@@ -55,19 +55,19 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
   const updateCustomer = useUpdateCustomer()
   const [emailConfirmed, setEmailConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [working, setWorking] = useState(false)
+  const [working, setWorking] = useState<EstimateSendChannel | null>(null)
 
   const email = (customerQuery.data?.email ?? customer?.email ?? '').trim()
   const hasEmail = email.length > 0
   const contactConfirmedOnServer = customerQuery.data?.contact_email_ok === true
   const needsConfirmation = hasEmail && !contactConfirmedOnServer
-  const busy = working || isSending
+  const busy = working !== null || isSending
   const canPrint = !busy
   const canEmail = !busy && hasEmail && !customerQuery.isLoading && !(needsConfirmation && !emailConfirmed)
 
   const handleSend = async (channel: EstimateSendChannel) => {
     setError(null)
-    setWorking(true)
+    setWorking(channel)
     try {
       if (channel === 'EMAIL' && needsConfirmation && customer) {
         await updateCustomer.mutateAsync({ id: customer.id, data: { contact_email_ok: true } })
@@ -76,7 +76,7 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
     } catch (sendError: unknown) {
       setError(describeSendError(sendError))
     } finally {
-      setWorking(false)
+      setWorking(null)
     }
   }
 
@@ -122,15 +122,15 @@ function EstimateSendDialogBody({ version, customer, isSending, onSend, onClose 
         )}
       </div>
 
-      <DialogFooter className='gap-2'>
-        <Button variant='outline' onClick={onClose} disabled={busy}>
+      <DialogFooter className='sm:flex-wrap sm:space-x-0 sm:gap-2'>
+        <Button variant='outline' className='min-h-11' onClick={onClose} disabled={busy}>
           {t('estimateSend.cancel')}
         </Button>
         <Button variant='outline' className='min-h-11' onClick={() => void handleSend('EMAIL')} disabled={!canEmail}>
-          {t('estimateSend.sendEmail')}
+          {working === 'EMAIL' ? t('estimateSend.sending') : t('estimateSend.sendEmail')}
         </Button>
         <Button className='min-h-11' onClick={() => void handleSend('IN_PERSON')} disabled={!canPrint}>
-          {busy ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
+          {working === 'IN_PERSON' ? t('estimateSend.sending') : t('estimateSend.printHandOver')}
         </Button>
       </DialogFooter>
     </DialogContent>
