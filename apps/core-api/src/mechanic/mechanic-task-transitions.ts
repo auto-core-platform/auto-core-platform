@@ -1,3 +1,8 @@
+import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import {
+  appendWorkshopOrderStatusChangedDomainEvent,
+  appendWorkshopOrderStatusChangedIfSited,
+} from '../workshop/workshop-domain-event.helpers.js';
 import { ConflictException } from '@nestjs/common';
 import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import {
@@ -155,30 +160,69 @@ export async function startLaborAndTransitionTask(
   });
 }
 
+/** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
+async function assertOrderNotCancelled(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
+  // site-scope-exempt: status probe of the order whose task the caller already resolved in this transaction
+  const latest = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId },
+    select: { status: true },
+  });
+  if (latest?.status === WorkshopOrderStatus.CANCELLED) {
+    throw new ConflictException('Workshop order is cancelled.');
+  }
+}
+
 /**
  * Ensures the parent order is IN_PROGRESS when task work begins.
  */
 export async function ensureOrderInProgress(
   tx: Prisma.TransactionClient,
+  domainEventStore: DomainEventStoreService,
   tenantId: string,
   orderId: string,
 ): Promise<void> {
-  await tx.workshopOrder.updateMany({
+  const notStarted = {
+    NOT: {
+      status: {
+        in: [
+          WorkshopOrderStatus.IN_PROGRESS,
+          WorkshopOrderStatus.COMPLETED,
+          WorkshopOrderStatus.INVOICED,
+          WorkshopOrderStatus.CANCELLED,
+        ],
+      },
+    },
+  };
+  // Only the event needs a site (domain_events.site_id is required); the status moves for every order.
+  const sited = await tx.workshopOrder.findFirst({
     where: {
       id: orderId,
       tenant_id: tenantId,
-      NOT: {
-        status: {
-          in: [
-            WorkshopOrderStatus.IN_PROGRESS,
-            WorkshopOrderStatus.COMPLETED,
-            WorkshopOrderStatus.INVOICED,
-          ],
-        },
-      },
+      site_id: { not: null },
+      ...notStarted,
     },
+    select: { status: true, site_id: true },
+  });
+  const moved = await tx.workshopOrder.updateMany({
+    where: { id: orderId, tenant_id: tenantId, ...notStarted },
     data: { status: WorkshopOrderStatus.IN_PROGRESS },
   });
+  if (moved.count === 0) {
+    await assertOrderNotCancelled(tx, tenantId, orderId);
+  }
+  if (moved.count > 0 && sited?.site_id) {
+    await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
+      tenantId,
+      siteId: sited.site_id,
+      orderId,
+      fromStatus: sited.status,
+      toStatus: WorkshopOrderStatus.IN_PROGRESS,
+    });
+  }
 }
 
 export interface CompleteLaborAndTaskParams {
@@ -203,6 +247,7 @@ export interface CompleteLaborAndTaskParams {
 export async function completeLaborAndTask(
   tx: Prisma.TransactionClient,
   vehicleLedger: VehicleLedgerService,
+  domainEventStore: DomainEventStoreService,
   params: CompleteLaborAndTaskParams,
 ): Promise<void> {
   const { tenantId, taskId, orderId, openEntryId, allOtherTasksDone } = params;
@@ -295,6 +340,13 @@ export async function completeLaborAndTask(
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
     if (completed.count > 0) {
+      await appendWorkshopOrderStatusChangedIfSited(tx, domainEventStore, {
+        tenantId,
+        siteId: params.siteId,
+        orderId,
+        fromStatus: WorkshopOrderStatus.IN_PROGRESS,
+        toStatus: WorkshopOrderStatus.COMPLETED,
+      });
       await vehicleLedger.completeStockPrep(
         tx,
         tenantId,

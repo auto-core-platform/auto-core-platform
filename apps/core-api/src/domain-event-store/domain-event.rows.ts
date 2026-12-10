@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { EstimateApprovalDecision, Prisma } from '@prisma/client';
+import type {
+  EstimateApprovalDecision,
+  Prisma,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import {
   DOMAIN_EVENT_SCHEMA_VERSION,
   DOMAIN_EVENT_TYPES,
@@ -88,5 +92,72 @@ export function workshopOrderReadyOccurrenceKey(occurrenceId: string): string {
   return buildDomainEventOccurrenceKey(
     DOMAIN_EVENT_TYPES.workshopOrderReadyV1,
     occurrenceId,
+  );
+}
+
+/** Ids and status only: no customer, vehicle or address data reaches a webhook body (ADR-0042 section 10). */
+export function buildWorkshopOrderStatusChangedPayload(input: {
+  fromStatus: WorkshopOrderStatus;
+  toStatus: WorkshopOrderStatus;
+}): Prisma.InputJsonObject {
+  return { from_status: input.fromStatus, to_status: input.toStatus };
+}
+
+export type WorkshopOrderSlot = {
+  bayId: string | null;
+  startAt: Date | null;
+  endAt: Date | null;
+};
+
+function slotJson(slot: WorkshopOrderSlot) {
+  return {
+    bay_id: slot.bayId,
+    start_at: slot.startAt?.toISOString() ?? null,
+    end_at: slot.endAt?.toISOString() ?? null,
+  };
+}
+
+/** Previous and new slot (bay id and times) only. */
+export function buildWorkshopOrderRescheduledPayload(input: {
+  previous: WorkshopOrderSlot;
+  current: WorkshopOrderSlot;
+}): Prisma.InputJsonObject {
+  return {
+    previous: slotJson(input.previous),
+    current: slotJson(input.current),
+  };
+}
+
+/** A status can recur (a new task reopens a completed order), so every change gets its own id. */
+export function workshopOrderStatusChangedOccurrenceKey(
+  changeId: string,
+): string {
+  return buildDomainEventOccurrenceKey(
+    DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1,
+    changeId,
+  );
+}
+
+export function workshopOrderRescheduledOccurrenceKey(
+  rescheduleId: string,
+): string {
+  return buildDomainEventOccurrenceKey(
+    DOMAIN_EVENT_TYPES.workshopOrderRescheduledV1,
+    rescheduleId,
+  );
+}
+
+/** The status the order left; the envelope carries the order id. */
+export function buildWorkshopOrderCancelledPayload(input: {
+  fromStatus: WorkshopOrderStatus;
+}): Prisma.InputJsonObject {
+  return { from_status: input.fromStatus };
+}
+
+/** CANCELLED is terminal, so an order is cancelled at most once. */
+export function workshopOrderCancelledOccurrenceKey(orderId: string): string {
+  return buildDomainEventOccurrenceKey(
+    DOMAIN_EVENT_TYPES.workshopOrderCancelledV1,
+    orderId,
   );
 }

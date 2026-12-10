@@ -15,7 +15,7 @@ import {
 export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     description:
-      'Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED).',
+      'Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED).',
   })
   @IsOptional()
   @Matches(/^[A-Z_]+(,[A-Z_]+)*$/)

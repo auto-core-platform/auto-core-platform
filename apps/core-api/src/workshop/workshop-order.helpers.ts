@@ -94,6 +94,9 @@ export function assertOrderEditable(order: {
   if (order.status === WorkshopOrderStatus.INVOICED) {
     throw new BadRequestException('Workshop order is already invoiced');
   }
+  if (order.status === WorkshopOrderStatus.CANCELLED) {
+    throw new BadRequestException('Workshop order is cancelled');
+  }
   if (
     order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
     order.status === WorkshopOrderStatus.COMPLETED
