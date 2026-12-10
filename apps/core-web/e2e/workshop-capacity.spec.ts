@@ -352,6 +352,60 @@ test.describe('Workshop capacity week board', () => {
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
   })
 
+  test('AUT-1908: WHEN next week is opened, an order chip visited and back/reload used THEN the week stays in the URL', async ({ page }, testInfo) => {
+    // Same demo orders in every week, so a chip is clickable in the shifted week.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+      const weekStart = new URL(route.request().url()).searchParams.get('weekStart') ?? '2026-10-12'
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...buildWeek('2026-10-12'), weekStart }),
+      })
+    })
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    await page.getByRole('button', { name: C.page.nextWeek }).click()
+    await expect(page).toHaveURL(/\/workshop\/capacity\?week=2026-10-19$/)
+    await expect(page.getByText(/19\.\s+Okt\.?\s+2026\s+–/)).toBeVisible()
+
+    await page.getByRole('link', { name: /WO-DEMO-101/ }).first().click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/demo-101/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\?week=2026-10-19$/)
+    await expect(page.getByText(/19\.\s+Okt\.?\s+2026\s+–/)).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByText(/19\.\s+Okt\.?\s+2026\s+–/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: C.page.title, exact: true })).toBeVisible()
+
+    await testInfo.attach('capacity-week-kept-after-back-reload-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1908: WHEN a date is typed in the jump field THEN the week of that date is shown (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const requested: string[] = []
+    await setupCapacityRoutes(page, requested)
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    const jump = page.getByTestId('capacity-jump-date')
+    await jump.fill('02.12.2026')
+    await expect(page).toHaveURL(/\?week=2026-11-30$/)
+    await expect(page.getByText(/30\.\s+Nov\.?\s+2026\s+–/)).toBeVisible()
+    await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-11-30'))).toBe(true)
+    expect((await jump.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expectNoPageScroll(page)
+
+    await testInfo.attach('capacity-jump-to-date-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {
     const consoleErrors: string[] = []
     const failedResponses: string[] = []
