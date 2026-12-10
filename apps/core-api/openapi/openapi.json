@@ -8877,7 +8877,7 @@
     },
     "/api/public/estimate-approvals/{token}": {
       "get": {
-        "description": "Repeatable and read-only. It never consumes the token. Answers only while the estimate can still be decided.",
+        "description": "Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.",
         "operationId": "PublicEstimateApprovalController_read",
         "parameters": [
           {
@@ -8900,7 +8900,7 @@
             "description": "The estimate can no longer be decided."
           },
           "410": {
-            "description": "The link has expired or was used."
+            "description": "The link or estimate expired, or a new version replaced the estimate."
           },
           "429": {
             "description": "Too many requests."
@@ -42273,6 +42273,40 @@
           "updatedAt"
         ]
       },
+      "BoardCompletedOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/BoardVehicleDto"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Last order update, used as the completion time."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "vehicle",
+          "completedAt"
+        ]
+      },
       "BoardActiveResponseDto": {
         "type": "object",
         "properties": {
@@ -42281,10 +42315,18 @@
             "items": {
               "$ref": "#/components/schemas/BoardOrderDto"
             }
+          },
+          "completed": {
+            "description": "Completed orders without a live invoice (ready for pickup); not assignable.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardCompletedOrderDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "completed"
         ]
       },
       "AssignBoardDto": {
@@ -56998,6 +57040,31 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferLineBinAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "QA-BIN-MAIN-01"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string",
+            "example": "5.000"
+          }
+        },
+        "required": [
+          "locationId",
+          "code",
+          "name",
+          "qty"
+        ]
+      },
       "StockTransferLineResponseDto": {
         "type": "object",
         "properties": {
@@ -57062,6 +57129,19 @@
           "toBinName": {
             "type": "string",
             "nullable": true
+          },
+          "availableQty": {
+            "type": "string",
+            "nullable": true,
+            "example": "5.000",
+            "description": "Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members."
+          },
+          "availableByBin": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockTransferLineBinAvailabilityDto"
+            }
           }
         },
         "required": [
@@ -57079,7 +57159,9 @@
           "fromBinCode",
           "fromBinName",
           "toBinCode",
-          "toBinName"
+          "toBinName",
+          "availableQty",
+          "availableByBin"
         ]
       },
       "StockTransferResponseDto": {
@@ -62124,6 +62206,7 @@
               "workshop_order",
               "mechanic_task",
               "appointment",
+              "booking_request",
               "estimate",
               "sales_order",
               "vehicle_sale",
@@ -62208,6 +62291,7 @@
               "workshop_order",
               "mechanic_task",
               "appointment",
+              "booking_request",
               "estimate",
               "sales_order",
               "vehicle_sale",
