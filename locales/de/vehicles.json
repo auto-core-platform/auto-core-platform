@@ -149,12 +149,20 @@
     "contactedYes": "Kontaktiert: Ja",
     "contactedNo": "Kontaktiert: Nein",
     "contactedOlderThan": "Vor mehr als N Tagen",
+    "contactedNoAnswer": "Nicht erreicht",
+    "contactedDeclined": "Abgelehnt",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
     "obtainConsentHint": "Einwilligung beim nächsten Kontakt einholen",
     "statusOk": "OK",
     "statusDueSoon": "Bald fällig",
-    "statusOverdue": "Überfällig",
+    "statusOverdue": "Abgelaufen",
+    "statusInGrace": "In Nachfrist",
+    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft (ab 1 Monat vorher). In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
+    "statusInfoAria": "Status erklärt",
+    "graceRemaining_one": "noch {{count}} Tag",
+    "graceRemaining_other": "noch {{count}} Tage",
+    "graceLastDay": "nur noch heute",
     "statusUnknown": "Unbekannt",
     "vehicleRowAria": "Fahrzeug {{plate}}",
     "columns": {
@@ -162,6 +170,7 @@
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
       "dueMonth": "Fällig im Monat",
+      "graceEnd": "Spätestens bis",
       "status": "Status",
       "lastInspection": "Letzte Überprüfung",
       "lastContact": "Kontaktiert am / über",
@@ -220,10 +229,9 @@
     "windowAria": "Zeitraum",
     "windowDays": "{{count}} Tage",
     "windowExpired": "Abgelaufen (30 Tage)",
-    "loadError": "Gewährleistungsfälligkeiten konnten nicht geladen werden.",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
-    "searchPlaceholder": "Fahrzeug, Kunde oder Frist",
+    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde, Frist",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
@@ -284,6 +292,8 @@
     "engineCode": "Motorcode",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
+    "yearHint": "Pflicht. Kommt aus der Erstzulassung, falls eingetragen.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Kunde",
@@ -297,7 +307,6 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "yearInvalid": "Baujahr als ganze Zahl von 1900 bis 2100 angeben",
     "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
   "pickerlSection": {
@@ -377,12 +386,18 @@
     "b2b": "B2B – Gewährleistung laut Vertrag",
     "dataUnknown": "Gewährleistungsdaten unbekannt.",
     "noSale": "Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.",
+    "saleLink": "Verkauf {{number}}",
+    "invoiceLink": "Rechnung",
+    "invoiceLinkNumber": "Rechnung {{number}}",
     "repairsNote": "Verlängerungen durch Reparaturen werden nicht erfasst.",
     "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Basisfrist bis {{date}}",
     "presumption": "Vermutungsfrist bis {{date}}",
+    "shortened": "Verkürzt auf 1 Jahr (vereinbart)",
+    "warranty_one": "Garantie {{count}} Monat",
+    "warranty_other": "Garantie {{count}} Monate",
     "expired": "Abgelaufen"
   },
   "dashboardWidgets": {
@@ -474,13 +489,36 @@
     "filters": {
       "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
-      "make": "Marke"
+      "make": "Marke",
+      "state": "Status"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}",
+    "summaryTitle": "Je Aktion",
+    "total": "Treffer: {{count}}",
+    "noRef": "Ohne Code",
+    "summaryDue": "Fällig {{date}}",
+    "progress": "Erledigt {{done}} von {{total}}",
+    "selectAction": "Fälle der Aktion {{name}} anzeigen",
+    "counts": {
+      "total": "Fahrzeuge",
+      "open": "Offen",
+      "planned": "Geplant",
+      "done": "Erledigt",
+      "dismissed": "Verworfen"
+    },
+    "states": {
+      "active": "Offen + geplant",
+      "OPEN": "Offen",
+      "PLANNED": "Geplant",
+      "DONE": "Erledigt",
+      "DISMISSED": "Verworfen"
+    },
+    "emptyState": "Keine Fälle für diese Filter.",
+    "moreActions": "{{shown}} von {{total}} Aktionen angezeigt. Mit Suche oder Code eingrenzen.",
     "due": {
       "on": "Fällig am {{date}}",
       "mileage": "Fällig bei {{mileage}}",

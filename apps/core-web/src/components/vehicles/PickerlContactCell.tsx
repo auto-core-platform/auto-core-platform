@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+export type PickerlContactOutcome = 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
 export type PickerlContactChannel = 'PHONE' | 'EMAIL' | 'SMS' | 'IN_PERSON' | 'POST'
 
 function ChannelIcon({ channel }: { channel: PickerlContactChannel }) {
@@ -27,6 +28,7 @@ export function PickerlContactCell({
   actorName,
   note,
   followUpOn,
+  outcome,
   emDash,
   dimmed,
 }: {
@@ -35,6 +37,7 @@ export function PickerlContactCell({
   actorName: string | null
   note?: string | null
   followUpOn?: string | null
+  outcome?: PickerlContactOutcome | null
   emDash: string
   dimmed?: boolean
 }) {
@@ -67,6 +70,14 @@ export function PickerlContactCell({
             {t('pickerlDue.followUpLabel', { date: formatDate(followUpOn) })}
           </span>
         ) : null}
+        {outcome && (
+          <span
+            data-testid="pickerl-contact-outcome"
+            className="mt-1 block w-fit rounded-md border px-1.5 py-0.5 text-xs font-medium"
+          >
+            {t(`pickerlDue.contactDialog.outcomes.${outcome}`)}
+          </span>
+        )}
       </span>
     </div>
   )

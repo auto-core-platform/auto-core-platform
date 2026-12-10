@@ -10,7 +10,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
-import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import {
+  assertAssignableBoardResources,
+  currentScheduleSelect,
+  resolveSiteToday,
+  worksAtSite,
+} from './workshop-board-assign.helpers.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -40,9 +45,14 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
-    const [mechanics, bays] = await Promise.all([
+    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
-        where: { tenant_id: tenantId, role: 'MECHANIC', is_active: true },
+        where: {
+          tenant_id: tenantId,
+          role: 'MECHANIC',
+          is_active: true,
+        },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
         select: {
           id: true,
@@ -50,6 +60,7 @@ export class WorkshopBoardService {
           role: true,
           is_active: true,
           sort_order: true,
+          workSchedules: currentScheduleSelect(today),
         },
       }),
       this.prisma.bay.findMany({
@@ -58,6 +69,10 @@ export class WorkshopBoardService {
         select: { id: true, name: true, is_active: true, sort_order: true },
       }),
     ]);
+
+    const mechanics = candidates.filter((m) =>
+      worksAtSite(m.workSchedules, siteId),
+    );
 
     return {
       mechanics: mechanics.map((m) => ({

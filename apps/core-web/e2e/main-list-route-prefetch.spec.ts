@@ -198,7 +198,10 @@ test.describe('AUT-983: main-list route chunk prefetch', () => {
     await woLink.scrollIntoViewIfNeeded()
     await woLink.click()
 
-    await expect(page.locator('#main-content [aria-busy="true"]')).toBeVisible({ timeout: 1000 })
+    // While the workshop locale bundle loads, LazyNamespaceLayout commits a list skeleton. When the
+    // gated route chunk then suspends, the route Suspense boundary hides that copy with display: none
+    // and shows its own fallback. Only the visible one counts.
+    await expect(page.locator('#main-content [aria-busy="true"]').filter({ visible: true })).toBeVisible({ timeout: 1000 })
     await expect(page.locator('#main-content .animate-pulse:visible').first()).toBeVisible({ timeout: 1000 })
     releaseWoChunk()
   })

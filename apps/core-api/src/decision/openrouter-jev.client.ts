@@ -5,6 +5,7 @@ import {
   DECISION_USE_CASES,
   OPENROUTER_JEV_DEFAULT_MODEL,
 } from './decision.constants.js';
+import type { DecisionProviderOptions } from './decision-provider.js';
 import type { DecisionChoiceInput, DecisionResult } from './decision.types.js';
 
 export const OPENROUTER_DECISIONS_URL =
@@ -89,7 +90,10 @@ export class OpenRouterJevClient {
     return Boolean(this.apiKey);
   }
 
-  async decide(input: DecisionChoiceInput): Promise<DecisionResult> {
+  async decide(
+    input: DecisionChoiceInput,
+    options?: DecisionProviderOptions,
+  ): Promise<DecisionResult> {
     if (!this.apiKey) {
       throw new OpenRouterJevHttpError(
         503,
@@ -121,9 +125,8 @@ export class OpenRouterJevClient {
     assertInputSizeWithinLimit(estimated_input_tokens);
 
     const started = Date.now();
-    const response = await this.postWithRetry(body);
+    const payload = await this.postWithRetry(body, options?.signal);
     const latency_ms = Date.now() - started;
-    const payload = (await response.json()) as unknown;
     const choice = extractChoiceAnswer(payload);
     const raw_ref =
       extractResponseId(payload) ??
@@ -144,23 +147,36 @@ export class OpenRouterJevClient {
     };
   }
 
-  private async postWithRetry(body: unknown): Promise<Response> {
+  private async postWithRetry(
+    body: unknown,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
     try {
-      return await this.postOnce(body);
+      return await this.postOnce(body, signal);
     } catch (error) {
+      if (signal?.aborted) {
+        throw error;
+      }
       if (error instanceof OpenRouterJevTimeoutError) {
-        return await this.postOnce(body);
+        return await this.postOnce(body, signal);
       }
       if (error instanceof OpenRouterJevHttpError && error.status >= 500) {
-        return await this.postOnce(body);
+        return await this.postOnce(body, signal);
       }
       throw error;
     }
   }
 
-  private async postOnce(body: unknown): Promise<Response> {
+  /** The timer covers headers and body, so a stalled body ends in a timeout too. */
+  private async postOnce(
+    body: unknown,
+    external?: AbortSignal,
+  ): Promise<unknown> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const signal = external
+      ? AbortSignal.any([controller.signal, external])
+      : controller.signal;
     try {
       const response = await this.fetchImpl(OPENROUTER_DECISIONS_URL, {
         method: 'POST',
@@ -169,7 +185,7 @@ export class OpenRouterJevClient {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
-        signal: controller.signal,
+        signal,
       });
       if (!response.ok) {
         throw new OpenRouterJevHttpError(
@@ -177,9 +193,9 @@ export class OpenRouterJevClient {
           `OpenRouter decisions request failed with status ${response.status}`,
         );
       }
-      return response;
+      return (await response.json()) as unknown;
     } catch (error) {
-      if (isAbortError(error)) {
+      if (isAbortError(error) && !external?.aborted) {
         throw new OpenRouterJevTimeoutError();
       }
       throw error;
