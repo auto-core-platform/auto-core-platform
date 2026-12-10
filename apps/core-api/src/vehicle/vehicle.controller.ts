@@ -58,7 +58,8 @@ function findAllVehiclesOffset(
   vehicleService: VehicleService,
   query: FindAllVehiclesQueryDto,
 ) {
-  const { search, page, pageSize, sortField, sortDirection } = query;
+  const { search, page, pageSize, sortField, sortDirection, vehicleKind } =
+    query;
   const integerPattern = /^\d+$/;
   const isInvalidPage =
     page !== undefined &&
@@ -86,6 +87,7 @@ function findAllVehiclesOffset(
     pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
     sortField,
     sortDirection: sortDirection ? sortDirection : undefined,
+    vehicleKind,
   });
 }
 
@@ -144,6 +146,13 @@ export class VehicleController {
     required: false,
     description: 'Larger values are clamped to 50.',
     schema: { type: 'integer', minimum: 1, maximum: 50 },
+  })
+  @ApiQuery({
+    name: 'vehicleKind',
+    required: false,
+    description:
+      'Vehicle kind: customer, stock (dealer stock) or all (default).',
+    schema: { type: 'string', enum: ['customer', 'stock', 'all'] },
   })
   @ApiQuery({ name: 'sortField', required: false, schema: { type: 'string' } })
   @ApiQuery({

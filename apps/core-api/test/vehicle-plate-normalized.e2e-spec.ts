@@ -112,7 +112,7 @@ describe('Vehicle plate_normalized (e2e)', () => {
         select: { plate: true, plate_normalized: true },
       });
     expect(await read()).toEqual({
-      plate: 'w 7-7.7 x',
+      plate: 'W 7-7.7 X',
       plate_normalized: 'W777X',
     });
 
@@ -121,6 +121,6 @@ describe('Vehicle plate_normalized (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ plate: 'g-1 b' })
       .expect(200);
-    expect(await read()).toEqual({ plate: 'g-1 b', plate_normalized: 'G1B' });
+    expect(await read()).toEqual({ plate: 'G-1 B', plate_normalized: 'G1B' });
   });
 });

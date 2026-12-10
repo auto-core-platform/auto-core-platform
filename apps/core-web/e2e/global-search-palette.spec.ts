@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockCustomerDetailResponse,
+  createMockListResponse,
+  createMockStockTransfer,
   createMockWorkshopOrder,
 } from './utils/mock-factories';
 
@@ -84,6 +86,16 @@ async function mockSearch(
       body: groups.map((group) => `${JSON.stringify(group)}\n`).join(''),
     });
   });
+}
+
+/** Console errors, page errors, failed API requests and search responses >= 400 of the flow. */
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && !message.text().startsWith('Failed to load resource') && errors.push(message.text()));
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('requestfailed', (request) => request.url().includes('/api/') && errors.push(`${request.method()} ${request.url()}`));
+  page.on('response', (response) => response.status() >= 400 && response.url().includes('/api/search') && errors.push(`${response.status()} ${response.url()}`));
+  return errors;
 }
 
 async function openPalette(page: Page) {
@@ -542,6 +554,75 @@ test.describe('AUT-663: global search palette', () => {
     }
   })
 
+  test('AUT-1685: WHEN Cmd+K searches TR-2026-0006 THEN the transfer hit opens its detail', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = []
+    const id = 'a0000000-0000-4000-8000-0000000000a6'
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${id}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockStockTransfer({ id, transferNumber: 'TR-2026-0006', fromSiteName: 'Wien', toSiteName: 'Graz' })),
+      }),
+    )
+    await mockSearch(page, requests, async () => [
+      {
+        type: 'stock_transfer',
+        results: [
+          { type: 'stock_transfer', id, title: 'TR-2026-0006', subtitle: 'REQUESTED · Wien → Graz', href: `/stock-transfers/${id}`, score: 1 },
+        ],
+      },
+    ])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('TR-2026-0006')
+    const option = page.getByRole('option', { name: /TR-2026-0006/ })
+    await expect(option.getByText('Angefragt · Wien → Graz')).toBeVisible()
+    expect(requests.at(-1)?.q).toBe('TR-2026-0006')
+    for (const [width, height] of [[1280, 812], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(option).toBeInViewport()
+      await testInfo.attach(`stock-transfer-hit-palette-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+    await input.press('Enter')
+    await expect(page).toHaveURL(new RegExp(`/stock-transfers/${id}$`))
+    await expect(page.getByText('TR-2026-0006').first()).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('stock-transfer-detail-after-palette-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1685: WHEN Cmd+K searches "Umlager" on the dashboard THEN "Neue Umlagerung" opens the create dialog', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await mockSearch(page, [], async () => [])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('Umlager')
+    const action = page.getByRole('option', { name: /Neue Umlagerung/ })
+    await expect(action).toBeVisible()
+    await testInfo.attach('new-stock-transfer-action-palette-de-dashboard', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await action.click()
+    await expect(page).toHaveURL(/\/stock-transfers\?action=stockTransfer\.create/)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async ({ q }) => {
@@ -630,5 +711,68 @@ test.describe('AUT-663: global search palette', () => {
 
     await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
     await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+  });
+
+  const MUSTERMANN = {
+    type: 'customer',
+    id: 'c0000000-0000-4000-8000-000000000010',
+    title: 'Max Mustermann',
+    subtitle: 'max@example.at',
+    href: '/customers/c0000000-0000-4000-8000-000000000010',
+    score: 0.3,
+    fuzzy: true,
+  };
+
+  for (const width of [1440, 375]) {
+    test(`AUT-1248: typo lists the customer under "Meinten Sie …" at ${width}px`, async ({ page }, testInfo) => {
+      await mockSearch(page, [], async () => [{ type: 'customer', results: [MUSTERMANN] }]);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+
+      const input = await openPalette(page);
+      await input.fill('Musterman');
+
+      const group = page.getByTestId('global-search-did-you-mean');
+      await expect(group.getByText('Meinten Sie …')).toBeVisible();
+      await expect(group.getByRole('option', { name: /Max Mustermann/ })).toBeVisible();
+      await expect(page.getByText(/Keine Teile, Kunden/)).toHaveCount(0);
+      await testInfo.attach(`aut-1248-did-you-mean-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await group.getByRole('option', { name: /Max Mustermann/ }).click();
+      await expect(page).toHaveURL(/\/customers\/c0000000-0000-4000-8000-000000000010$/);
+    });
+  }
+
+  test('AUT-1248: exact hits stay in their group and no "Meinten Sie …" group appears', async ({ page }, testInfo) => {
+    await mockSearch(page);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('muster');
+
+    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
+    await testInfo.attach('aut-1248-exact-hits-no-did-you-mean-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1248: no hit at all keeps the empty hint', async ({ page }, testInfo) => {
+    await mockSearch(page, [], async () => []);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('zzzzqq');
+
+    await expect(page.getByText(/Keine Teile, Kunden, Fahrzeuge/)).toBeVisible();
+    await expect(page.getByTestId('global-search-did-you-mean')).toHaveCount(0);
+    await testInfo.attach('aut-1248-empty-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

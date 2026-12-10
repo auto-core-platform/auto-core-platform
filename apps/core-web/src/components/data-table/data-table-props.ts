@@ -76,6 +76,8 @@ export type DataTableCoreProps<TData extends object> = {
   enableCsvExport?: boolean
   csvFileName?: string
   enableMobileCsvExport?: boolean
+  /** Width in px below which rows render as cards instead of a table (default 768, the phone breakpoint). */
+  listBelowWidth?: number
   /** Offset lists with several pages: CSV export of all matches (up to the row cap) instead of the current page. */
   exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode

@@ -31,6 +31,7 @@ const vendor = {
   name: 'Bosch',
   email: 'bosch@example.com',
   account_number: 'A-1',
+  is_active: true,
   createdAt: '2026-08-01T00:00:00.000Z',
   updatedAt: '2026-08-01T00:00:00.000Z',
 }
@@ -130,6 +131,22 @@ describe('PurchaseBillsPage row context Delete', () => {
 
     expect(screen.getByText(deFinance.purchaseBills.list.statusPartiallyPaid)).toBeInTheDocument()
     expect(screen.getByText(/Offen.*60,00/)).toBeInTheDocument()
+  })
+
+  it('WHEN a bill is posted THEN the list shows its internal number next to the vendor number', () => {
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [
+        makeBill({ id: 'bill-num', vendor_invoice_number: 'VB-004', invoice_number: 'ER-2026-0001', status: 'POSTED' }),
+        makeBill({ id: 'bill-draft2', vendor_invoice_number: 'VB-005' }),
+      ],
+      tableProps: { pageCount: 1, isLoading: false },
+    })
+
+    renderPage()
+
+    expect(screen.getByText('ER-2026-0001')).toBeInTheDocument()
+    expect(screen.getByText('VB-004')).toBeInTheDocument()
+    expect(screen.getByText(deFinance.columns.internalNumber)).toBeInTheDocument()
   })
 
   it('WHEN a posted unpaid bill is past due THEN the list shows the overdue badge, drafts and paid bills never do', () => {

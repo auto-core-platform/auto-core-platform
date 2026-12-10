@@ -3,6 +3,7 @@ import {
   findDefaultSalesOrders,
   findPaginatedSalesOrders,
   isSalesOrderFindManyArgs,
+  SALES_ORDER_INVOICE_SELECT,
   toPublicSalesOrder,
 } from './sales-order-query.helpers.js';
 
@@ -68,17 +69,34 @@ describe('sales-order-query.helpers', () => {
       ]);
       prisma.salesOrder.count.mockResolvedValue(1);
 
-      const result = await findPaginatedSalesOrders(prisma as never, 'tenant-1', {
-        where: { status: SalesOrderStatus.DRAFT },
-        skip: 0,
-        take: 10,
-      });
+      const result = await findPaginatedSalesOrders(
+        prisma as never,
+        'tenant-1',
+        {
+          where: { status: SalesOrderStatus.DRAFT },
+          skip: 0,
+          take: 10,
+        },
+      );
 
       expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { status: SalesOrderStatus.DRAFT, tenant_id: 'tenant-1' },
         }),
       );
+      expect(prisma.salesOrder.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            invoice: SALES_ORDER_INVOICE_SELECT,
+          }),
+        }),
+      );
+      expect(SALES_ORDER_INVOICE_SELECT.select).toEqual({
+        id: true,
+        invoice_number: true,
+        draft_number: true,
+        status: true,
+      });
       expect(result.total).toBe(1);
       expect(result.data[0].vehicle).not.toHaveProperty(
         'identity_resolution_generation',
@@ -98,7 +116,9 @@ describe('sales-order-query.helpers', () => {
     });
 
     it('filters by status when provided', async () => {
-      prisma.salesOrder.findMany.mockResolvedValue([{ id: 'so-1', vehicle: null }]);
+      prisma.salesOrder.findMany.mockResolvedValue([
+        { id: 'so-1', vehicle: null },
+      ]);
 
       const result = await findDefaultSalesOrders(
         prisma as never,

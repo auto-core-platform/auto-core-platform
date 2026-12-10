@@ -10,6 +10,7 @@ import {
   validateDocumentBrandTheme,
 } from '../document-branding/theme-v1.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
+import { resolvePrefixYear } from '../sales/helpers/invoice-number.helpers.js';
 import type { LegalEntitySellerRecord } from '../site/legal-entity-seller.validation.js';
 
 /** Invoice snapshots type the currency as the literal 'EUR', and no invoicing path writes another currency. */
@@ -248,7 +249,10 @@ export function toMcpNumberRanges(input: {
   ): McpNumberRange => ({
     document,
     year: null,
-    prefix: prefix ?? null,
+    prefix:
+      prefix === undefined
+        ? null
+        : resolvePrefixYear(prefix, input.calendarYear),
     next_number: next ?? null,
   });
   const finance = input.finance;

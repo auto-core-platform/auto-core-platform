@@ -53,8 +53,10 @@ import {
   mapToMechanicQueueItem,
   sortMechanicQueueItems,
   mapToMechanicTaskDetail,
+  sumLaborMinutes,
   type RunningTaskRecord,
 } from './mechanic-queue.mapper.js';
+import { ensureMechanicClockedIn } from './mechanic-attendance.js';
 import {
   closeLaborEntryAndTransitionTask,
   completeLaborAndTask,
@@ -123,6 +125,7 @@ export class MechanicExecutionService {
         workshop_order: {
           include: {
             vehicle: true,
+            bay: { select: { id: true, name: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -173,6 +176,7 @@ export class MechanicExecutionService {
         workshop_order: {
           include: {
             vehicle: true,
+            bay: { select: { id: true, name: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -199,7 +203,11 @@ export class MechanicExecutionService {
         employee_id: mechanicId,
         ended_at: null,
       },
-      select: { id: true },
+      select: { id: true, started_at: true },
+    });
+    const laborEntries = await this.prisma.laborEntry.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { started_at: true, ended_at: true },
     });
 
     const runningElsewhere =
@@ -249,6 +257,10 @@ export class MechanicExecutionService {
         task,
         openLaborEntry !== null,
         blockingLineIds,
+        {
+          startedAt: openLaborEntry?.started_at ?? null,
+          minutesTotal: sumLaborMinutes(laborEntries, new Date()),
+        },
         runningElsewhere,
         latestFinding,
       ),
@@ -300,6 +312,7 @@ export class MechanicExecutionService {
   async startTask(
     mechanicId: string,
     taskId: string,
+    clockIn = false,
   ): Promise<MechanicTaskDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
 
@@ -347,6 +360,11 @@ export class MechanicExecutionService {
       task.status === WorkshopTaskStatus.IN_PROGRESS;
 
     await this.prisma.$transaction(async (tx) => {
+      await ensureMechanicClockedIn(tx, {
+        tenantId,
+        employeeId: mechanicId,
+        clockIn,
+      });
       await startLaborAndTransitionTask(tx, {
         tenantId,
         taskId,
@@ -469,6 +487,11 @@ export class MechanicExecutionService {
       targetTask.status === WorkshopTaskStatus.IN_PROGRESS;
 
     const pushRowIds = await this.prisma.$transaction(async (tx) => {
+      await ensureMechanicClockedIn(tx, {
+        tenantId,
+        employeeId: mechanicId,
+        clockIn: dto.clockIn === true,
+      });
       // Close previous labor entry and transition previous task.
       await closeLaborEntryAndTransitionTask(tx, {
         tenantId,

@@ -11,5 +11,5 @@ export function canManageWorkshopEstimates(access: Access | null | undefined): b
 
 /** Orders that can still take a new estimate or revision. COMPLETED and INVOICED are closed. */
 export function isWorkshopEstimateOrderOpen(status: string | null | undefined): boolean {
-  return status === 'INTAKE' || status === 'IN_PROGRESS'
+  return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
 }

@@ -140,6 +140,8 @@ describe('mechanic-queue.mapper', () => {
       taskTitle: 'Oil service',
       taskStatus: WorkshopTaskStatus.IN_PROGRESS,
       hasOpenLaborEntry: true,
+      laborStartedAt: null,
+      laborMinutesTotal: 0,
       runningTask: null,
       mechanicNotes: 'Done oil filter replacement',
       orderId: 'order-1',
@@ -231,6 +233,79 @@ describe('mechanic-queue.mapper', () => {
     ]);
   });
 
+  describe('bay precedence (AUT-1857)', () => {
+    const orderBay = { id: 'bay-order', name: 'Achsmessstand' };
+    const taskBay = { id: 'bay-task', name: 'Bühne 2' };
+    const vehicle = {
+      id: 'v-1',
+      make: 'Audi',
+      model: 'A4',
+      year: 2021,
+      vin: null,
+      plate: 'W-1234',
+    };
+    const queueRaw = (bay: typeof taskBay | null) => ({
+      id: 'task-1',
+      title: 'Achsvermessung',
+      status: WorkshopTaskStatus.NOT_STARTED,
+      sequence: 1,
+      scheduled_date: null,
+      updatedAt: new Date('2026-09-10T08:00:00Z'),
+      workshop_order: {
+        id: 'order-1',
+        order_number: 'WO-2026-0004',
+        reported_issue: null,
+        bay: orderBay,
+        vehicle,
+      },
+      bay,
+      line_items: [],
+    });
+    const detailRaw = (bay: typeof taskBay | null) => ({
+      id: 'task-1',
+      title: 'Achsvermessung',
+      status: WorkshopTaskStatus.NOT_STARTED,
+      mechanic_notes: null,
+      sequence: 1,
+      scheduled_date: null,
+      createdAt: new Date('2026-09-10T07:00:00Z'),
+      updatedAt: new Date('2026-09-10T08:00:00Z'),
+      workshop_order: {
+        id: 'order-1',
+        order_number: 'WO-2026-0004',
+        reported_issue: null,
+        odometer: 1000,
+        mechanic_id: 'tech-1',
+        bay_id: orderBay.id,
+        bay: orderBay,
+        vehicle,
+      },
+      bay,
+      mechanic_id: null,
+      line_items: [],
+    });
+
+    it('queue falls back to the order bay when the task has none', () => {
+      expect(mapToMechanicQueueItem(queueRaw(null)).bay).toEqual(orderBay);
+    });
+
+    it('queue keeps the task bay when set', () => {
+      expect(mapToMechanicQueueItem(queueRaw(taskBay)).bay).toEqual(taskBay);
+    });
+
+    it('detail falls back to the order bay when the task has none', () => {
+      expect(mapToMechanicTaskDetail(detailRaw(null), false).bay).toEqual(
+        orderBay,
+      );
+    });
+
+    it('detail keeps the task bay when set', () => {
+      expect(mapToMechanicTaskDetail(detailRaw(taskBay), false).bay).toEqual(
+        taskBay,
+      );
+    });
+  });
+
   describe('sortMechanicQueueItems', () => {
     const item = (
       id: string,
@@ -273,7 +348,11 @@ describe('mechanic-queue.mapper', () => {
       ],
       [
         'tasks of the same order grouped',
-        [item('a1', 'A', 1, NS), item('b1', 'B', 1, NS), item('a2', 'A', 2, NS)],
+        [
+          item('a1', 'A', 1, NS),
+          item('b1', 'B', 1, NS),
+          item('a2', 'A', 2, NS),
+        ],
         ['a1', 'a2', 'b1'],
       ],
       [

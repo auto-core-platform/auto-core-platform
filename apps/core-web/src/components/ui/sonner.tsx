@@ -25,7 +25,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
                     actionButton:
                         "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3",
                     cancelButton:
-                        "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+                        "group-[.toast]:bg-background group-[.toast]:text-foreground group-[.toast]:border group-[.toast]:border-border max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3",
                 },
             }}
             {...props}

@@ -81,6 +81,21 @@ export function resolvePurchaseOrderCursorLimit(limit?: string): number {
   return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
 }
 
+/** Derived list filter: an open (sent or partly received) order whose delivery day has passed. */
+export const PURCHASE_ORDER_OVERDUE_FILTER = 'OVERDUE';
+
+/** Delivery day is a calendar date: due today is not overdue yet (same UTC cut-off as the invoice list). */
+export function purchaseOrderOverdueWhere(
+  now: Date = new Date(),
+): Prisma.PurchaseOrderWhereInput {
+  const today = new Date(now);
+  today.setUTCHours(0, 0, 0, 0);
+  return {
+    status: { in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL] },
+    expected_delivery_date: { lt: today },
+  };
+}
+
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
 export function purchaseOrderListFilterContext(
   query: PurchaseOrderListFilters,
@@ -98,13 +113,19 @@ export function buildPurchaseOrderCursorWhere(
     tenant_id: tenantId,
     site_id: siteId,
   };
-  if (query.status === 'open') {
+  if (query.status === PURCHASE_ORDER_OVERDUE_FILTER) {
+    Object.assign(where, purchaseOrderOverdueWhere());
+  } else if (query.status === 'open') {
     where.status = {
       in: [
         PurchaseOrderStatus.DRAFT,
         PurchaseOrderStatus.SENT,
         PurchaseOrderStatus.PARTIAL,
       ],
+    };
+  } else if (query.status === 'in_transit') {
+    where.status = {
+      in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL],
     };
   } else if (query.status && query.status !== 'all') {
     where.status = query.status as PurchaseOrderStatus;

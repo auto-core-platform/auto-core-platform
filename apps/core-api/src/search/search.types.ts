@@ -4,7 +4,9 @@ export const SEARCH_RESULT_TYPES = [
   'stock_vehicle',
   'tyre_set',
   'workshop_order',
+  'mechanic_task',
   'appointment',
+  'booking_request',
   'estimate',
   'sales_order',
   'vehicle_sale',
@@ -16,6 +18,7 @@ export const SEARCH_RESULT_TYPES = [
   'vendor',
   'purchase_order',
   'purchase_invoice',
+  'stock_transfer',
   'employee',
   'user',
   'legal_entity',
@@ -46,11 +49,15 @@ export interface SearchResult {
   subtitle: string | null;
   href: string;
   score: number;
+  /** Similarity hit for a probable typo, shown as "Did you mean". */
+  fuzzy?: true;
   siteId?: string;
   /** Parts only: available quantity at the active site (no staging or transit). */
   availableQuantity?: number;
   /** Parts only: bin with the most available stock at the active site. */
   binLocation?: string | null;
+  /** Parts only: open quantity on order or in transit to the active site. */
+  onOrderQuantity?: number;
 }
 
 /** Sites the caller may see: `siteIds` are active memberships of the current tenant, never request input. */
@@ -63,6 +70,8 @@ export interface SearchContext {
   /** From the tenant context only. */
   tenantId: string;
   role: string;
+  /** Signed-in user, for providers that scope hits to the caller's own employee record. */
+  authUser: { userId: string; email: string } | null;
   query: ParsedSearchQuery;
   limit: number;
   /** Resolved on first call only, so providers without a site rule cost no site queries. */

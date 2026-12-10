@@ -3,24 +3,24 @@ import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { inventoryItemDetailQueryOptions } from '@/api/inventory'
 import { useInventoryListState } from '@/api/inventory-list'
 import type { InventoryItem } from '@/api/types'
 import { AddItemDialog } from '@/components/AddItemDialog'
 import { DataTable } from '@/components/data-table/DataTable'
 import { BulkPriceDialog, InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
+import { useInventoryRowMove } from '@/components/inventory/useInventoryRowMove'
 import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryPriceOperationsPanel'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { canEditInventoryItems, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { InventoryLocationFilter } from './inventory-location-filter'
 import { useInventoryColumns } from './inventory-list-columns'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
-import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useInventoryPendingCreate } from './useInventoryPendingCreate'
+import { InventoryScannerScope } from './InventoryScannerScope'
 
 export default function InventoryList() {
     const { t } = useTranslation('inventory')
@@ -42,6 +42,7 @@ export default function InventoryList() {
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList)
+    const rowMove = useInventoryRowMove({ openLedger, queryClient, access })
     const columns = useInventoryColumns({ dismiss: pending.dismiss, edit: pending.edit })
 
     const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
@@ -77,8 +78,11 @@ export default function InventoryList() {
                 />
             ) : null}
 
+            {rowMove.dialog}
+
             <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
 
+            <InventoryScannerScope list={list} columnFilters={columnFilters} queryParams={queryParams} onOpen={openLedger}>
             <DataTable
                 columns={columns}
                 data={pending.rows}
@@ -94,15 +98,10 @@ export default function InventoryList() {
                 bulkActions={(selected, { clearSelection, selectOnly }) => (
                     <InventoryBulkActions items={selected} clearSelection={clearSelection} selectOnly={selectOnly} />
                 )}
-                rowBehaviour={{
-                  onRowClick: openLedger,
-                  onRowPrefetch: (item) => {
-                    if (!canOpenBackOfficeDetail(access)) return
-                    scheduleDetailPrefetch(queryClient, inventoryItemDetailQueryOptions(item.id))
-                  },
-                }}
+                rowBehaviour={rowMove.rowBehaviour}
                 {...tableState}
             />
+            </InventoryScannerScope>
         </>
     )
 }

@@ -5,6 +5,8 @@ import type { PurchaseInvoice } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { SkontoText } from '@/features/purchase-bills/components/SkontoText'
+import { skontoFromSnapshot } from '@/features/purchase-bills/payment-terms'
 import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
 import { PurchaseBillLinesTable } from './PurchaseBillLinesTable'
 
@@ -28,12 +30,18 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
     const { t } = useTranslation('finance')
     const hasPayments = parseFloat(invoice.paid_amount) > 0
     const partiallyPaid = hasPayments && invoice.status === 'POSTED'
+    const skonto = skontoFromSnapshot(invoice, new Date())
 
     return (
         <div className="bg-card rounded-lg border p-6">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div className="min-w-0">
-                    <h1 className="text-2xl font-semibold tracking-tight">{invoice.vendor_invoice_number}</h1>
+                    <h1 className="text-2xl font-semibold tracking-tight">{invoice.invoice_number ?? invoice.vendor_invoice_number}</h1>
+                    {invoice.invoice_number && (
+                        <p className="text-sm text-muted-foreground">
+                            {t('columns.billNumber')} {invoice.vendor_invoice_number}
+                        </p>
+                    )}
                     <p className="text-muted-foreground">
                         {invoice.vendor ? (
                             <Link to={`/vendors/${invoice.vendor.id}`} className="inline-flex min-h-11 items-center font-medium text-primary hover:underline">
@@ -64,6 +72,11 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                     </div>
                 </BillDate>
             </div>
+            {skonto && (
+                <p className="mt-4 text-sm text-muted-foreground" data-testid="bill-skonto-hint">
+                    <SkontoText skonto={skonto} />
+                </p>
+            )}
 
             <PurchaseBillLinesTable lines={invoice.lines} totalAmount={invoice.total_amount} />
         </div>

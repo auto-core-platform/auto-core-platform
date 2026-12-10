@@ -112,6 +112,21 @@ export class MechanicTaskDetailDto {
   hasOpenLaborEntry!: boolean;
 
   @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      "Start time (ISO) of the signed-in mechanic's open LaborEntry on this task, if any.",
+  })
+  laborStartedAt?: string | null;
+
+  @ApiProperty({
+    description:
+      'Whole minutes booked on this task across all labor entries, including the running one up to response time. No prices or costs.',
+  })
+  laborMinutesTotal!: number;
+
+  @ApiProperty({
     type: () => MechanicRunningTaskDto,
     required: false,
     nullable: true,
@@ -132,8 +147,8 @@ export class MechanicTaskDetailDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
   @ApiProperty({ type: () => MechanicTaskVehicleDto })
   vehicle!: MechanicTaskVehicleDto;

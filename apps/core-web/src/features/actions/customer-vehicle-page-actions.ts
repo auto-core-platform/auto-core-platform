@@ -3,12 +3,14 @@ import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeft, Download, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
+import { ArrowLeft, Download, FileText, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
 import type { Vehicle } from '@/api/types'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
 
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
+import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
+import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canCreateVehicle, canEditVehicle, canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
@@ -95,7 +97,18 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     run: (record, { navigate }) => { navigate(salesOrderHref(record)) },
   }
 
+  const newEstimate: RecordAction = {
+    id: ids.customerNewEstimate,
+    kind: 'navigate',
+    label: t('detail.newEstimate'),
+    icon: FileText,
+    isAllowed: canManageWorkshopEstimates,
+    isEnabled: () => true,
+    run: ({ id }, { navigate }) => { navigate(buildNewEstimateHref({ customerId: id })) },
+  }
+
   return {
+    newEstimate,
     create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canOpenCustomer, Plus),
     salesOrder,
     startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canOpenCustomer, Wrench),
@@ -134,6 +147,8 @@ export function useLiftCustomerLegacyRestrictionAction(): EntityActionDefinition
   }
 }
 
+type VehicleEstimateTarget = RecordTarget & { customer?: { id: string } | null }
+
 export function createVehiclePageActions(t: TFunction<'vehicles'>) {
   const back: RecordAction = {
     id: ids.vehicleBack,
@@ -145,7 +160,18 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     run: (_record, { navigate }) => { navigate(-1) },
   }
 
+  const newEstimate: EntityActionDefinition<VehicleEstimateTarget, RecordActionNavigation> = {
+    id: ids.vehicleNewEstimate,
+    kind: 'navigate',
+    label: t('detail.newEstimate'),
+    icon: FileText,
+    isAllowed: canManageWorkshopEstimates,
+    isEnabled: () => true,
+    run: ({ id, customer }, { navigate }) => { navigate(buildNewEstimateHref({ customerId: customer?.id, vehicleId: id })) },
+  }
+
   return {
+    newEstimate,
     create: dialogAction(ids.vehicleCreate, t('list.addVehicle'), () => APP_ROUTE_PATHS.vehicles, canCreateVehicle, Plus),
     edit: dialogAction(ids.vehicleEdit, t('detail.editVehicle'), vehiclePath, canEditVehicle),
     startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),

@@ -31,6 +31,11 @@ import {
   assertSourceBinsValid,
   assertUniqueLineIds,
 } from './stock-transfer-line-validation.helpers.js';
+import {
+  lineSku,
+  loadLocationCodes,
+  transferError,
+} from './stock-transfer-errors.js';
 import { StockTransferQueryService } from './stock-transfer-query.service.js';
 import { StockTransferSiteLockService } from './stock-transfer-site-lock.service.js';
 import { attachLineBins } from './stock-transfer-bins.js';
@@ -73,75 +78,80 @@ export class StockTransferMutationService {
       );
     }
 
-    return this.commitService.commitTransfer(access, 'CREATED', async (tx) => {
-      const [fromSite, toSite] = await this.siteLockService.lockSites(
-        tx,
-        access.tenantId,
-        [dto.fromSiteId, dto.toSiteId],
-      );
-      if (fromSite.legal_entity_id !== toSite.legal_entity_id) {
-        throw new UnprocessableEntityException(
-          'Stock transfers cannot cross legal entities (same-GmbH only).',
+    return this.commitService.commitTransfer(
+      access,
+      'CREATED',
+      async (tx) => {
+        const [fromSite, toSite] = await this.siteLockService.lockSites(
+          tx,
+          access.tenantId,
+          [dto.fromSiteId, dto.toSiteId],
         );
-      }
+        if (fromSite.legal_entity_id !== toSite.legal_entity_id) {
+          throw new UnprocessableEntityException(
+            'Stock transfers cannot cross legal entities (same-GmbH only).',
+          );
+        }
 
-      const catalogItemIds = [
-        ...new Set(dto.lines.map((l) => l.catalogItemId)),
-      ];
-      const items = await tx.catalogItem.findMany({
-        where: { tenant_id: access.tenantId, id: { in: catalogItemIds } },
-        select: { id: true },
-      });
-      if (items.length !== catalogItemIds.length) {
-        throw new BadRequestException(
-          'One or more catalog items do not exist in this tenant.',
+        const catalogItemIds = [
+          ...new Set(dto.lines.map((l) => l.catalogItemId)),
+        ];
+        const items = await tx.catalogItem.findMany({
+          where: { tenant_id: access.tenantId, id: { in: catalogItemIds } },
+          select: { id: true },
+        });
+        if (items.length !== catalogItemIds.length) {
+          throw new BadRequestException(
+            'One or more catalog items do not exist in this tenant.',
+          );
+        }
+
+        const sourceLocationIds = [
+          ...new Set(
+            dto.lines
+              .map((line) => line.sourceLocationId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ];
+        await assertSourceBinsValid(
+          tx,
+          access.tenantId,
+          dto.fromSiteId,
+          sourceLocationIds,
         );
-      }
 
-      const sourceLocationIds = [
-        ...new Set(
-          dto.lines
-            .map((line) => line.sourceLocationId)
-            .filter((id): id is string => Boolean(id)),
-        ),
-      ];
-      await assertSourceBinsValid(
-        tx,
-        access.tenantId,
-        dto.fromSiteId,
-        sourceLocationIds,
-      );
-
-      const transferNumber =
-        await this.commitService.generateTransferNumber(tx);
-      const transfer = await tx.stockTransfer.create({
-        data: {
-          tenant_id: access.tenantId,
-          transfer_number: transferNumber,
-          from_site_id: dto.fromSiteId,
-          to_site_id: dto.toSiteId,
-          status: StockTransferStatus.REQUESTED,
-          version: 1,
-          requested_by_user_id: access.userId,
-          // tenant_id / from_site_id / to_site_id are columns of the composite
-          // transfer relation: Prisma fills them from the parent on a nested
-          // create and rejects them as unknown arguments (AUT-466).
-          lines: {
-            create: dto.lines.map((line) => ({
-              catalog_item_id: line.catalogItemId,
-              requested_qty: line.requestedQty,
-              ...(line.sourceLocationId
-                ? { source_location_id: line.sourceLocationId }
-                : {}),
-            })),
+        const transferNumber =
+          await this.commitService.generateTransferNumber(tx);
+        const transfer = await tx.stockTransfer.create({
+          data: {
+            tenant_id: access.tenantId,
+            transfer_number: transferNumber,
+            from_site_id: dto.fromSiteId,
+            to_site_id: dto.toSiteId,
+            status: StockTransferStatus.REQUESTED,
+            version: 1,
+            requested_by_user_id: access.userId,
+            // tenant_id / from_site_id / to_site_id are columns of the composite
+            // transfer relation: Prisma fills them from the parent on a nested
+            // create and rejects them as unknown arguments (AUT-466).
+            lines: {
+              create: dto.lines.map((line) => ({
+                catalog_item_id: line.catalogItemId,
+                requested_qty: line.requestedQty,
+                ...(line.sourceLocationId
+                  ? { source_location_id: line.sourceLocationId }
+                  : {}),
+              })),
+            },
           },
-        },
-        include: TRANSFER_INCLUDE,
-      });
+          include: TRANSFER_INCLUDE,
+        });
 
-      await attachLineBins(tx, access.tenantId, [transfer]);
-      return transfer;
-    });
+        await attachLineBins(tx, access.tenantId, [transfer]);
+        return transfer;
+      },
+      'REQUESTED',
+    );
   }
 
   async approve(
@@ -151,89 +161,96 @@ export class StockTransferMutationService {
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines?.map((line) => line.id) ?? []);
 
-    return this.commitService.commitTransfer(access, 'UPDATED', async (tx) => {
-      const transfer = await this.loadTransfer(tx, access, id);
-      this.accessService.assertTransferAccess(access, transfer, {
-        requireFrom: true,
-        requireAdmin: true,
-      });
-      if (transfer.status !== StockTransferStatus.REQUESTED) {
-        throw new ConflictException(
-          `Only REQUESTED transfers can be approved (current: ${transfer.status}).`,
+    return this.commitService.commitTransfer(
+      access,
+      'UPDATED',
+      async (tx) => {
+        const transfer = await this.loadTransfer(tx, access, id);
+        this.accessService.assertTransferAccess(access, transfer, {
+          requireFrom: true,
+          requireAdmin: true,
+        });
+        if (transfer.status !== StockTransferStatus.REQUESTED) {
+          throw new ConflictException(
+            `Only REQUESTED transfers can be approved (current: ${transfer.status}).`,
+          );
+        }
+        this.assertExpectedVersion(transfer, dto.expectedVersion);
+        await this.siteLockService.lockSitesForTransfer(
+          tx,
+          access.tenantId,
+          transfer,
         );
-      }
-      this.assertExpectedVersion(transfer, dto.expectedVersion);
-      await this.siteLockService.lockSitesForTransfer(
-        tx,
-        access.tenantId,
-        transfer,
-      );
 
-      const linesById = new Map(transfer.lines.map((line) => [line.id, line]));
-      const updates: ApproveStockTransferLineDto[] =
-        dto.lines === undefined
-          ? transfer.lines.map((line) => ({ id: line.id }))
-          : dto.lines;
+        const linesById = new Map(
+          transfer.lines.map((line) => [line.id, line]),
+        );
+        const updates: ApproveStockTransferLineDto[] =
+          dto.lines === undefined
+            ? transfer.lines.map((line) => ({ id: line.id }))
+            : dto.lines;
 
-      const sourceLocationIds = [
-        ...new Set(
-          updates
-            .map((update) => update.sourceLocationId)
-            .filter((value): value is string => Boolean(value)),
-        ),
-      ];
-      await assertSourceBinsValid(
-        tx,
-        access.tenantId,
-        transfer.from_site_id,
-        sourceLocationIds,
-      );
+        const sourceLocationIds = [
+          ...new Set(
+            updates
+              .map((update) => update.sourceLocationId)
+              .filter((value): value is string => Boolean(value)),
+          ),
+        ];
+        await assertSourceBinsValid(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          sourceLocationIds,
+        );
 
-      assertApprovalLines(updates, linesById);
+        assertApprovalLines(updates, linesById);
 
-      await updateTransferLines(
-        tx,
-        access.tenantId,
-        id,
-        updates.map((update) => {
-          const line = linesById.get(update.id)!;
-          return {
-            lineId: update.id,
-            guard: { approved_qty: line.approved_qty },
-            data: {
-              approved_qty: new Decimal(
-                update.approvedQty ?? line.requested_qty.toNumber(),
-              ),
-              ...(update.sourceLocationId && !line.source_location_id
-                ? { source_location_id: update.sourceLocationId }
-                : {}),
-            },
-          };
-        }),
-        (lineId) =>
-          `Line ${lineId} changed during approval. Refresh and retry.`,
-      );
-
-      const guarded = await tx.stockTransfer.updateMany({
-        where: {
+        await updateTransferLines(
+          tx,
+          access.tenantId,
           id,
-          tenant_id: access.tenantId,
-          status: StockTransferStatus.REQUESTED,
-          version: dto.expectedVersion,
-        },
-        data: {
-          status: StockTransferStatus.APPROVED,
-          version: { increment: 1 },
-          approved_by_user_id: access.userId,
-        },
-      });
-      this.assertSingleUpdate(
-        guarded,
-        'Transfer changed during approval. Refresh and retry.',
-      );
+          updates.map((update) => {
+            const line = linesById.get(update.id)!;
+            return {
+              lineId: update.id,
+              guard: { approved_qty: line.approved_qty },
+              data: {
+                approved_qty: new Decimal(
+                  update.approvedQty ?? line.requested_qty.toNumber(),
+                ),
+                ...(update.sourceLocationId && !line.source_location_id
+                  ? { source_location_id: update.sourceLocationId }
+                  : {}),
+              },
+            };
+          }),
+          (lineId) =>
+            `Line ${lineId} changed during approval. Refresh and retry.`,
+        );
 
-      return this.loadTransferForResponse(tx, access, id);
-    });
+        const guarded = await tx.stockTransfer.updateMany({
+          where: {
+            id,
+            tenant_id: access.tenantId,
+            status: StockTransferStatus.REQUESTED,
+            version: dto.expectedVersion,
+          },
+          data: {
+            status: StockTransferStatus.APPROVED,
+            version: { increment: 1 },
+            approved_by_user_id: access.userId,
+          },
+        });
+        this.assertSingleUpdate(
+          guarded,
+          'Transfer changed during approval. Refresh and retry.',
+        );
+
+        return this.loadTransferForResponse(tx, access, id);
+      },
+      'APPROVED',
+    );
   }
 
   async reject(
@@ -242,38 +259,43 @@ export class StockTransferMutationService {
   ): Promise<SerializedStockTransfer> {
     const access = await this.accessService.loadCallerAccess();
 
-    return this.commitService.commitTransfer(access, 'UPDATED', async (tx) => {
-      const transfer = await this.loadTransfer(tx, access, id);
-      this.accessService.assertTransferAccess(access, transfer, {
-        requireFrom: true,
-        requireAdmin: true,
-      });
-      if (transfer.status !== StockTransferStatus.REQUESTED) {
-        throw new ConflictException(
-          `Only REQUESTED transfers can be rejected (current: ${transfer.status}).`,
+    return this.commitService.commitTransfer(
+      access,
+      'UPDATED',
+      async (tx) => {
+        const transfer = await this.loadTransfer(tx, access, id);
+        this.accessService.assertTransferAccess(access, transfer, {
+          requireFrom: true,
+          requireAdmin: true,
+        });
+        if (transfer.status !== StockTransferStatus.REQUESTED) {
+          throw new ConflictException(
+            `Only REQUESTED transfers can be rejected (current: ${transfer.status}).`,
+          );
+        }
+
+        const guarded = await tx.stockTransfer.updateMany({
+          where: {
+            id,
+            tenant_id: access.tenantId,
+            status: StockTransferStatus.REQUESTED,
+            version: dto.expectedVersion,
+          },
+          data: {
+            status: StockTransferStatus.REJECTED,
+            version: { increment: 1 },
+            reject_reason: dto.reason ?? null,
+          },
+        });
+        this.assertSingleUpdate(
+          guarded,
+          'Transfer changed during rejection. Refresh and retry.',
         );
-      }
 
-      const guarded = await tx.stockTransfer.updateMany({
-        where: {
-          id,
-          tenant_id: access.tenantId,
-          status: StockTransferStatus.REQUESTED,
-          version: dto.expectedVersion,
-        },
-        data: {
-          status: StockTransferStatus.REJECTED,
-          version: { increment: 1 },
-          reject_reason: dto.reason ?? null,
-        },
-      });
-      this.assertSingleUpdate(
-        guarded,
-        'Transfer changed during rejection. Refresh and retry.',
-      );
-
-      return this.loadTransferForResponse(tx, access, id);
-    });
+        return this.loadTransferForResponse(tx, access, id);
+      },
+      'REJECTED',
+    );
   }
 
   async cancel(
@@ -335,93 +357,105 @@ export class StockTransferMutationService {
     const access = await this.accessService.loadCallerAccess();
     assertUniqueLineIds(dto.lines.map((line) => line.id));
 
-    return this.commitService.commitTransfer(access, 'UPDATED', async (tx) => {
-      const transfer = await this.loadTransfer(tx, access, id);
-      this.accessService.assertTransferAccess(access, transfer, {
-        requireFrom: true,
-      });
-      if (transfer.status !== StockTransferStatus.APPROVED) {
-        throw new ConflictException(
-          `Only APPROVED transfers can be shipped (current: ${transfer.status}).`,
-        );
-      }
-      this.assertExpectedVersion(transfer, dto.expectedVersion);
-      await this.siteLockService.lockSitesForTransfer(
-        tx,
-        access.tenantId,
-        transfer,
-      );
-
-      const linesById = new Map(transfer.lines.map((line) => [line.id, line]));
-      const frozenSourceByLine = resolveShipSources(transfer.lines, dto.lines);
-      const sourceLocationIds = [...frozenSourceByLine.values()];
-
-      await assertSourceBinsValid(
-        tx,
-        access.tenantId,
-        transfer.from_site_id,
-        sourceLocationIds,
-      );
-
-      await assertShipAvailability(
-        tx,
-        access.tenantId,
-        transfer.from_site_id,
-        [...frozenSourceByLine.entries()].map(([lineId, locationId]) => {
-          const line = linesById.get(lineId)!;
-          return {
-            itemId: line.catalog_item_id,
-            locationId,
-            quantity: line.approved_qty,
-          };
-        }),
-      );
-
-      const guarded = await tx.stockTransfer.updateMany({
-        where: {
-          id,
-          tenant_id: access.tenantId,
-          status: StockTransferStatus.APPROVED,
-          version: dto.expectedVersion,
-        },
-        data: {
-          status: StockTransferStatus.SHIPPED,
-          version: { increment: 1 },
-          shipped_by_user_id: access.userId,
-        },
-      });
-      this.assertSingleUpdate(
-        guarded,
-        'Transfer changed during shipping. Refresh and retry.',
-      );
-
-      await updateTransferLines(
-        tx,
-        access.tenantId,
-        id,
-        transfer.lines.map((line) => ({
-          lineId: line.id,
-          guard: { shipped_qty: line.shipped_qty },
-          data: {
-            shipped_qty: line.approved_qty,
-            source_location_id: frozenSourceByLine.get(line.id) ?? null,
-          },
-        })),
-        (lineId) =>
-          `Line ${lineId} changed during shipping. Refresh and retry.`,
-      );
-
-      await this.ledgerPostingService.writeShipLedgerPairs(
-        tx,
-        access.tenantId,
-        {
+    return this.commitService.commitTransfer(
+      access,
+      'UPDATED',
+      async (tx) => {
+        const transfer = await this.loadTransfer(tx, access, id);
+        this.accessService.assertTransferAccess(access, transfer, {
+          requireFrom: true,
+        });
+        if (transfer.status !== StockTransferStatus.APPROVED) {
+          throw new ConflictException(
+            `Only APPROVED transfers can be shipped (current: ${transfer.status}).`,
+          );
+        }
+        this.assertExpectedVersion(transfer, dto.expectedVersion);
+        await this.siteLockService.lockSitesForTransfer(
+          tx,
+          access.tenantId,
           transfer,
-          sourceByLine: [...frozenSourceByLine.entries()],
-        },
-      );
+        );
 
-      return this.loadTransferForResponse(tx, access, id);
-    });
+        const linesById = new Map(
+          transfer.lines.map((line) => [line.id, line]),
+        );
+        const frozenSourceByLine = resolveShipSources(
+          transfer.lines,
+          dto.lines,
+        );
+        const sourceLocationIds = [...frozenSourceByLine.values()];
+
+        await assertSourceBinsValid(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          sourceLocationIds,
+        );
+
+        await assertShipAvailability(
+          tx,
+          access.tenantId,
+          transfer.from_site_id,
+          [...frozenSourceByLine.entries()].map(([lineId, locationId]) => {
+            const line = linesById.get(lineId)!;
+            return {
+              lineId,
+              sku: lineSku(line),
+              itemId: line.catalog_item_id,
+              locationId,
+              quantity: line.approved_qty,
+            };
+          }),
+        );
+
+        const guarded = await tx.stockTransfer.updateMany({
+          where: {
+            id,
+            tenant_id: access.tenantId,
+            status: StockTransferStatus.APPROVED,
+            version: dto.expectedVersion,
+          },
+          data: {
+            status: StockTransferStatus.SHIPPED,
+            version: { increment: 1 },
+            shipped_by_user_id: access.userId,
+          },
+        });
+        this.assertSingleUpdate(
+          guarded,
+          'Transfer changed during shipping. Refresh and retry.',
+        );
+
+        await updateTransferLines(
+          tx,
+          access.tenantId,
+          id,
+          transfer.lines.map((line) => ({
+            lineId: line.id,
+            guard: { shipped_qty: line.shipped_qty },
+            data: {
+              shipped_qty: line.approved_qty,
+              source_location_id: frozenSourceByLine.get(line.id) ?? null,
+            },
+          })),
+          (lineId) =>
+            `Line ${lineId} changed during shipping. Refresh and retry.`,
+        );
+
+        await this.ledgerPostingService.writeShipLedgerPairs(
+          tx,
+          access.tenantId,
+          {
+            transfer,
+            sourceByLine: [...frozenSourceByLine.entries()],
+          },
+        );
+
+        return this.loadTransferForResponse(tx, access, id);
+      },
+      'SHIPPED',
+    );
   }
 
   async receive(
@@ -470,29 +504,51 @@ export class StockTransferMutationService {
           for (const update of dto.lines) {
             const line = linesById.get(update.id);
             if (!line) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
                 `Line ${update.id} does not belong to this transfer.`,
+                { lineId: update.id },
               );
             }
             if (line.shipped_qty.eq(0)) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_NOTHING_SHIPPED',
                 `Line ${update.id} has nothing shipped to receive.`,
+                { lineId: update.id, sku: lineSku(line) },
               );
             }
             const outstanding = line.shipped_qty
               .minus(line.received_qty)
               .minus(line.returned_qty);
             if (outstanding.lt(update.receiveQty)) {
-              throw new UnprocessableEntityException(
-                `Receive quantity exceeds the outstanding shipped quantity for line ${update.id}.`,
+              throw transferError(
+                'STOCK_TRANSFER_RECEIVE_EXCEEDS_OUTSTANDING',
+                'Receive quantity exceeds the outstanding shipped quantity.',
+                {
+                  lineId: update.id,
+                  sku: lineSku(line),
+                  outstanding: outstanding.toString(),
+                },
               );
             }
             if (
               line.dest_location_id &&
               line.dest_location_id !== update.destLocationId
             ) {
-              throw new UnprocessableEntityException(
-                `Destination bin for line ${update.id} is frozen; received quantity must go to ${line.dest_location_id}.`,
+              const codes = await loadLocationCodes(
+                tx,
+                access.tenantId,
+                transfer.to_site_id,
+                [line.dest_location_id],
+              );
+              throw transferError(
+                'STOCK_TRANSFER_DEST_BIN_FROZEN',
+                'Destination bin of the line is frozen; received quantity must go to the frozen bin.',
+                {
+                  lineId: update.id,
+                  sku: lineSku(line),
+                  locationCode: codes.get(line.dest_location_id) ?? '',
+                },
               );
             }
           }
@@ -622,6 +678,11 @@ export class StockTransferMutationService {
             );
           }
           this.assertExpectedVersion(transfer, dto.expectedVersion);
+          if (transfer.return_reason && transfer.return_reason !== dto.reason) {
+            throw new ConflictException(
+              `This transfer was already returned with reason ${transfer.return_reason}; a further return must use the same reason.`,
+            );
+          }
           await this.siteLockService.lockSitesForTransfer(
             tx,
             access.tenantId,
@@ -634,21 +695,31 @@ export class StockTransferMutationService {
           for (const update of dto.lines) {
             const line = linesById.get(update.id);
             if (!line) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
                 `Line ${update.id} does not belong to this transfer.`,
+                { lineId: update.id },
               );
             }
             if (line.shipped_qty.eq(0) || !line.source_location_id) {
-              throw new UnprocessableEntityException(
+              throw transferError(
+                'STOCK_TRANSFER_NOTHING_SHIPPED',
                 `Line ${update.id} has no shipped stock to return.`,
+                { lineId: update.id, sku: lineSku(line) },
               );
             }
             const unreceived = line.shipped_qty
               .minus(line.received_qty)
               .minus(line.returned_qty);
             if (unreceived.lt(update.returnQty)) {
-              throw new UnprocessableEntityException(
-                `Return quantity exceeds the unreceived quantity for line ${update.id}.`,
+              throw transferError(
+                'STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED',
+                'Return quantity exceeds the unreceived quantity.',
+                {
+                  lineId: update.id,
+                  sku: lineSku(line),
+                  outstanding: unreceived.toString(),
+                },
               );
             }
           }
@@ -675,7 +746,7 @@ export class StockTransferMutationService {
               status: StockTransferStatus.SHIPPED,
               version: dto.expectedVersion,
             },
-            data: { version: { increment: 1 } },
+            data: { version: { increment: 1 }, return_reason: dto.reason },
           });
           this.assertSingleUpdate(
             guarded,
@@ -824,22 +895,35 @@ function assertApprovalLines(
   updates: ApproveStockTransferLineDto[],
   linesById: ReadonlyMap<
     string,
-    { id: string; requested_qty: Decimal; source_location_id: string | null }
+    {
+      id: string;
+      requested_qty: Decimal;
+      source_location_id: string | null;
+      catalog_item?: { sku: string } | null;
+    }
   >,
 ): void {
   for (const update of updates) {
     const line = linesById.get(update.id);
     if (!line) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
         `Line ${update.id} does not belong to this transfer.`,
+        { lineId: update.id },
       );
     }
     const approvedQty = new Decimal(
       update.approvedQty ?? line.requested_qty.toNumber(),
     );
     if (approvedQty.lt(0) || approvedQty.gt(line.requested_qty)) {
-      throw new UnprocessableEntityException(
-        `approvedQty must be between 0 and requestedQty for line ${line.id}.`,
+      throw transferError(
+        'STOCK_TRANSFER_APPROVED_QTY_INVALID',
+        'approvedQty must be between 0 and requestedQty.',
+        {
+          lineId: line.id,
+          sku: lineSku(line),
+          requested: line.requested_qty.toString(),
+        },
       );
     }
     if (
@@ -847,8 +931,10 @@ function assertApprovalLines(
       line.source_location_id &&
       line.source_location_id !== update.sourceLocationId
     ) {
-      throw new UnprocessableEntityException(
-        `Source bin for line ${line.id} is already set and cannot be changed.`,
+      throw transferError(
+        'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+        'Source bin of the line is already set and cannot be changed.',
+        { lineId: line.id, sku: lineSku(line) },
       );
     }
   }
@@ -867,8 +953,10 @@ function resolveShipSources(
   for (const [lineId, update] of bodyById) {
     const line = linesById.get(lineId);
     if (!line) {
-      throw new UnprocessableEntityException(
+      throw transferError(
+        'STOCK_TRANSFER_LINE_NOT_IN_TRANSFER',
         `Line ${lineId} does not belong to this transfer.`,
+        { lineId },
       );
     }
     const sourceLocationId = resolveShipSource(line, update.sourceLocationId);
@@ -883,6 +971,7 @@ type ShipSourceLine = {
   id: string;
   approved_qty: Decimal;
   source_location_id: string | null;
+  catalog_item?: { sku: string } | null;
 };
 
 function assertShipCoversApprovedLines(
@@ -891,14 +980,17 @@ function assertShipCoversApprovedLines(
 ): void {
   const positiveLines = lines.filter((line) => line.approved_qty.gt(0));
   if (positiveLines.length === 0) {
-    throw new UnprocessableEntityException(
+    throw transferError(
+      'STOCK_TRANSFER_SHIP_NO_APPROVED_LINES',
       'At least one line must have approved_qty > 0 to ship.',
     );
   }
   for (const line of positiveLines) {
     if (!bodyById.has(line.id)) {
-      throw new UnprocessableEntityException(
-        `Line ${line.id} has approved qty and must be included in the ship request.`,
+      throw transferError(
+        'STOCK_TRANSFER_SHIP_LINE_MISSING',
+        'Line has approved qty and must be included in the ship request.',
+        { lineId: line.id, sku: lineSku(line) },
       );
     }
   }
@@ -911,16 +1003,20 @@ function resolveShipSource(
 ): string | null {
   if (line.approved_qty.eq(0)) {
     if (requestedSourceLocationId) {
-      throw new UnprocessableEntityException(
-        `Line ${line.id} has no approved qty; a source bin cannot be set.`,
+      throw transferError(
+        'STOCK_TRANSFER_SHIP_NO_SOURCE_ALLOWED',
+        'Line has no approved qty; a source bin cannot be set.',
+        { lineId: line.id, sku: lineSku(line) },
       );
     }
     return null;
   }
   const sourceLocationId = requestedSourceLocationId ?? line.source_location_id;
   if (!sourceLocationId) {
-    throw new UnprocessableEntityException(
-      `Line ${line.id} requires sourceLocationId to ship.`,
+    throw transferError(
+      'STOCK_TRANSFER_SHIP_SOURCE_REQUIRED',
+      'Line requires sourceLocationId to ship.',
+      { lineId: line.id, sku: lineSku(line) },
     );
   }
   if (
@@ -928,8 +1024,10 @@ function resolveShipSource(
     requestedSourceLocationId &&
     line.source_location_id !== requestedSourceLocationId
   ) {
-    throw new UnprocessableEntityException(
-      `Source bin for line ${line.id} is frozen and cannot be changed.`,
+    throw transferError(
+      'STOCK_TRANSFER_SOURCE_BIN_FROZEN',
+      'Source bin of the line is frozen and cannot be changed.',
+      { lineId: line.id, sku: lineSku(line) },
     );
   }
   return sourceLocationId;

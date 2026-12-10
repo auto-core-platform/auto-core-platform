@@ -34,6 +34,17 @@ describe('useTabletColumnVisibility', () => {
     expect(result.current.columnVisibility).toBe(base)
   })
 
+  it('hides a derived column (id + accessorFn) on tablets too', () => {
+    mockTablet(true)
+    const derived: LegacyColumnDef<Row>[] = [
+      { accessorKey: 'sku', meta: {} },
+      { id: 'on_order', accessorFn: () => '', meta: { hideOnTablet: true } },
+    ]
+    const { result } = renderHook(() => useTabletColumnVisibility(derived, { sku: true, on_order: true }, vi.fn()))
+
+    expect(result.current.columnVisibility.on_order).toBe(false)
+  })
+
   it('shows a tablet column on demand without changing the stored layout', () => {
     mockTablet(true)
     const base = { sku: true, status: true }

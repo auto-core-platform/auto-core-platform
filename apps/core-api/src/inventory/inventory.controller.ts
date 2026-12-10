@@ -14,6 +14,7 @@ import {
   Query,
   Req,
   UseGuards,
+  BadRequestException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import {
@@ -37,6 +38,7 @@ import {
   CatalogItemResponseDto,
   InventoryItemDetailResponseDto,
   InventoryOtherSiteStockDto,
+  InventorySiteItemStockDto,
   InventoryStockByLocationDto,
   InventoryItemResponseDto,
   InventoryTransactionPageResponseDto,
@@ -64,6 +66,7 @@ import {
   GuardedPriceReceiptDto,
 } from './dto/guarded-inventory-price.dto.js';
 import { UpdateInventoryItemDto } from './dto/update-inventory-item.dto.js';
+import { MAX_SITE_STOCK_ITEMS } from './inventory-site-stock.js';
 import { InventoryPatchBodyPipe } from './inventory-patch-body.pipe.js';
 import { GuardedPriceService } from './guarded-price/guarded-price.service.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
@@ -108,6 +111,42 @@ export class InventoryController {
   async lookupSku(@Param('sku') sku: string): Promise<SkuLookupResultDto> {
     const existing = await this.inventoryService.findBySku(sku);
     return { exists: existing !== null, itemId: existing?.id ?? null };
+  }
+
+  @Get('stock-at-site')
+  @ApiOperation({
+    summary: 'Available stock of up to 50 items at one site of the tenant',
+  })
+  @ApiQuery({
+    name: 'siteId',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  })
+  @ApiQuery({
+    name: 'itemIds',
+    required: true,
+    description: 'Comma-separated catalog item ids (max 50)',
+    schema: { type: 'string' },
+  })
+  @ApiOkResponse({ type: [InventorySiteItemStockDto] })
+  async stockAtSite(
+    @Query('siteId', ParseUUIDPipe) siteId: string,
+    @Query('itemIds') itemIds: string,
+  ) {
+    const ids = [
+      ...new Set(
+        (itemIds ?? '')
+          .split(',')
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0),
+      ),
+    ];
+    if (ids.length > MAX_SITE_STOCK_ITEMS || !ids.every((id) => isUUID(id))) {
+      throw new BadRequestException(
+        `itemIds must be up to ${MAX_SITE_STOCK_ITEMS} comma-separated UUIDs`,
+      );
+    }
+    return await this.inventoryService.findStockAtSite(siteId, ids);
   }
 
   @Get('capped-count')
@@ -258,6 +297,7 @@ export class InventoryController {
       toLocationId: dto.toLocationId,
       quantity: dto.quantity,
       setAsDefault: dto.setAsDefault,
+      requireWholeUnits: true,
     });
   }
 
@@ -357,6 +397,12 @@ export class InventoryController {
     required: false,
     schema: { type: 'integer', minimum: 1 },
   })
+  @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'notVendorId',
+    required: false,
+    schema: { type: 'string' },
+  })
   @ApiInventorySort()
   @ApiPaginatedResponse(InventoryItemResponseDto)
   async findAll(
@@ -366,6 +412,8 @@ export class InventoryController {
     @Query('location') location?: string,
     @Query('brand') brand?: string,
     @Query('brandId') brandId?: string,
+    @Query('vendorId') vendorId?: string,
+    @Query('notVendorId') notVendorId?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: string,
     @Query('limit') limit?: string,
@@ -384,6 +432,8 @@ export class InventoryController {
           location,
           brand,
           brandId: parsePositiveInt(brandId),
+          vendorId,
+          notVendorId,
           sortField,
           sortDirection: parseSortDirection(sortDirection),
           cursor,
@@ -398,6 +448,8 @@ export class InventoryController {
       location,
       brand,
       brandId: parsePositiveInt(brandId),
+      vendorId,
+      notVendorId,
       sortField,
       sortDirection: parseSortDirection(sortDirection),
     });
@@ -406,7 +458,14 @@ export class InventoryController {
   @Post()
   @ApiCreatedResponse({ type: CatalogItemResponseDto })
   async createItem(@Body() createInventoryItemDto: CreateInventoryItemDto) {
-    return await this.inventoryService.createItem(createInventoryItemDto);
+    const { initial_stock: initialStock, ...itemData } = createInventoryItemDto;
+    if (initialStock) {
+      return await this.inventoryItemMutations.createItemWithInitialStock({
+        ...itemData,
+        initial_stock: initialStock,
+      });
+    }
+    return await this.inventoryService.createItem(itemData);
   }
 }
 

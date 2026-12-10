@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { inventoryKeys } from './inventory'
 import { useCreateDraftInvoice, useIssueInvoice, useUpdateInvoiceDiscount } from './invoices'
 import { useReceiveGoods } from './purchase-orders'
+import { purchaseInvoiceKeys } from './usePurchaseInvoices'
 import {
   invoiceKeys,
   useFinalizeInvoice,
@@ -216,10 +217,16 @@ describe('query-key factory invalidation', () => {
     })
   })
 
-  it('refreshes inventory lists after receiving PO goods', async () => {
+  it.each([
+    {
+      name: 'inventory lists',
+      key: inventoryKeys.list({ page: 1 }),
+      data: { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } },
+    },
+    { name: 'unbilled receipts', key: purchaseInvoiceKeys.unbilled('vendor-1'), data: [] },
+  ])('refreshes $name after receiving PO goods', async ({ key, data }) => {
     const queryClient = createQueryClient()
-    const inventoryListKey = inventoryKeys.list({ page: 1 })
-    queryClient.setQueryData(inventoryListKey, { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })
+    queryClient.setQueryData(key, data)
     mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'po-1' }))
 
     const { result } = renderHook(() => useReceiveGoods(), { wrapper: createWrapper(queryClient) })
@@ -230,7 +237,7 @@ describe('query-key factory invalidation', () => {
     })
 
     await waitFor(() => {
-      expect(queryClient.getQueryState(inventoryListKey)?.isInvalidated).toBe(true)
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
     })
   })
 })

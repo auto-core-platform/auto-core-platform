@@ -1,12 +1,16 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseOrder } from '@/api/purchase-orders'
-import { usePurchaseOrderListState } from '@/api/purchase-order-list'
+import { usePurchaseOrderListState, usePurchaseOrderStatusCounts } from '@/api/purchase-order-list'
+import { PURCHASE_ORDER_STATUS_FILTERS, purchaseOrderStatusFilter } from '@/api/purchase-order-status-filter'
+import { DataTableStatusQuickFilter } from '@/components/data-table/data-table-status-quick-filter'
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
-import { formatDate } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
+import { purchaseOrderTotal } from './purchase-order-total'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -15,6 +19,8 @@ import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } f
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import type { PurchaseOrder } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useAccess } from '@/access/use-access'
+import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS } from '@/features/dashboard-widgets/sources'
@@ -22,6 +28,12 @@ import { useFinanceRemovableList } from '@/features/actions/use-finance-removabl
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { usePurchaseOrderPendingCreate } from './usePurchaseOrderPendingCreate'
+import { PurchaseOrderDeliveryCell, PurchaseOrderDeliveryHeader } from './PurchaseOrderDeliveryDate'
+
+function withStatusFilter(previous: ColumnFiltersState, status: string | undefined): ColumnFiltersState {
+    const rest = previous.filter((filter) => filter.id !== 'status')
+    return status ? [...rest, { id: 'status', value: status }] : rest
+}
 
 function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss: (localId: string) => void }) {
     const { t } = useTranslation('common')
@@ -55,9 +67,11 @@ function getPurchaseOrderTableLoadingState(
 }
 
 export default function PurchaseOrderList() {
+    const access = useAccess()
     const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const list = usePurchaseOrderListState(queryParams)
+    const statusCounts = usePurchaseOrderStatusCounts()
     const deleteMutation = useDeletePurchaseOrder()
 
     const data = list.orders
@@ -99,10 +113,24 @@ export default function PurchaseOrderList() {
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatDate(row.original.createdAt)),
         },
         {
+            accessorKey: 'expected_delivery_date',
+            id: 'expected_delivery_date',
+            meta: { mobile: 'details' },
+            header: ({ column }) => <PurchaseOrderDeliveryHeader column={column} />,
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <PurchaseOrderDeliveryCell po={row.original} />),
+        },
+        {
             accessorKey: 'items',
             header: t('columns.items'),
             enableSorting: false,
             cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : <div className="text-right">{row.original.items?.length || 0}</div>),
+        },
+        {
+            id: 'total_amount',
+            accessorFn: (order) => purchaseOrderTotal(order.items ?? []),
+            meta: { mobile: 'trailing', numeric: true },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.value')} />,
+            cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : formatCurrency(purchaseOrderTotal(row.original.items ?? []))),
         },
     ], [pending.dismiss, t])
 
@@ -112,11 +140,13 @@ export default function PurchaseOrderList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseOrders.list.title')}</h1>
                 </div>
-                <Button asChild className="max-sm:min-h-11">
-                    <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
-                        <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
-                    </Link>
-                </Button>
+                {canCreatePurchaseOrder(access) && (
+                    <Button asChild className="max-sm:min-h-11">
+                        <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
+                            <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
+                        </Link>
+                    </Button>
+                )}
             </div>
 
             <DataTable
@@ -125,6 +155,14 @@ export default function PurchaseOrderList() {
                 saveViewTitle={t('purchaseOrders.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS}
                 {...list.tableProps}
+                toolbarFilters={
+                    <DataTableStatusQuickFilter
+                        statuses={PURCHASE_ORDER_STATUS_FILTERS}
+                        active={purchaseOrderStatusFilter(queryParams)}
+                        counts={statusCounts}
+                        onChange={(status) => tableState.setColumnFilters((previous) => withStatusFilter(previous, status))}
+                    />
+                }
                 isLoading={tableLoading.isLoading}
                 hasUsableData={tableLoading.hasUsableData}
                 bypassSkeleton={tableLoading.bypassSkeleton}

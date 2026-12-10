@@ -11,6 +11,7 @@ import {
   CategoryField,
   LocationField,
   NameField,
+  OnOrderField,
   PriceField,
   SkuField,
 } from './inventory-item-info-fields'
@@ -67,6 +68,8 @@ export function InventoryItemInfoCard({
           <PriceField item={item} editable={editable} onChange={onChange} />
           <AvailabilityField item={item} editable={editable} />
         </div>
+
+        <OnOrderField item={item} />
 
         <CategoryField item={item} editable={editable} onChange={onChange} />
         <LocationField item={item} editable={editable} />

@@ -96,6 +96,10 @@ export class AccountingExportReadinessService {
       query.legalEntityId,
       dateFrom,
       dateTo,
+      allocationRulesForProfile(
+        settings.profile?.profile_code ?? null,
+        settings.profile?.serializer_params,
+      ),
     );
     await assertCompleteAccountingExportScope(
       this.prisma,

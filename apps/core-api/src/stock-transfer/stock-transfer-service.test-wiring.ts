@@ -1,5 +1,6 @@
 import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import type { LedgerService } from '../inventory/ledger.service.js';
+import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { StockTransferAccessService } from './stock-transfer-access.service.js';
@@ -16,6 +17,7 @@ export function wireStockTransferServiceForUnitTest(
   tenantContext: TenantContextService,
   ledgerService: LedgerService,
   realtimeService: DashboardRealtimeService,
+  notificationOutbox: NotificationOutboxService,
 ): {
   queryService: StockTransferQueryService;
   mutationService: StockTransferMutationService;
@@ -35,6 +37,7 @@ export function wireStockTransferServiceForUnitTest(
     prisma,
     tenantContext,
     realtimeService,
+    notificationOutbox,
   );
   const mutationService = new StockTransferMutationService(
     accessService,

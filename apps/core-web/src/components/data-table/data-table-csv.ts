@@ -9,14 +9,24 @@ import type { DataTableInfiniteView } from './use-data-table-infinite'
 // Text-like form fields show their value as a property rather than as text, and that value is what a reader sees.
 const TEXT_INPUT_TYPES = new Set(['date', 'datetime-local', 'email', 'month', 'number', 'search', 'tel', 'text', 'time', 'url', 'week'])
 
+// Companion text shown only on some screen sizes or only to screen readers is not cell data.
+const NON_DATA_CLASSES = new Set(['sr-only', 'sm:hidden', 'md:hidden', 'lg:hidden', 'xl:hidden'])
+
+function isNonDataElement(element: Element): boolean {
+  // Icons carry no text either.
+  if (element.matches('svg')) return true
+  // Row actions inside a cell opt out of the export.
+  if (element.hasAttribute('data-csv-skip')) return true
+  return Array.from(element.classList).some((name) => NON_DATA_CLASSES.has(name))
+}
+
 /** Text of a node as a reader sees it: adjacent elements are separated by a space, so badges stay apart. */
 function readDisplayedText(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ''
   if (node instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(node.type) ? node.value : ''
   if (node instanceof HTMLTextAreaElement) return node.value
   if (node instanceof HTMLSelectElement) return Array.from(node.selectedOptions, (option) => option.textContent ?? '').join(' ')
-  // Icons carry no text.
-  if (!(node instanceof Element) || node.matches('svg')) return ''
+  if (!(node instanceof Element) || isNonDataElement(node)) return ''
   if (node.tagName === 'BR') return ' '
 
   let text = ''

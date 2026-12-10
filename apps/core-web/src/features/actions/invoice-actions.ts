@@ -1,12 +1,14 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Download, Plus } from 'lucide-react'
+import { ArrowRight, Download, Plus } from 'lucide-react'
+import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { can } from '@/access/access'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -69,6 +71,27 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
   }
 }
 
+/** A draft created from a workshop order is issued in that order. */
+export function isWorkshopDraft(invoice: Pick<Invoice, 'status' | 'workshop_order_id'>): boolean {
+  return invoice.status === 'DRAFT' && Boolean(invoice.workshop_order_id)
+}
+
+export function invoiceOpenWorkshopOrderAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<Invoice, { navigate: NavigateFunction }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoiceOpenWorkshopOrder,
+    kind: 'navigate',
+    label: t('invoices.detail.issueInOrder'),
+    icon: ArrowRight,
+    isAllowed: (access) => can(access, 'workshop.order.read'),
+    isEnabled: isWorkshopDraft,
+    run: (invoice, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', invoice.workshop_order_id ?? ''))
+    },
+  }
+}
+
 export function invoiceDetailActions(t: TFunction<'sales'>) {
   const downloadPdf = createInvoiceDownloadAction<InvoiceDetailRunContext>(t)
   const createCreditNote: EntityActionDefinition<InvoiceDetailActionRecord, InvoiceDetailRunContext> = {
@@ -81,6 +104,20 @@ export function invoiceDetailActions(t: TFunction<'sales'>) {
     run: (_invoice, { onCreateCreditNote }) => onCreateCreditNote(),
   }
   return { downloadPdf, createCreditNote }
+}
+
+/** Invoice list: opens the order picker that creates the draft. */
+export function createInvoiceListActions(t: TFunction<'sales'>) {
+  const createFromOrder: EntityActionDefinition<Record<string, never>, { onOpenPicker: () => void }> = {
+    id: ENTITY_ACTION_IDS.invoiceCreateFromOrder,
+    kind: 'dialog',
+    label: t('invoices.picker.title'),
+    icon: Plus,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_record, { onOpenPicker }) => onOpenPicker(),
+  }
+  return { createFromOrder }
 }
 
 export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefinition<

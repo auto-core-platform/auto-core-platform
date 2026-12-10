@@ -6,6 +6,8 @@ export type QuickAction = {
   icon: LucideIcon
   label: string
   description: string
+  /** Extra search terms (field names, synonyms) that match the query but are not shown. */
+  keywords?: string
   /** Permission gate shared by the palette and the phone "Create" sheet. Absent means every member. */
   isAllowed?: (access: Access | null | undefined) => boolean
 }
@@ -30,7 +32,7 @@ export function filterQuickActionSections(
     .map((section) => ({
       ...section,
       items: section.items.filter((item) =>
-        [item.label, item.description].some((text) => text.toLowerCase().includes(lower)),
+        [item.label, item.description, item.keywords ?? ''].some((text) => text.toLowerCase().includes(lower)),
       ),
     }))
     .filter((section) => section.items.length > 0)

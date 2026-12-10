@@ -33,7 +33,6 @@
   "shared": {
     "loading": "Loading…",
     "searching": "Searching…",
-    "units": "{{count}} units",
     "noVehicle": "No vehicle",
     "locationCodeName": "{{code}} — {{name}}",
     "binPicker": {
@@ -58,8 +57,12 @@
       "cost": "Cost",
       "value": "Value",
       "reason": "Reason",
+      "by": "By",
+      "balanceAfter": "Balance after",
       "actions": "Actions"
     },
+    "balanceAfterShort": "Stock {{qty}}",
+    "systemUser": "System",
     "loadingLedger": "Loading ledger…",
     "loadLedgerFailed": "Failed to load ledger.",
     "loadMore": "Load more",
@@ -74,7 +77,22 @@
     "reverseConfirmDescription": "This creates an immutable counter-booking with opposite quantity and opposite value.",
     "reverseSuccess": "Counter-booking posted",
     "reverseFailed": "Failed to post counter-booking",
-    "movementNotFound": "Movement not in the list (other site?)."
+    "movementNotFound": "Movement not in the list (other site?).",
+    "reference": {
+      "MANUAL_RECEIPT": "Manual receipt",
+      "MANUAL_ADJUSTMENT": "Manual adjustment",
+      "MANUAL_REVERSAL": "Reversal",
+      "REVALUATION": "Revaluation",
+      "OPENING_STOCK": "Opening stock",
+      "TRANSFER": "Bin transfer",
+      "STOCK_TRANSFER": "Transfer {{number}}",
+      "PURCHASE_ORDER": "Purchase order {{number}}",
+      "INVENTORY_COUNT": "Count {{number}}",
+      "INVOICE": "Invoice {{number}}",
+      "DELIVERY_NOTE": "Delivery note {{number}}",
+      "WORK_ORDER": "Work order {{number}}",
+      "OTHER": "Other posting"
+    }
   },
   "itemInfoCard": {
     "title": "Item Info",
@@ -90,7 +108,8 @@
     "category": "Category",
     "location": "Location",
     "transferWorkflowHint": "Use a stock transfer workflow to move quantity and create ledger entries.",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "onOrder": "On order / in transit"
   },
   "partsList": {
     "title": "Inventory",
@@ -106,11 +125,13 @@
       "storageLocation": "Storage location",
       "available": "Available",
       "price": "Price",
-      "defaultLocation": "Default bin"
+      "defaultLocation": "Default bin",
+      "onOrder": "On order"
     },
-    "quantityPieces": "{{qty}} pcs",
     "lowStock": "Low stock",
-    "notAvailable": "N/A"
+    "notAvailable": "N/A",
+    "onOrderPurchaseOrder": "Order {{number}}",
+    "onOrderTransfer": "Transfer {{number}}"
   },
   "bulk": {
     "heading": "Selection",
@@ -232,6 +253,10 @@
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
+    "initialStock": {
+      "heading": "Opening stock (optional)"
+    },
+    "open": "Open",
     "editAgain": "Edit again",
     "errors": {
       "required": "Required",
@@ -450,6 +475,12 @@
       "description": "Request and track same-GmbH stock moves between sites.",
       "newTransfer": "New transfer",
       "saveViewTitle": "Transfers",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open",
+        "all": "All",
+        "todo": "To do ({{count}})"
+      },
       "searchPlaceholder": "Search transfers…",
       "columns": {
         "transferNumber": "Transfer #",
@@ -457,8 +488,14 @@
         "to": "To",
         "status": "Status",
         "requested": "Requested",
-        "lines": "Lines"
-      }
+        "lines": "Lines",
+        "receiptProgress": "Receipt"
+      },
+      "partialApproval": "Partial"
+    },
+    "progress": {
+      "partial": "Partially received",
+      "difference": "Completed with difference"
     },
     "detail": {
       "loading": "Loading transfer…",
@@ -478,26 +515,50 @@
         "shipped": "Shipped",
         "received": "Received",
         "returned": "Returned",
+        "outstanding": "Open",
         "sourceBin": "Source bin",
-        "destBin": "Dest bin"
+        "destBin": "Dest bin",
+        "available": "Available"
       },
       "confirmSourceBin": "Confirm source bin",
+      "noSourceStock": "No stock at this site",
+      "sourceBinOption": "{{code}} — {{name}} · {{qty}} pcs",
       "receiveQtyPlaceholder": "Receive qty",
       "destinationBin": "Destination bin",
+      "destinationFixed": "Destination fixed",
+      "destinationFixedHint": "The remainder goes to the same bin; move it afterwards in stock.",
+      "destinationFixedAria": "Note on the fixed destination bin",
       "returnQtyPlaceholder": "Return qty",
       "summary": {
         "approved": "Approved {{qty}}",
-        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}"
+        "shippedOutstanding": "Shipped {{shipped}} · outstanding {{outstanding}}",
+        "requested": "Requested {{qty}}"
       },
       "switchToSourceSite": "Switch your active site to {{site}} to pick source bins and ship.",
       "switchToSourceSiteFallback": "the source site",
       "switchToDestSite": "Switch your active site to {{site}} to receive stock.",
       "switchToDestSiteFallback": "the destination site",
+      "switchSiteAction": "Switch to {{site}}",
+      "switchSiteActionFallback": "Switch site",
       "rejectDialog": {
         "title": "Reject transfer request?",
         "description": "The destination site will be notified that this request was rejected.",
         "reasonOptional": "Reason (optional)"
       },
+      "returnDialog": {
+        "title": "Return unreceived stock?",
+        "effect": "The stock counts as back at the source site.",
+        "hintLabel": "Return info",
+        "reasonLegend": "Reason",
+        "confirm": "Return stock"
+      },
+      "returnReasons": {
+        "TRANSPORT_DAMAGE": "Transport damage",
+        "NOT_ARRIVED": "Not arrived",
+        "WRONG_DELIVERY": "Wrong delivery"
+      },
+      "returnReasonLabel": "Return reason",
+      "returnSection": "Report difference",
       "cancelDialog": {
         "title": "Cancel transfer?",
         "description": "This stops the transfer before any stock has shipped.",
@@ -515,8 +576,42 @@
         "selectSourceBins": "Select a source bin for every approved line before shipping",
         "switchSiteBeforeReceive": "Switch your active site to the destination site before receiving",
         "enterReceiveQty": "Enter receive quantity and destination bin for at least one line",
-        "enterReturnQty": "Enter return quantity for at least one line"
-      }
+        "enterReturnQty": "Enter return quantity for at least one line",
+        "approveQtyInvalid": "Approve quantity: 0 up to the requested quantity, max. 3 decimals"
+      },
+      "availability": {
+        "binsLabel": "Available per bin",
+        "none": "No stock",
+        "short": "Only {{available}} of {{requested}} available"
+      },
+      "approveShortfall": {
+        "title": "Not enough stock",
+        "line": "{{sku}}: {{available}} of {{requested}} available",
+        "partial": "Approve available only",
+        "force": "Approve anyway",
+        "back": "Back",
+        "lead": "Less available than requested."
+      },
+      "history": {
+        "title": "History",
+        "empty": "No steps yet",
+        "timeUnknown": "Time not recorded",
+        "actorUnknown": "Unknown",
+        "steps": {
+          "REQUESTED": "Requested",
+          "APPROVED": "Approved",
+          "REJECTED": "Rejected",
+          "CANCELLED": "Cancelled",
+          "SHIPPED": "Shipped",
+          "RECEIVED": "Received",
+          "RETURNED": "Returned to stock"
+        },
+        "by": "by {{name}}",
+        "lineQty": "{{qty}} × {{label}}"
+      },
+      "approveSourceBin": "Source bin (optional)",
+      "approveQtyLabel": "Approve: {{part}}",
+      "partialApproval": "Partial"
     },
     "create": {
       "title": "Request Stock Transfer",
@@ -528,6 +623,7 @@
       "searchPartsPlaceholder": "Search by SKU or name…",
       "noMatchingParts": "No matching parts.",
       "partAlreadyAdded": "Part already added to this transfer request",
+      "swapSites": "Swap sites",
       "selectBothSites": "Select both from and to sites",
       "sitesMustDiffer": "From and to sites must differ",
       "addAtLeastOneLine": "Add at least one line",
@@ -537,7 +633,10 @@
       "createUnconfirmed": "Transfer not confirmed. Check the transfer list before requesting it again.",
       "sourceBinOptional": "Source bin (optional)",
       "requestedQtyAria": "Requested quantity for {{sku}}",
-      "sourceBinAria": "Source bin for {{sku}}"
+      "sourceBinAria": "Source bin for {{sku}}",
+      "availableAtSource": "Source: {{qty}} pcs",
+      "availableAtDest": "Dest.: {{qty}} pcs",
+      "qtyExceedsAvailable": "Only {{qty}} pcs available"
     },
     "errors": {
       "listLoadFailed": "Failed to load stock transfers",
@@ -548,7 +647,15 @@
       "cancelFailed": "Failed to cancel stock transfer",
       "shipFailed": "Failed to ship stock transfer",
       "receiveFailed": "Failed to receive stock transfer",
-      "returnFailed": "Failed to return stock transfer"
+      "returnFailed": "Failed to return stock transfer",
+      "historyLoadFailed": "Could not load history"
+    },
+    "notices": {
+      "requested": "New request {{number}} from {{site}}",
+      "approved": "{{number}} approved",
+      "rejected": "{{number}} rejected: {{reason}}",
+      "shipped": "{{number}} shipped ({{count}} items)",
+      "rejectedNoReason": "{{number}} rejected"
     }
   },
   "tyreStorage": {
@@ -806,6 +913,24 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    }
+  },
+  "unit": {
+    "label": "Unit",
+    "quantity": "{{qty}} {{unit}}",
+    "short": {
+      "pcs": "pcs",
+      "l": "l",
+      "m": "m",
+      "kg": "kg",
+      "set": "set"
+    },
+    "option": {
+      "pcs": "Pieces (pcs)",
+      "l": "Litres (l)",
+      "m": "Metres (m)",
+      "kg": "Kilograms (kg)",
+      "set": "Set"
     }
   }
 }
