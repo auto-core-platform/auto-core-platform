@@ -541,6 +541,8 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
+    "removeMechanic": "Mechaniker entfernen",
+    "removeBay": "Bühne entfernen",
     "dealerStock": "Händlerbestand",
     "taskMechanics": "Aufgaben bei: {{names}}",
     "unknownMechanic": "Unbekannt",
@@ -2039,7 +2041,11 @@
       "404": "Dieser Link ist nicht gültig.",
       "409": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
       "410": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",
-      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
+      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+      }
     },
     "workshop": "Werkstatt",
     "customer": "Kunde",
@@ -2072,7 +2078,9 @@
     "declined": "Abgelehnt",
     "approvedAt": "Elektronisch bestätigt am {{date}} Uhr",
     "decidedAt": "Entschieden am {{date}} Uhr",
-    "uid": "UID {{vatId}}"
+    "uid": "UID {{vatId}}",
+    "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
+    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
     "title": "Kostenvoranschläge",
