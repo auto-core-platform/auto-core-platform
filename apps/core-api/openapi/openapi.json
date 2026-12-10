@@ -57040,6 +57040,31 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferLineBinAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "QA-BIN-MAIN-01"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string",
+            "example": "5.000"
+          }
+        },
+        "required": [
+          "locationId",
+          "code",
+          "name",
+          "qty"
+        ]
+      },
       "StockTransferLineResponseDto": {
         "type": "object",
         "properties": {
@@ -57104,6 +57129,19 @@
           "toBinName": {
             "type": "string",
             "nullable": true
+          },
+          "availableQty": {
+            "type": "string",
+            "nullable": true,
+            "example": "5.000",
+            "description": "Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members."
+          },
+          "availableByBin": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockTransferLineBinAvailabilityDto"
+            }
           }
         },
         "required": [
@@ -57121,7 +57159,9 @@
           "fromBinCode",
           "fromBinName",
           "toBinCode",
-          "toBinName"
+          "toBinName",
+          "availableQty",
+          "availableByBin"
         ]
       },
       "StockTransferResponseDto": {
