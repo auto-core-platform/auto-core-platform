@@ -88,7 +88,7 @@ describe('Vendor open orders (AUT-1842 e2e)', () => {
       });
     for (let n = 1; n <= 21; n++) await make(n, 'COMPLETED', mainSiteId);
     // The open orders are older than all 21 completed ones.
-    const longAgo = new Date('2020-01-01T10:00:00.000Z');
+    const longAgo = new Date(Date.now() - 400 * 24 * 60 * 60 * 1000);
     await make(100, 'SENT', mainSiteId, longAgo);
     await make(200, 'SENT', otherSite.id, longAgo);
   });
