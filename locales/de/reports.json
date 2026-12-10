@@ -2,7 +2,8 @@
   "workshopKpi": {
     "openEntries": {
       "title": "Offene Zeiten",
-      "trigger": "{{count}} offene Zeiten anzeigen",
+      "trigger_one": "{{count}} offene Zeit anzeigen",
+      "trigger_other": "{{count}} offene Zeiten anzeigen",
       "since": "läuft seit {{when}}",
       "stale": "über 24 h"
     },

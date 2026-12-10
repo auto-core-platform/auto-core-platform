@@ -41,7 +41,7 @@ export function OpenEntriesCell({
   return (
     <Popover>
       <PopoverTrigger
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-2 font-semibold underline underline-offset-2"
+        className="inline-flex min-h-11 min-w-11 items-center justify-start rounded-md font-semibold underline underline-offset-2"
         aria-label={t('workshopKpi.openEntries.trigger', { count: row.open_labor_entry_count })}
       >
         {row.open_labor_entry_count}

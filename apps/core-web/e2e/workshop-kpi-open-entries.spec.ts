@@ -48,7 +48,7 @@ test.describe('AUT-1970: open time entries in the KPI report', () => {
       await mockApi(page, [entry], 1)
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 
-      const trigger = page.getByRole('button', { name: '1 offene Zeiten anzeigen' }).first()
+      const trigger = page.getByRole('button', { name: '1 offene Zeit anzeigen' }).first()
       await expect(trigger).toBeVisible()
       expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await trigger.click()
@@ -69,7 +69,7 @@ test.describe('AUT-1970: open time entries in the KPI report', () => {
 
     const openCell = page.getByRole('row', { name: /Florian Brandl/ }).getByRole('cell').last()
     await expect(openCell).toHaveText('0')
-    await expect(page.getByRole('button', { name: /offene Zeiten anzeigen/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /offene Zeit(en)? anzeigen/ })).toHaveCount(0)
     await openCell.scrollIntoViewIfNeeded()
     await testInfo.attach('aut1970-open-entries-none-de-1280', { body: await page.getByRole('table').first().screenshot(), contentType: 'image/png' })
   })
