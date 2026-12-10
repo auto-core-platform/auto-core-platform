@@ -44,6 +44,7 @@ export type CommitSendVersionParams = {
   versionId: string;
   options: EstimateSendOptions;
   approvalBaseUrl: string | null;
+  sentByUserId: string | null;
   outbox: NotificationOutboxService;
 };
 
@@ -51,7 +52,8 @@ export async function commitSendVersionInTx(
   tx: Prisma.TransactionClient,
   params: CommitSendVersionParams,
 ): Promise<string | null> {
-  const { scope, versionId, options, approvalBaseUrl, outbox } = params;
+  const { scope, versionId, options, approvalBaseUrl, sentByUserId, outbox } =
+    params;
   const version = await tx.workshopEstimateVersion.findFirst({
     where: {
       id: versionId,
@@ -213,6 +215,7 @@ export async function commitSendVersionInTx(
       status: WorkshopEstimateStatus.SENT,
       legal_entity_id: legalEntity.id,
       sent_at: issuedAt,
+      sent_by_user_id: sentByUserId,
       sent_channel: options.notifyCustomerByEmail
         ? EstimateSendChannel.EMAIL
         : EstimateSendChannel.IN_PERSON,

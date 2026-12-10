@@ -9372,6 +9372,16 @@
         "operationId": "WorkshopController_getCapacityWeek",
         "parameters": [
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "View filter: show this site instead of the active site. The caller needs an active membership of the site (403 otherwise). The stored active site is never changed.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "weekStart",
             "required": false,
             "in": "query",
@@ -26261,6 +26271,37 @@
           }
         },
         "summary": "Open (held) booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/match": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_match",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestMatchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview the customer and vehicle an accept would use",
         "tags": [
           "online-booking"
         ]
@@ -44616,12 +44657,13 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Outbox row id for an estimate email, approval id for a customer decision, overrun record id for an overrun notice."
+            "description": "Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
           },
           "kind": {
             "type": "string",
             "enum": [
               "ESTIMATE_EMAIL",
+              "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
@@ -44668,6 +44710,11 @@
               "DECLINED"
             ],
             "description": "The customer decision. Set for an approval only."
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown."
           }
         },
         "required": [
@@ -44677,7 +44724,8 @@
           "version",
           "occurred_at",
           "status",
-          "decision"
+          "decision",
+          "actor_name"
         ]
       },
       "WorkshopOrderCommunicationsResponseDto": {
@@ -62983,6 +63031,22 @@
           },
           "holdExpiresAt": {
             "type": "string"
+          },
+          "customerStatus": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "CANDIDATES",
+              "NEW"
+            ]
+          },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "KNOWN",
+              "OTHER_OWNER",
+              "NEW"
+            ]
           }
         },
         "required": [
@@ -62997,7 +63061,9 @@
           "bayName",
           "slotStartAt",
           "slotEndAt",
-          "holdExpiresAt"
+          "holdExpiresAt",
+          "customerStatus",
+          "vehicleStatus"
         ]
       },
       "BookingRequestListResponseDto": {
@@ -63012,6 +63078,117 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "BookingMatchCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "blockLevel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email",
+          "phone",
+          "blockLevel"
+        ]
+      },
+      "BookingMatchVehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "plate",
+          "label",
+          "customerId"
+        ]
+      },
+      "BookingRequestMatchResponseDto": {
+        "type": "object",
+        "properties": {
+          "customerStatus": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "CANDIDATES",
+              "NEW"
+            ]
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingMatchCustomerDto"
+              }
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingMatchCustomerDto"
+            }
+          },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "KNOWN",
+              "OTHER_OWNER",
+              "NEW"
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingMatchVehicleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "customerStatus",
+          "customer",
+          "candidates",
+          "vehicleStatus",
+          "vehicle"
         ]
       },
       "BookingRequestHistoryItemDto": {
@@ -63122,6 +63299,10 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "createCustomer": {
+            "type": "boolean",
+            "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
           },
           "bayId": {
             "type": "string",

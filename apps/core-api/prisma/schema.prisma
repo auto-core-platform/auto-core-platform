@@ -403,6 +403,7 @@ model User {
   purchaseReceiptsRecorded          PurchaseReceipt[]            @relation("PurchaseReceiptReceivedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
+  workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   vehicleMediaCreated               VehicleMedia[]               @relation("VehicleMediaCreatedBy")
   paymentsRecorded                  Payment[]                    @relation("PaymentRecordedBy")
@@ -5101,6 +5102,9 @@ model WorkshopEstimateVersion {
   legal_entity_id        String?
   legal_entity           LegalEntity?                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   sent_at                DateTime?
+  /// AUT-1922 advisor who sent the version; null for seed rows and sends without a signed-in user.
+  sent_by_user_id        String?
+  sent_by_user           User?                                @relation("WorkshopEstimateVersionSentBy", fields: [sent_by_user_id], references: [id], onDelete: SetNull)
   sent_channel           EstimateSendChannel?
   valid_from             DateTime?
   valid_until            DateTime?
