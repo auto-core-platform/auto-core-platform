@@ -11,7 +11,8 @@ export interface QuickRegisterCustomer {
 }
 
 /** Customer choice of the quick registration: preselected from the parent context, switchable to a new customer. */
-export function useQuickRegisterCustomer(open: boolean, customer?: QuickRegisterCustomer) {
+/** `onChange` fires when the choice changes, so a pending 409 prompt never resends the previous customer. */
+export function useQuickRegisterCustomer(open: boolean, customer: QuickRegisterCustomer | undefined, onChange: () => void) {
     const [mode, setMode] = useState<IntakeCustomerMode>(customer ? 'existing' : 'new')
     const [selected, setSelected] = useState<QuickRegisterCustomer | null>(customer ?? null)
     const [missing, setMissing] = useState(false)
@@ -25,8 +26,8 @@ export function useQuickRegisterCustomer(open: boolean, customer?: QuickRegister
         mode,
         selected,
         missing,
-        setMode: (next: IntakeCustomerMode) => { setMode(next); setMissing(false) },
-        select: (next: QuickRegisterCustomer | null) => { setSelected(next); setMissing(false) },
+        setMode: (next: IntakeCustomerMode) => { setMode(next); setMissing(false); onChange() },
+        select: (next: QuickRegisterCustomer | null) => { setSelected(next); setMissing(false); onChange() },
         /** The customerId to send, undefined for a new customer, null (and flags the picker) when none is chosen yet. */
         resolveCustomerId: (): string | undefined | null => {
             if (mode === 'new') return undefined

@@ -207,4 +207,90 @@ describe('QuickRegisterDialog build year (AUT-1947)', () => {
 
     await screen.findByText(new RegExp(`^${qr.yearRange.split('{{')[0]}`))
   })
+
+  describe('customer choice (AUT-1944)', () => {
+    const max = { id: 'cus-max', first_name: 'Max', last_name: 'Mustermann', email: 'max@example.com' }
+    const anna = { id: 'cus-anna', first_name: 'Anna', last_name: 'Muster', email: 'anna@example.com' }
+    const search = (customers: unknown[]) =>
+      (workshopApi.useWorkshopSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: { data: { vehicles: [], customers } } })
+
+    function fillVehicle() {
+      for (const [label, value] of Object.entries({ [qr.vin]: 'WVWZZZ1KZAW000001', [qr.plate]: 'W-ZWEIT', [qr.make]: 'VW', [qr.model]: 'Golf', [qr.year]: '2022' })) {
+        fireEvent.change(screen.getByLabelText(label), { target: { value } })
+      }
+    }
+
+    async function pick(name: RegExp) {
+      fireEvent.click(screen.getByRole('button', { name: qr.existingCustomer }))
+      fireEvent.change(screen.getByLabelText(qr.searchCustomer), { target: { value: 'Muster' } })
+      fireEvent.click(await screen.findByRole('button', { name }))
+    }
+
+    it('sends only the customerId of the customer picked from the search', async () => {
+      const mutate = vi.fn()
+      ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      search([max])
+      render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+
+      await pick(/Max Mustermann/)
+      fillVehicle()
+      fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+      await waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+      const payload = mutate.mock.calls[0][0]
+      expect(payload.customerId).toBe('cus-max')
+      expect(payload).not.toHaveProperty('firstName')
+    })
+
+    it('blocks the registration while no existing customer is chosen', async () => {
+      const mutate = vi.fn()
+      ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      search([])
+      render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
+
+      fireEvent.click(screen.getByRole('button', { name: qr.existingCustomer }))
+      fillVehicle()
+      fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+      await screen.findByText(qr.customerRequired)
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it('requires the names again after switching a preselected customer to a new one', async () => {
+      const mutate = vi.fn()
+      ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      search([])
+      render(<QuickRegisterDialog open onOpenChange={vi.fn()} customer={{ id: max.id, name: 'Max Mustermann' }} />)
+
+      fireEvent.click(screen.getByRole('button', { name: qr.newCustomer }))
+      fillVehicle()
+      fireEvent.click(screen.getByRole('button', { name: qr.register }))
+
+      await screen.findAllByText(qr.required)
+      expect(mutate).not.toHaveBeenCalled()
+    })
+
+    it('withdraws the 409 owner prompt when the customer changes, so the old customer is never resent', async () => {
+      const mutate = vi.fn((_data, opts) => opts.onError(createHttpError('x', 409, {
+        code: 'VEHICLE_ALREADY_EXISTS', vehicleId: 'v-golf', plate: 'W-1', make: 'VW', model: 'Golf', ownerName: 'Max Mustermann', ownerCustomerId: 'cus-max',
+      })))
+      ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+      search([anna])
+      render(<QuickRegisterDialog open onOpenChange={vi.fn()} customer={{ id: max.id, name: 'Max Mustermann' }} />)
+
+      fillVehicle()
+      fireEvent.click(screen.getByRole('button', { name: qr.register }))
+      await screen.findByTestId('quick-register-existing')
+      expect(mutate.mock.calls[0][0].customerId).toBe('cus-max')
+
+      fireEvent.click(screen.getByRole('button', { name: qr.changeCustomer }))
+      await waitFor(() => expect(screen.queryByTestId('quick-register-existing')).toBeNull())
+      expect(mutate).toHaveBeenCalledTimes(1)
+    })
+
+    it('toRegisterPayload drops the customer fields when a customerId is given', () => {
+      const payload = toRegisterPayload({ vin: 'V', plate: 'P', make: 'M', model: 'G', year: 2020, firstName: 'A', lastName: 'B', email: 'a@b.at' }, max.id)
+      expect(payload).toEqual({ vin: 'V', plate: 'P', make: 'M', model: 'G', year: 2020, customerId: max.id })
+    })
+  })
 })

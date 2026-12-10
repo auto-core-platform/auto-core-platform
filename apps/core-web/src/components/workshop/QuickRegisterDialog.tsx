@@ -63,8 +63,6 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, customer, 
         }
     })
 
-    const customerChoice = useQuickRegisterCustomer(open, customer)
-
     const yearMessages = {
         required: t('quickRegister.yearRequired'),
         range: t('quickRegister.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
@@ -78,6 +76,8 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, customer, 
         },
         onOtherError: (error) => reportRegisterError(error, t, () => setError('email', { type: 'server' })),
     })
+
+    const customerChoice = useQuickRegisterCustomer(open, customer, clearMatch)
 
     const onSubmit = (data: RegisterIntakePayload) => {
         clearMatch()
