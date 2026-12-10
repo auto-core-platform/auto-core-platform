@@ -935,11 +935,12 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-1895: WHEN no online request holds a bay THEN the planner shows no online request block', async ({ page }) => {
+  test('AUT-1895: WHEN no online request holds a bay THEN the planner shows no online request block', async ({ page }, testInfo) => {
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
     await expect(page.getByRole('heading', { name: P.page.title, exact: true })).toBeVisible()
     await expect(page.getByTestId('planner-online-requests')).toHaveCount(0)
+    await testInfo.attach('aut-1895-no-online-request-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const width of [1280, 375]) {
