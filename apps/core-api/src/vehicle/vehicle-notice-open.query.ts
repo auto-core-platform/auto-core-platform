@@ -3,7 +3,6 @@ import type {
   ListOpenVehicleNoticesQueryDto,
   OpenVehicleNoticeActionDto,
 } from './dto/vehicle-notice.dto.js';
-import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import { dateToDay } from './vehicle-party-date.util.js';
 
 const ACTION_TYPES = [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL];
@@ -11,10 +10,11 @@ const ACTION_TYPES = [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL];
 export const MAX_SUMMARY_ACTIONS = 50;
 const ACTION_GROUP_BY = ['external_ref', 'type', 'title'] as const;
 
-/** Tenant, type, make and campaign code scope shared by the case list and the per-action summary. */
+/** Tenant, type, campaign code and vehicle scope shared by the case list and the per-action summary. */
 export function openNoticeScope(
   tenantId: string,
   query: ListOpenVehicleNoticesQueryDto,
+  vehicleFilter: { vehicle?: Prisma.VehicleWhereInput },
 ): Prisma.VehicleNoticeWhereInput {
   return {
     tenant_id: tenantId,
@@ -26,7 +26,7 @@ export function openNoticeScope(
             external_ref: { contains: query.external_ref, mode: 'insensitive' },
           }
         : {}),
-    ...openNoticeVehicleFilter(query),
+    ...vehicleFilter,
   };
 }
 

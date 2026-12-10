@@ -14,8 +14,13 @@
       "week": "Woche",
       "month": "Monat"
     },
-    "total": "Gesamt",
+    "totalPeriod": "Summe Zeitraum",
     "inactive": "inaktiv",
+    "unassignedRow": {
+      "label": "Ohne Mechaniker",
+      "assign_one": "{{count}} Auftrag ohne Mechaniker – zuordnen",
+      "assign_other": "{{count}} Aufträge ohne Mechaniker – zuordnen"
+    },
     "never": "Nie",
     "laborPerformance": {
       "title": "Arbeitsleistung",
@@ -41,11 +46,12 @@
       "summary": "Abgangskosten: {{issuedCost}} · Ø Lagerwert: {{averageStock}} · Umschlag: {{turnover}}",
       "issueSplit": "davon Werkstatt: {{workshop}} · Theke: {{counter}}",
       "unvaluedStock": "Nicht bewertete Lagerpositionen: {{count}}",
-      "slowMoversTitle": "Teile ohne Abgang in den letzten 90 Tagen",
+      "slowMoversTitle": "Teile ohne Abgang, länger als 90 Tage am Lager",
       "columns": {
         "article": "Artikel",
         "quantity": "Menge",
         "stockValue": "Lagerwert",
+        "stockedSince": "Am Lager seit",
         "daysSinceIssue": "Tage seit Abgang"
       },
       "slowMoversEmpty": "Keine passenden Teile im Bestand."

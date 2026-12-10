@@ -1,0 +1,24 @@
+import { useTranslation } from 'react-i18next'
+import { useBookingRequestSummary } from '@/api/online-booking'
+import { Badge } from '@/components/ui/badge'
+import { isBookingRequestExpiringSoon } from '@/features/booking-requests/booking-request-urgency'
+
+/** Open booking requests of the active site next to the menu entry (AUT-1885). Red when one expires soon, hidden at zero. */
+export function BookingRequestsNavBadge() {
+  const { t } = useTranslation('nav')
+  const { data } = useBookingRequestSummary()
+  const count = data?.count ?? 0
+  if (count === 0) return null
+  const expiring = isBookingRequestExpiringSoon(data?.nextExpiresAt)
+  return (
+    <Badge
+      variant={expiring ? 'destructive' : 'secondary'}
+      className="ml-auto shrink-0 px-1.5 py-0 text-xs"
+      aria-label={t(expiring ? 'aria.bookingRequestsOpenExpiring' : 'aria.bookingRequestsOpen', { count })}
+      data-testid="booking-requests-open-count"
+      data-expiring={expiring ? 'true' : 'false'}
+    >
+      {count}
+    </Badge>
+  )
+}

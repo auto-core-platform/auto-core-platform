@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VendorService } from './vendor.service.js';
 
@@ -35,6 +35,7 @@ describe('VendorService', () => {
     },
     purchaseOrder: {
       count: jest.fn(),
+      findMany: jest.fn(),
     },
     purchaseInvoice: {
       count: jest.fn(),
@@ -55,7 +56,11 @@ describe('VendorService', () => {
         },
         {
           provide: SiteContextService,
-          useValue: { getSiteId: jest.fn().mockResolvedValue('site-1') },
+          useValue: {
+            listAuthorizedSiteIds: jest
+              .fn()
+              .mockResolvedValue(['site-1', 'site-2']),
+          },
         },
       ],
     }).compile();
@@ -63,6 +68,56 @@ describe('VendorService', () => {
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
     mockPrisma.vendor.findMany.mockResolvedValue([]);
+  });
+
+  describe('getOpenOrders (AUT-1842)', () => {
+    it('lists only open orders at authorized sites, newest first, with a total', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([{ id: 'po-1' }]);
+      mockPrisma.purchaseOrder.count.mockResolvedValue(45);
+
+      const result = await service.getOpenOrders('v-1', { page: 2, limit: 20 });
+
+      const arg = mockPrisma.purchaseOrder.findMany.mock.calls[0][0];
+      expect(arg.where).toEqual({
+        tenant_id: 'tenant-1',
+        vendor_id: 'v-1',
+        status: { not: 'COMPLETED' },
+        site_id: { in: ['site-1', 'site-2'] },
+      });
+      expect(arg.skip).toBe(20);
+      expect(arg.take).toBe(20);
+      expect(result.data).toEqual([{ id: 'po-1' }]);
+      expect(result.meta).toEqual({
+        page: 2,
+        pageSize: 20,
+        totalCount: 45,
+        pageCount: 3,
+        hasMore: true,
+      });
+    });
+
+    it('narrows to a requested site and never widens to an unauthorized one', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      mockPrisma.purchaseOrder.findMany.mockResolvedValue([]);
+      mockPrisma.purchaseOrder.count.mockResolvedValue(0);
+
+      await service.getOpenOrders('v-1', { siteId: 'site-2' });
+      await service.getOpenOrders('v-1', { siteId: 'site-foreign' });
+
+      const [first, second] = mockPrisma.purchaseOrder.findMany.mock.calls;
+      expect(first[0].where.site_id).toEqual({ in: ['site-2'] });
+      expect(second[0].where.site_id).toEqual({ in: [] });
+    });
+
+    it('rejects a vendor of another tenant with 404', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+
+      await expect(service.getOpenOrders('v-x')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockPrisma.purchaseOrder.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('create', () => {
@@ -765,6 +820,48 @@ describe('VendorService', () => {
       await expect(service.getArticles('missing')).rejects.toThrow(
         NotFoundException,
       );
+    });
+  });
+  describe('phone and contacts (AUT-1830)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores the phone and contact persons on create, dropping blank fields', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        phone: ' +43 1 234 ',
+        contacts: [
+          { name: ' Huber ', role: 'Außendienst', phone: '', email: 'h@b.at' },
+        ],
+      });
+
+      const arg = mockPrisma.vendor.create.mock.calls[0][0];
+      expect(arg.data.tenant_id).toBe('tenant-1');
+      expect(arg.data.phone).toBe('+43 1 234');
+      expect(arg.data.contacts).toEqual([
+        { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
+      ]);
+    });
+
+    it('keeps phone and contacts untouched on update when not sent, clears them when empty', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { name: 'New' });
+      const untouched = mockPrisma.vendor.update.mock.calls[0][0];
+      expect(untouched.data.phone).toBeUndefined();
+      expect(untouched.data.contacts).toBeUndefined();
+
+      await service.update('v-1', { phone: '', contacts: [] });
+      const cleared = mockPrisma.vendor.update.mock.calls[1][0];
+      expect(cleared.data.phone).toBeNull();
+      expect(cleared.data.contacts).toEqual([]);
     });
   });
 });

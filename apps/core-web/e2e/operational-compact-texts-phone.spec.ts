@@ -1329,6 +1329,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             timezone: 'Europe/Vienna',
             groupBy: 'mechanic',
             unassigned_mechanic_count: 0,
+            unassigned_orders: [],
           },
           parts_turnover: {
             issued_cost: '40.00',

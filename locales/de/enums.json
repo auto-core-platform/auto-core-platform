@@ -1,5 +1,11 @@
 {
   "status": {
+    "KVA_DRAFT": "KVA Entwurf",
+    "KVA_PENDING": "KVA ausstehend",
+    "KVA_APPROVED": "KVA freigegeben",
+    "KVA_DECLINED": "KVA abgelehnt",
+    "KVA_EXPIRED": "KVA abgelaufen",
+    "KVA_DEVIATES": "KVA weicht ab",
     "DRAFT": "Entwurf",
     "RESTRICTED": "Eingeschränkt",
     "SUBMITTED_EXTERNALLY": "Extern eingereicht",

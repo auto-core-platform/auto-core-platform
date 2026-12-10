@@ -256,7 +256,7 @@ async function correctSameDayOwner(
   });
 }
 
-/** Ends the active OWNER today and starts the next one today. */
+/** Ends the active OWNER on `effective` and starts the next one that day. */
 async function handOverOwner(
   tx: Prisma.TransactionClient,
   ctx: PartyWriteContext,
@@ -265,6 +265,7 @@ async function handOverOwner(
   active: VehicleParty | null,
   customerId: string | null,
   source: VehicleRecordSource,
+  effective: string,
 ): Promise<void> {
   const interval = active ? toPartyInterval(active) : null;
   if (active && interval && (interval.valid_from ?? '') >= ctx.today) {
@@ -274,19 +275,52 @@ async function handOverOwner(
   if (active) {
     await tx.vehicleParty.update({
       where: { tenant_id_id: { tenant_id: ctx.tenantId, id: active.id } },
-      data: { valid_to: dayToDate(ctx.today) },
+      data: { valid_to: dayToDate(effective) },
     });
   }
   if (customerId !== null) {
     await insertLockedParty(tx, ctx, vehicleId, {
       customer_id: customerId,
       role: VehiclePartyRole.OWNER,
-      valid_from: ctx.today,
+      valid_from: effective,
       valid_to: null,
       notes: null,
       source,
     });
   }
+}
+
+/**
+ * The day a hand-over takes effect: today unless the caller names a day. A named day is not in
+ * the future and lies after the current owner started, so the ended interval is never empty.
+ */
+function resolveHandOverDay(
+  ctx: PartyWriteContext,
+  active: VehicleParty | null,
+  requested: string | undefined,
+): string {
+  if (requested === undefined || requested === ctx.today) {
+    return ctx.today;
+  }
+  const invalid = (code: string, message: string) =>
+    new UnprocessableEntityException({ code, message });
+  if (
+    Number.isNaN(Date.parse(`${requested}T00:00:00Z`)) ||
+    requested > ctx.today
+  ) {
+    throw invalid(
+      VEHICLE_PARTY_RULE_CODES.FUTURE_START_UNSUPPORTED,
+      'The hand-over day must be a valid day that is not in the future',
+    );
+  }
+  const start = active ? dateToDay(active.valid_from) : null;
+  if (start !== null && requested <= start) {
+    throw invalid(
+      VEHICLE_PARTY_RULE_CODES.INTERVAL_INVALID,
+      'The hand-over day must be after the current owner started',
+    );
+  }
+  return requested;
 }
 
 /** The OWNER or PREVIOUS_OWNER row that ended last; the legacy contact starts where it ends. */
@@ -359,6 +393,7 @@ export async function setOwnerInTx(
   vehicleId: string,
   customerId: string | null,
   source: VehicleRecordSource,
+  validFrom?: string,
 ): Promise<void> {
   await lockVehicleForPartyWrite(tx, ctx.tenantId, vehicleId);
   if (customerId !== null) {
@@ -375,8 +410,15 @@ export async function setOwnerInTx(
     : customerId === null;
 
   if (!unchanged) {
+    const effective = resolveHandOverDay(ctx, active, validFrom);
     if (!active) {
-      await archiveLegacyContact(tx, ctx, vehicleId, timeline, customerId);
+      await archiveLegacyContact(
+        tx,
+        { ...ctx, today: effective },
+        vehicleId,
+        timeline,
+        customerId,
+      );
     }
     await handOverOwner(
       tx,
@@ -386,6 +428,7 @@ export async function setOwnerInTx(
       active,
       customerId,
       source,
+      effective,
     );
   }
   await tx.vehicle.updateMany({

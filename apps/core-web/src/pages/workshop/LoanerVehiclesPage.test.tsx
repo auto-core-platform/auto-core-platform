@@ -13,7 +13,8 @@ import * as workshopApi from '@/api/workshop'
 vi.mock('@/api/loaner-vehicles')
 vi.mock('@/api/loaner-booking-extend')
 vi.mock('@/api/workshop')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
+const accessRole = vi.hoisted(() => ({ current: 'SALES' as 'SALES' | 'TECH' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRole.current) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: ({
     onChange,
@@ -124,6 +125,7 @@ describe('LoanerVehiclesPage', () => {
   const noShowMutate = vi.fn()
 
   beforeEach(() => {
+    accessRole.current = 'SALES'
     noShowMutate.mockResolvedValue({})
     createBookingMutate.mockResolvedValue({})
     handOverMutate.mockResolvedValue({})
@@ -534,6 +536,20 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 4500 } })
     })
+  })
+
+  it('WHEN the role has no loaner write permission THEN booking, add vehicle and daily rate are not offered', () => {
+    accessRole.current = 'TECH'
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents: 3900 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+
+    expect(screen.queryByLabelText('Tagessatz')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buchung' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ersatzfahrzeug' })).not.toBeInTheDocument()
   })
 
   it('rejects a return date before the start and offers order end as quick pick', async () => {

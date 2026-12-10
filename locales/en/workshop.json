@@ -188,6 +188,14 @@
     "statusWaitingHintAria": "Waiting hint",
     "statusWaitingHint": "Waiting: parts missing or not picked, or customer approval open.",
     "unassigned": "Unassigned",
+    "presence": {
+      "present": "in since {{time}}",
+      "paused": "On break",
+      "atDoctor": "At doctor",
+      "onLeave": "On leave until {{date}}",
+      "notPresent": "not in yet",
+      "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
+    },
     "loadError": {
       "title": "Could not load board"
     },
@@ -229,6 +237,13 @@
       "cancel": "Cancel",
       "openOnly": "Open tasks only",
       "all": "Hand over all"
+    },
+    "load": {
+      "ratio": "{{planned}} / {{target}} h",
+      "plannedOnly": "{{planned}} h",
+      "over": "Overload +{{hours}} h",
+      "aria": "Workload: {{planned}} of {{target}} hours",
+      "ariaPlannedOnly": "Planned: {{planned}} hours"
     },
     "completed": {
       "title": "Done – ready for pickup",
@@ -519,6 +534,23 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
+    "DRAFT": "Estimate draft",
+    "PENDING": "Estimate pending",
+    "APPROVED": "Estimate approved",
+    "DECLINED": "Estimate declined",
+    "EXPIRED": "Estimate expired",
+    "DEVIATES": "Estimate deviates",
+    "filterTitle": "Estimate status"
+  },
   "orderCard": {
     "move": "Move {{orderNumber}}",
     "assign": "Assign",
@@ -534,6 +566,7 @@
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
     "scheduleWindowAria": "Scheduled {{window}}",
+    "laborHours": "{{hours}} h planned",
     "progress": "{{done}}/{{total}} tasks",
     "progressAria": "{{done}} of {{total}} tasks done",
     "tasksToggle": "Show or hide tasks",
@@ -607,6 +640,9 @@
     "createSheet": {
       "title": "Schedule workshop order",
       "description": "Search for a customer vehicle and book a bay slot.",
+      "scheduleTitle": "Plan appointment",
+      "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
+      "scheduleButton": "Save appointment",
       "createButton": "+ Workshop Order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",
@@ -759,6 +795,7 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
+        "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
       }
@@ -853,6 +890,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in open",
     "dealerStock": "Dealer stock",
     "noPlate": "N/A",
     "promisedMeta": "Promised time: {{promised}} · Tech: {{tech}} · Bay: {{bay}}",
@@ -990,6 +1028,7 @@
     "email": "Email",
     "phone": "Phone",
     "required": "Required",
+    "plateOrVinRequired": "Enter plate or VIN",
     "emailInvalid": "Valid email address required",
     "yearPlaceholder": "e.g. 2018",
     "yearRequired": "Enter the year",
@@ -1007,22 +1046,31 @@
     "useExisting": "Use this vehicle",
     "changeOwner": "Change owner",
     "match": {
-      "title": "Customer with this email exists",
+      "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
-    }
+    },
+    "existingCustomer": "Existing customer",
+    "searchCustomer": "Search customer (name, phone)",
+    "noCustomers": "No customers found.",
+    "changeCustomer": "Change",
+    "customerRequired": "Select a customer"
   },
   "startService": {
     "title": "Start service",
     "forVehicle": "For {{vehicle}}",
     "odometer": "Odometer (km)",
     "fuelLevel": "Fuel level (%)",
-    "notes": "Intake notes",
-    "notesPlaceholder": "Customer description of issue",
+    "reportedIssue": "Reported issue / customer request",
+    "reportedIssuePlaceholder": "E.g. front brakes squeak",
+    "notes": "Internal note (optional)",
+    "notesPlaceholder": "Internal only",
     "required": "Required",
     "fuelRange": "0–100 required",
     "creating": "Creating order...",
     "submit": "Start service",
+    "checkInLater": "Check-in later",
+    "successCheckInLater": "Service started. Check-in later on tablet.",
     "success": "Service started",
     "error": "Failed to start service"
   },
@@ -1093,6 +1141,10 @@
       "today": "Today",
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
+      "total": "Total",
+      "totalBooked": "{{booked}} / {{available}}",
+      "totalFree": "{{hours}} free · {{percent}}",
+      "totalHigh": "High utilization",
       "inactiveBay": "inactive"
     },
     "dayView": {
@@ -1115,16 +1167,21 @@
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
       "overdueSince": "Overdue since {{date}}",
-      "occupiedSince": "Occupied since {{date}}"
+      "occupiedSince": "Occupied since {{date}}",
+      "hoursAppointment": "per appointment",
+      "noLaborTime": "No labour time set"
     },
     "page": {
       "title": "Workshop Capacity",
       "description": "Planned labour per bay and day, and the free hours left in each working day.",
-      "switchSite": "Switch site",
+      "switchSite": "View site",
+      "viewingOtherSite": "Viewing {{site}} · active stays {{active}}",
       "selectSite": "Select site",
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
+      "weekTotal": "Week total",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
       "loadError": "Could not load the capacity week.",
@@ -1210,7 +1267,12 @@
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
     "noResults": "No results found.",
-    "registerNew": "Register new vehicle"
+    "registerNew": "Register new vehicle",
+    "addVehicle": "+ Vehicle",
+    "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
+    "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
+    "openOrder": "Open order",
+    "acceptAppointment": "Accept appointment"
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1392,6 +1454,10 @@
       "SUPPRESSED": "The email with {{dative}} was not sent",
       "default": "{{nominative}} by email"
     },
+    "handover": {
+      "plain": "{{nominative}} was handed over without email",
+      "by": "{{nominative}} was handed over without email (by {{actor}})"
+    },
     "approval": {
       "linkApproved": "Customer approved {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
@@ -1427,7 +1493,8 @@
     "bookingsTitle": "Bookings · {{name}}",
     "booking": "Booking",
     "noBookings": "No bookings for this vehicle.",
-    "workshopOrder": "Workshop order: {{id}}",
+    "workshopOrderLabel": "Workshop order:",
+    "workshopOrderOpen": "Open order",
     "handOver": "Hand over",
     "return": "Return",
     "protocol": "Protocol",
@@ -1646,6 +1713,11 @@
     "sendToCustomer": "Send to customer",
     "pdfGenerating": "Generating PDF…",
     "pdfDownload": "Download PDF",
+    "previewAction": "Preview",
+    "previewTitle": "Preview · version {{version}}",
+    "previewLoading": "Creating preview…",
+    "previewError": "Preview unavailable.",
+    "previewFrameTitle": "Estimate preview version {{version}}",
     "versionLabel": "Version {{version}}",
     "approvalNote": " · Note: {{note}}",
     "recordDecision": "Record confirmation",
@@ -1677,6 +1749,11 @@
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "nextSteps": {
+      "label": "Next steps",
+      "planAppointment": "Plan appointment",
+      "toBilling": "Go to billing"
+    },
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
@@ -1826,10 +1903,10 @@
     "back": "Back",
     "print": "Print",
     "title": "Loaner vehicle protocol",
-    "bookingMeta": "Booking {{id}}",
     "loanerSection": "Loaner vehicle",
     "customerSection": "Customer",
-    "workshopOrder": "Workshop order: {{id}}",
+    "workshopOrderLabel": "Workshop order:",
+    "workshopOrderOpen": "Open order",
     "handover": "Handover",
     "return": "Return",
     "time": "Time",
@@ -2076,10 +2153,12 @@
       "number": "Number",
       "order": "Work order",
       "customer": "Customer",
+      "phone": "Phone",
       "plate": "Plate",
       "status": "Status",
       "sentAt": "Sent at",
       "validUntil": "Valid until",
+      "followUp": "Follow-up",
       "total": "Gross"
     },
     "filters": {
@@ -2099,7 +2178,8 @@
       "rangeHint": "The range applies once both days are set and “from” is not after “to”."
     },
     "actions": {
-      "open": "Open estimate"
+      "open": "Open estimate",
+      "followUp": "Follow up"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",
@@ -2108,6 +2188,12 @@
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
     "loadErrorFallback": "Estimates could not be loaded.",
+    "expiry": {
+      "expired": "expired",
+      "today": "expires today",
+      "tomorrow": "expires tomorrow",
+      "inDays": "expires in {{count}} days"
+    },
     "newEstimate": "New estimate"
   },
   "orderPicker": {
@@ -2265,7 +2351,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are preselected and can be changed in the dialog; creating a new record is an explicit choice. If the vehicle already has an open order, “Add to order” appends the request as a note, closes it and releases the hold.",
     "type": "Type",
     "slot": "Slot",
     "bay": "Bay",
@@ -2285,10 +2371,8 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
-    "candidatesTitle": "Select customer",
     "candidatesHint": "Same phone number, or same name and plate:",
     "candidateBlocked": "Blocked",
-    "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
     "acceptedAt": "{{number}} created for {{when}}",
     "openOrder": "Open order",
@@ -2314,6 +2398,39 @@
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
     "rejectFailed": "Reject failed",
+    "existingOrder": "Open order {{orderNumber}}",
+    "existingOrderOn": "Open order {{orderNumber}} on {{date}}",
+    "attach": "Add to order",
+    "attachTitle": "Add to order?",
+    "attachConfirm": "Add",
+    "attached": "Added to order {{orderNumber}}",
+    "openOrderAction": "Open order",
+    "customerSection": "Customer",
+    "vehicleSection": "Vehicle",
+    "createNew": "Create new",
+    "open": "Open",
+    "customerSearch": "Search other customer",
+    "customerSearchPlaceholder": "Name, email, phone",
+    "vehicleSearch": "Search other vehicle",
+    "vehicleSearchPlaceholder": "Plate, make, model",
+    "searchLoading": "Loading …",
+    "searchEmpty": "No results",
+    "ownerOther": "Other owner",
+    "matchLoading": "Checking match",
+    "matchFailed": "Could not load the match",
+    "retry": "Retry",
+    "match": {
+      "customer": {
+        "MATCHED": "Existing customer",
+        "CANDIDATES": "Check customer",
+        "NEW": "New customer"
+      },
+      "vehicle": {
+        "KNOWN": "Vehicle known",
+        "OTHER_OWNER": "Other owner",
+        "NEW": "New vehicle"
+      }
+    },
     "tabOpen": "Open",
     "tabDone": "Done",
     "searchLabel": "Search done requests",
@@ -2328,7 +2445,9 @@
     "expiredThisWeek_one": "{{count}} request expired this week",
     "expiredThisWeek_other": "{{count}} requests expired this week",
     "historyEmpty": "No done requests yet",
-    "historyNoMatch": "No matches"
+    "historyNoMatch": "No matches",
+    "dashboardTitle": "Online requests",
+    "dashboardNextExpiry": "Expires: {{time}}"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

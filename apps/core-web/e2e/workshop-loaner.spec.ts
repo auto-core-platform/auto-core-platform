@@ -326,6 +326,40 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect.poll(() => patchBody?.dailyRateCents).toBe(3900)
   })
 
+  test('AUT-2009: SALES without loaner restriction sees the booking actions (de, desktop)', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
+    await testInfo.attach('loaner-sales-write-actions-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-2009: read-only permissions hide booking, add vehicle and daily rate (de, 375px)', async ({ page }, testInfo) => {
+    await page.addInitScript(() =>
+      window.localStorage.setItem(
+        'e2e-permissions-override',
+        JSON.stringify(['loaner.vehicle.read', 'loaner.booking.read', 'loaner.vehicle.availability.read']),
+      ),
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await expect(page.getByText('Golf Ersatz').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Buchung' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug' })).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
+    await testInfo.attach('loaner-read-only-no-write-actions-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   /** Collects browser errors so a test can assert nothing beyond the intended mocked 4xx appeared. */
   function trackBrowserErrors(page: Page, intendedStatus: number) {
     const problems: string[] = []
@@ -389,6 +423,102 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
     await expect(page.getByText('Pilot Customer')).toBeVisible()
+  })
+
+  const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-/
+  const linkedBooking = {
+    ...mockBookings.data[0],
+    workshopOrderId: '07ebb956-4410-402d-afdf-4e6f77b33018',
+    workshopOrder: { id: '07ebb956-4410-402d-afdf-4e6f77b33018', orderNumber: 'WO-2026-0006' },
+    loanerVehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', siteId: 'site-1' },
+  }
+
+  test('booking list shows the order number as link without UUID (de, desktop)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 0)
+    await setupLoanerRoutes(page)
+    await mockBookingsList(page, [linkedBooking])
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+
+    const link = page.getByRole('link', { name: 'WO-2026-0006' })
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute('href', '/workshop/orders/07ebb956-4410-402d-afdf-4e6f77b33018')
+    expect(await page.locator('main').innerText()).not.toMatch(UUID_PATTERN)
+    const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
+    await row.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-booking-order-link-de-desktop', {
+      body: await row.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('booking list order link is a 44px target at 375px (de)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await mockBookingsList(page, [linkedBooking])
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+
+    const link = page.getByRole('link', { name: 'WO-2026-0006' })
+    await expect(link).toBeVisible()
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
+    await row.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-booking-order-link-de-375', {
+      body: await row.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('booking without order shows no order line (empty state)', async ({ page }, testInfo) => {
+    await setupLoanerRoutes(page)
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+
+    await expect(page.getByText('Pilot Customer')).toBeVisible()
+    await expect(page.getByText('Werkstattauftrag:')).toHaveCount(0)
+    const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
+    await row.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-booking-no-order-de-desktop', {
+      body: await row.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('protocol shows order link, vehicle and customer instead of UUIDs (de)', async ({ page }, testInfo) => {
+    const problems = trackBrowserErrors(page, 0)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(linkedBooking) }),
+    )
+    await page.goto('/workshop/loaner-bookings/booking-1/print')
+
+    await expect(page.getByRole('link', { name: 'WO-2026-0006' })).toBeVisible()
+    await expect(page.getByText('Golf Ersatz · Pilot Customer')).toBeVisible()
+    await expect(page).toHaveTitle(/^Golf Ersatz · Pilot Customer/)
+    expect(await page.locator('body').innerText()).not.toMatch(UUID_PATTERN)
+    expect(await page.title()).not.toMatch(UUID_PATTERN)
+    await testInfo.attach('loaner-protocol-order-link-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+    expect(problems).toEqual([])
+  })
+
+  test('protocol order link is a 44px target at 375px (de)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(linkedBooking) }),
+    )
+    await page.goto('/workshop/loaner-bookings/booking-1/print')
+
+    const link = page.getByRole('link', { name: 'WO-2026-0006' })
+    await expect(link).toBeVisible()
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await link.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-protocol-order-link-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('hand-over sends licence-checked payload', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
+import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 
 /** AUT-1968: KPIs stop at today; the dashboard card and the report say so. */
@@ -11,7 +12,7 @@ const row = {
 }
 const report = (from: string, to: string, effectiveTo: string) => ({
   data: [], totals: row,
-  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
+  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
   parts_turnover: { issued_cost: '0.00', workshop_issued_cost: '0.00', counter_issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 })
 
@@ -63,16 +64,7 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
 test.describe('AUT-1976: parts turnover counts counter sales', () => {
   for (const width of [375, 1280]) {
     test(`WHEN the report has workshop and counter issues THEN the card shows the split (${width}px)`, async ({ page }, testInfo) => {
-      const errors: string[] = []
-      page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-      })
-      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-      page.on('response', (response) => {
-        if (response.url().includes('/api/') && response.status() >= 400) {
-          errors.push(`http ${response.status()}: ${response.url()}`)
-        }
-      })
+      const errors = collectFlowErrors(page)
       await page.setViewportSize({ width, height: 900 })
       await mockApi(page, [])
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
