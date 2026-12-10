@@ -88,6 +88,29 @@ function buildSection(role: TestRole, record: TyreSet = tyreSet, query = '') {
 
 afterEach(cleanup)
 
+describe('vendor palette context (AUT-1836)', () => {
+  function vendorSection(linkedRecordsCount: number) {
+    const navigate = vi.fn()
+    const vendor = { id: 'vendor-1', name: 'Hella', linked_records_count: linkedRecordsCount } as never
+    return buildPaletteContextSection(
+      { entity: 'vendor', id: 'vendor-1' },
+      accessForRole('OWNER'),
+      '',
+      { vendor },
+      translations,
+      { vendor: { navigate, onDelete: vi.fn() } } as never,
+    )
+  }
+
+  it.each([
+    [0, true],
+    [2, false],
+  ])('with %i linked records, delete offered: %s', (count, offered) => {
+    const ids = vendorSection(count)?.items.map((item) => item.id) ?? []
+    expect(ids.includes(ENTITY_ACTION_IDS.vendorDelete)).toBe(offered)
+  })
+})
+
 describe('tyre set palette context', () => {
   it.each(['OWNER', 'ADMIN', 'SALES', 'TECH'] as const)('offers the same registered page and palette action to %s', (role) => {
     const { section, navigate } = buildSection(role)

@@ -1072,7 +1072,19 @@
     "checkInLater": "Check-in später",
     "successCheckInLater": "Service gestartet. Check-in später am Tablet.",
     "success": "Service gestartet",
-    "error": "Service konnte nicht gestartet werden"
+    "error": "Service konnte nicht gestartet werden",
+    "loaner": {
+      "needed": "Ersatzwagen benötigt",
+      "loading": "Ersatzwagen werden geladen…",
+      "loadError": "Ersatzwagen konnten nicht geladen werden",
+      "empty": "Keine Ersatzwagen vorhanden",
+      "listAria": "Ersatzwagen heute",
+      "today": "Heute",
+      "free": "Frei",
+      "occupied": "Belegt",
+      "pickHint": "Wählen Sie einen freien Ersatzwagen, sonst wird keiner gebucht.",
+      "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
+    }
   },
   "inspection": {
     "catalogueRef": {
@@ -1145,7 +1157,10 @@
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} frei · {{percent}}",
       "totalHigh": "Hohe Auslastung",
-      "inactiveBay": "inaktiv"
+      "inactiveBay": "inaktiv",
+      "mechanic": "Mechaniker",
+      "unassignedMechanic": "Ohne Mechaniker",
+      "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
     },
     "dayView": {
       "days": "Tage der Woche"
@@ -1159,7 +1174,13 @@
       "free": "{{hours}} frei",
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
-      "meterValue": "{{booked}} von {{capacity}}"
+      "meterValue": "{{booked}} von {{capacity}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Arbeitsfrei",
+      "absence": {
+        "LEAVE": "Urlaub"
+      },
+      "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {
       "day": "Tag {{index}}/{{count}}",
@@ -1187,7 +1208,8 @@
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
-      "openBaySettings": "Hebebühnen-Einstellungen öffnen"
+      "openBaySettings": "Hebebühnen-Einstellungen öffnen",
+      "noMechanics": "Keine Mechaniker oder Aufträge in dieser Woche."
     },
     "slots": {
       "title": "Freien Termin suchen",
@@ -1911,7 +1933,7 @@
     "return": "Rückgabe",
     "time": "Zeitpunkt",
     "odometer": "Kilometerstand",
-    "fuel": "Tank (%)",
+    "fuel": "Tank",
     "licenceChecked": "Führerschein geprüft",
     "damageNotes": "Schäden / Notizen",
     "signatureHandover": "Unterschrift Kunde (Übergabe)",
@@ -1919,7 +1941,17 @@
     "bookingNotes": "Buchungsnotizen",
     "yes": "Ja",
     "no": "Nein",
-    "emDash": "—"
+    "emDash": "—",
+    "plate": "Kennzeichen",
+    "vin": "FIN",
+    "address": "Anschrift",
+    "phone": "Telefon",
+    "termsSection": "Konditionen",
+    "dailyRate": "Tagessatz",
+    "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
+    "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
+    "signatureDatePlace": "Datum, Ort",
+    "licenceCheckedBy": "Ja, geprüft von {{name}}"
   },
   "checkIn": {
     "flowLabel": "Fahrzeugannahme",
@@ -2375,7 +2407,7 @@
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
     "acceptedAt": "{{number}} für {{when}} angelegt",
-    "openOrder": "Auftrag öffnen",
+    "openOrder": "Auftrag {{number}} öffnen",
     "order": "Auftrag",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
@@ -2441,7 +2473,6 @@
       "EXPIRED": "Abgelaufen"
     },
     "decidedAt": "Entschieden",
-    "openOrder": "Auftrag {{number}} öffnen",
     "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
     "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
     "historyEmpty": "Noch keine erledigten Anfragen",

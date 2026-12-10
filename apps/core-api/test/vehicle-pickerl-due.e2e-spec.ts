@@ -331,13 +331,22 @@ describe('Pickerl Due (e2e)', () => {
     },
   );
 
-  it('GET /vehicles/pickerl-due?status=UNKNOWN returns only unknown vehicles', async () => {
+  async function listPickerlPlates(queryString: string): Promise<string[]> {
     const res = await request(app.getHttpServer())
-      .get('/api/vehicles/pickerl-due?status=UNKNOWN')
+      .get(`/api/vehicles/pickerl-due?${queryString}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
+    return res.body.data.map((v: { plate: string }) => v.plate);
+  }
 
-    const plates = res.body.data.map((v: { plate: string }) => v.plate);
+  it('GET /vehicles/pickerl-due?exclude_unknown=true leaves out vehicles without Pickerl data', async () => {
+    const plates = await listPickerlPlates('exclude_unknown=true&pageSize=50');
+    expect(plates).toContain('W-OVERDUE');
+    expect(plates).not.toContain('W-UNKNOWN');
+  });
+
+  it('GET /vehicles/pickerl-due?status=UNKNOWN returns only unknown vehicles', async () => {
+    const plates = await listPickerlPlates('status=UNKNOWN');
     expect(plates).toEqual(['W-UNKNOWN']);
   });
 
