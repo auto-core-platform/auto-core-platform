@@ -35,6 +35,7 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
       toastError: vi.fn(),
       onVehicleExists: vi.fn(),
       onConflict: vi.fn(),
+      onOtherSitePickerlOrder: vi.fn(),
       onCustomerMatch: vi.fn(),
       onPendingFailed: vi.fn(),
     },
@@ -94,6 +95,7 @@ describe('submitWorkshopIntakeOrder', () => {
         toastError: vi.fn(),
         onVehicleExists: vi.fn(),
         onConflict: vi.fn(),
+        onOtherSitePickerlOrder: vi.fn(),
         onCustomerMatch: vi.fn(),
         onPendingFailed,
       },
@@ -177,7 +179,7 @@ describe('submitWorkshopIntakeOrder', () => {
         onPendingOrder: vi.fn(),
         onPendingOrderSettled: () => { throw new Error('settle handler broke') },
       },
-      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onCustomerMatch: vi.fn(), onPendingFailed },
+      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onOtherSitePickerlOrder: vi.fn(), onCustomerMatch: vi.fn(), onPendingFailed },
     })
 
     await submitWorkshopIntakeOrder(input).catch(() => undefined)
@@ -216,6 +218,55 @@ describe('submitWorkshopIntakeOrder', () => {
       expect(registerVehicle).toHaveBeenCalledWith(expect.objectContaining({ createNewCustomer: true, firstName: 'Susanne' }))
       await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max' } }))
       expect(registerVehicle).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'c-max' }))
+    })
+  })
+  describe('§57a order open at another site', () => {
+    const vehicle = {
+      id: 'vehicle-1',
+      year: 2018,
+      make: 'VW',
+      model: 'Golf',
+      customer: { id: 'customer-1', first_name: 'Pilot', last_name: 'Customer' },
+    } as never
+
+    it('reports the other-site order instead of toasting when the server asks for confirmation', async () => {
+      const createOrder = vi.fn().mockRejectedValue(
+        createHttpError('x', 409, {
+          code: 'PICKERL_ORDER_AT_OTHER_SITE',
+          orderId: 'wo-11',
+          orderNumber: 'WO-2026-0011',
+          siteName: 'Wien',
+        }),
+      )
+      const input = deps({ pickerlMode: true, selectedVehicle: vehicle, createOrder })
+
+      await submitWorkshopIntakeOrder(input)
+
+      expect(input.notify.onOtherSitePickerlOrder).toHaveBeenCalledWith({
+        orderNumber: 'WO-2026-0011',
+        siteName: 'Wien',
+        vehicleId: 'vehicle-1',
+      })
+      expect(input.notify.toastError).not.toHaveBeenCalled()
+    })
+
+    it('resends the create with confirmPickerlOtherSite after the advisor confirmed', async () => {
+      const input = deps({ pickerlMode: true, selectedVehicle: vehicle, confirmPickerlOtherSite: true })
+
+      await submitWorkshopIntakeOrder(input)
+
+      expect(input.createOrder).toHaveBeenCalledWith(
+        expect.objectContaining({ createPickerlTask: true, confirmPickerlOtherSite: true }),
+      )
+    })
+
+    it('does not send the confirmation flag on the first attempt', async () => {
+      const createOrder = vi.fn().mockResolvedValue({ id: 'order-1' })
+      const input = deps({ pickerlMode: true, selectedVehicle: vehicle, createOrder })
+
+      await submitWorkshopIntakeOrder(input)
+
+      expect(createOrder.mock.calls[0][0]).not.toHaveProperty('confirmPickerlOtherSite')
     })
   })
 })

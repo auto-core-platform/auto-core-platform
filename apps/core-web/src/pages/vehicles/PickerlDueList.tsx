@@ -11,6 +11,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { usePickerlDueList } from '@/api/vehicles'
+import { PickerlOtherSiteOrderDialog, useOpenPickerlOrder } from '@/components/vehicles/PickerlOtherSiteOrderDialog'
 import { triggerBlobDownload } from '@/lib/download'
 import { fetchWithAuth } from '@/api/client'
 import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
@@ -169,6 +170,40 @@ function usePickerlDueDefaults(
   return { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount }
 }
 
+type PickerlDueColumnsArgs = {
+  hiddenView: boolean
+  canManagePickerl: boolean
+  emDash: string
+  t: Parameters<typeof buildPickerlDueColumns>[0]['t']
+  unhide: Parameters<typeof buildPickerlDueColumns>[0]['onUnhide']
+  setHideVehicle: (row: PickerlDueRow | null) => void
+  setContactVehicle: (row: PickerlDueRow | null) => void
+  setRecordPickerlVehicleId: (id: string | null) => void
+  setIntakeVehicleId: (id: string | null) => void
+}
+
+function usePickerlDueColumns(args: PickerlDueColumnsArgs) {
+  const { hiddenView, canManagePickerl, emDash, t, unhide } = args
+  const { setHideVehicle, setContactVehicle, setRecordPickerlVehicleId, setIntakeVehicleId } = args
+  const openOrder = useOpenPickerlOrder()
+  const columns = useMemo(
+    () =>
+      buildPickerlDueColumns({
+        onHide: setHideVehicle,
+        onUnhide: unhide,
+        t,
+        emDash,
+        canManagePickerl,
+        onRecordContact: setContactVehicle,
+        onRecordPickerl: setRecordPickerlVehicleId,
+        onOpenOrder: openOrder.request,
+        onCreateOrder: setIntakeVehicleId,
+      }).filter((column) => hiddenView || column.id !== 'hidden'),
+    [canManagePickerl, emDash, hiddenView, openOrder.request, setContactVehicle, setHideVehicle, setIntakeVehicleId, setRecordPickerlVehicleId, t, unhide],
+  )
+  return { columns, openOrder }
+}
+
 export default function PickerlDueList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -221,21 +256,17 @@ export default function PickerlDueList() {
   const getRowContextActions = (row: PickerlDueRow) =>
     pickerlRowContextActions({ row, t, onRecordContact: setContactVehicle, onHide: setHideVehicle, onUnhide: unhide })
 
-  const columns = useMemo(
-    () =>
-      buildPickerlDueColumns({
-        onHide: setHideVehicle,
-        onUnhide: unhide,
-        t,
-        emDash,
-        canManagePickerl,
-        onRecordContact: setContactVehicle,
-        onRecordPickerl: setRecordPickerlVehicleId,
-        onOpenOrder: (orderId) => navigate(`/workshop/orders/${orderId}`),
-        onCreateOrder: setIntakeVehicleId,
-      }).filter((column) => hiddenView || column.id !== 'hidden'),
-    [canManagePickerl, emDash, hiddenView, navigate, t, unhide],
-  )
+  const { columns, openOrder } = usePickerlDueColumns({
+    hiddenView,
+    canManagePickerl,
+    emDash,
+    t,
+    unhide,
+    setHideVehicle,
+    setContactVehicle,
+    setRecordPickerlVehicleId,
+    setIntakeVehicleId,
+  })
 
   return (
     <div className="space-y-6">
@@ -297,6 +328,13 @@ export default function PickerlDueList() {
         setHideVehicle={setHideVehicle}
         contactVehicle={contactVehicle}
         setContactVehicle={setContactVehicle}
+      />
+
+      <PickerlOtherSiteOrderDialog
+        order={openOrder.switchOrder}
+        pending={openOrder.pending}
+        onCancel={openOrder.cancel}
+        onConfirm={openOrder.confirm}
       />
     </div>
   )

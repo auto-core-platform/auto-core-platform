@@ -21,6 +21,7 @@ import type {
   HidePickerlVehicleDto,
   PickerlHiddenDto,
 } from './dto/pickerl-hide.dto.js';
+import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
 import { toViennaDayString } from './pickerl/pickerl-date.util.js';
 import { selectPickerlComputationRecords } from './pickerl/apply-pickerl-record-selection.js';
@@ -50,6 +51,7 @@ export interface VehiclePickerlScope {
 
 export interface VehiclePickerlOpenOrderScope {
   tenantId: string;
+  authorizedSiteIds: readonly string[];
   activeSiteId: string | null;
 }
 
@@ -234,11 +236,11 @@ export class VehiclePickerlDueService {
   ) {
     const vehicleIds = pageRows.map((vehicle) => vehicle.id);
     const openOrders =
-      vehicleIds.length === 0 || !scope.activeSiteId
+      vehicleIds.length === 0 || scope.authorizedSiteIds.length === 0
         ? []
         : await this.persistence.findOpenPickerlOrders(
             scope.tenantId,
-            scope.activeSiteId,
+            scope.authorizedSiteIds,
             vehicleIds,
           );
     const openOrderByVehicle = indexOpenOrdersByVehicle(openOrders);
@@ -248,7 +250,7 @@ export class VehiclePickerlDueService {
       return {
         ...vehicle,
         open_pickerl_order: openOrder
-          ? { id: openOrder.id, order_number: openOrder.order_number }
+          ? toOpenPickerlOrder(openOrder, scope.activeSiteId)
           : null,
       };
     });

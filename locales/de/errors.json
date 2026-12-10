@@ -572,6 +572,7 @@
     "PICKERL_DUE_MONTH_INVALID": "Bitte den aktuellen oder vorigen Fälligkeitsmonat des Fahrzeugs verwenden.",
     "PICKERL_FOLLOW_UP_IN_PAST": "Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "Für einen Telefonkontakt ohne Telefon-Einwilligung muss ein Grund angegeben werden.",
+    "PICKERL_ORDER_AT_OTHER_SITE": "Für dieses Fahrzeug ist bereits ein §57a-Auftrag offen ({{orderNumber}}, {{siteName}}).",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} benötigt, {{pickable}} verfügbar.",
     "PLAN_STALE": "Die Vorschau ist veraltet oder wurde noch nicht geprüft. Bitte prüfen Sie den Befehl erneut.",
     "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",

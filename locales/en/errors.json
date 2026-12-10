@@ -572,6 +572,7 @@
     "PICKERL_DUE_MONTH_INVALID": "Use the current or previous due month of this vehicle.",
     "PICKERL_FOLLOW_UP_IN_PAST": "The follow-up date must be a valid date from today on.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "A reason is required when logging a phone contact without active phone consent.",
+    "PICKERL_ORDER_AT_OTHER_SITE": "A §57a order is already open for this vehicle ({{orderNumber}}, {{siteName}}).",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} needed, {{pickable}} available.",
     "PLAN_STALE": "The plan was not reviewed or has changed since review. Please review it again.",
     "PLATFORM_TENANT_INACTIVE": "The tenant is inactive. Activate it first.",

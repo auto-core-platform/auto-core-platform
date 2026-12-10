@@ -39,7 +39,13 @@ export type PickerlDueRow = {
   phoneConsentAllowed: boolean
   phone: string
   email: string
-  openPickerlOrder: { id: string; order_number: string } | null
+  openPickerlOrder: {
+    id: string
+    order_number: string
+    site_id?: string | null
+    site_name?: string | null
+    is_active_site?: boolean
+  } | null
   hidden: PickerlHiddenInfo | null
 }
 
@@ -217,7 +223,7 @@ export function buildPickerlDueColumns({
   canManagePickerl: boolean
   onRecordContact: (row: PickerlDueRow) => void
   onRecordPickerl: (vehicleId: string) => void
-  onOpenOrder: (orderId: string) => void
+  onOpenOrder: (order: NonNullable<PickerlDueRow['openPickerlOrder']>) => void
   onCreateOrder: (vehicleId: string) => void
   onHide: (row: PickerlDueRow) => void
   onUnhide: (vehicleId: string) => void
@@ -394,14 +400,27 @@ export function buildPickerlDueColumns({
                 {t('pickerlDue.recordPickerl')}
               </Button>
               {row.original.openPickerlOrder ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="max-sm:min-h-11"
-                  onClick={() => onOpenOrder(row.original.openPickerlOrder!.id)}
-                >
-                  {t('pickerlDue.openOrder')}
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="max-sm:min-h-11"
+                    onClick={() => onOpenOrder(row.original.openPickerlOrder!)}
+                  >
+                    {t('pickerlDue.openOrder')}
+                  </Button>
+                  {row.original.openPickerlOrder.is_active_site === false && row.original.openPickerlOrder.site_name ? (
+                    <span
+                      className="w-full whitespace-nowrap text-right text-xs text-muted-foreground max-sm:text-left"
+                      data-testid="pickerl-open-order-site"
+                    >
+                      {t('pickerlDue.openOrderSite', {
+                        orderNumber: row.original.openPickerlOrder.order_number,
+                        site: row.original.openPickerlOrder.site_name,
+                      })}
+                    </span>
+                  ) : null}
+                </>
               ) : (
                 <Button
                   variant="outline"

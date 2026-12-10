@@ -614,32 +614,46 @@ describe('VehiclePickerlDueService', () => {
   describe('attachOpenOrders', () => {
     const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 
-    it('attaches the newest open order per vehicle', async () => {
+    it('attaches the newest open order per vehicle, including orders at other authorized sites', async () => {
       persistence.findOpenPickerlOrders.mockResolvedValue([
-        { id: 'order-new', order_number: 'WO-2', vehicle_id: 'c' },
-        { id: 'order-old', order_number: 'WO-1', vehicle_id: 'c' },
+        {
+          id: 'order-new',
+          order_number: 'WO-2',
+          vehicle_id: 'c',
+          site_id: 'site-vienna',
+          site: { name: 'Wien' },
+        },
+        { id: 'order-old', order_number: 'WO-1', vehicle_id: 'c', site_id: siteId, site: { name: 'Graz' } },
       ]);
 
       const data = await service.attachOpenOrders(rows, {
         tenantId,
+        authorizedSiteIds: [siteId, 'site-vienna'],
         activeSiteId: siteId,
       });
 
       expect(persistence.findOpenPickerlOrders).toHaveBeenCalledWith(
         tenantId,
-        siteId,
+        [siteId, 'site-vienna'],
         ['a', 'b', 'c'],
       );
       expect(data[2]).toEqual({
         id: 'c',
-        open_pickerl_order: { id: 'order-new', order_number: 'WO-2' },
+        open_pickerl_order: {
+          id: 'order-new',
+          order_number: 'WO-2',
+          site_id: 'site-vienna',
+          site_name: 'Wien',
+          is_active_site: false,
+        },
       });
       expect(data[0].open_pickerl_order).toBeNull();
     });
 
-    it('does not look up open orders without an active site', async () => {
+    it('does not look up open orders without an authorized site', async () => {
       const data = await service.attachOpenOrders(rows, {
         tenantId,
+        authorizedSiteIds: [],
         activeSiteId: null,
       });
 
@@ -653,7 +667,11 @@ describe('VehiclePickerlDueService', () => {
 
     it('does not look up open orders for an empty page', async () => {
       await expect(
-        service.attachOpenOrders([], { tenantId, activeSiteId: siteId }),
+        service.attachOpenOrders([], {
+          tenantId,
+          authorizedSiteIds: [siteId, 'site-vienna'],
+          activeSiteId: siteId,
+        }),
       ).resolves.toEqual([]);
 
       expect(persistence.findOpenPickerlOrders).not.toHaveBeenCalled();

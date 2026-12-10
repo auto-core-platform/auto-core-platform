@@ -34921,6 +34921,19 @@
           "order_number": {
             "type": "string"
           },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_active_site": {
+            "type": "boolean",
+            "description": "True when the order belongs to the caller's active site."
+          },
           "pickerl_task_id": {
             "type": "string",
             "nullable": true
@@ -34932,7 +34945,10 @@
         },
         "required": [
           "id",
-          "order_number"
+          "order_number",
+          "site_id",
+          "site_name",
+          "is_active_site"
         ]
       },
       "PickerlDueStatus": {
@@ -43832,6 +43848,10 @@
           "createPickerlTask": {
             "type": "boolean",
             "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
+          },
+          "confirmPickerlOtherSite": {
+            "type": "boolean",
+            "description": "Confirms creating a §57a order although one is already open for the vehicle at another site."
           },
           "customerId": {
             "type": "string",

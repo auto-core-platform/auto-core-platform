@@ -148,6 +148,7 @@
     "searchPlaceholder": "Kennzeichen, Fahrzeug, Kunde, Telefon oder E-Mail suchen…",
     "recordPickerl": "Pickerl erfasst",
     "openOrder": "§57a-Auftrag öffnen",
+    "openOrderSite": "{{orderNumber}} · {{site}}",
     "createOrder": "§57a-Auftrag anlegen",
     "recordContact": "Kontakt erfassen",
     "callPhone": "Anrufen",
@@ -257,7 +258,14 @@
     },
     "unhideSuccess": "Fahrzeug wieder eingeblendet.",
     "unhideError": "Das Fahrzeug konnte nicht eingeblendet werden. Bitte versuchen Sie es erneut.",
-    "hiddenMeta": "{{by}} · {{date}}"
+    "hiddenMeta": "{{by}} · {{date}}",
+    "switchSite": {
+      "title": "Standort wechseln?",
+      "message": "Der Auftrag {{orderNumber}} liegt am Standort {{site}}. Zum Öffnen wird dieser Standort aktiv.",
+      "confirm": "Wechseln und öffnen",
+      "cancel": "Abbrechen",
+      "failed": "Standort konnte nicht gewechselt werden."
+    }
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -378,7 +386,8 @@
     "sourceEbv": "EBV importiert",
     "sourceManual": "Manuell",
     "sourceLegacy": "Altdaten-Import",
-    "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen"
+    "warningsInfoAria": "Hinweise zur §57a-Berechnung anzeigen",
+    "openOrderOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen."
   },
   "recordPickerlDialog": {
     "title": "Pickerl erfasst",

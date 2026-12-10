@@ -10658,6 +10658,11 @@ export interface components {
         OpenPickerlOrderDto: {
             id: string;
             order_number: string;
+            /** Format: uuid */
+            site_id: string | null;
+            site_name: string | null;
+            /** @description True when the order belongs to the caller's active site. */
+            is_active_site: boolean;
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
@@ -13259,6 +13264,8 @@ export interface components {
         CreateWorkshopOrderDto: {
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
+            /** @description Confirms creating a §57a order although one is already open for the vehicle at another site. */
+            confirmPickerlOtherSite?: boolean;
             /** Format: uuid */
             customerId?: string;
             /**
