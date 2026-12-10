@@ -34,11 +34,14 @@ Events are written in the same database transaction as the change. A rolled-back
 | `workshop_order.scheduled.v1` | A workshop order is created with a bay window | `{}` |
 | `workshop_order.rescheduled.v1` | The bay or window of an order changes | `previous` and `current`: `bay_id`, `start_at`, `end_at` |
 | `workshop_order.status_changed.v1` | An order moves to `INTAKE`, `IN_PROGRESS`, `COMPLETED` or `INVOICED` | `from_status`, `to_status` |
+| `workshop_order.cancelled.v1` | Staff cancel a `SCHEDULED` or `INTAKE` order before work starts (`POST /api/workshop/orders/:id/cancel`) | `from_status` |
 | `workshop_order.ready.v1` | The ready notice of an order is queued | `occurrence_id`, `outbox_id`, `resend` |
 | `workshop_estimate.decided.v1` | An estimate decision is recorded | `estimate_version_id`, `decision` |
 <!-- /docs-fixture:event-types -->
 
-Not available yet: a cancel event (an order has no cancelled state today) and scope-based filtering per API key. An endpoint receives the event types it subscribes to for the whole tenant.
+A cancelled order (`CANCELLED`) is final: it sends no `status_changed` event and no later events. An order with started work, an invoice or an open loaner booking cannot be cancelled. Reschedule and cancel events come from staff actions today; there is no public reschedule or cancel route yet.
+
+Not available yet: scope-based filtering per API key. An endpoint receives the event types it subscribes to for the whole tenant.
 
 ## Webhooks (Standard Webhooks)
 

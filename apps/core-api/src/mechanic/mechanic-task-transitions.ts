@@ -160,6 +160,22 @@ export async function startLaborAndTransitionTask(
   });
 }
 
+/** A cancelled order takes no work: the start or switch rolls back with its labor entry. */
+async function assertOrderNotCancelled(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<void> {
+  // site-scope-exempt: status probe of the order whose task the caller already resolved in this transaction
+  const latest = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId },
+    select: { status: true },
+  });
+  if (latest?.status === WorkshopOrderStatus.CANCELLED) {
+    throw new ConflictException('Workshop order is cancelled.');
+  }
+}
+
 /**
  * Ensures the parent order is IN_PROGRESS when task work begins.
  */
@@ -176,6 +192,7 @@ export async function ensureOrderInProgress(
           WorkshopOrderStatus.IN_PROGRESS,
           WorkshopOrderStatus.COMPLETED,
           WorkshopOrderStatus.INVOICED,
+          WorkshopOrderStatus.CANCELLED,
         ],
       },
     },
@@ -194,6 +211,9 @@ export async function ensureOrderInProgress(
     where: { id: orderId, tenant_id: tenantId, ...notStarted },
     data: { status: WorkshopOrderStatus.IN_PROGRESS },
   });
+  if (moved.count === 0) {
+    await assertOrderNotCancelled(tx, tenantId, orderId);
+  }
   if (moved.count > 0 && sited?.site_id) {
     await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
       tenantId,

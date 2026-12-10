@@ -21,6 +21,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 const STATUS_CHANGED = DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1;
 const RESCHEDULED = DOMAIN_EVENT_TYPES.workshopOrderRescheduledV1;
+const CANCELLED = DOMAIN_EVENT_TYPES.workshopOrderCancelledV1;
 
 /** Day `offset` days before today (UTC), derived from the same clock as the app. */
 function dayAgo(offset: number): string {
@@ -279,6 +280,100 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         where: { id: orderId },
       });
       expect(order.bay_id).toBe(bayId);
+    });
+  });
+
+  describe('scenario 1: cancel', () => {
+    it('commits one cancelled event and a delivery for a subscriber', async () => {
+      const endpointId = await createEndpoint();
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(50));
+
+      const res = await http()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .set('Authorization', staff)
+        .expect(200);
+      expect(res.body.status).toBe('CANCELLED');
+
+      const events = await eventsOf(orderId, CANCELLED);
+      expect(events).toHaveLength(1);
+      expect(events[0].site_id).toBe(siteId);
+      expect(events[0].payload).toEqual({ from_status: 'SCHEDULED' });
+      expect(await eventsOf(orderId, STATUS_CHANGED)).toHaveLength(0);
+
+      await fanOut();
+      const rows = await tenantPrisma.webhookDelivery.findMany({
+        where: { endpoint_id: endpointId, domain_event_id: events[0].id },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].event_type).toBe(CANCELLED);
+    });
+
+    it('keeps a cancelled order final: no second cancel, no edit, no second event', async () => {
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(51));
+      await http()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .set('Authorization', staff)
+        .expect(200);
+
+      const again = await http()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .set('Authorization', staff)
+        .expect(409);
+      expect(again.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
+      await http()
+        .patch(`/api/workshop/orders/${orderId}`)
+        .set('Authorization', staff)
+        .send({ notes: 'after cancel' })
+        .expect(400);
+
+      expect(await eventsOf(orderId, CANCELLED)).toHaveLength(1);
+    });
+
+    it('refuses to cancel an order with started work and writes no event', async () => {
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(52));
+      await tenantPrisma.workshopTask.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: orderId,
+          title: 'Started work',
+          status: 'IN_PROGRESS',
+        },
+      });
+
+      const res = await http()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .set('Authorization', staff)
+        .expect(409);
+      expect(res.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
+
+      expect(await eventsOf(orderId, CANCELLED)).toHaveLength(0);
+      const order = await tenantPrisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('SCHEDULED');
+    });
+
+    it('creates no event, no delivery and no status change with dry_run', async () => {
+      await createEndpoint();
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(53));
+      await fanOut();
+      const deliveriesBefore = await tenantPrisma.webhookDelivery.count({});
+
+      const res = await http()
+        .post(`/api/workshop/orders/${orderId}/cancel?dry_run=true`)
+        .set('Authorization', staff)
+        .expect(200);
+      expect(res.body.dry_run).toBe(true);
+      await fanOut();
+
+      expect(await eventsOf(orderId, CANCELLED)).toHaveLength(0);
+      expect(await tenantPrisma.webhookDelivery.count({})).toBe(
+        deliveriesBefore,
+      );
+      const order = await tenantPrisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('SCHEDULED');
     });
   });
 

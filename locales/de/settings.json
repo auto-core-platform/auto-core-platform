@@ -2300,6 +2300,10 @@
       "workshop_order_rescheduled_v1": {
         "name": "Auftrag umgeplant",
         "description": "Arbeitsplatz oder Zeitfenster eines Werkstattauftrags hat sich geändert."
+      },
+      "workshop_order_cancelled_v1": {
+        "name": "Auftrag storniert",
+        "description": "Ein Werkstattauftrag wurde vor Arbeitsbeginn storniert."
       }
     },
     "deliveries": {

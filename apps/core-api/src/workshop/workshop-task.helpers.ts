@@ -622,7 +622,10 @@ function shouldSkipOrderStatusTransition(
   orderStatus: WorkshopOrderStatus,
   nextOrderStatus: WorkshopOrderStatus,
 ): { skip: boolean; result: boolean } {
-  if (orderStatus === WorkshopOrderStatus.INVOICED) {
+  if (
+    orderStatus === WorkshopOrderStatus.INVOICED ||
+    orderStatus === WorkshopOrderStatus.CANCELLED
+  ) {
     return { skip: true, result: false };
   }
   if (orderStatus === nextOrderStatus) {

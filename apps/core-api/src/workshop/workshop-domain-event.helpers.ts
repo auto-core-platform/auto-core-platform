@@ -10,6 +10,7 @@ import type {
 import { DOMAIN_EVENT_TYPES } from '../domain-event-store/domain-event.constants.js';
 import {
   buildWorkshopEstimateDecidedPayload,
+  buildWorkshopOrderCancelledPayload,
   buildWorkshopOrderReadyPayload,
   buildWorkshopOrderRescheduledPayload,
   buildWorkshopOrderScheduledPayload,
@@ -17,6 +18,7 @@ import {
   type WorkshopOrderSlot,
   type DomainEventTxClient,
   workshopEstimateDecidedOccurrenceKey,
+  workshopOrderCancelledOccurrenceKey,
   workshopOrderReadyOccurrenceKey,
   workshopOrderRescheduledOccurrenceKey,
   workshopOrderStatusChangedOccurrenceKey,
@@ -196,4 +198,30 @@ export async function appendWorkshopOrderStatusChangedIfSited(
       siteId: input.siteId,
     });
   }
+}
+
+export async function appendWorkshopOrderCancelledDomainEvent(
+  tx: DomainEventTxClient,
+  store: DomainEventStoreService,
+  input: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    fromStatus: WorkshopOrderStatus;
+    occurredAt?: Date;
+    traceId?: string;
+  },
+): Promise<void> {
+  await store.appendInTx(tx, {
+    tenantId: input.tenantId,
+    siteId: input.siteId,
+    entityId: input.orderId,
+    eventType: DOMAIN_EVENT_TYPES.workshopOrderCancelledV1,
+    occurrenceKey: workshopOrderCancelledOccurrenceKey(input.orderId),
+    occurredAt: input.occurredAt ?? new Date(),
+    traceId: input.traceId ?? randomUUID(),
+    payload: buildWorkshopOrderCancelledPayload({
+      fromStatus: input.fromStatus,
+    }),
+  });
 }

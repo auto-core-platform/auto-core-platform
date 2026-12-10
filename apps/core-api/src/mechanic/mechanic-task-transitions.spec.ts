@@ -217,6 +217,30 @@ describe('mechanic-task-transitions', () => {
 
       expect(store.appendInTx).not.toHaveBeenCalled();
     });
+
+    it('refuses work on a cancelled order (AUT-1159)', async () => {
+      const store = { appendInTx: jest.fn() };
+      const mockTx = txWith(
+        { status: WorkshopOrderStatus.CANCELLED, site_id: 'site-1' },
+        0,
+      );
+
+      await expect(
+        ensureOrderInProgress(mockTx, store, tenantId, 'order-1'),
+      ).rejects.toThrow(ConflictException);
+      expect(mockTx.workshopOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            NOT: {
+              status: {
+                in: expect.arrayContaining([WorkshopOrderStatus.CANCELLED]),
+              },
+            },
+          }),
+        }),
+      );
+      expect(store.appendInTx).not.toHaveBeenCalled();
+    });
   });
 
   describe('completeLaborAndTask open parts', () => {

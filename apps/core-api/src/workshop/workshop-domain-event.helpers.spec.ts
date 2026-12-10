@@ -3,6 +3,7 @@ import { DOMAIN_EVENT_TYPES } from '../domain-event-store/domain-event.constants
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import type { DomainEventTxClient } from '../domain-event-store/domain-event.rows.js';
 import {
+  appendWorkshopOrderCancelledDomainEvent,
   appendWorkshopOrderRescheduledDomainEvent,
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
@@ -40,6 +41,29 @@ describe('workshop order change domain events (AUT-1159)', () => {
           /^workshop_order\.status_changed\.v1:/,
         ),
         payload: { from_status: 'COMPLETED', to_status: 'INVOICED' },
+      }),
+    );
+  });
+
+  it('writes one cancel event per order with the status it left', async () => {
+    const { appendInTx, store } = storeMock();
+
+    await appendWorkshopOrderCancelledDomainEvent(tx, store, {
+      tenantId: 't-1',
+      siteId: 's-1',
+      orderId: 'o-1',
+      fromStatus: WorkshopOrderStatus.SCHEDULED,
+    });
+
+    expect(appendInTx).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        tenantId: 't-1',
+        siteId: 's-1',
+        entityId: 'o-1',
+        eventType: DOMAIN_EVENT_TYPES.workshopOrderCancelledV1,
+        occurrenceKey: 'workshop_order.cancelled.v1:o-1',
+        payload: { from_status: 'SCHEDULED' },
       }),
     );
   });

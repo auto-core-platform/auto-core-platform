@@ -3019,6 +3019,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a scheduled or checked-in order before work starts (AUT-1159) */
+        post: operations["WorkshopController_cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/create-invoice": {
         parameters: {
             query?: never;
@@ -11353,7 +11370,7 @@ export interface components {
         WorkshopOrderSummaryDto: {
             id: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             createdAt: string;
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleSummaryDto"];
@@ -12619,7 +12636,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             bayId: string;
@@ -12906,7 +12923,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        WorkshopOrderStatus: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+        WorkshopOrderStatus: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
         WorkshopSearchActiveOrderDto: {
             id: string;
             order_number: string;
@@ -13195,7 +13212,7 @@ export interface components {
             id: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
             mechanicId?: string | null;
@@ -13435,7 +13452,7 @@ export interface components {
             id: string;
             order_number: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
             /**
@@ -26501,6 +26518,33 @@ export interface operations {
                 "application/json": components["schemas"]["UndoWorkshopOrderNotesDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_cancelOrder: {
+        parameters: {
+            query?: {
+                /** @description Simulate the state changes of this operation within a rolled-back transaction without persisting data. */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description Present and set to true when dry_run was active. */
+                "X-Dry-Run"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

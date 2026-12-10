@@ -5,6 +5,7 @@ export const DOMAIN_EVENT_TYPES = {
   workshopOrderReadyV1: 'workshop_order.ready.v1',
   workshopOrderStatusChangedV1: 'workshop_order.status_changed.v1',
   workshopOrderRescheduledV1: 'workshop_order.rescheduled.v1',
+  workshopOrderCancelledV1: 'workshop_order.cancelled.v1',
 } as const;
 
 export const DOMAIN_EVENT_SCHEMA_VERSION = 1;

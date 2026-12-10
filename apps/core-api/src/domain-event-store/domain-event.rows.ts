@@ -146,3 +146,18 @@ export function workshopOrderRescheduledOccurrenceKey(
     rescheduleId,
   );
 }
+
+/** The status the order left; the envelope carries the order id. */
+export function buildWorkshopOrderCancelledPayload(input: {
+  fromStatus: WorkshopOrderStatus;
+}): Prisma.InputJsonObject {
+  return { from_status: input.fromStatus };
+}
+
+/** CANCELLED is terminal, so an order is cancelled at most once. */
+export function workshopOrderCancelledOccurrenceKey(orderId: string): string {
+  return buildDomainEventOccurrenceKey(
+    DOMAIN_EVENT_TYPES.workshopOrderCancelledV1,
+    orderId,
+  );
+}

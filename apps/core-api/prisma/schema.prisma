@@ -4739,6 +4739,7 @@ enum WorkshopOrderStatus {
   IN_PROGRESS
   COMPLETED
   INVOICED
+  CANCELLED
 }
 
 enum EmployeeRole {

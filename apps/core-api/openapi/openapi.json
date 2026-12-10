@@ -10358,6 +10358,55 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/cancel": {
+      "post": {
+        "operationId": "WorkshopController_cancelOrder",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "required": false,
+            "in": "query",
+            "description": "Simulate the state changes of this operation within a rolled-back transaction without persisting data.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Dry-Run",
+            "in": "header",
+            "description": "Present and set to true when dry_run was active.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a scheduled or checked-in order before work starts (AUT-1159)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/create-invoice": {
       "post": {
         "operationId": "WorkshopController_createInvoiceFromOrder",
@@ -37262,7 +37311,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "createdAt": {
@@ -41730,7 +41780,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "occupancyKind": {
@@ -42595,7 +42646,8 @@
           "INTAKE",
           "IN_PROGRESS",
           "COMPLETED",
-          "INVOICED"
+          "INVOICED",
+          "CANCELLED"
         ]
       },
       "WorkshopSearchActiveOrderDto": {
@@ -43650,7 +43702,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "customer": {
@@ -44486,7 +44539,8 @@
               "INTAKE",
               "IN_PROGRESS",
               "COMPLETED",
-              "INVOICED"
+              "INVOICED",
+              "CANCELLED"
             ]
           },
           "purpose": {
