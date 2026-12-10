@@ -1909,7 +1909,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
       await page.goto('/workshop/loaner-vehicles')
 
-      await expect(page.getByRole('cell', { name: 'Golf Ersatz' })).toBeVisible()
+      await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
       await testInfo.attach('loaner-fleet-occupancy-bookings-error-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',
