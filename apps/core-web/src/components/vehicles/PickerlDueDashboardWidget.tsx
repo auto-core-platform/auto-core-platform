@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 function PickerlDueDashboardWidgetContent({ window }: { window: 30 | 60 | 90 }) {
   const { t } = useTranslation('vehicles')
-  const { data, isLoading, isError, refetch } = usePickerlDueList({ window, page: 1, pageSize: 1 }, { cardTimeout: true })
+  const { data, isLoading, isError, refetch } = usePickerlDueList({ window, exclude_unknown: 'true', page: 1, pageSize: 1 }, { cardTimeout: true })
 
   return (
     <DashboardLinkCard
