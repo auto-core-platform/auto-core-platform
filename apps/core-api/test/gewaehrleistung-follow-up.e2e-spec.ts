@@ -1,0 +1,408 @@
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  addIsoDays,
+  viennaIsoDay,
+} from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  seedTestTenantMember,
+} from './tenant-test-utils.js';
+import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+type Row = {
+  id: string;
+  follow_up: {
+    outcome: string;
+    status: string;
+    note: string | null;
+    actor_name: string | null;
+    follow_up_on: string | null;
+  } | null;
+  work_order: { id: string; order_number: string; status: string } | null;
+};
+
+describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let otherTenantId: string;
+  let token: string;
+  let otherToken: string;
+  let techToken: string;
+  let salesToken: string;
+  let siteId: string;
+  const saleIds: string[] = [];
+  let otherSaleId: string;
+  const today = viennaIsoDay(new Date());
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    prisma = app.get(PrismaService);
+    const authService = app.get(AuthService);
+
+    const tenant = await createTestTenant(prisma, 'aut-1769-follow-up');
+    tenantId = tenant.tenantId;
+    token = createTestAuthToken(authService, tenant);
+    siteId = await resolveTestMainSiteId(prisma, tenantId);
+    await prisma.user.update({
+      where: { firebaseUid: tenant.firebaseUid },
+      data: { active_site_id: siteId },
+    });
+    const techUid = `e2e-tech-follow-up-${Date.now()}`;
+    const techUser = await prisma.user.create({
+      data: { firebaseUid: techUid, email: `${techUid}@test.local` },
+    });
+    await seedTestTenantMember(prisma, {
+      tenantId,
+      userId: techUser.id,
+      role: 'TECH',
+    });
+    techToken = authService.createTestToken({
+      sub: techUid,
+      email: techUser.email,
+      tenantId,
+      role: 'TECH',
+    });
+
+    const salesUid = `e2e-sales-follow-up-${Date.now()}`;
+    const salesUser = await prisma.user.create({
+      data: { firebaseUid: salesUid, email: `${salesUid}@test.local` },
+    });
+    await seedTestTenantMember(prisma, {
+      tenantId,
+      userId: salesUser.id,
+      role: 'SALES',
+    });
+    // seedTestTenantMember clears the active site; the list is site-scoped, so grant the site and select it.
+    await createTenantAwarePrisma(prisma, tenantId).siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: salesUser.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    await prisma.user.update({
+      where: { id: salesUser.id },
+      data: { active_site_id: siteId },
+    });
+    salesToken = authService.createTestToken({
+      sub: salesUid,
+      email: salesUser.email,
+      tenantId,
+      role: 'SALES',
+    });
+
+    const other = await createTestTenant(prisma, 'aut-1769-follow-up-other');
+    otherTenantId = other.tenantId;
+    otherToken = createTestAuthToken(authService, other);
+    const otherSite = await resolveTestMainSiteId(prisma, otherTenantId);
+    await prisma.user.update({
+      where: { firebaseUid: other.firebaseUid },
+      data: { active_site_id: otherSite },
+    });
+
+    for (let i = 1; i <= 3; i += 1) {
+      saleIds.push(await seedSale(tenantId, siteId, i));
+    }
+    otherSaleId = await seedSale(otherTenantId, otherSite, 9);
+  });
+
+  afterAll(async () => {
+    for (const id of [tenantId, otherTenantId]) {
+      if (id) await cleanupTestTenantGraph(prisma, id);
+    }
+    await teardownTestApp(app, prisma);
+  });
+
+  async function seedSale(
+    scopeTenantId: string,
+    saleSiteId: string,
+    n: number,
+  ) {
+    const scoped = createTenantAwarePrisma(prisma, scopeTenantId);
+    const buyer = await scoped.customer.create({
+      data: {
+        tenant_id: scopeTenantId,
+        type: 'PRIVATE',
+        first_name: 'Synthetic',
+        last_name: `Buyer ${n}`,
+      },
+    });
+    const vehicle = await scoped.vehicle.create({
+      data: {
+        tenant_id: scopeTenantId,
+        site_id: saleSiteId,
+        make: 'Synthetic',
+        model: `FU ${n}`,
+        year: 2020,
+      },
+    });
+    const sale = await scoped.vehicleSale.create({
+      data: {
+        tenant_id: scopeTenantId,
+        site_id: saleSiteId,
+        sale_number: `FU-${scopeTenantId.slice(0, 6)}-${n}`,
+        status: 'INVOICED',
+        vehicle_id: vehicle.id,
+        customer_id: buyer.id,
+        sale_price: 1000,
+        buyer_is_consumer: true,
+        gewaehrleistung_ends_on: new Date(
+          `${addIsoDays(today, 5 + n)}T00:00:00.000Z`,
+        ),
+        gewaehrleistung_rule_version: 'synthetic-test-rule',
+      },
+    });
+    return sale.id;
+  }
+
+  const list = (query = '', bearer = token) =>
+    request(app.getHttpServer())
+      .get(`/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30${query}`)
+      .set('Authorization', `Bearer ${bearer}`)
+      .expect(200);
+
+  const record = (body: object, bearer = token) =>
+    request(app.getHttpServer())
+      .post('/api/follow-ups')
+      .set('Authorization', `Bearer ${bearer}`)
+      .send({ subject_type: 'GEWAEHRLEISTUNG_SALE', ...body });
+
+  it('lists every sale as open before a first entry', async () => {
+    const response = await list();
+    expect(
+      (response.body.data as Row[]).every((row) => row.follow_up === null),
+    ).toBe(true);
+    const open = await list('&followUpStand=OPEN');
+    expect(open.body.data).toHaveLength(3);
+  });
+
+  it('records the result with note, resubmission and actor, and the list shows the stand', async () => {
+    const resubmit = addIsoDays(today, 3);
+    const created = await record({
+      subject_id: saleIds[0],
+      outcome: 'NO_ANSWER',
+      note: 'Mailbox, try again',
+      follow_up_on: resubmit,
+    }).expect(201);
+    expect(created.body).toMatchObject({
+      outcome: 'NO_ANSWER',
+      status: 'IN_PROGRESS',
+      note: 'Mailbox, try again',
+      follow_up_on: resubmit,
+      is_current: true,
+    });
+    expect(created.body.actor_name).toEqual(expect.any(String));
+
+    const row = ((await list()).body.data as Row[]).find(
+      (r) => r.id === saleIds[0],
+    );
+    expect(row?.follow_up).toMatchObject({
+      outcome: 'NO_ANSWER',
+      status: 'IN_PROGRESS',
+      note: 'Mailbox, try again',
+      follow_up_on: resubmit,
+    });
+    // A second user (SALES, same tenant) sees the stand and who recorded it: it is stored, not session state.
+    const seenBySales = (await list('&followUpStand=IN_PROGRESS', salesToken))
+      .body.data as Row[];
+    expect(seenBySales.map((r) => r.id)).toEqual([saleIds[0]]);
+    expect(seenBySales[0].follow_up).toMatchObject({
+      outcome: 'NO_ANSWER',
+      status: 'IN_PROGRESS',
+      actor_name: created.body.actor_name,
+    });
+  });
+
+  it('keeps the history and moves the stand on with the latest entry; done cases leave the active view', async () => {
+    await record({
+      subject_id: saleIds[0],
+      outcome: 'APPOINTMENT_BOOKED',
+    }).expect(201);
+    const history = await request(app.getHttpServer())
+      .get(
+        `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleIds[0]}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      history.body.data.map((e: { outcome: string }) => e.outcome),
+    ).toEqual(['APPOINTMENT_BOOKED', 'NO_ANSWER']);
+    expect(
+      history.body.data.filter((e: { is_current: boolean }) => e.is_current),
+    ).toHaveLength(1);
+
+    const active = (await list('&followUpStand=ACTIVE')).body.data as Row[];
+    expect(active.map((r) => r.id)).not.toContain(saleIds[0]);
+    expect(active).toHaveLength(2);
+    const done = (await list('&followUpStand=DONE')).body.data as Row[];
+    expect(done.map((r) => r.id)).toEqual([saleIds[0]]);
+    expect((await list()).body.data).toHaveLength(3);
+  });
+
+  it('applies the stand filter to the cursor list and the capped count', async () => {
+    const handshake = await request(app.getHttpServer())
+      .post('/api/auth/scope-context')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const context = handshake.body.scopeContext as string;
+    const cursor = await request(app.getHttpServer())
+      .get(
+        '/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30&pagination=cursor&followUpStand=ACTIVE',
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, context)
+      .expect(200);
+    expect(cursor.body.data).toHaveLength(2);
+    const count = await request(app.getHttpServer())
+      .get(
+        '/api/vehicle-stock/gewaehrleistung-due/capped-count?endsWithinDays=30&followUpStand=DONE',
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .set(SCOPE_CONTEXT_HEADER, context)
+      .expect(200);
+    expect(count.body).toMatchObject({ count: 1, isCapped: false });
+  });
+
+  it('shows the open workshop order of the vehicle with its number', async () => {
+    const scoped = createTenantAwarePrisma(prisma, tenantId);
+    const sale = await scoped.vehicleSale.findFirstOrThrow({
+      where: { id: saleIds[1] },
+      select: { vehicle_id: true, customer_id: true },
+    });
+    const order = await scoped.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        customer_id: sale.customer_id,
+        vehicle_id: sale.vehicle_id,
+        order_number: 'WO-FU-1769',
+        status: 'SCHEDULED',
+        odometer: 0,
+        fuel_level: 50,
+        scheduled_start_at: new Date(`${addIsoDays(today, 2)}T09:00:00.000Z`),
+      },
+    });
+    const row = ((await list()).body.data as Row[]).find(
+      (r) => r.id === saleIds[1],
+    );
+    expect(row?.work_order).toMatchObject({
+      id: order.id,
+      order_number: 'WO-FU-1769',
+      status: 'SCHEDULED',
+    });
+  });
+
+  it('rejects a resubmission day in the past or beyond a year', async () => {
+    await record({
+      subject_id: saleIds[2],
+      outcome: 'REACHED',
+      follow_up_on: addIsoDays(today, -1),
+    }).expect(400);
+    await record({
+      subject_id: saleIds[2],
+      outcome: 'REACHED',
+      follow_up_on: addIsoDays(today, 400),
+    }).expect(400);
+    await record({ subject_id: saleIds[2], outcome: 'BOGUS' }).expect(400);
+  });
+
+  it('does not reach a sale of another tenant', async () => {
+    await record({ subject_id: otherSaleId, outcome: 'REACHED' }).expect(404);
+    await request(app.getHttpServer())
+      .get(
+        `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleIds[0]}`,
+      )
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(404);
+    const otherList = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30')
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(200);
+    expect(
+      (otherList.body.data as Row[]).every((r) => r.follow_up === null),
+    ).toBe(true);
+  });
+
+  it('denies the TECH role on the write and the read route', async () => {
+    await record(
+      { subject_id: saleIds[2], outcome: 'REACHED' },
+      techToken,
+    ).expect(403);
+    await request(app.getHttpServer())
+      .get(
+        `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleIds[2]}`,
+      )
+      .set('Authorization', `Bearer ${techToken}`)
+      .expect(403);
+  });
+
+  it('keeps the entry with an empty actor when its member is removed from the tenant', async () => {
+    const leaverUid = `e2e-leaver-follow-up-${Date.now()}`;
+    const leaver = await prisma.user.create({
+      data: { firebaseUid: leaverUid, email: `${leaverUid}@test.local` },
+    });
+    await seedTestTenantMember(prisma, {
+      tenantId,
+      userId: leaver.id,
+      role: 'SALES',
+    });
+    const scoped = createTenantAwarePrisma(prisma, tenantId);
+    await scoped.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: leaver.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    await prisma.user.update({
+      where: { id: leaver.id },
+      data: { active_site_id: siteId },
+    });
+    const leaverToken = app.get(AuthService).createTestToken({
+      sub: leaverUid,
+      email: leaver.email,
+      tenantId,
+      role: 'SALES',
+    });
+    await record(
+      { subject_id: saleIds[2], outcome: 'NO_ANSWER' },
+      leaverToken,
+    ).expect(201);
+    const member = await scoped.tenantMember.findFirstOrThrow({
+      where: { tenant_id: tenantId, user_id: leaver.id },
+    });
+
+    // Removing a member syncs Firebase claims; there is no IdP in CI.
+    stubFirebaseAdminAuthForCustomClaimsE2e();
+    // The actor FK nulls only `actor_member_id`; `tenant_id` is NOT NULL and must survive the member delete.
+    await request(app.getHttpServer())
+      .delete(`/api/tenant-members/${member.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
+
+    const history = await request(app.getHttpServer())
+      .get(
+        `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleIds[2]}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0]).toMatchObject({
+      outcome: 'NO_ANSWER',
+      actor_name: null,
+    });
+  });
+});

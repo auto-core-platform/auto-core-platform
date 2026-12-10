@@ -10,6 +10,8 @@ import {
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
+import type { RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   buildAcceptPayload,
@@ -94,14 +96,18 @@ function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
   )
 }
 
+type SlotProps = { request: BookingRequestItem; reschedule: boolean; slot: RescheduleSlot | null; onSlot: (slot: RescheduleSlot | null) => void }
+
 function SelectionForm({
   match,
   pending,
+  slotProps,
   onCancel,
   onConfirm,
 }: {
   match: BookingRequestMatch
   pending: boolean
+  slotProps: SlotProps
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
@@ -123,6 +129,14 @@ function SelectionForm({
       <div className="space-y-4">
         <CustomerSection {...section} />
         <VehicleSection {...section} />
+        {slotProps.reschedule ? (
+          <RescheduleSlotPicker
+            key={slotProps.request.id}
+            request={slotProps.request}
+            selected={slotProps.slot}
+            onSelect={slotProps.onSlot}
+          />
+        ) : null}
       </div>
       <DialogFooter className="gap-2">
         <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
@@ -130,10 +144,10 @@ function SelectionForm({
         </Button>
         <Button
           className="max-md:min-h-11"
-          disabled={pending || !isSelectionComplete(selection)}
+          disabled={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
           onClick={() => onConfirm(buildAcceptPayload(selection))}
         >
-          {t('bookingRequests.acceptConfirm')}
+          {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
         </Button>
       </DialogFooter>
     </>
@@ -141,19 +155,19 @@ function SelectionForm({
 }
 
 function MatchLoader({
-  requestId,
+  slotProps,
   pending,
   onCancel,
   onConfirm,
 }: {
-  requestId: string
+  slotProps: SlotProps
   pending: boolean
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const match = useBookingRequestMatch(requestId)
-  if (match.data) return <SelectionForm match={match.data} pending={pending} onCancel={onCancel} onConfirm={onConfirm} />
+  const match = useBookingRequestMatch(slotProps.request.id)
+  if (match.data) return <SelectionForm match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
   if (match.isError) {
     return (
       <>
@@ -177,12 +191,18 @@ function MatchLoader({
 export function BookingAcceptDialog({
   target,
   label,
+  reschedule,
+  slot,
+  onSlot,
   pending,
   onCancel,
   onConfirm,
 }: {
   target: BookingRequestItem | undefined
   label: string
+  reschedule: boolean
+  slot: RescheduleSlot | null
+  onSlot: (slot: RescheduleSlot | null) => void
   pending: boolean
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
@@ -192,14 +212,14 @@ export function BookingAcceptDialog({
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
+          <DialogTitle>{t(reschedule ? 'bookingRequests.rescheduleTitle' : 'bookingRequests.acceptTitle')}</DialogTitle>
           <DialogDescription className="sr-only">{label}</DialogDescription>
           <p aria-hidden="true" className="text-sm font-medium">
             {label}
           </p>
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
-        {target ? <MatchLoader key={target.id} requestId={target.id} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {target ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
       </DialogContent>
     </Dialog>
   )

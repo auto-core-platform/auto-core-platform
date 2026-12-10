@@ -5,10 +5,8 @@ import { toast } from 'sonner'
 
 import {
   BOOKING_REQUEST_REJECT_REASONS,
-  useAcceptBookingRequest,
   useBookingRequests,
   useRejectBookingRequest,
-  type AcceptBookingRequestPayload,
   type BookingRequestItem,
   type BookingRequestRejectReason,
 } from '@/api/online-booking'
@@ -42,8 +40,10 @@ import {
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import { useAcceptFlow } from '@/features/workshop/booking-requests/use-accept-flow'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { contactHref } from '@/components/contact/contact-href'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
   return `${request.customerName} · ${request.plate} · ${formatDateTime(request.slotStartAt)}`
@@ -55,6 +55,29 @@ type ButtonProps = {
   runContext: BookingRequestActionContext
   access: Access
   showIcon: false
+}
+
+const CONTACT_LINK_CLASS =
+  'inline-flex min-h-11 min-w-0 items-center break-all text-primary hover:underline pointer-coarse:min-h-11 md:min-h-6'
+
+function RequestContact({ request }: { request: Pick<BookingRequestItem, 'phone' | 'email'> }) {
+  const phone = request.phone?.trim()
+  const email = request.email?.trim()
+  if (!phone && !email) return null
+  return (
+    <div className="flex flex-wrap gap-x-4 text-sm" data-testid="booking-request-contact">
+      {phone ? (
+        <a href={contactHref('phone', phone)} className={CONTACT_LINK_CLASS}>
+          {phone}
+        </a>
+      ) : null}
+      {email ? (
+        <a href={contactHref('email', email)} className={CONTACT_LINK_CLASS}>
+          {email}
+        </a>
+      ) : null}
+    </div>
+  )
 }
 
 function RequestCard({
@@ -76,6 +99,7 @@ function RequestCard({
           </p>
         </div>
         <BookingMatchBadges customerStatus={request.customerStatus} vehicleStatus={request.vehicleStatus} />
+        <RequestContact request={request} />
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.type')}</dt>
@@ -87,6 +111,12 @@ function RequestCard({
               {formatDateTime(request.slotStartAt)} – {formatDateTime(request.slotEndAt)}
             </dd>
           </div>
+          {request.bayName ? (
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-muted-foreground">{t('bookingRequests.bay')}</dt>
+              <dd>{request.bayName}</dd>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.holdUntil')}</dt>
             <dd>{formatDateTime(request.holdExpiresAt)}</dd>
@@ -100,6 +130,13 @@ function RequestCard({
             variant="default"
             className="max-md:min-h-11"
             label={t('bookingRequests.accept')}
+          />
+          <RegistryActionByIdButton
+            {...shared}
+            actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestReschedule, request.id)}
+            variant="outline"
+            className="max-md:min-h-11"
+            label={t('bookingRequests.reschedule')}
           />
           <RegistryActionByIdButton
             {...shared}
@@ -225,9 +262,8 @@ export default function BookingRequestsPage() {
   const navigate = useNavigate()
   const access = useActionAccess()
   const requests = useBookingRequests()
-  const accept = useAcceptBookingRequest()
+  const flow = useAcceptFlow()
   const reject = useRejectBookingRequest()
-  const [acceptId, setAcceptId] = useState<string | null>(null)
   const [rejectId, setRejectId] = useState<string | null>(null)
   const [reason, setReason] = useState<BookingRequestRejectReason>('NO_CAPACITY')
 
@@ -240,7 +276,8 @@ export default function BookingRequestsPage() {
   const runContext: BookingRequestActionContext = {
     navigate,
     page: {
-      accept: (id) => setAcceptId(id),
+      accept: flow.openAccept,
+      reschedule: flow.openReschedule,
       reject: (id) => {
         setReason('NO_CAPACITY')
         setRejectId(id)
@@ -250,22 +287,9 @@ export default function BookingRequestsPage() {
   // A Cmd+K link waits for the list, so the id finds its request.
   useRegistryActionParam(actions, requests.data ? record : null, runContext, access)
 
-  const acceptTarget = items.find((item) => item.id === acceptId)
+  const acceptTarget = items.find((item) => item.id === flow.acceptId)
   const rejectTarget = items.find((item) => item.id === rejectId)
 
-  const closeAccept = () => setAcceptId(null)
-  // The dialog sends the chosen customer and vehicle; creating a new record is an explicit choice there.
-  const confirmAccept = async (data: AcceptBookingRequestPayload) => {
-    if (!acceptTarget) return
-    try {
-      await accept.mutateAsync({ id: acceptTarget.id, data })
-      toast.success(t('bookingRequests.accepted'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')))
-    } finally {
-      closeAccept()
-    }
-  }
   const confirmReject = () =>
     runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
       ok: t('bookingRequests.rejected'),
@@ -298,9 +322,12 @@ export default function BookingRequestsPage() {
       <BookingAcceptDialog
         target={acceptTarget}
         label={acceptTarget ? bookingRequestLabel(acceptTarget) : ''}
-        pending={accept.isPending}
-        onCancel={closeAccept}
-        onConfirm={(data) => void confirmAccept(data)}
+        reschedule={flow.reschedule}
+        slot={flow.slot}
+        onSlot={flow.setSlot}
+        pending={flow.pending}
+        onCancel={flow.close}
+        onConfirm={(data) => void flow.confirm(data)}
       />
       <RejectDialog
         target={rejectTarget}

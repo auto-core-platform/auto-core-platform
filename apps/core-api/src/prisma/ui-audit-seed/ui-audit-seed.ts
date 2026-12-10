@@ -6,6 +6,7 @@ import {
 import { seedUiAuditAdminEmployee } from './ui-audit-admin-employee.js';
 import { seedUiAuditAgent } from './ui-audit-agent.js';
 import { seedUiAuditBank } from './ui-audit-bank.js';
+import { seedUiAuditBooking } from './ui-audit-booking.js';
 import { seedUiAuditBins } from './ui-audit-bins.js';
 import { seedUiAuditCatalogCodes } from './ui-audit-catalog-codes.js';
 import { loadUiAuditSeedContext, runAs } from './ui-audit-context.js';
@@ -54,6 +55,7 @@ export async function runUiAuditSeed(
     await seedUiAuditAgent(ctx, master, workshop.orderIds);
     await seedUiAuditVehicles(ctx, master);
     await seedUiAuditAccountingExport(ctx, master);
+    await seedUiAuditBooking(ctx, master);
     await checkUiAuditMechanicQueue(ctx, master.mechanicEmployeeId);
   });
 }

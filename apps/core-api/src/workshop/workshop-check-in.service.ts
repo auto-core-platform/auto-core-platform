@@ -54,6 +54,7 @@ import {
 } from './workshop-check-in-signature.helpers.js';
 import {
   buildFrozenSnapshot,
+  requireCheckInVehicleValues,
   writeFrozenCheckIn,
 } from './workshop-check-in-complete-write.js';
 
@@ -456,6 +457,18 @@ export class WorkshopCheckInService {
           message: 'Check-in revision is stale. Reload and retry.',
         });
       }
+
+      // AUT-1815: an order created without km/fuel gets the values the Annahme recorded.
+      const { odometer, fuel_level } = requireCheckInVehicleValues(existing);
+      const scope = { id: orderId, tenant_id: tenantId, site_id: siteId };
+      await tx.workshopOrder.updateMany({
+        where: { ...scope, odometer: null },
+        data: { odometer },
+      });
+      await tx.workshopOrder.updateMany({
+        where: { ...scope, fuel_level: null },
+        data: { fuel_level },
+      });
 
       return this.toResponse(result.completed);
     });
