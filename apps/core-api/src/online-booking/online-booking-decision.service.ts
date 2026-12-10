@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -39,6 +40,9 @@ import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.
 import {
   AcceptBookingRequestDto,
   BookingRequestDecisionResponseDto,
+  BookingRequestHistoryItemDto,
+  BookingRequestHistoryQueryDto,
+  BookingRequestHistoryResponseDto,
   BookingRequestListResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
@@ -118,6 +122,111 @@ function splitName(name: string): { first: string; last: string } {
   return { first, last: rest.join(' ') || '-' };
 }
 
+const HISTORY_PAGE_SIZE = 20;
+const DECIDED_STATUSES = [
+  WorkshopBookingRequestStatus.ACCEPTED,
+  WorkshopBookingRequestStatus.REJECTED,
+  WorkshopBookingRequestStatus.EXPIRED,
+];
+
+function parseHistoryCursor(
+  raw: string | undefined,
+): { updatedAt: Date; id: string } | null {
+  const [time, id] = raw?.split('|') ?? [];
+  const updatedAt = time ? new Date(time) : null;
+  if (!updatedAt || Number.isNaN(updatedAt.getTime()) || !id) return null;
+  return { updatedAt, id };
+}
+
+type HistoryRow = WorkshopBookingRequest & {
+  appointment_type: { name: string };
+  order: { id: string; order_number: string } | null;
+};
+
+/** A hold that ran out before the cron wrote it still reads as expired. */
+function historyOutcome(row: HistoryRow): {
+  status: BookingRequestHistoryItemDto['status'];
+  reason: WorkshopBookingRequestReason | null;
+} {
+  if (row.status === WorkshopBookingRequestStatus.HELD) {
+    return {
+      status: WorkshopBookingRequestStatus.EXPIRED,
+      reason: WorkshopBookingRequestReason.EXPIRED,
+    };
+  }
+  return {
+    status: row.status as BookingRequestHistoryItemDto['status'],
+    reason: row.reason,
+  };
+}
+
+function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
+  return {
+    id: row.id,
+    customerName: row.customer_name,
+    email: row.email,
+    plate: row.plate,
+    vehicleLabel: row.vehicle_label,
+    appointmentTypeName: row.appointment_type.name,
+    slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
+    ...historyOutcome(row),
+    decidedAt: (
+      row.decided_at ??
+      row.hold_expires_at ??
+      row.updatedAt
+    ).toISOString(),
+    orderId: row.order?.id ?? null,
+    orderNumber: row.order?.order_number ?? null,
+  };
+}
+
+/** Monday 00:00 UTC of the week of `now`. */
+function startOfWeekUtc(now: Date): Date {
+  const day = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+  return day;
+}
+
+/** AUT-1887: start and end move together; a half window is a client error, never a silent fallback. */
+function assertWindowPair(dto: AcceptBookingRequestDto): void {
+  if (Boolean(dto.scheduledStartAt) !== Boolean(dto.scheduledEndAt)) {
+    throw new BadRequestException(
+      'scheduledStartAt and scheduledEndAt must be sent together.',
+    );
+  }
+}
+
+type WindowOverride = {
+  bay_id: string;
+  scheduled_start_at: Date;
+  scheduled_end_at: Date;
+};
+
+/** AUT-1887: the window the advisor chose, or null when the reserved one stays. */
+function resolveWindow(
+  request: HeldRequest,
+  dto: AcceptBookingRequestDto,
+): WindowOverride | null {
+  if (!dto.bayId && !dto.scheduledStartAt) {
+    return null;
+  }
+  const next = {
+    bay_id: dto.bayId ?? request.bay_id,
+    scheduled_start_at: dto.scheduledStartAt
+      ? new Date(dto.scheduledStartAt)
+      : request.scheduled_start_at,
+    scheduled_end_at: dto.scheduledEndAt
+      ? new Date(dto.scheduledEndAt)
+      : request.scheduled_end_at,
+  };
+  if (next.scheduled_end_at <= next.scheduled_start_at) {
+    throw new BadRequestException('The end must be after the start.');
+  }
+  return next;
+}
+
 function isHeld<T extends WorkshopBookingRequest>(
   row: T,
 ): row is T & HeldRequest {
@@ -176,6 +285,85 @@ export class OnlineBookingDecisionService {
   }
 
   /**
+   * AUT-1891: everything decided or lapsed, newest change first. A `HELD` row whose hold already ran out counts as
+   * `EXPIRED` even before the cron wrote it (same rule as the open list). Keyset cursor on `(updatedAt, id)`.
+   */
+  async history(
+    query: BookingRequestHistoryQueryDto,
+    now = new Date(),
+  ): Promise<BookingRequestHistoryResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const limit = query.limit ?? HISTORY_PAGE_SIZE;
+    const and: Prisma.WorkshopBookingRequestWhereInput[] = [
+      {
+        OR: [
+          { status: { in: DECIDED_STATUSES } },
+          {
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { lte: now },
+          },
+        ],
+      },
+    ];
+    const term = query.q?.trim();
+    if (term) {
+      const plate = normalizePlate(term);
+      and.push({
+        OR: [
+          { customer_name: { contains: term, mode: 'insensitive' } },
+          { email_normalized: { contains: term.toLowerCase() } },
+          ...(plate ? [{ plate_normalized: { contains: plate } }] : []),
+        ],
+      });
+    }
+    const cursor = parseHistoryCursor(query.cursor);
+    if (cursor) {
+      and.push({
+        OR: [
+          { updatedAt: { lt: cursor.updatedAt } },
+          { updatedAt: cursor.updatedAt, id: { lt: cursor.id } },
+        ],
+      });
+    }
+    const rows = await this.prisma.workshopBookingRequest.findMany({
+      where: { tenant_id: tenantId, site_id: siteId, AND: and },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+      include: {
+        appointment_type: { select: { name: true } },
+        order: { select: { id: true, order_number: true } },
+      },
+    });
+    const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    const expiredThisWeek = await this.prisma.workshopBookingRequest.count({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        OR: [
+          {
+            status: WorkshopBookingRequestStatus.EXPIRED,
+            decided_at: { gte: startOfWeekUtc(now) },
+          },
+          {
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { gte: startOfWeekUtc(now), lte: now },
+          },
+        ],
+      },
+    });
+    return {
+      items: page.map(toHistoryItem),
+      nextCursor:
+        rows.length > limit && last
+          ? `${last.updatedAt.toISOString()}|${last.id}`
+          : null,
+      expiredThisWeek,
+    };
+  }
+
+  /**
    * One transaction: site lock, guarded `HELD → ACCEPTED`, then the normal staff booking path (`assertCanBook`
    * through `executeCreateOrder`), the order link and the notifier hook. The request's own hold no longer
    * occupies the bay once it is `ACCEPTED`, so the booking guard sees only real conflicts.
@@ -185,14 +373,22 @@ export class OnlineBookingDecisionService {
     dto: AcceptBookingRequestDto,
     now = new Date(),
   ): Promise<BookingRequestDecisionResponseDto> {
+    assertWindowPair(dto);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const outcome = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
-      const request = await this.claim(tx, tenantId, siteId, requestId, now, {
+      const claimed = await this.claim(tx, tenantId, siteId, requestId, now, {
         status: WorkshopBookingRequestStatus.ACCEPTED,
         reason: null,
       });
+      const request = await this.applyWindowOverride(
+        tx,
+        tenantId,
+        siteId,
+        claimed,
+        dto,
+      );
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
       const vehicleId = await this.resolveVehicle(
         tx,
@@ -255,10 +451,62 @@ export class OnlineBookingDecisionService {
         siteId,
         requestId: request.id,
       });
-      return { orderId: order.id, mail };
+      return { orderId: order.id, orderNumber: order.order_number, mail };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
-    return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
+    return {
+      requestId,
+      status: 'ACCEPTED',
+      orderId: outcome.orderId,
+      orderNumber: outcome.orderNumber,
+    };
+  }
+
+  /**
+   * AUT-1887: staff may confirm another slot or bay. The request row carries the final window, so the order and the
+   * confirmation mail (which reads the request) name the new time. Conflicts surface from the booking guard as 409.
+   */
+  private async applyWindowOverride(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    request: HeldRequest,
+    dto: AcceptBookingRequestDto,
+  ): Promise<HeldRequest> {
+    const next = resolveWindow(request, dto);
+    if (!next) {
+      return request;
+    }
+    if (dto.bayId) {
+      // The bay relation checks the tenant only: an active bay of this site is required, else the slot is not bookable.
+      const bay = await tx.bay.findFirst({
+        where: {
+          id: dto.bayId,
+          tenant_id: tenantId,
+          site_id: siteId,
+          is_active: true,
+        },
+        select: { id: true },
+      });
+      if (!bay) {
+        throw slotTaken();
+      }
+    }
+    await this.storeWindow(tx, tenantId, siteId, request.id, next);
+    return { ...request, ...next };
+  }
+
+  private async storeWindow(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    requestId: string,
+    next: WindowOverride,
+  ): Promise<void> {
+    await tx.workshopBookingRequest.updateMany({
+      where: { id: requestId, tenant_id: tenantId, site_id: siteId },
+      data: next,
+    });
   }
 
   async reject(
@@ -284,7 +532,7 @@ export class OnlineBookingDecisionService {
       },
     );
     await this.notifications.wakeUp(mail, tenantId);
-    return { requestId, status: 'REJECTED', orderId: null };
+    return { requestId, status: 'REJECTED', orderId: null, orderNumber: null };
   }
 
   /** ADR-0041 §4: guarded `HELD` transition; an expired hold is no longer decidable, whether or not the cron ran. */

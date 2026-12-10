@@ -219,6 +219,16 @@
       "cancel": "Cancel",
       "openOnly": "Open tasks only",
       "all": "Hand over all"
+    },
+    "search": {
+      "label": "Search board",
+      "placeholder": "Plate, customer, order",
+      "partsWaiting": "Parts waiting",
+      "overdue": "Overdue",
+      "clear": "Reset",
+      "noMatches": "No matches",
+      "matches_one": "{{count}} match",
+      "matches_other": "{{count}} matches"
     }
   },
   "mechanic": {
@@ -501,7 +511,27 @@
     "scheduleOverdueHours": "Overdue by {{count}} h",
     "scheduleOverdueDays": "Overdue by {{count}} d",
     "scheduleStartMissed": "Start missed",
-    "scheduleWindowAria": "Scheduled {{window}}"
+    "scheduleWindowAria": "Scheduled {{window}}",
+    "progress": "{{done}}/{{total}} tasks",
+    "progressAria": "{{done}} of {{total}} tasks done",
+    "tasksToggle": "Show or hide tasks",
+    "runningSince": "Running since {{time}} ({{name}})",
+    "paused": "Paused: {{reason}}",
+    "pauseReasons": {
+      "WAITING_PARTS": "waiting for parts",
+      "WAITING_CUSTOMER": "waiting for customer",
+      "AUTO_SHIFT_CLOSE": "shift end",
+      "SWITCHED_TO_HIGHER_PRIORITY": "switched to higher priority",
+      "OTHER": "other"
+    },
+    "taskStatus": {
+      "NOT_STARTED": "Open",
+      "IN_PROGRESS": "In progress",
+      "WAITING_PARTS": "Waiting for parts",
+      "WAITING_CUSTOMER": "Waiting for customer",
+      "PAUSED": "Paused",
+      "DONE": "Done"
+    }
   },
   "planner": {
     "viewMode": {
@@ -1067,6 +1097,7 @@
       "previousWeek": "Previous week",
       "nextWeek": "Next week",
       "thisWeek": "This week",
+      "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: planned labour is more than the bay's open hours.",
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
@@ -1935,6 +1966,7 @@
       "CHECK_IN_MEDIA_INVALID": "At least one photo is not valid for this check-in.",
       "CHECK_IN_MEDIA_UPLOADER_REQUIRED": "Your user account is not linked to an active employee in this workshop. Ask an administrator to link it.",
       "CHECK_IN_SIGNATURE_REQUIRED": "Enter the signer name, accept the acknowledgement, and draw a signature before completing.",
+      "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Enter the odometer and fuel level before completing.",
       "UPLOAD_ID_REUSED": "This upload id was already used for different check-in media."
     },
     "inspection": {
@@ -2071,6 +2103,7 @@
     "loanerNoShowKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
     "bookingRequestAccept": "Accept booking request",
+    "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
     "loanerExtend": "Extend loaner vehicle loan"
@@ -2190,8 +2223,20 @@
     "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
     "type": "Type",
     "slot": "Slot",
+    "bay": "Bay",
     "holdUntil": "Held until",
     "accept": "Accept",
+    "reschedule": "Other time",
+    "rescheduleTitle": "Accept with another time?",
+    "rescheduleConfirm": "Accept this time",
+    "slotsTitle": "Free times",
+    "slotsHintLabel": "Info on free times",
+    "slotsHint": "The customer gets the confirmation with the new time. The reserved time is released.",
+    "slotsHours": "Length (h)",
+    "slotsFrom": "From date",
+    "slotsSearch": "Search",
+    "slotsEmpty": "No free times",
+    "slotsError": "Times could not be loaded",
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
@@ -2200,7 +2245,9 @@
     "candidateBlocked": "Blocked",
     "candidateConfirm": "Continue",
     "acceptConfirm": "Accept",
-    "accepted": "Request accepted",
+    "acceptedAt": "{{number}} created for {{when}}",
+    "openOrder": "Open order",
+    "order": "Order",
     "rejectTitle": "Reject request?",
     "rejectConfirm": "Reject",
     "rejected": "Request rejected",
@@ -2209,12 +2256,29 @@
       "NO_CAPACITY": "No capacity",
       "SERVICE_NOT_OFFERED": "Service not offered",
       "CONTACT_US": "Please call us",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "EXPIRED": "No decision in time",
+      "ONLINE_BOOKING_DISABLED": "Online booking disabled"
     },
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
-    "rejectFailed": "Reject failed"
+    "rejectFailed": "Reject failed",
+    "tabOpen": "Open",
+    "tabDone": "Done",
+    "searchLabel": "Search done requests",
+    "searchPlaceholder": "Name, plate or email",
+    "status": {
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Rejected",
+      "EXPIRED": "Expired"
+    },
+    "decidedAt": "Decided",
+    "openOrder": "Open order {{number}}",
+    "expiredThisWeek_one": "{{count}} request expired this week",
+    "expiredThisWeek_other": "{{count}} requests expired this week",
+    "historyEmpty": "No done requests yet",
+    "historyNoMatch": "No matches"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

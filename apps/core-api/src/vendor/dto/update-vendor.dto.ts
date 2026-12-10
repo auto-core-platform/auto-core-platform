@@ -1,20 +1,25 @@
 import {
-  IsString,
   IsNotEmpty,
   IsEmail,
   IsArray,
   IsBoolean,
   IsInt,
   IsOptional,
+  IsString,
   IsNumber,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import {
+  VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
+  VENDOR_NAME_MAX_LENGTH,
+  VENDOR_TEXT_ERROR_CODES,
+} from './create-vendor.dto.js';
 
 export class UpdateVendorDto {
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
   @IsOptional()
   name?: string;
 
@@ -23,8 +28,10 @@ export class UpdateVendorDto {
   @IsOptional()
   email?: string;
 
-  @IsString()
-  @IsNotEmpty()
+  @TrimmedNonEmptyString(
+    VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
+    VENDOR_TEXT_ERROR_CODES,
+  )
   @IsOptional()
   accountNumber?: string;
 

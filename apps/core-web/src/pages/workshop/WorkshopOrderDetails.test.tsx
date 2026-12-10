@@ -1072,7 +1072,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const dashElements = screen.getAllByText("-");
+      const dashElements = screen.getAllByText(deCommon.placeholders.missing);
       expect(dashElements.length).toBeGreaterThanOrEqual(2);
     });
 

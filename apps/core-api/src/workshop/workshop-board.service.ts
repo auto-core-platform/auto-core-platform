@@ -8,7 +8,11 @@ import {
 import type { AssignBoardDto } from './dto/assign-board.dto.js';
 import { PartsStatus } from './dto/board-response.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { WorkshopOrderStatus } from '@prisma/client';
+import {
+  LaborPauseReason,
+  WorkshopOrderStatus,
+  WorkshopTaskStatus,
+} from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import {
@@ -36,6 +40,13 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
+];
+
+const STARTED_TASK_STATUSES: WorkshopTaskStatus[] = [
+  WorkshopTaskStatus.IN_PROGRESS,
+  WorkshopTaskStatus.PAUSED,
+  WorkshopTaskStatus.WAITING_PARTS,
+  WorkshopTaskStatus.WAITING_CUSTOMER,
 ];
 
 const BOARD_TIME_ZONE = 'Europe/Vienna';
@@ -207,6 +218,44 @@ export class WorkshopBoardService {
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
 
+    // Query 4: labor entries for the shown tasks (open = running, latest closed = pause reason)
+    const taskIds = orders.flatMap((o) => o.tasks.map((t) => t.id));
+    const laborEntries =
+      taskIds.length > 0
+        ? await this.prisma.laborEntry.findMany({
+            where: {
+              tenant_id: tenantId,
+              workshop_task_id: { in: taskIds },
+            },
+            orderBy: { started_at: 'desc' },
+            select: {
+              workshop_task_id: true,
+              started_at: true,
+              ended_at: true,
+              pause_reason: true,
+              employee: { select: { name: true } },
+            },
+          })
+        : [];
+    const runningByTask = new Map<
+      string,
+      { startedAt: Date; mechanicName: string }
+    >();
+    const pauseByTask = new Map<string, LaborPauseReason | null>();
+    for (const entry of laborEntries) {
+      // Entries are newest first: the first one per task wins.
+      if (entry.ended_at === null) {
+        if (!runningByTask.has(entry.workshop_task_id)) {
+          runningByTask.set(entry.workshop_task_id, {
+            startedAt: entry.started_at,
+            mechanicName: entry.employee.name,
+          });
+        }
+      } else if (!pauseByTask.has(entry.workshop_task_id)) {
+        pauseByTask.set(entry.workshop_task_id, entry.pause_reason);
+      }
+    }
+
     // Compute partsStatus in-memory
     const data = orders.map((order) => {
       const partLineItems = order.tasks.flatMap((t) =>
@@ -258,6 +307,15 @@ export class WorkshopBoardService {
           title: task.title,
           status: task.status,
           mechanicId: task.mechanic_id,
+          runningSince: runningByTask.get(task.id)?.startedAt ?? null,
+          runningMechanicName: runningByTask.get(task.id)?.mechanicName ?? null,
+          // OTHER / AUTO_SHIFT_CLOSE pauses leave the task IN_PROGRESS, so the
+          // reason of the newest closed entry counts whenever nobody is clocked in.
+          pauseReason:
+            STARTED_TASK_STATUSES.includes(task.status) &&
+            !runningByTask.has(task.id)
+              ? (pauseByTask.get(task.id) ?? null)
+              : null,
           lineItems: task.line_items.map((li) => ({
             id: li.id,
             type: li.type,
