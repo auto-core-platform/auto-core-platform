@@ -1614,7 +1614,16 @@
       "invalidDate": "Rückgabe muss nach dem Start liegen",
       "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
     },
+    "handoverSummary": {
+      "title": "Bei Ausgabe",
+      "values": "{{km}} · {{fuel}} % · {{damage}}",
+      "noDamage": "keine Schäden",
+      "driven": "Gefahren",
+      "fuelLess": "Tank {{diff}} % weniger",
+      "newDamage": "Neuer Schaden: Text weicht von der Ausgabe ab"
+    },
     "fieldError": {
+      "odometerBelowOut": "Kleiner als der Stand bei Ausgabe",
       "odometerRequired": "Kilometerstand fehlt",
       "odometerInvalid": "Kilometerstand ungültig",
       "fuelRequired": "Tankfüllung fehlt",

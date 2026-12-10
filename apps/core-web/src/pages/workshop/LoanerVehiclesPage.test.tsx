@@ -474,6 +474,32 @@ describe('LoanerVehiclesPage', () => {
     expect(returnMutate.mock.calls[0][0].data.feeCents).toBeUndefined()
   })
 
+  it('WHEN the return dialog opens THEN hand-over values and live differences show before saving', () => {
+    openReturnDialog()
+
+    const summary = screen.getByTestId('loaner-handover-summary')
+    expect(summary).toHaveTextContent('1.000 km · 80 % · keine Schäden')
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1262' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('Schäden / Notizen (Rückgabe)'), { target: { value: 'Kratzer' } })
+
+    expect(screen.getByTestId('loaner-return-diff')).toHaveTextContent('Gefahren: 262 km')
+    expect(screen.getByTestId('loaner-return-diff')).toHaveTextContent('Verspätung: 1 Tag(e)')
+    expect(screen.getByText('Tank 60 % weniger')).toBeInTheDocument()
+    expect(screen.getByText('Neuer Schaden: Text weicht von der Ausgabe ab')).toBeInTheDocument()
+  })
+
+  it('WHEN km is below the hand-over value THEN the field rejects it without a request', () => {
+    openReturnDialog()
+
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '900' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    expect(screen.getByText('Kleiner als der Stand bei Ausgabe')).toBeInTheDocument()
+    expect(returnMutate).not.toHaveBeenCalled()
+  })
+
   it('WHEN the cost is set to 0 THEN a reason is required before saving', async () => {
     const { toast } = await import('sonner')
     openReturnDialog()
