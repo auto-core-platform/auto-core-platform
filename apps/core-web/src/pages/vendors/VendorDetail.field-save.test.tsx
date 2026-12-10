@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { vendorKeys } from '@/api/vendors'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -11,6 +12,7 @@ import errorsDe from '../../../../../locales/de/errors.json'
 import VendorDetail from './VendorDetail'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const vendor = {

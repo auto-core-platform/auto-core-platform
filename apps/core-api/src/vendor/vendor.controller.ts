@@ -9,6 +9,7 @@ import {
   Put,
   Query,
   Headers,
+  ParseUUIDPipe,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -233,7 +234,7 @@ export class VendorController {
 
   @Get(':id')
   @ApiOkResponse({ type: VendorResponseDto })
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.vendorService.findOne(id);
   }
 
