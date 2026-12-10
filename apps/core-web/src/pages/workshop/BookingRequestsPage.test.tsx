@@ -282,6 +282,13 @@ describe('BookingRequestsPage done tab (AUT-1891)', () => {
     expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
   })
 
+  it('hides the expired counter when nothing expired this week', () => {
+    mockHistory({ items: [done({})], expiredThisWeek: 0 })
+    renderPage('/workshop/booking-requests?tab=done')
+    expect(screen.getAllByTestId('booking-request-history-card')).toHaveLength(1)
+    expect(screen.queryByTestId('booking-requests-expired-week')).toBeNull()
+  })
+
   it('passes the search from the URL to the history query', () => {
     mockHistory({ items: [] })
     renderPage('/workshop/booking-requests?tab=done&q=W777')

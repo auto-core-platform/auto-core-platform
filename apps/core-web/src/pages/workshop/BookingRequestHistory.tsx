@@ -117,9 +117,11 @@ function BookingRequestHistory({ q }: { q: string }) {
   const expiredThisWeek = pages[0]?.expiredThisWeek ?? 0
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground" data-testid="booking-requests-expired-week">
-        {t('bookingRequests.expiredThisWeek', { count: expiredThisWeek })}
-      </p>
+      {expiredThisWeek > 0 ? (
+        <p className="text-sm text-muted-foreground" data-testid="booking-requests-expired-week">
+          {t('bookingRequests.expiredThisWeek', { count: expiredThisWeek })}
+        </p>
+      ) : null}
       {items.length === 0 ? (
         <Empty className="rounded-xl border">
           <EmptyDescription>{t(q ? 'bookingRequests.historyNoMatch' : 'bookingRequests.historyEmpty')}</EmptyDescription>
