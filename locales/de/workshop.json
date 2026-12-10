@@ -230,6 +230,16 @@
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
     },
+    "completed": {
+      "title": "Fertig – abholbereit",
+      "emptyTitle": "Keine fertigen Autos",
+      "readyAt": "fertig seit {{time}}",
+      "readyOn": "fertig seit {{date}}, {{time}}",
+      "openOrder": "Auftrag {{orderNumber}} öffnen",
+      "hintAria": "Hinweis zu „Fertig – abholbereit“",
+      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "open": "Öffnen"
+    },
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
@@ -1609,6 +1619,10 @@
     "loadErrorFallback": "Kostenvoranschlag konnte nicht geladen werden.",
     "emptyEditable": "Noch kein Kostenvoranschlag für diesen Auftrag.",
     "emptyReadonly": "Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.",
+    "emptyClosed": {
+      "invoiced": "Auftrag abgerechnet – kein neuer KVA möglich",
+      "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
+    },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
@@ -2084,7 +2098,8 @@
     "loadMore": "Weitere laden",
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
-    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden."
+    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {
     "label": "Werkstattauftrag",
@@ -2332,5 +2347,21 @@
       "workshopByStatus": "Aufträge nach Status",
       "purchaseBillsOpen": "Offene Eingangsrechnungen"
     }
+  },
+  "estimateQuote": {
+    "title": "Neuer Kostenvoranschlag",
+    "customer": "Kunde",
+    "customerPick": "Kunde wählen",
+    "vehicle": "Fahrzeug",
+    "vehiclePick": "Fahrzeug wählen",
+    "vehicleNeedsCustomer": "Zuerst Kunde wählen",
+    "vehicleNone": "Keine Fahrzeuge",
+    "submit": "Anlegen",
+    "submitting": "Wird angelegt…",
+    "cancel": "Abbrechen",
+    "defaultTaskTitle": "Kostenvoranschlag",
+    "created": "Kostenvoranschlag angelegt",
+    "reused": "Offener Auftrag geöffnet",
+    "failed": "Kostenvoranschlag konnte nicht angelegt werden."
   }
 }

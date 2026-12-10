@@ -26,7 +26,11 @@ vi.mock('@/api/workshop-estimates', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop-estimates')>()
   return { ...actual, useWorkshopEstimateList: vi.fn() }
 })
-vi.mock('@/api/customers', () => ({ useCustomers: () => ({ data: { data: [] }, isLoading: false }) }))
+vi.mock('@/api/customers', () => ({
+  useCustomers: () => ({ data: { data: [] }, isLoading: false }),
+  useCustomer: () => ({ data: undefined }),
+}))
+vi.mock('@/api/vehicle-lookup', () => ({ useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
 
 function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListRow {
   return {
@@ -308,5 +312,34 @@ describe('WorkshopEstimateList', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(document.getElementById('estimate-secondary-filters')).toBeNull()
   })
-})
 
+  it('offers "Neuer Kostenvoranschlag" to SALES and opens the dialog (AUT-1918)', () => {
+    mockList([])
+    renderList()
+
+    fireEvent.click(screen.getByRole('button', { name: text.newEstimate }))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByText(deWorkshop.estimateQuote.vehicleNeedsCustomer)).toBeInTheDocument()
+  })
+
+  it('opens the dialog from a Cmd+K / detail link and clears the link params (AUT-1918)', () => {
+    mockList([])
+    renderList(
+      '/workshop/estimates?action=estimate.create&quoteCustomerId=11111111-1111-4111-8111-111111111111',
+    )
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('location').textContent).not.toContain('action=')
+    expect(screen.getByTestId('location').textContent).not.toContain('quoteCustomerId')
+  })
+
+  it('shows no "Neuer Kostenvoranschlag" to a role without estimate rights (403 matrix, AUT-1918)', () => {
+    authState.role = 'TECH'
+    mockList([])
+    renderList('/workshop/estimates?action=estimate.create')
+
+    expect(screen.queryByRole('button', { name: text.newEstimate })).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})

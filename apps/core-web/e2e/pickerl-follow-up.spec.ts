@@ -1,0 +1,150 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockListResponse } from './utils/mock-factories'
+
+type ContactBody = { note?: string; follow_up_on?: string; outcome?: string }
+
+const ROW = {
+  id: 'v-follow-up',
+  make: 'Audi',
+  model: 'A4',
+  plate: 'W-PK05',
+  customer: { first_name: 'Anna', last_name: 'Telefon', phone: '+43660111222', type: 'PRIVATE' },
+  pickerl_due: { status: 'OVERDUE', due_month: '2026-01', warnings: [] },
+  phone_consent_allowed: true,
+  last_contacted_at: null,
+  last_contact_channel: null,
+  last_contact_by: null,
+  last_contact_note: null,
+  follow_up_on: null,
+}
+
+/** Mocks the list (honouring `followUp=due` like the API: day <= today) and the contact POST. */
+async function mockPickerl(page: Page, opts: { today: string; postStatus?: number }) {
+  const state = { today: opts.today, row: { ...ROW } as Record<string, unknown>, bodies: [] as ContactBody[], followUpParams: [] as Array<string | null> }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/export')) return route.continue()
+    const followUp = url.searchParams.get('followUp')
+    state.followUpParams.push(followUp)
+    const followUpOn = state.row.follow_up_on as string | null
+    const rows = followUp === 'due' && !(followUpOn && followUpOn <= state.today) ? [] : [state.row]
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(rows, rows.length)) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-follow-up/pickerl-contacts'), async (route) => {
+    const body = route.request().postDataJSON() as ContactBody
+    state.bodies.push(body)
+    if (opts.postStatus && opts.postStatus >= 400) {
+      return route.fulfill({
+        status: opts.postStatus,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'PICKERL_FOLLOW_UP_IN_PAST', message: 'The follow-up date must be a valid date from today on.' }),
+      })
+    }
+    state.row = {
+      ...state.row,
+      last_contacted_at: '2026-12-09T09:00:00.000Z',
+      last_contact_channel: 'PHONE',
+      last_contact_by: 'Max Berater',
+      last_contact_note: body.note ?? null,
+      follow_up_on: body.follow_up_on ?? null,
+    }
+    await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'log-1', phone_consent_allowed: true }) })
+  })
+  return state
+}
+
+for (const viewport of [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: '375', width: 375, height: 800 },
+]) {
+  test.describe(`Pickerl contact note and follow-up (${viewport.name})`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    })
+
+    test('records note and follow-up tomorrow, shows both in the row, filter "Wiedervorlage fällig" on the next day', async ({ page }, testInfo) => {
+      // 09.12.2026 10:00 Vienna; the follow-up is 10.12.2026.
+      await page.clock.setFixedTime(new Date('2026-12-09T09:00:00Z'))
+      const state = await mockPickerl(page, { today: '2026-12-09' })
+      await page.goto('/vehicles/pickerl-due')
+      await page.waitForLoadState('networkidle')
+
+      await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await page.getByLabel('Notiz').fill('  Kunde ruft nach dem Urlaub zurück  ')
+      await page.getByTestId('pickerl-follow-up-tomorrow').click()
+      await expect(page.getByLabel('Wiedervorlage am')).toHaveValue('10.12.2026')
+      await testInfo.attach(`pickerl-contact-dialog-note-follow-up-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: 'Speichern' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(state.bodies).toEqual([{ channel: 'PHONE', note: 'Kunde ruft nach dem Urlaub zurück', follow_up_on: '2026-12-10' }])
+      await expect(page.getByTestId('pickerl-contact-note').first()).toHaveText('Kunde ruft nach dem Urlaub zurück')
+      await expect(page.getByTestId('pickerl-contact-follow-up').first()).toHaveText('Wiedervorlage 10.12.2026')
+      // The success toast would cover the card at 375px: wait until it is gone, then bring the row into view.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+      await page.getByTestId('pickerl-contact-follow-up').first().scrollIntoViewIfNeeded()
+      await testInfo.attach(`pickerl-contact-row-note-follow-up-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      // Today: not due yet.
+      await page.getByRole('combobox', { name: 'Wiedervorlage filtern' }).click()
+      await page.getByRole('option', { name: 'Wiedervorlage fällig' }).click()
+      await expect.poll(() => state.followUpParams.at(-1)).toBe('due')
+      await expect(page.getByText('W-PK05')).toHaveCount(0)
+
+      // Next day: the case is due. The filter lives in the URL (written after a debounce), so open it directly.
+      state.today = '2026-12-10'
+      await page.clock.setFixedTime(new Date('2026-12-10T09:00:00Z'))
+      await page.goto('/vehicles/pickerl-due?filter_followUp=due')
+      await page.waitForLoadState('networkidle')
+      expect(state.followUpParams.at(-1)).toBe('due')
+      await expect(page.getByRole('combobox', { name: 'Wiedervorlage filtern' })).toContainText('Wiedervorlage fällig')
+      await expect(page.getByText('W-PK05').first()).toBeVisible()
+      await expect(page.getByTestId('pickerl-contact-follow-up').first()).toBeVisible()
+      await testInfo.attach(`pickerl-follow-up-filter-due-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('quick pick "Morgen" uses the Vienna day after UTC midnight', async ({ page }, testInfo) => {
+      // 23:30 UTC on 09.12. is 00:30 on 10.12. in Vienna, so tomorrow is 11.12.
+      await page.clock.setFixedTime(new Date('2026-12-09T23:30:00Z'))
+      await mockPickerl(page, { today: '2026-12-10' })
+      await page.goto('/vehicles/pickerl-due')
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+      await page.getByTestId('pickerl-follow-up-tomorrow').click()
+      await expect(page.getByLabel('Wiedervorlage am')).toHaveValue('11.12.2026')
+      await page.getByTestId('pickerl-follow-up-week').click()
+      await expect(page.getByLabel('Wiedervorlage am')).toHaveValue('17.12.2026')
+      await testInfo.attach(`pickerl-follow-up-quick-pick-vienna-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('contact without note and follow-up sends neither and shows no empty extras (empty state)', async ({ page }, testInfo) => {
+      await page.clock.setFixedTime(new Date('2026-12-09T09:00:00Z'))
+      const state = await mockPickerl(page, { today: '2026-12-09' })
+      await page.goto('/vehicles/pickerl-due')
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+      await page.getByLabel('Notiz').fill('   ')
+      await page.getByRole('button', { name: 'Speichern' }).click()
+      await expect(page.getByRole('dialog')).toBeHidden()
+      expect(state.bodies).toEqual([{ channel: 'PHONE' }])
+      await expect(page.getByTestId('pickerl-contact-note')).toHaveCount(0)
+      await expect(page.getByTestId('pickerl-contact-follow-up')).toHaveCount(0)
+      await testInfo.attach(`pickerl-contact-no-note-no-follow-up-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('API rejection of the follow-up keeps the dialog open and shows the error', async ({ page }, testInfo) => {
+      await page.clock.setFixedTime(new Date('2026-12-09T09:00:00Z'))
+      await mockPickerl(page, { today: '2026-12-09', postStatus: 400 })
+      await page.goto('/vehicles/pickerl-due')
+      await page.waitForLoadState('networkidle')
+      await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+      await page.getByTestId('pickerl-follow-up-week').click()
+      await page.getByRole('button', { name: 'Speichern' }).click()
+      await expect(page.getByText('Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.')).toBeVisible()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await testInfo.attach(`pickerl-contact-follow-up-error-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}

@@ -529,6 +529,7 @@
   "PART_NOT_AVAILABLE": "Teileposition erfordert einen Katalogartikel.",
   "PERSONAL_ITEMS": "Persönliche Gegenstände.",
   "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
+  "PICKERL_FOLLOW_UP_IN_PAST": "Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.",
   "PICKERL_CONSENT_BLOCKED": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
   "PICKERL_CONTACT_IN_FUTURE": "Der Kontaktzeitpunkt darf nicht in der Zukunft liegen.",
   "PICKERL_CONTACT_TOO_OLD": "Der Kontaktzeitpunkt liegt mehr als 12 Monate vor der Fälligkeit.",

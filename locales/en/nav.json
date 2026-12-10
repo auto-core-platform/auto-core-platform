@@ -237,6 +237,10 @@
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
+      },
+      "createEstimate": {
+        "label": "New estimate",
+        "description": "Pick customer and vehicle, then add items."
       }
     }
   },
