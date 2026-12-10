@@ -52,8 +52,8 @@ test.describe('AUT-1867: Workshop board workload per mechanic', () => {
   test('WHEN the board loads THEN a column header shows hours instead of only the card count', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await setup(page)
-    await expect(page.getByTestId('board-column-load-emp-lukas')).toContainText('5,5 / 7,7 h')
-    await expect(page.getByTestId('board-column-load-emp-florian')).toContainText('0 / 7,7 h')
+    await expect(page.getByTestId('workload-meter-emp-lukas')).toContainText('5,5 / 7,7 h')
+    await expect(page.getByTestId('workload-meter-emp-florian')).toContainText('0 / 7,7 h')
     await expect(page.getByTestId('order-card-labor-hours-o1')).toContainText('3 h Vorgabe')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1867-board-load-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -61,15 +61,15 @@ test.describe('AUT-1867: Workshop board workload per mechanic', () => {
 
   test('WHEN planned hours exceed the target THEN the column shows the overload as text', async ({ page }, testInfo) => {
     await setup(page)
-    await expect(page.getByTestId('board-column-overload-emp-anna')).toContainText('Überlast +1,3 h')
-    await expect(page.getByTestId('board-column-load-emp-lukas')).not.toContainText('Überlast')
+    await expect(page.getByTestId('workload-overload-emp-anna')).toContainText('Überlast +1,3 h')
+    await expect(page.getByTestId('workload-meter-emp-lukas')).not.toContainText('Überlast')
     await testInfo.attach('aut-1867-board-overload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the board is opened on a phone THEN the load header fits without page scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await setup(page)
-    await expect(page.getByTestId('board-column-load-emp-lukas')).toContainText('5,5 / 7,7 h')
+    await expect(page.getByTestId('workload-meter-emp-lukas')).toContainText('5,5 / 7,7 h')
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1867-board-load-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })

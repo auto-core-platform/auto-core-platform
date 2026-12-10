@@ -72,31 +72,31 @@ describe('WorkshopBoard column workload (AUT-1867)', () => {
       [{ id: 'm1', name: 'Lukas', targetHoursToday: 7.7 }],
       [order('a', 'm1', 3), order('b', 'm1', 2.5)],
     )
-    const load = screen.getByTestId('board-column-load-m1')
+    const load = screen.getByTestId('workload-meter-m1')
     expect(within(load).getByText('5,5 / 7,7 h')).toBeInTheDocument()
-    expect(screen.queryByTestId('board-column-overload-m1')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('workload-overload-m1')).not.toBeInTheDocument()
     expect(screen.getByTestId('order-card-labor-hours-a')).toHaveTextContent('3 h Vorgabe')
   })
 
   it('WHEN planned hours exceed the target THEN the overload is shown as red text with the excess', () => {
     renderBoard([{ id: 'm1', name: 'Lukas', targetHoursToday: 7.7 }], [order('a', 'm1', 9)])
-    expect(screen.getByTestId('board-column-overload-m1')).toHaveTextContent('Überlast +1,3 h')
-    expect(within(screen.getByTestId('board-column-load-m1')).getByText('9 / 7,7 h')).toHaveClass('text-destructive')
+    expect(screen.getByTestId('workload-overload-m1')).toHaveTextContent('Überlast +1,3 h')
+    expect(within(screen.getByTestId('workload-meter-m1')).getByText('9 / 7,7 h')).toHaveClass('text-destructive')
   })
 
   it('WHEN a mechanic has no orders THEN the header shows 0 hours of the target', () => {
     renderBoard([{ id: 'm2', name: 'Florian', targetHoursToday: 7.7 }], [])
-    expect(within(screen.getByTestId('board-column-load-m2')).getByText('0 / 7,7 h')).toBeInTheDocument()
+    expect(within(screen.getByTestId('workload-meter-m2')).getByText('0 / 7,7 h')).toBeInTheDocument()
   })
 
   it('WHEN the mechanic has no known target THEN only the planned hours show and nothing is flagged', () => {
     renderBoard([{ id: 'm3', name: 'Grok', targetHoursToday: null }], [order('a', 'm3', 4)])
-    expect(within(screen.getByTestId('board-column-load-m3')).getByText('4 h')).toBeInTheDocument()
-    expect(screen.queryByTestId('board-column-overload-m3')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('workload-meter-m3')).getByText('4 h')).toBeInTheDocument()
+    expect(screen.queryByTestId('workload-overload-m3')).not.toBeInTheDocument()
   })
 
   it('WHEN orders are unassigned THEN the unassigned column has no workload meter', () => {
     renderBoard([{ id: 'm1', name: 'Lukas', targetHoursToday: 7.7 }], [order('a', null, 2)])
-    expect(screen.queryByTestId('board-column-load-unassigned')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('workload-meter-unassigned')).not.toBeInTheDocument()
   })
 })

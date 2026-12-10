@@ -32,7 +32,7 @@ export function WorkshopBoardLoadMeter({
       : t('board.load.aria', { planned, target: hours(target) })
 
   return (
-    <div data-testid={`board-column-load-${columnId}`} className="px-3 pb-2.5 -mt-1">
+    <div data-testid={`workload-meter-${columnId}`} className="px-3 pb-2.5 -mt-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span
           aria-label={ariaLabel}
@@ -41,7 +41,7 @@ export function WorkshopBoardLoadMeter({
           {label}
         </span>
         {load.isOverloaded && (
-          <span data-testid={`board-column-overload-${columnId}`} className="text-xs font-semibold text-destructive tabular-nums">
+          <span data-testid={`workload-overload-${columnId}`} className="text-xs font-semibold text-destructive tabular-nums">
             {t('board.load.over', { hours: hours(load.overloadHours) })}
           </span>
         )}
