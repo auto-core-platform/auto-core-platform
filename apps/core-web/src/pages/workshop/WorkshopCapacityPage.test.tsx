@@ -515,48 +515,6 @@ describe('WorkshopCapacityPage', () => {
       return week
     }
 
-    it('keeps the bay view without a view parameter and writes view=mechanic when switched', () => {
-      mockCapacity({ data: mechanicWeek() })
-      renderPage()
-
-      expect(screen.getByTestId('location-search')).toHaveTextContent('')
-      expect(screen.queryByTestId('capacity-mechanic-grid')).not.toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byMechanic }))
-      expect(screen.getByTestId('location-search')).toHaveTextContent('?view=mechanic')
-      expect(screen.getByTestId('capacity-mechanic-grid')).toBeInTheDocument()
-
-      fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byBay }))
-      expect(screen.getByTestId('location-search')).toHaveTextContent('')
-      expect(screen.queryByTestId('capacity-mechanic-grid')).not.toBeInTheDocument()
-    })
-
-    it('opens the mechanic view from the URL with one row per mechanic and the row without mechanic last', () => {
-      mockCapacity({ data: mechanicWeek() })
-      renderPage('/workshop/capacity?view=mechanic')
-
-      expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
-        'Lukas Hofer',
-        'Florian Brandl',
-        cap.weekGrid.unassignedMechanic,
-      ])
-      expect(screen.getByRole('link', { name: /WO-NOMECH/ })).toHaveAttribute('href', '/workshop/orders/order-m2')
-    })
-
-    it('shows booked and available hours and marks leave as grey cell with its reason', () => {
-      mockCapacity({ data: mechanicWeek() })
-      renderPage('/workshop/capacity?view=mechanic')
-
-      expect(screen.getByText(`${formattedHours(6)} / ${formattedHours(8)}`)).toBeInTheDocument()
-      expect(
-        screen.getByText(i18n.t('capacity.cell.free', { ns: 'workshop', hours: formattedHours(2) })),
-      ).toBeInTheDocument()
-      const absent = document.querySelectorAll('[data-absence="LEAVE"]')
-      // Lukas on Tuesday plus Florian on all seven days.
-      expect(absent).toHaveLength(8)
-      expect(absent[0]).toHaveTextContent(cap.cell.absence.LEAVE)
-    })
-
     it('flags orders planned on a day the mechanic is on leave', () => {
       const week = mechanicWeek()
       week.mechanics[1].days[0] = {

@@ -181,7 +181,6 @@ export class WorkshopCapacityService {
     const mechanics = await this.loadMechanics({
       tenantId,
       siteId,
-      today,
       dates,
       orderMechanicIds: [
         ...new Set(
@@ -229,11 +228,10 @@ export class WorkshopCapacityService {
   private async loadMechanics(input: {
     tenantId: string;
     siteId: string;
-    today: string;
     dates: string[];
     orderMechanicIds: string[];
   }): Promise<CapacityMechanicInput[]> {
-    const { tenantId, siteId, today, dates, orderMechanicIds } = input;
+    const { tenantId, siteId, dates, orderMechanicIds } = input;
     const employees = await this.prisma.employee.findMany({
       where: {
         tenant_id: tenantId,
@@ -277,7 +275,7 @@ export class WorkshopCapacityService {
     const shown = withSchedules.filter(
       (mechanic) =>
         orderMechanicIds.includes(mechanic.id) ||
-        worksAtSiteOn(mechanic.schedules, today, siteId),
+        dates.some((date) => worksAtSiteOn(mechanic.schedules, date, siteId)),
     );
     const leaves = shown.length
       ? await this.prisma.leaveRequest.findMany({
