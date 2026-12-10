@@ -531,6 +531,8 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
+    "removeMechanic": "Remove mechanic",
+    "removeBay": "Remove bay",
     "dealerStock": "Dealer stock",
     "taskMechanics": "Tasks with: {{names}}",
     "unknownMechanic": "Unknown",
@@ -2029,7 +2031,11 @@
       "404": "This link is not valid.",
       "409": "This estimate can no longer be approved or declined.",
       "410": "This link has expired or was already used.",
-      "429": "Too many requests. Please try again later."
+      "429": "Too many requests. Please try again later.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+      }
     },
     "workshop": "Workshop",
     "customer": "Customer",
@@ -2062,7 +2068,9 @@
     "declined": "Declined",
     "approvedAt": "Electronically confirmed on {{date}}",
     "decidedAt": "Decided on {{date}}",
-    "uid": "VAT ID {{vatId}}"
+    "uid": "VAT ID {{vatId}}",
+    "decidedApproved": "You approved this estimate on {{date}}.",
+    "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
     "title": "Estimates",
