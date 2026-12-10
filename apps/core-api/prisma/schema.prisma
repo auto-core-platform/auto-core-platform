@@ -2821,6 +2821,14 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
+  pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
+  /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.
+  pickerl_forced_unknown          Boolean                         @default(false) @map("pickerl_forced_unknown")
+  /// AUT-1820: due month index under the legacy 3-2-1 rule set: latest record, else first registration + 3 years. Kept by DB triggers.
+  pickerl_due_idx_legacy          Int?                            @map("pickerl_due_idx_legacy")
+  /// AUT-1820: due month index under the KFG 42 rule set (4-2-2-2-1): latest record, else first registration + 4 years. Kept by DB triggers.
+  pickerl_due_idx_kfg42           Int?                            @map("pickerl_due_idx_kfg42")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2846,6 +2854,8 @@ model Vehicle {
   @@index([tenant_id, site_id, vin, id])
   @@index([tenant_id, site_id, color, id])
   @@index([tenant_id, site_id, stock_status, id])
+  @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
+  @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
   @@map("vehicles")
