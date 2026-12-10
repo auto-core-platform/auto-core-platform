@@ -39,26 +39,36 @@ export type DueRow = {
   workOrder: VehicleGewaehrleistungDueRow['work_order']
 }
 
+/** Date label of an optional day; the placeholder when it is missing. */
+function optionalDueDate(value: string | null | undefined, fallback: string) {
+  return value ? formatDueDate(value) : fallback
+}
+
+/** Fields the browser search looks at: vehicle, sale, customer and the three dates. */
+function dueSearchFields(row: VehicleGewaehrleistungDueRow): DueSearchFields {
+  return {
+    plate: row.vehicle.plate ?? '',
+    make: row.vehicle.make,
+    model: row.vehicle.model,
+    vin: row.vehicle.vin ?? '',
+    saleNumber: row.sale_number,
+    customer: customerName(row),
+    phone: row.customer.phone ?? '',
+    dateLabels: [
+      optionalDueDate(row.handed_over_at, ''),
+      formatDueDate(row.gewaehrleistung_ends_on),
+      optionalDueDate(row.presumption_ends_on, ''),
+    ],
+  }
+}
+
 export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, notAvailable: string): DueRow {
   return {
     id: row.id,
     vehicleId: row.vehicle.id,
     vehicle: row.vehicle.plate || notAvailable,
     vehicleDetail: `${row.vehicle.make} ${row.vehicle.model} · ${row.vehicle.year}`,
-    searchFields: {
-      plate: row.vehicle.plate ?? '',
-      make: row.vehicle.make,
-      model: row.vehicle.model,
-      vin: row.vehicle.vin ?? '',
-      saleNumber: row.sale_number,
-      customer: customerName(row),
-      phone: row.customer.phone ?? '',
-      dateLabels: [
-        row.handed_over_at ? formatDueDate(row.handed_over_at) : '',
-        formatDueDate(row.gewaehrleistung_ends_on),
-        row.presumption_ends_on ? formatDueDate(row.presumption_ends_on) : '',
-      ],
-    },
+    searchFields: dueSearchFields(row),
     customer: customerName(row) || emDash,
     customerId: row.customer_id || null,
     phone: row.customer.phone ?? '',
@@ -66,11 +76,11 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     email: row.customer.email ?? '',
     saleNumber: row.sale_number ?? '',
     handedOver: row.handed_over_at?.slice(0, 10) ?? '',
-    handedOverLabel: row.handed_over_at ? formatDueDate(row.handed_over_at) : emDash,
+    handedOverLabel: optionalDueDate(row.handed_over_at, emDash),
     warrantyEnds: row.gewaehrleistung_ends_on.slice(0, 10),
     warrantyEndsLabel: formatDueDate(row.gewaehrleistung_ends_on),
     presumptionEnds: row.presumption_ends_on?.slice(0, 10) ?? '',
-    presumptionEndsLabel: row.presumption_ends_on ? formatDueDate(row.presumption_ends_on) : emDash,
+    presumptionEndsLabel: optionalDueDate(row.presumption_ends_on, emDash),
     followUp: row.follow_up ?? null,
     workOrder: row.work_order ?? null,
   }
