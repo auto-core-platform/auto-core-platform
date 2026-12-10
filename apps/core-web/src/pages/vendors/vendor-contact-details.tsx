@@ -119,8 +119,8 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
             <legend className='sr-only'>{t('vendors.detail.contacts.personN', { n: index + 1 })}</legend>
             <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} required value={row.name} onChange={(e) => setRow(index, { name: e.target.value })} />
             <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => setRow(index, { role: e.target.value })} />
-            <Input aria-label={t('vendors.detail.contacts.phone')} placeholder={t('vendors.detail.contacts.phone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => setRow(index, { phone: e.target.value })} />
-            <Input aria-label={t('vendors.detail.contacts.email')} placeholder={t('vendors.detail.contacts.email')} type='email' value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
+            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => setRow(index, { phone: e.target.value })} />
+            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
             <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
               <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
               {t('vendors.detail.contacts.remove')}

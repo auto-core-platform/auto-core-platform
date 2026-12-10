@@ -90,16 +90,17 @@ for (const viewport of viewports) {
 
       await page.getByRole("button", { name: contacts.edit }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByLabel(contacts.phone, { exact: true }).first().fill("+43 1 999");
+      await dialog.getByLabel(contacts.phone, { exact: true }).fill("+43 1 999");
       await dialog.getByRole("button", { name: contacts.add }).click();
       await dialog.getByLabel(contacts.name).fill("Maier");
       await dialog.getByLabel(contacts.role).fill("Buchhaltung");
+      await dialog.getByLabel(`${contacts.personN.replace("{{n}}", "1")}: ${contacts.personPhone}`, { exact: true }).fill("+43 1 555");
       await testInfo.attach(`vendor-contacts-edit-dialog-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
       await dialog.getByRole("button", { name: DE_FINANCE.actions.save }).click();
 
       await expect(page.getByRole("link", { name: "+43 1 999" })).toHaveAttribute("href", "tel:+431999");
       await expect(page.getByText("Maier · Buchhaltung")).toBeVisible();
-      expect(saved[0]).toMatchObject({ phone: "+43 1 999", contacts: [{ name: "Maier", role: "Buchhaltung", phone: null, email: null }] });
+      expect(saved[0]).toMatchObject({ phone: "+43 1 999", contacts: [{ name: "Maier", role: "Buchhaltung", phone: "+43 1 555", email: null }] });
       await testInfo.attach(`vendor-contacts-saved-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
       expect(errors).toEqual([]);
     });
@@ -124,7 +125,7 @@ for (const viewport of viewports) {
 
       await page.getByRole("button", { name: contacts.edit }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByLabel(contacts.phone, { exact: true }).first().fill("+43 1 999");
+      await dialog.getByLabel(contacts.phone, { exact: true }).fill("+43 1 999");
       await dialog.getByRole("button", { name: DE_FINANCE.actions.save }).click();
 
       await expect(page.getByText(contacts.saveFailed)).toBeVisible();

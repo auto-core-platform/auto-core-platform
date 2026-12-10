@@ -726,6 +726,8 @@
         "phone": "Phone (switchboard)",
         "noPhone": "No phone on file",
         "persons": "Contact persons",
+        "personPhone": "Phone",
+        "personEmail": "Email",
         "none": "No contact persons",
         "edit": "Edit contact details",
         "dialogTitle": "Edit contact details",

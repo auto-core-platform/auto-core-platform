@@ -726,6 +726,8 @@
         "phone": "Telefon (Zentrale)",
         "noPhone": "Kein Telefon hinterlegt",
         "persons": "Ansprechpartner",
+        "personPhone": "Telefon",
+        "personEmail": "E-Mail",
         "none": "Keine Ansprechpartner",
         "edit": "Kontaktdaten bearbeiten",
         "dialogTitle": "Kontaktdaten bearbeiten",
