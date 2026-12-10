@@ -43208,6 +43208,11 @@
           "notes": {
             "type": "string"
           },
+          "pickupPromisedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (ISO 8601); null clears it."
+          },
           "bayId": {
             "type": "string",
             "format": "uuid"
@@ -43222,11 +43227,6 @@
           },
           "scheduledEndAt": {
             "type": "string"
-          },
-          "pickupPromisedAt": {
-            "type": "string",
-            "nullable": true,
-            "description": "Pickup time promised to the customer (ISO 8601); null clears it."
           },
           "billToCustomerId": {
             "type": "string",

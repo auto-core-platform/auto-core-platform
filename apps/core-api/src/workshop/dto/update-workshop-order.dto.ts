@@ -13,6 +13,16 @@ export class UpdateWorkshopOrderDto {
   @IsOptional()
   notes?: string;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Pickup time promised to the customer (ISO 8601); null clears it.',
+  })
+  @IsISO8601()
+  @IsOptional()
+  pickupPromisedAt?: string | null;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()
@@ -32,16 +42,6 @@ export class UpdateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   scheduledEndAt?: string;
-
-  @ApiPropertyOptional({
-    nullable: true,
-    type: String,
-    description:
-      'Pickup time promised to the customer (ISO 8601); null clears it.',
-  })
-  @IsISO8601()
-  @IsOptional()
-  pickupPromisedAt?: string | null;
 
   @ApiPropertyOptional({
     format: 'uuid',

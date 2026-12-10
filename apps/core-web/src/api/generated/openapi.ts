@@ -13010,14 +13010,14 @@ export interface components {
         UpdateWorkshopOrderDto: {
             reportedIssue?: string;
             notes?: string;
+            /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
+            pickupPromisedAt?: string | null;
             /** Format: uuid */
             bayId?: string;
             /** Format: uuid */
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
-            /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
-            pickupPromisedAt?: string | null;
             /**
              * Format: uuid
              * @description Payer; null clears it. Rejected once the order is invoiced.
