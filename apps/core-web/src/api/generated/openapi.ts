@@ -5615,6 +5615,23 @@ export interface paths {
         patch: operations["VehiclePartyController_end"];
         trace?: never;
     };
+    "/api/vehicle-notices/open/makes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List makes that occur in open campaigns/recalls */
+        get: operations["VehicleNoticeController_listOpenMakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-notices/open": {
         parameters: {
             query?: never;
@@ -16154,6 +16171,16 @@ export interface components {
              * @description Exclusive end day. Defaults to today.
              */
             valid_to?: string;
+        };
+        OpenVehicleNoticeMakeDto: {
+            /** @description Accent-insensitive make key (filter value). */
+            key: string;
+            label: string;
+            /** @description Open campaigns/recalls for this make. */
+            count: number;
+        };
+        OpenVehicleNoticeMakesResponseDto: {
+            data: components["schemas"]["OpenVehicleNoticeMakeDto"][];
         };
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
@@ -31241,6 +31268,32 @@ export interface operations {
             };
         };
     };
+    VehicleNoticeController_listOpenMakes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenVehicleNoticeMakesResponseDto"];
+                };
+            };
+            /** @description Role may not plan open campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleNoticeController_listOpen: {
         parameters: {
             query?: {
@@ -31249,7 +31302,7 @@ export interface operations {
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;
-                /** @description Vehicle make, case-insensitive. */
+                /** @description Make key from the open-makes list; accent-insensitive. */
                 make?: string;
                 page?: number;
                 /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */

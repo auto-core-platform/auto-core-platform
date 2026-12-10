@@ -517,6 +517,7 @@
       "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
       "make": "Marke",
+      "allMakes": "Alle Marken",
       "state": "Status"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",

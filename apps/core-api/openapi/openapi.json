@@ -19116,6 +19116,31 @@
         ]
       }
     },
+    "/api/vehicle-notices/open/makes": {
+      "get": {
+        "operationId": "VehicleNoticeController_listOpenMakes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenVehicleNoticeMakesResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not plan open campaigns"
+          }
+        },
+        "summary": "List makes that occur in open campaigns/recalls",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/vehicle-notices/open": {
       "get": {
         "operationId": "VehicleNoticeController_listOpen",
@@ -19153,7 +19178,7 @@
             "name": "make",
             "required": false,
             "in": "query",
-            "description": "Vehicle make, case-insensitive.",
+            "description": "Make key from the open-makes list; accent-insensitive.",
             "schema": {
               "type": "string"
             }
@@ -53912,6 +53937,41 @@
             "description": "Exclusive end day. Defaults to today."
           }
         }
+      },
+      "OpenVehicleNoticeMakeDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Accent-insensitive make key (filter value)."
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number",
+            "description": "Open campaigns/recalls for this make."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ]
+      },
+      "OpenVehicleNoticeMakesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeMakeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
       },
       "VehicleActionNoticeType": {
         "type": "string",
