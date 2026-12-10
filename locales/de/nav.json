@@ -21,7 +21,11 @@
     "mainNavigation": "Hauptnavigation",
     "navigatedTo": "Navigiert zu {{title}}",
     "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
-    "stockTransfersOpenSteps_other": "{{count}} offene Schritte"
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte",
+    "bookingRequestsOpen_one": "{{count}} offene Buchungsanfrage",
+    "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
+    "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
+    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -157,6 +161,7 @@
       "workshopOrder": "Werkstattaufträge",
       "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
+      "bookingRequest": "Online-Anfragen",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
       "vehicleSale": "Fahrzeugverkäufe",
@@ -241,6 +246,10 @@
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
+      },
+      "createEstimate": {
+        "label": "Neuer Kostenvoranschlag",
+        "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
       }
     }
   },

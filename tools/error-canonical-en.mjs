@@ -24,6 +24,10 @@ export const CANONICAL_EN_MESSAGES = {
     "The appointment lies in the past. Pick a time from now on.",
   WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH:
     "This email already belongs to a customer with another name.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST:
+    "This bay is held by an online request from {{customerName}}.",
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
+    "This bay is held by an online request.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
@@ -173,6 +177,8 @@ export const CANONICAL_EN_MESSAGES = {
   ATTENDANCE_EVENT_NOT_FOUND: 'Time entry not found.',
   ATTENDANCE_EVENT_ALREADY_CANCELLED: 'This time entry is already cancelled.',
   VEHICLE_VIN_DUPLICATE: 'This VIN belongs to {{existingVehicleLabel}}.',
+  VENDOR_ACCOUNT_NUMBER_TAKEN:
+    'This account number belongs to {{existingVendorName}}.',
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
@@ -523,6 +529,11 @@ export const CANONICAL_EN_MESSAGES = {
     'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   CREDIT_DATE_BEFORE_INVOICE:
     'The credit date cannot be before the invoice date.',
+  PICKERL_CONTACT_IN_FUTURE: 'The contact time cannot be in the future.',
+  PICKERL_CONTACT_TOO_OLD:
+    'The contact time is more than 12 months before the due month.',
+  PICKERL_DUE_MONTH_INVALID:
+    'Use the current or previous due month of this vehicle.',
   PICK_STOCK_SHORTAGE:
     '{{itemNo}}: {{requested}} needed, {{pickable}} available.',
   BRAND_LOGO_TOO_LARGE:
@@ -593,6 +604,13 @@ export const CANONICAL_EN_MESSAGES = {
   VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
   WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED: 'The order already has started work. Please confirm the handover.',
   WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE: 'This mechanic works at a different site.',
+  WORKSHOP_BOARD_ORDER_NOT_FOUND: 'Order {{orderNumber}} no longer exists. Board refreshed.',
+  WORKSHOP_BOARD_ORDER_NOT_ACTIVE: 'Order {{orderNumber}} is already closed. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_NOT_FOUND: 'Order {{orderNumber}}: mechanic not found. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_INACTIVE: 'Order {{orderNumber}}: mechanic is inactive. Board refreshed.',
+  WORKSHOP_BOARD_MECHANIC_WRONG_ROLE: 'Order {{orderNumber}}: employee is not a mechanic. Board refreshed.',
+  WORKSHOP_BOARD_BAY_NOT_FOUND: 'Order {{orderNumber}}: bay not found. Board refreshed.',
+  WORKSHOP_BOARD_BAY_INACTIVE: 'Order {{orderNumber}}: bay is inactive. Board refreshed.',
   WORKSHOP_NOTICE_TASK_ALREADY_PLANNED: 'A task is already planned for this notice.',
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',

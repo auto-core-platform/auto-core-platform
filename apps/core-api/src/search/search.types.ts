@@ -6,6 +6,7 @@ export const SEARCH_RESULT_TYPES = [
   'workshop_order',
   'mechanic_task',
   'appointment',
+  'booking_request',
   'estimate',
   'sales_order',
   'vehicle_sale',

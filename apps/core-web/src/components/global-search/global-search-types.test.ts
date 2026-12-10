@@ -51,6 +51,7 @@ describe('search type registry', () => {
       'a',
       'mt',
       'tm',
+      'oa',
       'kv',
       'ka',
       'vk',

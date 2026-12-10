@@ -659,7 +659,12 @@
       "deleteConfirmTitle": "Delete vendor",
       "deleteConfirm": "Are you sure you want to delete this vendor?",
       "deleted": "Vendor deleted",
-      "deleteFailed": "Failed to delete vendor"
+      "deleteFailed": "Failed to delete vendor",
+      "showInactive": "Show inactive",
+      "statusInactive": "Inactive",
+      "deactivateInstead": "Deactivate instead",
+      "deactivated": "Vendor deactivated",
+      "deactivateFailed": "Failed to deactivate vendor"
     },
     "detail": {
       "loading": "Loading vendor details…",
@@ -676,9 +681,7 @@
       "vendorNamePlaceholder": "Vendor name",
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
-      "emailPlaceholder": "vendor@example.com",
-      "addEmail": "Add email",
-      "vendorEmailAria": "Vendor email",
+      "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Account #:",
       "accountNumberPlaceholder": "Account number",
       "addAccountNumber": "Add account number",
@@ -686,7 +689,6 @@
       "fieldSaveFailed": "{{record}}: {{field}} was not saved, previous value restored.",
       "fieldLabels": {
         "name": "Name",
-        "email": "Email",
         "account_number": "Account number"
       },
       "tabs": {
@@ -696,6 +698,7 @@
         "vendorArticles": "Articles"
       },
       "openOrderAria": "Open purchase order {{number}}",
+      "openInvoiceAria": "Open purchase invoice {{number}}",
       "noActiveOrders": "No active purchase orders",
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
@@ -707,7 +710,10 @@
         "updated": "Vendor updated",
         "updateFailed": "Failed to update vendor",
         "brandsUpdated": "Supported brands updated",
-        "brandsUpdateFailed": "Failed to update brands"
+        "brandsUpdateFailed": "Failed to update brands",
+        "deactivated": "Vendor deactivated",
+        "activated": "Vendor activated",
+        "statusFailed": "Failed to change status"
       },
       "paymentTerms": {
         "title": "Payment terms",
@@ -725,6 +731,30 @@
           "skontoWindow": "Skonto days must be below net days"
         }
       },
+      "contacts": {
+        "email": "Email",
+        "phone": "Phone (switchboard)",
+        "noPhone": "No phone on file",
+        "persons": "Contact persons",
+        "personPhone": "Phone",
+        "personEmail": "Email",
+        "none": "No contact persons",
+        "edit": "Edit contact details",
+        "dialogTitle": "Edit contact details",
+        "personN": "Contact person {{n}}",
+        "name": "Name",
+        "role": "Role",
+        "rolePlaceholder": "Role, e.g. field sales",
+        "add": "Add contact person",
+        "remove": "Remove",
+        "saved": "Contact details saved",
+        "saveFailed": "Could not save contact details"
+      },
+      "deactivate": "Deactivate",
+      "activate": "Activate",
+      "inactiveBadge": "Inactive",
+      "inactiveHintLabel": "About inactive vendors",
+      "inactiveHint": "Inactive vendors are missing from the picker for new orders, bills and vehicle purchases. Existing documents stay unchanged.",
       "address": {
         "title": "Address and VAT ID",
         "street": "Street",
@@ -765,7 +795,17 @@
       "saveVendor": "Save vendor",
       "created": "Vendor created",
       "createFailed": "Failed to create vendor",
-      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again."
+      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
+      "errors": {
+        "nameRequired": "Name must not be blank",
+        "accountNumberRequired": "Account number must not be blank",
+        "nameTooLong": "Name must be at most {{max}} characters",
+        "accountNumberTooLong": "Account number must be at most {{max}} characters"
+      },
+      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateMatchName": "same name",
+      "duplicateMatchEmail": "same email",
+      "openExisting": "Open"
     }
   },
   "purchaseInvoices": {

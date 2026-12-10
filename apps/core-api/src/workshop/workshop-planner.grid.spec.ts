@@ -90,6 +90,15 @@ describe('workshop-planner.grid', () => {
         holidays: [],
         leaveRequests: [leave],
         orders: [scheduledOrder],
+        holds: [
+          {
+            id: 'req-1',
+            bayId: 'bay-1',
+            start: new Date('2026-08-25T06:00:00.000Z'),
+            end: new Date('2026-08-25T08:00:00.000Z'),
+            customerName: 'Klaus Kombi',
+          },
+        ],
         todayWindow,
       });
 
@@ -119,6 +128,15 @@ describe('workshop-planner.grid', () => {
             scheduledStartAt: '2026-08-25T08:00:00.000Z',
           }),
         ],
+        onlineRequests: [
+          {
+            requestId: 'req-1',
+            bayId: 'bay-1',
+            customerName: 'Klaus Kombi',
+            start: '2026-08-25T06:00:00.000Z',
+            end: '2026-08-25T08:00:00.000Z',
+          },
+        ],
       });
       expect(grid.openings).toHaveLength(7);
       expect(grid.openings[5]).toEqual({
@@ -140,6 +158,7 @@ describe('workshop-planner.grid', () => {
         holidays: [nationalHoliday],
         leaveRequests: [],
         orders: [],
+        holds: [],
         todayWindow,
       });
 
@@ -172,6 +191,7 @@ describe('workshop-planner.grid', () => {
         holidays: [],
         leaveRequests: [],
         orders: [floorOrder],
+        holds: [],
         todayWindow: window,
       });
 

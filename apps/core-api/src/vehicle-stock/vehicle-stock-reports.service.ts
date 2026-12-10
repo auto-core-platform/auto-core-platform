@@ -48,11 +48,13 @@ const DEALER_ROLES = [
 ] as const;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
+/** `siteId` value for all sites the caller is authorized for. */
+const ALL_REPORT_SITES = 'ALL';
 
 /**
- * MCP scope on top of the REST query. The REST controller never sets these, so REST
- * responses do not change. `siteId` must be a site the caller is authorized for; when
- * it is absent the active site is used.
+ * Scope on top of the REST query. `siteId` is a site the caller is authorized for, or
+ * `ALL` for every authorized site; when it is absent the active site is used. `offset`
+ * is MCP only.
  */
 type ReportScope = {
   siteId?: string;
@@ -153,6 +155,13 @@ function stockReceivedWindow(
   }
   const { start, end } = validatePeriod(from, to);
   return { AND: [{ stock_received_at: { gte: start, lte: end } }] };
+}
+
+/** Plain equality for one site keeps the single-site queries unchanged. */
+type SiteFilter = string | { in: string[] };
+
+function siteFilter(siteIds: string[]): SiteFilter {
+  return siteIds.length === 1 ? siteIds[0] : { in: siteIds };
 }
 
 /** Strips whitespace and separators so "W 123-AB", "w123ab" and "W-123AB" are one key (same as the stock list). */
@@ -322,7 +331,7 @@ function askingFigures(vehicle: AskingFiguresVehicle) {
 }
 
 /** Listing of the current purchase cycle; its price is the asking price shown in the report. */
-function currentListingSelect(tenantId: string, siteId: string) {
+function currentListingSelect(tenantId: string, siteId: SiteFilter) {
   return {
     where: { tenant_id: tenantId, status: VehiclePurchaseStatus.RECEIVED },
     orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
@@ -349,22 +358,26 @@ export class VehicleStockReportsService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  /** The requested site when the caller is authorized for it; otherwise the active site. */
-  private async resolveReportSiteId(siteId?: string): Promise<string> {
+  /**
+   * The sites a report covers: the active site by default, one authorized site, or
+   * (`ALL`) every site the caller is authorized for. Never a site outside that list.
+   */
+  private async resolveReportSiteIds(siteId?: string): Promise<string[]> {
     if (siteId === undefined) {
-      return this.siteContext.getSiteId();
+      return [await this.siteContext.getSiteId()];
     }
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    if (siteId === ALL_REPORT_SITES) return authorizedSiteIds;
     if (!authorizedSiteIds.includes(siteId)) {
       throw new NotFoundException('Vehicle stock report site not found');
     }
-    return siteId;
+    return [siteId];
   }
 
   /** Page ids ordered by the latest draft sale price; vehicles without a draft sort last. */
   private async askingPricePageIds(
     where: Prisma.VehicleWhereInput,
-    siteId: string,
+    siteId: SiteFilter,
     sort: ReportSort<AgeReportSortField>,
     skip: number,
     limit: number,
@@ -406,7 +419,7 @@ export class VehicleStockReportsService {
   private async marginPageIds(
     where: Prisma.VehicleSaleWhereInput,
     tenantId: string,
-    siteId: string,
+    siteId: SiteFilter,
     partialCredits: ReadonlyMap<string, Prisma.Decimal>,
     sort: ReportSort<MarginReportSortField>,
     skip: number,
@@ -441,7 +454,8 @@ export class VehicleStockReportsService {
 
   async stockAge(params: VehicleStockAgeReportParams) {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.resolveReportSiteId(params.siteId);
+    const siteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteId = siteFilter(siteIds);
     const { page, limit, skip } = pageWindow(
       params.page,
       params.limit,
@@ -572,6 +586,7 @@ export class VehicleStockReportsService {
         asking_price_source: asking?.source ?? null,
         calculated_profit: profit?.toFixed(2) ?? null,
         location: vehicle.location?.name ?? null,
+        site_id: vehicle.site_id,
       };
     });
     const totalCount = totalsAggregate._count.id;
@@ -608,7 +623,8 @@ export class VehicleStockReportsService {
 
   async margin(params: VehicleStockMarginReportParams) {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.resolveReportSiteId(params.siteId);
+    const siteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteId = siteFilter(siteIds);
     const { start, end } = validatePeriod(params.from, params.to);
     const { page, limit, skip } = pageWindow(
       params.page,
@@ -811,6 +827,7 @@ export class VehicleStockReportsService {
             : null,
           days_to_sell: sale.days_to_sell_snapshot,
           margin_taxed: sale.invoice!.tax_mode === 'MARGIN_SCHEME',
+          site_id: sale.site_id,
         };
       }),
       meta: paginationMeta(count, page, limit),

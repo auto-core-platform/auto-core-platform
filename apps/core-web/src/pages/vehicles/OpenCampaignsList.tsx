@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useOpenVehicleNotices, type OpenNoticeFilters, type OpenVehicleNoticesResponse } from '@/api/vehicle-notices'
+import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
+import { Checkbox } from '@/components/ui/checkbox'
+import { useAccess } from '@/access/use-access'
+import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { DataTableFetchError } from '@/components/data-table/data-table-states'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { createOpenCampaignsPagerActions } from '@/features/actions/vehicle-notice-actions'
+import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions } from '@/features/actions/vehicle-notice-actions'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatOdometerKm } from '@/lib/format'
 import { getCampaignDueState, type CampaignDueState } from './open-campaign-due'
+import { isPlannableOnOpenOrder, useCampaignPlanning, type OpenCampaignRow } from './open-campaign-planning'
 import { formatVehicleNoticeType } from './vehicle-notice-model'
 import { OpenCampaignsSummary, StateSelect, stateFromSelectValue, type OpenCampaignStateFilter } from './OpenCampaignsSummary'
 
@@ -40,6 +45,31 @@ function FilterField({
   )
 }
 
+const ALL_MAKES = '__all__'
+
+function MakeSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation('vehicles')
+  const makes = useOpenNoticeMakes().data ?? []
+  return (
+    <div className='space-y-1'>
+      <Label htmlFor='open-campaigns-make'>{t('openCampaigns.filters.make')}</Label>
+      <Select value={value || ALL_MAKES} onValueChange={(next) => onChange(next === ALL_MAKES ? '' : next)}>
+        <SelectTrigger id='open-campaigns-make'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_MAKES}>{t('openCampaigns.filters.allMakes')}</SelectItem>
+          {makes.map((option) => (
+            <SelectItem key={option.key} value={option.key}>
+              {option.label} ({option.count})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 function RemainingBadge({ state }: { state: CampaignDueState | null }) {
   const { t } = useTranslation('vehicles')
   if (!state) return null
@@ -50,7 +80,7 @@ function RemainingBadge({ state }: { state: CampaignDueState | null }) {
   return <Badge variant={state.kind === 'overdue' ? 'destructive' : 'outline'}>{label}</Badge>
 }
 
-function CampaignDue({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+function CampaignDue({ row }: { row: OpenCampaignRow }) {
   const { t } = useTranslation('vehicles')
   const mileage = row.due_mileage ?? null
   if (!row.due_date && mileage === null) return null
@@ -63,35 +93,111 @@ function CampaignDue({ row }: { row: OpenVehicleNoticesResponse['data'][number] 
   )
 }
 
-function CampaignRow({ row }: { row: OpenVehicleNoticesResponse['data'][number] }) {
+type Planning = ReturnType<typeof useCampaignPlanning>
+
+function usePlanningActions(planning: Planning) {
   const { t } = useTranslation('vehicles')
+  const ctx = { onAddOne: planning.addOne, onSelectAll: planning.toggleAll, onAddSelected: planning.addChosen }
+  return { actions: createOpenCampaignsPlanningActions(t), ctx }
+}
+
+function OpenOrderInfo({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
+  const { t } = useTranslation('vehicles')
+  const { actions, ctx } = usePlanningActions(planning)
+  const action = actions.addToOrder
+  const order = row.open_order
+  if (!order || row.workshop_order_id || row.status !== 'OPEN') return null
   return (
-    <li className='rounded-md border p-3 text-sm'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
-        {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
-        <span className='break-words font-medium'>{row.title}</span>
-        {row.status !== 'OPEN' ? <Badge variant='secondary'>{translateEnum('vehicleNoticeStatus', row.status)}</Badge> : null}
-      </div>
-      <CampaignDue row={row} />
-      <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
-        <Link
-          className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-          to={`/vehicles/${row.vehicle.id}`}
+    <div className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'>
+      <Link
+        className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+        to={`/workshop/orders/${order.id}`}
+      >
+        {t('openCampaigns.openOrder', { number: order.order_number, status: translateEnum('status', order.status) })}
+      </Link>
+      {planning.canPlan ? (
+        <Button
+          size='sm'
+          variant='outline'
+          className='min-h-11'
+          data-action-id={action.id}
+          disabled={planning.isPending}
+          onClick={() => void action.run(row, ctx)}
         >
-          {[row.vehicle.make, row.vehicle.model].join(' ')}
-          {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
-        </Link>
-        {row.workshop_order_id ? (
+          {t('openCampaigns.addToOrder')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+function CampaignRow({ row, planning }: { row: OpenCampaignRow; planning: Planning }) {
+  const { t } = useTranslation('vehicles')
+  const selectable = planning.canPlan && isPlannableOnOpenOrder(row)
+  return (
+    <li className='flex items-start gap-2 rounded-md border p-3 text-sm'>
+      {selectable ? (
+        <Checkbox
+          className='mt-1 shrink-0 max-sm:size-11 max-sm:rounded-md'
+          checked={planning.isSelected(row.id)}
+          onCheckedChange={() => planning.toggle(row.id)}
+          aria-label={t('openCampaigns.selectRow', { title: row.title })}
+        />
+      ) : null}
+      <div className='min-w-0 flex-1'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Badge variant='outline'>{formatVehicleNoticeType(row.type)}</Badge>
+          {row.external_ref ? <span className='font-mono text-xs'>{row.external_ref}</span> : null}
+          <span className='break-words font-medium'>{row.title}</span>
+          {row.status !== 'OPEN' ? <Badge variant='secondary'>{translateEnum('vehicleNoticeStatus', row.status)}</Badge> : null}
+        </div>
+        <CampaignDue row={row} />
+        <div className='mt-1 flex flex-wrap items-center gap-x-3 text-muted-foreground'>
           <Link
             className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-            to={`/workshop/orders/${row.workshop_order_id}`}
+            to={`/vehicles/${row.vehicle.id}`}
           >
-            {t('notices.planned', { number: row.workshop_order_number ?? '' })}
+            {[row.vehicle.make, row.vehicle.model].join(' ')}
+            {row.vehicle.plate ? ` · ${row.vehicle.plate}` : ''}
           </Link>
-        ) : null}
+          {row.workshop_order_id ? (
+            <Link
+              className='underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+              to={`/workshop/orders/${row.workshop_order_id}`}
+            >
+              {t('notices.planned', { number: row.workshop_order_number ?? '' })}
+            </Link>
+          ) : null}
+        </div>
+        <OpenOrderInfo row={row} planning={planning} />
       </div>
     </li>
+  )
+}
+
+function BulkPlanningBar({ planning }: { planning: Planning }) {
+  const { t } = useTranslation('vehicles')
+  const { actions, ctx } = usePlanningActions(planning)
+  if (!planning.canPlan || planning.plannableCount === 0) return null
+  return (
+    <div className='flex flex-wrap items-center gap-2'>
+      <Button
+        variant='outline'
+        className='min-h-11'
+        data-action-id={actions.selectAll.id}
+        onClick={() => void actions.selectAll.run(null, ctx)}
+      >
+        {t('openCampaigns.selectAll')}
+      </Button>
+      <Button
+        className='min-h-11'
+        data-action-id={actions.addSelected.id}
+        disabled={planning.isPending || planning.chosen.length === 0}
+        onClick={() => void actions.addSelected.run(null, ctx)}
+      >
+        {t('openCampaigns.addSelected', { count: planning.chosen.length })}
+      </Button>
+    </div>
   )
 }
 
@@ -162,7 +268,7 @@ function useCampaignFilters() {
   const filters: OpenNoticeFilters = {
     search: search.trim() || undefined,
     external_ref: code.trim() || undefined,
-    make: make.trim() || undefined,
+    make: make || undefined,
     action_ref: actionRef,
     state,
     page,
@@ -228,6 +334,7 @@ export default function OpenCampaignsList() {
   const query = useOpenVehicleNotices(filters)
   const rows = query.data?.data ?? []
   const pageCount = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE))
+  const planning = useCampaignPlanning(rows, canOpenBackOfficeDetail(useAccess()))
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
@@ -240,7 +347,7 @@ export default function OpenCampaignsList() {
           onChange={onSearch}
         />
         <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
-        <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
+        <MakeSelect value={make} onChange={onMake} />
         <StateSelect value={state} onChange={onState} />
       </div>
       <OpenCampaignsSummary
@@ -261,9 +368,10 @@ export default function OpenCampaignsList() {
         filtered={state !== undefined || actionRef !== undefined || [search, code, make].some((value) => value.trim() !== '')}
         onRetry={() => void query.refetch()}
       />
+      <BulkPlanningBar planning={planning} />
       <ul className='space-y-3' data-testid='open-campaigns-list'>
         {rows.map((row) => (
-          <CampaignRow key={row.id} row={row} />
+          <CampaignRow key={row.id} row={row} planning={planning} />
         ))}
       </ul>
       {pageCount > 1 ? <CampaignsPager page={page} pageCount={pageCount} onPage={onPage} /> : null}

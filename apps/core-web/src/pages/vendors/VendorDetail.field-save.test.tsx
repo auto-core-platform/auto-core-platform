@@ -10,6 +10,7 @@ import { vendorKeys } from '@/api/vendors'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorDetail from './VendorDetail'
+import { vendorEmailSchema } from './vendor-email-field'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -117,5 +118,57 @@ describe('vendor name save (ADR-0036 R1)', () => {
       'Alt',
       'Andere',
     ])
+  })
+
+  // AUT-1839: only the e-mail field shows its 400 at the field; other fields keep the failure toast.
+  it('still shows the failure toast when the server answers 400 for the name', async () => {
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    await rename('Neu')
+    await act(async () => putGate?.resolve(400))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deFinance.vendors.detail.toast.updateFailed))
+  })
+})
+
+describe('vendor email helpers (AUT-1839)', () => {
+  const schema = vendorEmailSchema('invalid')
+  it.each([
+    ['sales@bosch-parts.com', true],
+    ['kein-mail', false],
+    ['a@b', false],
+    ['', true],
+  ])('checks the format of %j before saving: %s', (value, valid) => {
+    expect(schema.safeParse(value).success).toBe(valid)
+  })
+})
+
+describe('vendor name and account number validation (AUT-1834)', () => {
+  const errors = deFinance.vendors.dialog.errors
+  const puts = () => vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'PUT')
+
+  it.each([
+    ['name', 'Alt', deFinance.vendors.detail.vendorNameAria, '   ', errors.nameRequired],
+    ['name', 'Alt', deFinance.vendors.detail.vendorNameAria, 'Z'.repeat(201), errors.nameTooLong.replace('{{max}}', '200')],
+    ['account number', '70001', deFinance.vendors.detail.accountNumberAria, '  ', errors.accountNumberRequired],
+    [
+      'account number',
+      '70001',
+      deFinance.vendors.detail.accountNumberAria,
+      'Z'.repeat(51),
+      errors.accountNumberTooLong.replace('{{max}}', '50'),
+    ],
+  ])('shows a field error for a blank or too long %s and sends nothing', async (_field, current, aria, value, message) => {
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    fireEvent.click(screen.getByRole('button', { name: current }))
+    const input = screen.getByLabelText(aria)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(puts()).toEqual([])
   })
 })
