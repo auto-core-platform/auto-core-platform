@@ -490,6 +490,14 @@
     "save": "Speichern"
   },
   "estimateState": {
+    "short": {
+      "DRAFT": "Entwurf",
+      "PENDING": "ausstehend",
+      "APPROVED": "freigegeben",
+      "DECLINED": "abgelehnt",
+      "EXPIRED": "abgelaufen",
+      "DEVIATES": "weicht ab"
+    },
     "DRAFT": "KVA Entwurf",
     "PENDING": "KVA ausstehend",
     "APPROVED": "KVA freigegeben",

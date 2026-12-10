@@ -9,6 +9,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 /** AUT-1927: KVA state badge on board cards and the order list, filterable by state. */
 const STATES = ['PENDING', 'APPROVED', 'DECLINED', 'EXPIRED', 'DEVIATES'] as const
 const LABEL = deWorkshop.estimateState
+const SHORT = deWorkshop.estimateState.short
 
 const listOrders = [
   ...STATES.map((state, index) =>
@@ -127,8 +128,8 @@ test.describe('KVA state in the workshop order list (AUT-1927)', () => {
       await mockOrderList(page, requests)
       await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders')
 
-      await expect(page.getByTestId('estimate-state-ws-PENDING').first()).toHaveText(LABEL.PENDING)
-      await expect(page.getByTestId('estimate-state-ws-DEVIATES').first()).toHaveText(LABEL.DEVIATES)
+      await expect(page.getByTestId('estimate-state-ws-PENDING').first()).toHaveText(SHORT.PENDING)
+      await expect(page.getByTestId('estimate-state-ws-DEVIATES').first()).toHaveText(SHORT.DEVIATES)
       await expect(page.getByTestId('estimate-state-ws-NONE')).toHaveCount(0)
       await testInfo.attach(`aut-1927-list-estimate-state-de-${width}`, {
         body: await page.screenshot({ animations: 'disabled' }),
@@ -138,8 +139,8 @@ test.describe('KVA state in the workshop order list (AUT-1927)', () => {
       const filter = page.getByRole('button', { name: deWorkshop.estimateState.filterTitle })
       if (width < 768) expect((await filter.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       await filter.click()
-      await page.getByRole('option', { name: LABEL.PENDING }).click()
-      await page.getByRole('option', { name: LABEL.DEVIATES }).click()
+      await page.getByRole('option', { name: SHORT.PENDING }).click()
+      await page.getByRole('option', { name: SHORT.DEVIATES }).click()
       await page.keyboard.press('Escape')
 
       await expect.poll(() => requests.at(-1)).toBe('PENDING,DEVIATES')
@@ -155,6 +156,7 @@ test.describe('KVA state in the workshop order list (AUT-1927)', () => {
   }
 
   test('filter without matches shows the empty state', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const requests: string[] = []
     await mockShell(page)
     await mockOrderList(page, requests)
@@ -166,5 +168,6 @@ test.describe('KVA state in the workshop order list (AUT-1927)', () => {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
   })
 })

@@ -490,6 +490,14 @@
     "save": "Save"
   },
   "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
     "DRAFT": "Estimate draft",
     "PENDING": "Estimate pending",
     "APPROVED": "Estimate approved",

@@ -18,7 +18,7 @@ import {
   splitSearchTerms,
 } from './workshop-customer-name-search.helpers.js';
 import {
-  findOrderIdsByEstimateStates,
+  buildEstimateStatesWhere,
   parseEstimateStates,
   ORDER_ESTIMATE_STATE_INCLUDE,
   orderEstimateState,
@@ -60,16 +60,6 @@ export function mapWorkshopOrderListRow(
     ...normalizeWorkshopOrder(rest),
     estimateState: orderEstimateState({ estimates }),
   };
-}
-
-/** Order ids for the `estimateStates` filter; `undefined` when the filter is off. */
-export async function resolveEstimateStateOrderIds(
-  db: Parameters<typeof findOrderIdsByEstimateStates>[0],
-  scope: { tenantId: string; siteId: string },
-  estimateStates: string | undefined,
-): Promise<string[] | undefined> {
-  const states = parseEstimateStates(estimateStates);
-  return states ? findOrderIdsByEstimateStates(db, scope, states) : undefined;
 }
 
 export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
@@ -281,8 +271,13 @@ export function buildWorkshopOrderListWhere(
     | 'statuses'
     | 'scheduledFrom'
     | 'scheduledBefore'
-  > & { estimateOrderIds?: string[] },
+    | 'estimateStates'
+  >,
 ): Prisma.WorkshopOrderWhereInput {
+  const estimateStates = parseEstimateStates(params.estimateStates);
+  const estimateFilter = estimateStates
+    ? buildEstimateStatesWhere({ tenantId, siteId }, estimateStates)
+    : {};
   const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   const requested = parseStatuses(params.statuses);
   const statuses = hasLiveFilter
@@ -299,7 +294,7 @@ export function buildWorkshopOrderListWhere(
       ? { status: { in: statuses } }
       : {}),
     ...buildScheduledStartFilter(params),
-    ...(params.estimateOrderIds ? { id: { in: params.estimateOrderIds } } : {}),
+    ...estimateFilter,
   };
 }
 
@@ -411,24 +406,16 @@ export async function executeFindAllWorkshopOrders(
     params.sortField,
     params.sortDirection,
   );
-  const listParams = {
-    ...params,
-    estimateOrderIds: await resolveEstimateStateOrderIds(
-      prisma,
-      { tenantId, siteId },
-      params.estimateStates,
-    ),
-  };
   const [data, total] = await Promise.all([
     prisma.workshopOrder.findMany({
-      where: buildWorkshopOrderListWhere(tenantId, siteId, listParams),
+      where: buildWorkshopOrderListWhere(tenantId, siteId, params),
       include: ORDER_LIST_INCLUDE,
       skip,
       take: pageSize,
       orderBy,
     }),
     prisma.workshopOrder.count({
-      where: buildWorkshopOrderListWhere(tenantId, siteId, listParams),
+      where: buildWorkshopOrderListWhere(tenantId, siteId, params),
     }),
   ]);
 

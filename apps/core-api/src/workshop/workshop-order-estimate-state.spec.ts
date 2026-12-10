@@ -1,13 +1,11 @@
+import { WorkshopEstimateStatus } from '@prisma/client';
 import {
-  EstimateCustomerReaction,
-  WorkshopEstimateStatus,
-} from '@prisma/client';
-import {
+  buildEstimateStatesWhere,
   deriveEstimateState,
-  findOrderIdsByEstimateStates,
   orderEstimateState,
   parseEstimateStates,
   ESTIMATE_STATES_PATTERN,
+  type WorkshopOrderEstimateState,
 } from './workshop-order-estimate-state.js';
 
 const NOW = new Date('2026-06-01T10:00:00.000Z');
@@ -16,58 +14,47 @@ const FUTURE = new Date('2026-07-01T00:00:00.000Z');
 
 function version(
   status: WorkshopEstimateStatus,
-  extra: {
-    valid_until?: Date | null;
-    reactions?: Array<EstimateCustomerReaction | null>;
-  } = {},
+  extra: { valid_until?: Date | null; open?: boolean[] } = {},
 ) {
   return {
     status,
     valid_until: extra.valid_until ?? null,
-    overruns: (extra.reactions ?? []).map((customer_reaction) => ({
-      customer_reaction,
-    })),
+    overruns: (extra.open ?? []).map((is_open) => ({ is_open })),
   };
 }
 
 describe('deriveEstimateState', () => {
-  it('maps the newest version status to the KVA state', () => {
-    expect(deriveEstimateState(version('DRAFT'), NOW)).toBe('DRAFT');
-    expect(
-      deriveEstimateState(version('SENT', { valid_until: FUTURE }), NOW),
-    ).toBe('PENDING');
-    expect(deriveEstimateState(version('APPROVED'), NOW)).toBe('APPROVED');
-    expect(deriveEstimateState(version('DECLINED'), NOW)).toBe('DECLINED');
-    expect(deriveEstimateState(version('EXPIRED'), NOW)).toBe('EXPIRED');
-  });
-
-  it('reports a SENT version past valid_until as EXPIRED', () => {
-    expect(
-      deriveEstimateState(version('SENT', { valid_until: PAST }), NOW),
-    ).toBe('EXPIRED');
+  it.each<[string, ReturnType<typeof version>, WorkshopOrderEstimateState]>([
+    ['DRAFT', version('DRAFT'), 'DRAFT'],
+    ['SENT in time', version('SENT', { valid_until: FUTURE }), 'PENDING'],
+    [
+      'SENT past valid_until',
+      version('SENT', { valid_until: PAST }),
+      'EXPIRED',
+    ],
+    ['APPROVED', version('APPROVED'), 'APPROVED'],
+    ['DECLINED', version('DECLINED'), 'DECLINED'],
+    ['EXPIRED', version('EXPIRED'), 'EXPIRED'],
+  ])('maps %s', (_name, input, expected) => {
+    expect(deriveEstimateState(input, NOW)).toBe(expected);
   });
 
   it('reports an approved version with an open overrun as DEVIATES', () => {
     expect(
-      deriveEstimateState(version('APPROVED', { reactions: [null] }), NOW),
-    ).toBe('DEVIATES');
-    expect(
-      deriveEstimateState(
-        version('APPROVED', {
-          reactions: [EstimateCustomerReaction.QUESTIONED],
-        }),
-        NOW,
-      ),
+      deriveEstimateState(version('APPROVED', { open: [true] }), NOW),
     ).toBe('DEVIATES');
   });
 
-  it('keeps APPROVED once the customer agreed to the overrun', () => {
+  it('is APPROVED again once the overrun is resolved (total back in range)', () => {
     expect(
-      deriveEstimateState(
-        version('APPROVED', { reactions: [EstimateCustomerReaction.AGREED] }),
-        NOW,
-      ),
+      deriveEstimateState(version('APPROVED', { open: [false] }), NOW),
     ).toBe('APPROVED');
+  });
+
+  it('is DEVIATES again when the total moved after the customer agreed (marker re-opened)', () => {
+    expect(
+      deriveEstimateState(version('APPROVED', { open: [false, true] }), NOW),
+    ).toBe('DEVIATES');
   });
 
   it('returns null without a version or for a superseded one', () => {
@@ -77,29 +64,47 @@ describe('deriveEstimateState', () => {
   });
 });
 
-describe('findOrderIdsByEstimateState', () => {
-  it('scopes by tenant and site and keeps only orders whose newest version matches', async () => {
-    const findMany = jest.fn().mockResolvedValue([
-      {
-        workshop_order_id: 'o-approved',
-        versions: [version('APPROVED')],
+describe('buildEstimateStatesWhere', () => {
+  const scope = { tenantId: 't-1', siteId: 's-1' };
+
+  it('filters inside the list query on the newest version, scoped by tenant and site', () => {
+    expect(
+      buildEstimateStatesWhere(scope, ['APPROVED', 'DEVIATES'], NOW),
+    ).toEqual({
+      estimates: {
+        some: {
+          tenant_id: 't-1',
+          site_id: 's-1',
+          versions: {
+            some: {
+              tenant_id: 't-1',
+              is_latest: true,
+              OR: [
+                {
+                  status: 'APPROVED',
+                  overruns: { none: { is_open: true } },
+                },
+                {
+                  status: 'APPROVED',
+                  overruns: { some: { is_open: true } },
+                },
+              ],
+            },
+          },
+        },
       },
-      {
-        workshop_order_id: 'o-deviates',
-        versions: [version('APPROVED', { reactions: [null] })],
-      },
-    ]);
-    const ids = await findOrderIdsByEstimateStates(
-      { workshopEstimate: { findMany } },
-      { tenantId: 't-1', siteId: 's-1' },
-      ['APPROVED'],
-      NOW,
-    );
-    expect(ids).toEqual(['o-approved']);
-    expect(findMany.mock.calls[0][0].where).toMatchObject({
-      tenant_id: 't-1',
-      site_id: 's-1',
     });
+  });
+
+  it('treats a SENT version past valid_until as expired, not pending', () => {
+    const pending = JSON.stringify(
+      buildEstimateStatesWhere(scope, ['PENDING'], NOW),
+    );
+    const expired = JSON.stringify(
+      buildEstimateStatesWhere(scope, ['EXPIRED'], NOW),
+    );
+    expect(pending).toContain('"valid_until":{"gte"');
+    expect(expired).toContain('"valid_until":{"lt"');
   });
 });
 

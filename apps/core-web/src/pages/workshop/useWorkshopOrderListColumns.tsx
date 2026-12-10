@@ -88,7 +88,7 @@ export function useWorkshopOrderListColumns(
         enableSorting: false,
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
-            <EstimateStateBadge state={row.original.estimateState} orderId={row.original.id} />
+            <EstimateStateBadge state={row.original.estimateState} orderId={row.original.id} short />
           ),
       },
       {

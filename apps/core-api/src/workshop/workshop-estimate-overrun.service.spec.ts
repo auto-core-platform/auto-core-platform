@@ -23,6 +23,7 @@ const STORED_ROW = {
   notified_amount_gross: null,
   customer_reaction: null,
   note: null,
+  is_open: true,
 };
 
 const NOTICE = {
@@ -61,6 +62,27 @@ function prismaStub() {
 
 describe('WorkshopEstimateOverrunService', () => {
   describe('observe', () => {
+    it('closes the open marker once the customer agreed to the current total', async () => {
+      const { client, service } = prismaStub();
+      client.workshopEstimateOverrun.findFirst.mockResolvedValue({
+        ...STORED_ROW,
+        notified_at: new Date('2026-10-13T08:00:00.000Z'),
+        notified_amount_gross: new Prisma.Decimal('230.00'),
+        customer_reaction: 'AGREED',
+      });
+
+      await service.observe('tenant-1', 'version-1', WARNING);
+
+      expect(client.workshopEstimateOverrun.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          workshop_estimate_version_id: 'version-1',
+          is_open: true,
+        },
+        data: { is_open: false },
+      });
+    });
+
     it('returns the stored record with its tracking state, and writes nothing', async () => {
       const { client, service } = prismaStub();
 
@@ -73,6 +95,7 @@ describe('WorkshopEstimateOverrunService', () => {
         requires_customer_notice: true,
       });
       expect(client.$transaction).not.toHaveBeenCalled();
+      expect(client.workshopEstimateOverrun.updateMany).not.toHaveBeenCalled();
     });
 
     it('records the first detection with its audit row, then returns it', async () => {
@@ -111,6 +134,7 @@ describe('WorkshopEstimateOverrunService', () => {
           notified_amount_gross: new Prisma.Decimal('230.00'),
           customer_reaction: 'AGREED',
           note: 'Telefonisch bestätigt',
+          is_open: false,
         },
       });
     });

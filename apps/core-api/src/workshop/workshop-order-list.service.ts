@@ -8,7 +8,6 @@ import {
   ORDER_LIST_INCLUDE,
   buildWorkshopOrderListWhere,
   mapWorkshopOrderListRow,
-  resolveEstimateStateOrderIds,
 } from './workshop-intake-query.helpers.js';
 import {
   WORKSHOP_ORDER_CURSOR_ENDPOINT,
@@ -35,13 +34,8 @@ export class WorkshopOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.findAll' },
-      async ({ tx, siteId, tenantId, scopeContextDigest }) => {
+      ({ tx, siteId, tenantId, scopeContextDigest }) => {
         assertNoOffsetParams(query);
-        const estimateOrderIds = await resolveEstimateStateOrderIds(
-          tx,
-          { tenantId, siteId },
-          query.estimateStates,
-        );
         const { field, direction, config } = resolveWorkshopOrderCursorSort(
           query.sortField,
           query.sortDirection,
@@ -58,10 +52,7 @@ export class WorkshopOrderListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolveWorkshopOrderCursorLimit(query.limit),
-            baseWhere: buildWorkshopOrderListWhere(tenantId, siteId, {
-              ...query,
-              estimateOrderIds,
-            }),
+            baseWhere: buildWorkshopOrderListWhere(tenantId, siteId, query),
           },
           {
             findMany: (where, orderBy, take) =>
@@ -100,18 +91,11 @@ export class WorkshopOrderListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.cappedCount' },
-      async ({ tx, siteId, tenantId }) =>
+      ({ tx, siteId, tenantId }) =>
         cappedWorkshopOrderListCount(
           tx,
           { tenantId, siteId },
-          buildWorkshopOrderListWhere(tenantId, siteId, {
-            ...query,
-            estimateOrderIds: await resolveEstimateStateOrderIds(
-              tx,
-              { tenantId, siteId },
-              query.estimateStates,
-            ),
-          }),
+          buildWorkshopOrderListWhere(tenantId, siteId, query),
         ),
     );
   }

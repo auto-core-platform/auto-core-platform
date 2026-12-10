@@ -73,7 +73,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
           estimates: [
             {
               versions: [
-                { status: 'APPROVED', valid_until: null, overruns: [] },
+                {
+                  status: 'APPROVED',
+                  valid_until: null,
+                  overruns: [{ is_open: false }],
+                },
               ],
             },
           ],

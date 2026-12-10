@@ -1,7 +1,4 @@
-import {
-  EstimateCustomerReaction,
-  WorkshopEstimateStatus,
-} from '@prisma/client';
+import { WorkshopEstimateStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { effectiveEstimateStatus } from './workshop-estimate-version-expiry.js';
 
@@ -22,7 +19,7 @@ export type WorkshopOrderEstimateState =
 export const LATEST_ESTIMATE_VERSION_SELECT = {
   status: true,
   valid_until: true,
-  overruns: { select: { customer_reaction: true } },
+  overruns: { select: { is_open: true } },
 } as const satisfies Prisma.WorkshopEstimateVersionSelect;
 
 /** Include for an order read: one estimate, its newest version only (same query, no N+1). */
@@ -41,7 +38,7 @@ export const ORDER_ESTIMATE_STATE_INCLUDE = {
 export type EstimateStateVersion = {
   status: WorkshopEstimateStatus;
   valid_until: Date | null;
-  overruns: Array<{ customer_reaction: EstimateCustomerReaction | null }>;
+  overruns: Array<{ is_open: boolean }>;
 };
 
 export function isWorkshopOrderEstimateState(
@@ -63,10 +60,7 @@ export function deriveEstimateState(
     case WorkshopEstimateStatus.SENT:
       return 'PENDING';
     case WorkshopEstimateStatus.APPROVED:
-      return version.overruns.some(
-        (overrun) =>
-          overrun.customer_reaction !== EstimateCustomerReaction.AGREED,
-      )
+      return version.overruns.some((overrun) => overrun.is_open)
         ? 'DEVIATES'
         : 'APPROVED';
     case WorkshopEstimateStatus.DECLINED:
@@ -102,55 +96,66 @@ export const ESTIMATE_STATES_PATTERN = new RegExp(
   `^(${WORKSHOP_ORDER_ESTIMATE_STATES.join('|')})(,(${WORKSHOP_ORDER_ESTIMATE_STATES.join('|')}))*$`,
 );
 
-/** Cheap DB pre-filter: the newest version can only have the state if some version has one of these statuses. */
-const PREFILTER_STATUSES: Record<
-  WorkshopOrderEstimateState,
-  WorkshopEstimateStatus[]
-> = {
-  DRAFT: [WorkshopEstimateStatus.DRAFT],
-  PENDING: [WorkshopEstimateStatus.SENT],
-  APPROVED: [WorkshopEstimateStatus.APPROVED],
-  DEVIATES: [WorkshopEstimateStatus.APPROVED],
-  DECLINED: [WorkshopEstimateStatus.DECLINED],
-  EXPIRED: [WorkshopEstimateStatus.SENT, WorkshopEstimateStatus.EXPIRED],
-};
+/** Where of one state on the newest estimate version; mirrors {@link deriveEstimateState}. */
+function versionWhereForState(
+  state: WorkshopOrderEstimateState,
+  now: Date,
+): Prisma.WorkshopEstimateVersionWhereInput {
+  switch (state) {
+    case 'DRAFT':
+      return { status: WorkshopEstimateStatus.DRAFT };
+    case 'PENDING':
+      return {
+        status: WorkshopEstimateStatus.SENT,
+        OR: [{ valid_until: null }, { valid_until: { gte: now } }],
+      };
+    case 'EXPIRED':
+      return {
+        OR: [
+          { status: WorkshopEstimateStatus.EXPIRED },
+          {
+            status: WorkshopEstimateStatus.SENT,
+            valid_until: { lt: now },
+          },
+        ],
+      };
+    case 'APPROVED':
+      return {
+        status: WorkshopEstimateStatus.APPROVED,
+        overruns: { none: { is_open: true } },
+      };
+    case 'DEVIATES':
+      return {
+        status: WorkshopEstimateStatus.APPROVED,
+        overruns: { some: { is_open: true } },
+      };
+    case 'DECLINED':
+      return { status: WorkshopEstimateStatus.DECLINED };
+  }
+}
 
 /**
- * Order ids of the site whose newest estimate version is in one of `states`. Prisma cannot filter on "the newest
- * version", so the candidates are narrowed in the database and the newest version is checked here.
+ * Order filter for the `estimateStates` query: the newest estimate version (`is_latest`) of the order is in one of
+ * the states. Runs inside the list query, so it needs no id list and no extra read.
  */
-export async function findOrderIdsByEstimateStates(
-  db: {
-    workshopEstimate: Pick<
-      Prisma.TransactionClient['workshopEstimate'],
-      'findMany'
-    >;
-  },
+export function buildEstimateStatesWhere(
   scope: { tenantId: string; siteId: string },
   states: WorkshopOrderEstimateState[],
   now: Date = new Date(),
-): Promise<string[]> {
-  const estimates = await db.workshopEstimate.findMany({
-    where: {
-      tenant_id: scope.tenantId,
-      site_id: scope.siteId,
-      versions: {
-        some: { status: { in: states.flatMap((s) => PREFILTER_STATUSES[s]) } },
+): Prisma.WorkshopOrderWhereInput {
+  return {
+    estimates: {
+      some: {
+        tenant_id: scope.tenantId,
+        site_id: scope.siteId,
+        versions: {
+          some: {
+            tenant_id: scope.tenantId,
+            is_latest: true,
+            OR: states.map((state) => versionWhereForState(state, now)),
+          },
+        },
       },
     },
-    select: {
-      workshop_order_id: true,
-      versions: {
-        orderBy: { version: 'desc' },
-        take: 1,
-        select: LATEST_ESTIMATE_VERSION_SELECT,
-      },
-    },
-  });
-  return estimates
-    .filter((estimate) => {
-      const state = deriveEstimateState(estimate.versions[0], now);
-      return state !== null && states.includes(state);
-    })
-    .map((estimate) => estimate.workshop_order_id);
+  };
 }
