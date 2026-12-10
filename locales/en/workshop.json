@@ -1021,12 +1021,7 @@
       "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
-    },
-    "existingCustomer": "Existing customer",
-    "searchCustomer": "Search customer (name, phone)",
-    "noCustomers": "No customers found.",
-    "changeCustomer": "Change",
-    "customerRequired": "Select a customer"
+    }
   },
   "inspection": {
     "catalogueRef": {
