@@ -163,6 +163,16 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   )
 }
 
+function OrderLaborHours({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  if (!order.plannedLaborHours) return null
+  return (
+    <p data-testid={`order-card-labor-hours-${order.id}`} className="text-xs font-medium text-foreground tabular-nums mt-1">
+      {t('orderCard.laborHours', { hours: formatNumber(order.plannedLaborHours, { maximumFractionDigits: 1 }) })}
+    </p>
+  )
+}
+
 function QuickAssignMenu({
   orderNumber,
   targets,
@@ -270,11 +280,7 @@ export function WorkshopOrderCardContent({
         )}
       </p>
 
-      {order.plannedLaborHours ? (
-        <p data-testid={`order-card-labor-hours-${order.id}`} className="text-xs font-medium text-foreground tabular-nums mt-1">
-          {t('orderCard.laborHours', { hours: formatNumber(order.plannedLaborHours, { maximumFractionDigits: 1 }) })}
-        </p>
-      ) : null}
+      <OrderLaborHours order={order} />
 
       <TaskMechanicsLine orderId={order.id} names={taskMechanicNames} />
 

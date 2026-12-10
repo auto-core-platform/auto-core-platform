@@ -144,8 +144,7 @@ export default function WorkshopBoard() {
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
                   canAssign={canAssign}
-                  showLoad={viewMode === 'mechanic' && targetHoursById.has(col.id)}
-                  targetHours={targetHoursById.get(col.id) ?? null}
+                  targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
                 />
               ))}
             </HorizontalScrollArea>

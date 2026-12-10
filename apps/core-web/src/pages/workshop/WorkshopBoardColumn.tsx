@@ -5,7 +5,6 @@ import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
 import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
-import { computeBoardLoad } from './workshop-board-load'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -20,6 +19,11 @@ function boardColumnTestId(id: string) {
   return id
 }
 
+function columnBorderClassName(isReassign: boolean, isOver: boolean) {
+  if (isReassign) return 'border-2 border-foreground/40'
+  return isOver ? 'border-muted-foreground/60 bg-muted' : 'border-border'
+}
+
 export function WorkshopBoardColumn({
   id,
   label,
@@ -30,8 +34,7 @@ export function WorkshopBoardColumn({
   mechanicNameById,
   onQuickAssign,
   canAssign,
-  showLoad = false,
-  targetHours = null,
+  targetHours,
 }: {
   id: string
   label: string
@@ -42,8 +45,7 @@ export function WorkshopBoardColumn({
   mechanicNameById: ReadonlyMap<string, string>
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
   canAssign: boolean
-  /** Mechanic columns only: planned vs. target hours in the header. */
-  showLoad?: boolean
+  /** Mechanic columns only (undefined = no meter): target hours today, null when unknown. */
   targetHours?: number | null
 }) {
   const { t } = useTranslation('workshop')
@@ -60,13 +62,7 @@ export function WorkshopBoardColumn({
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={`${workshopBoardColumnClassName} ${
-        isReassign
-          ? 'border-2 border-foreground/40'
-          : isOver
-            ? 'border-muted-foreground/60 bg-muted'
-            : 'border-border'
-      }`}
+      className={`${workshopBoardColumnClassName} ${columnBorderClassName(isReassign, isOver)}`}
     >
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
         <span className="text-sm font-semibold text-foreground">{label}</span>
@@ -80,7 +76,7 @@ export function WorkshopBoardColumn({
           {orders.length}
         </span>
       </div>
-      {showLoad && <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} load={computeBoardLoad(orders, targetHours)} />}
+      <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={orders} targetHours={targetHours} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         {orders.map((order) => (

@@ -1,13 +1,25 @@
 import { useTranslation } from 'react-i18next'
 import { formatNumber } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
-import type { WorkshopBoardLoad } from '@/pages/workshop/workshop-board-load'
+import type { BoardOrder } from '@/api/workshop'
+import { computeBoardLoad } from '@/pages/workshop/workshop-board-load'
 
 const hours = (value: number) => formatNumber(value, { maximumFractionDigits: 1 })
 
 /** Column header workload: "5,5 / 7,7 h", a bar and, on overload, red text with the excess. */
-export function WorkshopBoardLoadMeter({ load, columnId }: { load: WorkshopBoardLoad; columnId: string }) {
+export function WorkshopBoardLoadMeter({
+  orders,
+  targetHours,
+  columnId,
+}: {
+  orders: Pick<BoardOrder, 'plannedLaborHours'>[]
+  /** Undefined: this column has no workload (unassigned, bays). Null: target hours unknown. */
+  targetHours: number | null | undefined
+  columnId: string
+}) {
   const { t } = useTranslation('workshop')
+  if (targetHours === undefined) return null
+  const load = computeBoardLoad(orders, targetHours)
   const planned = hours(load.plannedHours)
   const target = load.targetHours
   const label =
