@@ -831,6 +831,67 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-1926: orderId schedules the existing order instead of creating a second one', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    const corePage = new AutoCorePage(page, P.page.title)
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-gw'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'veh-gw',
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+          plate: 'DEMO-GW-2Y',
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+        }),
+      }),
+    )
+    const writes: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-sched'), async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'order-sched', order_number: 'WO-2026-0888', status: 'INTAKE', mechanic_id: 'mech-1', bay_id: null, scheduled_start_at: null, scheduled_end_at: null }),
+        })
+        return
+      }
+      if (route.request().method() === 'PATCH') {
+        writes.push(`PATCH ${route.request().postData() ?? ''}`)
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'order-sched' }) })
+        return
+      }
+      await route.fallback()
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      if (route.request().method() === 'POST') writes.push('POST /api/workshop/orders')
+      await route.fallback()
+    })
+
+    const start = '2026-08-21T07:00:00.000Z'
+    const end = '2026-08-21T08:00:00.000Z'
+    await corePage.navigate(
+      `/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-gw&orderId=order-sched&bayId=${BAY_ID}&start=${start}&end=${end}`,
+    )
+    await expect(page.locator('#planner-start')).not.toHaveValue('')
+    await expect(page.getByText('Termin für Auftrag WO-2026-0888 festlegen.')).toBeVisible()
+    await expect(page.locator('#planner-search')).toHaveCount(0)
+    expect(problems).toEqual([])
+    await testInfo.attach('aut-1926-order-schedule-prefilled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: 'Termin speichern' }).first().click()
+    await page.waitForURL(/\/workshop\/orders\/order-sched/)
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toContain('PATCH')
+    expect(writes[0]).toContain(BAY_ID)
+    expect(writes[0]).toContain(start)
+    expect(writes[0]).not.toContain('mechanicId')
+  })
+
   test('AUT-1767: unknown or foreign vehicleId is ignored and reported', async ({ page }, testInfo) => {
     const problems = watchForErrors(page, [/^404: .*\/api\/vehicles\/veh-foreign$/, /^console: Failed to load resource.*404/])
     await mockShellRoutes(page)

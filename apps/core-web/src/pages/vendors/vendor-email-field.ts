@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorStatus } from '@/lib/error-utils'
 
 /** Format check of the vendor e-mail before it is sent; an empty value is left to the server. */
 export function vendorEmailSchema(message: string): z.ZodType<string> {
@@ -9,10 +9,10 @@ export function vendorEmailSchema(message: string): z.ZodType<string> {
   })
 }
 
-/** Text at the e-mail field for a server 400 (invalid format); other failures stay with the toast. */
-export function describeVendorEmailError(message: string) {
-  return (error: unknown) => (getErrorStatus(error) === 400 ? message : null)
+/** A server 400 whose validation message names the vendor's own `email` (not `contacts.N.email`). */
+export function isVendorEmailRefused(error: unknown): boolean {
+  if (getErrorStatus(error) !== 400) return false
+  const message = getErrorBody(error)?.message
+  const messages = Array.isArray(message) ? message : message ? [message] : []
+  return messages.some((entry) => /^email\b/.test(entry))
 }
-
-/** The e-mail editor stays open on a refusal, so the server reason is shown at the field and not as a toast. */
-export const isVendorEmailRefused = (error: unknown) => getErrorStatus(error) === 400

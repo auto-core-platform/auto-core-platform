@@ -5,15 +5,20 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel, formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
-import { formatDate, formatDateTime } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
+import { formatDateTime } from '@/lib/format'
+import { EstimateFollowUpCell, EstimateValidUntilCell } from './estimate-list-cells'
 
 const EMPTY_CELL = '—'
 
 /** Columns of the estimates list; on a phone the shared list mode shows number, customer, status and total. */
 export function createEstimateListColumns(
   t: TFunction<'workshop'>,
-  options?: { hideStatusColumn?: boolean },
+  options?: {
+    hideStatusColumn?: boolean
+    canFollowUp?: boolean
+    onFollowUp?: (row: EstimateListRow) => void
+  },
 ): ColumnDef<EstimateListRow>[] {
   const columns: ColumnDef<EstimateListRow>[] = [
     {
@@ -29,14 +34,34 @@ export function createEstimateListColumns(
     },
     {
       accessorKey: 'order_number',
-      meta: { label: t('estimateList.columns.order') },
+      meta: { hideBelow2xl: true, label: t('estimateList.columns.order') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.order')} />,
     },
     {
       accessorKey: 'customer_name',
       meta: { mobile: 'subtitle', label: t('estimateList.columns.customer') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.customer')} />,
-      cell: ({ row }) => row.original.customer_name ?? EMPTY_CELL,
+      cell: ({ row }) =>
+        row.original.customer_name ? (
+          <CustomerNameLink customerId={row.original.customer_id} name={row.original.customer_name} />
+        ) : (
+          EMPTY_CELL
+        ),
+    },
+    {
+      id: 'customer_phone',
+      // An empty string hides the empty "Telefon" line in the phone list.
+      accessorFn: (row) => row.customer_phone ?? '',
+      enableSorting: false,
+      meta: { mobile: 'additional', label: t('estimateList.columns.phone') },
+      header: t('estimateList.columns.phone'),
+      cell: ({ row }) => (
+        <CustomerPhoneCell
+          phone={row.original.customer_phone}
+          phoneConsentAllowed={row.original.phone_consent_allowed}
+          emDash={EMPTY_CELL}
+        />
+      ),
     },
     {
       accessorKey: 'vehicle_plate',
@@ -53,20 +78,32 @@ export function createEstimateListColumns(
       ),
     },
     {
-      accessorKey: 'sent_at',
-      meta: { label: t('estimateList.columns.sentAt') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.sentAt')} />,
-      cell: ({ row }) => (row.original.sent_at ? formatDateTime(row.original.sent_at) : EMPTY_CELL),
+      accessorKey: 'valid_until',
+      meta: {
+        mobile: options?.hideStatusColumn ? 'status' : 'details',
+        label: t('estimateList.columns.validUntil'),
+      },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.validUntil')} />,
+      cell: ({ row }) => <EstimateValidUntilCell row={row.original} />,
     },
     {
-      accessorKey: 'valid_until',
-      meta: { label: t('estimateList.columns.validUntil') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.validUntil')} />,
+      id: 'followUp',
+      enableSorting: false,
+      meta: { mobile: 'additional', label: t('estimateList.columns.followUp') },
+      header: t('estimateList.columns.followUp'),
       cell: ({ row }) => (
-        <span className={cn(row.original.status === 'EXPIRED' && 'font-medium text-destructive')}>
-          {row.original.valid_until ? formatDate(row.original.valid_until) : EMPTY_CELL}
-        </span>
+        <EstimateFollowUpCell
+          row={row.original}
+          canFollowUp={options?.canFollowUp === true}
+          onFollowUp={options?.onFollowUp ?? (() => undefined)}
+        />
       ),
+    },
+    {
+      accessorKey: 'sent_at',
+      meta: { hideBelow2xl: true, label: t('estimateList.columns.sentAt') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.sentAt')} />,
+      cell: ({ row }) => (row.original.sent_at ? formatDateTime(row.original.sent_at) : EMPTY_CELL),
     },
     {
       accessorKey: 'total_gross',

@@ -25,6 +25,7 @@ function entry(overrides: Partial<WorkshopOrderCommunication> = {}): WorkshopOrd
     occurred_at: '2026-10-10T08:05:00.000Z',
     status: 'SENT',
     decision: null,
+    actor_name: null,
     ...overrides,
   }
 }
@@ -124,6 +125,44 @@ describe('WorkshopCommunicationTimeline', () => {
     expect(within(items[0]).getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)')).toBeInTheDocument()
     expect(within(items[1]).getByText('Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) festgestellt')).toBeInTheDocument()
     expect(container.querySelectorAll('.text-warning')).toHaveLength(2)
+  })
+})
+
+describe('estimate handover without email', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows version, sender and time of a send without email', () => {
+    useCommunications.mockReturnValue(
+      queryState({
+        data: [
+          entry({
+            id: 'version-2',
+            kind: 'ESTIMATE_HANDOVER',
+            channel: null,
+            version: 2,
+            status: null,
+            actor_name: 'Anna Berger',
+            occurred_at: '2026-12-06T06:16:00.000Z',
+          }),
+        ],
+      }),
+    )
+
+    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+
+    const [item] = screen.getAllByRole('listitem')
+    expect(
+      within(item).getByText('Der Kostenvoranschlag (Version 2) wurde ohne E-Mail übergeben (von Anna Berger)'),
+    ).toBeInTheDocument()
+    expect(item).toHaveTextContent('06.12.2026, 07:16')
+  })
+
+  it('leaves the sender out when it is unknown', () => {
+    expect(describeCommunication(entry({ kind: 'ESTIMATE_HANDOVER', channel: null, status: null, version: 1 }))).toBe(
+      'Der Kostenvoranschlag (Version 1) wurde ohne E-Mail übergeben',
+    )
   })
 })
 

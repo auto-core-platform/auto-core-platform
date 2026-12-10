@@ -319,12 +319,21 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     const browserErrors = collectBrowserErrors(page)
     await openBoardAtViewport(page, 768, 1024)
 
+    // Columns stack vertically at 768px, so they are reached by scrolling the page, not by a horizontal
+    // scroller: every lane must fit the screen width and be reachable by vertical scroll.
     for (const testId of COLUMN_TEST_IDS) {
-      await expect(page.getByTestId(testId)).toBeInViewport()
+      const column = page.getByTestId(testId)
+      await column.scrollIntoViewIfNeeded()
+      await expect(column).toBeInViewport()
+      const box = await column.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(768)
     }
     await expectNoOverlappingColumnHeaders(page)
 
-    // No scrolling before the first assign: the unassigned lane is already fully in view.
+    // No scrolling before the first assign: the unassigned lane is already fully in view at the top.
+    await page.evaluate(() => window.scrollTo(0, 0))
     await expect(page.getByTestId('board-column-unassigned')).toBeInViewport({ ratio: 1 })
     const scrollYBefore = await page.evaluate(() => window.scrollY)
     await exerciseAssignWithTouch(page, testInfo)
