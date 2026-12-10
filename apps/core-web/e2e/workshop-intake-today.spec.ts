@@ -5,9 +5,11 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 
 /** AUT-1956: the intake page lists today's appointments before any search. */
 const HOUR = 3_600_000
+/** Fixed midday (10:00 Vienna) so the day window never depends on the hour the suite runs. */
+const NOW = new Date('2026-12-10T09:00:00Z')
 
 function booking(id: string, status: string, offsetMs: number, name: string, plate: string) {
-  const start = new Date(Date.now() + offsetMs)
+  const start = new Date(NOW.getTime() + offsetMs)
   return {
     orderId: id,
     orderNumber: `WO-${id}`,
@@ -54,6 +56,7 @@ async function open(
   viewport = { width: 1280, height: 900 },
   permissions?: string[],
 ) {
+  await page.clock.setFixedTime(NOW)
   await page.setViewportSize(viewport)
   await mockShell(page)
   if (permissions) {
@@ -75,7 +78,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(page.getByRole('heading', { name: /Heute erwartet \(2\)/ })).toBeVisible()
     await expect(page.getByRole('heading', { name: /Heute angenommen \(1\)/ })).toBeVisible()
     const open1 = page.getByRole('button', { name: /Anna Muster/ })
-    await expect(open1).toContainText(/\d\d:\d\d/)
+    await expect(open1).toContainText('12:00')
     await expect(open1).toContainText('W-1956A')
     await expect(open1).toContainText('Erwartet')
     await expect(page.getByRole('button', { name: /Clara Verspätet/ })).toContainText('Überfällig')
@@ -163,6 +166,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
   })
 
   test('WHEN the planner fails THEN an error message shows', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(NOW)
     await mockShell(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill({ status: 500, json: {} }))
     await page.goto('/workshop/intake')
