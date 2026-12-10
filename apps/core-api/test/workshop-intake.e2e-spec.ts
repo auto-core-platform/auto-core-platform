@@ -24,6 +24,13 @@ describe('Workshop Intake Module (e2e)', () => {
   let techAuthToken: string;
   let basePrisma: PrismaService;
   let prisma: PrismaService;
+
+  const registerPoster =
+    (body: Record<string, unknown>) => (extra: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...body, ...extra });
   let customerId: string;
   let vehicleId: string;
   let tenantId: string;
@@ -686,11 +693,7 @@ describe('Workshop Intake Module (e2e)', () => {
       email: 'aut1943-max@example.at',
       phone: '0699 1111111',
     };
-    const post = (extra: Record<string, unknown>) =>
-      request(app.getHttpServer())
-        .post('/api/workshop/register')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ ...body, ...extra });
+    const post = registerPoster(body);
 
     const conflict = await post({}).expect(409);
     expect(conflict.body).toMatchObject({
@@ -704,6 +707,45 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(created.body.customer.first_name).toBe('Susanne');
     expect(created.body.customer.id).not.toBe(owner.id);
     expect(created.body.customer.email).toBeNull();
+  });
+
+  it('/api/workshop/register (POST) - AUT-1945: same phone in another spelling needs an explicit choice', async () => {
+    const owner = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Erwin',
+        last_name: 'Telefonbuch',
+        email: 'aut1945-erwin@example.at',
+        phone: '+43 664 7654321',
+        type: 'PRIVATE',
+      },
+    });
+    const body = {
+      vin: 'AUT1945VIN000001',
+      plate: 'W-1945',
+      make: 'Fiat',
+      model: 'Punto',
+      year: 2015,
+      firstName: 'Erwin',
+      lastName: 'Telefonbuch',
+      email: 'aut1945-erwin-2@example.at',
+      phone: '0664 7654321',
+    };
+    const post = registerPoster(body);
+
+    const conflict = await post({}).expect(409);
+    expect(conflict.body).toMatchObject({
+      candidateCustomerId: owner.id,
+      candidateName: 'Erwin Telefonbuch',
+    });
+    expect(
+      await prisma.customer.count({
+        where: { tenant_id: tenantId, last_name: 'Telefonbuch' },
+      }),
+    ).toBe(1);
+
+    const used = await post({ customerId: owner.id }).expect(201);
+    expect(used.body.customer.id).toBe(owner.id);
   });
 });
 

@@ -1007,7 +1007,7 @@
     "useExisting": "Use this vehicle",
     "changeOwner": "Change owner",
     "match": {
-      "title": "Customer with this email exists",
+      "title": "Customer may already exist",
       "useExisting": "Use this customer",
       "createNew": "Create new anyway"
     }
