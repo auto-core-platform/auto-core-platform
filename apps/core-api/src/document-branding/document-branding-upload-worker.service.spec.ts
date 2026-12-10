@@ -1,8 +1,14 @@
+import { createHash } from 'node:crypto';
+import { Storage, type Bucket } from '@google-cloud/storage';
 import sharp from 'sharp';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
 import { DocumentBrandingPdfParser } from './document-branding-pdf-parser.js';
 import { DocumentBrandingUploadWorkerService } from './document-branding-upload-worker.service.js';
+
+function asBucket(stub: object): Bucket {
+  return stub as Bucket;
+}
 
 describe('DocumentBrandingUploadWorkerService', () => {
   const lease = new Date('2026-09-28T12:15:00.000Z');
@@ -29,10 +35,11 @@ describe('DocumentBrandingUploadWorkerService', () => {
   } as unknown as PrismaService;
   const storage = {
     readGeneration: jest.fn(),
-    storeImmutable: jest
+    storeImmutableOrAdopt: jest
       .fn()
       .mockResolvedValue({ bucket: 'private-branding', generation: '456' }),
     deleteGeneration: jest.fn(),
+    deleteObjectIfPresent: jest.fn().mockResolvedValue(undefined),
   } as unknown as DocumentBrandingAssetStorage;
   const pdfParser = {
     validateAndRasterize: jest.fn(),
@@ -58,7 +65,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
         .png()
         .toBuffer(),
     );
-    (storage.storeImmutable as jest.Mock).mockResolvedValue({
+    (storage.storeImmutableOrAdopt as jest.Mock).mockResolvedValue({
       bucket: 'private-branding',
       generation: '456',
     });
@@ -93,7 +100,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
         }),
       }),
     );
-    expect(storage.storeImmutable).toHaveBeenCalledWith(
+    expect(storage.storeImmutableOrAdopt).toHaveBeenCalledWith(
       expect.objectContaining({
         objectKey:
           'tenants/tenant-1/legal-entities/entity-1/document-branding/assets/asset-1.png',
@@ -137,7 +144,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
         }),
       }),
     );
-    expect(storage.storeImmutable).not.toHaveBeenCalled();
+    expect(storage.storeImmutableOrAdopt).not.toHaveBeenCalled();
   });
 
   it('reports pixel-limit PNGs as dimension failures and never publishes them', async () => {
@@ -166,7 +173,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
         }),
       }),
     );
-    expect(storage.storeImmutable).not.toHaveBeenCalled();
+    expect(storage.storeImmutableOrAdopt).not.toHaveBeenCalled();
   });
 
   it('rejects PNGs whose side exceeds the per-image limit', async () => {
@@ -194,7 +201,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
         }),
       }),
     );
-    expect(storage.storeImmutable).not.toHaveBeenCalled();
+    expect(storage.storeImmutableOrAdopt).not.toHaveBeenCalled();
   });
 
   it('fully decodes source PNGs before publishing the original bytes', async () => {
@@ -211,7 +218,7 @@ describe('DocumentBrandingUploadWorkerService', () => {
     await expect(service.validate('asset-1', 'tenant-1')).resolves.toEqual({
       state: 'REJECTED',
     });
-    expect(storage.storeImmutable).not.toHaveBeenCalled();
+    expect(storage.storeImmutableOrAdopt).not.toHaveBeenCalled();
   });
 
   it('resizes large logos to a 1024-pixel maximum side', async () => {
@@ -230,7 +237,8 @@ describe('DocumentBrandingUploadWorkerService', () => {
 
     await service.validate('asset-1', 'tenant-1');
 
-    const published = (storage.storeImmutable as jest.Mock).mock.calls[0][0];
+    const published = (storage.storeImmutableOrAdopt as jest.Mock).mock
+      .calls[0][0];
     await expect(sharp(published.bytes).metadata()).resolves.toEqual(
       expect.objectContaining({ width: 1024, height: 512 }),
     );
@@ -259,14 +267,14 @@ describe('DocumentBrandingUploadWorkerService', () => {
     expect(pdfParser.validateAndRasterize).toHaveBeenCalledWith(
       Buffer.from('%PDF-1.7 fixture'),
     );
-    expect(storage.storeImmutable).toHaveBeenCalledWith(
+    expect(storage.storeImmutableOrAdopt).toHaveBeenCalledWith(
       expect.objectContaining({
         bytes: Buffer.from('%PDF-1.7 fixture'),
         contentType: 'application/pdf',
         objectKey: expect.stringMatching(/asset-1\.pdf$/),
       }),
     );
-    expect(storage.storeImmutable).toHaveBeenCalledWith(
+    expect(storage.storeImmutableOrAdopt).toHaveBeenCalledWith(
       expect.objectContaining({
         bytes: Buffer.from('png'),
         contentType: 'image/png',
@@ -348,9 +356,9 @@ describe('DocumentBrandingUploadWorkerService', () => {
         updateMany.mock.invocationCallOrder[
           updateMany.mock.invocationCallOrder.length - 1
         ];
-      expect(applyDocumentSortForAsset.mock.invocationCallOrder[0]).toBeGreaterThan(
-        readyWriteOrder,
-      );
+      expect(
+        applyDocumentSortForAsset.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(readyWriteOrder);
     });
   });
 
@@ -394,5 +402,135 @@ describe('DocumentBrandingUploadWorkerService', () => {
       'tenants/tenant-1/legal-entities/entity-1/document-branding/assets/asset-1.png',
       '456',
     );
+  });
+
+  describe('leftover objects (AUT-1991)', () => {
+    const root =
+      'tenants/tenant-1/legal-entities/entity-1/document-branding/assets';
+
+    beforeEach(() => {
+      process.env.DOCUMENT_BRANDING_BUCKET = 'private-branding';
+    });
+    let restoreBucket: (() => void) | undefined;
+    afterEach(() => {
+      restoreBucket?.();
+      restoreBucket = undefined;
+      delete process.env.DOCUMENT_BRANDING_BUCKET;
+    });
+
+    it('ends READY with the existing generation when the first save fails with 412 and an identical object exists', async () => {
+      const file = {
+        save: jest
+          .fn()
+          .mockRejectedValue(Object.assign(new Error('412'), { code: 412 })),
+        getMetadata: jest.fn().mockImplementation(async () => {
+          const published = file.save.mock.calls[0][0] as Buffer;
+          return [
+            {
+              md5Hash: createHash('md5').update(published).digest('base64'),
+              generation: 900,
+            },
+          ];
+        }),
+        delete: jest.fn(),
+      };
+      const bucketSpy = jest
+        .spyOn(Storage.prototype, 'bucket')
+        .mockReturnValue(
+          asBucket({ file: jest.fn().mockReturnValue(file) }),
+        );
+      restoreBucket = () => bucketSpy.mockRestore();
+      const realStorage = new DocumentBrandingAssetStorage();
+      const quarantined = await sharp({
+        create: { width: 2, height: 3, channels: 4, background: '#ff0000' },
+      })
+        .png()
+        .toBuffer();
+      const adopting = new DocumentBrandingUploadWorkerService(
+        prisma,
+        {
+          readGeneration: jest.fn().mockResolvedValue(quarantined),
+          storeImmutableOrAdopt:
+            realStorage.storeImmutableOrAdopt.bind(realStorage),
+          deleteGeneration: jest.fn(),
+        } as never,
+        pdfParser,
+        {
+          scheduleDocumentSortForText,
+          classifyDocumentTextForOutcome,
+        } as never,
+        { getTraceId: () => undefined } as never,
+        { isLiveForTenant, applyDocumentSortForAsset } as never,
+      );
+
+      await expect(adopting.validate('asset-1', 'tenant-1')).resolves.toEqual({
+        state: 'READY',
+      });
+      expect(file.save).toHaveBeenCalledTimes(1);
+      expect(file.delete).not.toHaveBeenCalled();
+      expect(updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: 'READY',
+            object_generation: '900',
+          }),
+        }),
+      );
+    });
+
+    it('removes both fixed keys when a validation failure rejects the asset', async () => {
+      (storage.readGeneration as jest.Mock).mockResolvedValue(
+        Buffer.from('not a png'),
+      );
+      await expect(service.validate('asset-1', 'tenant-1')).resolves.toEqual({
+        state: 'REJECTED',
+      });
+      expect(storage.deleteObjectIfPresent).toHaveBeenCalledWith(
+        'private-branding',
+        `${root}/asset-1.png`,
+      );
+      expect(storage.deleteObjectIfPresent).toHaveBeenCalledWith(
+        'private-branding',
+        `${root}/asset-1-page1.png`,
+      );
+    });
+
+    it('removes both fixed keys when retries are exhausted and still throws the original error', async () => {
+      const error = new Error('precondition failed');
+      findFirst.mockResolvedValue({ ...asset, validation_attempt_count: 2 });
+      (storage.storeImmutableOrAdopt as jest.Mock).mockRejectedValue(error);
+      (storage.deleteObjectIfPresent as jest.Mock).mockRejectedValueOnce(
+        new Error('delete failed'),
+      );
+
+      await expect(service.validate('asset-1', 'tenant-1')).rejects.toBe(error);
+
+      expect(updateMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            state: 'REJECTED',
+            failure_code: 'VALIDATION_RETRIES_EXHAUSTED',
+          }),
+        }),
+      );
+      expect(storage.deleteObjectIfPresent).toHaveBeenCalledWith(
+        'private-branding',
+        `${root}/asset-1.png`,
+      );
+      expect(storage.deleteObjectIfPresent).toHaveBeenCalledWith(
+        'private-branding',
+        `${root}/asset-1-page1.png`,
+      );
+    });
+
+    it('does not delete leftovers while retries remain', async () => {
+      (storage.storeImmutableOrAdopt as jest.Mock).mockRejectedValue(
+        new Error('transient'),
+      );
+      await expect(service.validate('asset-1', 'tenant-1')).rejects.toThrow(
+        'transient',
+      );
+      expect(storage.deleteObjectIfPresent).not.toHaveBeenCalled();
+    });
   });
 });

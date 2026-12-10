@@ -1049,7 +1049,12 @@
       "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
-    }
+    },
+    "existingCustomer": "Bestehender Kunde",
+    "searchCustomer": "Kunde suchen (Name, Telefon)",
+    "noCustomers": "Keine Kunden gefunden.",
+    "changeCustomer": "Ändern",
+    "customerRequired": "Kunde wählen"
   },
   "startService": {
     "title": "Service starten",
@@ -1264,6 +1269,7 @@
     "service": "Service",
     "noResults": "Keine Treffer.",
     "registerNew": "Neues Fahrzeug anlegen",
+    "addVehicle": "+ Fahrzeug",
     "orderScheduled": "Termin {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
     "openOrder": "Auftrag öffnen",
