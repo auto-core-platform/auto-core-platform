@@ -193,6 +193,7 @@
     "ESTIMATE_NO_LINES": "Der Kostenvoranschlag braucht mindestens eine Arbeits- oder Teilezeile.",
     "ESTIMATE_PDF_NOT_SENT": "Nur eine gesendete Kostenvoranschlagsversion hat ein PDF.",
     "ESTIMATE_PDF_NOT_STORED": "Das Kostenvoranschlags-PDF konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "ESTIMATE_PREVIEW_NOT_DRAFT": "Nur ein Entwurf hat eine Vorschau. Die gesendete Version hat ein PDF.",
     "ESTIMATE_REACTION_MISMATCH": "Die Reaktion des Kunden passt nicht zur gewählten Entscheidung.",
     "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
     "ESTIMATE_SEND_CHANNEL_UNSUPPORTED": "Für den Versand von Kostenvoranschlägen wird nur der E-Mail-Kanal unterstützt.",

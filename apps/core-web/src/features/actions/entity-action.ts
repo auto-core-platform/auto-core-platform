@@ -88,6 +88,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderReviseAndSendEstimate: 'workOrder.reviseAndSendEstimate',
   workOrderSendEstimate: 'workOrder.sendEstimate',
   workOrderRecordEstimateDecision: 'workOrder.recordEstimateDecision',
+  workOrderPreviewEstimate: 'workOrder.previewEstimate',
   workOrderDownloadEstimatePdf: 'workOrder.downloadEstimatePdf',
   warrantyClaimPrint: 'warrantyClaim.print',
   warrantyClaimSubmit: 'warrantyClaim.submit',

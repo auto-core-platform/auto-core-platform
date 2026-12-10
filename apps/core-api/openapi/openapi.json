@@ -11412,6 +11412,36 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/preview": {
+      "get": {
+        "operationId": "WorkshopEstimateController_getPreview",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimatePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks/resume-waiting": {
       "post": {
         "operationId": "WorkshopWaitingTasksController_resumeWaitingTasks",
@@ -45600,6 +45630,18 @@
           "amount_quoted_gross",
           "customer_reaction",
           "note"
+        ]
+      },
+      "WorkshopEstimatePreviewDto": {
+        "type": "object",
+        "properties": {
+          "html": {
+            "type": "string",
+            "description": "Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame."
+          }
+        },
+        "required": [
+          "html"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {

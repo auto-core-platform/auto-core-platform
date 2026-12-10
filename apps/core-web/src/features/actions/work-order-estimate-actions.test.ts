@@ -126,7 +126,10 @@ describe('work order estimate registry actions', () => {
     const draftRecord = makeRecord({
       estimate: makeEstimate([makeVersion({ status: 'DRAFT' })]),
     })
-    expect(visibleIds('SALES', draftRecord)).toEqual([ENTITY_ACTION_IDS.workOrderSendEstimate])
+    expect(visibleIds('SALES', draftRecord)).toEqual([
+      ENTITY_ACTION_IDS.workOrderSendEstimate,
+      ENTITY_ACTION_IDS.workOrderPreviewEstimate,
+    ])
 
     const sentRecord = makeRecord({
       estimate: makeEstimate([makeVersion({ status: 'SENT' })]),
@@ -176,6 +179,12 @@ describe('work order estimate registry actions', () => {
     ])
   })
 
+  it('offers previewEstimate only for a draft, never for a sent version', () => {
+    const sentRecord = makeRecord({ estimate: makeEstimate([makeVersion({ status: 'SENT' })]) })
+    expect(visibleIds('SALES', sentRecord)).not.toContain(ENTITY_ACTION_IDS.workOrderPreviewEstimate)
+    expect(visibleIds('TECH', makeRecord({ estimate: makeEstimate([makeVersion({ status: 'DRAFT' })]) }))).toEqual([])
+  })
+
   it('drops the revise-and-send and notice actions once a sent version covers the current total', () => {
     const coveredRecord = makeRecord({
       estimate: makeEstimate(
@@ -221,6 +230,7 @@ describe('work order estimate registry actions', () => {
       reviseAndSendEstimate: vi.fn(),
       sendEstimate: vi.fn(),
       recordEstimateDecision: vi.fn(),
+      previewEstimate: vi.fn(),
       downloadEstimatePdf: vi.fn(),
     }
     const record = makeRecord()
@@ -235,6 +245,7 @@ describe('work order estimate registry actions', () => {
       [ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate, handlers.reviseAndSendEstimate],
       [ENTITY_ACTION_IDS.workOrderSendEstimate, handlers.sendEstimate],
       [ENTITY_ACTION_IDS.workOrderRecordEstimateDecision, handlers.recordEstimateDecision],
+      [ENTITY_ACTION_IDS.workOrderPreviewEstimate, handlers.previewEstimate],
       [ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf, handlers.downloadEstimatePdf],
     ]
 

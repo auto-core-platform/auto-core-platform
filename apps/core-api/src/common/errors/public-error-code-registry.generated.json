@@ -780,6 +780,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_PREVIEW_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_REACTION_MISMATCH": {
       "public": true,
       "params": []
