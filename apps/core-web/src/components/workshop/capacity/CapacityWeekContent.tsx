@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
+import { CapacityReadOnlyContext } from '@/features/workshop/capacity/capacity-read-only'
 import { CapacityMechanicGrid } from './CapacityMechanicGrid'
 import { CapacityWeekView } from './CapacityWeekView'
 import { FreeSlotSearch } from './FreeSlotSearch'
@@ -12,20 +13,23 @@ export type CapacityView = 'bay' | 'mechanic'
 type CapacityWeekContentProps = {
   week: WorkshopCapacityWeek
   view: CapacityView
-  /** Another week is loading: keep the shown one, dimmed. */
-  isBusy: boolean
+  /** Another site than the active one is viewed: no order links, no free-slot search, no bay settings. */
+  readOnly: boolean
+  isPlaceholderData: boolean
 }
 
-function NoBays() {
+function NoBays({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation('workshop')
   return (
     <Empty className="rounded-xl border">
       <EmptyDescription>{t('capacity.page.noBays')}</EmptyDescription>
-      <EmptyContent>
-        <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
-          <Link to="/settings/bays">{t('capacity.page.openBaySettings')}</Link>
-        </Button>
-      </EmptyContent>
+      {readOnly ? null : (
+        <EmptyContent>
+          <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
+            <Link to="/settings/bays">{t('capacity.page.openBaySettings')}</Link>
+          </Button>
+        </EmptyContent>
+      )}
     </Empty>
   )
 }
@@ -46,14 +50,17 @@ function MechanicView({ week }: { week: WorkshopCapacityWeek }) {
 }
 
 /** Free-slot search plus the week grid of the chosen view: bays (default) or mechanics. */
-export function CapacityWeekContent({ week, view, isBusy }: CapacityWeekContentProps) {
-  if (view === 'bay' && week.bays.length === 0) return <NoBays />
+export function CapacityWeekContent({ week, view, readOnly, isPlaceholderData }: CapacityWeekContentProps) {
+  if (view === 'bay' && week.bays.length === 0) return <NoBays readOnly={readOnly} />
   return (
-    <>
-      <FreeSlotSearch bays={week.bays} />
-      <div aria-busy={isBusy} className={isBusy ? 'opacity-50 transition-opacity' : undefined}>
+    <CapacityReadOnlyContext.Provider value={readOnly}>
+      {readOnly ? null : <FreeSlotSearch bays={week.bays} />}
+      <div
+        aria-busy={isPlaceholderData}
+        className={isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
+      >
         {view === 'bay' ? <CapacityWeekView week={week} /> : <MechanicView week={week} />}
       </div>
-    </>
+    </CapacityReadOnlyContext.Provider>
   )
 }

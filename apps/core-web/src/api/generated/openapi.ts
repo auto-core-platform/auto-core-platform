@@ -2569,7 +2569,7 @@ export interface paths {
         };
         /**
          * Read a sent estimate by its approval link
-         * @description Repeatable and read-only. It never consumes the token. Answers only while the estimate can still be decided.
+         * @description Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.
          */
         get: operations["PublicEstimateApprovalController_read"];
         put?: never;
@@ -7939,6 +7939,23 @@ export interface paths {
         };
         /** Open (held) booking requests of the active site */
         get: operations["OnlineBookingRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview the customer and vehicle an accept would use */
+        get: operations["OnlineBookingRequestsController_match"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13446,10 +13463,10 @@ export interface components {
             data: components["schemas"]["WorkshopEstimateResponseDto"][];
         };
         WorkshopOrderCommunicationDto: {
-            /** @description Outbox row id for an estimate email, approval id for a customer decision, overrun record id for an overrun notice. */
+            /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "READY_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -13469,6 +13486,8 @@ export interface components {
              * @enum {string|null}
              */
             decision: "APPROVED" | "DECLINED" | null;
+            /** @description Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown. */
+            actor_name: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -19058,9 +19077,36 @@ export interface components {
             slotStartAt: string;
             slotEndAt: string;
             holdExpiresAt: string;
+            /** @enum {string} */
+            customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
+            /** @enum {string} */
+            vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
         };
         BookingRequestListResponseDto: {
             items: components["schemas"]["BookingRequestListItemDto"][];
+        };
+        BookingMatchCustomerDto: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email: string | null;
+            phone: string | null;
+            blockLevel: string;
+        };
+        BookingMatchVehicleDto: {
+            id: string;
+            plate: string | null;
+            label: string | null;
+            customerId: string | null;
+        };
+        BookingRequestMatchResponseDto: {
+            /** @enum {string} */
+            customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
+            customer: components["schemas"]["BookingMatchCustomerDto"] | null;
+            candidates: components["schemas"]["BookingMatchCustomerDto"][];
+            /** @enum {string} */
+            vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            vehicle: components["schemas"]["BookingMatchVehicleDto"] | null;
         };
         BookingRequestHistoryItemDto: {
             id: string;
@@ -19090,6 +19136,8 @@ export interface components {
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
+            /** @description Explicit choice to create a new customer although candidates exist; ignored when customerId is set. */
+            createCustomer?: boolean;
             /**
              * Format: uuid
              * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
@@ -25095,7 +25143,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The link has expired or was used. */
+            /** @description The link or estimate expired, or a new version replaced the estimate. */
             410: {
                 headers: {
                     [name: string]: unknown;
@@ -25448,6 +25496,8 @@ export interface operations {
     WorkshopController_getCapacityWeek: {
         parameters: {
             query?: {
+                /** @description View filter: show this site instead of the active site. The caller needs an active membership of the site (403 otherwise). The stored active site is never changed. */
+                siteId?: string;
                 /** @description Any date in the wanted week; the server snaps it to that ISO week Monday. Defaults to the week containing today in the site timezone. */
                 weekStart?: string;
             };
@@ -35577,6 +35627,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestMatchResponseDto"];
                 };
             };
         };

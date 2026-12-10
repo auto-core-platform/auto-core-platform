@@ -822,6 +822,7 @@ VALUES
   ('workshop_estimate_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_versions', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_versions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_estimate_versions', 'users', 'sent_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_estimate_versions', 'workshop_estimates', 'tenant_id,estimate_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimates', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimates', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
