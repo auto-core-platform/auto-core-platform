@@ -226,6 +226,9 @@
       "followUpWeek": "In 1 Woche",
       "followUpClear": "Entfernen"
     },
+    "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
+    "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
+    "unknownHintAction": "Nachpflegen",
     "followUpAria": "Wiedervorlage filtern",
     "followUpAll": "Wiedervorlage: Alle",
     "followUpDue": "Wiedervorlage fällig",
@@ -532,6 +535,14 @@
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}",
+    "selected": "{{count}} ausgewählt",
+    "bulk": {
+      "markDone": "Ausgewählte erledigen",
+      "partial_one": "Der Hinweis konnte nicht abgeschlossen werden.",
+      "partial_other": "{{failed}} von {{count}} Hinweisen konnten nicht abgeschlossen werden.",
+      "done_one": "{{count}} Hinweis abgeschlossen.",
+      "done_other": "{{count}} Hinweise abgeschlossen."
+    },
     "openOrder": "Offener Auftrag {{number}} ({{status}})",
     "addToOrder": "Zum Auftrag hinzufügen",
     "addSelected": "Markierte hinzufügen ({{count}})",

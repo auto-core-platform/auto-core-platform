@@ -1556,4 +1556,182 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       expect(errors).toEqual([])
     })
   })
+
+  test.describe('AUT-2007 add loaner vehicle dialog', () => {
+    const customerGolf = {
+      id: 'veh-customer-golf',
+      make: 'VW',
+      model: 'Golf',
+      year: 2019,
+      plate: 'W-12345AB',
+      customer_id: 'cust-max',
+      customer: { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' },
+    }
+    const houseIbiza = {
+      id: 'veh-house-ibiza',
+      make: 'Seat',
+      model: 'Ibiza',
+      year: 2023,
+      plate: 'W-HAUS 1',
+      customer_id: null,
+      customer: null,
+    }
+
+    async function mockSearch(page: Page, vehicles: unknown[]) {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: { vehicles, customers: [] },
+            meta: { total: vehicles.length, page: 1, limit: 20, totalPages: 1 },
+          }),
+        }),
+      )
+    }
+
+    function mockFleetCreate(page: Page, onPost: (body: Record<string, unknown>) => void) {
+      return page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        onPost(route.request().postDataJSON())
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockFleet[0], id: 'loaner-new' }) })
+      })
+    }
+
+    async function openAddDialog(page: Page) {
+      await page.goto('/workshop/loaner-vehicles')
+      await page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true }).first().click()
+      const dialog = page.getByRole('dialog', { name: 'Ersatzfahrzeug hinzufügen' })
+      await expect(dialog).toBeVisible()
+      return dialog
+    }
+
+    test('customer vehicle is not selectable in the search (de, desktop)', async ({ page }, testInfo) => {
+      const problems = trackErrors(page)
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [customerGolf])
+      const dialog = await openAddDialog(page)
+
+      await dialog.getByLabel('Fahrzeug suchen').fill('W-12345')
+
+      await expect(dialog.getByTestId('loaner-customer-vehicles-hidden')).toHaveText('1 Kundenfahrzeug ausgeblendet')
+      await expect(dialog.getByText('Kein Hausfahrzeug gefunden.')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: /W-12345AB/ })).toHaveCount(0)
+      expect(problems).toEqual([])
+      await testInfo.attach('loaner-add-customer-vehicle-hidden-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('house vehicle is offered next to a hidden customer vehicle and saved (de, desktop)', async ({ page }, testInfo) => {
+      const problems = trackErrors(page)
+      let posted: Record<string, unknown> | null = null
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [customerGolf, houseIbiza])
+      await mockFleetCreate(page, (body) => {
+        posted = body
+      })
+      const dialog = await openAddDialog(page)
+
+      await dialog.getByLabel('Fahrzeug suchen').fill('W-')
+      await expect(dialog.getByRole('button', { name: /W-12345AB/ })).toHaveCount(0)
+      await dialog.getByRole('button', { name: /Seat Ibiza/ }).click()
+      await expect(dialog.getByText('Ausgewählt:')).toBeVisible()
+      await testInfo.attach('loaner-add-house-vehicle-selected-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+      await expect(dialog).toBeHidden()
+      expect(posted).toEqual({ vehicleId: 'veh-house-ibiza', displayName: 'Seat Ibiza' })
+      expect(problems).toEqual([])
+    })
+
+    test('new house vehicle is created directly in the dialog (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const problems = trackErrors(page)
+      let createdVehicle: Record<string, unknown> | null = null
+      let posted: Record<string, unknown> | null = null
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        createdVehicle = route.request().postDataJSON()
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'veh-new', make: 'Skoda', model: 'Fabia', year: 2024 }) })
+      })
+      await mockFleetCreate(page, (body) => {
+        posted = body
+      })
+      const dialog = await openAddDialog(page)
+
+      await dialog.getByRole('button', { name: 'Neues Hausfahrzeug anlegen' }).click()
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect(dialog.getByText('Pflichtfeld')).toHaveCount(2)
+      await expect(dialog.getByText('Jahr zwischen 1900 und 2100')).toBeVisible()
+      await testInfo.attach('loaner-add-new-vehicle-required-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await dialog.getByLabel('Kennzeichen').fill('W-NEU 1')
+      await dialog.getByLabel('FIN').fill('TMBJJ7NS0P1234567')
+      await dialog.getByLabel('Marke').fill('Skoda')
+      await dialog.getByLabel('Modell').fill('Fabia')
+      await dialog.getByLabel('Baujahr').fill('2024')
+      await testInfo.attach('loaner-add-new-vehicle-filled-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+      await expect(dialog).toBeHidden()
+      expect(createdVehicle).toEqual({
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2024,
+        plate: 'W-NEU 1',
+        vin: 'TMBJJ7NS0P1234567',
+      })
+      expect(posted).toEqual({ vehicleId: 'veh-new', displayName: 'Skoda Fabia' })
+      expect(problems).toEqual([])
+    })
+
+    test('server refusal for a customer vehicle shows the holder (error state, de, desktop)', async ({ page }, testInfo) => {
+      await setupLoanerRoutes(page)
+      await mockSearch(page, [houseIbiza])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        await route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 400,
+            code: 'LOANER_VEHICLE_CUSTOMER_OWNED',
+            message: 'owned',
+            ownerName: 'Max Mustermann',
+          }),
+        })
+      })
+      const dialog = await openAddDialog(page)
+
+      await dialog.getByLabel('Fahrzeug suchen').fill('W-')
+      await dialog.getByRole('button', { name: /Seat Ibiza/ }).click()
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+      const toast = await expectMountedToast(page, 'Fahrzeug gehört Max Mustermann')
+      await expect(dialog).toBeVisible()
+      await attachToastShots(page, testInfo, toast, 'loaner-add-customer-owned-refused-de-desktop')
+    })
+  })
 })

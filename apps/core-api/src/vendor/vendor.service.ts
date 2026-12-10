@@ -85,6 +85,28 @@ function assertValidPaymentTerms(terms: {
   }
 }
 
+/** Link types that block deleting a vendor (tenant-wide). */
+export const VENDOR_LINKED_COUNT_SELECT = {
+  purchase_orders: true,
+  purchase_invoices: true,
+  vehicle_purchases: true,
+  vendorArticles: true,
+} as const;
+
+export function sumLinkedRecords(count: {
+  purchase_orders: number;
+  purchase_invoices: number;
+  vehicle_purchases: number;
+  vendorArticles: number;
+}): number {
+  return (
+    count.purchase_orders +
+    count.purchase_invoices +
+    count.vehicle_purchases +
+    count.vendorArticles
+  );
+}
+
 export type VendorContactInput = {
   name: string;
   role?: string | null;
@@ -384,12 +406,13 @@ export class VendorService {
         supportedBrands: true;
         purchase_invoices: true;
       };
-    }>
+    }> & { linked_records_count: number }
   > {
     const tenantId = await this.tenantContext.getTenantId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
+        _count: { select: VENDOR_LINKED_COUNT_SELECT },
         supportedBrands: true,
         purchase_invoices: {
           orderBy: { createdAt: 'desc' },
@@ -400,7 +423,8 @@ export class VendorService {
     if (!vendor) {
       throw new NotFoundException(`Vendor ${id} not found`);
     }
-    return vendor;
+    const { _count, ...rest } = vendor;
+    return { ...rest, linked_records_count: sumLinkedRecords(_count) };
   }
 
   /** Open (not completed) orders of the vendor at the caller's authorized sites, newest first, paged. */

@@ -22,19 +22,7 @@ export type LoanerVehicleListResponse = {
 
 export type CreateLoanerVehiclePayload = components['schemas']['CreateLoanerVehicleDto']
 
-export type LoanerBooking = components['schemas']['LoanerBookingResponseDto'] & {
-  customer?: {
-    id: string
-    firstName: string
-    lastName: string
-    companyName: string | null
-  }
-  loanerVehicle?: {
-    id: string
-    displayName: string
-    siteId: string
-  }
-}
+export type LoanerBooking = components['schemas']['LoanerBookingResponseDto']
 
 export type LoanerBookingListResponse = {
   data: LoanerBooking[]

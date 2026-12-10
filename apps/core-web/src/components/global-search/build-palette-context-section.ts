@@ -469,7 +469,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!purchaseOrder || !runContext) return []
   const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
+    [actions.markAsSent, actions.send, actions.createBill, actions.receive, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove],
     input.access,
     purchaseOrder,
     runContext,

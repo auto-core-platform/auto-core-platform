@@ -47,7 +47,12 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
-import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions, createVehicleNoticeActions } from './vehicle-notice-actions'
+import {
+  createOpenCampaignsBulkActions,
+  createOpenCampaignsPagerActions,
+  createOpenCampaignsPlanningActions,
+  createVehicleNoticeActions,
+} from './vehicle-notice-actions'
 import {
   createGewaehrleistungFollowUpAction,
   createVehiclePickerlContactAction,
@@ -181,6 +186,7 @@ describe('entity action registry helpers', () => {
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsBulkActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPlanningActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
@@ -247,6 +253,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).filterOverdue,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).send,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
