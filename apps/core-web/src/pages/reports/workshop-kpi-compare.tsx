@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { WorkshopKpiReport, WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
+import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { formatKpiPeriod } from './workshop-kpi-format'
 
 export type KpiCompareMode = 'previous' | 'year' | 'off'
 export type KpiDeltaMetric = 'utilisation' | 'productivity' | 'sold' | 'laborNet'
@@ -93,5 +95,23 @@ export function KpiDelta({ metric, diff }: { metric: KpiDeltaMetric; diff: numbe
       {formatDelta(metric, rounded)}
       {unit}
     </span>
+  )
+}
+
+/** Comparison mode plus the second report query for the comparison range (off by default when the range is invalid). */
+export function useKpiComparison(filters: { siteId: string; from: string; to: string; groupBy: 'mechanic' | 'week' | 'month' }) {
+  const [compare, setCompare] = useState<KpiCompareMode>('previous')
+  const range = compareRange(compare, filters.from, filters.to)
+  const query = useWorkshopKpiReport({ ...filters, from: range?.from ?? '', to: range?.to ?? '' }, range != null)
+  return { compare, setCompare, range, previousReport: range ? query.data : undefined }
+}
+
+export function KpiCompareRangeNote({ range }: { range: { from: string; to: string } | null }) {
+  const { t } = useTranslation('reports')
+  if (!range) return null
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="kpi-compare-range">
+      {t('workshopKpi.compare.range', { range: formatKpiPeriod(`${range.from} – ${range.to}`) })}
+    </p>
   )
 }
