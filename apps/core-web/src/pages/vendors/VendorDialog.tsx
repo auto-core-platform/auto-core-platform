@@ -13,9 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-
-export const VENDOR_NAME_MAX_LENGTH = 200
-export const VENDOR_ACCOUNT_NUMBER_MAX_LENGTH = 50
+import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
 
 function blankFieldError(show: boolean, value: string, message: string): string | null {
     return show && !value.trim() ? message : null
@@ -107,8 +105,13 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
         setShowErrors(false)
     }
 
+    const handleOpenChange = (next: boolean) => {
+        if (!next) setShowErrors(false)
+        onOpenChange(next)
+    }
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{t('vendors.dialog.title')}</DialogTitle>

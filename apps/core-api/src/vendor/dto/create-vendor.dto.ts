@@ -12,18 +12,27 @@ import {
 } from 'class-validator';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 
+export const VENDOR_TEXT_ERROR_CODES = {
+  summary: 'VENDOR_VALIDATION_FAILED',
+  blank: 'VENDOR_FIELD_BLANK',
+  tooLong: 'VENDOR_FIELD_TOO_LONG',
+};
+
 export const VENDOR_NAME_MAX_LENGTH = 200;
 export const VENDOR_ACCOUNT_NUMBER_MAX_LENGTH = 50;
 
 export class CreateVendorDto {
-  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH)
+  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
   name!: string;
 
   @IsEmail()
   @IsNotEmpty()
   email!: string;
 
-  @TrimmedNonEmptyString(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
+  @TrimmedNonEmptyString(
+    VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
+    VENDOR_TEXT_ERROR_CODES,
+  )
   accountNumber!: string;
 
   @IsArray()

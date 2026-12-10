@@ -119,3 +119,32 @@ describe('vendor name save (ADR-0036 R1)', () => {
     ])
   })
 })
+
+describe('vendor name and account number validation (AUT-1834)', () => {
+  const errors = deFinance.vendors.dialog.errors
+  const puts = () => vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'PUT')
+
+  it.each([
+    ['name', 'Alt', deFinance.vendors.detail.vendorNameAria, '   ', errors.nameRequired],
+    ['name', 'Alt', deFinance.vendors.detail.vendorNameAria, 'Z'.repeat(201), errors.nameTooLong.replace('{{max}}', '200')],
+    ['account number', '70001', deFinance.vendors.detail.accountNumberAria, '  ', errors.accountNumberRequired],
+    [
+      'account number',
+      '70001',
+      deFinance.vendors.detail.accountNumberAria,
+      'Z'.repeat(51),
+      errors.accountNumberTooLong.replace('{{max}}', '50'),
+    ],
+  ])('shows a field error for a blank or too long %s and sends nothing', async (_field, current, aria, value, message) => {
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    fireEvent.click(screen.getByRole('button', { name: current }))
+    const input = screen.getByLabelText(aria)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(puts()).toEqual([])
+  })
+})

@@ -768,7 +768,9 @@
       "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
       "errors": {
         "nameRequired": "Name must not be blank",
-        "accountNumberRequired": "Account number must not be blank"
+        "accountNumberRequired": "Account number must not be blank",
+        "nameTooLong": "Name must be at most {{max}} characters",
+        "accountNumberTooLong": "Account number must be at most {{max}} characters"
       }
     }
   },

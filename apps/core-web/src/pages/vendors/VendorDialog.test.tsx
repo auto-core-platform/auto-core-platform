@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import deFinance from '../../../../../locales/de/finance.json'
 import enFinance from '../../../../../locales/en/finance.json'
-import { VendorDialog, VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './VendorDialog'
+import { VendorDialog } from './VendorDialog'
+import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 
@@ -52,6 +53,8 @@ describe('VendorDialog text validation (AUT-1834)', () => {
     expect(enFinance.vendors.dialog.errors).toEqual({
       nameRequired: 'Name must not be blank',
       accountNumberRequired: 'Account number must not be blank',
+      nameTooLong: 'Name must be at most {{max}} characters',
+      accountNumberTooLong: 'Account number must be at most {{max}} characters',
     })
   })
 })

@@ -768,7 +768,9 @@
       "createUnconfirmed": "Lieferant nicht bestätigt. Bitte prüfen Sie die Lieferantenliste, bevor Sie ihn erneut anlegen.",
       "errors": {
         "nameRequired": "Name darf nicht leer sein",
-        "accountNumberRequired": "Kontonummer darf nicht leer sein"
+        "accountNumberRequired": "Kontonummer darf nicht leer sein",
+        "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
       }
     }
   },

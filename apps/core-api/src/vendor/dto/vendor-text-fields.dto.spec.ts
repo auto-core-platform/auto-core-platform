@@ -23,26 +23,68 @@ describe('Vendor DTO text fields (AUT-1834)', () => {
     expect(created.accountNumber).toBe('K-1');
     const updated = (await validate(UpdateVendorDto, {
       name: '  Bosch ',
+      accountNumber: ' K-2 ',
     })) as UpdateVendorDto;
     expect(updated.name).toBe('Bosch');
+    expect(updated.accountNumber).toBe('K-2');
   });
 
+  const BLANK = 'VENDOR_FIELD_BLANK';
+  const TOO_LONG = 'VENDOR_FIELD_TOO_LONG';
+  const bodyOf = async (metatype: new () => object, body: unknown) => {
+    try {
+      await validate(metatype, body);
+    } catch (error) {
+      return (error as BadRequestException).getResponse();
+    }
+    throw new Error('expected a 400');
+  };
+
   it.each([
-    ['whitespace name', { name: '   ' }],
-    ['whitespace accountNumber', { accountNumber: '  ' }],
-    ['empty name', { name: '' }],
-    ['too long name', { name: 'Z'.repeat(VENDOR_NAME_MAX_LENGTH + 1) }],
+    ['whitespace name', { name: '   ' }, 'name', BLANK],
+    [
+      'whitespace accountNumber',
+      { accountNumber: '  ' },
+      'accountNumber',
+      BLANK,
+    ],
+    ['empty name', { name: '' }, 'name', BLANK],
+    [
+      'too long name',
+      { name: 'Z'.repeat(VENDOR_NAME_MAX_LENGTH + 1) },
+      'name',
+      TOO_LONG,
+    ],
     [
       'too long accountNumber',
       { accountNumber: 'Z'.repeat(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH + 1) },
+      'accountNumber',
+      TOO_LONG,
     ],
-    ['5000 char name', { name: 'Z'.repeat(5000) }],
-  ])('rejects %s with 400 on create and update', async (_n, patch) => {
-    await expect(
-      validate(CreateVendorDto, { ...valid, ...patch }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(validate(UpdateVendorDto, patch)).rejects.toBeInstanceOf(
-      BadRequestException,
+    ['5000 char name', { name: 'Z'.repeat(5000) }, 'name', TOO_LONG],
+  ])(
+    'rejects %s with 400, code and field issue on create and update',
+    async (_n, patch, field, code) => {
+      const expected = {
+        code: 'VENDOR_VALIDATION_FAILED',
+        field_issues: [{ field, code }],
+      };
+      expect(await bodyOf(CreateVendorDto, { ...valid, ...patch })).toEqual(
+        expect.objectContaining(expected),
+      );
+      expect(await bodyOf(UpdateVendorDto, patch)).toEqual(
+        expect.objectContaining(expected),
+      );
+    },
+  );
+
+  it('reports a missing name as blank only, not as too long', async () => {
+    expect(
+      await bodyOf(CreateVendorDto, { email: 'a@b.at', accountNumber: 'K-1' }),
+    ).toEqual(
+      expect.objectContaining({
+        field_issues: [{ field: 'name', code: BLANK }],
+      }),
     );
   });
 

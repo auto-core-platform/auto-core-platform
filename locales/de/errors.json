@@ -826,6 +826,8 @@
     "VEHICLE_YEAR_OUT_OF_RANGE": "Baujahr muss zwischen 1900 und dem nächsten Jahr liegen.",
     "VENDOR_BIC_INVALID": "BIC ungültig, z. B. BKAUATWW.",
     "VENDOR_COUNTRY_INVALID": "Das Land ist ungültig. Zweistelligen Code wie AT oder DE eingeben.",
+    "VENDOR_FIELD_BLANK": "Das Feld darf nicht leer sein.",
+    "VENDOR_FIELD_TOO_LONG": "Der Wert ist zu lang.",
     "VENDOR_HAS_LINKED_RECORDS": "Lieferant kann nicht gelöscht werden. Verknüpft – Bestellungen: {{purchaseOrders}}, Eingangsrechnungen: {{purchaseInvoices}}, Fahrzeugankäufe: {{vehiclePurchases}}, Artikelzuordnungen: {{vendorArticles}}.",
     "VENDOR_IBAN_INVALID": "IBAN ungültig (Prüfziffer).",
     "VENDOR_VALIDATION_FAILED": "Einige Felder sind ungültig.",

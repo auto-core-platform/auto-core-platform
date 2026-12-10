@@ -14,10 +14,11 @@ import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty
 import {
   VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
   VENDOR_NAME_MAX_LENGTH,
+  VENDOR_TEXT_ERROR_CODES,
 } from './create-vendor.dto.js';
 
 export class UpdateVendorDto {
-  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH)
+  @TrimmedNonEmptyString(VENDOR_NAME_MAX_LENGTH, VENDOR_TEXT_ERROR_CODES)
   @IsOptional()
   name?: string;
 
@@ -26,7 +27,10 @@ export class UpdateVendorDto {
   @IsOptional()
   email?: string;
 
-  @TrimmedNonEmptyString(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH)
+  @TrimmedNonEmptyString(
+    VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
+    VENDOR_TEXT_ERROR_CODES,
+  )
   @IsOptional()
   accountNumber?: string;
 
