@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/format'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import type { WorkshopSearchResponse } from '@/api/types'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { IntakeWriteGate } from './IntakeWriteGate'
 
 export type IntakeActiveOrder = NonNullable<
@@ -42,6 +43,7 @@ interface IntakeVehicleActionProps {
   idleLabel: string
   variant?: 'default' | 'outline'
   className?: string
+  actionId?: string
   onStart: () => void
 }
 
@@ -53,6 +55,7 @@ export function IntakeVehicleAction({
   idleLabel,
   variant,
   className,
+  actionId = ENTITY_ACTION_IDS.vehicleStartService,
   onStart,
 }: IntakeVehicleActionProps) {
   const { t } = useTranslation('workshop')
@@ -66,7 +69,7 @@ export function IntakeVehicleAction({
   }
   return (
     <IntakeWriteGate allowed={canCreateOrder}>
-      <Button data-action-id="vehicle.startService" size="sm" variant={variant} className={buttonClass} onClick={onStart} disabled={disabled}>
+      <Button data-action-id={actionId} size="sm" variant={variant} className={buttonClass} onClick={onStart} disabled={disabled}>
         {order ? null : <Wrench className="mr-2 h-3 w-3" />}
         {order ? t('intakeDashboard.acceptAppointment') : idleLabel}
       </Button>

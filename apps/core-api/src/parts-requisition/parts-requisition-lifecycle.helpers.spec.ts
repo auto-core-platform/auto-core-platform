@@ -44,9 +44,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
     });
 
     it('throws UnprocessableEntityException when duplicate IDs exist', () => {
-      expect(() =>
-        assertUniqueSelections(['id-1', 'id-2', 'id-1']),
-      ).toThrow(UnprocessableEntityException);
+      expect(() => assertUniqueSelections(['id-1', 'id-2', 'id-1'])).toThrow(
+        UnprocessableEntityException,
+      );
     });
   });
 
@@ -119,7 +119,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
       // consumed = 2, active remaining commitment = 5 - 2 = 3. Total committed = 5.
       // Line quantity is 10. Requesting 5 should fit.
       expect(() =>
-        assertLineAllocationFits(lineQuantity, reservations, new Prisma.Decimal(5)),
+        assertLineAllocationFits(
+          lineQuantity,
+          reservations,
+          new Prisma.Decimal(5),
+        ),
       ).not.toThrow();
     });
 
@@ -143,7 +147,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
       // consumed = 2, remaining = 8 - 2 = 6. Total = 8.
       // Requesting 3 would make total 11 > 10.
       expect(() =>
-        assertLineAllocationFits(lineQuantity, reservations, new Prisma.Decimal(3)),
+        assertLineAllocationFits(
+          lineQuantity,
+          reservations,
+          new Prisma.Decimal(3),
+        ),
       ).toThrow(ConflictException);
     });
   });
@@ -216,6 +224,8 @@ describe('parts-requisition-lifecycle.helpers', () => {
         item_no: 'PART-100',
         description: 'Oil Filter',
         quantity: new Prisma.Decimal(5),
+        catalog_item_id: 'cat-1',
+        catalog_item: { cost_price: new Prisma.Decimal('3.5') },
         parts_reservations: [
           {
             quantity: new Prisma.Decimal(2),
@@ -231,9 +241,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
             id: 'order-1',
             order_number: 'WO-001',
             site_id: siteId,
+            scheduled_start_at: new Date('2026-12-09T08:00:00.000Z'),
             vehicle: {
               make: 'BMW',
               make_brand_id: 10,
+              plate: 'W-7741UA',
             },
           },
         },
@@ -254,6 +266,10 @@ describe('parts-requisition-lifecycle.helpers', () => {
         siteId,
         vehicleMake: 'BMW',
         vehicleMakeBrandId: 10,
+        plate: 'W-7741UA',
+        scheduledStartAt: new Date('2026-12-09T08:00:00.000Z'),
+        catalogItemId: 'cat-1',
+        suggestedUnitCost: '3.5',
       });
     });
 
@@ -264,6 +280,8 @@ describe('parts-requisition-lifecycle.helpers', () => {
         item_no: 'PART-200',
         description: 'Air Filter',
         quantity: new Prisma.Decimal(2),
+        catalog_item_id: null,
+        catalog_item: null,
         parts_reservations: [
           {
             quantity: new Prisma.Decimal(2),
@@ -279,9 +297,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
             id: 'order-2',
             order_number: 'WO-002',
             site_id: siteId,
+            scheduled_start_at: new Date('2026-12-09T08:00:00.000Z'),
             vehicle: {
               make: 'BMW',
               make_brand_id: 10,
+              plate: 'W-7741UA',
             },
           },
         },
@@ -561,7 +581,9 @@ describe('parts-requisition-lifecycle.helpers', () => {
           findFirst: jest
             .fn()
             .mockResolvedValueOnce(null)
-            .mockResolvedValueOnce({ status: PartsReservationStatus.FULFILLED }),
+            .mockResolvedValueOnce({
+              status: PartsReservationStatus.FULFILLED,
+            }),
         },
       } as any;
 
@@ -578,7 +600,12 @@ describe('parts-requisition-lifecycle.helpers', () => {
       } as any;
 
       await expect(
-        loadAndLockReservationForRelease(tx, tenantId, siteId, 'res-nonexistent'),
+        loadAndLockReservationForRelease(
+          tx,
+          tenantId,
+          siteId,
+          'res-nonexistent',
+        ),
       ).rejects.toThrow(NotFoundException);
     });
   });

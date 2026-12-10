@@ -188,6 +188,14 @@
     "statusWaitingHintAria": "Hinweis zu Wartet",
     "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
+    "presence": {
+      "present": "da seit {{time}}",
+      "paused": "Pause",
+      "atDoctor": "Beim Arzt",
+      "onLeave": "Urlaub bis {{date}}",
+      "notPresent": "noch nicht da",
+      "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
+    },
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
@@ -526,6 +534,23 @@
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Entwurf",
+      "PENDING": "ausstehend",
+      "APPROVED": "freigegeben",
+      "DECLINED": "abgelehnt",
+      "EXPIRED": "abgelaufen",
+      "DEVIATES": "weicht ab"
+    },
+    "DRAFT": "KVA Entwurf",
+    "PENDING": "KVA ausstehend",
+    "APPROVED": "KVA freigegeben",
+    "DECLINED": "KVA abgelehnt",
+    "EXPIRED": "KVA abgelaufen",
+    "DEVIATES": "KVA weicht ab",
+    "filterTitle": "KVA-Stand"
+  },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
     "assign": "Zuweisen",
@@ -770,6 +795,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
+        "estimate": "KVA",
         "opened": "Eröffnet",
         "status": "Status"
       }
@@ -864,6 +890,7 @@
     }
   },
   "orderHeader": {
+    "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "promisedMeta": "Zugesagter Termin: {{promised}} · Mechaniker: {{tech}} · Hebebühne: {{bay}}",
@@ -1022,7 +1049,12 @@
       "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
-    }
+    },
+    "existingCustomer": "Bestehender Kunde",
+    "searchCustomer": "Kunde suchen (Name, Telefon)",
+    "noCustomers": "Keine Kunden gefunden.",
+    "changeCustomer": "Ändern",
+    "customerRequired": "Kunde wählen"
   },
   "startService": {
     "title": "Service starten",
@@ -1037,6 +1069,8 @@
     "fuelRange": "0–100 erforderlich",
     "creating": "Auftrag wird erstellt…",
     "submit": "Service starten",
+    "checkInLater": "Check-in später",
+    "successCheckInLater": "Service gestartet. Check-in später am Tablet.",
     "success": "Service gestartet",
     "error": "Service konnte nicht gestartet werden"
   },
@@ -1234,6 +1268,7 @@
     "service": "Service",
     "noResults": "Keine Treffer.",
     "registerNew": "Neues Fahrzeug anlegen",
+    "addVehicle": "+ Fahrzeug",
     "orderScheduled": "Termin {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
     "openOrder": "Auftrag öffnen",
@@ -1471,7 +1506,8 @@
     "bookingsTitle": "Buchungen · {{name}}",
     "booking": "Buchung",
     "noBookings": "Keine Buchungen für dieses Fahrzeug.",
-    "workshopOrder": "Werkstattauftrag: {{id}}",
+    "workshopOrderLabel": "Werkstattauftrag:",
+    "workshopOrderOpen": "Auftrag öffnen",
     "handOver": "Übergabe",
     "return": "Rückgabe",
     "protocol": "Protokoll",
@@ -1880,10 +1916,10 @@
     "back": "Zurück",
     "print": "Drucken",
     "title": "Ersatzfahrzeug Protokoll",
-    "bookingMeta": "Buchung {{id}}",
     "loanerSection": "Ersatzfahrzeug",
     "customerSection": "Kunde",
-    "workshopOrder": "Werkstattauftrag: {{id}}",
+    "workshopOrderLabel": "Werkstattauftrag:",
+    "workshopOrderOpen": "Auftrag öffnen",
     "handover": "Übergabe",
     "return": "Rückgabe",
     "time": "Zeitpunkt",

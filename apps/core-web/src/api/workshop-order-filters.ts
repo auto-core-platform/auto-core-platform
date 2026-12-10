@@ -6,6 +6,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   customer_id: 'customerId',
   vehicle_id: 'vehicleId',
   statuses: 'statuses',
+  estimate_state: 'estimateStates',
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
 }

@@ -91,6 +91,9 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen"
   },
+  "navKeywords": {
+    "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode"
+  },
   "search": {
     "label": "Suche",
     "openAria": "Suche öffnen",
@@ -171,6 +174,7 @@
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
       "stockTransfer": "Umlagerungen",
+      "vehicleNotice": "Aktionen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",
@@ -242,6 +246,10 @@
       "findFreeSlot": {
         "label": "Freier Termin 3 h",
         "description": "Nächste freie Zeitfenster für 3 Stunden suchen."
+      },
+      "orderShortages": {
+        "label": "Fehlteile bestellen",
+        "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
       },
       "createEstimate": {
         "label": "Neuer Kostenvoranschlag",

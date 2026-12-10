@@ -1230,6 +1230,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{id}/open-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorController_getOpenOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/{id}/bank-history": {
         parameters: {
             query?: never;
@@ -9521,6 +9537,23 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+        /** @enum {string} */
+        PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
+        PurchaseOrderJobReservationDto: {
+            status: components["schemas"]["PartsReservationStatus"];
+            /** Format: uuid */
+            workshopOrderId: string;
+            workshopOrderNumber: string;
+            plate: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string | null;
+            /**
+             * Format: uuid
+             * @description Staging tote of the job; received goods are booked there.
+             */
+            toteId: string | null;
+            toteCode: string | null;
+        };
         PurchaseOrderItemResponseDto: {
             id: string;
             catalog_item_id: string;
@@ -9533,6 +9566,8 @@ export interface components {
             quantity_rejected: number;
             /** @example 12.50 */
             unit_cost: string;
+            /** @description Workshop job this item is reserved for; null for plain stock orders. */
+            job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
         };
         PurchaseOrderResponseDto: {
             id: string;
@@ -9674,6 +9709,8 @@ export interface components {
              */
             unitCost?: number;
         };
+        /** @enum {string} */
+        PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
         CreatePurchaseInvoiceLineDto: {
             /** Format: uuid */
             purchaseOrderItemId?: string;
@@ -9681,6 +9718,7 @@ export interface components {
             quantity: number;
             unitPrice: number;
             taxRate?: number;
+            taxCode?: components["schemas"]["PurchaseTaxCode"];
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -9718,6 +9756,7 @@ export interface components {
             /** @example 10.00 */
             unit_price: string;
             tax_rate: number;
+            tax_code: components["schemas"]["PurchaseTaxCode"];
             /** @example 10.00 */
             line_total: string;
         };
@@ -9904,6 +9943,23 @@ export interface components {
             vehicleMake: string;
             /** @description Vehicle-make Brand id used to group the requisition sheet. */
             vehicleMakeBrandId?: number | null;
+            /** @description Licence plate of the workshop order vehicle. */
+            plate: string | null;
+            /**
+             * Format: date-time
+             * @description Scheduled start of the workshop order.
+             */
+            scheduledStartAt: string | null;
+            /**
+             * Format: uuid
+             * @description Catalog item of the line; a line without one cannot be ordered.
+             */
+            catalogItemId: string | null;
+            /**
+             * @description Catalog cost price, offered as a default unit cost.
+             * @example 12.50
+             */
+            suggestedUnitCost: string | null;
         };
         PartsRequisitionItemDto: {
             /** Format: uuid */
@@ -10268,6 +10324,38 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        VendorOpenOrderSiteDto: {
+            id: string;
+            name: string;
+        };
+        VendorOpenOrderItemDto: {
+            id: string;
+            /** @description Decimal as string */
+            quantity: string;
+            /** @description Decimal as string */
+            unit_cost: string;
+        };
+        VendorOpenOrderResponseDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED";
+            /** Format: date-time */
+            createdAt: string;
+            site: components["schemas"]["VendorOpenOrderSiteDto"] | null;
+            items: components["schemas"]["VendorOpenOrderItemDto"][];
+        };
+        VendorOpenOrdersMetaDto: {
+            page: number;
+            pageSize: number;
+            totalCount: number;
+            pageCount: number;
+            hasMore: boolean;
+        };
+        VendorOpenOrdersResponseDto: {
+            data: components["schemas"]["VendorOpenOrderResponseDto"][];
+            meta: components["schemas"]["VendorOpenOrdersMetaDto"];
         };
         VendorBankChangeResponseDto: {
             /** @enum {string} */
@@ -12897,6 +12985,8 @@ export interface components {
             data: components["schemas"]["WorkshopSearchDataDto"];
             meta: components["schemas"]["WorkshopSearchMetaDto"];
         };
+        /** @enum {string} */
+        BoardPresenceStatus: "PRESENT" | "PAUSED" | "AT_DOCTOR" | "ON_LEAVE" | "NOT_PRESENT" | "UNKNOWN";
         WorkshopMechanicDto: {
             id: string;
             name: string;
@@ -12904,6 +12994,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            presenceStatus: components["schemas"]["BoardPresenceStatus"];
+            /** Format: date-time */
+            presentSince: string | null;
+            /** @description YYYY-MM-DD */
+            leaveUntil: string | null;
             /**
              * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
              * @example 7.7
@@ -12980,6 +13075,11 @@ export interface components {
             stagingLocationId?: string | null;
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
+            /**
+             * @description KVA state of the newest estimate version (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
             /**
              * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
              * @example 2.5
@@ -13208,6 +13308,11 @@ export interface components {
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /**
+             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -13527,6 +13632,7 @@ export interface components {
             quantity_on_hand: string;
             stock_value: string | null;
             days_since_last_issue: number | null;
+            last_receipt_date: string;
         };
         WorkshopKpiPartsTurnoverDto: {
             issued_cost: string;
@@ -14233,6 +14339,11 @@ export interface components {
             displayName: string;
             siteId: string;
         };
+        LoanerBookingWorkshopOrderSummaryDto: {
+            id: string;
+            /** @description Human-readable order number, e.g. WO-2026-0006. */
+            orderNumber: string;
+        };
         LoanerBookingResponseDto: {
             id: string;
             loanerVehicleId: string;
@@ -14268,6 +14379,7 @@ export interface components {
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
+            workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];
@@ -16250,6 +16362,11 @@ export interface components {
             plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
+            /**
+             * Format: date
+             * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
+             */
+            owner_valid_from?: string;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -19074,8 +19191,8 @@ export interface components {
         };
         SearchResultDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
-            /** Format: uuid */
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
+            /** @description Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77). */
             id: string;
             title: string;
             subtitle: string | null;
@@ -19099,7 +19216,7 @@ export interface components {
         };
         SearchGroupDto: {
             /** @enum {string} */
-            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "employee" | "user" | "legal_entity" | "site";
+            type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
             results: components["schemas"]["SearchResultDto"][];
             /**
              * @description Set when this type failed; the other groups are still valid.
@@ -22829,6 +22946,31 @@ export interface operations {
             };
         };
     };
+    VendorController_getOpenOrders: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+                siteId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorOpenOrdersResponseDto"];
+                };
+            };
+        };
+    };
     VendorController_getBankHistory: {
         parameters: {
             query?: never;
@@ -25885,6 +26027,8 @@ export interface operations {
                 cursor?: string;
                 /** @description When set, only orders for this customer are returned (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Page number */
@@ -25963,6 +26107,8 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */

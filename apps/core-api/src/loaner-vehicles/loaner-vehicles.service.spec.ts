@@ -362,6 +362,57 @@ describe('LoanerVehiclesService', () => {
     expect(getLoanerNow().toISOString()).toBe(fixedNow.toISOString());
   });
 
+  it('maps the linked workshop order number and scopes the include by tenant relation', async () => {
+    const now = new Date('2026-10-05T12:00:00.000Z');
+    const row = {
+      id: 'booking-1',
+      loaner_vehicle_id: 'lv-1',
+      workshop_order_id: 'order-uuid',
+      customer_id: 'cust-1',
+      planned_from: now,
+      planned_to: now,
+      status: LoanerBookingStatus.RESERVED,
+      handed_over_at: null,
+      returned_at: null,
+      odometer_out: null,
+      odometer_in: null,
+      fuel_out: null,
+      fuel_in: null,
+      damage_notes_out: null,
+      damage_notes_in: null,
+      driver_licence_checked: false,
+      licence_checked_by_id: null,
+      notes: null,
+      createdAt: now,
+      updatedAt: now,
+      workshop_order: { id: 'order-uuid', order_number: 'WO-2026-0006' },
+    };
+    const prisma = {
+      loanerBooking: { findMany: jest.fn().mockResolvedValue([row]) },
+    };
+    const svc = new LoanerVehiclesService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { assertReadAccess: jest.fn() } as never,
+    );
+
+    const result = await svc.listBookings();
+
+    expect(result.data[0].workshopOrder).toEqual({
+      id: 'order-uuid',
+      orderNumber: 'WO-2026-0006',
+    });
+    expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+        include: expect.objectContaining({
+          workshop_order: { select: { id: true, order_number: true } },
+        }),
+      }),
+    );
+  });
+
   it('lists not-picked-up reservations by planned pickup, not by planned return', async () => {
     const fixedNow = new Date('2026-10-05T12:00:00.000Z');
     setLoanerNowForTests(fixedNow);

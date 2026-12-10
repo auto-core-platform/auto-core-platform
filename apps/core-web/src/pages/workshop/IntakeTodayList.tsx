@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -117,7 +117,6 @@ export function IntakeTodayList({ search }: { search: string }) {
 }
 
 function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept: boolean }) {
-  const navigate = useNavigate()
   const [accepting, setAccepting] = useState<IntakeTodayRow | null>(null)
   const { t } = useTranslation('workshop')
   const { data: settings } = useWorkshopSettings()
@@ -152,7 +151,7 @@ function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept:
           customerId={accepting.customerId}
           vehicleId={accepting.vehicleId}
           vehicleDescription={`${accepting.vehicle} ${accepting.plate}`.trim()}
-          onCreated={(order) => navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', order.id))}
+          offerCheckIn
         />
       )}
     </div>
