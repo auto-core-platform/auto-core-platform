@@ -67,7 +67,7 @@ export class CreateWorkshopOrderDto {
 
   @ApiPropertyOptional({
     enum: [WorkshopOrderStatus.SCHEDULED, WorkshopOrderStatus.INTAKE],
-    enumName: 'WorkshopOrderStatus',
+    enumName: 'WorkshopOrderCreateStatus',
   })
   @IsOptional()
   @IsIn([WorkshopOrderStatus.SCHEDULED, WorkshopOrderStatus.INTAKE])

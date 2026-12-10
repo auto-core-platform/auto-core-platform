@@ -1,8 +1,33 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { WorkshopOrderStatus } from '@prisma/client';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
 import { VehicleResponseDto } from '../../vehicle/dto/vehicle-response.dto.js';
 
+export class WorkshopSearchActiveOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  order_number!: string;
+
+  @ApiProperty({ enum: WorkshopOrderStatus, enumName: 'WorkshopOrderStatus' })
+  status!: WorkshopOrderStatus;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  scheduled_start_at!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  updated_at!: string;
+}
+
 export class WorkshopSearchVehicleDto extends VehicleResponseDto {
+  @ApiProperty({
+    type: () => WorkshopSearchActiveOrderDto,
+    required: true,
+    nullable: true,
+  })
+  active_order!: WorkshopSearchActiveOrderDto | null;
+
   @ApiProperty({
     type: () => CustomerResponseDto,
     required: true,
@@ -11,9 +36,18 @@ export class WorkshopSearchVehicleDto extends VehicleResponseDto {
   declare customer: CustomerResponseDto | null;
 }
 
+export class WorkshopSearchCustomerVehicleDto extends VehicleResponseDto {
+  @ApiProperty({
+    type: () => WorkshopSearchActiveOrderDto,
+    required: true,
+    nullable: true,
+  })
+  active_order!: WorkshopSearchActiveOrderDto | null;
+}
+
 export class WorkshopSearchCustomerDto extends CustomerResponseDto {
-  @ApiProperty({ type: [VehicleResponseDto] })
-  vehicles!: VehicleResponseDto[];
+  @ApiProperty({ type: [WorkshopSearchCustomerVehicleDto] })
+  vehicles!: WorkshopSearchCustomerVehicleDto[];
 }
 
 export class WorkshopSearchDataDto {
