@@ -150,8 +150,8 @@ export class WorkshopCheckInService {
             items_left: '',
             key_count: 0,
             warning_lights: [],
-            odometer: order.odometer ?? 0,
-            fuel_level: order.fuel_level ?? 0,
+            odometer: order.odometer,
+            fuel_level: order.fuel_level,
             inspection_id: inspectionId,
           },
         });
