@@ -18,7 +18,7 @@ import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 
 const defaultFinanceData = { lock_date: null as string | null, invoice_prefix: 'RE', next_invoice_number: 1 }
@@ -235,6 +235,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
       })
       expect(screen.queryByText(content)).not.toBeInTheDocument()
       expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
+      expect(toast.info).toHaveBeenCalledWith(deSettings.page.sectionRestricted, { id: 'settings-section-restricted' })
     },
   )
 

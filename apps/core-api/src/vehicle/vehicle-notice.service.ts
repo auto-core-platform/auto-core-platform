@@ -12,6 +12,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -111,7 +112,10 @@ export class VehicleNoticeService {
     };
   }
 
-  async listOpen(query: ListOpenVehicleNoticesQueryDto) {
+  async listOpen(
+    query: ListOpenVehicleNoticesQueryDto,
+    activeSiteId: string | null = null,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
@@ -147,10 +151,16 @@ export class VehicleNoticeService {
         query.state,
       ),
     ]);
+    const openOrders = await this.findOpenOrders(
+      tenantId,
+      activeSiteId,
+      rows.map((row) => row.vehicle.id),
+    );
     return {
       data: rows.map((row) => ({
         ...toNoticeResponse(row),
         vehicle: row.vehicle,
+        open_order: openOrders.get(row.vehicle.id) ?? null,
       })),
       total,
       page,
@@ -158,6 +168,43 @@ export class VehicleNoticeService {
       actions: summary.actions,
       actions_total: summary.actions_total,
     };
+  }
+
+  /** Newest not yet completed order per vehicle at the active site (tenant and site scoped). */
+  private async findOpenOrders(
+    tenantId: string,
+    siteId: string | null,
+    vehicleIds: string[],
+  ) {
+    const result = new Map<
+      string,
+      { id: string; order_number: string; status: WorkshopOrderStatus }
+    >();
+    if (!siteId || vehicleIds.length === 0) {
+      return result;
+    }
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: { in: vehicleIds },
+        status: {
+          notIn: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+        },
+      },
+      select: { id: true, order_number: true, status: true, vehicle_id: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    for (const order of orders) {
+      if (!result.has(order.vehicle_id)) {
+        result.set(order.vehicle_id, {
+          id: order.id,
+          order_number: order.order_number,
+          status: order.status,
+        });
+      }
+    }
+    return result;
   }
 
   async create(vehicleId: string, dto: CreateVehicleNoticeDto) {
