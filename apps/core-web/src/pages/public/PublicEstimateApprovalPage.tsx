@@ -189,13 +189,12 @@ function RecordedDecision({ decision }: { decision: PublicEstimateDecisionResult
   const { t } = useTranslation('workshop')
   const date = formatDateTime(decision.decided_at)
   return (
-    <section className='space-y-1 rounded-md border bg-slate-50 p-3 text-sm' role='status' data-testid='recorded-decision'>
+    <section className='rounded-md border bg-slate-50 p-3 text-sm' role='status' data-testid='recorded-decision'>
       <p className='font-medium'>
         {decision.decision === 'APPROVED'
           ? t('publicEstimateApproval.decidedApproved', { date })
           : t('publicEstimateApproval.decidedDeclined', { date })}
       </p>
-      <p className='text-slate-600'>{t('publicEstimateApproval.decidedReadOnly')}</p>
     </section>
   )
 }

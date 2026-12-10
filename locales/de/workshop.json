@@ -2016,8 +2016,7 @@
     "decidedAt": "Entschieden am {{date}} Uhr",
     "uid": "UID {{vatId}}",
     "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
-    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt.",
-    "decidedReadOnly": "Nur zur Ansicht. Die Entscheidung kann nicht mehr geändert werden."
+    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
     "title": "Kostenvoranschläge",

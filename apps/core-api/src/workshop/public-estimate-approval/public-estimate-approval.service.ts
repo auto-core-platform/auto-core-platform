@@ -181,6 +181,7 @@ export class PublicEstimateApprovalService {
       where: {
         tenant_id: approval.tenantId,
         workshop_estimate_version_id: approval.versionId,
+        approval_token_id: approval.tokenId,
       },
       orderBy: { decided_at: 'desc' },
       select: { decision: true, decided_at: true },
@@ -451,6 +452,10 @@ export class PublicEstimateApprovalService {
       tenantId: row.tenant_id,
       versionId: row.workshop_estimate_version_id,
     };
+    // A decided link ends with the token, at the version's valid_until (ADR-0025 §7).
+    if (row.expires_at.getTime() <= now.getTime()) {
+      throw this.expired();
+    }
     if (
       allowDecided &&
       (version.status === WorkshopEstimateStatus.APPROVED ||
@@ -460,9 +465,6 @@ export class PublicEstimateApprovalService {
     }
     if (row.consumed_at !== null || row.invalidated_at !== null) {
       throw this.unavailable();
-    }
-    if (row.expires_at.getTime() <= now.getTime()) {
-      throw this.expired();
     }
     if (version.status !== WorkshopEstimateStatus.SENT) {
       throw this.notDecidable();

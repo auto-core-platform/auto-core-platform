@@ -2016,8 +2016,7 @@
     "decidedAt": "Decided on {{date}}",
     "uid": "VAT ID {{vatId}}",
     "decidedApproved": "You approved this estimate on {{date}}.",
-    "decidedDeclined": "You declined this estimate on {{date}}.",
-    "decidedReadOnly": "For reference only. The decision can no longer be changed."
+    "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
     "title": "Estimates",
