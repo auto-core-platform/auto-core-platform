@@ -15,9 +15,11 @@ export type EstimateListView = {
   customerName: string
   sentFrom: string
   sentTo: string
+  /** Approved estimates over the overrun threshold whose customer was not informed (AUT-1928). */
+  deviating: boolean
 }
 
-const VIEW_PARAMS = ['status', 'older', 'customerId', 'customerName', 'sentFrom', 'sentTo'] as const
+const VIEW_PARAMS = ['status', 'older', 'customerId', 'customerName', 'sentFrom', 'sentTo', 'deviating'] as const
 
 function isStatusChip(value: string | null): value is EstimateStatusChip {
   return value === 'ALL' || ESTIMATE_STATUS_CHIPS.some((chip) => chip === value)
@@ -41,6 +43,7 @@ export function parseEstimateListView(params: URLSearchParams): EstimateListView
     customerName,
     sentFrom: isoDayParam(params, 'sentFrom'),
     sentTo: isoDayParam(params, 'sentTo'),
+    deviating: params.get('deviating') === '1',
   }
 }
 
@@ -58,6 +61,7 @@ export function writeEstimateListView(params: URLSearchParams, view: EstimateLis
   }
   if (view.sentFrom) next.set('sentFrom', view.sentFrom)
   if (view.sentTo) next.set('sentTo', view.sentTo)
+  if (view.deviating) next.set('deviating', '1')
   return next
 }
 
@@ -70,10 +74,12 @@ export function hasInvalidSentRange(view: Pick<EstimateListView, 'sentFrom' | 's
   return Boolean(view.sentFrom || view.sentTo) && !isSentRangeComplete(view)
 }
 
-/** Without a status the API hides SUPERSEDED, so the switch sets that status explicitly. */
+/** Without a status the API hides SUPERSEDED, so the switch sets that status explicitly. The deviation filter implies APPROVED on the server. */
 export function toEstimateApiFilters(view: EstimateListView): WorkshopEstimateListFilters {
   const filters: WorkshopEstimateListFilters = {}
-  if (view.showOlder) {
+  if (view.deviating) {
+    filters.deviating = 'true'
+  } else if (view.showOlder) {
     filters.status = 'SUPERSEDED'
   } else if (view.status !== 'ALL') {
     filters.status = view.status

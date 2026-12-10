@@ -19,7 +19,7 @@ import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 const logger = new Logger('WorkshopEstimateOverrunSync');
 const DEFAULT_OVERRUN_THRESHOLD_PCT = '15';
 
-const ORDER_LINES_SELECT = {
+export const ORDER_LINES_SELECT = {
   tasks: {
     orderBy: { sequence: 'asc' },
     select: {
@@ -91,35 +91,95 @@ async function detectOverrunForOrder(
   if (!order) {
     return;
   }
-  const settings = await prisma.financeSettings.findFirst({
-    where: { tenant_id: tenantId },
-    select: { estimate_overrun_threshold_pct: true },
-  });
+  await applyOverrunState(
+    prisma,
+    tenantId,
+    { id: baseline.id, snapshot: baseline.snapshot },
+    order,
+    await readOverrunThresholdPct(prisma, tenantId),
+  );
+}
+
+/** The live overrun warning of an order against its approved baseline, and the gross total of the order now. */
+export function evaluateOverrun(
+  baseline: { snapshot: Prisma.JsonValue },
+  order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
+  thresholdPct: string,
+): {
+  warning: WorkshopEstimateOverrunWarning | null;
+  currentGross: Prisma.Decimal;
+} {
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
+  const currentLines = buildWorkshopEstimateLines(
+    collectEstimateSourceLines(order.tasks),
+  );
   const warning = computeWorkshopEstimateOverrun({
     approved: {
       total_gross: snapshot.totals.total_gross,
       lines: snapshot.lines,
     },
-    currentLines: buildWorkshopEstimateLines(
-      collectEstimateSourceLines(order.tasks),
-    ),
-    thresholdPct:
-      settings?.estimate_overrun_threshold_pct.toFixed(2) ??
-      DEFAULT_OVERRUN_THRESHOLD_PCT,
+    currentLines,
+    thresholdPct,
   });
+  return { warning, currentGross: sumGross(currentLines) };
+}
+
+/**
+ * Compares the order with the approved baseline: records the first detection and keeps the stored state in step
+ * with the live warning.
+ */
+export async function applyOverrunState(
+  prisma: PrismaService,
+  tenantId: string,
+  baseline: { id: string; snapshot: Prisma.JsonValue },
+  order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
+  thresholdPct: string,
+): Promise<void> {
+  const { warning, currentGross } = evaluateOverrun(
+    baseline,
+    order,
+    thresholdPct,
+  );
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);
   }
-  await syncOpenMarker(prisma, tenantId, baseline.id, warning);
+  await syncStoredState(prisma, tenantId, baseline.id, warning, currentGross);
 }
 
-/** Open while a live overrun is not settled with the customer; settled (closed) once the total is back in range. */
-async function syncOpenMarker(
+/** The tenant's overrun threshold in percent, or the default of 15. */
+export async function readOverrunThresholdPct(
+  prisma: Pick<PrismaService, 'financeSettings'>,
+  tenantId: string,
+): Promise<string> {
+  const settings = await prisma.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { estimate_overrun_threshold_pct: true },
+  });
+  return (
+    settings?.estimate_overrun_threshold_pct.toFixed(2) ??
+    DEFAULT_OVERRUN_THRESHOLD_PCT
+  );
+}
+
+function sumGross(lines: Array<{ gross: string }>): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) => sum.add(new Prisma.Decimal(line.gross)),
+    new Prisma.Decimal(0),
+  );
+}
+
+/**
+ * Keeps the stored state of the baseline in step with the order after every line write, from one read of the record:
+ * the flags and the total of now (the estimates list filters on them, so they must say what the live warning says) and
+ * the open marker (open while a live overrun is not settled with the customer). Only a changed value is written, so
+ * an unchanged order adds no audit row.
+ */
+async function syncStoredState(
   prisma: PrismaService,
   tenantId: string,
   baselineVersionId: string,
   warning: WorkshopEstimateOverrunWarning | null,
+  currentGross: Prisma.Decimal,
 ): Promise<void> {
   const row = await prisma.workshopEstimateOverrun.findFirst({
     where: {
@@ -127,6 +187,10 @@ async function syncOpenMarker(
       workshop_estimate_version_id: baselineVersionId,
     },
     select: {
+      id: true,
+      total_over_threshold: true,
+      new_work_lines: true,
+      detected_total_gross: true,
       notified_at: true,
       notified_amount_gross: true,
       customer_reaction: true,
@@ -134,6 +198,22 @@ async function syncOpenMarker(
     },
   });
   if (!row) return;
+  const totalOver = warning?.total_over_threshold ?? false;
+  const newLines = warning?.new_work_lines ?? false;
+  if (
+    row.total_over_threshold !== totalOver ||
+    row.new_work_lines !== newLines ||
+    !row.detected_total_gross.equals(currentGross)
+  ) {
+    await prisma.workshopEstimateOverrun.updateMany({
+      where: { id: row.id, tenant_id: tenantId },
+      data: {
+        total_over_threshold: totalOver,
+        new_work_lines: newLines,
+        detected_total_gross: currentGross,
+      },
+    });
+  }
   const isOpen = isOverrunOpen(warning, row);
   if (row.is_open === isOpen) return;
   await prisma.workshopEstimateOverrun.updateMany({

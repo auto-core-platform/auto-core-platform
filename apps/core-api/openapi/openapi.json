@@ -11380,6 +11380,15 @@
             }
           },
           {
+            "name": "deviating",
+            "required": false,
+            "in": "query",
+            "description": "Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -11653,6 +11662,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "deviating",
+            "required": false,
+            "in": "query",
+            "description": "Only approved estimates whose order is over the overrun threshold and whose customer was not informed (AUT-1928).",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -47139,6 +47157,17 @@
             "type": "string",
             "nullable": true
           },
+          "current_total_gross": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviation_pct": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviates": {
+            "type": "boolean"
+          },
           "customer_phone": {
             "type": "string",
             "nullable": true
@@ -47170,6 +47199,9 @@
           "valid_until",
           "decided_at",
           "total_gross",
+          "current_total_gross",
+          "deviation_pct",
+          "deviates",
           "customer_phone",
           "phone_consent_allowed",
           "follow_up"

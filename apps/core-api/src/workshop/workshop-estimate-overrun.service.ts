@@ -54,7 +54,7 @@ export class WorkshopEstimateOverrunService {
 
   /**
    * Returns the live warning with its tracked state. The first time an overrun is seen against a baseline, its
-   * detection time and the figures at that moment are stored, so later reads show when it began.
+   * detection time is stored, so later reads show when it began. The stored total and flags are kept current on every line write and before the list filter reads them.
    */
   async observe(
     tenantId: string,
