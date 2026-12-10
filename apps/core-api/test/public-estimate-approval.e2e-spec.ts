@@ -289,7 +289,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     ).toBe(0);
   });
 
-  it('approves once: records the evidence, moves the version and answers gone afterwards', async () => {
+  it('approves once: records the evidence, moves the version, keeps the link readable and refuses a second decision', async () => {
     const { orderId, versionId, rawToken } = await estimateSentByEmail();
 
     const decided = await publicDecide(rawToken, APPROVE).expect(200);
@@ -335,7 +335,11 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     });
     assertDomainEventHasNoToken(domainEvent, rawToken);
 
-    await publicRead(rawToken).expect(410);
+    const reread = await publicRead(rawToken).expect(200);
+    expect(reread.body.decision).toMatchObject({ decision: 'APPROVED' });
+    expect(reread.body.decision.decided_at).toBe(decided.body.decided_at);
+    expect(reread.body.lines).toEqual(expect.any(Array));
+    expect(reread.body.totals.total_gross).toEqual(expect.any(String));
     const again = await publicDecide(rawToken, APPROVE).expect(410);
     expect(again.body.code).toBe('ESTIMATE_APPROVAL_UNAVAILABLE');
     expect(
@@ -463,7 +467,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     });
 
     const read = await publicRead(rawToken).expect(410);
-    expect(read.body.code).toBe('ESTIMATE_APPROVAL_UNAVAILABLE');
+    expect(read.body.code).toBe('ESTIMATE_APPROVAL_EXPIRED');
 
     const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
       where: { id: versionId },
@@ -487,7 +491,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       .expect(200);
 
     const read = await publicRead(rawToken).expect(410);
-    expect(read.body.code).toBe('ESTIMATE_APPROVAL_UNAVAILABLE');
+    expect(read.body.code).toBe('ESTIMATE_APPROVAL_SUPERSEDED');
     const superseded = await prisma.workshopEstimateVersion.findFirstOrThrow({
       where: { id: versionId },
       select: { status: true },
@@ -591,13 +595,13 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       .expect(404);
     expect(generateSignedReadUrlMock).not.toHaveBeenCalled();
 
-    // Consumed token gets 410 without touching storage.
+    // A decided link still serves the frozen photos of the estimate it shows.
     await publicDecide(rawToken, APPROVE).expect(200);
     generateSignedReadUrlMock.mockClear();
     await api()
       .get(`/api/public/estimate-approvals/${rawToken}/tyre-photos/FL`)
-      .expect(410);
-    expect(generateSignedReadUrlMock).not.toHaveBeenCalled();
+      .expect(302);
+    expect(generateSignedReadUrlMock).toHaveBeenCalledTimes(1);
   });
 });
 

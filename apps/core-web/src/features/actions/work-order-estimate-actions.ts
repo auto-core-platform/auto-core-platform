@@ -87,6 +87,19 @@ function hasOverrunBanner(overrun: WorkshopEstimateOverrunWarning | null): boole
   return overrun !== null && (overrun.total_over_threshold || overrun.new_work_lines)
 }
 
+/**
+ * The open version that already covers the current order total: the newest version is sent, awaits the customer's
+ * answer, and carries the amount of the overrun. Then no further revision or customer notice is offered (AUT-1923).
+ */
+export function pendingVersionCoveringOverrun(
+  estimate: WorkshopEstimate | null,
+): WorkshopEstimateVersionSummary | null {
+  const overrun = estimate?.overrun_warning ?? null
+  const latest = latestEstimateVersion(estimate)
+  if (!overrun || latest?.status !== 'SENT' || latest.total_gross === null) return null
+  return Number(latest.total_gross) === Number(overrun.current_total_gross) ? latest : null
+}
+
 function canReviseEstimate(record: WorkOrderEstimateActionRecord): boolean {
   const latest = latestEstimateVersion(record.estimate)
   return canEditEstimate(record) && latest !== null && latest.status !== 'DRAFT'
@@ -96,6 +109,7 @@ function canNotifyEstimateOverrun(record: WorkOrderEstimateActionRecord): boolea
   const overrun = record.estimate?.overrun_warning ?? null
   return (
     hasOverrunBanner(overrun) &&
+    pendingVersionCoveringOverrun(record.estimate) === null &&
     !record.isLocked &&
     record.orderStatus !== 'INVOICED' &&
     overrun?.requires_customer_notice === true
@@ -177,6 +191,7 @@ export function createWorkOrderEstimateActions(
       isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         hasOverrunBanner(record.estimate?.overrun_warning ?? null) &&
+        pendingVersionCoveringOverrun(record.estimate) === null &&
         canReviseEstimate(record) &&
         isEstimateSendEnabled(record.estimate),
       run: pageOrLink(
