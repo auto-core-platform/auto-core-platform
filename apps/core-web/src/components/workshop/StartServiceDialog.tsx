@@ -17,6 +17,9 @@ import { useIntakeNoticeTasks } from '@/features/workshop/use-intake-notice-task
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
+const TEXTAREA_CLASS =
+    'flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
+
 interface StartServiceDialogProps {
     open?: boolean
     onOpenChange: (open: boolean) => void
@@ -118,6 +121,8 @@ function StartServiceDialogForm({
         data.vehicleId = vehicleId
         data.odometer = Number(data.odometer)
         data.fuelLevel = Number(data.fuelLevel)
+        data.reportedIssue = data.reportedIssue?.trim() || undefined
+        data.notes = data.notes?.trim() || undefined
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
@@ -172,10 +177,19 @@ function StartServiceDialogForm({
                     {errors.fuelLevel && <span id="fuelLevel-error" className="text-destructive text-xs">{t(fuelErrorKey(errors.fuelLevel.type))}</span>}
                 </div>
                 <div className="space-y-2">
+                    <Label htmlFor="reportedIssue">{t('startService.reportedIssue')}</Label>
+                    <textarea
+                        id="reportedIssue"
+                        className={TEXTAREA_CLASS}
+                        placeholder={t('startService.reportedIssuePlaceholder')}
+                        {...register('reportedIssue')}
+                    />
+                </div>
+                <div className="space-y-2">
                     <Label htmlFor="notes">{t('startService.notes')}</Label>
                     <textarea
                         id="notes"
-                        className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base md:text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        className={TEXTAREA_CLASS}
                         placeholder={t('startService.notesPlaceholder')}
                         {...register('notes')}
                     />

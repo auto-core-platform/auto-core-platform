@@ -28,7 +28,13 @@ describe('useAcceptBookingRequest', () => {
     const { result, invalidate } = setup()
     await expect(result.current.mutateAsync({ id: 'req-1' })).resolves.toMatchObject({ orderNumber: 'WO-2026-0010' })
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopKeys.all }))
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: bookingRequestKeys.all })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: bookingRequestKeys.all, predicate: expect.any(Function) })
+    // The match previews of decided requests are not refetched (they would answer 404).
+    const { predicate } = invalidate.mock.calls.map(([filters]) => filters).find((filters) => filters?.predicate) ?? {}
+    const keyed = (queryKey: readonly unknown[]) => ({ queryKey }) as never
+    expect(predicate?.(keyed(bookingRequestKeys.match('req-1')))).toBe(false)
+    expect(predicate?.(keyed(bookingRequestKeys.all))).toBe(true)
+    expect(predicate?.(keyed(bookingRequestKeys.history('')))).toBe(true)
   })
 
   it('also refreshes workshop queries when the accept fails (the server may have changed the planner)', async () => {

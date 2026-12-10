@@ -182,6 +182,36 @@ describe('StartServiceDialog', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/o-9')
   })
 
+  it('sends the reported issue and the internal note as separate fields', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    render(
+      <StartServiceDialog open onOpenChange={vi.fn()} customerId="c1" vehicleId="v1" vehicleDescription="VW Golf" />,
+    )
+    fireEvent.change(await screen.findByLabelText(ss.odometer), { target: { value: '12000' } })
+    fireEvent.change(screen.getByLabelText(ss.fuelLevel), { target: { value: '50' } })
+    fireEvent.change(screen.getByLabelText(ss.reportedIssue), { target: { value: 'Bremsen vorne quietschen' } })
+    fireEvent.change(screen.getByLabelText(ss.notes), { target: { value: 'Kunde wartet' } })
+    fireEvent.click(screen.getByRole('button', { name: ss.submit }))
+
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+    expect(mutate.mock.calls[0][0]).toMatchObject({
+      reportedIssue: 'Bremsen vorne quietschen',
+      notes: 'Kunde wartet',
+    })
+  })
+
+  it('omits empty reported issue and note from the payload', async () => {
+    const mutate = vi.fn()
+    ;(workshopApi.useCreateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutate, isPending: false })
+    await submitWithOdometer()
+
+    await vi.waitFor(() => expect(mutate).toHaveBeenCalledTimes(1))
+    const payload = mutate.mock.calls[0][0]
+    expect(payload.reportedIssue).toBeUndefined()
+    expect(payload.notes).toBeUndefined()
+  })
+
   it('other errors toast the translated error message', async () => {
     mockFailingCreate({ status: 500, message: 'Boom' })
     await submitWithOdometer()

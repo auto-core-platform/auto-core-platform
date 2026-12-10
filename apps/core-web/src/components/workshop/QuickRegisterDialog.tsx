@@ -1,4 +1,5 @@
-import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
+import { useEffect } from 'react'
+import { useForm, type UseFormRegisterReturn, type UseFormReturn } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog'
@@ -10,6 +11,14 @@ import { toast } from 'sonner'
 import { getErrorBody } from '../../lib/error-utils'
 import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegisterCustomerMatch'
 import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
+import { registerDefaults } from './quick-register-prefill'
+
+/** A required text field counts as filled only with non-blank content. */
+const isFilled = (value: string | undefined) => Boolean(value?.trim())
+
+/** Plate or VIN is enough: a walk-in without registration papers gives the plate only (AUT-1948). */
+const plateOrVinGiven = (plate: string | undefined, vin: string | undefined) =>
+    Boolean(plate?.trim() || vin?.trim())
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
@@ -17,15 +26,31 @@ import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN } from '@/componen
 interface QuickRegisterDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
-    defaultVin?: string
+    /** Current search term; opening the dialog prefills VIN, plate or last name from it. */
+    searchTerm?: string
     /** Continues with the vehicle that already exists (e.g. starts the service for it). */
     onUseExistingVehicle?: (vehicle: { id: string, description: string, customerId: string }) => void
+    /** Continues with the vehicle that was just registered (e.g. starts the service for it). */
+    onRegistered?: (vehicle: RegisteredVehicle) => void
+}
+
+export type RegisteredVehicle = { id: string, description: string, customerId: string, plate: string }
+
+/** Reads the vehicle (with its customer) the register endpoint returns; null when the shape is unexpected. */
+function parseRegisteredVehicle(result: unknown): RegisteredVehicle | null {
+    if (typeof result !== 'object' || result === null) return null
+    const { id, make, model, plate, customer } = result as Record<string, unknown>
+    const customerId = typeof customer === 'object' && customer !== null ? (customer as Record<string, unknown>).id : undefined
+    if (typeof id !== 'string' || typeof customerId !== 'string') return null
+    const plateText = typeof plate === 'string' ? plate : ''
+    const label = [make, model].filter((part) => typeof part === 'string' && part).join(' ')
+    return { id, customerId, plate: plateText, description: plateText ? `${label} (${plateText})` : label }
 }
 
 /** Drops blank optional fields so the API never receives "" and coerces the year. */
 export function toRegisterPayload(data: RegisterIntakePayload): RegisterIntakePayload {
     const payload: RegisterIntakePayload = { ...data, year: Number(data.year) }
-    for (const key of ['email', 'phone'] as const) {
+    for (const key of ['vin', 'plate', 'email', 'phone'] as const) {
         const value = payload[key]
         if (typeof value === 'string') {
             const trimmed = value.trim()
@@ -34,6 +59,11 @@ export function toRegisterPayload(data: RegisterIntakePayload): RegisterIntakePa
         }
     }
     return payload
+}
+
+function handOverRegisteredVehicle(result: unknown, onRegistered?: (vehicle: RegisteredVehicle) => void) {
+    const vehicle = parseRegisteredVehicle(result)
+    if (vehicle) onRegistered?.(vehicle)
 }
 
 function hasEmailFieldError(error: unknown): boolean {
@@ -59,30 +89,59 @@ function EmailField({ invalid, registration }: { invalid: boolean; registration:
     )
 }
 
+function PlateVinFields({ form }: { form: UseFormReturn<RegisterIntakePayload> }) {
+    const { t } = useTranslation('workshop')
+    const { register, getValues, formState: { errors } } = form
+    const invalid = Boolean(errors.plate)
+    const described = invalid ? 'plate-error' : undefined
+    return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+                <Label htmlFor="vin">{t('quickRegister.vin')}</Label>
+                <Input id="vin" aria-invalid={invalid} aria-describedby={described} {...register('vin', { deps: ['plate'] })} />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="plate">{t('quickRegister.plate')}</Label>
+                <Input
+                    id="plate"
+                    aria-invalid={invalid}
+                    aria-describedby={described}
+                    {...register('plate', { validate: (value) => plateOrVinGiven(value, getValues('vin')) })}
+                />
+                {invalid && <span id="plate-error" className="text-destructive text-xs">{t('quickRegister.plateOrVinRequired')}</span>}
+            </div>
+        </div>
+    )
+}
+
 function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmailInvalid: () => void) {
     if (hasEmailFieldError(error)) markEmailInvalid()
     else toast.error(t('quickRegister.error'))
 }
 
-export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
+export function QuickRegisterDialog({ open, onOpenChange, searchTerm, onUseExistingVehicle, onRegistered }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
-    const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
-        defaultValues: {
-            vin: defaultVin || '',
-            year: '' as unknown as number,
-        }
+    const form = useForm<RegisterIntakePayload>({
+        defaultValues: registerDefaults(searchTerm)
     })
+    const { register, handleSubmit, reset, setError, watch, formState: { errors } } = form
+
+    useEffect(() => {
+        if (open) reset(registerDefaults(searchTerm))
+    }, [open, searchTerm, reset])
 
     const yearMessages = {
         required: t('quickRegister.yearRequired'),
         range: t('quickRegister.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
     }
 
+
     const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
-        onRegistered: () => {
+        onRegistered: (result) => {
             onOpenChange(false)
             reset()
+            handOverRegisteredVehicle(result, onRegistered)
         },
         onOtherError: (error) => reportRegisterError(error, t, () => setError('email', { type: 'server' })),
     })
@@ -125,28 +184,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                     />
                 )}
                 <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="vin">{t('quickRegister.vin')}</Label>
-                            <Input
-                                id="vin"
-                                aria-invalid={Boolean(errors.vin)}
-                                aria-describedby={errors.vin ? 'vin-error' : undefined}
-                                {...register('vin', { required: true })}
-                            />
-                            {errors.vin && <span id="vin-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="plate">{t('quickRegister.plate')}</Label>
-                            <Input
-                                id="plate"
-                                aria-invalid={Boolean(errors.plate)}
-                                aria-describedby={errors.plate ? 'plate-error' : undefined}
-                                {...register('plate', { required: true })}
-                            />
-                            {errors.plate && <span id="plate-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
-                        </div>
-                    </div>
+                    <PlateVinFields form={form} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                          <div className="space-y-2">
                             <Label htmlFor="make">{t('quickRegister.make')}</Label>
@@ -154,7 +192,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                 id="make"
                                 aria-invalid={Boolean(errors.make)}
                                 aria-describedby={errors.make ? 'make-error' : undefined}
-                                {...register('make', { required: true })}
+                                {...register('make', { validate: isFilled })}
                             />
                             {errors.make && <span id="make-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                         </div>
@@ -164,7 +202,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                 id="model"
                                 aria-invalid={Boolean(errors.model)}
                                 aria-describedby={errors.model ? 'model-error' : undefined}
-                                {...register('model', { required: true })}
+                                {...register('model', { validate: isFilled })}
                             />
                             {errors.model && <span id="model-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                         </div>
@@ -192,7 +230,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                     id="firstName"
                                     aria-invalid={Boolean(errors.firstName)}
                                     aria-describedby={errors.firstName ? 'firstName-error' : undefined}
-                                    {...register('firstName', { required: true })}
+                                    {...register('firstName', { validate: isFilled })}
                                 />
                                 {errors.firstName && <span id="firstName-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                             </div>
@@ -202,7 +240,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                                     id="lastName"
                                     aria-invalid={Boolean(errors.lastName)}
                                     aria-describedby={errors.lastName ? 'lastName-error' : undefined}
-                                    {...register('lastName', { required: true })}
+                                    {...register('lastName', { validate: isFilled })}
                                 />
                                 {errors.lastName && <span id="lastName-error" className="text-destructive text-xs">{t('quickRegister.required')}</span>}
                             </div>

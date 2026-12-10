@@ -46,6 +46,7 @@ export function CheckoutFooter({
 
   return (
     <section
+      id="order-checkout"
       data-sticky-bottom-chrome=""
       className={cn(
         "sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 bg-background/95 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur md:-mx-6",

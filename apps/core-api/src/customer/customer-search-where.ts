@@ -30,7 +30,7 @@ export function nameWhere(search: string): Prisma.CustomerWhereInput {
 }
 
 /** `+43 664 …`, `0664 …` and `0664…` share one key (`phone_digits`), as in the global search. */
-function phoneWhere(search: string): Prisma.CustomerWhereInput | null {
+export function phoneWhere(search: string): Prisma.CustomerWhereInput | null {
   if (!PHONE_INPUT_RE.test(search)) return null;
   const digits = normalizePhone(search);
   return digits && digits.length >= MIN_PHONE_DIGITS
