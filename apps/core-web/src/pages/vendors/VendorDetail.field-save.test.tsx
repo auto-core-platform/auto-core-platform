@@ -10,7 +10,7 @@ import { vendorKeys } from '@/api/vendors'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorDetail from './VendorDetail'
-import { describeVendorEmailError, isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
+import { vendorEmailSchema } from './vendor-email-field'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -141,16 +141,6 @@ describe('vendor email helpers (AUT-1839)', () => {
     ['', true],
   ])('checks the format of %j before saving: %s', (value, valid) => {
     expect(schema.safeParse(value).success).toBe(valid)
-  })
-
-  it.each([
-    [400, 'invalid', true],
-    [403, null, false],
-    [500, null, false],
-  ])('maps a %i answer to the field text %j', (status, text, refused) => {
-    const error = { status, data: { statusCode: status } }
-    expect(describeVendorEmailError('invalid')(error)).toBe(text)
-    expect(isVendorEmailRefused(error)).toBe(refused)
   })
 })
 

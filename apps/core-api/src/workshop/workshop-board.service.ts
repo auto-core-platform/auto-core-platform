@@ -24,8 +24,14 @@ import {
   assertAssignableBoardResources,
   currentScheduleSelect,
   resolveSiteToday,
+  targetHoursForDay,
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
+import {
+  plannedLaborHoursOf,
+  plannedLaborHoursOnDay,
+} from './workshop-capacity.helpers.js';
+import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
@@ -33,6 +39,7 @@ import {
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -78,15 +85,23 @@ export class WorkshopBoardService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(WorkshopSettingsService)
+    private readonly settingsService: WorkshopSettingsService,
   ) {}
 
-  async getBoardResources() {
+  async getBoardResources(date?: string) {
+    if (date !== undefined && !isValidIsoDate(date)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
-    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    // Schedule version and weekday of the viewed board day (default today).
+    const today = date
+      ? new Date(`${date}T00:00:00.000Z`)
+      : await resolveSiteToday(this.prisma, tenantId, siteId);
     const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -122,6 +137,7 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
+        targetHoursOnDay: targetHoursForDay(m.workSchedules, today),
       })),
       bays: bays.map((b) => ({
         id: b.id,
@@ -251,6 +267,20 @@ export class WorkshopBoardService {
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
 
+    // Same day rule and opening hours as the capacity grid (tenant- and site-scoped).
+    const [settings, holidays] = await Promise.all([
+      this.settingsService.getSettingsForSite(tenantId, siteId),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+    ]);
+    const week = {
+      timezone: settings.timezone,
+      today: formatLocalDate(new Date(), settings.timezone),
+      hoursFor: (date: string) =>
+        effectiveHours(date, holidays, settings.openingHours),
+    };
+
     // Query 4: labor entries for the shown tasks (open = running, latest closed = pause reason)
     const taskIds = orders.flatMap((o) => o.tasks.map((t) => t.id));
     const laborEntries =
@@ -336,6 +366,8 @@ export class WorkshopBoardService {
         stagingLocationId: order.staging_location_id,
         partsStatus,
         estimateState: orderEstimateState(order),
+        plannedLaborHours: plannedLaborHoursOf(order.tasks),
+        plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,

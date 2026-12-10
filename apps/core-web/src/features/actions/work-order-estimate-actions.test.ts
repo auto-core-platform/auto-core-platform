@@ -126,7 +126,10 @@ describe('work order estimate registry actions', () => {
     const draftRecord = makeRecord({
       estimate: makeEstimate([makeVersion({ status: 'DRAFT' })]),
     })
-    expect(visibleIds('SALES', draftRecord)).toEqual([ENTITY_ACTION_IDS.workOrderSendEstimate])
+    expect(visibleIds('SALES', draftRecord)).toEqual([
+      ENTITY_ACTION_IDS.workOrderSendEstimate,
+      ENTITY_ACTION_IDS.workOrderPreviewEstimate,
+    ])
 
     const sentRecord = makeRecord({
       estimate: makeEstimate([makeVersion({ status: 'SENT' })]),
@@ -136,6 +139,30 @@ describe('work order estimate registry actions', () => {
       ENTITY_ACTION_IDS.workOrderRecordEstimateDecision,
       ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,
     ])
+  })
+
+  it.each([
+    ['INTAKE', true],
+    ['IN_PROGRESS', false],
+  ] as const)('offers planAppointment on a %s order: %s', (orderStatus, offered) => {
+    const record = makeRecord({
+      orderStatus,
+      vehicleId: 'veh-1',
+      estimate: makeEstimate([makeVersion({ status: 'APPROVED' })]),
+    })
+    expect(visibleIds('SALES', record).includes(ENTITY_ACTION_IDS.workOrderPlanAppointment)).toBe(offered)
+  })
+
+  it('offers planAppointment for an approved estimate with a vehicle, to SALES and not to TECH', () => {
+    const record = makeRecord({
+      orderStatus: 'INTAKE',
+      vehicleId: 'veh-1',
+      estimate: makeEstimate([makeVersion({ status: 'APPROVED' })]),
+    })
+    expect(visibleIds('SALES', record)).toContain(ENTITY_ACTION_IDS.workOrderPlanAppointment)
+    expect(visibleIds('TECH', record)).toEqual([])
+    expect(visibleIds('SALES', { ...record, vehicleId: null })).not.toContain(ENTITY_ACTION_IDS.workOrderPlanAppointment)
+    expect(visibleIds('SALES', { ...record, isLocked: true })).not.toContain(ENTITY_ACTION_IDS.workOrderPlanAppointment)
   })
 
   it('offers overrun actions when overrun warning is active and requires customer notice', () => {
@@ -150,6 +177,25 @@ describe('work order estimate registry actions', () => {
       ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate,
       ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,
     ])
+  })
+
+  it('offers previewEstimate only for a draft, never for a sent version', () => {
+    const sentRecord = makeRecord({ estimate: makeEstimate([makeVersion({ status: 'SENT' })]) })
+    expect(visibleIds('SALES', sentRecord)).not.toContain(ENTITY_ACTION_IDS.workOrderPreviewEstimate)
+    expect(visibleIds('TECH', makeRecord({ estimate: makeEstimate([makeVersion({ status: 'DRAFT' })]) }))).toEqual([])
+  })
+
+  it('drops the revise-and-send and notice actions once a sent version covers the current total', () => {
+    const coveredRecord = makeRecord({
+      estimate: makeEstimate(
+        [makeVersion({ status: 'APPROVED' }), makeVersion({ id: 'v2', version: 2, status: 'SENT', total_gross: '260.00' })],
+        { overrun_warning: makeOverrun() },
+      ),
+    })
+    const ids = visibleIds('ADMIN', coveredRecord)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun)
   })
 
   it.each([
@@ -184,6 +230,7 @@ describe('work order estimate registry actions', () => {
       reviseAndSendEstimate: vi.fn(),
       sendEstimate: vi.fn(),
       recordEstimateDecision: vi.fn(),
+      previewEstimate: vi.fn(),
       downloadEstimatePdf: vi.fn(),
     }
     const record = makeRecord()
@@ -198,6 +245,7 @@ describe('work order estimate registry actions', () => {
       [ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate, handlers.reviseAndSendEstimate],
       [ENTITY_ACTION_IDS.workOrderSendEstimate, handlers.sendEstimate],
       [ENTITY_ACTION_IDS.workOrderRecordEstimateDecision, handlers.recordEstimateDecision],
+      [ENTITY_ACTION_IDS.workOrderPreviewEstimate, handlers.previewEstimate],
       [ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf, handlers.downloadEstimatePdf],
     ]
 

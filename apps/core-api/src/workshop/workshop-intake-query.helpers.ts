@@ -11,8 +11,10 @@ import {
   ORDER_INVOICE_SUMMARY_SELECT,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
+import { phoneWhere } from '../customer/customer-search-where.js';
 import {
   customerNameTermWhere,
   splitSearchTerms,
@@ -323,18 +325,23 @@ export function buildVehicleSearchWhere(
   tenantId: string,
   query: string,
 ): Prisma.VehicleWhereInput {
+  const plateNormalized = normalizePlate(query);
   return {
     tenant_id: tenantId,
     OR: [
       { vin: { contains: query, mode: 'insensitive' } },
       { plate: { contains: query, mode: 'insensitive' } },
+      // "W 12345 AB", "W12345AB", "w12345ab" all hit the stored "W-12345AB".
+      ...(plateNormalized
+        ? [{ plate_normalized: { contains: plateNormalized } }]
+        : []),
       { make: { contains: query, mode: 'insensitive' } },
       { model: { contains: query, mode: 'insensitive' } },
     ],
   };
 }
 
-export function buildCustomerSearchWhere(
+export function buildWorkshopCustomerSearchWhere(
   tenantId: string,
   query: string,
 ): Prisma.CustomerWhereInput {
@@ -343,6 +350,7 @@ export function buildCustomerSearchWhere(
       query,
     );
   const terms = splitSearchTerms(query);
+  const digitsPhone = phoneWhere(query.trim());
 
   return {
     tenant_id: tenantId,
@@ -352,6 +360,9 @@ export function buildCustomerSearchWhere(
       { last_name: { contains: query, mode: 'insensitive' } },
       { company_name: { contains: query, mode: 'insensitive' } },
       { phone: { contains: query, mode: 'insensitive' } },
+      { email: { contains: query, mode: 'insensitive' } },
+      // AUT-1958: `0664 …`, `06641234567` and `+43 664 …` share the `phone_digits` key.
+      ...(digitsPhone ? [digitsPhone] : []),
       // Multi-word queries: every word must match a name column, in any order.
       ...(terms.length > 1 ? [{ AND: terms.map(customerNameTermWhere) }] : []),
     ],
@@ -460,7 +471,7 @@ export async function executeSearchWorkshop(
   const skip = (page - 1) * limit;
 
   const vehicleWhere = buildVehicleSearchWhere(tenantId, query);
-  const customerWhere = buildCustomerSearchWhere(tenantId, query);
+  const customerWhere = buildWorkshopCustomerSearchWhere(tenantId, query);
 
   const [vehicles, customers, vehicleTotal, customerTotal] = await Promise.all([
     prisma.vehicle.findMany({

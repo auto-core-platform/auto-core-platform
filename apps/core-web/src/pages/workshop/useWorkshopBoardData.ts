@@ -2,7 +2,7 @@ import { useBoardActive, useWorkshopResources } from '@/api/workshop'
 
 /** Both board queries with one combined loading/error state and a retry that reloads both. */
 export function useWorkshopBoardData(date?: string, includeDone = false) {
-  const resourcesQuery = useWorkshopResources()
+  const resourcesQuery = useWorkshopResources(date)
   const boardQuery = useBoardActive(date, includeDone)
   const resourcesData = resourcesQuery.data
   const boardData = boardQuery.data

@@ -12,6 +12,8 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
+import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
@@ -25,6 +27,7 @@ import { useRegistryActionParam } from '@/features/actions/use-action-dialog-par
 import {
   createWorkOrderEstimateActions,
   latestDownloadableEstimateVersion,
+  pendingVersionCoveringOverrun,
   type WorkOrderEstimateActionContext,
   type WorkOrderEstimateActionDefinition,
   type WorkOrderEstimateActionRecord,
@@ -65,6 +68,9 @@ import { formatDateTime, formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { i18n } from '@/lib/i18n'
 import type { TFunction } from 'i18next'
+
+/** Id of the send dialog's placeholder for a revision that is only created when the advisor confirms (AUT-1923). */
+const PENDING_REVISION_ID = 'pending-revision'
 
 /** Phone: 44px target, and the label wraps instead of widening the page. */
 const estimatePhoneButton = 'max-sm:h-auto max-sm:min-h-11 max-sm:min-w-0 max-sm:max-w-full max-sm:whitespace-normal'
@@ -126,6 +132,8 @@ export interface WorkshopEstimateCardProps {
   orderRevision?: string
   /** The order's customer. The send dialog shows its email and checks the contact confirmation. */
   customer?: EstimateSendCustomer | null
+  /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
+  vehicleId?: string | null
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
@@ -140,8 +148,13 @@ function overrunOf(estimate: WorkshopEstimate | null): WorkshopEstimateOverrunWa
 }
 
 /** The customer is told about an overrun on an open order only, and only while the total is not yet told to them. */
-function canNotifyCustomer(overrun: WorkshopEstimateOverrunWarning | null, orderStatus: string, isLocked: boolean): boolean {
-  return !isLocked && orderStatus !== 'INVOICED' && overrun?.requires_customer_notice === true
+function canNotifyCustomer(estimate: WorkshopEstimate | null, orderStatus: string, isLocked: boolean): boolean {
+  return (
+    !isLocked &&
+    orderStatus !== 'INVOICED' &&
+    overrunOf(estimate)?.requires_customer_notice === true &&
+    pendingVersionCoveringOverrun(estimate) === null
+  )
 }
 
 /** The controls the advisor sees for one estimate. The backend enforces the same rules; this only mirrors them. */
@@ -159,7 +172,7 @@ function estimateControls(estimate: WorkshopEstimate | null, orderStatus: string
     canCreate: canEdit && estimate === null,
     canRevise: canEdit && latest !== null && latest.status !== 'DRAFT',
     canRecordDecision: canEdit && latest?.status === 'SENT',
-    canNotifyOverrun: canNotifyCustomer(overrunOf(estimate), orderStatus, isLocked),
+    canNotifyOverrun: canNotifyCustomer(estimate, orderStatus, isLocked),
   }
 }
 
@@ -297,6 +310,8 @@ function OverrunNoticeLine({ overrun }: { overrun: WorkshopEstimateOverrunWarnin
 
 interface EstimateOverrunBannerProps {
   overrun: WorkshopEstimateOverrunWarning | null
+  /** The sent version that already covers the current total, when the customer's answer is still open. */
+  pendingVersion: WorkshopEstimateVersionSummary | null
   busy: boolean
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
@@ -307,6 +322,7 @@ interface EstimateOverrunBannerProps {
 /** The overrun against the approved estimate, with the two answers to it: tell the customer, or send a revised estimate. */
 function EstimateOverrunBanner({
   overrun,
+  pendingVersion,
   busy,
   actions,
   actionRecord,
@@ -329,7 +345,29 @@ function EstimateOverrunBanner({
           ))}
         </ul>
         {overrun.notified_at && <OverrunNoticeLine overrun={overrun} />}
+        {pendingVersion && (
+          <p className='mt-2 text-sm font-medium' data-testid='estimate-overrun-pending'>
+            {t('estimateCard.overrunPendingLine', {
+              version: pendingVersion.version,
+              amount: formatEstimateMoney(pendingVersion.total_gross),
+              date: formatEstimateDateTime(pendingVersion.sent_at),
+            })}
+          </p>
+        )}
         <div className='mt-3 flex min-w-0 max-w-full flex-wrap gap-2'>
+          {pendingVersion && (
+            <RegistryActionByIdButton
+              definitions={actions}
+              actionId={ENTITY_ACTION_IDS.workOrderRecordEstimateDecision}
+              record={actionRecord}
+              runContext={runContext}
+              access={access}
+              size='sm'
+              variant='outline'
+              showIcon={false}
+              className={estimatePhoneButton}
+            />
+          )}
           <RegistryActionByIdButton
             definitions={actions}
             actionId={ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun}
@@ -431,6 +469,39 @@ function SendVersionButton({
       disabled={busy}
       className={estimatePhoneButton}
       title={canSend ? undefined : t('estimateCard.sendDisabledTitle')}
+    />
+  )
+}
+
+function PreviewVersionButton({
+  isDraft,
+  isLatest,
+  busy,
+  actions,
+  actionRecord,
+  runContext,
+  access,
+}: {
+  isDraft: boolean
+  isLatest: boolean
+  busy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  access: Access
+}) {
+  if (!isDraft || !isLatest) return null
+  return (
+    <RegistryActionByIdButton
+      definitions={actions}
+      actionId={ENTITY_ACTION_IDS.workOrderPreviewEstimate}
+      record={actionRecord}
+      runContext={runContext}
+      access={access}
+      size='sm'
+      variant='outline'
+      disabled={busy}
+      className={estimatePhoneButton}
     />
   )
 }
@@ -579,6 +650,15 @@ function VersionRow({
           runContext={runContext}
           access={access}
           onSend={onSend}
+        />
+        <PreviewVersionButton
+          isDraft={isDraft}
+          isLatest={isLatest}
+          busy={busy}
+          actions={actions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
         />
         {isLatest && (
           <RegistryActionByIdButton
@@ -736,6 +816,7 @@ function EstimateVersions({
 
 function useEstimateCardActionBinding({
   orderId,
+  vehicleId,
   orderStatus,
   isLocked,
   estimate,
@@ -748,9 +829,11 @@ function useEstimateCardActionBinding({
   onReviseAndSend,
   onOpenSend,
   onOpenDecision,
+  onPreview,
   onDownload,
 }: {
   orderId: string
+  vehicleId: string | null
   orderStatus: string
   isLocked: boolean
   estimate: WorkshopEstimate | null
@@ -763,6 +846,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend: () => void
   onOpenSend: (version: WorkshopEstimateVersionSummary) => void
   onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
+  onPreview: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }) {
   const access = useAccess()
@@ -772,8 +856,8 @@ function useEstimateCardActionBinding({
     [t],
   )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
-    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0 }),
-    [estimate, isLocked, orderId, orderStatus],
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0, vehicleId }),
+    [estimate, isLocked, orderId, orderStatus, vehicleId],
   )
   const runContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
@@ -789,13 +873,16 @@ function useEstimateCardActionBinding({
         recordEstimateDecision: () => {
           if (latest?.status === 'SENT') onOpenDecision(latest)
         },
+        previewEstimate: () => {
+          if (latest?.status === 'DRAFT') onPreview(latest)
+        },
         downloadEstimatePdf: () => {
           const downloadable = latestDownloadableEstimateVersion(estimate)
           if (downloadable) onDownload(downloadable)
         },
       },
     }),
-    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onRevise, onReviseAndSend],
+    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
   useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
@@ -835,6 +922,7 @@ function useEstimateDraftActions(
   t: TFunction<'workshop'>,
   setSendTarget: (version: WorkshopEstimateVersionSummary) => void,
   customer: EstimateSendCustomer | null,
+  latest: WorkshopEstimateVersionSummary | null,
 ) {
   const createEstimate = useCreateWorkshopEstimate()
   const reviseEstimate = useReviseWorkshopEstimate()
@@ -862,23 +950,22 @@ function useEstimateDraftActions(
     }
   }, [orderId, reviseEstimate, t])
 
-  const handleReviseAndSend = useCallback(async () => {
-    try {
-      setSendTarget(await reviseEstimate.mutateAsync(orderId))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('estimateCard.toast.reviseFailed')))
-    }
-  }, [orderId, reviseEstimate, setSendTarget, t])
+  /** Opens the send dialog for the next version without creating it; cancelling leaves no draft behind. */
+  const handleReviseAndSend = useCallback(() => {
+    if (!latest) return
+    setSendTarget({ ...latest, id: PENDING_REVISION_ID, version: latest.version + 1, status: 'DRAFT' })
+  }, [latest, setSendTarget])
+  const createRevision = useCallback(() => reviseEstimate.mutateAsync(orderId), [orderId, reviseEstimate])
 
   const onCreateSync = useCallback(() => void handleCreate(), [handleCreate])
   const onReviseSync = useCallback(() => void handleRevise(), [handleRevise])
-  const onReviseAndSendSync = useCallback(() => void handleReviseAndSend(), [handleReviseAndSend])
 
   return {
     isDraftPending: createEstimate.isPending || reviseEstimate.isPending,
     onCreateSync,
     onReviseSync,
-    onReviseAndSendSync,
+    onReviseAndSendSync: handleReviseAndSend,
+    createRevision,
     blockedForOrders,
     block,
     override,
@@ -891,21 +978,26 @@ function useEstimateCardHandlers({
   estimate,
   t,
   customer,
+  latest,
 }: {
   orderId: string
   estimate: WorkshopEstimate | null
   t: TFunction<'workshop'>
   customer: EstimateSendCustomer | null
+  latest: WorkshopEstimateVersionSummary | null
 }) {
   const sendVersion = useSendWorkshopEstimateVersion()
   const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
   const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [previewTarget, setPreviewTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const recordDecision = useRecordWorkshopEstimateDecision()
   const recordNotice = useRecordWorkshopOverrunNotice()
 
-  const draftActions = useEstimateDraftActions(orderId, t, setSendTarget, customer)
+  const draftActions = useEstimateDraftActions(orderId, t, setSendTarget, customer, latest)
+  /** The revision created by a confirmed send, so a retry after a failed send does not create another one. */
+  const createdRevision = useRef<WorkshopEstimateVersionSummary | null>(null)
   const busy = draftActions.isDraftPending || sendVersion.isPending
 
   const handleRecordDecision = async (body: RecordWorkshopEstimateDecisionBody) => {
@@ -923,7 +1015,13 @@ function useEstimateCardHandlers({
 
   const handleSend = async (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel) => {
     const notifyCustomerByEmail = channel === 'EMAIL'
-    await sendVersion.mutateAsync({ orderId, versionId: version.id, notifyCustomerByEmail })
+    if (version.id === PENDING_REVISION_ID && !createdRevision.current) {
+      createdRevision.current = await draftActions.createRevision()
+    }
+    const target = version.id === PENDING_REVISION_ID ? createdRevision.current : version
+    if (!target) return
+    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail })
+    createdRevision.current = null
     setSendTarget(null)
     toast.success(
       notifyCustomerByEmail
@@ -931,7 +1029,7 @@ function useEstimateCardHandlers({
         : t('estimateCard.toast.sent', { version: version.version }),
     )
     // Counter hand-over: the version is frozen now, so the PDF opens in the same step.
-    if (!notifyCustomerByEmail) onDownloadSync({ ...version, status: 'SENT' })
+    if (!notifyCustomerByEmail) onDownloadSync({ ...target, status: 'SENT' })
   }
 
   const onNotifySync = useCallback(() => setNoticeOpen(true), [])
@@ -943,6 +1041,8 @@ function useEstimateCardHandlers({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    previewTarget,
+    setPreviewTarget,
     noticeOpen,
     setNoticeOpen,
     isSending: sendVersion.isPending,
@@ -972,6 +1072,7 @@ export function WorkshopEstimateCard({
   isLocked,
   orderRevision,
   customer = null,
+  vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
@@ -1004,6 +1105,8 @@ export function WorkshopEstimateCard({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    previewTarget,
+    setPreviewTarget,
     noticeOpen,
     setNoticeOpen,
     isSending,
@@ -1019,10 +1122,11 @@ export function WorkshopEstimateCard({
     onNotifySync,
     onReviseAndSendSync,
     onDownloadSync,
-  } = useEstimateCardHandlers({ orderId, estimate, t, customer })
+  } = useEstimateCardHandlers({ orderId, estimate, t, customer, latest })
 
   const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
+    vehicleId,
     orderStatus,
     isLocked,
     estimate,
@@ -1035,6 +1139,7 @@ export function WorkshopEstimateCard({
     onReviseAndSend: onReviseAndSendSync,
     onOpenSend: setSendTarget,
     onOpenDecision: setDecisionTarget,
+    onPreview: setPreviewTarget,
     onDownload: onDownloadSync,
   })
 
@@ -1075,6 +1180,7 @@ export function WorkshopEstimateCard({
 
         <EstimateOverrunBanner
           overrun={overrun}
+          pendingVersion={pendingVersionCoveringOverrun(estimate)}
           busy={busy}
           actions={estimateActions}
           actionRecord={actionRecord}
@@ -1101,6 +1207,14 @@ export function WorkshopEstimateCard({
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
+        <EstimateNextSteps
+          status={latest?.status}
+          canEdit={canEdit}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
+        />
       </CardContent>
 
       <RecordEstimateDecisionDialog
@@ -1108,6 +1222,8 @@ export function WorkshopEstimateCard({
         onSubmit={handleRecordDecision}
         onClose={() => setDecisionTarget(null)}
       />
+
+      <EstimatePreviewDialog version={previewTarget} onClose={() => setPreviewTarget(null)} />
 
       <RecordOverrunNoticeDialog
         warning={noticeOpen ? overrun : null}
