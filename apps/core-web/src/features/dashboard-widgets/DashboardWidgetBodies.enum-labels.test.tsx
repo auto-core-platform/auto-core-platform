@@ -20,6 +20,8 @@ const ENUM_CASES = [
   { sourceKey: 'purchase-orders', field: 'status', raw: 'RECEIVED', label: 'Empfangen' },
   { sourceKey: 'inventory', field: 'status', raw: 'IN_STOCK', label: 'Auf Lager' },
   { sourceKey: 'pickerl-due', field: 'status', raw: 'DUE_SOON', label: 'Bald fällig' },
+  { sourceKey: 'pickerl-due', field: 'status', raw: 'IN_GRACE', label: 'In Nachfrist' },
+  { sourceKey: 'pickerl-due', field: 'status', raw: 'OVERDUE', label: 'Abgelaufen' },
   { sourceKey: 'customers', field: 'type', raw: 'PRIVATE', label: 'Privat' },
 ] as const
 
@@ -40,7 +42,7 @@ describe('dashboard widget enum labels (AUT-1254)', () => {
     const withEnum = Object.values(dashboardWidgetSourcesByKey)
       .filter((source) => source.fields.some((field) => field.enumFormat))
       .map((source) => source.sourceKey)
-    expect(withEnum.sort()).toEqual(ENUM_CASES.map((c) => c.sourceKey).sort())
+    expect(withEnum.sort()).toEqual([...new Set(ENUM_CASES.map((c) => c.sourceKey))].sort())
   })
 
   it.each(ENUM_CASES)('WHEN $sourceKey has $raw THEN the label is "$label" (donut legend, tooltip and group name)', ({ sourceKey, field, raw, label }) => {

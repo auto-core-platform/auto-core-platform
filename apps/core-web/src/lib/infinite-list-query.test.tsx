@@ -10,6 +10,7 @@ import {
   listRowIdsFromCache,
   markInfiniteListStale,
   refreshInfiniteList,
+  removeRowFromInfiniteLists,
 } from '@/lib/infinite-list-query'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
@@ -22,6 +23,59 @@ describe('infinite-list-query helpers', () => {
     }
     expect(isInfiniteDataShape(cache)).toBe(true)
     expect(listRowIdsFromCache(cache)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('removeRowFromInfiniteLists drops the row from every loaded list under the prefix only', () => {
+    const client = new QueryClient()
+    const data = (ids: string[]) => ({ pages: [{ data: ids.map((id) => ({ id })), meta: { nextCursor: null } }], pageParams: [undefined] })
+    client.setQueryData(['t', 'cursor', 'a'], data(['x', 'y']))
+    client.setQueryData(['t', 'cursor', 'b'], data(['y']))
+    client.setQueryData(['t', 'other'], data(['y']))
+    removeRowFromInfiniteLists(client, ['t', 'cursor'], 'y')
+    expect(listRowIdsFromCache(client.getQueryData(['t', 'cursor', 'a']))).toEqual(['x'])
+    expect(listRowIdsFromCache(client.getQueryData(['t', 'cursor', 'b']))).toEqual([])
+    expect(listRowIdsFromCache(client.getQueryData(['t', 'other']))).toEqual(['y'])
+  })
+
+  it('removeRowFromInfiniteLists keeps the loaded pages and adjusts the count instead of refetching', () => {
+    const client = new QueryClient()
+    const listKey = ['t', 'cursor', 'p']
+    const exactKey = ['t', 'count-exact']
+    client.setQueryData(exactKey, { count: 120, isCapped: false })
+    client.setQueryData(listKey, {
+      pages: [
+        { data: [{ id: 'a' }, { id: 'b' }], meta: { nextCursor: 'offset:2' } },
+        { data: [{ id: 'c' }], meta: { nextCursor: null } },
+      ],
+      pageParams: [undefined, 'offset:2'],
+    })
+    client.getQueryCache().find({ queryKey: listKey })?.setOptions({ meta: infiniteListQueryMeta(exactKey) })
+    removeRowFromInfiniteLists(client, ['t', 'cursor'], 'b')
+    const after = client.getQueryData<InfiniteData<{ data: { id: string }[] }>>(listKey)
+    expect(after?.pages.map((page) => page.data.map((row) => row.id))).toEqual([['a'], ['c']])
+    expect(after?.pageParams).toEqual([undefined, 'offset:2'])
+    expect(client.getQueryData(exactKey)).toEqual({ count: 119, isCapped: false })
+  })
+
+  it('removeRowFromInfiniteLists decrements a shared count once and flags counts of lists without the row', () => {
+    const client = new QueryClient()
+    const sharedKey = ['t', 'count', 'shared']
+    const otherKey = ['t', 'count', 'search']
+    client.setQueryData(sharedKey, { count: 120, isCapped: false })
+    client.setQueryData(otherKey, { count: 5, isCapped: false })
+    const listData = (ids: string[]) => ({ pages: [{ data: ids.map((id) => ({ id })), meta: { nextCursor: null } }], pageParams: [undefined] })
+    const seed = (key: string[], ids: string[], countKey: string[]) => {
+      client.setQueryData(key, listData(ids))
+      client.getQueryCache().find({ queryKey: key })?.setOptions({ meta: infiniteListQueryMeta(countKey) })
+    }
+    seed(['t', 'cursor', 'default'], ['a', 'b'], sharedKey)
+    seed(['t', 'cursor', 'name-desc'], ['b', 'a'], sharedKey)
+    seed(['t', 'cursor', 'search'], ['c'], otherKey)
+    removeRowFromInfiniteLists(client, ['t', 'cursor'], 'b')
+    expect(client.getQueryData(sharedKey)).toEqual({ count: 119, isCapped: false })
+    expect(client.getQueryData(otherKey)).toEqual({ count: 5, isCapped: false })
+    expect(client.getQueryState(otherKey)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(sharedKey)?.isInvalidated).toBe(false)
   })
 
   it('refreshInfiniteList loads page one and count', async () => {

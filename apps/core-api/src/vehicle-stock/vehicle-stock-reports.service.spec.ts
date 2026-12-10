@@ -428,6 +428,301 @@ describe('VehicleStockReportsService', () => {
     expect(prisma.vehicleSale.findMany).not.toHaveBeenCalled();
   });
 
+  describe('sorting and search (AUT-1726)', () => {
+    const ageCounts = () => {
+      prisma.vehicle.count.mockResolvedValue(0);
+      prisma.vehicle.aggregate.mockResolvedValue({
+        _count: { id: 0 },
+        _sum: { stock_cost_basis: null },
+      });
+    };
+    const vehicleRow = (id: string, draftPrice?: string) => ({
+      id,
+      make: 'Volvo',
+      model: 'V60',
+      year: 2021,
+      vin: null,
+      plate: null,
+      inventory_role: 'USED',
+      stock_status: 'IN_STOCK',
+      stock_received_at: null,
+      stock_cost_basis: null,
+      location: null,
+      sales: draftPrice ? [{ sale_price: new Prisma.Decimal(draftPrice) }] : [],
+      purchases: [],
+    });
+
+    it('sorts stock age by cost basis in Prisma within the tenant scope', async () => {
+      ageCounts();
+      prisma.vehicle.findMany.mockResolvedValue([]);
+
+      await service.stockAge({ sort: 'cost_basis:desc', page: 2, limit: 10 });
+
+      const args = prisma.vehicle.findMany.mock.calls[0][0];
+      expect(args.where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+      });
+      expect(args.orderBy).toEqual([
+        { stock_cost_basis: { sort: 'desc', nulls: 'last' } },
+        { id: 'asc' },
+      ]);
+      expect(args.skip).toBe(10);
+      expect(args.take).toBe(10);
+    });
+
+    it.each([
+      ['days_in_stock:desc', 'asc'],
+      ['days_in_stock:asc', 'desc'],
+    ])('maps %s onto the stock-in date', async (sort, direction) => {
+      ageCounts();
+      prisma.vehicle.findMany.mockResolvedValue([]);
+
+      await service.stockAge({ sort });
+
+      expect(prisma.vehicle.findMany.mock.calls[0][0].orderBy[0]).toEqual({
+        stock_received_at: { sort: direction, nulls: 'last' },
+      });
+    });
+
+    it('keeps the oldest-first order without a sort', async () => {
+      ageCounts();
+      prisma.vehicle.findMany.mockResolvedValue([]);
+
+      await service.stockAge({});
+
+      expect(prisma.vehicle.findMany.mock.calls[0][0].orderBy).toEqual([
+        { stock_received_at: { sort: 'asc', nulls: 'last' } },
+        { id: 'asc' },
+      ]);
+    });
+
+    it('sorts by asking price across all pages with vehicles without a draft last', async () => {
+      ageCounts();
+      prisma.vehicle.findMany
+        .mockResolvedValueOnce([
+          // a: the listing of the current cycle wins over its draft (100), so 250 sorts between c and d.
+          {
+            id: 'a',
+            sales: [{ sale_price: new Prisma.Decimal('100') }],
+            purchases: [
+              { listings: [{ price_gross_eur: new Prisma.Decimal('250') }] },
+            ],
+          },
+          { id: 'b', sales: [], purchases: [] },
+          {
+            id: 'c',
+            sales: [{ sale_price: new Prisma.Decimal('300') }],
+            purchases: [],
+          },
+          {
+            id: 'd',
+            sales: [{ sale_price: new Prisma.Decimal('200') }],
+            purchases: [],
+          },
+        ])
+        .mockResolvedValueOnce([
+          vehicleRow('d', '200'),
+          vehicleRow('a', '100'),
+          vehicleRow('c', '300'),
+        ]);
+
+      const report = await service.stockAge({
+        sort: 'asking_price:desc',
+        page: 1,
+        limit: 3,
+      });
+
+      expect(report.data.map((row) => row.id)).toEqual(['c', 'a', 'd']);
+      const pageQuery = prisma.vehicle.findMany.mock.calls[1][0];
+      expect(pageQuery.where.AND[1]).toEqual({
+        id: { in: ['c', 'a', 'd'] },
+      });
+      expect(pageQuery.skip).toBeUndefined();
+      expect(prisma.vehicle.findMany.mock.calls[0][0].where.tenant_id).toBe(
+        'tenant-1',
+      );
+    });
+
+    it.each([
+      [' w-123 ', 'W123', 'w-123', 'w123'],
+      ['w 123-ab', 'W123AB', 'w 123-ab', 'w123ab'],
+      ['VW', 'VW', 'VW', undefined],
+    ])(
+      'searches plate (normalized), VIN, make and model for %j',
+      async (q, plate, term, compact) => {
+        ageCounts();
+        prisma.vehicle.findMany.mockResolvedValue([]);
+
+        await service.stockAge({ q });
+
+        const contains = (value: string) => ({
+          contains: value,
+          mode: 'insensitive',
+        });
+        expect(prisma.vehicle.findMany.mock.calls[0][0].where.OR).toEqual([
+          { plate_normalized: { contains: plate } },
+          { vin: contains(term) },
+          ...(compact ? [{ vin: contains(compact) }] : []),
+          { make: contains(term) },
+          { model: contains(term) },
+        ]);
+      },
+    );
+
+    const marginSale = (id: string, net: string, cost: string | null) => ({
+      id,
+      sale_number: `S-${id}`,
+      vehicle_id: `v-${id}`,
+      cost_basis_snapshot: cost === null ? null : new Prisma.Decimal(cost),
+      days_to_sell_snapshot: 10,
+      invoice: {
+        date: new Date('2026-10-05T00:00:00Z'),
+        total_net: new Prisma.Decimal(net),
+        tax_mode: 'STANDARD',
+      },
+      vehicle: { id: `v-${id}`, make: 'VW', model: 'Golf', year: 2020 },
+      customer: { company_name: null, first_name: 'Max', last_name: 'Muster' },
+    });
+
+    const marginAggregates = () => {
+      prisma.invoice.findMany.mockResolvedValue([]);
+      prisma.vehicleSale.count.mockResolvedValue(3);
+      prisma.vehicleSale.aggregate.mockResolvedValue({
+        _sum: { cost_basis_snapshot: null },
+        _avg: { cost_basis_snapshot: null, days_to_sell_snapshot: null },
+      });
+      prisma.invoice.aggregate.mockResolvedValue({
+        _sum: { total_net: null },
+        _avg: { total_net: null },
+      });
+    };
+
+    it('sorts the margin report by gross margin with the weakest margin first', async () => {
+      marginAggregates();
+      prisma.vehicleSale.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'a',
+            cost_basis_snapshot: new Prisma.Decimal('900'),
+            invoice: { total_net: new Prisma.Decimal('1000') },
+          },
+          {
+            id: 'b',
+            cost_basis_snapshot: new Prisma.Decimal('1100'),
+            invoice: { total_net: new Prisma.Decimal('1000') },
+          },
+          {
+            id: 'c',
+            cost_basis_snapshot: null,
+            invoice: { total_net: new Prisma.Decimal('500') },
+          },
+        ])
+        .mockResolvedValueOnce([
+          marginSale('a', '1000', '900'),
+          marginSale('b', '1000', '1100'),
+        ]);
+
+      const report = await service.margin({
+        from: '2026-10-01',
+        to: '2026-10-31',
+        sort: 'gross_margin_eur:asc',
+        limit: 2,
+      });
+
+      expect(report.data.map((row) => row.id)).toEqual(['b', 'a']);
+      const first = prisma.vehicleSale.findMany.mock.calls[0][0];
+      expect(first.where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+      });
+    });
+
+    it('sorts by the margin after a partial credit note', async () => {
+      marginAggregates();
+      prisma.invoice.findMany.mockResolvedValue([
+        {
+          id: 'inv-a',
+          total_net: new Prisma.Decimal('1000'),
+          vehicle_sale: { cost_basis_snapshot: new Prisma.Decimal('900') },
+          credit_notes: [{ total_net: new Prisma.Decimal('300') }],
+        },
+      ]);
+      prisma.vehicleSale.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'a',
+            cost_basis_snapshot: new Prisma.Decimal('900'),
+            invoice: { id: 'inv-a', total_net: new Prisma.Decimal('1000') },
+          },
+          {
+            id: 'b',
+            cost_basis_snapshot: new Prisma.Decimal('900'),
+            invoice: { id: 'inv-b', total_net: new Prisma.Decimal('950') },
+          },
+        ])
+        .mockResolvedValueOnce([]);
+
+      await service.margin({
+        from: '2026-10-01',
+        to: '2026-10-31',
+        sort: 'gross_margin_eur:asc',
+      });
+
+      // a: 1000 - 300 - 900 = -200 (weakest), b: 50
+      expect(prisma.vehicleSale.findMany.mock.calls[1][0].where.id.in).toEqual([
+        'a',
+        'b',
+      ]);
+    });
+
+    it('sorts the margin report by margin percent', async () => {
+      marginAggregates();
+      prisma.vehicleSale.findMany
+        .mockResolvedValueOnce([
+          {
+            id: 'a',
+            cost_basis_snapshot: new Prisma.Decimal('900'),
+            invoice: { total_net: new Prisma.Decimal('1000') },
+          },
+          {
+            id: 'b',
+            cost_basis_snapshot: new Prisma.Decimal('100'),
+            invoice: { total_net: new Prisma.Decimal('200') },
+          },
+        ])
+        .mockResolvedValueOnce([
+          marginSale('a', '1000', '900'),
+          marginSale('b', '200', '100'),
+        ]);
+
+      const report = await service.margin({
+        from: '2026-10-01',
+        to: '2026-10-31',
+        sort: 'gross_margin_percent:desc',
+      });
+
+      expect(report.data.map((row) => row.id)).toEqual(['b', 'a']);
+    });
+
+    it('sorts the margin report by invoice date in Prisma', async () => {
+      marginAggregates();
+      prisma.vehicleSale.findMany.mockResolvedValue([]);
+
+      await service.margin({
+        from: '2026-10-01',
+        to: '2026-10-31',
+        sort: 'invoice_date:asc',
+        page: 2,
+        limit: 5,
+      });
+
+      const args = prisma.vehicleSale.findMany.mock.calls[0][0];
+      expect(args.orderBy[0]).toEqual({ invoice: { date: 'asc' } });
+      expect(args.skip).toBe(5);
+    });
+  });
+
   describe('credit notes (AUT-1718)', () => {
     const net = (v: string) => new Prisma.Decimal(v);
     function mockSale(totalNet: string) {
