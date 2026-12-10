@@ -180,6 +180,138 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     }
   });
 
+  /**
+   * A site-wide mapping (no warehouse) in a world of its own: `extraWarehouse` adds a second warehouse `WH-B` with
+   * bin `B-1`, `looseBin` a bin `LOOSE` under no warehouse. The article's site-wide default bin is `defaultBinOf`.
+   */
+  const siteWideReceipt = async (
+    label: string,
+    options: { extraWarehouse?: boolean; looseBin?: boolean },
+    defaultBinOf: (bins: Record<string, string>) => string,
+  ) => {
+    const own = await seedAcceptingWorld(app, prisma, label);
+    const tenantId = own.tenant.tenantId;
+    if (options.extraWarehouse) {
+      const second = await own.tp().storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: own.siteId,
+          code: 'WH-B',
+          name: 'Warehouse B',
+          type: 'warehouse',
+        },
+      });
+      own.bins['B-1'] = (
+        await own.tp().storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: own.siteId,
+            code: 'B-1',
+            name: 'B-1',
+            type: 'bin',
+            parent_id: second.id,
+          },
+        })
+      ).id;
+    }
+    if (options.looseBin) {
+      own.bins['LOOSE'] = (
+        await own.tp().storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: own.siteId,
+            code: 'LOOSE',
+            name: 'Loose bin',
+            type: 'bin',
+          },
+        })
+      ).id;
+    }
+    await mapScannerStorage(prisma, own.tenant, own.scanner, {
+      storageCode: 'SITE',
+      siteId: own.siteId,
+    });
+    const part = await seedArticle(own);
+    const target = defaultBinOf(own.bins);
+    await own.tp().catalogItemDefaultLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: own.siteId,
+        warehouse_root_id: null,
+        catalog_item_id: part.id,
+        location_id: target,
+      },
+    });
+    const order = await seedPurchaseOrder(own, [
+      { itemId: part.id, quantity: 3 },
+    ]);
+    const result = await callSoapOperation(
+      app,
+      own.scanner,
+      'UpdateAcceptedArticleQuantityForLineItem',
+      {
+        UserId: own.userId,
+        StorageLocation: 'SITE',
+        ArticleAcceptingContainerId: order.id,
+        ArticleAcceptingLineItemId: order.itemIds[0],
+        QuantityDifference: '2',
+      },
+    );
+    return { own, part, order, target, result };
+  };
+
+  const expectBookedOnlyInto = async (
+    own: AcceptingWorld,
+    part: { id: string },
+    order: { itemIds: string[] },
+    target: string,
+  ) => {
+    const stock = await own.tp().inventoryStock.findMany({
+      where: { catalog_item_id: part.id },
+    });
+    expect(
+      stock.map((row) => [row.location_id, Number(row.quantity_on_hand)]),
+    ).toEqual([[target, 2]]);
+    const ledger = await own.tp().inventoryTransaction.findMany({
+      where: { item_id: part.id },
+    });
+    expect(ledger.map((row) => row.location_id)).toEqual([target]);
+    const receipts = await own.tp().scannerReceipt.findMany({
+      where: { purchase_order_item_id: order.itemIds[0] },
+    });
+    expect(receipts.map((row) => row.target_location_id)).toEqual([target]);
+  };
+
+  it('2d: a site-wide mapping in a site with two warehouses receives into the default bin under the second warehouse (AUT-2433)', async () => {
+    const { own, part, order, target, result } = await siteWideReceipt(
+      'autoscan-accepting-sitewide',
+      { extraWarehouse: true },
+      (bins) => bins['B-1'],
+    );
+    try {
+      expect(result['StatusCode']).toBe('0');
+      expect(lineOf(result)['ActualQuantity']).toBe('2.000');
+      // Stock, ledger and ScannerReceipt land in B-1 only; nothing is booked into Warehouse A.
+      await expectBookedOnlyInto(own, part, order, target);
+    } finally {
+      await cleanupTestTenantGraph(prisma, own.tenant.tenantId);
+    }
+  });
+
+  it('2e: a site-wide mapping with a default bin under no warehouse keeps the previous receipt (AUT-2433)', async () => {
+    const { own, part, order, target, result } = await siteWideReceipt(
+      'autoscan-accepting-loose',
+      { looseBin: true },
+      (bins) => bins['LOOSE'],
+    );
+    try {
+      expect(result['StatusCode']).toBe('0');
+      await expectBookedOnlyInto(own, part, order, target);
+    } finally {
+      await cleanupTestTenantGraph(prisma, own.tenant.tenantId);
+    }
+  });
+
   it('2b: the article scan resolves a scanned successor to the ordered line', async () => {
     const successor = await seedArticle(world, { defaultBin: 'R-13' });
     const ordered = await seedArticle(world);

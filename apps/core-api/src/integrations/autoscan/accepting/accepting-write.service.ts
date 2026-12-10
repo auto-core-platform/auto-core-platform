@@ -101,7 +101,7 @@ export class ScannerAcceptingWriteService {
             },
           ],
           target.warehouseLocationId ??
-            (await warehouseRootOf(tx, tenantId, target.siteId, locationId)),
+            (await this.warehouseOf(tx, tenantId, target.siteId, locationId)),
         );
         const posted = rows.find((row) => row.poItemId === line.id);
         if (!posted) {
@@ -236,32 +236,36 @@ export class ScannerAcceptingWriteService {
     );
     return generalBin.id;
   }
-}
 
-/**
- * The warehouse root above a bin. A mapping without a warehouse root covers the whole site; the receipt service
- * refuses to guess between several warehouses, but the scanner already resolved the target bin, so its warehouse
- * is the receipt's. Undefined when the bin hangs under no warehouse (the receipt then decides as before).
- */
-async function warehouseRootOf(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  siteId: string,
-  locationId: string,
-): Promise<string | undefined> {
-  let id: string | null = locationId;
-  for (let depth = 0; id && depth < 16; depth += 1) {
-    const location: {
-      id: string;
-      type: LocationType;
-      parent_id: string | null;
-    } | null = await tx.storageLocation.findFirst({
-      where: { id, tenant_id: tenantId, site_id: siteId, deletedAt: null },
-      select: { id: true, type: true, parent_id: true },
+  /**
+   * The warehouse root above a bin. A mapping without a warehouse root covers the whole site; the receipt service
+   * refuses to guess between several warehouses, but the scanner already resolved the target bin (receiving bin or
+   * the article's configured default bin), so that bin's warehouse is the receipt's. Undefined when the bin's root
+   * is no warehouse (the receipt then decides as before).
+   */
+  private async warehouseOf(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    locationId: string,
+  ): Promise<string | undefined> {
+    const rootId = await this.defaultLocations.resolveWarehouseRootId(
+      tx,
+      tenantId,
+      siteId,
+      locationId,
+    );
+    if (!rootId) return undefined;
+    const warehouse = await tx.storageLocation.findFirst({
+      where: {
+        id: rootId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        type: LocationType.warehouse,
+        deletedAt: null,
+      },
+      select: { id: true },
     });
-    if (!location) return undefined;
-    if (location.type === LocationType.warehouse) return location.id;
-    id = location.parent_id;
+    return warehouse?.id;
   }
-  return undefined;
 }

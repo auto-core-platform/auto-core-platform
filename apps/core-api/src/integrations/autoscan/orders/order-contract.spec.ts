@@ -168,7 +168,9 @@ describe('customer order responses conform to the WSDL types (AUT-1201)', () => 
     ]);
 
     // autoscan maps only the concrete subtypes of the abstract CustomerOrderLineItem.
-    expect(xml).toContain('<LineItem xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CustomerOrderArticleLineItem">');
+    expect(xml).toContain(
+      '<LineItem xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CustomerOrderArticleLineItem">',
+    );
     const result = resultOf(xml, 'UpdateCustomerOrderLineItem') as {
       LineItem: unknown;
     };
