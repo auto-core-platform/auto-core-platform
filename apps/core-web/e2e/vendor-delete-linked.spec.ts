@@ -20,6 +20,8 @@ async function mockVendors(page: Page, deleteStatus: number) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/capped-count'), (route) =>
     route.fulfill(json({ count: 2, capped: false })),
   )
+  // Offen/Überfällig list columns (AUT-1841).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/payables'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill(json(createMockListResponse(vendors))),
   )

@@ -9,7 +9,6 @@ import type {
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
-import { invalidateVendorPayables } from './vendor-payables'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -131,6 +130,16 @@ async function patchInvoiceJson(path: string, body: unknown, failedMessage: stri
     return response.json() as Promise<PurchaseInvoice>
 }
 
+/**
+ * Supplier balance, bill history and list columns change with every bill mutation (AUT-1841).
+ * Loaded lazily so the vendor API stays out of the startup bundle.
+ */
+function refreshVendorPayables(queryClient: QueryClient) {
+    void import('./vendor-payables')
+        .then(({ invalidateVendorPayables }) => invalidateVendorPayables(queryClient))
+        .catch(() => undefined)
+}
+
 function invoiceMutationOptions<TVariables>(
     queryClient: QueryClient,
     run: (variables: TVariables) => Promise<PurchaseInvoice>,
@@ -139,7 +148,7 @@ function invoiceMutationOptions<TVariables>(
         mutationFn: run,
         onSuccess: (data: PurchaseInvoice) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
+            refreshVendorPayables(queryClient)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     }
@@ -160,7 +169,7 @@ export function useCreatePurchaseInvoice() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
+            refreshVendorPayables(queryClient)
         },
     })
 }
@@ -181,7 +190,7 @@ export function useUpdatePurchaseInvoice() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
+            refreshVendorPayables(queryClient)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     })
@@ -247,7 +256,7 @@ export function useCancelPurchaseInvoice() {
         },
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
+            refreshVendorPayables(queryClient)
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(data.id) })
         },
     })
@@ -264,7 +273,7 @@ export function useCopyPurchaseInvoiceAsDraft() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
+            refreshVendorPayables(queryClient)
         },
     })
 }
@@ -284,7 +293,7 @@ export function useDeletePurchaseInvoice() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.all })
-            invalidateVendorPayables(queryClient)
+            refreshVendorPayables(queryClient)
         },
     })
 }

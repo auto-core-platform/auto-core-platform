@@ -15,8 +15,8 @@ export type VendorInvoicePage = components['schemas']['VendorInvoicePageDto']
  * refetch the detail header, the history pages and the list columns (AUT-1841).
  */
 export function invalidateVendorPayables(queryClient: QueryClient) {
-    queryClient.invalidateQueries({ queryKey: [...vendorKeys.all, 'payables'] })
-    queryClient.invalidateQueries({ queryKey: [...vendorKeys.all, 'invoices'] })
+    queryClient.invalidateQueries({ queryKey: vendorKeys.payablesAll() })
+    queryClient.invalidateQueries({ queryKey: vendorKeys.invoicesAll() })
     queryClient.invalidateQueries({ queryKey: vendorKeys.payablesByVendor() })
 }
 
