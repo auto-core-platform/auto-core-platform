@@ -163,6 +163,7 @@ describe('WorkshopPlannerPage', () => {
       isPending: false,
     })
 
+    ;(workshopApi.useWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data: undefined })
     ;(workshopApi.useWorkshopResources as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { mechanics: [], bays: mockPlanner.bays },
     })

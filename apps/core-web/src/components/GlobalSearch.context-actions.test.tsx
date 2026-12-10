@@ -631,12 +631,23 @@ describe('GlobalSearch context actions', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-9#estimate-version-2')
     })
 
+    it('offers the follow-up (estimate.followUp) and links to the list dialog for that version', () => {
+      renderEstimateList()
+
+      fireEvent.click(screen.getByText('Follow up'))
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        '/workshop/estimates?version=ver-1&number=KV-2026-0001&action=estimate.followUp',
+      )
+    })
+
     it('offers no estimate action to a role that cannot manage estimates', () => {
       authState.role = 'TECH'
       mockSession('TECH')
       renderEstimateList()
 
       expect(screen.queryByText('Open estimate')).toBeNull()
+      expect(screen.queryByText('Follow up')).toBeNull()
     })
 
     it('offers no estimate action when no row had focus', () => {
