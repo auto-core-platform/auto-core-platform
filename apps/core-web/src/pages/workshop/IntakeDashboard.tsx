@@ -10,15 +10,129 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useWorkshopSearch } from '@/api/workshop'
 import { QuickRegisterDialog } from '@/components/workshop/QuickRegisterDialog'
-import { useNavigate } from 'react-router-dom'
+import { useOpenCreatedOrder } from '@/features/workshop/use-open-created-order'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import { Plus, Wrench } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 
+type SearchData = NonNullable<ReturnType<typeof useWorkshopSearch>['data']>['data']
+type SelectedVehicle = { id: string, description: string, customerId: string }
+
+interface ResultListProps<K extends keyof SearchData> {
+  items: SearchData[K]
+  canCreateOrder: boolean
+  onSelect: (vehicle: SelectedVehicle) => void
+}
+
+function VehicleResults({ items: vehicles, canCreateOrder, onSelect: setSelectedVehicle }: ResultListProps<'vehicles'>) {
+  const { t } = useTranslation('workshop')
+  if (vehicles.length === 0) return null
+  return (
+    <div className="space-y-2">
+      <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
+      {vehicles.map(vehicle => (
+        <Card key={vehicle.id} className="hover:bg-muted/50 transition-colors">
+          <CardContent className="p-4 flex justify-between items-center">
+            <div>
+              <div className="font-bold">{formatVehicleLabel(vehicle)}</div>
+              <div className="text-sm text-muted-foreground">
+                {t('intakeDashboard.vehicleMeta', { vin: vehicle.vin, plate: vehicle.plate })}
+              </div>
+              {vehicle.customer && (
+                <div className="text-sm mt-1">
+                  {t('intakeDashboard.owner', { name: `${vehicle.customer.first_name} ${vehicle.customer.last_name}` })}
+                </div>
+              )}
+            </div>
+            <IntakeWriteGate allowed={canCreateOrder}>
+            <Button
+              size="sm"
+              onClick={() => vehicle.customer && setSelectedVehicle({
+                id: vehicle.id,
+                description: `${formatVehicleLabel(vehicle)}`,
+                customerId: vehicle.customer.id
+              })}
+              disabled={!vehicle.customer}
+            >
+              <Wrench className="mr-2 h-3 w-3" /> {t('intakeDashboard.startService')}
+            </Button>
+            </IntakeWriteGate>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function CustomerResults({ items: customers, canCreateOrder, onSelect: setSelectedVehicle }: ResultListProps<'customers'>) {
+  const { t } = useTranslation('workshop')
+  if (customers.length === 0) return null
+  return (
+    <div className="space-y-2">
+      <h2 className="text-lg font-semibold">{t('intakeDashboard.customers')}</h2>
+      {customers.map(customer => (
+        <Card key={customer.id} className="hover:bg-muted/50 transition-colors">
+          <CardContent className="p-4">
+            <div className="font-bold">{customer.first_name} {customer.last_name}</div>
+            <div className="text-sm text-muted-foreground">{customer.email}</div>
+            {customer.vehicles && customer.vehicles.length > 0 && (
+              <div className="mt-2 pl-2 border-l-2 space-y-2">
+                <div className="text-sm font-medium">{t('intakeDashboard.vehiclesLabel')}</div>
+                {customer.vehicles.map(v => (
+                  <div key={v.id} className="text-sm flex justify-between items-center bg-card p-2 rounded border">
+                    <span>{v.make} {v.model} ({v.plate})</span>
+                    <IntakeWriteGate allowed={canCreateOrder}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7"
+                      onClick={() => setSelectedVehicle({
+                        id: v.id,
+                        description: `${v.make} ${v.model}`,
+                        customerId: customer.id
+                      })}
+                    >
+                      {t('intakeDashboard.service')}
+                    </Button>
+                    </IntakeWriteGate>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function hasNoResults(
+  result: { vehicles: unknown[]; customers: unknown[] } | undefined,
+  term: string,
+  isLoading: boolean,
+): boolean {
+  if (!result || isLoading || term.length < 2) return false
+  return result.vehicles.length === 0 && result.customers.length === 0
+}
+
+function IntakeNoResults({ canRegister, onRegister }: { canRegister: boolean; onRegister: () => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Empty className="border">
+      <EmptyDescription>{t('intakeDashboard.noResults')}</EmptyDescription>
+      <IntakeWriteGate allowed={canRegister}>
+        <EmptyContent>
+          <Button variant="outline" className="max-md:min-h-11" onClick={onRegister}>{t('intakeDashboard.registerNew')}</Button>
+        </EmptyContent>
+      </IntakeWriteGate>
+    </Empty>
+  )
+}
+
 export function IntakeDashboard() {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
+  const openCreatedOrder = useOpenCreatedOrder()
   const access = useAccess()
   const canRegister = can(access, 'workshop.order.register')
   const canCreateOrder = can(access, 'workshop.order.create')
@@ -33,6 +147,8 @@ export function IntakeDashboard() {
   const { data, isLoading } = useWorkshopSearch(debouncedSearch)
   const [isRegisterOpen, setIsRegisterOpen] = useState(false)
   const [selectedVehicle, setSelectedVehicle] = useState<{ id: string, description: string, customerId: string } | null>(null)
+
+  const showNoResults = hasNoResults(data?.data, debouncedSearch, isLoading)
 
   useIntakeDashboardPrefill({ search, selectedVehicle, setSearch, setSelectedVehicle })
 
@@ -68,91 +184,13 @@ export function IntakeDashboard() {
 
       {data && (
         <div className="grid gap-6 md:grid-cols-2">
-          {data.data.vehicles.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-lg font-semibold">{t('intakeDashboard.vehicles')}</h2>
-              {data.data.vehicles.map(vehicle => (
-                <Card key={vehicle.id} className="hover:bg-muted/50 transition-colors">
-                  <CardContent className="p-4 flex justify-between items-center">
-                    <div>
-                      <div className="font-bold">{formatVehicleLabel(vehicle)}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {t('intakeDashboard.vehicleMeta', { vin: vehicle.vin, plate: vehicle.plate })}
-                      </div>
-                      {vehicle.customer && (
-                        <div className="text-sm mt-1">
-                          {t('intakeDashboard.owner', { name: `${vehicle.customer.first_name} ${vehicle.customer.last_name}` })}
-                        </div>
-                      )}
-                    </div>
-                    <IntakeWriteGate allowed={canCreateOrder}>
-                    <Button
-                      size="sm"
-                      onClick={() => vehicle.customer && setSelectedVehicle({
-                        id: vehicle.id,
-                        description: `${formatVehicleLabel(vehicle)}`,
-                        customerId: vehicle.customer.id
-                      })}
-                      disabled={!vehicle.customer}
-                    >
-                      <Wrench className="mr-2 h-3 w-3" /> {t('intakeDashboard.startService')}
-                    </Button>
-                    </IntakeWriteGate>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-
-          {data.data.customers.length > 0 && (
-            <div className="space-y-2">
-              <h2 className="text-lg font-semibold">{t('intakeDashboard.customers')}</h2>
-              {data.data.customers.map(customer => (
-                <Card key={customer.id} className="hover:bg-muted/50 transition-colors">
-                  <CardContent className="p-4">
-                    <div className="font-bold">{customer.first_name} {customer.last_name}</div>
-                    <div className="text-sm text-muted-foreground">{customer.email}</div>
-                    {customer.vehicles && customer.vehicles.length > 0 && (
-                      <div className="mt-2 pl-2 border-l-2 space-y-2">
-                        <div className="text-sm font-medium">{t('intakeDashboard.vehiclesLabel')}</div>
-                        {customer.vehicles.map(v => (
-                          <div key={v.id} className="text-sm flex justify-between items-center bg-card p-2 rounded border">
-                            <span>{v.make} {v.model} ({v.plate})</span>
-                            <IntakeWriteGate allowed={canCreateOrder}>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7"
-                              onClick={() => setSelectedVehicle({
-                                id: v.id,
-                                description: `${v.make} ${v.model}`,
-                                customerId: customer.id
-                              })}
-                            >
-                              {t('intakeDashboard.service')}
-                            </Button>
-                            </IntakeWriteGate>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+          <VehicleResults items={data.data.vehicles} canCreateOrder={canCreateOrder} onSelect={setSelectedVehicle} />
+          <CustomerResults items={data.data.customers} canCreateOrder={canCreateOrder} onSelect={setSelectedVehicle} />
         </div>
       )}
 
-      {data && debouncedSearch.length >= 2 && data.data.vehicles.length === 0 && data.data.customers.length === 0 && !isLoading && (
-        <Empty className="border">
-          <EmptyDescription>{t('intakeDashboard.noResults')}</EmptyDescription>
-          <IntakeWriteGate allowed={canRegister}>
-            <EmptyContent>
-              <Button variant="outline" className="max-md:min-h-11" onClick={() => setIsRegisterOpen(true)}>{t('intakeDashboard.registerNew')}</Button>
-            </EmptyContent>
-          </IntakeWriteGate>
-        </Empty>
+      {showNoResults && (
+        <IntakeNoResults canRegister={canRegister} onRegister={() => setIsRegisterOpen(true)} />
       )}
 
       <QuickRegisterDialog
@@ -169,7 +207,7 @@ export function IntakeDashboard() {
           customerId={selectedVehicle.customerId}
           vehicleId={selectedVehicle.id}
           vehicleDescription={selectedVehicle.description}
-          onCreated={(order) => navigate(`/workshop/orders/${order.id}`)}
+          onCreated={openCreatedOrder}
         />
       )}
     </div>
