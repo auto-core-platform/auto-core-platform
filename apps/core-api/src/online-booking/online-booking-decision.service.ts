@@ -316,6 +316,21 @@ export class OnlineBookingDecisionService {
     if (!next) {
       return request;
     }
+    if (dto.bayId) {
+      // The bay relation checks the tenant only: an active bay of this site is required, else the slot is not bookable.
+      const bay = await tx.bay.findFirst({
+        where: {
+          id: dto.bayId,
+          tenant_id: tenantId,
+          site_id: siteId,
+          is_active: true,
+        },
+        select: { id: true },
+      });
+      if (!bay) {
+        throw slotTaken();
+      }
+    }
     await this.storeWindow(tx, tenantId, siteId, request.id, next);
     return { ...request, ...next };
   }
@@ -327,21 +342,10 @@ export class OnlineBookingDecisionService {
     requestId: string,
     next: WindowOverride,
   ): Promise<void> {
-    try {
-      await tx.workshopBookingRequest.updateMany({
-        where: { id: requestId, tenant_id: tenantId, site_id: siteId },
-        data: next,
-      });
-    } catch (error) {
-      // A bay unknown to the tenant violates the request's bay relation; same answer as a taken slot.
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
-      ) {
-        throw slotTaken();
-      }
-      throw error;
-    }
+    await tx.workshopBookingRequest.updateMany({
+      where: { id: requestId, tenant_id: tenantId, site_id: siteId },
+      data: next,
+    });
   }
 
   async reject(

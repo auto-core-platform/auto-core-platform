@@ -55,6 +55,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   let siteId: string;
   let typeId: string;
   let bayId: string;
+  let otherSiteId: string;
+  let foreignBayId: string;
+  let foreignTenantId: string | undefined;
   let adminToken: string;
   let salesToken: string;
   let techToken: string;
@@ -203,6 +206,35 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         },
       })
     ).id;
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { id: siteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    otherSiteId = (
+      await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: mainSite.legal_entity_id,
+          code: 'AUT1887-2',
+          name: 'Second site',
+          timezone: 'Europe/Vienna',
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+      })
+    ).id;
+    const foreignTenant = await createTestTenant(basePrisma, 'aut1887b');
+    foreignTenantId = foreignTenant.tenantId;
+    foreignBayId = (
+      await createTenantAwarePrisma(basePrisma, foreignTenantId).bay.create({
+        data: {
+          tenant_id: foreignTenantId,
+          site_id: await resolveTestMainSiteId(basePrisma, foreignTenantId),
+          name: 'Foreign bay',
+          sort_order: 1,
+        },
+      })
+    ).id;
     const authService = app.get(AuthService);
     adminToken = createTestAuthToken(authService, tenant, { role: 'ADMIN' });
     salesToken = await createMemberBearer(
@@ -235,6 +267,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   });
 
   afterAll(async () => {
+    if (foreignTenantId) {
+      await cleanupTestTenantGraph(basePrisma, foreignTenantId);
+    }
     if (tenantId) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
@@ -389,10 +424,19 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     ).toBe(0);
   });
 
-  async function createBay(name: string): Promise<string> {
+  async function createBay(
+    name: string,
+    options: { siteId?: string; active?: boolean } = {},
+  ): Promise<string> {
     return (
       await prisma.bay.create({
-        data: { tenant_id: tenantId, site_id: siteId, name, sort_order: 9 },
+        data: {
+          tenant_id: tenantId,
+          site_id: options.siteId ?? siteId,
+          name,
+          sort_order: 9,
+          is_active: options.active ?? true,
+        },
       })
     ).id;
   }
@@ -446,6 +490,11 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       dateStyle: 'full',
     }).format(other.start);
     expect(mail.body).toContain(newDay);
+    const newTime = new Intl.DateTimeFormat('de-AT', {
+      timeZone: 'Europe/Vienna',
+      timeStyle: 'short',
+    }).format(other.start);
+    expect(mail.body).toContain(newTime);
   });
 
   it('AUT-1887: WHEN the chosen slot is occupied THEN accept answers 409 with the slot-taken code, creates no order and the request stays HELD on its original slot', async () => {
@@ -470,31 +519,59 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     await expectStatus(blocker.id, 'HELD');
   });
 
-  it('AUT-1887: WHEN only one end of the window or a reversed window is sent THEN accept answers 400 and the request stays HELD', async () => {
-    const { id, window } = await heldRequest();
-    await post(salesToken, `${id}/accept`, {
-      scheduledStartAt: window.start.toISOString(),
-    }).expect(400);
-    await post(salesToken, `${id}/accept`, {
-      scheduledStartAt: window.end.toISOString(),
-      scheduledEndAt: window.start.toISOString(),
-    }).expect(400);
-    await expectStatus(id, 'HELD');
-  });
+  it.each([
+    [
+      'only a start',
+      (w: { start: Date; end: Date }) => ({
+        scheduledStartAt: w.start.toISOString(),
+      }),
+    ],
+    [
+      'a reversed window',
+      (w: { start: Date; end: Date }) => ({
+        scheduledStartAt: w.end.toISOString(),
+        scheduledEndAt: w.start.toISOString(),
+      }),
+    ],
+  ])(
+    'AUT-1887: WHEN %s is sent THEN accept answers 400 and the request stays HELD',
+    async (_name, body) => {
+      const { id, window } = await heldRequest();
+      await post(salesToken, `${id}/accept`, body(window)).expect(400);
+      await expectStatus(id, 'HELD');
+    },
+  );
 
-  it('AUT-1887: WHEN the bay does not exist for this tenant THEN accept answers 409 slot-taken and the request stays HELD', async () => {
-    const { id, window } = await heldRequest();
-    const before = await orderCount();
-    const res = await post(salesToken, `${id}/accept`, {
-      bayId: randomUUID(),
-      scheduledStartAt: window.start.toISOString(),
-      scheduledEndAt: window.end.toISOString(),
-    });
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
-    expect(await orderCount()).toBe(before);
-    await expectStatus(id, 'HELD');
-  });
+  it.each(['unknown', 'other-site', 'other-tenant', 'inactive'] as const)(
+    'AUT-1887: WHEN the chosen bay is %s THEN accept answers 409 slot-taken, creates no order and the request stays HELD on its window',
+    async (kind) => {
+      const { id, window } = await heldRequest();
+      const bays = {
+        unknown: async () => randomUUID(),
+        'other-site': () =>
+          createBay(`Other site ${randomUUID()}`, { siteId: otherSiteId }),
+        'other-tenant': async () => foreignBayId,
+        inactive: () =>
+          createBay(`Inactive ${randomUUID()}`, { active: false }),
+      };
+      const chosenBayId = await bays[kind]();
+      const before = await orderCount();
+      const res = await post(salesToken, `${id}/accept`, {
+        bayId: chosenBayId,
+        scheduledStartAt: window.start.toISOString(),
+        scheduledEndAt: window.end.toISOString(),
+      }).expect(409);
+      expect(res.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+      expect(await orderCount()).toBe(before);
+      const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+      });
+      expect(stored).toMatchObject({ status: 'HELD', bay_id: bayId });
+      expect(stored.scheduled_start_at?.toISOString()).toBe(
+        window.start.toISOString(),
+      );
+    },
+  );
 
   it('AUT-1887: WHEN a mechanic sends another slot THEN 403 and the request is untouched', async () => {
     const { id, window } = await heldRequest();
