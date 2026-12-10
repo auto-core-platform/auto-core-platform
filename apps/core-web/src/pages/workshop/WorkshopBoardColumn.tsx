@@ -10,6 +10,7 @@ import {
 } from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
+import { boardSearchMatchOf } from './workshop-board-search'
 import {
   workshopBoardColumnClassName,
   workshopBoardCountBadgeClassName,
@@ -60,6 +61,7 @@ export function WorkshopBoardColumn({
   label,
   orders,
   activeId,
+  matchingIds,
   quickAssignTargets,
   pendingMoves,
   mechanicNameById,
@@ -70,6 +72,8 @@ export function WorkshopBoardColumn({
   label: string
   orders: BoardOrder[]
   activeId: string | null
+  /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
+  matchingIds: ReadonlySet<string> | null
   quickAssignTargets: BoardAssignmentTarget[]
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
@@ -117,6 +121,7 @@ export function WorkshopBoardColumn({
             isPlaceholder={order.id === activeId}
             canAssign={canAssign}
             isMoving={pendingMoves.has(order.id)}
+            searchMatch={boardSearchMatchOf(matchingIds, order.id)}
             quickAssignTargets={quickAssignTargets}
             taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
             onQuickAssign={(target) => onQuickAssign(order.id, target)}

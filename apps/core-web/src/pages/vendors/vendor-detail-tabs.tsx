@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Mail, Tags } from 'lucide-react'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatCurrency } from '@/lib/utils'
@@ -14,6 +14,7 @@ import { formatDate } from '@/lib/format'
 import { describeVendorEmailError, vendorEmailSchema } from './vendor-email-field'
 import type { PurchaseInvoiceStatus, PurchaseOrderStatus, Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
+import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
 export type VendorPurchaseOrderSummary = {
   id: string
@@ -89,6 +90,14 @@ export function VendorContactCard({
   onDismissField: (field: VendorField) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
+  const nameSchema = vendorTextSchema(VENDOR_NAME_MAX_LENGTH, {
+    required: t('vendors.dialog.errors.nameRequired', { ns: 'finance' }),
+    tooLong: t('vendors.dialog.errors.nameTooLong', { ns: 'finance', max: VENDOR_NAME_MAX_LENGTH }),
+  })
+  const accountNumberSchema = vendorTextSchema(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, {
+    required: t('vendors.dialog.errors.accountNumberRequired', { ns: 'finance' }),
+    tooLong: t('vendors.dialog.errors.accountNumberTooLong', { ns: 'finance', max: VENDOR_ACCOUNT_NUMBER_MAX_LENGTH }),
+  })
   const emailInvalid = t('vendors.detail.emailInvalid', { ns: 'finance' })
   const emailSchema = useMemo(() => vendorEmailSchema(emailInvalid), [emailInvalid])
   const describeEmailError = useMemo(() => describeVendorEmailError(emailInvalid), [emailInvalid])
@@ -116,6 +125,8 @@ export function VendorContactCard({
           <InlineEdit
             value={vendor.name}
             onSave={(nextValue) => onSaveField('name', nextValue)}
+            schema={nameSchema}
+            maxLength={VENDOR_NAME_MAX_LENGTH}
             placeholder={t('vendors.detail.vendorNamePlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addVendorName', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorNameAria', { ns: 'finance' })}
@@ -141,6 +152,8 @@ export function VendorContactCard({
             <InlineEdit
               value={vendor.account_number}
               onSave={(nextValue) => onSaveField('account_number', nextValue)}
+              schema={accountNumberSchema}
+              maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
               placeholder={t('vendors.detail.accountNumberPlaceholder', { ns: 'finance' })}
               emptyText={t('vendors.detail.addAccountNumber', { ns: 'finance' })}
               ariaLabel={t('vendors.detail.accountNumberAria', { ns: 'finance' })}
@@ -153,27 +166,24 @@ export function VendorContactCard({
   )
 }
 
+// Stretched link: the ::after layer covers the whole (relative) row, so the full row is clickable.
+const LINK_CLASS = 'min-h-11 min-w-11 after:absolute after:inset-0 after:content-[""]'
+
 function OrderRow({ order }: { order: VendorPurchaseOrderSummary }) {
   const { t } = useTranslation(['finance', 'common'])
-  const navigate = useNavigate()
   const dateLabel = useDateLabel()
-  const open = () => navigate(`/purchase-orders/${order.id}`)
 
   return (
-    <TableRow
-      className='cursor-pointer hover:bg-accent/50'
-      onClick={open}
-      tabIndex={0}
-      role='button'
-      aria-label={t('vendors.detail.openOrderAria', { ns: 'finance', number: order.order_number })}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          open()
-        }
-      }}
-    >
-      <TableCell className='font-medium'>{order.order_number}</TableCell>
+    <TableRow className='relative hover:bg-accent/50'>
+      <TableCell className='font-medium'>
+        <DataTableRowDetailLink
+          href={`/purchase-orders/${order.id}`}
+          accessibleName={t('vendors.detail.openOrderAria', { ns: 'finance', number: order.order_number })}
+          className={LINK_CLASS}
+        >
+          {order.order_number}
+        </DataTableRowDetailLink>
+      </TableCell>
       <TableCell>{dateLabel(order.createdAt)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
       <TableCell className='text-right'>{formatCurrency(getPurchaseOrderTotal(order))}</TableCell>
@@ -225,16 +235,25 @@ export function VendorInvoicesTab({ invoices }: { invoices: VendorPurchaseInvoic
             </TableRow>
           </TableHeader>
           <TableBody>
-            {invoices.map((invoice) => (
-              <TableRow key={invoice.id}>
-                <TableCell className='font-medium'>
-                  {invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })}
-                </TableCell>
-                <TableCell>{dateLabel(invoice.invoice_date)}</TableCell>
-                <TableCell><StatusBadge status={invoice.status} /></TableCell>
-                <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_amount))}</TableCell>
-              </TableRow>
-            ))}
+            {invoices.map((invoice) => {
+              const number = invoice.invoice_number || invoice.vendor_invoice_number || t('vendors.detail.draftShort', { ns: 'finance' })
+              return (
+                <TableRow key={invoice.id} className='relative hover:bg-accent/50'>
+                  <TableCell className='font-medium'>
+                    <DataTableRowDetailLink
+                      href={`/purchase-bills/${invoice.id}`}
+                      accessibleName={t('vendors.detail.openInvoiceAria', { ns: 'finance', number })}
+                      className={LINK_CLASS}
+                    >
+                      {number}
+                    </DataTableRowDetailLink>
+                  </TableCell>
+                  <TableCell>{dateLabel(invoice.invoice_date)}</TableCell>
+                  <TableCell><StatusBadge status={invoice.status} /></TableCell>
+                  <TableCell className='text-right'>{formatCurrency(toNumber(invoice.total_amount))}</TableCell>
+                </TableRow>
+              )
+            })}
             {invoices.length === 0 && <EmptyRow colSpan={4}>{t('vendors.detail.noPurchaseInvoices', { ns: 'finance' })}</EmptyRow>}
           </TableBody>
         </Table>

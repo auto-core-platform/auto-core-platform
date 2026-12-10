@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildRegisterPayload,
+  buildIntakeValuesPayload,
   canSubmitOrder,
   conflictFromError,
   emptyCustomerForm,
@@ -63,10 +64,12 @@ describe('intake form helpers', () => {
       newVehicle: { ...emptyVehicleForm(), vin: 'VIN', plate: 'P', make: 'VW', model: 'Golf' },
       newCustomer: emptyCustomerForm(),
       customerMode: 'existing' as const,
-      odometer: '',
+      odometer: '12000',
       fuelLevel: '50',
     }
     expect(canSubmitOrder({ ...base, selectedCustomerId: 'c-1' })).toBe(true)
+    expect(canSubmitOrder({ ...base, odometer: '', selectedCustomerId: 'c-1' })).toBe(false)
+    expect(canSubmitOrder({ ...base, fuelLevel: '', selectedCustomerId: 'c-1' })).toBe(false)
     expect(canSubmitOrder(base)).toBe(false)
     expect(
       canSubmitOrder({ ...base, newVehicle: { ...base.newVehicle, year: '1800' }, selectedCustomerId: 'c-1' }),
@@ -82,5 +85,26 @@ describe('intake form helpers', () => {
     expect(payload).toMatchObject({ vin: 'VIN', plate: 'P', year: 2019, firstName: 'Max', lastName: 'M' })
     expect(payload.email).toBeUndefined()
     expect(payload.phone).toBeUndefined()
+  })
+
+  it('sends no km or fuel for a §57a create and never turns an empty field into 0', () => {
+    expect(buildIntakeValuesPayload('', '', true)).toEqual({})
+    expect(buildIntakeValuesPayload('55000', '75', true)).toEqual({})
+    expect(buildIntakeValuesPayload('', '', false)).toEqual({})
+    expect(buildIntakeValuesPayload('55000', '75', false)).toEqual({ odometer: 55000, fuelLevel: 75 })
+  })
+
+  it('lets a §57a create submit without km and fuel', () => {
+    const input = {
+      tab: 'existing' as const,
+      selectedVehicleCustomerId: 'c-1',
+      newVehicle: emptyVehicleForm(),
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '',
+      fuelLevel: '',
+    }
+    expect(canSubmitOrder(input)).toBe(false)
+    expect(canSubmitOrder({ ...input, pickerlMode: true })).toBe(true)
   })
 })

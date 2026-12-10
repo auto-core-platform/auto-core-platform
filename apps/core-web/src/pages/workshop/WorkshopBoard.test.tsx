@@ -490,7 +490,7 @@ describe('WorkshopBoard', () => {
   // AUT-952: Kompakte Texte — cards with NO_PARTS do not show a repeated "Keine Teile" chip.
   it('WHEN a board card has partsStatus NO_PARTS THEN no Keine Teile chip is rendered', () => {
     const queryClient = createQueryClient()
-    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: {
         data: [
           {
