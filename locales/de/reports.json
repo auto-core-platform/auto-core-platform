@@ -16,6 +16,11 @@
     },
     "totalPeriod": "Summe Zeitraum",
     "inactive": "inaktiv",
+    "unassignedRow": {
+      "label": "Ohne Mechaniker",
+      "assign_one": "{{count}} Auftrag ohne Mechaniker – zuordnen",
+      "assign_other": "{{count}} Aufträge ohne Mechaniker – zuordnen"
+    },
     "never": "Nie",
     "laborPerformance": {
       "title": "Arbeitsleistung",

@@ -13295,6 +13295,10 @@ export interface components {
             average_net_revenue_per_order: string | null;
             open_labor_entry_count: number;
         };
+        WorkshopKpiUnassignedOrderDto: {
+            id: string;
+            order_number: string;
+        };
         WorkshopKpiReportMetaDto: {
             /** Format: date */
             from: string;
@@ -13309,6 +13313,8 @@ export interface components {
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
             unassigned_mechanic_count: number;
+            /** @description Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row. */
+            unassigned_orders: components["schemas"]["WorkshopKpiUnassignedOrderDto"][];
         };
         WorkshopKpiSlowMoverDto: {
             catalog_item_id: string;

@@ -25,7 +25,7 @@ const row: WorkshopKpiReportRow = {
 const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
-  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
+  meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
@@ -90,6 +90,25 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getAllByText(/€\s9\.876,54/).length).toBeGreaterThanOrEqual(1)
     expect(screen.queryByText(/23500|1234567/)).not.toBeInTheDocument()
     expect(serializeWorkshopKpiCsv({ ...reportData, data: [big] }, reportsT)).toContain('23500.00;1234567.80')
+  })
+
+  describe('row without mechanic', () => {
+    const unassignedRow: WorkshopKpiReportRow = {
+      ...row, key: 'unassigned', mechanic_id: null, mechanic_name: null,
+      sold_hours: '4.50', labor_net_revenue: '576.00', parts_net_revenue: '320.00', closed_orders: 2,
+    }
+    const withUnassigned: WorkshopKpiReport = {
+      ...reportData,
+      data: [{ ...row, sold_hours: '0.00' }, unassignedRow],
+      meta: { ...reportData.meta, unassigned_orders: [{ id: 'o-1', order_number: 'WO-2026-0006' }, { id: 'o-2', order_number: 'WO-2026-0007' }] },
+    }
+
+    it('exports the row with its label', () => {
+      const csv = serializeWorkshopKpiCsv(withUnassigned, reportsT)
+
+      expect(csv).toContain(`${deReports.workshopKpi.unassignedRow.label};2026-01`)
+      expect(csv).toContain('4.50;576.00;320.00')
+    })
   })
 
   it('exports parts turnover and slow movers with the work performance rows', () => {
