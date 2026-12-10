@@ -255,6 +255,31 @@ describe('BookingRequestsPage', () => {
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.attach, copy.reject])
   })
 
+  it('Cmd+K reschedule on a request with an open order sends the chosen slot, never attachToOrderId', async () => {
+    mockList({ data: [{ ...request, openOrder }] })
+    const { accept } = mockMutations()
+    vi.mocked(freeSlotsApi.useWorkshopFreeSlots).mockReturnValue({
+      data: {
+        timezone: 'Europe/Vienna',
+        slots: [
+          { bayId: 'bay-2', bayName: 'Bay 2', startAt: '2026-12-11T09:00:00.000Z', endAt: '2026-12-11T10:00:00.000Z' },
+        ],
+      },
+      isError: false,
+    } as unknown as ReturnType<typeof freeSlotsApi.useWorkshopFreeSlots>)
+    renderPage('/workshop/booking-requests?action=bookingRequest.reschedule.req1')
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain(copy.rescheduleTitle)
+    fireEvent.click(within(await screen.findByTestId('booking-request-slots')).getByRole('radio'))
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.rescheduleConfirm }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({
+        id: 'req-1',
+        data: { bayId: 'bay-2', scheduledStartAt: '2026-12-11T09:00:00.000Z', scheduledEndAt: '2026-12-11T10:00:00.000Z' },
+      }),
+    )
+  })
+
   it('attaches to the open order after the confirm dialog and reports the order', async () => {
     mockList({ data: [{ ...request, openOrder }] })
     const { accept } = mockMutations()

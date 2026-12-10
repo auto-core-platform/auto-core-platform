@@ -513,7 +513,7 @@ export default function BookingRequestsPage() {
         selectedId={flow.customerId}
         onSelect={flow.setCustomerId}
         onCancel={flow.close}
-        onConfirm={() => acceptTarget && void flow.confirm(acceptTarget.slotStartAt, acceptTarget.openOrder)}
+        onConfirm={() => acceptTarget && void flow.confirm(acceptTarget.slotStartAt, flow.reschedule ? null : acceptTarget.openOrder)}
       />
       <RejectDialog
         target={rejectTarget}
