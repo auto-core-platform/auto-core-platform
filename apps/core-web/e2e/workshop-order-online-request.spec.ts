@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockBay, createMockCustomer, createMockFinanceSettings, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'wo-online-1884'
 
@@ -10,6 +10,8 @@ const ONLINE_REQUEST = {
   message: 'Bitte bis Freitag fertig',
   vehicleLabel: 'Skoda Octavia 2019',
 }
+
+const CATALOG_PROVIDER_SETTINGS = { oemConcerns: [] }
 
 function order(onlineBookingRequest: typeof ONLINE_REQUEST | null) {
   return {
@@ -22,6 +24,20 @@ function order(onlineBookingRequest: typeof ONLINE_REQUEST | null) {
     }),
     onlineBookingRequest,
   }
+}
+
+/** Console errors, page errors, failed requests and unmocked API answers >= 400 all count as problems. */
+function trackBrowserProblems(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
+  })
+  return problems
 }
 
 async function openOrder(page: Page, language: 'de' | 'en', onlineBookingRequest: typeof ONLINE_REQUEST | null) {
@@ -42,6 +58,14 @@ async function openOrder(page: Page, language: 'de' | 'en', onlineBookingRequest
     route.fulfill({ json: { mechanics: [], bays: [createMockBay({ id: 'bay-1', name: 'Bay 01' })] } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+  // Side panels of the order page, answered empty so the problem guard sees only real errors.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => route.fulfill({ json: createMockFinanceSettings() }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), (route) => route.fulfill({ json: CATALOG_PROVIDER_SETTINGS }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-123'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockVehicle({ id: 'veh-123' }) }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123/inspection-records'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/vehicles\/veh-123\/notices/), (route) => route.fulfill({ json: { data: [], items: [] } }))
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 }
 
@@ -53,6 +77,7 @@ for (const { width, height } of [
     test.use({ viewport: { width, height } })
 
     test('WHEN the order came from an online request THEN the header shows origin, date, type, message and vehicle (DE)', async ({ page }, testInfo) => {
+      const problems = trackBrowserProblems(page)
       await openOrder(page, 'de', ONLINE_REQUEST)
       const badge = page.getByTestId('order-online-request')
       await expect(badge).toContainText('Online-Anfrage vom 05. Dez. 2026')
@@ -64,9 +89,11 @@ for (const { width, height } of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(problems).toEqual([])
     })
 
     test('WHEN the language is English THEN the origin badge is English', async ({ page }, testInfo) => {
+      const problems = trackBrowserProblems(page)
       await openOrder(page, 'en', ONLINE_REQUEST)
       const badge = page.getByTestId('order-online-request')
       await expect(badge).toContainText('Online request from')
@@ -76,9 +103,11 @@ for (const { width, height } of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(problems).toEqual([])
     })
 
     test('WHEN the order was created by staff THEN no origin badge is shown', async ({ page }, testInfo) => {
+      const problems = trackBrowserProblems(page)
       await openOrder(page, 'de', null)
       await expect(page.getByRole('heading', { name: 'WO-2026-0011' })).toBeVisible()
       await expect(page.getByTestId('order-online-request')).toHaveCount(0)
@@ -86,6 +115,7 @@ for (const { width, height } of [
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(problems).toEqual([])
     })
   })
 }

@@ -1,9 +1,10 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { createPickerlTaskAndInspection } from '../workshop/workshop-pickerl.helpers.js';
-import { APPOINTMENT_TYPE_SEEDS } from './online-booking.constants.js';
+import type { APPOINTMENT_TYPE_SEEDS } from './online-booking.constants.js';
 
-const INSPECTION_57A_KEY = APPOINTMENT_TYPE_SEEDS[1].key;
+const INSPECTION_57A_KEY =
+  'inspection_57a' satisfies (typeof APPOINTMENT_TYPE_SEEDS)[number]['key'];
 
 /**
  * AUT-1884: an accepted request keeps its appointment type. A §57a type creates the same task and checklist as
