@@ -73,6 +73,43 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
     });
   });
 
+  test('AUT-1937: Service starten sends Gemeldetes Problem and Interne Notiz as separate fields', async ({ page }, testInfo) => {
+    const vehicleBodies: unknown[] = [];
+    const orderBodies: unknown[] = [];
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockNewCustomer(page);
+    await mockVehicleCreate(page, vehicleBodies);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      orderBodies.push(route.request().postDataJSON());
+      return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'stop' }) });
+    });
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+
+    await page.getByRole('button', { name: DE_CUSTOMERS.detail.startService }).click();
+    const vehicleDialog = await fillVehicle(page);
+    await vehicleDialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+
+    const dialog = page.getByRole('dialog', { name: workshopDe.startService.title });
+    await dialog.getByLabel(workshopDe.startService.odometer).fill('12000');
+    await dialog.getByLabel(workshopDe.startService.fuelLevel).fill('50');
+    await dialog.getByLabel(workshopDe.startService.reportedIssue).fill('Bremsen vorne quietschen, Kunde möchte KVA');
+    await dialog.getByLabel(workshopDe.startService.notes).fill('Kunde wartet im Haus');
+    await expect(dialog.getByLabel(workshopDe.startService.reportedIssue)).toBeVisible();
+    await expect(dialog.getByLabel(workshopDe.startService.notes)).toBeVisible();
+    await testInfo.attach('aut1937-start-service-reported-issue-and-note-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await dialog.getByRole('button', { name: workshopDe.startService.submit }).click();
+    await expect.poll(() => orderBodies.length).toBe(1);
+    expect(orderBodies[0]).toMatchObject({
+      reportedIssue: 'Bremsen vorne quietschen, Kunde möchte KVA',
+      notes: 'Kunde wartet im Haus',
+    });
+  });
+
   test('vehicles tab offers + Fahrzeug with the customer preset and no service dialog', async ({ page }, testInfo) => {
     const bodies: unknown[] = [];
     await page.setViewportSize({ width: 375, height: 800 });
