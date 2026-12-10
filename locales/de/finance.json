@@ -684,6 +684,7 @@
       "emailPlaceholder": "lieferant@beispiel.at",
       "addEmail": "E-Mail hinzufügen",
       "vendorEmailAria": "Lieferanten-E-Mail",
+      "emailInvalid": "Keine gültige E-Mail-Adresse",
       "accountNumberLabel": "Kontonr.:",
       "accountNumberPlaceholder": "Kontonummer",
       "addAccountNumber": "Kontonummer hinzufügen",

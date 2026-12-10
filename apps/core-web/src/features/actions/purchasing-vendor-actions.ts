@@ -10,10 +10,11 @@ import {
   canDeletePurchaseOrder,
   canCreateVendor,
   canDeleteVendor,
-  canUpdateVendor,
+  canOpenDataImport,
   canReadPurchaseOrder,
   canReceivePurchaseOrder,
   canSendPurchaseOrder,
+  canUpdateVendor,
   canUpdatePurchaseOrder,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionChild, type EntityActionDefinition } from './entity-action'
@@ -276,7 +277,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>, isActive = tr
     kind: 'navigate',
     label: t('vendors.detail.importPriceList'),
     icon: FileUp,
-    isAllowed: canUpdateVendor,
+    isAllowed: canOpenDataImport,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`)

@@ -9436,7 +9436,19 @@
     "/api/workshop/board/active": {
       "get": {
         "operationId": "WorkshopController_getBoardActive",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today.",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -13374,7 +13386,8 @@
                 "RESERVED",
                 "IN_PREP",
                 "SOLD",
-                "PURCHASE_DRAFT"
+                "PURCHASE_DRAFT",
+                "RESERVATION_EXPIRED"
               ]
             }
           },
@@ -47503,6 +47516,19 @@
             "type": "string"
           },
           "reserved_for_customer_id": {
+            "type": "object",
+            "nullable": true
+          },
+          "reserved_until": {
+            "type": "object",
+            "nullable": true,
+            "description": "Last day the reservation holds (YYYY-MM-DD)."
+          },
+          "reservation_note": {
+            "type": "object",
+            "nullable": true
+          },
+          "reservation_deposit": {
             "type": "object",
             "nullable": true
           },
