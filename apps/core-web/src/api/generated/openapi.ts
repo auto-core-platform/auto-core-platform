@@ -12250,6 +12250,17 @@ export interface components {
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
+        PlannerOnlineRequestDto: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            bayId: string;
+            customerName: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
         PlannerGridResponseDto: {
             timezone: string;
             slotMinutes: number;
@@ -12259,6 +12270,7 @@ export interface components {
             holidays: components["schemas"]["PlannerHolidayDto"][];
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
+            onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */

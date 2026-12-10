@@ -17,6 +17,7 @@ import {
   type PlannerSlotsQueryDto,
   type PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
   buildPlannerGrid,
   type PlannerBayRow,
@@ -72,7 +73,7 @@ export class WorkshopPlannerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const [activeBays, settings, holidays, orders] = await Promise.all([
+    const [activeBays, settings, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
           tenant_id: tenantId,
@@ -92,6 +93,13 @@ export class WorkshopPlannerService {
           ...plannerOrderFilter(range, query.bayId),
         },
         include: { customer: true, vehicle: true, mechanic: true },
+      }),
+      findOccupyingHolds(this.prisma, {
+        tenantId,
+        siteId,
+        now: new Date(),
+        bayId: query.bayId,
+        overlapping: { from: range.from, to: range.to },
       }),
     ]);
 
@@ -134,6 +142,7 @@ export class WorkshopPlannerService {
       holidays,
       leaveRequests,
       orders,
+      holds,
       todayWindow,
       tyreSetsByVehicle,
     });

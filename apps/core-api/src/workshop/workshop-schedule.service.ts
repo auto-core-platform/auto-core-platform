@@ -16,7 +16,10 @@ import {
   parseHhMm,
   parseLocalDate,
 } from './workshop-planner.time.js';
-import { findOccupyingHolds } from './workshop-booking-holds.js';
+import {
+  findOccupyingHolds,
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+} from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -295,10 +298,16 @@ export class WorkshopScheduleService {
       overlapping: { from: input.start, to: input.end },
       excludeRequestId: input.excludeRequestId,
     });
-    if (holds.length > 0) {
-      throw new ConflictException(
-        'Bay is already held by an online booking request',
-      );
+    const [hold] = holds;
+    if (hold) {
+      throw new ConflictException({
+        code: WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+        message: 'Bay is already held by an online booking request',
+        bookingRequestId: hold.id,
+        customerName: hold.customerName,
+        startAt: hold.start.toISOString(),
+        endAt: hold.end.toISOString(),
+      });
     }
   }
 

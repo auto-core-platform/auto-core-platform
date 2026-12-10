@@ -3563,6 +3563,15 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
+      "public": true,
+      "params": [
+        "bookingRequestId",
+        "customerName",
+        "startAt",
+        "endAt"
+      ]
+    },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
       "public": true,
       "params": []

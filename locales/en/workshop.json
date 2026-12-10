@@ -509,6 +509,12 @@
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
     },
+    "onlineRequest": {
+      "heldTitle": "This bay is reserved online",
+      "region": "Online requests",
+      "label": "Online request ({{name}})",
+      "open": "Open request"
+    },
     "grid": {
       "closed": "Closed",
       "closedWithHoliday": "Closed — {{name}}",

@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
+import { PlannerHeldBayAlert } from '@/components/workshop/planner/PlannerHeldBayAlert'
+import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import {
   type PlannerBooking,
   useCreateWorkshopOrder,
@@ -86,6 +88,7 @@ export function PlannerCreateSheet({
   const { data: resources } = useWorkshopResources()
 
   const [search, setSearch] = useState('')
+  const [heldRequestId, setHeldRequestId] = useState<string | null>(null)
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
   const [bayId, setBayId] = useState('')
@@ -115,6 +118,7 @@ export function PlannerCreateSheet({
     setStartAt('')
     setEndAt('')
     setReportedIssue('')
+    setHeldRequestId(null)
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -201,6 +205,7 @@ export function PlannerCreateSheet({
       return
     }
 
+    setHeldRequestId(null)
     try {
       const order = await createOrder.mutateAsync({
         customerId: selectedVehicle.customer.id,
@@ -216,6 +221,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
+      setHeldRequestId(heldByOnlineRequestId(error))
       toast.error(getErrorMessage(error, t('planner.createSheet.toastCreateFailed')))
     }
   }
@@ -347,6 +353,8 @@ export function PlannerCreateSheet({
               </AlertDescription>
             </Alert>
           )}
+
+          {heldRequestId && <PlannerHeldBayAlert requestId={heldRequestId} />}
 
           {bayCollision && (
             <Alert variant="destructive">

@@ -908,6 +908,82 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByText('Bay is already occupied by WO-2026-0099')).not.toBeVisible()
   })
 
+  const onlineRequest = {
+    requestId: 'req-online-1',
+    bayId: BAY_ID,
+    customerName: 'Klaus Kombi',
+    start: '2026-08-21T06:00:00.000Z',
+    end: '2026-08-21T08:00:00.000Z',
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1895: WHEN an online request holds a bay THEN the planner marks the time as online request at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page, { ...mockPlanner, onlineRequests: [onlineRequest] } as typeof mockPlanner)
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+      const entry = page.getByTestId('planner-online-request-req-online-1')
+      await expect(entry).toContainText('Online-Anfrage (Klaus Kombi)')
+      await expect(entry).toContainText('Planner Bay 01')
+      await expect(entry).toContainText('08:00–10:00')
+      if (width < 768) expect((await entry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      expect(problems, 'console, page and network errors').toEqual([])
+      await testInfo.attach(`aut-1895-planner-online-request-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-1895: WHEN no online request holds a bay THEN the planner shows no online request block', async ({ page }) => {
+    await setupPlannerRoutes(page)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await expect(page.getByRole('heading', { name: P.page.title, exact: true })).toBeVisible()
+    await expect(page.getByTestId('planner-online-requests')).toHaveCount(0)
+  })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1895: WHEN scheduling hits a held bay THEN the message is German, names the customer and links the request at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const corePage = new AutoCorePage(page, P.page.title)
+      await setupPlannerRoutes(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: 'Bay is already held by an online booking request',
+            code: 'WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST',
+            bookingRequestId: 'req-online-1',
+            customerName: 'Klaus Kombi',
+            startAt: '2026-08-21T06:00:00.000Z',
+            endAt: '2026-08-21T08:00:00.000Z',
+          }),
+        })
+      })
+
+      await corePage.navigate('/workshop/planner?date=2026-08-21')
+      await page.getByRole('button', { name: P.page.createOrder }).click()
+      await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+      await page.getByText('2020 VW Golf').click()
+      await page.getByRole('combobox').first().click()
+      await page.getByRole('option', { name: 'Planner Bay 01' }).click()
+      await page.locator('#planner-start').fill('2026-08-21T08:30')
+      await page.locator('#planner-end').fill('2026-08-21T09:30')
+      await page.getByRole('button', { name: P.page.createOrder }).click()
+
+      await expect(page.getByText('Diese Bühne ist durch eine Online-Anfrage von Klaus Kombi reserviert.')).toBeVisible()
+      await expect(page.getByText('Bay is already held by an online booking request')).not.toBeVisible()
+      const open = page.getByTestId('planner-held-bay-alert').getByRole('link', { name: P.onlineRequest.open })
+      await expect(open).toBeVisible()
+      await testInfo.attach(`aut-1895-held-bay-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await open.click()
+      await expect(page).toHaveURL(/\/workshop\/booking-requests\?action=.*reqonline1/)
+    })
+  }
+
   test('Closed weekday empty state copy', async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     const closedPlanner = {
