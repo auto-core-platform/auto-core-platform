@@ -12,6 +12,7 @@ import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegis
 import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
 import { QuickRegisterCustomerSection, useQuickRegisterCustomer, type QuickRegisterCustomer } from './QuickRegisterCustomerSection'
 import { QuickRegisterNewCustomerFields } from './QuickRegisterNewCustomerFields'
+import { maxVehicleYear, vehicleYearMessage, VEHICLE_YEAR_MIN } from '@/components/vehicles/vehicle-year'
 
 interface QuickRegisterDialogProps {
     open: boolean
@@ -58,11 +59,16 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, customer, 
     const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
             vin: defaultVin || '',
-            year: new Date().getFullYear(),
+            year: '' as unknown as number,
         }
     })
 
     const customerChoice = useQuickRegisterCustomer(open, customer)
+
+    const yearMessages = {
+        required: t('quickRegister.yearRequired'),
+        range: t('quickRegister.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
+    }
 
     const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
@@ -164,9 +170,11 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, customer, 
                             type="number"
                             aria-invalid={Boolean(errors.year)}
                             aria-describedby={errors.year ? 'year-error' : undefined}
-                            {...register('year', { required: true, min: 1900 })}
+                            inputMode="numeric"
+                            placeholder={t('quickRegister.yearPlaceholder')}
+                            {...register('year', { validate: (value) => vehicleYearMessage(value, yearMessages) })}
                         />
-                        {errors.year && <span id="year-error" className="text-destructive text-xs">{t('quickRegister.yearInvalid')}</span>}
+                        {errors.year && <span id="year-error" className="text-destructive text-xs">{errors.year.message}</span>}
                     </div>
 
                     <QuickRegisterCustomerSection choice={customerChoice}>

@@ -45,6 +45,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 800 
     await dialog.getByLabel('Kennzeichen').fill('W-ZWEIT')
     await dialog.getByLabel('Marke').fill('VW')
     await dialog.getByLabel('Modell').fill('Golf')
+    await dialog.getByLabel('Baujahr').fill('2022')
     await dialog.getByRole('button', { name: 'Registrieren' }).click()
 
     await expect(dialog).toBeHidden()

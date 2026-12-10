@@ -8877,7 +8877,7 @@
     },
     "/api/public/estimate-approvals/{token}": {
       "get": {
-        "description": "Repeatable and read-only. It never consumes the token. Answers only while the estimate can still be decided.",
+        "description": "Repeatable and read-only. It never consumes the token. While the estimate can be decided, `decision` is null. After the customer decided, the link stays readable and `decision` holds the answer and its time.",
         "operationId": "PublicEstimateApprovalController_read",
         "parameters": [
           {
@@ -8900,7 +8900,7 @@
             "description": "The estimate can no longer be decided."
           },
           "410": {
-            "description": "The link has expired or was used."
+            "description": "The link or estimate expired, or a new version replaced the estimate."
           },
           "429": {
             "description": "Too many requests."
@@ -9496,6 +9496,19 @@
               "format": "date",
               "example": "2026-12-07",
               "type": "string"
+            }
+          },
+          {
+            "name": "includeDone",
+            "required": false,
+            "in": "query",
+            "description": "Also return orders completed or invoiced on the board day, for the status view.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ],
@@ -10724,6 +10737,191 @@
         ]
       }
     },
+    "/api/workshop/estimates": {
+      "post": {
+        "operationId": "WorkshopEstimateController_createQuote",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopEstimateQuoteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateQuoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "get": {
+        "operationId": "WorkshopEstimateController_listPage",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Rejected in cursor mode with 400 LIST_CURSOR_PARAM_FORBIDDEN.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for ADR-0035 keyset paging. Omit or `offset` keeps the legacy Load more contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only: free-text search across estimate number, work order number, customer name, and vehicle plate.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sentFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-10-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sentTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-10-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only: sort direction",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only: field name to sort by",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/WorkshopEstimateStatus"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateListPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/estimates": {
       "post": {
         "operationId": "WorkshopEstimateController_create",
@@ -10930,162 +11128,6 @@
           }
         },
         "summary": "Bounded match count for the workshop estimates list (ADR-0035)",
-        "tags": [
-          "Workshop"
-        ]
-      }
-    },
-    "/api/workshop/estimates": {
-      "get": {
-        "operationId": "WorkshopEstimateController_listPage",
-        "parameters": [
-          {
-            "name": "cursor",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "customerId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "description": "Cursor mode only. Default 50, maximum 100.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "Rejected in cursor mode with 400 LIST_CURSOR_PARAM_FORBIDDEN.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 100,
-              "default": 25,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pagination",
-            "required": false,
-            "in": "query",
-            "description": "Use `cursor` for ADR-0035 keyset paging. Omit or `offset` keeps the legacy Load more contract.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "offset",
-                "cursor"
-              ]
-            }
-          },
-          {
-            "name": "search",
-            "required": false,
-            "in": "query",
-            "description": "Cursor mode only: free-text search across estimate number, work order number, customer name, and vehicle plate.",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "sentFrom",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": "2026-10-01",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sentTo",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "example": "2026-10-31",
-              "type": "string"
-            }
-          },
-          {
-            "name": "sortDirection",
-            "required": false,
-            "in": "query",
-            "description": "Cursor mode only: sort direction",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ]
-            }
-          },
-          {
-            "name": "sortField",
-            "required": false,
-            "in": "query",
-            "description": "Cursor mode only: field name to sort by",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/WorkshopEstimateStatus"
-            }
-          },
-          {
-            "name": "X-ACP-Scope-Context",
-            "required": false,
-            "in": "header",
-            "description": "Required in cursor mode (ADR-0038).",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkshopEstimateListPageResponseDto"
-                }
-              }
-            }
-          }
-        },
         "tags": [
           "Workshop"
         ]
@@ -17803,6 +17845,17 @@
             }
           },
           {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due"
+              ]
+            }
+          },
+          {
             "name": "hidden",
             "required": false,
             "in": "query",
@@ -17916,6 +17969,29 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "followUp",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due"
+              ]
+            }
+          },
+          {
+            "name": "hidden",
+            "required": false,
+            "in": "query",
+            "description": "Without it hidden vehicles are left out. \"only\" lists just the hidden ones.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "only"
+              ]
             }
           },
           {
@@ -26190,6 +26266,59 @@
         ]
       }
     },
+    "/api/online-booking/requests/history": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_history",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Cursor of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, plate or email.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decided and expired booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/online-booking/requests/{id}/accept": {
       "post": {
         "operationId": "OnlineBookingRequestsController_accept",
@@ -34136,6 +34265,15 @@
             ],
             "nullable": true
           },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
@@ -40692,6 +40830,37 @@
           "vehicle"
         ]
       },
+      "PlannerOnlineRequestDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bayId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requestId",
+          "bayId",
+          "customerName",
+          "start",
+          "end"
+        ]
+      },
       "PlannerGridResponseDto": {
         "type": "object",
         "properties": {
@@ -40733,6 +40902,12 @@
             "items": {
               "$ref": "#/components/schemas/PlannerBookingDto"
             }
+          },
+          "onlineRequests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerOnlineRequestDto"
+            }
           }
         },
         "required": [
@@ -40743,7 +40918,8 @@
           "openings",
           "holidays",
           "employeesAway",
-          "bookings"
+          "bookings",
+          "onlineRequests"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -41264,6 +41440,15 @@
             ],
             "nullable": true
           },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
@@ -41488,6 +41673,15 @@
               "DECLINED"
             ],
             "nullable": true
+          },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
           },
           "phone_consent_allowed": {
             "type": "boolean"
@@ -42079,6 +42273,40 @@
           "updatedAt"
         ]
       },
+      "BoardCompletedOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/BoardVehicleDto"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Last order update, used as the completion time."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "vehicle",
+          "completedAt"
+        ]
+      },
       "BoardActiveResponseDto": {
         "type": "object",
         "properties": {
@@ -42087,10 +42315,18 @@
             "items": {
               "$ref": "#/components/schemas/BoardOrderDto"
             }
+          },
+          "completed": {
+            "description": "Completed orders without a live invoice (ready for pickup); not assignable.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardCompletedOrderDto"
+            }
           }
         },
         "required": [
-          "data"
+          "data",
+          "completed"
         ]
       },
       "AssignBoardDto": {
@@ -43974,6 +44210,56 @@
           "data"
         ]
       },
+      "CreateWorkshopEstimateQuoteDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customerId",
+          "vehicleId"
+        ]
+      },
+      "WorkshopEstimateQuoteResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "estimateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reused": {
+            "type": "boolean",
+            "description": "True when the vehicle already had an open order (and estimate) that was reused."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "estimateId",
+          "reused"
+        ]
+      },
       "WorkshopEstimateApprovalDto": {
         "type": "object",
         "properties": {
@@ -44062,6 +44348,15 @@
             "type": "string",
             "nullable": true
           },
+          "sent_channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "IN_PERSON"
+            ],
+            "nullable": true,
+            "description": "How the version reached the customer; null while a draft."
+          },
           "valid_from": {
             "type": "string",
             "nullable": true
@@ -44120,6 +44415,7 @@
           "version",
           "status",
           "sent_at",
+          "sent_channel",
           "valid_from",
           "valid_until",
           "total_net",
@@ -44658,6 +44954,15 @@
             "type": "string",
             "nullable": true
           },
+          "sent_channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "IN_PERSON"
+            ],
+            "nullable": true,
+            "description": "How the version reached the customer; null while a draft."
+          },
           "valid_from": {
             "type": "string",
             "nullable": true
@@ -44743,6 +45048,7 @@
           "version",
           "status",
           "sent_at",
+          "sent_channel",
           "valid_from",
           "valid_until",
           "total_net",
@@ -52529,6 +52835,16 @@
           "phone_consent_text_language": {
             "type": "string",
             "description": "Language (e.g. de) of the wording."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free-text note (trimmed; empty counts as none)."
+          },
+          "follow_up_on": {
+            "type": "string",
+            "description": "Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.",
+            "example": "2026-12-15"
           }
         }
       },
@@ -52581,6 +52897,14 @@
             ],
             "nullable": true
           },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true
+          },
           "actor_member_id": {
             "type": "string",
             "nullable": true
@@ -52602,6 +52926,8 @@
           "channel",
           "outcome",
           "no_consent_reason",
+          "note",
+          "follow_up_on",
           "actor_member_id",
           "actor_name",
           "phone_consent_allowed"
@@ -56714,6 +57040,31 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferLineBinAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "QA-BIN-MAIN-01"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "string",
+            "example": "5.000"
+          }
+        },
+        "required": [
+          "locationId",
+          "code",
+          "name",
+          "qty"
+        ]
+      },
       "StockTransferLineResponseDto": {
         "type": "object",
         "properties": {
@@ -56778,6 +57129,19 @@
           "toBinName": {
             "type": "string",
             "nullable": true
+          },
+          "availableQty": {
+            "type": "string",
+            "nullable": true,
+            "example": "5.000",
+            "description": "Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members."
+          },
+          "availableByBin": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockTransferLineBinAvailabilityDto"
+            }
           }
         },
         "required": [
@@ -56795,7 +57159,9 @@
           "fromBinCode",
           "fromBinName",
           "toBinCode",
-          "toBinName"
+          "toBinName",
+          "availableQty",
+          "availableByBin"
         ]
       },
       "StockTransferResponseDto": {
@@ -61840,6 +62206,7 @@
               "workshop_order",
               "mechanic_task",
               "appointment",
+              "booking_request",
               "estimate",
               "sales_order",
               "vehicle_sale",
@@ -61924,6 +62291,7 @@
               "workshop_order",
               "mechanic_task",
               "appointment",
+              "booking_request",
               "estimate",
               "sales_order",
               "vehicle_sale",
@@ -62646,6 +63014,104 @@
           "items"
         ]
       },
+      "BookingRequestHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "slotStartAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED",
+              "EXPIRED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER",
+              "EXPIRED",
+              "ONLINE_BOOKING_DISABLED"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "description": "Decision time; the hold expiry for a lapsed hold."
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "vehicleLabel",
+          "appointmentTypeName",
+          "slotStartAt",
+          "status",
+          "reason",
+          "decidedAt",
+          "orderId",
+          "orderNumber"
+        ]
+      },
+      "BookingRequestHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestHistoryItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiredThisWeek": {
+            "type": "number",
+            "description": "Requests that lapsed since Monday 00:00 UTC."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "expiredThisWeek"
+        ]
+      },
       "AcceptBookingRequestDto": {
         "type": "object",
         "properties": {
@@ -62690,12 +63156,17 @@
           "orderId": {
             "type": "string",
             "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "requestId",
           "status",
-          "orderId"
+          "orderId",
+          "orderNumber"
         ]
       },
       "RejectBookingRequestDto": {

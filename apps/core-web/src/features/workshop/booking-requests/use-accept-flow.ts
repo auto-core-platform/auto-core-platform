@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { getCustomerCandidates, useAcceptBookingRequest, type BookingCustomerCandidate } from '@/api/online-booking'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatDateTime } from '@/lib/format'
 import { buildAcceptPayload, type RescheduleSlot } from './reschedule-slot'
 
 /**
@@ -12,6 +14,7 @@ import { buildAcceptPayload, type RescheduleSlot } from './reschedule-slot'
  */
 export function useAcceptFlow() {
   const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
   const accept = useAcceptBookingRequest()
   const [acceptId, setAcceptId] = useState<string | null>(null)
   const [reschedule, setReschedule] = useState(false)
@@ -34,11 +37,27 @@ export function useAcceptFlow() {
     setSlot(null)
   }
   // A 409 with candidates keeps the dialog open so staff pick the customer; the next accept sends `customerId`.
-  const confirm = async () => {
+  const confirm = async (reservedStartAt: string) => {
     if (!acceptId) return
     try {
-      await accept.mutateAsync({ id: acceptId, data: buildAcceptPayload(customerId, slot) })
-      toast.success(t('bookingRequests.accepted'))
+      const { orderId, orderNumber } = await accept.mutateAsync({
+        id: acceptId,
+        data: buildAcceptPayload(customerId, slot),
+      })
+      toast.success(
+        t('bookingRequests.acceptedAt', {
+          number: orderNumber ?? t('bookingRequests.order'),
+          when: formatDateTime(slot?.startAt ?? reservedStartAt),
+        }),
+        orderId
+          ? {
+              action: {
+                label: t('bookingRequests.openOrder'),
+                onClick: () => navigate(`/workshop/orders/${orderId}`),
+              },
+            }
+          : undefined,
+      )
       close()
     } catch (error: unknown) {
       const found = getCustomerCandidates(error)

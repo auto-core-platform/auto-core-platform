@@ -14,7 +14,7 @@ const mutate = vi.fn()
 
 function fillVehicle() {
   const values: Record<string, string> = {
-    [qr.vin]: 'WVWZZZ1KZAW000001', [qr.plate]: 'W-ZWEIT', [qr.make]: 'VW', [qr.model]: 'Golf',
+    [qr.vin]: 'WVWZZZ1KZAW000001', [qr.plate]: 'W-ZWEIT', [qr.make]: 'VW', [qr.model]: 'Golf', [qr.year]: '2022',
   }
   for (const [label, value] of Object.entries(values)) fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
