@@ -13281,6 +13281,8 @@ export interface components {
         };
         WorkshopKpiPartsTurnoverDto: {
             issued_cost: string;
+            workshop_issued_cost: string;
+            counter_issued_cost: string;
             average_stock_value: string | null;
             turnover: string | null;
             unvalued_stock_item_count: number;

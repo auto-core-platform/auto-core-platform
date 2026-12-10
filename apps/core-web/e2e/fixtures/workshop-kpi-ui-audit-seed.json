@@ -76,6 +76,8 @@
     },
     "parts_turnover": {
       "issued_cost": "0.00",
+      "workshop_issued_cost": "0.00",
+      "counter_issued_cost": "0.00",
       "average_stock_value": "886.70",
       "turnover": "0.00",
       "unvalued_stock_item_count": 0,
@@ -239,6 +241,8 @@
     },
     "parts_turnover": {
       "issued_cost": "0.00",
+      "workshop_issued_cost": "0.00",
+      "counter_issued_cost": "0.00",
       "average_stock_value": "22310.52",
       "turnover": "0.00",
       "unvalued_stock_item_count": 0,
@@ -402,6 +406,8 @@
     },
     "parts_turnover": {
       "issued_cost": "0.00",
+      "workshop_issued_cost": "0.00",
+      "counter_issued_cost": "0.00",
       "average_stock_value": "0.00",
       "turnover": null,
       "unvalued_stock_item_count": 0,

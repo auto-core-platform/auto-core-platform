@@ -38,9 +38,10 @@
     },
     "partsTurnover": {
       "title": "Parts turnover",
-      "summary": "Issued cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
+      "summary": "Issue cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
+      "issueSplit": "of which workshop: {{workshop}} · counter: {{counter}}",
       "unvaluedStock": "Unvalued stock items: {{count}}",
-      "slowMoversTitle": "Parts with no workshop consumption in the last 90 days",
+      "slowMoversTitle": "Parts with no issue in the last 90 days",
       "columns": {
         "article": "Article",
         "quantity": "Quantity",

@@ -44,6 +44,8 @@ const report = {
   meta: { from: '2026-11-07', to: '2026-12-06', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, groupBy: 'mechanic' },
   parts_turnover: {
     issued_cost: '0.00',
+    workshop_issued_cost: '0.00',
+    counter_issued_cost: '0.00',
     average_stock_value: '0.00',
     turnover: null,
     unvalued_stock_item_count: 0,

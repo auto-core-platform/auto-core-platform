@@ -31,6 +31,8 @@ const kpiReport = {
   meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, groupBy: 'mechanic' },
   parts_turnover: {
     issued_cost: '9120.00',
+    workshop_issued_cost: '7000.00',
+    counter_issued_cost: '2120.00',
     average_stock_value: '30400.00',
     turnover: '0.30',
     unvalued_stock_item_count: 0,

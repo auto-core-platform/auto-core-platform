@@ -63,6 +63,89 @@ function serviceForEmployeeSchedules(
 }
 
 describe('WorkshopKpiReportsService', () => {
+  describe('parts turnover issues', () => {
+    const tx = (
+      itemId: string,
+      type: string,
+      quantity: string,
+      createdAt: string,
+      seq: bigint,
+    ) => ({
+      item_id: itemId,
+      location_id: 'location-1',
+      quantity: new Prisma.Decimal(quantity),
+      type,
+      cost_basis: new Prisma.Decimal('10.00'),
+      createdAt: new Date(createdAt),
+      seq,
+    });
+
+    it('counts SALE_ISSUE as issue cost split from workshop use and ignores transfers and adjustments', async () => {
+      const { service, prisma } = serviceForEmployeeSchedules([], []);
+      prisma.inventoryTransaction.findMany.mockResolvedValue([
+        tx('wiper', 'PURCHASE_RECEIPT', '10.000', '2026-01-01T08:00:00.000Z', 1n),
+        tx('wiper', 'SALE_ISSUE', '-2.000', '2026-01-10T08:00:00.000Z', 2n),
+        tx('filter', 'PURCHASE_RECEIPT', '10.000', '2026-01-01T08:00:00.000Z', 3n),
+        tx('filter', 'WORKSHOP_CONSUMPTION', '-1.000', '2026-01-11T08:00:00.000Z', 4n),
+        tx('filter', 'TRANSFER_OUT', '-3.000', '2026-01-12T08:00:00.000Z', 5n),
+        tx('filter', 'ADJUSTMENT', '-1.000', '2026-01-13T08:00:00.000Z', 6n),
+      ]);
+      prisma.catalogItem.findMany.mockResolvedValue([
+        { id: 'wiper', sku: 'WIPER', name: 'Wiper blade' },
+        { id: 'filter', sku: 'FILTER', name: 'Oil filter' },
+      ]);
+
+      const report = await service.getReport({
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-31',
+        groupBy: 'mechanic',
+      });
+
+      expect(report.parts_turnover).toMatchObject({
+        issued_cost: '30.00',
+        workshop_issued_cost: '10.00',
+        counter_issued_cost: '20.00',
+        slow_movers: [],
+      });
+      expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            site_id: 'site-1',
+          }),
+        }),
+      );
+    });
+
+    it('keeps a part sold over the counter 90+ days ago a slow mover and a recently sold one out', async () => {
+      const { service, prisma } = serviceForEmployeeSchedules([], []);
+      prisma.inventoryTransaction.findMany.mockResolvedValue([
+        tx('old', 'PURCHASE_RECEIPT', '5.000', '2025-01-01T08:00:00.000Z', 1n),
+        tx('old', 'SALE_ISSUE', '-1.000', '2025-02-01T08:00:00.000Z', 2n),
+        tx('idle', 'PURCHASE_RECEIPT', '5.000', '2025-01-01T08:00:00.000Z', 3n),
+        tx('idle', 'TRANSFER_OUT', '-1.000', '2026-01-20T08:00:00.000Z', 4n),
+      ]);
+      prisma.catalogItem.findMany.mockResolvedValue([
+        { id: 'old', sku: 'OLD', name: 'Old sale' },
+        { id: 'idle', sku: 'IDLE', name: 'Transferred only' },
+      ]);
+
+      const report = await service.getReport({
+        siteId: 'site-1',
+        from: '2026-01-01',
+        to: '2026-01-31',
+        groupBy: 'mechanic',
+      });
+
+      const bySku = new Map(
+        report.parts_turnover.slow_movers.map((row) => [row.sku, row]),
+      );
+      expect(bySku.get('OLD')?.days_since_last_issue).toBe(364);
+      expect(bySku.get('IDLE')?.days_since_last_issue).toBeNull();
+    });
+  });
+
   it('rejects report ranges longer than 366 calendar days', async () => {
     const { service } = serviceForEmployeeSchedules([], []);
 
@@ -245,6 +328,8 @@ describe('WorkshopKpiReportsService', () => {
     });
     expect(report.parts_turnover).toMatchObject({
       issued_cost: '0.00',
+      workshop_issued_cost: '0.00',
+      counter_issued_cost: '0.00',
       average_stock_value: '30.00',
       turnover: '0.00',
       slow_movers: [
@@ -486,6 +571,8 @@ function invoiceItem(
 
 const emptyPartsTurnover = {
   issued_cost: '0.00',
+  workshop_issued_cost: '0.00',
+  counter_issued_cost: '0.00',
   average_stock_value: '0.00',
   turnover: null,
   unvalued_stock_item_count: 0,

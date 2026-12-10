@@ -225,6 +225,12 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
           })}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
+          {t('workshopKpi.partsTurnover.issueSplit', {
+            workshop: money(turnover?.workshop_issued_cost, missing),
+            counter: money(turnover?.counter_issued_cost, missing),
+          })}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
           {t('workshopKpi.partsTurnover.unvaluedStock', { count: turnover?.unvalued_stock_item_count ?? 0 })}
         </p>
         <h3 className="mb-2 mt-5 text-sm font-semibold">{t('workshopKpi.partsTurnover.slowMoversTitle')}</h3>

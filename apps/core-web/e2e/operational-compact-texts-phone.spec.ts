@@ -1332,6 +1332,8 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
           },
           parts_turnover: {
             issued_cost: '40.00',
+            workshop_issued_cost: '25.00',
+            counter_issued_cost: '15.00',
             average_stock_value: '200.00',
             turnover: '0.20',
             unvalued_stock_item_count: 0,
