@@ -45,6 +45,7 @@ async function fillVehicle(page: Page) {
   await expect(dialog.getByTestId('vehicle-dialog-customer')).toHaveText('Petra Pendler');
   await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('Skoda');
   await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Fabia');
+  await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020');
   return dialog;
 }
 

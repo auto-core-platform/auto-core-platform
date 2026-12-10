@@ -119,7 +119,7 @@ export default function VendorDetail() {
           />
         </div>
 
-        <div className='lg:col-span-2'>
+        <div className='min-w-0 lg:col-span-2'>
           <Tabs defaultValue='orders'>
             <TabsList>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>

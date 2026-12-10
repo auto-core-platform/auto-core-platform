@@ -23,19 +23,22 @@ export interface VehicleStockReportsUrlState {
   page: number
   from: string
   to: string
+  /** Raw `field:direction` sort and plate/VIN/make search term of the report (AUT-1726); empty means default order / no search. */
+  sort: string
+  q: string
 }
 
 export type VehicleStockReportsUrlPatch = Partial<VehicleStockReportsUrlState>
 
 const PARAM_KEYS: Record<keyof VehicleStockReportsUrlState, string> = {
-  tab: 'tab', bucket: 'bucket', inventoryRole: 'inventory_role', stockStatus: 'stock_status', page: 'page', from: 'from', to: 'to',
+  tab: 'tab', bucket: 'bucket', inventoryRole: 'inventory_role', stockStatus: 'stock_status', page: 'page', from: 'from', to: 'to', sort: 'sort', q: 'q',
 }
 
 function applyPatch(current: URLSearchParams, patch: VehicleStockReportsUrlPatch) {
   const next = new URLSearchParams(current)
   for (const [key, value] of Object.entries(patch)) {
     const param = PARAM_KEYS[key as keyof VehicleStockReportsUrlState]
-    const isDefault = value === 'ALL' || value === 'age' || value === 1
+    const isDefault = value === 'ALL' || value === 'age' || value === 1 || value === ''
     if (isDefault || value === undefined) next.delete(param)
     else next.set(param, String(value))
   }
@@ -56,6 +59,8 @@ export function useVehicleStockReportsUrlState() {
     page: Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1,
     from: dateOr(searchParams.get('from'), defaults.from),
     to: dateOr(searchParams.get('to'), defaults.to),
+    sort: searchParams.get('sort') ?? '',
+    q: searchParams.get('q') ?? '',
   }
 
   // setSearchParams(fn) works on the params of the render it was created in. A one-shot `?action=` link removes
