@@ -221,7 +221,7 @@
     "windowExpired": "Expired (30 days)",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
-    "searchPlaceholder": "Vehicle, sale, customer, deadline",
+    "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
