@@ -7,6 +7,10 @@ import {
 } from '@nestjs/common';
 import type { AssignBoardDto } from './dto/assign-board.dto.js';
 import { PartsStatus } from './dto/board-response.dto.js';
+import {
+  ORDER_ESTIMATE_STATE_INCLUDE,
+  orderEstimateState,
+} from './workshop-order-estimate-state.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   InvoiceStatus,
@@ -191,6 +195,7 @@ export class WorkshopBoardService {
         ...scope,
       },
       include: {
+        ...ORDER_ESTIMATE_STATE_INCLUDE,
         customer: true,
         vehicle: true,
         tasks: {
@@ -360,6 +365,7 @@ export class WorkshopBoardService {
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
+        estimateState: orderEstimateState(order),
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
         plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
         tasks: order.tasks.map((task) => ({

@@ -172,6 +172,7 @@ export function IntakeDashboard() {
           customerId={selectedVehicle.customerId}
           vehicleId={selectedVehicle.id}
           vehicleDescription={selectedVehicle.description}
+          offerCheckIn
         />
       )}
     </div>

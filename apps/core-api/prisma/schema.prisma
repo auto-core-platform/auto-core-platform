@@ -5106,6 +5106,8 @@ model WorkshopEstimateVersion {
   estimate               WorkshopEstimate                     @relation(fields: [tenant_id, estimate_id], references: [tenant_id, id], onDelete: Restrict)
   version                Int
   status                 WorkshopEstimateStatus               @default(DRAFT)
+  /// True for the newest version of its estimate (AUT-1927). Set by the write that creates a newer version.
+  is_latest              Boolean                              @default(true)
   legal_entity_id        String?
   legal_entity           LegalEntity?                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   sent_at                DateTime?
@@ -5142,6 +5144,7 @@ model WorkshopEstimateVersion {
   @@unique([tenant_id, estimate_id, version])
   @@index([tenant_id])
   @@index([tenant_id, estimate_id, status])
+  @@index([tenant_id, is_latest, status])
   @@index([tenant_id, sent_at, id])
   @@index([tenant_id, legal_entity_id, sent_at], map: "wev_entity_sent_idx")
   @@map("workshop_estimate_versions")
@@ -5285,6 +5288,8 @@ model WorkshopEstimateOverrun {
   detected_total_gross         Decimal                      @db.Decimal(10, 2)
   total_over_threshold         Boolean                      @default(false)
   new_work_lines               Boolean                      @default(false)
+  /// The overrun is live and not settled with the customer (AUT-1927). Kept by the overrun sync, reads and notices.
+  is_open                      Boolean                      @default(true)
   notified_at                  DateTime?
   notified_channel             EstimateNotificationChannel?
   notified_by_user_id          String?

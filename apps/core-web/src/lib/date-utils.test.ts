@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { hasUtcDayChanged, isFutureDateInput, todayInputValue, yearToDateInputRange } from './date-utils'
+import {
+  hasUtcDayChanged,
+  isAfterDateInput,
+  isFutureDateInput,
+  latestNotFutureDateInput,
+  todayInputValue,
+  yearToDateInputRange,
+} from './date-utils'
 
 describe('hasUtcDayChanged', () => {
   const at = (iso: string) => new Date(iso).getTime()
@@ -52,5 +59,26 @@ describe('isFutureDateInput', () => {
     expect(isFutureDateInput('2026-12-06', now)).toBe(false)
     expect(isFutureDateInput('2026-01-01', now)).toBe(false)
     expect(isFutureDateInput('', now)).toBe(false)
+  })
+})
+
+describe('isAfterDateInput', () => {
+  it('is true only for days after the maximum and false for an empty value', () => {
+    expect(isAfterDateInput('2026-12-11', '2026-12-10')).toBe(true)
+    expect(isAfterDateInput('2026-12-10', '2026-12-10')).toBe(false)
+    expect(isAfterDateInput('', '2026-12-10')).toBe(false)
+  })
+})
+
+describe('latestNotFutureDateInput', () => {
+  const now = new Date(2026, 11, 9, 23, 30)
+
+  it('is the local today when the known day is not later', () => {
+    expect(latestNotFutureDateInput(undefined, now)).toBe('2026-12-09')
+    expect(latestNotFutureDateInput('2026-12-01', now)).toBe('2026-12-09')
+  })
+
+  it('is the known day when the browser day lags behind the site day', () => {
+    expect(latestNotFutureDateInput('2026-12-10', now)).toBe('2026-12-10')
   })
 })
