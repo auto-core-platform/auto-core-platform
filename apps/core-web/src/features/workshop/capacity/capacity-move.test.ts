@@ -4,6 +4,7 @@ import {
   buildCapacityCellPlannerHref,
   buildMoveOptions,
   dayDeltaBetween,
+  clampStartToNow,
   dayDeltaToDate,
   listSpaceOnSameDay,
   shiftSchedule,
@@ -22,6 +23,7 @@ function cell(date: string, capacityHours: number, bookedHours: number) {
 
 const week = {
   timezone: 'Europe/Vienna',
+  today: '2026-12-07',
   bays: [
     { id: 'b1', name: 'Bay 1', isActive: true, days: [cell('2026-12-07', 9.5, 20), cell('2026-12-08', 9.5, 0)] },
     { id: 'b2', name: 'Bay 2', isActive: true, days: [cell('2026-12-07', 9.5, 0), cell('2026-12-08', 0, 0)] },
@@ -79,5 +81,21 @@ describe('capacity move helpers', () => {
     expect(shiftSchedule('2026-10-23T07:00:00.000Z', '2026-10-23T10:30:00.000Z', 0, 'Europe/Vienna').startIso).toBe(
       '2026-10-23T07:00:00.000Z',
     )
+  })
+
+  it('leaves out past days and offers nothing for chips in past cells', () => {
+    const later = { ...week, today: '2026-12-08' } as WorkshopCapacityWeek
+    expect(buildMoveOptions(later, 'b1', '2026-12-08').days).toEqual([])
+    expect(buildMoveOptions(later, 'b1', '2026-12-07')).toEqual({ bays: [], days: [] })
+  })
+
+  it('moves a changed start in the past to the next quarter hour from now, keeping the duration', () => {
+    const now = Date.parse('2026-12-10T09:07:00.000Z')
+    expect(clampStartToNow('2026-12-10T06:00:00.000Z', '2026-12-10T07:00:00.000Z', now)).toEqual({
+      startIso: '2026-12-10T09:15:00.000Z',
+      endIso: '2026-12-10T10:15:00.000Z',
+    })
+    const future = { startIso: '2026-12-10T12:00:00.000Z', endIso: '2026-12-10T13:00:00.000Z' }
+    expect(clampStartToNow(future.startIso, future.endIso, now)).toEqual(future)
   })
 })

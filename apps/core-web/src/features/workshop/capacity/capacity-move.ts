@@ -50,8 +50,9 @@ export function buildMoveOptions(week: WorkshopCapacityWeek, bayId: string, date
   const bays = week.bays
     .filter((bay) => bay.id !== bayId && bay.isActive !== false && isOpenWithRoom(cellOn(bay, date)))
     .map((bay) => ({ bayId: bay.id, name: bay.name }))
+  if (date < week.today) return { bays: [], days: [] }
   const days = (ownBay?.days ?? [])
-    .filter((day) => day.date !== date && isOpenWithRoom(day))
+    .filter((day) => day.date !== date && day.date >= week.today && isOpenWithRoom(day))
     .map((day) => ({ date: day.date }))
   return { bays, days }
 }
@@ -80,4 +81,15 @@ export function shiftSchedule(
   const startLocalDate = formatLocalDate(start, timezone)
   const newStart = localWallClockOnDate(start, addLocalDays(startLocalDate, dayDelta), timezone)
   return { startIso: newStart.toISOString(), endIso: new Date(newStart.getTime() + durationMs).toISOString() }
+}
+
+const SLOT_MS = 15 * 60 * 1000
+
+/** The API refuses a changed start in the past: move such a start to the next quarter hour from now, keeping the duration. */
+export function clampStartToNow(startIso: string, endIso: string, nowMs: number): { startIso: string; endIso: string } {
+  const startMs = new Date(startIso).getTime()
+  if (startMs >= nowMs) return { startIso, endIso }
+  const durationMs = new Date(endIso).getTime() - startMs
+  const newStartMs = Math.ceil(nowMs / SLOT_MS) * SLOT_MS
+  return { startIso: new Date(newStartMs).toISOString(), endIso: new Date(newStartMs + durationMs).toISOString() }
 }
