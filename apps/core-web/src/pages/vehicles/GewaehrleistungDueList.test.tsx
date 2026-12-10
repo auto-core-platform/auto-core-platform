@@ -40,7 +40,8 @@ describe('GewaehrleistungDueList', () => {
     fireEvent.change(screen.getByLabelText('Zeitraum'), { target: { value: '60' } })
 
     await waitFor(() => expect(screen.getByText('1', { selector: 'span' })).toBeInTheDocument())
-    expect(screen.getByText('AB-0 · 2020')).toBeInTheDocument()
+    expect(screen.getByText('AB-0')).toBeInTheDocument()
+    expect(screen.getAllByText('Example Car · 2020')[0]).toBeInTheDocument()
   })
 
   it('uses the same Basisfrist and Vermutungsfrist terms as the vehicle card', () => {
@@ -137,6 +138,36 @@ describe('GewaehrleistungDueList Restlaufzeit (AUT-1771)', () => {
       30,
       expect.objectContaining({ sortField: 'warrantyEnds', sortDirection: 'asc' }),
     )
+  })
+})
+
+describe('GewaehrleistungDueList row names (AUT-1772)', () => {
+  it('names plate-less rows by make and model so links stay distinguishable', () => {
+    const base = {
+      handed_over_at: '2026-08-01T00:00:00.000Z',
+      gewaehrleistung_ends_on: '2026-10-15',
+      presumption_ends_on: null,
+      customer: { company_name: 'Example GmbH', first_name: '', last_name: '', phone: null },
+    }
+    const rows = [
+      { ...base, id: 'a', vehicle: { id: 'v-a', plate: null, make: 'Peugeot', model: '3008', year: 2019 } },
+      { ...base, id: 'b', vehicle: { id: 'v-b', plate: null, make: 'Opel', model: 'Astra', year: 2018 } },
+    ]
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows,
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter initialEntries={['/vehicles/gewaehrleistung-due']}>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getAllByRole('link', { name: 'Fahrzeug k. A. Peugeot 3008 · 2019' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'Fahrzeug k. A. Opel Astra · 2018' }).length).toBeGreaterThan(0)
   })
 })
 

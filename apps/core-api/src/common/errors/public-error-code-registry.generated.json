@@ -3466,6 +3466,10 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_YEAR_OUT_OF_RANGE": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_BIC_INVALID": {
       "public": true,
       "params": []

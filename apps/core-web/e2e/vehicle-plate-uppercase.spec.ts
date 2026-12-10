@@ -44,6 +44,7 @@ test.describe('Vehicle plate input (AUT-1749)', () => {
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.make }).fill('Skoda')
     await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.model }).fill('Kodiaq')
+    await dialog.getByRole('spinbutton', { name: DE_VEHICLES.dialog.year }).fill('2020')
     await dialog.getByRole('textbox', { name: DE_VEHICLES.dialog.plate }).fill('w 777 ua')
     await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click()
 
