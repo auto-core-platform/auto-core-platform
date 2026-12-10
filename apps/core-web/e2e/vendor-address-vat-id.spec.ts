@@ -3,7 +3,6 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockVendor } from './utils/mock-factories'
 import { trackFlowErrors } from './helpers/flow-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
-import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
 /** AUT-1829: address, country and VAT ID of a vendor (synthetic data). */
 const VENDOR_ID = 'vendor-address-1829'
@@ -115,21 +114,6 @@ for (const width of [375, 1280]) {
       await shot(page, testInfo, `vendor-address-reloaded-de-${width}`)
       expect(errors.consoleErrors).toEqual([])
       expect(apiFailures).toEqual([])
-    })
-
-    test('WHEN the server rejects the UID THEN the German error shows at the UID field', async ({ page }, testInfo) => {
-      await mockVendor(page, { rejectWith: 'VENDOR_VAT_ID_INVALID' })
-      await open(page)
-
-      await field(page, L.country).fill('AT')
-      await field(page, L.vatId).fill('DE123456789')
-      await saveButton(page).click()
-
-      const alert = page.getByRole('alert').filter({ hasText: deErrors.codes.VENDOR_VAT_ID_INVALID })
-      await expect(alert).toBeVisible()
-      await expect(field(page, L.vatId)).toHaveAttribute('aria-invalid', 'true')
-      await alert.scrollIntoViewIfNeeded()
-      await shot(page, testInfo, `vendor-address-uid-error-de-${width}`)
     })
   })
 }

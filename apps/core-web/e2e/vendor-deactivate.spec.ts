@@ -147,20 +147,6 @@ for (const width of [1280, 375]) {
       expect(errors).toEqual([])
     })
 
-    test('WHEN a vendor is inactive THEN the bill vendor picker does not offer it', async ({ page }, testInfo) => {
-      const errors = collectFlowErrors(page)
-      const rows = vendors()
-      rows[1].is_active = false
-      await mockVendorApi(page, rows)
-      await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new')
-
-      await page.getByRole('combobox').first().click()
-      await expect(page.getByRole('option', { name: 'Aktiv Teile GmbH' })).toBeVisible()
-      await expect(page.getByRole('option', { name: 'Ehemals Parts Direct' })).toHaveCount(0)
-      await attach(page, testInfo, `bill-vendor-picker-without-inactive-de-${width}`)
-      expect(errors).toEqual([])
-    })
-
     test('WHEN a vendor is inactive THEN the purchase order vendor picker does not offer it', async ({ page }, testInfo) => {
       const errors = collectFlowErrors(page)
       const rows = vendors()

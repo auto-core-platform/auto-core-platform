@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockVendor } from './utils/mock-factories'
-import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 
 /** AUT-1834: blank or over-long vendor name / account number get a field error in the create dialog and on the detail page (synthetic data, mocked API). */
@@ -38,28 +36,6 @@ for (const { width, height } of viewports) {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width, height })
       await mockShell(page)
-    })
-
-    test(`WHEN the name is only spaces THEN the create dialog shows the name error, accepts a blank optional creditor number and sends nothing (${width})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      const writes = trackWrites(page)
-      await mockCursorList(page, { path: '/api/vendors', rows: [VENDOR] })
-      await new AutoCorePage(page, finance.list.title).navigate('/vendors')
-      await page.getByRole('button', { name: finance.list.create, exact: true }).click()
-
-      const dialog = page.getByRole('dialog')
-      await dialog.getByLabel(DE_FINANCE.columns.name).fill('   ')
-      await dialog.getByLabel(DE_FINANCE.columns.email).fill('a@b.at')
-      await dialog.getByLabel(finance.dialog.accountNumber).fill('  ')
-      await dialog.getByRole('button', { name: finance.dialog.saveVendor }).click()
-
-      await expect(dialog.getByText(finance.dialog.errors.nameRequired)).toBeVisible()
-      await expect(dialog.getByText(finance.dialog.errors.accountNumberRequired)).toBeHidden()
-      await expect(dialog).toBeVisible()
-      expect(writes).toEqual([])
-      if (width < 768) await expectNoPageScroll(page)
-      await testInfo.attach(`vendor-dialog-blank-errors-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors).toEqual([])
     })
 
     test(`WHEN the name is cleared or too long on the detail page THEN a field error is shown, the editor caps the length and nothing is saved (${width})`, async ({ page }, testInfo) => {

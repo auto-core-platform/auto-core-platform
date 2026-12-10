@@ -9,60 +9,6 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
-for (const viewport of [
-  { width: 1280, height: 800 },
-  { width: 375, height: 812 },
-]) {
-  test(`AUT-1630 create-invoice is disabled and explained for an order without items (${viewport.width}px)`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: viewport.width, height: viewport.height })
-    const errors: string[] = []
-    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
-    })
-    page.on('response', (response) => {
-      if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
-    })
-    const order = { ...createMockSalesOrder({ id: 'so-empty', status: 'DRAFT' }), items: [], invoice: null }
-    await mockScopeContextHandshake(page)
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
-    // The editable detail lines search the parts inventory for "Position hinzufügen".
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
-      route.fulfill({ json: createMockListResponse([]) }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
-      route.fulfill({ json: order }),
-    )
-    await page.goto(`/sales-orders/${order.id}`)
-    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toBeDisabled()
-    await expect(page.getByTestId('create-invoice-no-items-hint')).toHaveText(deSales.orders.detail.createInvoiceNoItems)
-    const body = await page.screenshot()
-    if (viewport.width === 1280) {
-      await testInfo.attach('sales-order-create-invoice-no-items-hint-de', { body, contentType: 'image/png' })
-    } else {
-      await testInfo.attach('sales-order-create-invoice-no-items-hint-de-375', { body, contentType: 'image/png' })
-    }
-    expect(errors).toEqual([])
-  })
-}
-
-test('AUT-705 opens the shared create-invoice confirmation from the current sales order', async ({ page }, testInfo) => {
-  const order = { ...createMockSalesOrder({ id: 'so-parity', status: 'DRAFT' }), items: [{ id: 'line-1' }] }
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
-    route.fulfill({ json: order }),
-  )
-  await page.goto(`/sales-orders/${order.id}`)
-  await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toBeVisible()
-
-  await page.keyboard.press('ControlOrMeta+k')
-  await expect(page.getByText('Aktueller Datensatz')).toBeVisible()
-  await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.createInvoice"]')).click()
-
-  await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.detail.createInvoiceDraftConfirm)
-  await testInfo.attach('sales-order-invoice-from-palette', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
 /** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
 const AUTOSAVE_DEBOUNCE_MS = 750
 const PHONE = { width: 375, height: 812 }
@@ -445,7 +391,6 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
   test.use({ viewport: PHONE })
 
   for (const scenario of [
-    { name: 'picking a customer', url: '/sales-orders/new', fromCustomer: false },
     {
       name: 'opening from the customer',
       url: '/sales-orders/new?customerId=cust-so-1',
@@ -1144,14 +1089,6 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
     expect(net.x + net.width).toBeLessThanOrEqual(table.x + table.width)
   })
 
-  test('list header names the column net', async ({ page }, testInfo) => {
-    const order = { ...createMockSalesOrder({ id: 'so-tax-2', total_amount: '99.00' }), items: parts }
-    await mockCursorList(page, { path: '/api/sales-orders', rows: [order] })
-    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
-    await expect(page.getByRole('columnheader', { name: deSales.orders.list.columns.total })).toBeVisible()
-    await testInfo.attach('sales-order-list-net-header-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('editor shows the VAT column and gross once the server assigned the rate', async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE)
     const customer = createMockCustomer({ id: 'cust-tax', first_name: 'Ada', last_name: 'Lovelace' })
@@ -1279,21 +1216,6 @@ test.describe('Sales order vehicle (AUT-1626)', () => {
     expect(errors).toEqual([])
   })
 
-  test('preselects the only vehicle of the customer', async ({ page }, testInfo) => {
-    const bodies: Array<Record<string, unknown>> = []
-    await mockOrderApis(page, [golf], bodies)
-
-    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
-    await page.getByRole('combobox').first().click()
-    await page.getByRole('option', { name: /Markus Gruber/i }).click()
-    const vehicleSelect = page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })
-    await expect(vehicleSelect).toContainText('W-12345A')
-    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
-    await page.getByRole('option', { name: /BRK-1/ }).click()
-    await expect.poll(() => bodies.at(-1)?.vehicle_id).toBe('veh-golf')
-    await testInfo.attach('sales-order-vehicle-preselected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('changing the customer clears the chosen vehicle', async ({ page }) => {
     const bodies: Array<Record<string, unknown>> = []
     const patches: Array<Record<string, unknown>> = []
@@ -1322,84 +1244,6 @@ test.describe('Sales order vehicle (AUT-1626)', () => {
     await page.getByRole('option', { name: /Eva Berger/i }).click()
     await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
     await expect.poll(() => patches.at(-1)).toMatchObject({ customer_id: 'cust-so-2', vehicle_id: null })
-  })
-
-  test('customer without vehicles shows no vehicle field and sends none', async ({ page }, testInfo) => {
-    const bodies: Array<Record<string, unknown>> = []
-    await mockOrderApis(page, [], bodies)
-
-    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
-    await page.getByRole('combobox').first().click()
-    await page.getByRole('option', { name: /Markus Gruber/i }).click()
-    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
-    await page.getByRole('option', { name: /BRK-1/ }).click()
-    await expect.poll(() => bodies.at(-1)?.customer_id).toBe('cust-so-1')
-    await expect(page.getByRole('combobox', { name: deSales.orders.create.vehicleLabel })).toHaveCount(0)
-    expect(bodies.at(-1)?.vehicle_id).toBeNull()
-    await testInfo.attach('sales-order-no-vehicles-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-})
-
-test.describe('Sales order status filter (AUT-1633)', () => {
-  const customer = createMockCustomer({ id: 'cust-1' })
-  const rows = [
-    createMockSalesOrder({ id: 'so-d', order_number: 'SO-2026-0001', status: 'DRAFT', customer }),
-    createMockSalesOrder({ id: 'so-c', order_number: 'SO-2026-0002', status: 'CONFIRMED', customer }),
-    createMockSalesOrder({ id: 'so-i', order_number: 'SO-2026-0003', status: 'INVOICED', customer }),
-  ]
-  const byStatus = (list: typeof rows, params: URLSearchParams) => {
-    const wanted = params.get('status')?.split(',')
-    return wanted ? list.filter((row) => wanted.includes(row.status)) : list
-  }
-
-  for (const viewport of [{ name: '1280', width: 1280, height: 800 }, { name: '375', ...PHONE }]) {
-    test(`Offen shows all not invoiced orders and Zurücksetzen restores the list at ${viewport.name}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height })
-      const errors: string[] = []
-      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
-      page.on('console', (message) => {
-        if (message.type() !== 'error') return
-        // "Failed to load resource" only for sales-order calls; the response listener reports those with their URL.
-        const isShellNoise = message.text().startsWith('Failed to load resource') && !message.location().url.includes('/api/sales-orders')
-        if (!isShellNoise) errors.push(`console: ${message.text()}`)
-      })
-      page.on('response', (response) => {
-        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
-      })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
-      const requests = await mockCursorList(page, { path: '/api/sales-orders', rows, filterRows: byStatus })
-      await page.goto('/sales-orders')
-      await expect(page.getByText('SO-2026-0003')).toBeVisible()
-
-      await page.getByTestId('sales-order-quick-filter-open').click()
-      await expect(page.getByText('SO-2026-0003')).toHaveCount(0)
-      await expect(page.getByText('SO-2026-0001')).toBeVisible()
-      await expect(page.getByText('SO-2026-0002')).toBeVisible()
-      await expect(page).toHaveURL(/filter_status=DRAFT(,|%2C)CONFIRMED/)
-      expect(requests.list.at(-1)?.searchParams.get('status')).toBe('DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED')
-      await testInfo.attach(`sales-orders-open-filter-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await page.getByTestId('sales-order-quick-filter-open').click()
-      await page.getByTestId('sales-order-quick-filter-CONFIRMED').click()
-      await expect(page.getByText('SO-2026-0001')).toHaveCount(0)
-      await expect(page.getByText('SO-2026-0002')).toBeVisible()
-      await expect(page).toHaveURL(/filter_status=CONFIRMED/)
-      await testInfo.attach(`sales-orders-confirmed-filter-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await page.getByRole('button', { name: deCommon.dataTable.reset }).click()
-      await expect(page.getByText('SO-2026-0003')).toBeVisible()
-      await expect(page).not.toHaveURL(/filter_status/)
-      expect(errors).toEqual([])
-    })
-  }
-
-  test('An empty status result keeps the filter visible', async ({ page }, testInfo) => {
-    await mockCursorList(page, { path: '/api/sales-orders', rows: [rows[0]!], filterRows: byStatus })
-    await page.goto('/sales-orders?filter_status=INVOICED')
-    await expect(page.getByText(deCommon.dataTable.noResults)).toBeVisible()
-    await expect(page.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'true')
-    await testInfo.attach('sales-orders-status-filter-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

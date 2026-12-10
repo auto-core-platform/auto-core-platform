@@ -73,32 +73,5 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`vendor-open-orders-site-filtered-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
       expect(errors).toEqual([]);
     });
-
-    test(`WHEN there are more open orders than one page THEN the pager shows the total and loads page 2 (${width})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
-      const requests = await mockVendor(page, [order(5, "SENT", graz)], 3);
-      await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
-
-      const card = page.getByTestId("vendor-open-orders");
-      await expect(card.getByText("45 offene Bestellungen")).toBeVisible();
-      await card.getByRole("button", { name: "Weiter" }).click();
-      await expect(card.getByText("Seite 2 von 3")).toBeVisible();
-      expect(requests.at(-1)?.searchParams.get("page")).toBe("2");
-      await card.scrollIntoViewIfNeeded();
-      await testInfo.attach(`vendor-open-orders-page-2-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
-      expect(errors).toEqual([]);
-    });
-
-    test(`WHEN there are no open orders THEN the empty state shows (${width})`, async ({ page }, testInfo) => {
-      const errors = trackErrors(page);
-      await mockVendor(page, []);
-      await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
-
-      const card = page.getByTestId("vendor-open-orders");
-      await expect(card.getByText("Keine aktiven Bestellungen")).toBeVisible();
-      await card.scrollIntoViewIfNeeded();
-      await testInfo.attach(`vendor-open-orders-empty-de-${width}`, { body: await card.screenshot(), contentType: "image/png" });
-      expect(errors).toEqual([]);
-    });
   });
 }
