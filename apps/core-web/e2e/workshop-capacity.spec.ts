@@ -585,7 +585,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
     await attach(page, testInfo, 'capacity-move-to-bay-done-de-1280')
   })
 
-  test('WHEN a move target day is chosen THEN start and end shift by whole days', async ({ page }) => {
+  test('WHEN a move target day is chosen THEN start and end shift by whole days', async ({ page }, testInfo) => {
     const patches: Record<string, unknown>[] = []
     await setupMoveRoutes(page, patches)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
@@ -599,6 +599,7 @@ test.describe('AUT-1907 capacity cells lead somewhere', () => {
       scheduledStartAt: '2026-10-15T07:00:00.000Z',
       scheduledEndAt: '2026-10-15T10:30:00.000Z',
     })
+    await attach(page, testInfo, 'capacity-move-to-day-done-de-1280')
   })
 
   test('WHEN the move is refused THEN an error is shown', async ({ page }, testInfo) => {
