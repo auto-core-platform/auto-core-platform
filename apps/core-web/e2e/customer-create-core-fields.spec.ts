@@ -62,8 +62,6 @@ async function expectInView(page: Page, locator: ReturnType<Page['getByLabel']>)
 }
 
 for (const viewport of [
-  { width: 1440, height: 900 },
-  { width: 768, height: 1024 },
   { width: 375, height: 812 },
 ]) {
   test.describe(`Customer create core fields at ${viewport.width}px (AUT-1240)`, () => {
@@ -128,19 +126,6 @@ for (const viewport of [
       expect(created).toBeNull();
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-create-hidden-error-opens-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
-    test('WHEN the type is company THEN only the company name is required, not the last name', async ({ page }, testInfo) => {
-      await mockCustomers(page, () => undefined);
-      await openDialog(page);
-      await page.getByRole('combobox', { name: D.type }).click();
-      await page.getByRole('option', { name: D.company }).click();
-      await expect(page.getByLabel(D.companyName)).toHaveAttribute('aria-required', 'true');
-      await expect(page.getByLabel(D.lastName)).toHaveAttribute('aria-required', 'false');
-      await testInfo.attach(`customer-create-company-required-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });

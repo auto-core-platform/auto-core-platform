@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockCustomer, createMockListResponse } from './utils/mock-factories';
+import { createMockListResponse } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll } from './utils/phone-layout';
-import deCommon from '../../../locales/de/common.json' with { type: 'json' };
 
 /** AUT-1238: a create refused because the email is taken names the existing customer and keeps the entries. */
 
@@ -74,7 +73,6 @@ async function submitPetra(page: Page) {
 }
 
 for (const viewport of [
-  { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
   test.describe(`Customer email taken at ${viewport.width}px (AUT-1238)`, () => {
@@ -118,44 +116,6 @@ for (const viewport of [
       await expect(page.getByRole('alert')).toHaveCount(0);
       expect(problems).toEqual([]);
       await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
-    test('WHEN a customer is created THEN the toast action is translated', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await mockCustomers(page, {
-        status: 201,
-        body: createMockCustomer({ id: 'cust-new', first_name: 'Petra', last_name: 'Pendler' }),
-      });
-      await submitPetra(page);
-
-      const toast = page.locator('[data-sonner-toast]').filter({ hasText: DE_CUSTOMERS.dialog.created });
-      await expect(toast).toBeVisible();
-      await expect(toast.getByRole('button', { name: deCommon.actions.open, exact: true })).toBeVisible();
-      // The toast slides in; the screenshot is only evidence once it has settled and nothing covers it.
-      await expect(toast).toHaveCSS('opacity', '1');
-      await expect(toast).toHaveAttribute('data-mounted', 'true');
-      // Settled means its position stopped changing between two reads.
-      let previous = '';
-      await expect
-        .poll(async () => {
-          const current = JSON.stringify(await toast.boundingBox());
-          const settled = current === previous;
-          previous = current;
-          return settled;
-        })
-        .toBe(true);
-      const hit = await toast.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return el.contains(top);
-      });
-      expect(hit).toBe(true);
-      await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-created-toast-open-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });

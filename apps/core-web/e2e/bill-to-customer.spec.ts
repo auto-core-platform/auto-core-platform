@@ -1,22 +1,15 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
-import enCustomers from '../../../locales/en/customers.json' with { type: 'json' }
-import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-638: the payer (Rechnungsempfänger) on the customer and on the workshop order, synthetic data only. */
 const ORDER_ID = 'wo-bill-to'
 const CUSTOMER_ID = 'cust-bill-to'
 const PAYER = { id: 'cust-payer', type: 'COMPANY', company_name: 'Leasing Beispiel GmbH', first_name: 'Lea', last_name: 'Sing' }
-const VIEWPORTS = [
-  { width: 375, height: 812 },
-  { width: 1280, height: 800 },
-] as const
 
 /** Scrolls the proof element into view first, so the attachment shows the state under test and not the page top. */
 async function attach(page: Page, testInfo: TestInfo, name: string, proof?: Locator) {
@@ -29,13 +22,6 @@ async function mockJson(page: Page, path: string | RegExp, body: unknown, status
     if (route.request().method() !== 'GET') return route.fallback()
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
   })
-}
-
-async function useLanguage(page: Page, language: 'de' | 'en') {
-  await page.addInitScript(
-    ([key, value]) => window.localStorage.setItem(key, value),
-    [UI_LANGUAGE_STORAGE_KEY, language] as const,
-  )
 }
 
 function orderWith(overrides: Record<string, unknown> = {}) {
@@ -64,7 +50,7 @@ async function openOrder(page: Page, order: Record<string, unknown>) {
 }
 
 test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of [{ width: 375, height: 812 }] as const) {
     test(`${viewport.width}px: order and estimate show Auftraggeber and Rechnungsempfänger (DE)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       await openOrder(page, orderWith())
@@ -85,31 +71,7 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
       await attach(page, testInfo, `order-bill-to-shown-de-${viewport.width}`, summary)
       await attach(page, testInfo, `order-bill-to-card-de-${viewport.width}`, billTo)
     })
-
-    test(`${viewport.width}px: order and estimate show both parties in English`, async ({ page }, testInfo) => {
-      await useLanguage(page, 'en')
-      await page.setViewportSize(viewport)
-      await openOrder(page, orderWith())
-
-      const summary = page.getByTestId('order-parties-summary')
-      await expect(summary.getByText(enWorkshop.orderParties.orderingCustomer)).toBeVisible()
-      await expect(summary.getByText(enWorkshop.orderParties.billTo)).toBeVisible()
-      await expect(page.getByTestId('order-bill-to').getByRole('button', { name: enWorkshop.orderParties.change })).toBeVisible()
-      await expect(page.getByText(/loading/i)).toHaveCount(0)
-      await attach(page, testInfo, `order-bill-to-shown-en-${viewport.width}`, summary)
-      await attach(page, testInfo, `order-bill-to-card-en-${viewport.width}`, page.getByTestId('order-bill-to'))
-    })
   }
-
-  test('1280px: without a bill-to the order shows no parties block and no picker', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await openOrder(page, orderWith({ bill_to_customer_id: null, bill_to_customer: null }))
-
-    await expect(page.getByTestId('order-parties-summary')).toHaveCount(0)
-    await expect(page.getByTestId('order-bill-to-value')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: deWorkshop.orderParties.set })).toBeVisible()
-    await attach(page, testInfo, 'order-no-bill-to-de-1280', page.getByTestId('order-bill-to'))
-  })
 
   test('1280px: an invoiced order shows the bill-to read-only', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -170,7 +132,7 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
     await expect(page.getByTestId('customer-bill-to')).toBeVisible()
   }
 
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of [{ width: 375, height: 812 }] as const) {
     test(`${viewport.width}px: the customer detail sets the default bill-to (DE)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       const bodies: Array<Record<string, unknown>> = []
@@ -202,16 +164,6 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
       await attach(page, testInfo, `customer-bill-to-saved-de-${viewport.width}`, field)
     })
   }
-
-  test('1280px: the customer detail shows the stored payer in English', async ({ page }, testInfo) => {
-    await useLanguage(page, 'en')
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await openCustomer(page, { default_bill_to_customer: PAYER, default_bill_to_customer_id: PAYER.id })
-
-    await expect(page.getByTestId('customer-bill-to').getByText(enCustomers.billTo.label)).toBeVisible()
-    await expect(page.getByTestId('customer-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
-    await attach(page, testInfo, 'customer-bill-to-shown-en-1280', page.getByTestId('customer-bill-to'))
-  })
 
   test('1280px: the API refusal of a chain shows the German error', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })

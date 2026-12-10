@@ -97,7 +97,6 @@
   "e2e/procurement-lists-infinite.spec.ts": 10,
   "e2e/bill-to-blocked-warning.spec.ts": 10,
   "e2e/finance-lists-infinite.spec.ts": 10,
-  "e2e/customer-name-required.spec.ts": 10,
   "e2e/search-placeholder-phone.spec.ts": 10,
   "e2e/hr-leave-booking-errors.spec.ts": 10,
   "e2e/tyre-storage-settings.spec.ts": 10,
