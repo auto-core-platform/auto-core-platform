@@ -10,6 +10,16 @@ import {
 } from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
 
+type LeaveBookingSpec = {
+  key: string;
+  employeeId: string;
+  /** Day offsets from today (Vienna), see `weekdayRange`. */
+  from: number;
+  to: number;
+  note: string;
+  cancel?: boolean;
+};
+
 type Punch = {
   type: AttendanceEventType;
   day: number;
@@ -37,7 +47,7 @@ export async function seedUiAuditHr(
 
   await ensureWorkSchedules(ctx, employees);
   const leave = service(ctx, HrLeaveService);
-  const bookings = [
+  const bookings: LeaveBookingSpec[] = [
     {
       key: 'UIA-UR-01',
       employeeId: master.mechanicEmployeeId,
