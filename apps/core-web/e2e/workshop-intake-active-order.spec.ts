@@ -71,10 +71,11 @@ for (const viewport of [{ width: 375, height: 900 }, { width: 1280, height: 900 
       await testInfo.attach(`aut-1954-accept-appointment-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN opening the order of the Fabia THEN the order page is shown', async ({ page }) => {
+    test('WHEN opening the order of the Fabia THEN the order page is shown', async ({ page }, testInfo) => {
       await open(page, SEARCH, viewport)
       await page.getByRole('link', { name: 'Auftrag öffnen' }).first().click()
       await expect(page).toHaveURL(/\/workshop\/orders\/wo-9$/)
+      await testInfo.attach(`aut-1954-open-order-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN nothing matches THEN the empty state offers a new vehicle', async ({ page }, testInfo) => {
