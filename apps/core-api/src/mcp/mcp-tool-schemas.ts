@@ -95,6 +95,7 @@ const workshopOrderStatusSchema = z.enum([
   'IN_PROGRESS',
   'COMPLETED',
   'INVOICED',
+  'CANCELLED',
 ]);
 
 const bothOrNoneRangeOptions = {

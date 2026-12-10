@@ -275,7 +275,11 @@ export class VehicleNoticeService {
         site_id: siteId,
         vehicle_id: { in: vehicleIds },
         status: {
-          notIn: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+          notIn: [
+            WorkshopOrderStatus.COMPLETED,
+            WorkshopOrderStatus.INVOICED,
+            WorkshopOrderStatus.CANCELLED,
+          ],
         },
       },
       select: { id: true, order_number: true, status: true, vehicle_id: true },

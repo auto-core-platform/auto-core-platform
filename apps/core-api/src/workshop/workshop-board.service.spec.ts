@@ -38,6 +38,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
     return { service, findMany, laborFindMany };
@@ -367,6 +368,7 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
   }
@@ -432,6 +434,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
           getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
         } as never,
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { appendInTx: jest.fn() },
         SETTINGS as never,
       );
 
@@ -483,6 +486,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
 
@@ -535,6 +539,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
           getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
         } as never,
         { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+        { appendInTx: jest.fn() },
         SETTINGS as never,
       );
 
@@ -558,6 +563,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
 
@@ -860,6 +866,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
 
@@ -921,6 +928,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
 
@@ -976,6 +984,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'ADMIN' }),
       } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { appendInTx: jest.fn() },
       SETTINGS as never,
     );
 
