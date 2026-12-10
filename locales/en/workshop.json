@@ -526,6 +526,23 @@
     "cancel": "Cancel",
     "save": "Save"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "DECLINED": "Declined",
+      "EXPIRED": "Expired",
+      "DEVIATES": "Deviates"
+    },
+    "DRAFT": "Estimate draft",
+    "PENDING": "Estimate pending",
+    "APPROVED": "Estimate approved",
+    "DECLINED": "Estimate declined",
+    "EXPIRED": "Estimate expired",
+    "DEVIATES": "Estimate deviates",
+    "filterTitle": "Estimate status"
+  },
   "orderCard": {
     "move": "Move {{orderNumber}}",
     "assign": "Assign",
@@ -770,6 +787,7 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
+        "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
       }

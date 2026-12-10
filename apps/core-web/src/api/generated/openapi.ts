@@ -12981,6 +12981,11 @@ export interface components {
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
             /**
+             * @description KVA state of the newest estimate version (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
+            /**
              * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
              * @example 2.5
              */
@@ -13208,6 +13213,11 @@ export interface components {
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /**
+             * @description KVA state of the newest estimate version; only set on list rows (AUT-1927).
+             * @enum {string|null}
+             */
+            estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -25885,6 +25895,8 @@ export interface operations {
                 cursor?: string;
                 /** @description When set, only orders for this customer are returned (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Page number */
@@ -25963,6 +25975,8 @@ export interface operations {
             query?: {
                 /** @description Same customer restriction as the list (open workshop statuses only). */
                 customerId?: string;
+                /** @description Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them. */
+                estimateStates?: string;
                 /** @description Only orders scheduled before this instant (ISO 8601). */
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */

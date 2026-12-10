@@ -526,6 +526,23 @@
     "cancel": "Abbrechen",
     "save": "Speichern"
   },
+  "estimateState": {
+    "short": {
+      "DRAFT": "Entwurf",
+      "PENDING": "ausstehend",
+      "APPROVED": "freigegeben",
+      "DECLINED": "abgelehnt",
+      "EXPIRED": "abgelaufen",
+      "DEVIATES": "weicht ab"
+    },
+    "DRAFT": "KVA Entwurf",
+    "PENDING": "KVA ausstehend",
+    "APPROVED": "KVA freigegeben",
+    "DECLINED": "KVA abgelehnt",
+    "EXPIRED": "KVA abgelaufen",
+    "DEVIATES": "KVA weicht ab",
+    "filterTitle": "KVA-Stand"
+  },
   "orderCard": {
     "move": "Auftrag {{orderNumber}} verschieben",
     "assign": "Zuweisen",
@@ -770,6 +787,7 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
+        "estimate": "KVA",
         "opened": "Eröffnet",
         "status": "Status"
       }
