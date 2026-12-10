@@ -47674,6 +47674,22 @@
           "siteId"
         ]
       },
+      "LoanerBookingWorkshopOrderSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Human-readable order number, e.g. WO-2026-0006."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
       "LoanerBookingResponseDto": {
         "type": "object",
         "properties": {
@@ -47776,6 +47792,9 @@
           },
           "loanerVehicle": {
             "$ref": "#/components/schemas/LoanerBookingVehicleSummaryDto"
+          },
+          "workshopOrder": {
+            "$ref": "#/components/schemas/LoanerBookingWorkshopOrderSummaryDto"
           }
         },
         "required": [
