@@ -68,3 +68,18 @@ export function LoanerLicenceField(props: {
     </div>
   )
 }
+
+export function LoanerDamageField(props: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='space-y-2'>
+      <Label htmlFor='return-damage'>{t('loaner.damageIn')}</Label>
+      <textarea
+        id='return-damage'
+        className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+      />
+    </div>
+  )
+}

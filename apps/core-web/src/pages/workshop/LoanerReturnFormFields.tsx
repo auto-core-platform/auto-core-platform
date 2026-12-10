@@ -1,0 +1,41 @@
+import { useTranslation } from 'react-i18next'
+import type { LoanerBooking, LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
+import { LoanerReturnCostSection } from './LoanerReturnCostSection'
+import type { useLoanerReturnForm } from './use-loaner-return-form'
+
+type Props = {
+  form: ReturnType<typeof useLoanerReturnForm>
+  booking: LoanerBooking | null
+  preview: LoanerReturnCostPreview | undefined
+  previewFailed: boolean
+}
+
+/** Input fields of the return dialog: odometer (min = hand-over reading), fuel, cost proposal, damage. */
+export function LoanerReturnFormFields({ form, booking, preview, previewFailed }: Props) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      <LoanerNumberField
+        id='return-odometer'
+        label={t('loaner.odometer')}
+        value={form.odometer}
+        error={form.errors.odometer}
+        min={booking?.odometerOut ?? undefined}
+        onChange={form.setOdometer}
+      />
+      <LoanerNumberField
+        id='return-fuel'
+        label={t('loaner.fuel')}
+        value={form.fuel}
+        error={form.errors.fuel}
+        onChange={form.setFuel}
+      />
+      {preview && form.costForm ? (
+        <LoanerReturnCostSection preview={preview} fuelIn={form.fuel} form={form.costForm} onChange={form.setCostForm} />
+      ) : null}
+      {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}
+      <LoanerDamageField value={form.damageNotes} onChange={form.setDamageNotes} />
+    </>
+  )
+}
