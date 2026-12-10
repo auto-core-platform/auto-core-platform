@@ -86,7 +86,7 @@ export function buildPickerlDueQueryParams(
   if (windowFilter?.value && windowFilter.value !== WINDOW_ALL) {
     params.window = Number(windowFilter.value) as 30 | 60 | 90
   }
-  if (!params.window && !params.status) {
+  if (!params.status) {
     // Vehicles without Pickerl data are a data-maintenance task: only the status filter "Unbekannt" lists them.
     params.exclude_unknown = 'true'
   }

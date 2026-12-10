@@ -147,8 +147,24 @@ describe("PickerlDueList", () => {
   it("defaults to the 30-day window without URL parameters", async () => {
     renderList();
     await waitFor(() => {
-      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining({ window: 30 }));
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(
+        expect.objectContaining({ window: 30, exclude_unknown: "true" }),
+      );
     });
+  });
+
+  it.each([
+    ["/vehicles/pickerl-due?filter_window=60", { window: 60, exclude_unknown: "true" }, ["status"]],
+    ["/vehicles/pickerl-due?filter_window=30&filter_status=UNKNOWN", { window: 30, status: "UNKNOWN" }, ["exclude_unknown"]],
+  ])("keeps vehicles without Pickerl data out of windowed %s only without a status", async (url, expected, absentKeys) => {
+    renderList(url);
+    await waitFor(() => {
+      expect(vehiclesApi.usePickerlDueList).toHaveBeenCalledWith(expect.objectContaining(expected));
+    });
+    for (const [params] of vi.mocked(vehiclesApi.usePickerlDueList).mock.calls) {
+      if (params.status === "UNKNOWN" && params.pageSize === 1) continue;
+      for (const key of absentKeys) expect(params).not.toHaveProperty(key);
+    }
   });
 
   it.each([
@@ -204,7 +220,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?window=30",
+        "/api/vehicles/pickerl-due/export?window=30&exclude_unknown=true",
       );
     });
   });
@@ -261,7 +277,7 @@ describe("PickerlDueList", () => {
 
     await waitFor(() => {
       expect(fetchWithAuth).toHaveBeenCalledWith(
-        "/api/vehicles/pickerl-due/export?window=30&search=W-PK20",
+        "/api/vehicles/pickerl-due/export?window=30&exclude_unknown=true&search=W-PK20",
       );
     });
   });

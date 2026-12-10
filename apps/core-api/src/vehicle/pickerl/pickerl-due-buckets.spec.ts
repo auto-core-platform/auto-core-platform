@@ -84,6 +84,15 @@ describe('pickerl due buckets (AUT-1820)', () => {
     ).toEqual(['UNKNOWN_DUE', 'UNKNOWN_NULL']);
   });
 
+  it('leaves the UNKNOWN buckets out of a window with excludeUnknown (AUT-1811)', () => {
+    const windowEndDate = new Date(Date.UTC(2027, 0, 11, 23, 59, 59, 999));
+
+    expect(ids({ today, windowEndDate, excludeUnknown: true })).not.toContain(
+      'UNKNOWN_DUE',
+    );
+    expect(ids({ today, windowEndDate })).toContain('UNKNOWN_DUE');
+  });
+
   it('splits the legacy tolerance (−1/+4 months) into status intervals around today', () => {
     const filter = { today, windowEndDate: null };
 

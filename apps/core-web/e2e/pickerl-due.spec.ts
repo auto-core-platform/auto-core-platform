@@ -85,12 +85,12 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     test(`default view uses the 30-day window and links unknown vehicles (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       const browserErrors = collectBrowserErrors(page)
-      const requests: Array<{ window: string | null; status: string | null }> = []
+      const requests: Array<{ window: string | null; status: string | null; excludeUnknown: string | null }> = []
       await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
         const url = new URL(route.request().url())
         if (url.pathname.endsWith('/export')) return route.continue()
         const status = url.searchParams.get('status')
-        requests.push({ window: url.searchParams.get('window'), status })
+        requests.push({ window: url.searchParams.get('window'), status, excludeUnknown: url.searchParams.get('exclude_unknown') })
         const unknown = status === 'UNKNOWN'
         const item = {
           id: unknown ? 'v-unknown' : 'v-due',
@@ -114,7 +114,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
       await page.goto('/vehicles/pickerl-due')
       await expect(page.getByText('W-FAELLIG-1')).toBeVisible()
-      expect(requests.some((request) => request.window === '30' && request.status === null)).toBe(true)
+      expect(requests.some((request) => request.window === '30' && request.status === null && request.excludeUnknown === 'true')).toBe(true)
       const hint = page.getByTestId('pickerl-unknown-hint')
       await expect(hint).toContainText(`17 ${DE_VEHICLES.pickerlDue.unknownHint}`)
       await testInfo.attach(`pickerl-due-default-30-days-hint-de-${viewport.name}`, {
@@ -124,7 +124,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
 
       await hint.getByRole('button').click()
       await expect(page.getByText('W-UNBEKANNT-1')).toBeVisible()
-      expect(requests.at(-1)).toEqual({ window: null, status: 'UNKNOWN' })
+      expect(requests.at(-1)).toEqual({ window: null, status: 'UNKNOWN', excludeUnknown: null })
       await testInfo.attach(`pickerl-due-unknown-status-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

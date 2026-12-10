@@ -165,7 +165,7 @@ function usePickerlDueDefaults(
   const queryParams = buildPickerlDueQueryParams(tableQueryParams, effectiveFilters)
   const pickerlQuery = usePickerlDueList(queryParams)
   const unknownQuery = usePickerlDueList({ status: 'UNKNOWN', page: 1, pageSize: 1 })
-  const unknownCount = queryParams.status === 'UNKNOWN' ? 0 : (unknownQuery.data?.meta.total ?? 0)
+  const unknownCount = queryParams.status === 'UNKNOWN' || queryParams.hidden === 'only' ? 0 : (unknownQuery.data?.meta.total ?? 0)
   return { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount }
 }
 
