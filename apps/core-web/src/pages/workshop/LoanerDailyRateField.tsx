@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateLoanerVehicle, type LoanerVehicle } from '@/api/loaner-vehicles'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +13,7 @@ import { centsToEuroInput, parseEuroToCents } from './loaner-return-cost'
 export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
   const { t } = useTranslation('workshop')
   const update = useUpdateLoanerVehicle()
+  const canUpdate = can(useAccess(), 'loaner.vehicle.update')
   const current = vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents)
   const [value, setValue] = useState(current)
 
@@ -31,6 +34,8 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
       toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
     }
   }
+
+  if (!canUpdate) return null
 
   return (
     <form className='flex flex-wrap items-end gap-2' onSubmit={save}>

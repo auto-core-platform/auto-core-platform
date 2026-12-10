@@ -8,7 +8,6 @@ import {
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
   LOANER_FLEET_DELETE_BLOCKED,
-  LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
   LOANER_RETURN_BEFORE_HANDOVER,
@@ -173,6 +172,19 @@ describe('Loaner vehicles (e2e)', () => {
         userId: salesUser.id,
         role: 'SALES',
       });
+      // SALES without an employee record, but on the same site (AUT-2009).
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: salesUser.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+      await basePrisma.user.update({
+        where: { id: salesUser.id },
+        data: { active_site_id: siteId },
+      });
       salesToken = authService.createTestToken({
         sub: salesUid,
         email: salesUser.email,
@@ -256,9 +268,7 @@ describe('Loaner vehicles (e2e)', () => {
     const statuses = responses.map((response) => response.status).sort();
     expect(statuses).toEqual([201, 409]);
     const conflict = responses.find((response) => response.status === 409);
-    expect(
-      conflict?.body.code ?? conflict?.body.message,
-    ).toEqual(
+    expect(conflict?.body.code ?? conflict?.body.message).toEqual(
       expect.stringMatching(new RegExp(LOANER_BOOKING_OVERLAP)),
     );
 
@@ -312,8 +322,14 @@ describe('Loaner vehicles (e2e)', () => {
 
   it('rejects a workshop order from another tenant', async () => {
     const otherTenant = await createTestTenant(basePrisma, 'loaner-order-x');
-    const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenant.tenantId);
-    const otherSiteId = await resolveTestMainSiteId(basePrisma, otherTenant.tenantId);
+    const otherPrisma = createTenantAwarePrisma(
+      basePrisma,
+      otherTenant.tenantId,
+    );
+    const otherSiteId = await resolveTestMainSiteId(
+      basePrisma,
+      otherTenant.tenantId,
+    );
     const foreignCustomer = await otherPrisma.customer.create({
       data: {
         tenant_id: otherTenant.tenantId,
@@ -368,7 +384,10 @@ describe('Loaner vehicles (e2e)', () => {
 
   it('rejects a customer from another tenant', async () => {
     const otherTenant = await createTestTenant(basePrisma, 'loaner-other');
-    const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenant.tenantId);
+    const otherPrisma = createTenantAwarePrisma(
+      basePrisma,
+      otherTenant.tenantId,
+    );
     const foreignCustomer = await otherPrisma.customer.create({
       data: {
         tenant_id: otherTenant.tenantId,
@@ -415,9 +434,7 @@ describe('Loaner vehicles (e2e)', () => {
       })
       .expect(400);
 
-    expect(
-      invalidReturn.body.code ?? invalidReturn.body.message,
-    ).toEqual(
+    expect(invalidReturn.body.code ?? invalidReturn.body.message).toEqual(
       expect.stringMatching(new RegExp(LOANER_ODOMETER_IN_INVALID)),
     );
 
@@ -431,60 +448,57 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
   });
 
-  it('allows SERVICE_ADVISOR write and blocks SALES and MECHANIC', async () => {
+  it('allows SALES write with and without an advisor employee and blocks MECHANIC', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
       .set('Authorization', `Bearer ${advisorToken}`)
       .send(bookingPayload())
       .expect(201);
 
+    // SALES without an employee record (AUT-2009): same result as /me/permissions promises.
     await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
       .set('Authorization', `Bearer ${salesToken}`)
-      .send(bookingPayload())
-      .expect(403)
-      .expect((res) => {
-        expect(res.body.code ?? res.body.message).toEqual(
-          expect.stringMatching(new RegExp(LOANER_FORBIDDEN_WRITE)),
-        );
-      });
+      .send(
+        bookingPayload({
+          plannedFrom: '2026-10-20T08:00:00.000Z',
+          plannedTo: '2026-10-21T08:00:00.000Z',
+        }),
+      )
+      .expect(201);
 
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${created.body.id}/cancel`)
       .set('Authorization', `Bearer ${mechanicToken}`)
       .expect(403);
 
-    await request(app.getHttpServer())
-      .get(`/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`)
-      .set('Authorization', `Bearer ${advisorToken}`)
-      .expect(200)
-      .expect((res) => {
-        expect(res.body).toMatchObject({
-          actualDays: expect.any(Number),
-          suggestedCents: expect.any(Number),
-          splitInvoicingEnabled: false,
-        });
-      });
-
-    for (const token of [salesToken, mechanicToken]) {
+    for (const token of [advisorToken, salesToken]) {
       await request(app.getHttpServer())
         .get(
           `/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`,
         )
         .set('Authorization', `Bearer ${token}`)
-        .expect(403);
+        .expect(200)
+        .expect((res) => {
+          expect(res.body).toMatchObject({
+            actualDays: expect.any(Number),
+            suggestedCents: expect.any(Number),
+            splitInvoicingEnabled: false,
+          });
+        });
     }
 
     await request(app.getHttpServer())
-      .post(`/api/workshop/loaner-bookings/${created.body.id}/return`)
-      .set('Authorization', `Bearer ${salesToken}`)
-      .send({
-        odometerIn: 1000,
-        fuelIn: 50,
-        feeCents: 0,
-        feeReason: 'Kulanz',
-      })
+      .get(
+        `/api/workshop/loaner-bookings/${created.body.id}/return-cost-preview`,
+      )
+      .set('Authorization', `Bearer ${mechanicToken}`)
       .expect(403);
+
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${created.body.id}/cancel`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(201);
   });
 
   it('rejects return before handover', async () => {
@@ -562,7 +576,10 @@ describe('Loaner vehicles (e2e)', () => {
 
   it('rejects fleet create with a vehicle from another tenant', async () => {
     const otherTenant = await createTestTenant(basePrisma, 'loaner-fleet-x');
-    const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenant.tenantId);
+    const otherPrisma = createTenantAwarePrisma(
+      basePrisma,
+      otherTenant.tenantId,
+    );
     const foreignVehicle = await otherPrisma.vehicle.create({
       data: {
         tenant_id: otherTenant.tenantId,
@@ -790,7 +807,8 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(200);
 
     const row = availability.body.data.find(
-      (entry: { vehicle: { id: string } }) => entry.vehicle.id === loanerVehicleId,
+      (entry: { vehicle: { id: string } }) =>
+        entry.vehicle.id === loanerVehicleId,
     );
     expect(row?.available).toBe(true);
   });
@@ -819,7 +837,8 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(200);
 
     const row = availability.body.data.find(
-      (entry: { vehicle: { id: string } }) => entry.vehicle.id === loanerVehicleId,
+      (entry: { vehicle: { id: string } }) =>
+        entry.vehicle.id === loanerVehicleId,
     );
     expect(row?.available).toBe(false);
   });
@@ -838,7 +857,8 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(200);
 
     const row = availability.body.data.find(
-      (entry: { vehicle: { id: string } }) => entry.vehicle.id === loanerVehicleId,
+      (entry: { vehicle: { id: string } }) =>
+        entry.vehicle.id === loanerVehicleId,
     );
     expect(row?.available).toBe(false);
   });
@@ -1367,7 +1387,7 @@ describe('Loaner vehicles (e2e)', () => {
 
     it.each([
       ['advisor', 200],
-      ['sales', 403],
+      ['sales', 200],
       ['mechanic', 403],
     ] as const)('extends as %s with status %i', async (who, status) => {
       const created = await createHandedOverBooking();
@@ -1376,16 +1396,11 @@ describe('Loaner vehicles (e2e)', () => {
         sales: salesToken,
         mechanic: mechanicToken,
       }[who];
-      const response = await request(app.getHttpServer())
+      await request(app.getHttpServer())
         .patch(`/api/workshop/loaner-bookings/${created.id}`)
         .set('Authorization', `Bearer ${token}`)
         .send({ plannedTo: '2026-10-14T18:00:00.000Z' })
         .expect(status);
-      if (who === 'sales') {
-        expect(response.body.code ?? response.body.message).toEqual(
-          expect.stringMatching(new RegExp(LOANER_FORBIDDEN_WRITE)),
-        );
-      }
     });
 
     it('returns 404 from another site and leaves the booking unchanged', async () => {
