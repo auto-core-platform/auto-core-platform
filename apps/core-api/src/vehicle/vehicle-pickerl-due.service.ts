@@ -23,6 +23,12 @@ import type {
 } from './dto/pickerl-hide.dto.js';
 import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
+import { selectPickerlComputationRecords } from './pickerl/apply-pickerl-record-selection.js';
+import {
+  assertPickerlContactDueMonth,
+  assertPickerlContactTimestamp,
+  resolvePreviousPickerlDueMonth,
+} from './pickerl/validate-pickerl-contact.js';
 import {
   indexEffectiveHides,
   toPickerlHiddenDto,
@@ -230,10 +236,22 @@ export class VehiclePickerlDueService {
     const now = new Date();
     const channel = dto.channel ?? PickerlContactChannel.PHONE;
     const contactedAt = dto.contacted_at ? new Date(dto.contacted_at) : now;
+    const currentDueMonth =
+      attachPickerlDue(vehicle, now).pickerl_due.due_month ?? null;
+    if (dto.contacted_at) {
+      assertPickerlContactTimestamp({ contactedAt, now, currentDueMonth });
+    }
+    if (dto.due_month !== undefined) {
+      assertPickerlContactDueMonth(
+        dto.due_month,
+        currentDueMonth,
+        resolvePreviousPickerlDueMonth(
+          selectPickerlComputationRecords(vehicle.inspection_records).records,
+        ),
+      );
+    }
     const dueMonth =
-      dto.due_month !== undefined
-        ? dto.due_month
-        : (attachPickerlDue(vehicle, now).pickerl_due.due_month ?? null);
+      dto.due_month !== undefined ? dto.due_month : currentDueMonth;
 
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
