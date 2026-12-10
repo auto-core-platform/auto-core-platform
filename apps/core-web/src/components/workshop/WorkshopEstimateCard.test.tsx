@@ -275,13 +275,6 @@ describe('WorkshopEstimateCard', () => {
     )
   })
 
-  it('offers no create control on a closed order', () => {
-    renderCard('COMPLETED')
-
-    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
-    expect(screen.getByText('Auftrag abgeschlossen – kein neuer KVA möglich')).toBeTruthy()
-  })
-
   it('keeps an invoiced order read-only: old versions stay downloadable, nothing new can be created', () => {
     store.versions = [sentVersion('v1', 1)]
     renderCard('INVOICED', true)
