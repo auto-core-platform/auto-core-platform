@@ -49,7 +49,8 @@ export function useVehicleScheduledOrder(vehicleId: string) {
   const filters = useMemo(() => [{ field: 'vehicle_id', value: vehicleId }], [vehicleId])
   const query = useWorkshopOrders({ page: 1, pageSize: SCHEDULED_ORDERS_PAGE_SIZE, filters }, { enabled: Boolean(vehicleId) })
   const orders = query.data?.data
-  const order = useMemo(() => pickScheduledOrder(orders ?? []), [orders])
+  // keepPreviousData can still hold the previous vehicle's list right after a switch.
+  const order = useMemo(() => pickScheduledOrder((orders ?? []).filter((o) => o.vehicle_id === vehicleId)), [orders, vehicleId])
   return { order, isLoading: query.isLoading, refetch: query.refetch }
 }
 
@@ -86,7 +87,6 @@ export function useScheduledOrderDecision(vehicleId: string) {
     refetchOnDecisionRequired: (error: unknown) => {
       if (getErrorCode(error) === 'SCHEDULED_ORDER_DECISION_REQUIRED') void scheduled.refetch()
     },
-    successKey: choice === 'take' ? ('startService.successTaken' as const) : ('startService.success' as const),
   }
 }
 

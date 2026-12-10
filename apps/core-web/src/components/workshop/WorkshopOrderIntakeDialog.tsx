@@ -123,8 +123,8 @@ export function WorkshopOrderIntakeDialog({
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const loaner = useIntakeLoaner()
-  // Only an existing vehicle in a normal intake can have an appointment to take over (AUT-1955).
-  const decision = useScheduledOrderDecision(activeTab === 'existing' && !pickerlMode ? (selectedVehicle?.id ?? '') : '')
+  // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
+  const decision = useScheduledOrderDecision(activeTab === 'existing' ? (selectedVehicle?.id ?? '') : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
     customerMode,

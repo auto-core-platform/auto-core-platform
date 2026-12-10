@@ -58,6 +58,7 @@ function mockScheduledOrders(orders: unknown[]) {
 function scheduledOrder(offsetMs: number) {
   return {
     id: 'wo-1',
+    vehicle_id: 'vehicle-1',
     order_number: 'WO-2026-0001',
     status: 'SCHEDULED',
     scheduled_start_at: new Date(Date.now() + offsetMs).toISOString(),
@@ -622,6 +623,27 @@ describe('WorkshopOrderIntakeDialog', () => {
       const payload = mutateAsync.mock.calls[0][0] as Record<string, unknown>
       expect(payload.createSeparate).toBe(true)
       expect(payload).not.toHaveProperty('scheduledOrderId')
+    })
+
+    it('asks for the choice in the §57a intake too and sends it with the Pickerl task', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create()
+      render(<WorkshopOrderIntakeDialog open pickerlMode onOpenChange={vi.fn()} />)
+      fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+      fireEvent.click(screen.getByRole('button', { name: oi.createPickerl }))
+      expect(await screen.findByText(oi.scheduled.required)).toBeInTheDocument()
+      expect(mutateAsync).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.separate }))
+      fireEvent.click(screen.getByRole('button', { name: oi.createPickerl }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ createPickerlTask: true, createSeparate: true })
+    })
+
+    it('ignores an appointment that belongs to another vehicle', () => {
+      mockScheduledOrders([{ ...scheduledOrder(2 * DAY_MS), vehicle_id: 'vehicle-other' }])
+      create()
+      pickVehicle()
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
     })
 
     it('pre-selects the appointment of today', () => {
