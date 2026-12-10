@@ -79,13 +79,16 @@ function IntakeTodaySection({
   title,
   rows,
   emptyText,
+  hideWhenEmpty,
   onAccept,
 }: {
   title: string
   rows: IntakeTodayRow[]
   emptyText: string
+  hideWhenEmpty: boolean
   onAccept?: (row: IntakeTodayRow) => void
 }) {
+  if (hideWhenEmpty && rows.length === 0) return null
   return (
     <Card>
       <CardHeader>
@@ -138,12 +141,13 @@ function IntakeTodayListBody({ search, canAccept }: { search: string; canAccept:
     return <p role="alert" className="text-sm text-destructive">{t('intakeDashboard.today.loadError')}</p>
   }
 
+  const searching = search.trim() !== ''
   const expected = rows.filter((row) => row.state !== 'accepted')
   const accepted = rows.filter((row) => row.state === 'accepted')
   return (
     <div className="space-y-6">
-      <IntakeTodaySection title={t('intakeDashboard.today.expectedTitle')} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} onAccept={canAccept ? setAccepting : undefined} />
-      <IntakeTodaySection title={t('intakeDashboard.today.acceptedTitle')} rows={accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} />
+      <IntakeTodaySection title={t('intakeDashboard.today.expectedTitle')} rows={expected} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={canAccept ? setAccepting : undefined} />
+      <IntakeTodaySection title={t('intakeDashboard.today.acceptedTitle')} rows={accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
       {accepting && accepting.customerId && (
         <StartServiceDialog
           open

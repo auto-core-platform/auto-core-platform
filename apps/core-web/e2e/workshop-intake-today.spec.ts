@@ -109,6 +109,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(page.getByRole('button', { name: /Clara Verspätet/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /Anna Muster/ })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: /Heute erwartet \(1\)/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Heute angenommen/ })).toHaveCount(0)
     await testInfo.attach('aut-1956-intake-today-search-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
