@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 
 /** AUT-1832: a vendor needs only a name; email and creditor number are optional and explained. */
@@ -26,9 +28,11 @@ test.describe('Vendor quick create (AUT-1832)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   test('saves with the name only and sends no email or creditor number', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const posts: Array<Record<string, unknown>> = []
     const dialog = await openDialog(page, posts)
     await dialog.getByLabel(deFinance.columns.name).fill('Händler ums Eck')
+    await expect(dialog.getByText(deSettings.brands.multiSelect.placeholder)).toBeVisible()
     await expect(dialog.getByLabel(deFinance.columns.email)).not.toHaveAttribute('required', '')
     await expect(dialog.getByLabel(deFinance.vendors.dialog.accountNumber)).not.toHaveAttribute('required', '')
     await expectNoPageScroll(page)
@@ -39,9 +43,11 @@ test.describe('Vendor quick create (AUT-1832)', () => {
     expect(posts[0]).toMatchObject({ name: 'Händler ums Eck', email: null, accountNumber: null })
     await expect(dialog).toBeHidden()
     await testInfo.attach('vendor-quick-create-saved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   test('explains the creditor number and still rejects a malformed email in the browser', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const dialog = await openDialog(page, [])
     await expect(dialog.getByLabel(deFinance.vendors.dialog.accountNumber)).toBeVisible()
     await dialog.getByRole('button', { name: deFinance.vendors.dialog.accountNumberHintLabel }).click()
@@ -52,5 +58,6 @@ test.describe('Vendor quick create (AUT-1832)', () => {
     await dialog.getByLabel(deFinance.columns.email).fill('kein-email')
     const valid = await dialog.getByLabel(deFinance.columns.email).evaluate((el: HTMLInputElement) => el.validity.valid)
     expect(valid).toBe(false)
+    expect(errors).toEqual([])
   })
 })
