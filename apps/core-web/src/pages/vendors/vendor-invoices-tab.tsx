@@ -35,7 +35,7 @@ export function VendorPayablesSummary({ vendorId }: { vendorId: string }) {
         <p className='text-sm text-muted-foreground'>
           {t('vendors.detail.payables.openCount', { count: data.open_count })}
           {data.overdue_count > 0 && (
-            <span className='ml-1 font-medium text-destructive' data-testid='vendor-payables-overdue'>
+            <span className='font-medium text-destructive' data-testid='vendor-payables-overdue'>
               {t('vendors.detail.payables.overdueOf', {
                 amount: formatCurrency(Number(data.overdue_amount)),
                 count: data.overdue_count,
