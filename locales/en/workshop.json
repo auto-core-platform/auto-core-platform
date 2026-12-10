@@ -1048,6 +1048,7 @@
       "today": "Today",
       "free": "Free",
       "occupied": "Booked",
+      "pickHint": "Pick a free loaner, otherwise none is booked.",
       "bookFailed": "Order created, loaner not booked"
     }
   },

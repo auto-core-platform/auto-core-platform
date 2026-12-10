@@ -22,8 +22,8 @@ export function useIntakeLoaner(customerId: string) {
     can(access, 'loaner.booking.create') && can(access, 'loaner.vehicle.availability.read')
   const [requested, setRequested] = useState(false)
   const [vehicleId, setVehicleId] = useState<string | null>(null)
-  const window = useMemo(() => intakeLoanerWindow(new Date()), [])
-  const availability = useLoanerAvailability(window.from, window.to, { enabled: allowed && requested })
+  const availabilityWindow = useMemo(() => intakeLoanerWindow(new Date()), [])
+  const availability = useLoanerAvailability(availabilityWindow.from, availabilityWindow.to, { enabled: allowed && requested })
   const createBooking = useCreateLoanerBooking()
 
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */

@@ -27,7 +27,7 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
           {!isLoading && !isError && items.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('startService.loaner.empty')}</p>
           ) : null}
-          <p className="text-xs text-muted-foreground">{t('startService.loaner.today')}</p>
+          {items.length > 0 ? <p className="text-xs text-muted-foreground">{t('startService.loaner.today')}</p> : null}
           <ul className="space-y-1" role="radiogroup" aria-label={t('startService.loaner.listAria')}>
             {items.map(({ vehicle, available }) => (
               <li key={vehicle.id}>
@@ -52,6 +52,9 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
               </li>
             ))}
           </ul>
+          {items.length > 0 && !loaner.vehicleId ? (
+            <p className="text-xs text-muted-foreground">{t('startService.loaner.pickHint')}</p>
+          ) : null}
         </div>
       ) : null}
     </div>

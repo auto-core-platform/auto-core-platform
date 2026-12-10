@@ -63,10 +63,12 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
     })
     await openDialog(page, OPERATOR)
     await page.getByLabel('Ersatzwagen benötigt').click()
+    await expect(page.getByText('Heute', { exact: true })).toBeVisible()
     await expect(page.getByText('Frei', { exact: true })).toBeVisible()
     await expect(page.getByText('Belegt', { exact: true })).toBeVisible()
     await expect(page.getByLabel('W-ERS2UA')).toBeDisabled()
     await page.getByLabel('W-ERS1UA').check()
+    await expect(page.getByLabel('W-ERS1UA')).toBeChecked()
     await testInfo.attach('intake-loaner-picker-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('button', { name: 'Service starten' }).last().click()
