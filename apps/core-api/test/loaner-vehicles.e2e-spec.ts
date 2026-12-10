@@ -71,7 +71,6 @@ describe('Loaner vehicles (e2e)', () => {
     const loanerVehicleRecord = await prisma.vehicle.create({
       data: {
         tenant_id: tenant.tenantId,
-        customer_id: customerId,
         make: 'Skoda',
         model: 'Octavia',
         year: 2021,
@@ -585,6 +584,53 @@ describe('Loaner vehicles (e2e)', () => {
     await cleanupTestTenantGraph(basePrisma, otherTenant.tenantId).catch(
       () => undefined,
     );
+  });
+
+  it('rejects fleet create for a customer-held vehicle and names the holder (AUT-2007)', async () => {
+    const customerVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2019,
+        plate: 'W-12345AB',
+      },
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-vehicles')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ vehicleId: customerVehicle.id, displayName: 'Kunden-Golf' })
+      .expect(400);
+
+    expect(response.body.code).toBe('LOANER_VEHICLE_CUSTOMER_OWNED');
+    expect(response.body.ownerName).toBe('demo customer');
+    await expect(
+      prisma.loanerVehicle.count({
+        where: { tenant_id: tenant.tenantId, vehicle_id: customerVehicle.id },
+      }),
+    ).resolves.toBe(0);
+  });
+
+  it('accepts a house vehicle without customer holder into the fleet (AUT-2007)', async () => {
+    const houseVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        make: 'Seat',
+        model: 'Ibiza',
+        year: 2023,
+        plate: 'W-HAUS 1',
+      },
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/api/workshop/loaner-vehicles')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ vehicleId: houseVehicle.id, displayName: 'Haus Ibiza' })
+      .expect(201);
+
+    expect(response.body.status).toBe('AVAILABLE');
   });
 
   it('returns 404 when fetching a booking from another site context', async () => {

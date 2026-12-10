@@ -478,6 +478,7 @@
   "LOANER_ALREADY_RETURNED": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
   "LOANER_INVALID_HANDOVER_STATE": "Nur reservierte Buchungen können übergeben oder geändert werden.",
   "LOANER_FORBIDDEN_WRITE": "Ihre Rolle darf Ersatzfahrzeuge und Buchungen nicht ändern.",
+  "LOANER_VEHICLE_CUSTOMER_OWNED": "Fahrzeug gehört {{ownerName}}. Kundenfahrzeuge können nicht in die Flotte.",
   "LOANER_VEHICLE_ON_LOAN": "Der Wagen ist noch auf einer anderen Buchung verliehen.",
   "LOANER_FLEET_DELETE_BLOCKED": "Wagen hat Buchungen. Bitte deaktivieren statt löschen.",
   "LOANER_FLEET_NOT_BOOKABLE": "Wagen ist inaktiv, in Wartung oder ausgemustert.",

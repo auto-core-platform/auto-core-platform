@@ -2024,6 +2024,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_CUSTOMER_OWNED": {
+      "public": true,
+      "params": [
+        "ownerName"
+      ]
+    },
     "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
