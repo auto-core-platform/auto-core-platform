@@ -3,6 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import {
   AlertTriangle,
   ClipboardCheck,
+  CalendarPlus,
   Download,
   Eye,
   PlayCircle,
@@ -19,6 +20,7 @@ import { isWorkshopEstimateOrderOpen } from '@/features/workshop/workshop-estima
 import { canOpenEstimate } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
+import { buildPlannerCreateHref } from '@/features/workshop/planner/free-slots'
 import { workOrderDetailPath } from './work-order-detail-actions'
 
 export type WorkOrderEstimateActionRecord = {
@@ -27,6 +29,8 @@ export type WorkOrderEstimateActionRecord = {
   isLocked: boolean
   estimate: WorkshopEstimate | null
   waitingCustomerTaskCount: number
+  /** The order's vehicle; "Termin planen" opens the planner for this order and vehicle. */
+  vehicleId?: string | null
 }
 
 export type WorkOrderEstimatePageHandlers = {
@@ -237,6 +241,23 @@ export function createWorkOrderEstimateActions(
         ENTITY_ACTION_IDS.workOrderPreviewEstimate,
         (page) => page.previewEstimate,
       ),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderPlanAppointment,
+      kind: 'navigate',
+      label: t('estimateCard.nextSteps.planAppointment'),
+      icon: CalendarPlus,
+      isAllowed: canOpenEstimate,
+      isEnabled: (record) =>
+        canEditEstimate(record) &&
+        record.orderStatus === 'INTAKE' &&
+        Boolean(record.vehicleId) &&
+        latestEstimateVersion(record.estimate)?.status === 'APPROVED',
+      run: (record, context) => {
+        if (record.vehicleId) {
+          context.navigate(buildPlannerCreateHref({ vehicleId: record.vehicleId, orderId: record.orderId }))
+        }
+      },
     },
     {
       id: ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,
