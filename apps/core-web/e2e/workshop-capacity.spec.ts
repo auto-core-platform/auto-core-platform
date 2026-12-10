@@ -170,7 +170,30 @@ function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true) {
+const NATIONAL_DAY = {
+  id: 'h-1',
+  name: 'Nationalfeiertag',
+  observedOn: '2026-10-26',
+  repeatsAnnually: false,
+  isClosed: true,
+  openTime: null,
+  closeTime: null,
+  source: 'IMPORTED',
+}
+
+async function mockHolidays(page: Page, holidays: unknown[] = [NATIONAL_DAY]) {
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: holidays }) }),
+  )
+}
+
+async function setupCapacityRoutes(
+  page: Page,
+  requestedUrls: string[],
+  withUnassigned = true,
+  holidays: unknown[] = [NATIONAL_DAY],
+) {
+  await mockHolidays(page, holidays)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
     const url = new URL(route.request().url())
     requestedUrls.push(url.search)
@@ -247,6 +270,7 @@ test.describe('Workshop capacity week board', () => {
         }
       })
       await page.setViewportSize({ width, height: 812 })
+      await mockHolidays(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
         const week = buildWeek('2026-10-12', false)
         // Like the API: a deactivated bay has no capacity, nothing free, never overbooked.
@@ -507,5 +531,61 @@ test.describe('AUT-1906 free slot search', () => {
       await expectNoPageScroll(page)
       await attach(page, testInfo, 'free-slots-results-de-375')
     })
+  })
+})
+
+test.describe('Workshop capacity: missing holidays hint (AUT-1913)', () => {
+  function collectErrors(page: Page): string[] {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+    })
+    return errors
+  }
+
+  async function mockShell(page: Page) {
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  }
+
+  for (const width of [375, 1280]) {
+    test(`WHEN the week year has no holidays THEN the hint with the setup link shows at ${width}px`, async ({ page }, testInfo) => {
+      const errors = collectErrors(page)
+      await page.setViewportSize({ width, height: 812 })
+      await mockShell(page)
+      await setupCapacityRoutes(page, [], true, [])
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      const hint = page.getByTestId('holidays-missing')
+      await expect(hint).toContainText('Für 2026 sind keine Feiertage hinterlegt')
+      const link = hint.getByRole('link', { name: 'Feiertage einrichten' })
+      await expect(link).toHaveAttribute('href', '/settings/hours')
+      expect((await link.boundingBox())!.height, 'link height').toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`capacity-holidays-missing-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors, 'console and network errors').toEqual([])
+    })
+  }
+
+  test('WHEN holidays exist for the week year THEN no hint shows', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await mockShell(page)
+    await setupCapacityRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+    await expect(page.getByRole('rowheader').first()).toBeVisible()
+    await expect(page.getByTestId('holidays-missing')).toHaveCount(0)
+    await testInfo.attach('capacity-holidays-present-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors, 'console and network errors').toEqual([])
   })
 })
