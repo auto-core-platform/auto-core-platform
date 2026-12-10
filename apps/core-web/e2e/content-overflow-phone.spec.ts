@@ -19,6 +19,7 @@ const kpiRow = (key: string, mechanic: string | null) => ({
   sold_hours: '142.25',
   labor_net_revenue: '12450.00',
   parts_net_revenue: '8120.50',
+  fees_net_revenue: '310.00',
   utilisation_percent: '82.19',
   productivity_percent: '108.17',
   closed_orders: 38,
