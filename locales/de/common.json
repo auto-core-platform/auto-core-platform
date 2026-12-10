@@ -537,7 +537,9 @@
       "resolveIdentityFailed": "Fahrzeugidentität konnte nicht aufgelöst werden",
       "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
       "recordPickerlFailed": "Pickerl-Eintrag konnte nicht gespeichert werden",
-      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden"
+      "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden",
+      "hidePickerlFailed": "Pickerl-Erinnerung konnte nicht ausgeblendet werden",
+      "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden"
     },
     "vendors": {
       "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",

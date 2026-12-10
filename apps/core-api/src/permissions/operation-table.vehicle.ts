@@ -34,6 +34,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'VehiclePickerlDueController.hidePickerlVehicle': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehiclePickerlDueController.unhidePickerlVehicle': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleController.findAll': op('vehicle.read', BACK_OFFICE_DEMO, 'tenant'),
   'VehicleController.cappedCount': op(
     'vehicle.read',

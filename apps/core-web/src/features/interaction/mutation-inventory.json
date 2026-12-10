@@ -349,6 +349,18 @@
       "serverConfirmedReason": "Recording a follow-up entry validates the resubmission day, makes it the current entry of the case (a partial unique index allows one current entry per case; a concurrent second save gets a 409) and writes an audit entry on the server."
     },
     {
+      "operationId": "vehicle.pickerl.hide",
+      "owningHook": "useHidePickerlVehicle",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Hiding a vehicle from the Pickerl due list stores the reason and actor on the server and writes an audit entry; the list is refetched from the server."
+    },
+    {
+      "operationId": "vehicle.pickerl.unhide",
+      "owningHook": "useUnhidePickerlVehicle",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Showing a hidden vehicle again deletes the hide record on the server and writes an audit entry; the list is refetched from the server."
+    },
+    {
       "operationId": "vehicle-stock.patch",
       "owningHook": "usePatchVehicleStock",
       "classification": "conditional",

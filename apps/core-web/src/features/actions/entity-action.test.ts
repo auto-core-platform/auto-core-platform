@@ -51,6 +51,8 @@ import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './v
 import {
   createGewaehrleistungFollowUpAction,
   createVehiclePickerlContactAction,
+  createVehiclePickerlHideAction,
+  createVehiclePickerlUnhideAction,
   createVehicleRowActions,
 } from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
@@ -193,6 +195,8 @@ describe('entity action registry helpers', () => {
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
       createGewaehrleistungFollowUpAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),

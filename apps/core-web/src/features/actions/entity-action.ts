@@ -105,6 +105,8 @@ export const ENTITY_ACTION_IDS = {
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   gewaehrleistungFollowUp: 'gewaehrleistung.followUp',
+  vehiclePickerlHide: 'vehicle.pickerl.hide',
+  vehiclePickerlUnhide: 'vehicle.pickerl.unhide',
   estimateOpen: 'estimate.open',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',

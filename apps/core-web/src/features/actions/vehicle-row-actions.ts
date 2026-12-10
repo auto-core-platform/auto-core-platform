@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ExternalLink, Phone } from 'lucide-react'
+import { Eye, EyeOff, ExternalLink, Phone } from 'lucide-react'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
@@ -66,6 +66,40 @@ export function createGewaehrleistungFollowUpAction<TRecord extends { id: string
     isEnabled: () => true,
     run: (row) => {
       onFollowUp?.(row)
+    },
+  }
+}
+
+export function createVehiclePickerlHideAction<TRecord extends { id: string }>(
+  t: TFunction<'vehicles'>,
+  onHide?: (record: TRecord) => void,
+): EntityActionDefinition<TRecord, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.vehiclePickerlHide,
+    kind: 'dialog',
+    label: t('pickerlDue.hideAction'),
+    icon: EyeOff,
+    isAllowed: canRecordVehicleInspection,
+    isEnabled: () => true,
+    run: (row) => {
+      onHide?.(row)
+    },
+  }
+}
+
+export function createVehiclePickerlUnhideAction<TRecord extends { id: string }>(
+  t: TFunction<'vehicles'>,
+  onUnhide?: (record: TRecord) => void,
+): EntityActionDefinition<TRecord, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.vehiclePickerlUnhide,
+    kind: 'run',
+    label: t('pickerlDue.unhideAction'),
+    icon: Eye,
+    isAllowed: canRecordVehicleInspection,
+    isEnabled: () => true,
+    run: (row) => {
+      onUnhide?.(row)
     },
   }
 }
