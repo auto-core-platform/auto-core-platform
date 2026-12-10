@@ -51,6 +51,7 @@ import {
   ApiListOffsetPaginationQueries,
 } from '../common/dto/list-cursor-query.decorator.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { RESERVATION_EXPIRED_FILTER } from './vehicle-reservation.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
 @ApiTags('vehicle-stock')
@@ -97,7 +98,11 @@ export class VehicleStockController {
     required: false,
     schema: {
       type: 'string',
-      enum: [...Object.values(VehicleStockStatus), PURCHASE_DRAFT_FILTER],
+      enum: [
+        ...Object.values(VehicleStockStatus),
+        PURCHASE_DRAFT_FILTER,
+        RESERVATION_EXPIRED_FILTER,
+      ],
     },
   })
   @ApiListOffsetPaginationQueries({ includeLimit: true })
