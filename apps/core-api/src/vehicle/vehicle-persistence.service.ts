@@ -555,4 +555,37 @@ export class VehiclePersistenceService {
       },
     });
   }
+
+  /** Every hide of the tenant with the due month and keeper it was set for (AUT-1810); the ranking matches on them. */
+  async findPickerlHiddenRows(
+    tenantId: string,
+  ): Promise<
+    { vehicleId: string; dueMonth: string | null; customerId: string | null }[]
+  > {
+    const rows = await this.prisma.pickerlHiddenVehicle.findMany({
+      where: { tenant_id: tenantId },
+      select: { vehicle_id: true, due_month: true, customer_id: true },
+    });
+    return rows.map((row) => ({
+      vehicleId: row.vehicle_id,
+      dueMonth: row.due_month,
+      customerId: row.customer_id,
+    }));
+  }
+
+  async findPickerlHiddenVehicles(tenantId: string, vehicleIds: string[]) {
+    if (vehicleIds.length === 0) {
+      return [];
+    }
+    return this.prisma.pickerlHiddenVehicle.findMany({
+      where: { tenant_id: tenantId, vehicle_id: { in: vehicleIds } },
+      include: {
+        hidden_by_member: {
+          include: {
+            user: { select: { firstName: true, lastName: true, email: true } },
+          },
+        },
+      },
+    });
+  }
 }

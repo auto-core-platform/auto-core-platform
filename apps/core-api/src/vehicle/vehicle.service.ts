@@ -168,6 +168,21 @@ export class VehicleService {
     });
   }
 
+  async hidePickerlVehicle(
+    vehicleId: string,
+    dto: import('./dto/pickerl-hide.dto.js').HidePickerlVehicleDto,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    return this.pickerlDue.hideVehicle(vehicleId, dto, { tenantId, userId });
+  }
+
+  async unhidePickerlVehicle(vehicleId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    return this.pickerlDue.unhideVehicle(vehicleId, { tenantId, userId });
+  }
+
   /** Granting consent writes the consent ledger, so it needs the customer-detail permission too. */
   private async assertCanRecordConsent(tenantId: string): Promise<void> {
     const authUser = this.tenantContext.getAuthenticatedUser();

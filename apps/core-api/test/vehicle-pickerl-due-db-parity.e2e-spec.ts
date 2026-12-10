@@ -9,6 +9,7 @@ import {
   runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { indexEffectiveHides } from '../src/vehicle/pickerl/pickerl-hidden.js';
 import { attachPickerlDue } from '../src/vehicle/pickerl/attach-pickerl-due.js';
 import { VehiclePickerlBarrierService } from '../src/vehicle/vehicle-pickerl-barrier.service.js';
 import { VehiclePickerlDueService } from '../src/vehicle/vehicle-pickerl-due.service.js';
@@ -48,6 +49,9 @@ const queries: VehiclePickerlQuery[] = [
   { contacted: 'older_than', contactedDays: 30 },
   { contacted: 'no_answer' },
   { contacted: 'declined', window: 90 },
+  { hidden: 'only' },
+  { hidden: 'only', window: 90 },
+  { status: 'UNKNOWN', hidden: 'only' },
 ];
 
 describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
@@ -333,6 +337,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
         // Newer REACHED contact supersedes the NO_ANSWER one.
         [sameExpiry.id, '2026-12', day(2026, 11, 15), 'REACHED'],
       ];
+      await createHides(customer.id);
       for (const [vehicleId, dueMonth, contactedAt, outcome] of logs) {
         await prisma.pickerlContactLog.create({
           data: {
@@ -348,6 +353,38 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
       }
     });
   });
+
+  /** Hides: two that still count, one after a due month change and one after a keeper change (AUT-1810). */
+  async function createHides(customerId: string) {
+    const byPlate = (plate: string) =>
+      prisma.vehicle.findFirstOrThrow({
+        where: { tenant_id: tenantId, plate },
+      });
+    const noDue = await prisma.vehicle.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        inventory_role: 'CUSTOMER',
+        pickerl_due_idx_legacy: null,
+      },
+    });
+    const hides: [string, string | null, string | null][] = [
+      [(await byPlate('P-REC-2026-12')).id, '2026-12', null],
+      [(await byPlate('P-REC-2027-3')).id, '2027-01', null],
+      [(await byPlate('P-REC-2026-11')).id, '2026-11', customerId],
+      [noDue.id, null, null],
+    ];
+    for (const [vehicleId, dueMonth, hideCustomerId] of hides) {
+      await prisma.pickerlHiddenVehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
+          reason: 'DEREGISTERED',
+          due_month: dueMonth,
+          customer_id: hideCustomerId,
+        },
+      });
+    }
+  }
 
   afterAll(async () => {
     await cleanupTestTenantGraph(prisma, tenantId);
@@ -380,13 +417,18 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
       where: { tenant_id: tenantId },
       orderBy: [{ contacted_at: 'desc' }, { created_at: 'desc' }],
     });
-    return vehicles
-      .map((vehicle) =>
-        attachPickerlDue(
-          { ...vehicle, pickerl_barriers: barrierMap.get(vehicle.id) },
-          today,
-        ),
-      )
+    const hides = await prisma.pickerlHiddenVehicle.findMany({
+      where: { tenant_id: tenantId },
+    });
+    const withDue = vehicles.map((vehicle) =>
+      attachPickerlDue(
+        { ...vehicle, pickerl_barriers: barrierMap.get(vehicle.id) },
+        today,
+      ),
+    );
+    const effectiveHides = indexEffectiveHides(withDue, hides);
+    return withDue
+      .filter((vehicle) => effectiveHides.has(vehicle.id) === 'hidden' in query)
       .filter((vehicle) =>
         VehiclePickerlQueryBuilder.isWithinWindow(
           vehicle.pickerl_due,

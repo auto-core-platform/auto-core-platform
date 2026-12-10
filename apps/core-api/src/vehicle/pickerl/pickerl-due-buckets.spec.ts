@@ -159,6 +159,30 @@ describe('pickerl due buckets (AUT-1820)', () => {
     expect(where('UNKNOWN_NULL', filter)).toContain('{"id":{"in":["v-2"]}}');
   });
 
+  it('leaves vehicles with a still effective hide out and lists only them for hidden=only', () => {
+    const base = {
+      today,
+      windowEndDate: null,
+      hiddenVehicles: [
+        { vehicleId: 'v-1', dueMonth: '2026-12', customerId: 'c-1' },
+        { vehicleId: 'v-2', dueMonth: null, customerId: null },
+      ],
+    };
+
+    expect(where('OK', base)).toContain(
+      `{"NOT":{"OR":[{"id":"v-1","AND":[{"customer_id":{"not":null}},{"customer_id":"c-1"}],"pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')}}]}}`,
+    );
+    expect(where('UNKNOWN_NULL', base)).toContain(
+      '{"NOT":{"OR":[{"id":"v-2","customer_id":null}]}}',
+    );
+    expect(where('OK', { ...base, onlyHidden: true })).toContain(
+      `{"OR":[{"id":"v-1","AND":[{"customer_id":{"not":null}},{"customer_id":"c-1"}],"pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')}}]}`,
+    );
+    expect(
+      where('OK', { today, windowEndDate: null, onlyHidden: true }),
+    ).toContain('{"id":{"in":[]}}');
+  });
+
   it('negates the contact match for contacted=no and keeps older_than to contacts before the cutoff', () => {
     const base = {
       today,

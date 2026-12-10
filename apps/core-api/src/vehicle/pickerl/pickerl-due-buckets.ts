@@ -42,6 +42,16 @@ export interface PickerlDueBucketFilter {
    * only read with those filters.
    */
   contactedOutcomeMatches?: readonly PickerlOutcomeMatch[];
+  /** Hides of the tenant; hidden vehicles are left out, or the only ones listed with `onlyHidden`. */
+  hiddenVehicles?: readonly PickerlHiddenMatch[];
+  onlyHidden?: boolean;
+}
+
+/** A hide counts while the vehicle still has the due month and keeper it was hidden with (AUT-1810). */
+export interface PickerlHiddenMatch {
+  vehicleId: string;
+  dueMonth: string | null;
+  customerId: string | null;
 }
 
 export interface PickerlOutcomeMatch {
@@ -241,6 +251,35 @@ function contactWhere(
   return { AND: [matching(), { NOT: matching(cutoff) }] };
 }
 
+/** Vehicles whose hide still counts: same vehicle, same keeper and, in this bucket, the same due month. */
+function hiddenWhere(
+  filter: PickerlDueBucketFilter,
+  column: DueColumn,
+  nullDue: boolean,
+): Prisma.VehicleWhereInput {
+  const matches = (filter.hiddenVehicles ?? []).filter(
+    (hide) => (hide.dueMonth === null) === nullDue,
+  );
+  const effective = anyOf(
+    matches.map((hide) => ({
+      id: hide.vehicleId,
+      // `customer_id = x` is unknown for a vehicle without keeper; the guard keeps NOT from dropping that row.
+      ...(hide.customerId === null
+        ? { customer_id: null }
+        : {
+            AND: [
+              { customer_id: { not: null } },
+              { customer_id: hide.customerId },
+            ],
+          }),
+      ...(nullDue
+        ? {}
+        : { [column]: parseDueMonthIndex(hide.dueMonth as string) }),
+    })),
+  );
+  return filter.onlyHidden ? effective : { NOT: effective };
+}
+
 /** Buckets in list order for the filter; empty buckets are dropped. */
 export function buildPickerlDueBuckets(
   tenantId: string,
@@ -263,6 +302,7 @@ export function buildPickerlDueBuckets(
     options: { windowed: boolean; nullDue: boolean },
   ): PickerlDueBucket => {
     const contact = contactWhere(filter, column, options.nullDue);
+    const hidden = hiddenWhere(filter, column, options.nullDue);
     return {
       id,
       orderByDue: !options.nullDue,
@@ -271,6 +311,7 @@ export function buildPickerlDueBuckets(
           ...base,
           ...parts,
           ...(options.windowed ? windowed : []),
+          hidden,
           ...(contact ? [contact] : []),
         ],
       },

@@ -94,6 +94,7 @@ model Tenant {
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
   pickerlContactLogs               PickerlContactLog[]
+  pickerlHiddenVehicles            PickerlHiddenVehicle[]
   inspectionSourceConnections      InspectionSourceConnection[]
   inspectionExchangeImports        InspectionExchangeImport[]
   inspectionReportIdentities       InspectionReportIdentity[]
@@ -450,6 +451,7 @@ model TenantMember {
   roleAssignments    TenantMemberRoleAssignment[]
   siteMemberships    SiteMembership[]
   pickerlContactLogs PickerlContactLog[]
+  pickerlHiddenVehicles PickerlHiddenVehicle[]
   customerNotes      CustomerNote[]
 
   @@unique([tenant_id, id])
@@ -2790,6 +2792,7 @@ model Vehicle {
   loaner_fleet_entry              LoanerVehicle?
   inspection_records              VehicleInspectionRecord[]
   pickerl_contact_logs            PickerlContactLog[]
+  pickerl_hidden                  PickerlHiddenVehicle?
   inspectionReportIdentities      InspectionReportIdentity[]
   inspectionExchangeImports       InspectionExchangeImport[]
   externalInspectionResults       ExternalInspectionResult[]
@@ -3426,6 +3429,37 @@ model PickerlContactLog {
   @@index([tenant_id, vehicle_id, due_month, contacted_at], map: "idx_pickerl_contact_logs_vehicle_due_contacted")
   @@index([tenant_id, customer_id], map: "idx_pickerl_contact_logs_tenant_customer")
   @@map("pickerl_contact_logs")
+}
+
+enum PickerlHideReason {
+  DEREGISTERED
+  SOLD_OR_OTHER_KEEPER
+  OTHER_WORKSHOP
+  CUSTOMER_DECLINED
+}
+
+/// Retention class: OPERATIONAL. A vehicle the service advisor no longer wants on the Pickerl due list (AUT-1810).
+/// The hide only counts while the vehicle still has the due_month and customer_id stored here; a new plaque or a
+/// keeper change makes the vehicle show up again without any write. Un-hiding deletes the row (audited).
+model PickerlHiddenVehicle {
+  id                  String            @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant            @relation(fields: [tenant_id], references: [id])
+  vehicle_id          String
+  vehicle             Vehicle           @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  reason              PickerlHideReason
+  note                String?
+  due_month           String?           @db.VarChar(7)
+  customer_id         String?
+  hidden_at           DateTime          @default(now())
+  hidden_by_member_id String?
+  hidden_by_member    TenantMember?     @relation(fields: [tenant_id, hidden_by_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at          DateTime          @default(now())
+  updated_at          DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, vehicle_id])
+  @@map("pickerl_hidden_vehicles")
 }
 
 enum VehiclePartyRole {

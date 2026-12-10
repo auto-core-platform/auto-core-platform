@@ -16,6 +16,7 @@ describe('VehiclePersistenceService', () => {
     externalIdMapping: { findMany: jest.Mock };
     workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
     pickerlContactLog: { findMany: jest.Mock };
+    pickerlHiddenVehicle: { findMany: jest.Mock };
   };
   let service: VehiclePersistenceService;
 
@@ -32,6 +33,7 @@ describe('VehiclePersistenceService', () => {
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findFirst: jest.fn(), findMany: jest.fn() },
       pickerlContactLog: { findMany: jest.fn() },
+      pickerlHiddenVehicle: { findMany: jest.fn() },
     };
     service = new VehiclePersistenceService(prisma as unknown as PrismaService);
   });
@@ -363,6 +365,20 @@ describe('VehiclePersistenceService', () => {
       service.findPickerlLatestOutcomeMatches(tenantId, 'DECLINED'),
     ).resolves.toEqual([]);
     expect(prisma.pickerlContactLog.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the hides of the tenant with the due month and keeper they were set for', async () => {
+    prisma.pickerlHiddenVehicle.findMany.mockResolvedValue([
+      { vehicle_id: 'v-1', due_month: '2026-12', customer_id: 'c-1' },
+    ]);
+
+    await expect(service.findPickerlHiddenRows(tenantId)).resolves.toEqual([
+      { vehicleId: 'v-1', dueMonth: '2026-12', customerId: 'c-1' },
+    ]);
+    expect(prisma.pickerlHiddenVehicle.findMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId },
+      select: { vehicle_id: true, due_month: true, customer_id: true },
+    });
   });
 
   describe('findPickerlDueRankedPage', () => {
