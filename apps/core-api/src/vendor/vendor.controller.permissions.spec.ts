@@ -12,6 +12,8 @@ const WRITES: Route[] = [
   { handler: 'create', method: 'POST', path: '/api/vendors' },
   { handler: 'update', method: 'PUT', path: '/api/vendors/v1' },
   { handler: 'remove', method: 'DELETE', path: '/api/vendors/v1' },
+  // Duplicate hint of the create dialog (AUT-1833): needs the create permission.
+  { handler: 'findDuplicates', method: 'GET', path: '/api/vendors/duplicates' },
 ];
 
 const READS: Route[] = [
@@ -55,7 +57,9 @@ describe('VendorController permissions (AUT-1829)', () => {
   it('classifies every controller handler in the operation table', () => {
     const handlers = Object.getOwnPropertyNames(
       VendorController.prototype,
-    ).filter((name) => name !== 'constructor' && !name.startsWith('findAllOff'));
+    ).filter(
+      (name) => name !== 'constructor' && !name.startsWith('findAllOff'),
+    );
     const classified = handlers.filter(
       (name) => `VendorController.${name}` in OPERATION_TABLE,
     );

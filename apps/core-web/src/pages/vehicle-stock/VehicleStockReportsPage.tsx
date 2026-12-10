@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { Card, CardContent } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStockAgeBucket, type VehicleStockAgeReportFilters, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
+import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
@@ -15,6 +15,8 @@ import { formatCurrency, formatDate, formatNumber, formatPercent } from '@/lib/f
 import type { TFunction } from 'i18next'
 import { useVehicleStockReportsUrlState } from './use-vehicle-stock-reports-url-state'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { ReportSiteScopeLabel, ReportSiteSelect } from '@/features/reports/report-site-scope'
+import { useVehicleStockReportQueries, type AgeExportFilters } from './useVehicleStockReportQueries'
 import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
 import {
@@ -91,7 +93,6 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
   return serializeCsv([header, ...body])
 }
 
-type AgeExportFilters = Omit<VehicleStockAgeReportFilters, 'page' | 'limit'>
 type MarginExportFilters = Omit<VehicleStockMarginReportFilters, 'page' | 'limit'>
 
 /** Exports every page of the active report with the same filters (AUT-1719), not just the rendered one. */
@@ -114,19 +115,6 @@ async function exportReportCsv(
     }
   } catch {
     toast.error(t('reports.exportFailed'))
-  }
-}
-
-/** Active age-report filters; "ALL" means no filter. */
-function buildAgeFilters(
-  { bucket, inventoryRole, stockStatus }: { bucket: string; inventoryRole: string; stockStatus: string },
-  sortAndSearch: AgeExportFilters,
-): AgeExportFilters {
-  return {
-    ...sortAndSearch,
-    ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
-    ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
-    ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
   }
 }
 
@@ -158,10 +146,10 @@ function askingPriceCell(row: VehicleStockAgeReportRow, t: ReportsTranslate, for
   return row.asking_price_source ? { text, title: t(`reports.askingSource.${row.asking_price_source}`) } : text
 }
 
-function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string): ReportCard {
+function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney: (value: string | null) => string, emDash: string, siteParts: string[]): ReportCard {
   return {
     title: `${row.make} ${row.model} (${row.year})`,
-    subtitle: [row.plate ?? row.vin, row.location].filter(Boolean).join(' · ') || emDash,
+    subtitle: [row.plate ?? row.vin, row.location, ...siteParts].filter(Boolean).join(' · ') || emDash,
     trailing: row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
     trailingSub: formatMoney(row.cost_basis),
     detail: `${t('reports.ageTable.askingPrice')} ${formatMoney(row.asking_price)} · ${t('reports.ageTable.calcProfit')} ${formatMoney(row.calculated_profit)}`,
@@ -169,7 +157,7 @@ function ageCard(row: VehicleStockAgeReportRow, t: ReportsTranslate, formatMoney
   }
 }
 
-type AgeTotals = NonNullable<ReturnType<typeof useVehicleStockAgeReport>['data']>['summary']['totals']
+type AgeTotals = VehicleStockAgeReportResponse['summary']['totals']
 
 function AgeTotalsCard({ totals, t, formatMoney, emDash }: {
   totals: AgeTotals | undefined
@@ -215,9 +203,6 @@ export default function VehicleStockReportsPage() {
     return t(key, { defaultValue: role })
   }
 
-  const formatTaxMode = (marginTaxed: boolean) =>
-    marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
-
   const formatStockStatus = (status: string) => {
     const key = `reports.stockStatus.${status}` as 'reports.stockStatus.IN_STOCK'
     return t(key, { defaultValue: status })
@@ -225,9 +210,7 @@ export default function VehicleStockReportsPage() {
 
   const formatMoney = (value: string | null) => (value === null ? emDash : formatCurrency(value))
 
-  const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus }, { ...sortQuery, ...searchQuery })
-  const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
-  const marginReport = useVehicleStockMarginReport({ from, to, page, limit: 25, ...sortQuery })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, page, sortQuery, searchQuery })
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
   const activeRows = tab === 'age' ? ageRows : marginRows
@@ -240,7 +223,7 @@ export default function VehicleStockReportsPage() {
   const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, { from, to, ...sortQuery }, t) },
+    exportCsv: () => { void exportReportCsv(tab, ageExportFilters, marginExportFilters, t) },
     changeTab,
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
@@ -248,8 +231,12 @@ export default function VehicleStockReportsPage() {
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
 
+  const siteHeader: ReportHeader[] = scope.columnHeader(t('reports.site')).map((label) => ({ label }))
+  const siteCell = (siteId: string | null) => scope.columnCell(siteId, emDash)
+
   const ageHeaders: ReportHeader[] = [
     { label: t('reports.ageTable.vehicle') },
+    ...siteHeader,
     { label: t('reports.ageTable.vin') },
     { label: t('reports.ageTable.plate') },
     { label: t('reports.ageTable.role') },
@@ -263,6 +250,7 @@ export default function VehicleStockReportsPage() {
 
   const marginHeaders: ReportHeader[] = [
     { label: t('reports.marginTable.invoiceDate'), sortField: 'invoice_date' },
+    ...siteHeader,
     { label: t('reports.marginTable.saleNumber') },
     { label: t('reports.marginTable.buyer') },
     { label: t('reports.marginTable.vehicle') },
@@ -282,12 +270,15 @@ export default function VehicleStockReportsPage() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('reports.title')}</h1>
           <p className="text-muted-foreground">{t('reports.description')}</p>
+          <ReportSiteScopeLabel isAll={scope.isAll} name={scope.selectedName} allLabel={t('reports.scopeAll')} siteLabel={t('reports.scopeSite', { name: scope.selectedName })} />
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
           <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
           <RegistryActionButton action={reportActions.exportCsv} record={actionRecord} runContext={actionContext} access={access} variant="default" />
         </div>
       </div>
+
+      <ReportSiteSelect sites={scope.sites} value={scope.value} onChange={(value) => { scope.select(value); update({ page: 1 }) }} label={t('reports.site')} allLabel={t('reports.siteAll')} />
 
       <div className="flex gap-2" role="tablist" aria-label={t('reports.tabsAria')}>
         <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} access={access} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
@@ -327,14 +318,14 @@ export default function VehicleStockReportsPage() {
             onSort={onSort}
             onSetSort={setSort}
             rows={ageRows.map((row) => [
-              `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
+              `${row.make} ${row.model} (${row.year})`, ...siteCell(row.site_id), row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               formatMoney(row.cost_basis),
               askingPriceCell(row, t, formatMoney),
               formatMoney(row.calculated_profit), row.location ?? emDash,
             ])}
-            cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash))}
+            cards={ageRows.map((row) => ageCard(row, t, formatMoney, emDash, siteCell(row.site_id)))}
             onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
           <p className="text-sm text-muted-foreground">{calcProfitSummary(ageReport.data, t, formatMoney)}</p>
@@ -353,7 +344,7 @@ export default function VehicleStockReportsPage() {
             onSort={onSort}
             onSetSort={setSort}
             rows={marginRows.map((row) => [
-              formatDate(row.invoice_date),
+              formatDate(row.invoice_date), ...siteCell(row.site_id),
               <ReportLink key="sale" to={`/vehicle-stock/sales/${row.id}`}>{row.sale_number}</ReportLink>,
               row.buyer_name,
               <ReportLink key="vehicle" to={`/vehicle-stock/${row.vehicle_id}`}>{`${row.make} ${row.model} (${row.year})`}</ReportLink>,
@@ -363,11 +354,11 @@ export default function VehicleStockReportsPage() {
               formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
               formatMoney(row.gross_margin_eur), row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
-              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), formatTaxMode(row.margin_taxed),
+              row.days_to_sell === null ? emDash : t('reports.daysUnit', { count: row.days_to_sell }), marginTaxLabel(row.margin_taxed, t),
             ])}
             cards={marginRows.map((row) => ({
               title: `${row.make} ${row.model} (${row.year})`,
-              subtitle: `${row.sale_number} · ${row.buyer_name} · ${formatDate(row.invoice_date)}`,
+              subtitle: [row.sale_number, row.buyer_name, formatDate(row.invoice_date), ...siteCell(row.site_id)].join(' · '),
               trailing: formatMoney(row.gross_margin_eur),
               trailingSub: row.gross_margin_percent === null ? emDash : formatPercent(Number(row.gross_margin_percent), { maximumFractionDigits: 2 }),
             }))}
