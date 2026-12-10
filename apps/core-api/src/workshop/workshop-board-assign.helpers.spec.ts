@@ -1,4 +1,7 @@
-import { UnprocessableEntityException } from '@nestjs/common';
+import {
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   assertAssignableBoardResources,
   worksAtSite,
@@ -73,5 +76,55 @@ describe('assertAssignableBoardResources site scope (AUT-1858)', () => {
     const tx = txWith(null);
     await assign(tx, null);
     expect(tx.employee.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('assertAssignableBoardResources rejection codes (AUT-1871)', () => {
+  function employeeTx(employee: { role: string; is_active: boolean } | null) {
+    const tx = txWith([]);
+    tx.employee.findFirst.mockResolvedValue(
+      employee && { id: 'm1', workSchedules: [], ...employee },
+    );
+    return tx;
+  }
+
+  it.each([
+    ['unknown mechanic', null, NotFoundException, 'WORKSHOP_BOARD_MECHANIC_NOT_FOUND'],
+    [
+      'inactive mechanic',
+      { role: 'MECHANIC', is_active: false },
+      NotFoundException,
+      'WORKSHOP_BOARD_MECHANIC_INACTIVE',
+    ],
+    [
+      'employee without the mechanic role',
+      { role: 'RECEPTIONIST', is_active: true },
+      UnprocessableEntityException,
+      'WORKSHOP_BOARD_MECHANIC_WRONG_ROLE',
+    ],
+  ])('%s carries its own code', async (_name, employee, type, code) => {
+    const error: unknown = await assign(employeeTx(employee), 'm1').catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(type);
+    expect(
+      (error as NotFoundException | UnprocessableEntityException).getResponse(),
+    ).toMatchObject({ code });
+  });
+
+  it.each([
+    ['unknown bay', null, 'WORKSHOP_BOARD_BAY_NOT_FOUND'],
+    ['inactive bay', { id: 'b1', is_active: false }, 'WORKSHOP_BOARD_BAY_INACTIVE'],
+  ])('%s carries its own code', async (_name, bay, code) => {
+    const tx = txWith([]);
+    tx.bay.findFirst.mockResolvedValue(bay);
+    const error: unknown = await assertAssignableBoardResources({
+      tx: tx as never,
+      tenantId: 't1',
+      siteId: 's1',
+      bayId: 'b1',
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NotFoundException);
+    expect((error as NotFoundException).getResponse()).toMatchObject({ code });
   });
 });

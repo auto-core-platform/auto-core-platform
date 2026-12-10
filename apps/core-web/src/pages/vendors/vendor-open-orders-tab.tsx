@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-link'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { PageNav } from '@/components/ui/page-nav'
 import { Card, CardContent } from '@/components/ui/card'
@@ -12,7 +12,7 @@ import type { VendorOpenOrder } from '@/api/types'
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
-import { EmptyRow, MissingValue, toNumber } from './vendor-detail-tabs'
+import { EmptyRow, LINK_CLASS, MissingValue, toNumber } from './vendor-detail-tabs'
 
 const ALL_SITES = '_all'
 
@@ -22,25 +22,19 @@ function orderTotal(order: VendorOpenOrder) {
 
 function OrderRow({ order }: { order: VendorOpenOrder }) {
   const { t } = useTranslation(['finance', 'common'])
-  const navigate = useNavigate()
   const date = parseLocalDate(order.createdAt)
-  const open = () => navigate(`/purchase-orders/${order.id}`)
 
   return (
-    <TableRow
-      className='cursor-pointer hover:bg-accent/50'
-      onClick={open}
-      tabIndex={0}
-      role='button'
-      aria-label={t('vendors.detail.openOrderAria', { ns: 'finance', number: order.order_number })}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          open()
-        }
-      }}
-    >
-      <TableCell className='whitespace-nowrap font-medium'>{order.order_number}</TableCell>
+    <TableRow className='relative hover:bg-accent/50'>
+      <TableCell className='whitespace-nowrap font-medium'>
+        <DataTableRowDetailLink
+          href={`/purchase-orders/${order.id}`}
+          accessibleName={t('vendors.detail.openOrderAria', { ns: 'finance', number: order.order_number })}
+          className={LINK_CLASS}
+        >
+          {order.order_number}
+        </DataTableRowDetailLink>
+      </TableCell>
       <TableCell className='max-sm:hidden'>{date ? formatDate(date) : <MissingValue />}</TableCell>
       <TableCell>{order.site?.name ?? <MissingValue />}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>

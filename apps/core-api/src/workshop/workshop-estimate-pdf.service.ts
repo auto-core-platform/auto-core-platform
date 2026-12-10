@@ -23,6 +23,12 @@ import {
   verifyFrozenAssetMetadata,
   verifyFrozenLogoHash,
 } from '../invoices/invoice-pdf-branding.helpers.js';
+import { buildEstimateSnapshotInTx } from './workshop-estimate-snapshot-builder.js';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { escapeHtml } from '../common/pdf/pdf-layout.js';
+import { loadBundledBrandFontCss } from '../document-branding/bundled-brand-font-css.js';
+import { buildWorkshopEstimateHtmlPreview } from './workshop-estimate-pdf.layout.js';
 import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js';
 import {
   WORKSHOP_ESTIMATE_SNAPSHOT_SCHEMA_VERSION,
@@ -33,6 +39,10 @@ import {
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
 
+const BRAND_ASSET_DIRECTORY = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../document-branding/assets',
+);
 const PDF_CONTENT_TYPE = 'application/pdf';
 /** Shown to the workshop. The raw error stays in the logs. */
 const SAFE_GENERATION_ERROR =
@@ -77,7 +87,9 @@ const PDF_VERSION_SELECT = {
   pdf_archive_generation: true,
   pdf_sha256: true,
   pdf_generated_at: true,
-  estimate: { select: { estimate_number: true } },
+  estimate: {
+    select: { estimate_number: true, workshop_order_id: true },
+  },
 } satisfies Prisma.WorkshopEstimateVersionSelect;
 
 type PdfVersionRow = Prisma.WorkshopEstimateVersionGetPayload<{
@@ -317,6 +329,60 @@ export class WorkshopEstimatePdfService {
         }
       },
     );
+  }
+
+  /**
+   * The DRAFT as the customer would see it, as HTML with the "Entwurf" watermark. The API image has no browser, so
+   * nothing is rendered by Chromium here. Nothing is stored: no status, number, snapshot, archive or PDF pointer
+   * changes, and the order rows are only read.
+   */
+  async renderDraftPreview(
+    scope: WorkshopEstimatePdfScope,
+    versionId: string,
+  ): Promise<{ html: string }> {
+    const row = await this.findVersionInScope(scope, versionId);
+    if (row.status !== WorkshopEstimateStatus.DRAFT) {
+      throw new ConflictException({
+        code: 'ESTIMATE_PREVIEW_NOT_DRAFT',
+        message: 'Only a draft estimate version has a preview.',
+      });
+    }
+    const { snapshot } = await this.prisma.$transaction((tx) =>
+      buildEstimateSnapshotInTx(tx, {
+        scope,
+        version: row,
+        mode: 'preview',
+      }),
+    );
+    const logoDataUrl = snapshot.branding.logo
+      ? await this.readPreviewLogoDataUrl(snapshot)
+      : null;
+    const fontFaceCss = await loadBundledBrandFontCss(BRAND_ASSET_DIRECTORY);
+    if (!fontFaceCss) throw brandRenderInputUnavailable();
+    return {
+      html: buildWorkshopEstimateHtmlPreview(
+        snapshot,
+        logoDataUrl,
+        fontFaceCss,
+        escapeHtml,
+      ),
+    };
+  }
+
+  private async readPreviewLogoDataUrl(
+    snapshot: WorkshopEstimateSnapshot,
+  ): Promise<string> {
+    const logo = snapshot.branding.logo;
+    if (!logo) throw brandRenderInputUnavailable();
+    const bytes = await this.brandingStorage.readGeneration(
+      logo.bucket,
+      logo.key,
+      logo.generation,
+    );
+    if (!verifyFrozenLogoHash(bytes, logo.sha256)) {
+      throw brandRenderInputUnavailable();
+    }
+    return `data:image/png;base64,${bytes.toString('base64')}`;
   }
 
   /** Serves the archived bytes after checking the key, the identity and the SHA-256. */

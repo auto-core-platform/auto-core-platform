@@ -309,6 +309,7 @@
       "loadProfileFailed": "Failed to load HR profile",
       "cancelFailed": "Failed to cancel leave booking"
     },
+    "holidaysMissingOpenDays": "No holidays set for {{year}} – holidays show as open days.",
     "bookingSheet": {
       "viewTitle": "Leave booking",
       "bookTitle": "Book leave",

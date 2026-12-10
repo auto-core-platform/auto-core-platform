@@ -24,8 +24,20 @@ const VENDOR_CURSOR_SORTS: Record<'name' | 'createdAt', CursorSortConfig> = {
 
 type VendorCursorSortField = keyof typeof VENDOR_CURSOR_SORTS;
 
-/** `brandIds` is the comma-joined `brandIds` query value: a supplier matches when it carries any of the brands. */
-export type VendorListFilters = { search?: string; brandIds?: string };
+/**
+ * `brandIds` is the comma-joined `brandIds` query value: a supplier matches when it carries any of the brands.
+ * `includeInactive` shows deactivated suppliers too (AUT-1835); the default list hides them.
+ */
+export type VendorListFilters = {
+  search?: string;
+  brandIds?: string;
+  includeInactive?: boolean;
+};
+
+/** Query string flag: only the literal `true` opts in. */
+export function parseIncludeInactive(value?: string): boolean {
+  return value === 'true';
+}
 
 /** Positive integer brand ids of a comma-joined query value; anything else is dropped. */
 export function parseVendorBrandIds(value?: string): number[] {
@@ -102,15 +114,19 @@ export function vendorListFilterContext(query: VendorListFilters) {
   return {
     search: query.search ?? '',
     brandIds: parseVendorBrandIds(query.brandIds),
+    includeInactive: query.includeInactive === true,
   };
 }
 
-/** Same visibility as the offset list: the tenant's suppliers; search covers name, email and account number, brandIds narrows to suppliers carrying any of the brands. */
+/** Same visibility as the offset list: the tenant's active suppliers (all with `includeInactive`); search covers name, email and account number, brandIds narrows to suppliers carrying any of the brands. */
 export function buildVendorCursorWhere(
   tenantId: string,
   query: VendorListFilters,
 ): Prisma.VendorWhereInput {
   const brand = vendorBrandWhere(query.brandIds);
+  const visibility: Prisma.VendorWhereInput = query.includeInactive
+    ? { tenant_id: tenantId }
+    : { tenant_id: tenantId, is_active: true };
   const search: Prisma.VendorWhereInput | undefined = query.search
     ? {
         OR: (['name', 'email', 'account_number'] as const).map((field) => ({
@@ -119,7 +135,7 @@ export function buildVendorCursorWhere(
       }
     : undefined;
   if (search && brand) {
-    return { tenant_id: tenantId, AND: [search, brand] };
+    return { ...visibility, AND: [search, brand] };
   }
-  return { tenant_id: tenantId, ...(search ?? brand) };
+  return { ...visibility, ...(search ?? brand) };
 }

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -242,7 +242,8 @@ describe('SalesOrderCreate autosave', () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     await addLine()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
-    const options = await screen.findAllByRole('option')
+    // Scoped to the search list: the discount type select of the existing line has options too.
+    const options = await within(await screen.findByRole('listbox')).findAllByRole('option')
     expect(options).toHaveLength(2)
     expect(options[0]).toHaveTextContent('OIL-1')
     expect(options[1]).toHaveTextContent(deSales.orders.create.freeLine)
@@ -254,7 +255,7 @@ describe('SalesOrderCreate autosave', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     fireEvent.click(await screen.findByText(deSales.orders.create.freeLine))
 
-    expect(await screen.findAllByRole('spinbutton')).toHaveLength(2)
+    expect(await screen.findAllByRole('spinbutton')).toHaveLength(3)
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.orders.create.errors.descriptionRequired)
   })
 

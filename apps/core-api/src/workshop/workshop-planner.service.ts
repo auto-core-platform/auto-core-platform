@@ -17,6 +17,7 @@ import {
   type PlannerSlotsQueryDto,
   type PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
   buildPlannerGrid,
   type PlannerBayRow,
@@ -68,11 +69,12 @@ export class WorkshopPlannerService {
 
   async getPlanner(query: PlannerQueryDto): Promise<PlannerGridResponseDto> {
     const range = parsePlannerRange(query);
+    const permissions = this.callerPermissions();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const [activeBays, settings, holidays, orders] = await Promise.all([
+    const [activeBays, settings, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
           tenant_id: tenantId,
@@ -93,6 +95,16 @@ export class WorkshopPlannerService {
         },
         include: { customer: true, vehicle: true, mechanic: true },
       }),
+      // Names of online requesters follow online_booking.request.read, like the list page itself (AUT-1895).
+      permissions.has('online_booking.request.read')
+        ? findOccupyingHolds(this.prisma, {
+            tenantId,
+            siteId,
+            now: new Date(),
+            bayId: query.bayId,
+            overlapping: { from: range.from, to: range.to },
+          })
+        : Promise.resolve([]),
     ]);
 
     const bays = await this.withRetiredBays(
@@ -123,7 +135,7 @@ export class WorkshopPlannerService {
       this.effectiveHours(todayLocal, holidays, settings.openingHours),
     );
 
-    const tyreSetsByVehicle = this.canReadTyreSets()
+    const tyreSetsByVehicle = permissions.has('tyre.set.read')
       ? await loadPlannerTyreSets(this.prisma, tenantId, siteId, orders)
       : undefined;
 
@@ -134,6 +146,7 @@ export class WorkshopPlannerService {
       holidays,
       leaveRequests,
       orders,
+      holds,
       todayWindow,
       tyreSetsByVehicle,
     });
@@ -165,9 +178,9 @@ export class WorkshopPlannerService {
     );
   }
 
-  private canReadTyreSets(): boolean {
+  private callerPermissions(): ReadonlySet<string> {
     const role = this.tenantContext.getAuthenticatedUser()?.role;
-    return legacyAccessOfRole(role).permissions.has('tyre.set.read');
+    return legacyAccessOfRole(role).permissions;
   }
 
   effectiveHours(

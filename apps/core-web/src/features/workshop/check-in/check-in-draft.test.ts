@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
-import { buildUpdatePayload, draftFromCheckIn } from './check-in-draft'
+import { buildUpdatePayload, draftFromCheckIn, hasVehicleValues } from './check-in-draft'
 
 describe('check-in draft helpers', () => {
   it('builds patch payload with expected revision', () => {
@@ -35,5 +35,31 @@ describe('check-in draft helpers', () => {
     expect(payload.odometer).toBe(12000)
     expect(payload.condition?.tyre_season).toBe('WINTER')
     expect(payload.items_left).toBe('umbrella')
+  })
+
+  it('keeps km and fuel empty when the order had none and never sends them as 0', () => {
+    const record = {
+      id: 'ci-2',
+      workshop_order_id: 'order-2',
+      status: 'DRAFT',
+      revision: 1,
+      condition_json: {},
+      damage_markers_json: [],
+      items_left: '',
+      key_count: 0,
+      warning_lights: [],
+      odometer: null,
+      fuel_level: null,
+    } as unknown as WorkshopCheckIn
+
+    const draft = draftFromCheckIn(record)
+
+    expect(draft.odometer).toBeNull()
+    expect(draft.fuel_level).toBeNull()
+    expect(hasVehicleValues(draft)).toBe(false)
+    const payload = buildUpdatePayload(1, draft)
+    expect(payload).not.toHaveProperty('odometer')
+    expect(payload).not.toHaveProperty('fuel_level')
+    expect(hasVehicleValues({ ...draft, odometer: 0, fuel_level: 0 })).toBe(true)
   })
 })

@@ -56,6 +56,12 @@ export function pickCustomerInvoice(
 }
 
 export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
+  online_booking_request?: {
+    createdAt: Date;
+    message: string | null;
+    vehicle_label: string | null;
+    appointment_type: { name: string };
+  } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
   loaner_bookings?: Prisma.LoanerBookingGetPayload<{
     include: {
@@ -117,9 +123,17 @@ function pickedQuantityField(line: LineWithReservations) {
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
-  const { loaner_bookings, ...rest } = order;
+  const { loaner_bookings, online_booking_request, ...rest } = order;
   return {
     ...rest,
+    onlineBookingRequest: online_booking_request
+      ? {
+          receivedAt: online_booking_request.createdAt,
+          appointmentTypeName: online_booking_request.appointment_type.name,
+          message: online_booking_request.message,
+          vehicleLabel: online_booking_request.vehicle_label,
+        }
+      : null,
     invoice: pickCustomerInvoice(order.invoices),
     invoices: order.invoices ?? [],
     loanerBooking: mapWorkshopOrderLoanerBookingSummary(loaner_bookings ?? []),

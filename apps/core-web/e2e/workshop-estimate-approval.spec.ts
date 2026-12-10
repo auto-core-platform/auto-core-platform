@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -17,7 +17,7 @@ const VERSION_DETAIL = /\/api\/workshop\/estimates\/([^/?]+)(\?.*)?$/
 type MockVersion = {
   id: string
   version: number
-  status: 'SENT' | 'APPROVED'
+  status: 'SENT' | 'APPROVED' | 'DECLINED'
   approval: null | {
     id: string
     channel: 'PHONE' | 'IN_PERSON' | 'EMAIL' | 'LINK'
@@ -35,6 +35,16 @@ type MockState = {
   communications: Array<Record<string, unknown>>
   overrunNotice: null | Record<string, unknown>
   overrunWarning: null | Record<string, unknown>
+}
+
+/** Page errors and console errors of the flow. Unmocked background reads of the order page are not part of it. */
+function watchForErrors(page: Page): string[] {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  return problems
 }
 
 const SENT_AT = '2026-10-10T08:05:00.000Z'
@@ -76,9 +86,10 @@ function estimateResponse(state: MockState) {
 }
 
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
-  test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }) => {
+  test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
-    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS' })
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'INTAKE', vehicle_id: 'veh-est-1' })
     const customer = createMockCustomer()
     const state: MockState = {
       versions: [{ id: 'v1', version: 1, status: 'SENT', approval: null }],
@@ -134,6 +145,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
           occurred_at: '2026-10-12T09:00:00.000Z',
           status: null,
           decision: 'APPROVED',
+          actor_name: null,
         },
       ]
       await route.fulfill({
@@ -176,6 +188,121 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
     await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Freigabe telefonisch')
     await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
+
+    const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })
+    await expect(planButton).toBeVisible()
+    await planButton.scrollIntoViewIfNeeded()
+    await testInfo.attach('estimate-approved-plan-appointment-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await planButton.click()
+    await expect(page).toHaveURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`))
+    expect(problems).toEqual([])
+  })
+
+  test('after a decline the card offers to go to billing', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const corePage = new AutoCorePage(page, 'Order')
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0779', status: 'IN_PROGRESS', vehicle_id: 'veh-est-1' })
+    const state: MockState = {
+      versions: [{ id: 'v1', version: 1, status: 'DECLINED', approval: null }],
+      communications: [],
+      overrunNotice: null,
+      overrunWarning: null,
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimateResponse(state)] }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(COMMUNICATIONS), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    })
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+
+    const closeButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Zur Abrechnung' })
+    await expect(closeButton).toBeVisible()
+    await closeButton.scrollIntoViewIfNeeded()
+    await closeButton.click()
+    await expect(page.locator('#order-checkout button').first()).toBeFocused()
+    await testInfo.attach('estimate-declined-to-billing-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+  })
+
+  test('a version sent without email shows as a handover with sender and time in the timeline', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (message) => {
+      // Unmocked shell endpoints answer 502 in this spec; only the flow's own errors count.
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    page.on('response', (response) => {
+      const flowCall = /\/api\/workshop\/orders\/[^/?]+(\/communications|\/estimates)?$|\/api\/customers\//.test(new URL(response.url()).pathname)
+      if (flowCall && response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`)
+    })
+    const corePage = new AutoCorePage(page, 'Order')
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS' })
+    const customer = createMockCustomer()
+    const state: MockState = {
+      versions: [{ id: 'v2', version: 2, status: 'SENT', approval: null }],
+      communications: [
+        {
+          id: 'v2',
+          kind: 'ESTIMATE_HANDOVER',
+          channel: null,
+          version: 2,
+          occurred_at: SENT_AT,
+          status: null,
+          decision: null,
+          actor_name: 'Anna Berger',
+        },
+      ],
+      overrunNotice: null,
+      overrunWarning: null,
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [estimateResponse(state)] }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(COMMUNICATIONS), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: state.communications }),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${customer.id}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) })
+    })
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+
+    const entry = page.getByText('Der Kostenvoranschlag (Version 2) wurde ohne E-Mail übergeben (von Anna Berger)')
+    await expect(entry).toBeVisible()
+    await expect(page.getByText('10.10.2026, 10:05', { exact: true }).last()).toBeVisible()
+    await entry.scrollIntoViewIfNeeded()
+    await testInfo.attach('estimate-handover-without-email-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 800 })
+    await expect(entry).toBeVisible()
+    await entry.scrollIntoViewIfNeeded()
+    await testInfo.attach('estimate-handover-without-email-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(failedResponses, 'failed API responses').toEqual([])
+    expect(consoleErrors, 'console errors').toEqual([])
   })
 
   test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }) => {

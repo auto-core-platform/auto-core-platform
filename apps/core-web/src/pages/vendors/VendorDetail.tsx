@@ -16,6 +16,7 @@ import { VendorAddressCard } from './VendorAddressCard'
 import { VendorDetailActions } from './VendorDetailActions'
 import { VendorBankCard } from './VendorBankCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
+import { VendorInactiveBadge } from './VendorStatusControls'
 import {
   VendorArticlesTab,
   VendorBrandsTab,
@@ -50,7 +51,7 @@ export default function VendorDetail() {
   const { data: vendor, isLoading, error } = useVendor<VendorDetailResponse>(id ?? '')
   const { data: articles = [], isLoading: isLoadingArticles } = useVendorArticles(vendor?.id)
   const canEdit = canUpdateVendor(access)
-  const { brandIds, saveField, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
+  const { setActive, brandIds, saveField, saveContacts, changeBrands, isUpdating, failures, retryField, dismissField } = useVendorDetailActions(vendor)
 
   if (isLoading) {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
@@ -66,6 +67,8 @@ export default function VendorDetail() {
     )
   }
 
+  const isInactive = vendor.is_active === false
+
   return (
     <div className='space-y-6'>
       <PageHeader
@@ -77,9 +80,19 @@ export default function VendorDetail() {
           </Button>
         }
         title={vendor.name}
-        description={t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+        description={
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            {t('vendors.detail.idLabel', { ns: 'finance', idShort: vendor.id.substring(0, 8) })}
+            <VendorInactiveBadge isInactive={isInactive} />
+          </span>
+        }
         actions={
-          <VendorDetailActions vendorId={vendor.id} />
+          <VendorDetailActions
+            vendorId={vendor.id}
+            isInactive={isInactive}
+            isUpdating={isUpdating}
+            onSetActive={(isActive) => void setActive(isActive)}
+          />
         }
       />
 
@@ -89,6 +102,7 @@ export default function VendorDetail() {
             vendor={vendor}
             canEdit={canEdit}
             onSaveField={saveField}
+            onSaveContacts={saveContacts}
             failures={failures}
             onRetryField={retryField}
             onDismissField={dismissField}

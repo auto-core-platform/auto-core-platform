@@ -12,6 +12,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -26,11 +27,16 @@ import {
   openNoticeStateFilter,
   summarizeOpenNoticeActions,
 } from './vehicle-notice-open.query.js';
+import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import { writeNoticeAudit } from './vehicle-notice-audit.js';
 import {
   NOTICE_ORDER_SELECT,
   toNoticeResponse,
 } from './vehicle-notice.mapper.js';
+import {
+  buildNoticeMakeOptions,
+  noticeMakeKey,
+} from './vehicle-notice-make-options.js';
 
 export const VEHICLE_NOTICE_ERROR_CODES = {
   WRITE_FORBIDDEN: 'VEHICLE_NOTICE_WRITE_FORBIDDEN',
@@ -111,11 +117,91 @@ export class VehicleNoticeService {
     };
   }
 
-  async listOpen(query: ListOpenVehicleNoticesQueryDto) {
+  private openActionWhere(
+    tenantId: string,
+    type?: 'CAMPAIGN' | 'RECALL',
+  ): Prisma.VehicleNoticeWhereInput {
+    return {
+      tenant_id: tenantId,
+      status: VehicleNoticeStatus.OPEN,
+      type: type
+        ? VehicleNoticeType[type]
+        : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+    };
+  }
+
+  private async openMakeSources(
+    tenantId: string,
+    type?: 'CAMPAIGN' | 'RECALL',
+  ) {
+    const rows = await this.prisma.vehicleNotice.findMany({
+      where: this.openActionWhere(tenantId, type),
+      select: {
+        vehicle: {
+          select: {
+            make: true,
+            make_brand_id: true,
+            makeBrand: { select: { name: true } },
+          },
+        },
+      },
+    });
+    return rows.map((row) => row.vehicle);
+  }
+
+  /** Makes that occur in open actions, with counts (accent/brand-insensitive). */
+  async listOpenMakes() {
+    const tenantId = await this.tenantContext.getTenantId();
+    return {
+      data: buildNoticeMakeOptions(await this.openMakeSources(tenantId)),
+    };
+  }
+
+  private async openMakeFilter(
+    tenantId: string,
+    make: string,
+    type?: 'CAMPAIGN' | 'RECALL',
+  ): Promise<Prisma.VehicleWhereInput> {
+    const wanted = noticeMakeKey({ make, makeBrand: null });
+    const sources = await this.openMakeSources(tenantId, type);
+    const group = sources.filter((source) => noticeMakeKey(source) === wanted);
+    // Same grouping as the options: linked vehicles by brand, unlinked by make text.
+    const brandIds = [
+      ...new Set(
+        group.flatMap((source) =>
+          source.make_brand_id === null ? [] : [source.make_brand_id],
+        ),
+      ),
+    ];
+    const unlinkedMakes = [
+      ...new Set(
+        group
+          .filter((source) => source.make_brand_id === null)
+          .map((source) => source.make),
+      ),
+    ];
+    return {
+      OR: [
+        { make_brand_id: { in: brandIds } },
+        { make_brand_id: null, make: { in: unlinkedMakes } },
+      ],
+    };
+  }
+
+  async listOpen(
+    query: ListOpenVehicleNoticesQueryDto,
+    activeSiteId: string | null = null,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
-    const scope = openNoticeScope(tenantId, query);
+    const vehicleFilter = openNoticeVehicleFilter({
+      make: query.make
+        ? await this.openMakeFilter(tenantId, query.make, query.type)
+        : undefined,
+      search: query.search,
+    });
+    const scope = openNoticeScope(tenantId, query, vehicleFilter);
     const where: Prisma.VehicleNoticeWhereInput = {
       ...scope,
       ...openNoticeStateFilter(query.state),
@@ -143,14 +229,24 @@ export class VehicleNoticeService {
       summarizeOpenNoticeActions(
         this.prisma,
         // The overview ignores the selected action so the other cards stay available.
-        openNoticeScope(tenantId, { ...query, action_ref: undefined }),
+        openNoticeScope(
+          tenantId,
+          { ...query, action_ref: undefined },
+          vehicleFilter,
+        ),
         query.state,
       ),
     ]);
+    const openOrders = await this.findOpenOrders(
+      tenantId,
+      activeSiteId,
+      rows.map((row) => row.vehicle.id),
+    );
     return {
       data: rows.map((row) => ({
         ...toNoticeResponse(row),
         vehicle: row.vehicle,
+        open_order: openOrders.get(row.vehicle.id) ?? null,
       })),
       total,
       page,
@@ -158,6 +254,43 @@ export class VehicleNoticeService {
       actions: summary.actions,
       actions_total: summary.actions_total,
     };
+  }
+
+  /** Newest not yet completed order per vehicle at the active site (tenant and site scoped). */
+  private async findOpenOrders(
+    tenantId: string,
+    siteId: string | null,
+    vehicleIds: string[],
+  ) {
+    const result = new Map<
+      string,
+      { id: string; order_number: string; status: WorkshopOrderStatus }
+    >();
+    if (!siteId || vehicleIds.length === 0) {
+      return result;
+    }
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: { in: vehicleIds },
+        status: {
+          notIn: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+        },
+      },
+      select: { id: true, order_number: true, status: true, vehicle_id: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    for (const order of orders) {
+      if (!result.has(order.vehicle_id)) {
+        result.set(order.vehicle_id, {
+          id: order.id,
+          order_number: order.order_number,
+          status: order.status,
+        });
+      }
+    }
+    return result;
   }
 
   async create(vehicleId: string, dto: CreateVehicleNoticeDto) {
