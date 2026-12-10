@@ -25,6 +25,8 @@ export const kpiRow = (key: string, name: string | null, over: Record<string, un
 
 export const kpiEmptyTurnover = {
   issued_cost: '0.00',
+  workshop_issued_cost: '0.00',
+  counter_issued_cost: '0.00',
   average_stock_value: '0.00',
   turnover: null,
   unvalued_stock_item_count: 0,

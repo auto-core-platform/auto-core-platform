@@ -45584,6 +45584,12 @@
           "issued_cost": {
             "type": "string"
           },
+          "workshop_issued_cost": {
+            "type": "string"
+          },
+          "counter_issued_cost": {
+            "type": "string"
+          },
           "average_stock_value": {
             "type": "string",
             "nullable": true
@@ -45604,6 +45610,8 @@
         },
         "required": [
           "issued_cost",
+          "workshop_issued_cost",
+          "counter_issued_cost",
           "average_stock_value",
           "turnover",
           "unvalued_stock_item_count",
