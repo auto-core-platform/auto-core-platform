@@ -140,6 +140,7 @@ export default function StockTransferDetail() {
         shipReady={canSubmitShip(transfer, inputs.sourceLocationByLine)}
         requestActions={requestActions}
         fulfilmentActions={fulfilmentActions}
+        approveQtyByLine={inputs.approveQtyByLine}
       />
       <SiteSwitchHints transfer={transfer} access={access} />
       <div className="space-y-6">

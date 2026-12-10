@@ -14,6 +14,42 @@ import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { VendorDuplicateHint } from './vendor-duplicate'
+import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
+
+function blankFieldError(show: boolean, value: string, message: string): string | null {
+    return show && !value.trim() ? message : null
+}
+
+interface VendorTextFieldProps {
+    id: string
+    label: string
+    value: string
+    onChange: (value: string) => void
+    maxLength: number
+    error: string | null
+}
+
+function VendorTextField({ id, label, value, onChange, maxLength, error }: VendorTextFieldProps) {
+    return (
+        <div className="grid gap-2">
+            <Label htmlFor={id}>{label}</Label>
+            <Input
+                id={id}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                maxLength={maxLength}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${id}-error` : undefined}
+                required
+            />
+            {error && (
+                <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+                    {error}
+                </p>
+            )}
+        </div>
+    )
+}
 
 interface VendorDialogProps {
     open: boolean
@@ -31,7 +67,14 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
     const [email, setEmail] = useState('')
     const [accountNumber, setAccountNumber] = useState('')
     const [selectedBrandIds, setSelectedBrandIds] = useState<number[]>([])
+    const [showErrors, setShowErrors] = useState(false)
     const submitted = useRef(false)
+    const nameError = blankFieldError(showErrors, name, t('vendors.dialog.errors.nameRequired'))
+    const accountError = blankFieldError(
+        showErrors,
+        accountNumber,
+        t('vendors.dialog.errors.accountNumberRequired'),
+    )
 
     useEffect(() => {
         if (open) submitted.current = false
@@ -40,11 +83,15 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         if (submitted.current) return
+        if (!name.trim() || !accountNumber.trim()) {
+            setShowErrors(true)
+            return
+        }
         submitted.current = true
         onCreate({
-            name,
+            name: name.trim(),
             email,
-            account_number: accountNumber,
+            account_number: accountNumber.trim(),
             brandIds: selectedBrandIds,
         })
         onOpenChange(false)
@@ -56,24 +103,29 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
         setEmail('')
         setAccountNumber('')
         setSelectedBrandIds([])
+        setShowErrors(false)
+    }
+
+    const handleOpenChange = (next: boolean) => {
+        if (!next) setShowErrors(false)
+        onOpenChange(next)
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{t('vendors.dialog.title')}</DialogTitle>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="name">{t('columns.name')}</Label>
-                        <Input
-                            id="name"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            required
-                        />
-                    </div>
+                    <VendorTextField
+                        id="name"
+                        label={t('columns.name')}
+                        value={name}
+                        onChange={setName}
+                        maxLength={VENDOR_NAME_MAX_LENGTH}
+                        error={nameError}
+                    />
                     <div className="grid gap-2">
                         <Label htmlFor="email">{t('columns.email')}</Label>
                         <Input
@@ -85,15 +137,14 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                         />
                     </div>
                     <VendorDuplicateHint name={name} email={email} />
-                    <div className="grid gap-2">
-                        <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
-                        <Input
-                            id="accountNumber"
-                            value={accountNumber}
-                            onChange={(e) => setAccountNumber(e.target.value)}
-                            required
-                        />
-                    </div>
+                    <VendorTextField
+                        id="accountNumber"
+                        label={t('vendors.dialog.accountNumber')}
+                        value={accountNumber}
+                        onChange={setAccountNumber}
+                        maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
+                        error={accountError}
+                    />
                     <div className="grid gap-2">
                         <Label>{t('columns.supportedBrands')}</Label>
                         <BrandMultiSelect 

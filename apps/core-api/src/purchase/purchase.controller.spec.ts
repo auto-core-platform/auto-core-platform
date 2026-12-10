@@ -57,6 +57,7 @@ describe('PurchaseController', () => {
       skonto_percent: null,
       phone: null,
       contacts: [],
+      is_active: true,
       address_street: null,
       address_zip: null,
       address_city: null,

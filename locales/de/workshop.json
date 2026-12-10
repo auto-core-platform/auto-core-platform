@@ -175,8 +175,18 @@
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
-      "byBay": "Nach Hebebühne"
+      "byBay": "Nach Hebebühne",
+      "byStatus": "Nach Status"
     },
+    "statusColumns": {
+      "scheduled": "Geplant",
+      "intake": "Annahme",
+      "inProgress": "In Arbeit",
+      "waiting": "Wartet",
+      "done": "Fertig"
+    },
+    "statusWaitingHintAria": "Hinweis zu Wartet",
+    "statusWaitingHint": "Wartet: Teile fehlen oder nicht kommissioniert, oder Kundenfreigabe offen.",
     "unassigned": "Nicht zugewiesen",
     "loadError": {
       "title": "Board konnte nicht geladen werden"
@@ -219,6 +229,16 @@
       "cancel": "Abbrechen",
       "openOnly": "Nur offene Aufgaben",
       "all": "Alles übergeben"
+    },
+    "completed": {
+      "title": "Fertig – abholbereit",
+      "emptyTitle": "Keine fertigen Autos",
+      "readyAt": "fertig seit {{time}}",
+      "readyOn": "fertig seit {{date}}, {{time}}",
+      "openOrder": "Auftrag {{orderNumber}} öffnen",
+      "hintAria": "Hinweis zu „Fertig – abholbereit“",
+      "info": "Abgeschlossen, noch nicht abgerechnet. Nicht zuweisbar.",
+      "open": "Öffnen"
     },
     "search": {
       "label": "Board durchsuchen",
@@ -504,6 +524,8 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
+    "removeMechanic": "Mechaniker entfernen",
+    "removeBay": "Bühne entfernen",
     "dealerStock": "Händlerbestand",
     "taskMechanics": "Aufgaben bei: {{names}}",
     "unknownMechanic": "Unbekannt",
@@ -544,6 +566,11 @@
       "show": "Anzeigen",
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
+    "onlineRequest": {
+      "region": "Online-Anfragen",
+      "label": "Online-Anfrage ({{name}})",
+      "open": "Anfrage öffnen"
+    },
     "grid": {
       "closed": "Geschlossen",
       "closedWithHoliday": "Geschlossen — {{name}}",
@@ -580,6 +607,9 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "scheduleTitle": "Termin planen",
+      "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
+      "scheduleButton": "Termin speichern",
       "createButton": "+ Werkstattauftrag",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",
@@ -911,18 +941,17 @@
     }
   },
   "estimateSend": {
-    "title": "Version {{version}} an Kunden senden?",
+    "title": "Version {{version}} übergeben?",
     "description": "Mit dem Versand wird der Stand des Auftrags als Momentaufnahme festgeschrieben. Spätere Änderungen am Auftrag wirken erst nach einer neuen Version.",
     "recipient": "Empfänger:",
     "validity": "Gültigkeit:",
     "validityValue": "gültig 14 Tage ab Versand",
-    "notifyEmail": "Per E-Mail an den Kunden senden",
     "emailMissing": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
-    "recordOnly": "Der Versand wird nur im Auftrag erfasst. Es wird keine E-Mail gesendet.",
     "emailConfirmed": "Der Kunde hat mir diese E-Mail-Adresse für die Auftragskommunikation mitgeteilt.",
     "cancel": "Abbrechen",
+    "sendEmail": "Per E-Mail senden",
+    "printHandOver": "Drucken und aushändigen",
     "sending": "Wird gesendet…",
-    "send": "Senden",
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -965,7 +994,9 @@
     "phone": "Telefon",
     "required": "Pflichtfeld",
     "emailInvalid": "Gültige E-Mail-Adresse erforderlich",
-    "yearInvalid": "Gültiges Baujahr erforderlich",
+    "yearPlaceholder": "z. B. 2018",
+    "yearRequired": "Baujahr angeben",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
     "registering": "Wird registriert…",
     "register": "Registrieren",
     "success": "Fahrzeug erfolgreich registriert",
@@ -979,7 +1010,7 @@
     "useExisting": "Dieses Fahrzeug verwenden",
     "changeOwner": "Halter wechseln",
     "match": {
-      "title": "Kunde mit dieser E-Mail vorhanden",
+      "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen"
     }
@@ -989,8 +1020,10 @@
     "forVehicle": "Für {{vehicle}}",
     "odometer": "Kilometerstand (km)",
     "fuelLevel": "Tankfüllung (%)",
-    "notes": "Annahmenotizen",
-    "notesPlaceholder": "Kundenbeschreibung des Problems",
+    "reportedIssue": "Gemeldetes Problem / Kundenwunsch",
+    "reportedIssuePlaceholder": "Z. B. Bremsen vorne quietschen",
+    "notes": "Interne Notiz (optional)",
+    "notesPlaceholder": "Nur intern sichtbar",
     "required": "Pflichtfeld",
     "fuelRange": "0–100 erforderlich",
     "creating": "Auftrag wird erstellt…",
@@ -1087,16 +1120,20 @@
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen",
       "overdueSince": "Überfällig seit {{date}}",
-      "occupiedSince": "Belegt seit {{date}}"
+      "occupiedSince": "Belegt seit {{date}}",
+      "hoursAppointment": "lt. Termin",
+      "noLaborTime": "Keine Vorgabezeit"
     },
     "page": {
       "title": "Werkstattkapazität",
       "description": "Geplante Arbeitszeit pro Hebebühne und Tag sowie freie Stunden pro Arbeitstag.",
-      "switchSite": "Standort wechseln",
+      "switchSite": "Standort anzeigen",
+      "viewingOtherSite": "Ansicht {{site}} · aktiv bleibt {{active}}",
       "selectSite": "Standort wählen",
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
+      "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: geplante Arbeit übersteigt die Öffnungszeiten der Hebebühne.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
@@ -1363,6 +1400,10 @@
       "SUPPRESSED": "Die E-Mail mit {{dative}} wurde nicht gesendet",
       "default": "{{nominative}} per E-Mail"
     },
+    "handover": {
+      "plain": "{{nominative}} wurde ohne E-Mail übergeben",
+      "by": "{{nominative}} wurde ohne E-Mail übergeben (von {{actor}})"
+    },
     "approval": {
       "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
@@ -1594,13 +1635,23 @@
     "loadErrorFallback": "Kostenvoranschlag konnte nicht geladen werden.",
     "emptyEditable": "Noch kein Kostenvoranschlag für diesen Auftrag.",
     "emptyReadonly": "Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.",
+    "emptyClosed": {
+      "invoiced": "Auftrag abgerechnet – kein neuer KVA möglich",
+      "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
+    },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
+    "overrunPendingLine": "Version {{version}} ({{amount}}) gesendet am {{date}}, Antwort des Kunden ausstehend",
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
     "versionDraftSubline": "Entwurf · noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
+    "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
+    "sentChannel": {
+      "EMAIL": "per E-Mail",
+      "IN_PERSON": "persönlich"
+    },
     "gross": "Brutto {{amount}}",
     "preview": "(Vorschau)",
     "sendDisabledTitle": "Versand an Kunden derzeit nicht verfügbar",
@@ -1632,12 +1683,17 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
-      "sent": "Version {{version}} gesendet",
+      "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "nextSteps": {
+      "label": "Nächste Schritte",
+      "planAppointment": "Termin planen",
+      "toBilling": "Zur Abrechnung"
+    },
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
@@ -1987,7 +2043,11 @@
       "404": "Dieser Link ist nicht gültig.",
       "409": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
       "410": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",
-      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut."
+      "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
+      "codes": {
+        "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+      }
     },
     "workshop": "Werkstatt",
     "customer": "Kunde",
@@ -2020,7 +2080,9 @@
     "declined": "Abgelehnt",
     "approvedAt": "Elektronisch bestätigt am {{date}} Uhr",
     "decidedAt": "Entschieden am {{date}} Uhr",
-    "uid": "UID {{vatId}}"
+    "uid": "UID {{vatId}}",
+    "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
+    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
     "title": "Kostenvoranschläge",
@@ -2031,10 +2093,12 @@
       "number": "Nummer",
       "order": "Auftrag",
       "customer": "Kunde",
+      "phone": "Telefon",
       "plate": "Kennzeichen",
       "status": "Status",
       "sentAt": "Gesendet am",
       "validUntil": "Gültig bis",
+      "followUp": "Nachfassen",
       "total": "Brutto"
     },
     "filters": {
@@ -2054,7 +2118,8 @@
       "rangeHint": "Der Zeitraum gilt erst, wenn beide Tage gesetzt sind und „von“ nicht nach „bis“ liegt."
     },
     "actions": {
-      "open": "Kostenvoranschlag öffnen"
+      "open": "Kostenvoranschlag öffnen",
+      "followUp": "Nachfassen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -2062,7 +2127,14 @@
     "loadMore": "Weitere laden",
     "loadingMore": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschläge nicht verfügbar",
-    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden."
+    "loadErrorFallback": "Kostenvoranschläge konnten nicht geladen werden.",
+    "expiry": {
+      "expired": "abgelaufen",
+      "today": "läuft heute ab",
+      "tomorrow": "läuft morgen ab",
+      "inDays": "läuft in {{count}} Tagen ab"
+    },
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "orderPicker": {
     "label": "Werkstattauftrag",
@@ -2219,7 +2291,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug sind vorausgewählt und im Dialog änderbar; Neuanlage ist eine bewusste Wahl.",
     "type": "Terminart",
     "slot": "Termin",
     "bay": "Hebebühne",
@@ -2239,12 +2311,12 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesTitle": "Kunde auswählen",
     "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
     "candidateBlocked": "Gesperrt",
-    "candidateConfirm": "Weiter",
     "acceptConfirm": "Annehmen",
-    "accepted": "Anfrage angenommen",
+    "acceptedAt": "{{number}} für {{when}} angelegt",
+    "openOrder": "Auftrag öffnen",
+    "order": "Auftrag",
     "rejectTitle": "Anfrage ablehnen?",
     "rejectConfirm": "Ablehnen",
     "rejected": "Anfrage abgelehnt",
@@ -2253,12 +2325,60 @@
       "NO_CAPACITY": "Keine Kapazität",
       "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
       "CONTACT_US": "Bitte anrufen",
-      "OTHER": "Sonstiges"
+      "OTHER": "Sonstiges",
+      "EXPIRED": "Keine Entscheidung rechtzeitig",
+      "ONLINE_BOOKING_DISABLED": "Online-Buchung deaktiviert"
     },
     "empty": "Keine offenen Anfragen",
+    "openSearchLabel": "Anfragen durchsuchen",
+    "openSearchPlaceholder": "Name, Kennzeichen, E-Mail, Telefon",
+    "noMatch": "Keine Anfrage passt zur Suche",
+    "openHint": "Offene Online-Anfrage für {{date}}",
+    "openHintLabel": "Offene Online-Anfrage",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
-    "rejectFailed": "Ablehnen fehlgeschlagen"
+    "rejectFailed": "Ablehnen fehlgeschlagen",
+    "customerSection": "Kunde",
+    "vehicleSection": "Fahrzeug",
+    "createNew": "Neu anlegen",
+    "open": "Öffnen",
+    "customerSearch": "Anderen Kunden suchen",
+    "customerSearchPlaceholder": "Name, E-Mail, Telefon",
+    "vehicleSearch": "Anderes Fahrzeug suchen",
+    "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
+    "searchLoading": "Lädt …",
+    "searchEmpty": "Keine Treffer",
+    "ownerOther": "Anderer Halter",
+    "matchLoading": "Zuordnung wird geprüft",
+    "matchFailed": "Zuordnung konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "match": {
+      "customer": {
+        "MATCHED": "Stammkunde",
+        "CANDIDATES": "Kunde prüfen",
+        "NEW": "Neukunde"
+      },
+      "vehicle": {
+        "KNOWN": "Fahrzeug bekannt",
+        "OTHER_OWNER": "Anderer Halter",
+        "NEW": "Neues Fahrzeug"
+      }
+    },
+    "tabOpen": "Offen",
+    "tabDone": "Erledigt",
+    "searchLabel": "Erledigte Anfragen durchsuchen",
+    "searchPlaceholder": "Name, Kennzeichen oder E-Mail",
+    "status": {
+      "ACCEPTED": "Angenommen",
+      "REJECTED": "Abgelehnt",
+      "EXPIRED": "Abgelaufen"
+    },
+    "decidedAt": "Entschieden",
+    "openOrder": "Auftrag {{number}} öffnen",
+    "expiredThisWeek_one": "{{count}} Anfrage diese Woche abgelaufen",
+    "expiredThisWeek_other": "{{count}} Anfragen diese Woche abgelaufen",
+    "historyEmpty": "Noch keine erledigten Anfragen",
+    "historyNoMatch": "Keine Treffer"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",
@@ -2291,5 +2411,21 @@
       "workshopByStatus": "Aufträge nach Status",
       "purchaseBillsOpen": "Offene Eingangsrechnungen"
     }
+  },
+  "estimateQuote": {
+    "title": "Neuer Kostenvoranschlag",
+    "customer": "Kunde",
+    "customerPick": "Kunde wählen",
+    "vehicle": "Fahrzeug",
+    "vehiclePick": "Fahrzeug wählen",
+    "vehicleNeedsCustomer": "Zuerst Kunde wählen",
+    "vehicleNone": "Keine Fahrzeuge",
+    "submit": "Anlegen",
+    "submitting": "Wird angelegt…",
+    "cancel": "Abbrechen",
+    "defaultTaskTitle": "Kostenvoranschlag",
+    "created": "Kostenvoranschlag angelegt",
+    "reused": "Offener Auftrag geöffnet",
+    "failed": "Kostenvoranschlag konnte nicht angelegt werden."
   }
 }

@@ -56,6 +56,9 @@ export class VendorResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({ description: 'false = deactivated (AUT-1835)' })
+  is_active!: boolean;
+
   @ApiProperty({ type: String, nullable: true, required: false })
   address_street?: string | null;
 

@@ -82,7 +82,8 @@ export const workshopKeys = {
     from && to
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
       : ([...workshopKeys.all, 'planner'] as const),
-  capacity: (weekStart?: string) => [...workshopKeys.all, 'capacity', weekStart ?? 'current'] as const,
+  capacity: (weekStart?: string, siteId?: string) =>
+    [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
   freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,
   settings: () => [...workshopKeys.all, 'settings'] as const,
   holidays: (from?: string, to?: string) =>
@@ -320,14 +321,18 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
   })
 }
 
-/** Bays x days for one week of the active site; `weekStart` is any date in the week. */
-export function useWorkshopCapacityWeek(weekStart?: string) {
+/**
+ * Bays x days for one week; `weekStart` is any date in the week. `siteId` is a view
+ * filter (the active site stays unchanged); without it the active site is shown.
+ */
+export function useWorkshopCapacityWeek(weekStart?: string, siteId?: string) {
   const params = new URLSearchParams()
   if (weekStart) params.set('weekStart', weekStart)
+  if (siteId) params.set('siteId', siteId)
   const query = params.toString()
 
   return useQuery<WorkshopCapacityWeek>({
-    queryKey: workshopKeys.capacity(weekStart),
+    queryKey: workshopKeys.capacity(weekStart, siteId),
     queryFn: async () => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/capacity${query ? `?${query}` : ''}`)
       if (!response.ok) throw new Error('Failed to fetch workshop capacity')
@@ -1063,6 +1068,7 @@ export async function downloadWorkshopPdf(
 
 export type WorkshopResourcesResponse = components['schemas']['WorkshopResourcesResponseDto']
 export type BoardOrder = components['schemas']['BoardOrderDto']
+export type BoardCompletedOrder = components['schemas']['BoardCompletedOrderDto']
 export type BoardActiveResponse = components['schemas']['BoardActiveResponseDto']
 export type AssignBoardPayload = components['schemas']['AssignBoardDto']
 
@@ -1096,12 +1102,18 @@ export function useWorkshopResources() {
   })
 }
 
-/** `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. */
-export function useBoardActive(date?: string) {
+/**
+ * `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. `includeDone` adds orders
+ * finished that day (status view) and has its own cache entry under the same prefix.
+ */
+export function useBoardActive(date?: string, includeDone = false) {
   return useQuery<BoardActiveResponse>({
-    queryKey: boardKeys.active(date),
+    queryKey: includeDone ? [...boardKeys.active(date), 'with-done'] : boardKeys.active(date),
     queryFn: async () => {
-      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const params = new URLSearchParams()
+      if (date) params.set('date', date)
+      if (includeDone) params.set('includeDone', 'true')
+      const query = params.size > 0 ? `?${params.toString()}` : ''
       const response = await fetchWithAuth(`${WORKSHOP_API}/board/active${query}`)
       if (!response.ok) throw new Error('Failed to fetch active board')
       return response.json()
