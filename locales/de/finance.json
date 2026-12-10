@@ -673,7 +673,8 @@
     "detail": {
       "loading": "Lieferantendetails werden geladen…",
       "loadFailed": "Lieferant konnte nicht geladen werden: {{message}}",
-      "notFound": "Lieferant nicht gefunden.",
+      "notFound": "Lieferant nicht gefunden (evtl. gelöscht).",
+      "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
       "idLabel": "ID: {{idShort}}",
       "importPriceList": "+ Preisliste importieren",
