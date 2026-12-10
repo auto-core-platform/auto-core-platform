@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import type { LoanerBooking, LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { formatOdometerKm } from '@/lib/format'
-import type { LoanerReturnDiff } from './loaner-return-summary'
+import type { LoanerReturnDiff, LoanerReturnTarget } from './loaner-return-summary'
 
 type Props = {
-  booking: LoanerBooking
+  booking: LoanerReturnTarget
   preview?: LoanerReturnCostPreview
   diff: LoanerReturnDiff
 }

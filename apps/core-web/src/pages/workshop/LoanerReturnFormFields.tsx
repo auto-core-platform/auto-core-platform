@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import type { LoanerBooking, LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import type { LoanerReturnTarget } from './loaner-return-summary'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
 import type { useLoanerReturnForm } from './use-loaner-return-form'
 
 type Props = {
   form: ReturnType<typeof useLoanerReturnForm>
-  booking: LoanerBooking | null
+  booking: LoanerReturnTarget | null
   preview: LoanerReturnCostPreview | undefined
   previewFailed: boolean
 }

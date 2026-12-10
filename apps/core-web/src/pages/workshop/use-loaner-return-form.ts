@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { LoanerBooking, LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
-import { computeLoanerReturnDiff } from './loaner-return-summary'
+import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
-export function useLoanerReturnForm(booking: LoanerBooking | null, preview: LoanerReturnCostPreview | undefined) {
+export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
   const { t } = useTranslation('workshop')
   const [odometer, setOdometer] = useState('')
   const [fuel, setFuel] = useState('')

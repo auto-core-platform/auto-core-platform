@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useLoanerReturnCostPreview, type LoanerBooking } from '@/api/loaner-vehicles'
+import { useLoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,11 +11,12 @@ import {
 } from '@/components/ui/dialog'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
+import type { LoanerReturnTarget } from './loaner-return-summary'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
 
 type Props = {
-  booking: Pick<LoanerBooking, 'id'> | null
+  booking: LoanerReturnTarget | null
   onClose: () => void
 }
 
@@ -44,7 +45,9 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
           <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
         </DialogHeader>
         <form className='space-y-4' noValidate onSubmit={handleSubmit}>
-          {booking ? <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} /> : null}
+          {booking?.odometerOut !== undefined ? (
+            <LoanerReturnHandoverSummary booking={booking} preview={preview} diff={form.diff} />
+          ) : null}
           <LoanerReturnFormFields form={form} booking={booking} preview={preview} previewFailed={previewFailed} />
           <DialogFooter className='gap-2 sm:gap-0'>
             <DialogClose asChild>

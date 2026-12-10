@@ -1,12 +1,13 @@
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useReturnLoanerBooking, type LoanerBooking, type LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import { useReturnLoanerBooking, type LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import type { LoanerReturnTarget } from './loaner-return-summary'
 import { getErrorMessage } from '@/lib/error-utils'
 import { buildReturnCostPayload, type LoanerReturnCostForm } from './loaner-return-cost'
 
 type Input = {
-  booking: LoanerBooking | null
+  booking: LoanerReturnTarget | null
   preview: LoanerReturnCostPreview | undefined
   costForm: LoanerReturnCostForm | null
   values: { odometer: string; fuel: string; damageNotes: string }

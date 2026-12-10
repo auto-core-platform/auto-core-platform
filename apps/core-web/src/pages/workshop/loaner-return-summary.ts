@@ -1,3 +1,8 @@
+import type { LoanerBooking } from '@/api/loaner-vehicles'
+
+/** Booking handed to the return dialog: callers that only know the id (order detail) omit the hand-over values. */
+export type LoanerReturnTarget = Pick<LoanerBooking, 'id'> & Partial<LoanerBooking>
+
 export type LoanerReturnDiff = {
   drivenKm: number | null
   /** Positive = less fuel at return than at hand-over. */
