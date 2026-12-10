@@ -1093,6 +1093,7 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
           })
         }
 
+        await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/payables'), (route) => route.fulfill({ json: [] }))
         await page.goto('/vendors')
         await page.waitForLoadState('networkidle')
         await expect(page.getByRole('heading', { level: 1, name: f.vendors.list.title })).toBeVisible()
