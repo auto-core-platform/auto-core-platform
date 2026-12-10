@@ -230,7 +230,7 @@ function isSameCustomerName(
 function matchConflict(customer: EmailMatchCandidate): ConflictException {
   return new ConflictException({
     code: EMAIL_MATCH_CODE,
-    message: 'A customer with this email already exists under another name.',
+    message: 'A matching customer already exists.',
     candidateCustomerId: customer.id,
     candidateName: `${customer.first_name} ${customer.last_name}`.trim(),
     ...(customer.phone ? { candidatePhone: customer.phone } : {}),
