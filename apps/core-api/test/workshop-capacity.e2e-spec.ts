@@ -631,7 +631,7 @@ describe('Workshop capacity week (e2e)', () => {
         where: { tenant_id: tenantId },
         select: { user_id: true },
       });
-      await prisma.siteMembership.create({
+      const membership = await prisma.siteMembership.create({
         data: {
           tenant_id: tenantId,
           user_id: member.user_id,
@@ -649,6 +649,7 @@ describe('Workshop capacity week (e2e)', () => {
 
       const own = await getWeek(`?weekStart=${WEEK_START}`);
       expect(own.bays.map((bay) => bay.name)).not.toContain('Remote Bay');
+      await prisma.siteMembership.delete({ where: { id: membership.id } });
     });
   });
 

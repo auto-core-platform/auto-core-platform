@@ -366,7 +366,10 @@ test.describe('Workshop capacity week board', () => {
       })
       page.on('response', (res) => {
         const url = res.url()
-        if ((url.includes('/api/workshop/capacity') || url.includes('/api/me/')) && res.status() >= 400) {
+        if (url.includes('/api/workshop/') && res.status() >= 400) {
+          errors.push(`${res.request().method()} ${url} ${res.status()}`)
+        }
+        if (url.includes('/api/me/') && res.status() >= 400) {
           errors.push(`${res.request().method()} ${url} ${res.status()}`)
         }
       })
@@ -391,6 +394,13 @@ test.describe('Workshop capacity week board', () => {
       await page.getByRole('button', { name: C.page.nextWeek }).click()
       await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
 
+      await expect(page.getByRole('combobox', { name: C.page.switchSite })).toContainText('Wien Workshop')
+      await expect(page.getByTestId('capacity-view-site-note')).toHaveCount(0)
+      await testInfo.attach(`capacity-site-wien-active-week-next-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+
       await page.getByRole('combobox', { name: C.page.switchSite }).click()
       await page.getByRole('option', { name: 'Graz Workshop' }).click()
 
@@ -400,6 +410,9 @@ test.describe('Workshop capacity week board', () => {
         )
         .toBe(true)
       await expect(page).toHaveURL(/siteId=site-graz/)
+      await expect(page.getByRole('combobox', { name: C.page.switchSite })).toContainText('Graz Workshop')
+      await expect(page.getByRole('rowheader').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: C.page.nextWeek })).toBeEnabled()
       await expect(page.getByTestId('capacity-view-site-note')).toHaveText(
         C.page.viewingOtherSite.replace('{{site}}', 'Graz Workshop').replace('{{active}}', 'Wien Workshop'),
       )

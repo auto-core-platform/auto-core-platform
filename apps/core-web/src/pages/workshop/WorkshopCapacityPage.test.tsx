@@ -15,8 +15,7 @@ const cap = deWorkshop.capacity
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
-const mockSetActiveSite = vi.fn()
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 const dayDefinitions = [
   { date: '2026-10-12', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
@@ -196,10 +195,6 @@ describe('WorkshopCapacityPage', () => {
       ],
       isLoading: false,
     } as unknown as ReturnType<typeof sitesApi.useMySites>)
-    vi.mocked(sitesApi.useSetActiveSite).mockReturnValue({
-      mutate: mockSetActiveSite,
-      isPending: false,
-    } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
     mockCapacity({})
   })
 
@@ -428,18 +423,17 @@ describe('WorkshopCapacityPage', () => {
     fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
 
     expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)).toEqual(['2026-10-19', 'site-second'])
-    expect(mockSetActiveSite).not.toHaveBeenCalled()
     expect(screen.getByTestId('capacity-view-site-note')).toHaveTextContent('Second site')
   })
 
-  it('AUT-1910: WHEN the url names the active site or an unknown site THEN the active site is shown', () => {
-    renderPage('/?siteId=site-main')
-    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
-    cleanup()
-    renderPage('/?siteId=foreign')
-    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
-    expect(screen.queryByTestId('capacity-view-site-note')).not.toBeInTheDocument()
-  })
+  it.each(['/?siteId=site-main', '/?siteId=foreign'])(
+    'AUT-1910: WHEN the url is %s THEN the active site is shown without a note',
+    (entry) => {
+      renderPage(entry)
+      expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
+      expect(screen.queryByTestId('capacity-view-site-note')).not.toBeInTheDocument()
+    },
+  )
 
   it('explains when the active site has no bays yet', () => {
     mockCapacity({ data: buildWeek([]) })
