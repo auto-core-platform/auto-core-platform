@@ -70,6 +70,26 @@ function fuelErrorKey(type: string): 'startService.required' | 'startService.fue
     return type === 'required' ? 'startService.required' : 'startService.fuelRange'
 }
 
+function successKey(later: boolean): 'startService.successCheckInLater' | 'startService.success' {
+    return later ? 'startService.successCheckInLater' : 'startService.success'
+}
+
+function StartServiceActions({ busy, offerCheckIn, onLater }: { busy: boolean; offerCheckIn: boolean; onLater: () => void }) {
+    const { t } = useTranslation('workshop')
+    return (
+        <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
+            {offerCheckIn ? (
+                <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={onLater}>
+                    {t('startService.checkInLater')}
+                </Button>
+            ) : null}
+            <Button type="submit" className="min-h-11" disabled={busy}>
+                {busy ? t('startService.creating') : t('startService.submit')}
+            </Button>
+        </div>
+    )
+}
+
 function StartServiceDialogForm({
     onOpenChange,
     customerId,
@@ -101,11 +121,7 @@ function StartServiceDialogForm({
 
         mutation.mutate(data, {
             onSuccess: async (order) => {
-                if (offerCheckIn && later) {
-                    toast.success(t('startService.successCheckInLater'))
-                } else {
-                    toast.success(t('startService.success'))
-                }
+                toast.success(t(successKey(offerCheckIn && later)))
                 await noticeTasks.attach(order.id)
                 onOpenChange(false)
                 reset()
@@ -186,22 +202,7 @@ function StartServiceDialogForm({
                     </Alert>
                 ) : null}
 
-                <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
-                    {offerCheckIn ? (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="min-h-11"
-                            disabled={busy}
-                            onClick={handleSubmit((data) => onSubmit(data, true))}
-                        >
-                            {t('startService.checkInLater')}
-                        </Button>
-                    ) : null}
-                    <Button type="submit" className="min-h-11" disabled={busy}>
-                        {busy ? t('startService.creating') : t('startService.submit')}
-                    </Button>
-                </div>
+                <StartServiceActions busy={busy} offerCheckIn={offerCheckIn} onLater={handleSubmit((data) => onSubmit(data, true))} />
             </form>
         </>
     )

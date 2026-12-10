@@ -12,12 +12,11 @@ import {
 } from './check-in-errors'
 import {
   buildUpdatePayload,
-  applyOrderPrefill,
-  draftFromCheckIn,
   type CheckInOrderPrefill,
   snapshotsEqual,
   type CheckInDraftSnapshot,
 } from './check-in-draft'
+import { useCheckInDraftHydration } from './useCheckInDraftHydration'
 import { isQuotaExceededError } from './check-in-offline-quota'
 
 type Options = {
@@ -54,7 +53,6 @@ export function useCheckInDraftAutosave({
   const revisionRef = useRef(1)
   const hydrateFromServerRef = useRef(false)
   const recordRef = useRef(record)
-  const orderPrefillRef = useRef(orderPrefill)
   const onRevisionConflictRef = useRef(onRevisionConflict)
 
   useEffect(() => {
@@ -63,12 +61,10 @@ export function useCheckInDraftAutosave({
     persistDraftLocallyRef.current = persistDraftLocally
     readOnlyRef.current = readOnly
     recordRef.current = record
-    orderPrefillRef.current = orderPrefill
     onRevisionConflictRef.current = onRevisionConflict
   }, [
     onRevisionConflict,
     onServerDraftSaved,
-    orderPrefill,
     persistDraftLocally,
     readOnly,
     record,
@@ -178,25 +174,16 @@ export function useCheckInDraftAutosave({
     }
   }, [abortInFlightSave, clearPendingSave])
 
-  useEffect(() => {
-    if (!record) {
-      return
-    }
-    const next = draftFromCheckIn(record)
-    const prefilled = readOnly
-      ? next
-      : applyOrderPrefill(next, orderPrefillRef.current)
-    revisionRef.current = record.revision
-    if (lastSavedRef.current && !hydrateFromServerRef.current) {
-      return
-    }
-    hydrateFromServerRef.current = false
-    lastSavedRef.current = next
-    setDraft(prefilled)
-    if (!snapshotsEqual(next, prefilled)) {
-      void triggerAutoSave(prefilled)
-    }
-  }, [record, readOnly, triggerAutoSave])
+  useCheckInDraftHydration({
+    record,
+    readOnly,
+    orderPrefill,
+    lastSavedRef,
+    revisionRef,
+    hydrateFromServerRef,
+    setDraft,
+    triggerAutoSave,
+  })
 
   const patchDraft = useCallback(
     (patch: Partial<CheckInDraftSnapshot>) => {

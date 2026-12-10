@@ -51,6 +51,12 @@ export type CheckInOrderPrefill = {
   fuel_level?: number | null
 }
 
+export function orderPrefillFrom(
+  order: { odometer?: number | null; fuel_level?: number | null } | undefined,
+): CheckInOrderPrefill | undefined {
+  return order && { odometer: order.odometer, fuel_level: order.fuel_level }
+}
+
 /** Fills km/tank from the intake order when the draft has none (no double entry). */
 export function applyOrderPrefill(
   draft: CheckInDraftSnapshot,
