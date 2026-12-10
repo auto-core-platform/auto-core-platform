@@ -52,6 +52,18 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() closed_orders!: number;
   @ApiProperty({ type: String, nullable: true })
   average_net_revenue_per_order!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Labour net revenue / sold (invoiced) hours; null at 0 hours.',
+  })
+  effective_hourly_rate!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Labour net revenue / clocked hours; null at 0 hours.',
+  })
+  revenue_per_clocked_hour!: string | null;
   @ApiProperty() open_labor_entry_count!: number;
 }
 

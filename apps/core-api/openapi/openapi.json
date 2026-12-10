@@ -45888,6 +45888,16 @@
             "type": "string",
             "nullable": true
           },
+          "effective_hourly_rate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Labour net revenue / sold (invoiced) hours; null at 0 hours."
+          },
+          "revenue_per_clocked_hour": {
+            "type": "string",
+            "nullable": true,
+            "description": "Labour net revenue / clocked hours; null at 0 hours."
+          },
           "open_labor_entry_count": {
             "type": "number"
           }
@@ -45908,6 +45918,8 @@
           "productivity_percent",
           "closed_orders",
           "average_net_revenue_per_order",
+          "effective_hourly_rate",
+          "revenue_per_clocked_hour",
           "open_labor_entry_count"
         ]
       },

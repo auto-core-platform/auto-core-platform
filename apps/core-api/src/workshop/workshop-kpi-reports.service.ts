@@ -285,10 +285,25 @@ function roundHours(minutes: number): Prisma.Decimal {
   return new Prisma.Decimal(minutes).dividedBy(60);
 }
 
+function hourlyRates(
+  laborRevenue: Prisma.Decimal,
+  soldHours: Prisma.Decimal,
+  clockedHours: Prisma.Decimal,
+): { effective: string | null; perClocked: string | null } {
+  const rate = (hours: Prisma.Decimal): string | null =>
+    hours.greaterThan(0) ? laborRevenue.dividedBy(hours).toFixed(2) : null;
+  return { effective: rate(soldHours), perClocked: rate(clockedHours) };
+}
+
 function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   const availableHours = roundHours(value.availableMinutes);
   const avgRevenue =
     value.closedOrders > 0 ? value.revenue.dividedBy(value.closedOrders) : null;
+  const rates = hourlyRates(
+    value.laborRevenue,
+    value.soldHours,
+    value.clockedHours,
+  );
   return {
     key: value.key,
     period: value.period,
@@ -309,6 +324,8 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
       null,
     closed_orders: value.closedOrders,
     average_net_revenue_per_order: avgRevenue?.toFixed(2) ?? null,
+    effective_hourly_rate: rates.effective,
+    revenue_per_clocked_hour: rates.perClocked,
     open_labor_entry_count: value.openEntries,
   };
 }
@@ -969,6 +986,11 @@ function totalRow(
     (total, invoice) => total.plus(invoice.total_net),
     invoiceTotals.creditedNet,
   );
+  const totalRates = hourlyRates(
+    invoiceTotals.laborRevenue,
+    invoiceTotals.soldHours,
+    totals.clockedHours,
+  );
   return {
     ...rowFromAccumulator(totals),
     closed_orders: orderCount,
@@ -980,6 +1002,8 @@ function totalRow(
       )?.toFixed(2) ?? null,
     labor_net_revenue: invoiceTotals.laborRevenue.toFixed(2),
     parts_net_revenue: invoiceTotals.partsRevenue.toFixed(2),
+    effective_hourly_rate: totalRates.effective,
+    revenue_per_clocked_hour: totalRates.perClocked,
     fees_net_revenue: invoiceTotals.feesRevenue.toFixed(2),
     average_net_revenue_per_order: orderCount
       ? totalInvoiceRevenue.dividedBy(orderCount).toFixed(2)
