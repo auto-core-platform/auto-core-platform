@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
@@ -206,7 +207,7 @@ describe('WorkshopBoard', () => {
     })
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -229,7 +230,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -249,7 +250,7 @@ describe('WorkshopBoard', () => {
   function renderBoard() {
     return render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
   }
@@ -310,7 +311,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -331,7 +332,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -420,7 +421,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -495,7 +496,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -530,7 +531,7 @@ describe('WorkshopBoard', () => {
 
       render(
         <QueryClientProvider client={createQueryClient()}>
-          <WorkshopBoard />
+          <MemoryRouter><WorkshopBoard /></MemoryRouter>
         </QueryClientProvider>,
       )
 
@@ -548,7 +549,7 @@ describe('WorkshopBoard', () => {
     accessMock.current = accessForRole('DEMO')
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
     expect(screen.getByTestId('workshop-order-card-order-1')).toBeInTheDocument()
@@ -559,7 +560,7 @@ describe('WorkshopBoard', () => {
   it('WHEN the role holds workshop.board.assign THEN Zuweisen and drag grip are offered', () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
     expect(screen.getAllByText(orderCard.assign).length).toBeGreaterThan(0)
