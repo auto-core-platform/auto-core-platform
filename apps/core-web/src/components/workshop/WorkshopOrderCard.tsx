@@ -381,6 +381,8 @@ interface WorkshopOrderCardProps {
   order: BoardOrder
   isPlaceholder?: boolean
   isMoving?: boolean
+  /** Board search/filter result: `true` highlights the card, `false` dims it, `undefined` = no filter active. */
+  searchMatch?: boolean
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
@@ -389,18 +391,25 @@ interface WorkshopOrderCardProps {
   canAssign?: boolean
 }
 
-export function WorkshopOrderCard({ canAssign = true, ...props }: WorkshopOrderCardProps) {
-  if (!canAssign) {
-    return (
-      <WorkshopOrderCardContent
-        order={props.order}
-        isMoving={props.isMoving}
-        taskMechanicNames={props.taskMechanicNames}
-        readOnly
-      />
-    )
-  }
-  return <DraggableWorkshopOrderCard {...props} />
+export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  return (
+    <div
+      data-testid={`board-card-match-${props.order.id}`}
+      data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
+      className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary', searchMatch === false && 'opacity-40')}
+    >
+      {canAssign ? (
+        <DraggableWorkshopOrderCard {...props} />
+      ) : (
+        <WorkshopOrderCardContent
+          order={props.order}
+          isMoving={props.isMoving}
+          taskMechanicNames={props.taskMechanicNames}
+          readOnly
+        />
+      )}
+    </div>
+  )
 }
 
 function DraggableWorkshopOrderCard({
@@ -411,7 +420,7 @@ function DraggableWorkshopOrderCard({
   taskMechanicNames = [],
   onQuickAssign,
   onQuickUnassign,
-}: WorkshopOrderCardProps) {
+}: Omit<WorkshopOrderCardProps, 'canAssign' | 'searchMatch'>) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef } = useDraggable({
     id: order.id,
     disabled: isMoving,

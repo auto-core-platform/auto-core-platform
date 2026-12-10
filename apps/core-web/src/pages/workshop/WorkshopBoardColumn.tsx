@@ -10,6 +10,7 @@ import {
 } from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
+import { boardSearchMatchOf } from './workshop-board-search'
 import { workshopBoardColumnClassName } from './workshop-board-column-styles'
 
 function boardColumnTestId(id: string) {
@@ -21,6 +22,7 @@ function boardColumnTestId(id: string) {
 function ColumnOrderCards({
   orders,
   activeId,
+  matchingIds,
   canAssign,
   quickAssignTargets,
   pendingMoves,
@@ -30,6 +32,7 @@ function ColumnOrderCards({
 }: {
   orders: BoardOrder[]
   activeId: string | null
+  matchingIds: ReadonlySet<string> | null
   canAssign: boolean
   quickAssignTargets: BoardAssignmentTarget[]
   pendingMoves: PendingBoardMoves
@@ -47,6 +50,7 @@ function ColumnOrderCards({
           isPlaceholder={order.id === activeId}
           canAssign={canAssign}
           isMoving={pendingMoves.has(order.id)}
+          searchMatch={boardSearchMatchOf(matchingIds, order.id)}
           quickAssignTargets={quickAssignTargets}
           taskMechanicNames={findForeignTaskMechanicNames(order, mechanicNameById, t('orderCard.unknownMechanic'))}
           onQuickAssign={(target) => onQuickAssign(order.id, target)}
@@ -57,7 +61,7 @@ function ColumnOrderCards({
   )
 }
 
-function ColumnHeader({
+function WorkshopBoardColumnHeader({
   label,
   count,
   isReassign,
@@ -90,6 +94,7 @@ export function WorkshopBoardColumn({
   label,
   orders,
   activeId,
+  matchingIds,
   quickAssignTargets,
   pendingMoves,
   mechanicNameById,
@@ -101,6 +106,8 @@ export function WorkshopBoardColumn({
   label: string
   orders: BoardOrder[]
   activeId: string | null
+  /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
+  matchingIds: ReadonlySet<string> | null
   quickAssignTargets: BoardAssignmentTarget[]
   pendingMoves: PendingBoardMoves
   mechanicNameById: ReadonlyMap<string, string>
@@ -130,12 +137,18 @@ export function WorkshopBoardColumn({
             : 'border-border'
       }`}
     >
-      <ColumnHeader label={label} count={orders.length} isReassign={isReassign} isMoveTarget={isMoveTarget} />
+      <WorkshopBoardColumnHeader
+        label={label}
+        count={orders.length}
+        isReassign={isReassign}
+        isMoveTarget={isMoveTarget}
+      />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         <ColumnOrderCards
           orders={orders}
           activeId={activeId}
+          matchingIds={matchingIds}
           canAssign={canAssign}
           quickAssignTargets={quickAssignTargets}
           pendingMoves={pendingMoves}
