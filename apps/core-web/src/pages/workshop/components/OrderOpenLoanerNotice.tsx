@@ -6,7 +6,9 @@ import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { workshopKeys } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDateShort } from '@/lib/format'
 import { LoanerReturnDialog } from '../LoanerReturnDialog'
 
@@ -34,13 +36,9 @@ export function OrderOpenLoanerNotice({ order }: { order: WorkshopOrder }) {
   }
 
   return (
-    <div
-      role='alert'
-      data-testid='order-open-loaner-notice'
-      className='flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm'
-    >
+    <Alert data-testid='order-open-loaner-notice' className='flex flex-wrap items-center justify-between gap-3'>
       <div className='flex min-w-0 items-start gap-2'>
-        <TriangleAlert className='mt-0.5 h-4 w-4 shrink-0 text-warning' aria-hidden />
+        <TriangleAlert className='mt-0.5 h-4 w-4 shrink-0 text-foreground' aria-hidden />
         <div className='min-w-0'>
           <p className='font-medium'>{t('orderHeader.loanerOpenTitle')}</p>
           <p className='text-muted-foreground'>
@@ -52,11 +50,16 @@ export function OrderOpenLoanerNotice({ order }: { order: WorkshopOrder }) {
         </div>
       </div>
       {canReturn ? (
-        <Button type='button' className='min-h-11' onClick={() => setReturnOpen(true)}>
+        <Button
+          type='button'
+          className='min-h-11'
+          data-action-id={ENTITY_ACTION_IDS.loanerBookingReturn}
+          onClick={() => setReturnOpen(true)}
+        >
           {t('orderHeader.loanerOpenReturn')}
         </Button>
       ) : null}
       <LoanerReturnDialog booking={returnOpen ? { id: loaner.id } : null} onClose={closeDialog} />
-    </div>
+    </Alert>
   )
 }
