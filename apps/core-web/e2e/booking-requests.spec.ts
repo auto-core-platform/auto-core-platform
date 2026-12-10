@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
@@ -35,6 +36,8 @@ const REQUEST: MockRequest = {
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
 }
 
+const ORDER_NUMBER = 'WO-2026-0010'
+
 const SIZES = [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
@@ -68,7 +71,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
     const sequenced = options.decisionSequence?.[Math.min(decisions.length - 1, options.decisionSequence.length - 1)]
     const decision = sequenced ?? options.decision ?? {
       status: 200,
-      body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' },
+      body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1', orderNumber: ORDER_NUMBER },
     }
     if (decision.status < 300) items = []
     await route.fulfill({
@@ -83,6 +86,15 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
       items = [...(options.items ?? [REQUEST])]
     },
   })
+}
+
+/** The toast slides in; capture only once it is mounted and has stopped moving. */
+async function settledToast(page: Page) {
+  const toast = page.locator('[data-sonner-toast][data-mounted="true"]').first()
+  await expect(toast).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: de.openOrder })).toBeInViewport({ ratio: 1 })
+  await expect(toast).toHaveCSS('opacity', '1')
+  return toast
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
@@ -162,11 +174,51 @@ test.describe('Booking requests (AUT-1153)', () => {
       await card.getByRole('button', { name: de.accept }).click()
       await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
+      await expect(page.getByText(new RegExp(`^${ORDER_NUMBER} für .+ angelegt$`))).toBeVisible()
+      await settledToast(page)
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-accepted-de-${width}`)
     }
     expect(decisions.length).toBe(2)
     expect(decisions[0]?.url).toContain('/requests/req-1/accept')
+  })
+
+  test('WHEN the accepted toast action is used THEN the new order opens', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockRequests(page)
+    const order = createMockWorkshopOrder({ id: 'order-1', order_number: ORDER_NUMBER, status: 'SCHEDULED' })
+    const mockGet = (path: string, body: unknown) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+          : route.fallback(),
+      )
+    await mockGet('/api/workshop/orders/order-1', order)
+    await mockGet('/api/workshop/orders/order-1/estimates', { data: [] })
+    await mockGet('/api/workshop/orders/order-1/communications', { data: [] })
+    await mockGet('/api/workshop/orders/order-1/mechanic-findings', [])
+    await mockGet('/api/workshop-orders/order-1/tyre-measurements', { data: [] })
+    await mockGet('/api/workshop-orders/order-1/tyre-measurements/media', { data: [] })
+    await mockGet('/api/workshop-orders/order-1/measurements', {
+      data: [],
+      meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 },
+    })
+    await mockGet('/api/workshop-orders/inspection-device-sources', { data: [] })
+    await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
+    await mockGet('/api/me/sites', [])
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
+    await settledToast(page)
+    await attach(page, testInfo, 'booking-requests-accepted-toast-action-de-1280')
+    await page.getByRole('button', { name: de.openOrder }).click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/order-1$/)
+    // Content only the loaded order page renders (the toast is gone after the action and sits outside main).
+    await expect(page).toHaveTitle(new RegExp(ORDER_NUMBER))
+    await expect(page.getByRole('main').getByText(ORDER_NUMBER).first()).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-toast-action-order-de-1280')
   })
 
   test('WHEN a request has phone and email THEN the card shows tel/mailto links and the bay with 44px targets', async ({ page }, testInfo) => {
@@ -245,7 +297,7 @@ test.describe('Booking requests (AUT-1153)', () => {
             ],
           },
         },
-        { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' } },
+        { status: 200, body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1', orderNumber: ORDER_NUMBER } },
       ],
     })
     const { consoleErrors, failedResponses: failedDecisions } = collectErrors(page)
@@ -302,6 +354,98 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
     expect(decisions[0]?.url).toContain('/requests/req-1/reject')
     expect(decisions[0]?.body).toEqual({ reason: 'NO_CAPACITY' })
+  })
+
+  test('AUT-1891: WHEN an advisor rejected a request THEN it is found in the done tab with reason and date, search filters it and the filter stays in the URL', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const rejected = {
+      id: 'req-1',
+      customerName: 'Erika Muster',
+      email: 'erika@example.com',
+      plate: 'W 123 AB',
+      vehicleLabel: 'VW Golf',
+      appointmentTypeName: '§57a-Begutachtung',
+      slotStartAt: '2026-12-10T09:00:00.000Z',
+      status: 'REJECTED',
+      reason: 'NO_CAPACITY',
+      decidedAt: '2026-12-09T08:30:00.000Z',
+      orderId: null,
+      orderNumber: null,
+    }
+    const accepted = { ...rejected, id: 'req-2', customerName: 'Lena Huber-Schmid', plate: 'W 777 LH', status: 'ACCEPTED', reason: null, orderId: 'order-7', orderNumber: 'WO-7' }
+    const lapsed = { ...rejected, id: 'req-3', customerName: 'Max Abgelaufen', plate: 'G 55 XY', status: 'EXPIRED', reason: 'EXPIRED' }
+    const searches: string[] = []
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), async (route) => {
+      const q = new URL(route.request().url()).searchParams.get('q') ?? ''
+      searches.push(q)
+      const needle = q.toLowerCase()
+      const items = [rejected, accepted, lapsed].filter(
+        (item) => !needle || `${item.customerName} ${item.plate} ${item.email}`.toLowerCase().includes(needle),
+      )
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items, nextCursor: null, expiredThisWeek: 1 }),
+      })
+    })
+    const consoleErrors: string[] = []
+    // Resource-load lines (unmocked background calls) are judged below by URL and status instead.
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        consoleErrors.push(message.text())
+      }
+    })
+    const failedRequests: string[] = []
+    page.on('response', (response) => {
+      if (response.url().includes('/api/online-booking/requests') && response.status() >= 400) {
+        failedRequests.push(response.url())
+      }
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('tab', { name: de.tabDone }).click()
+      await expect(page).toHaveURL(/tab=done/)
+      const cards = page.getByTestId('booking-request-history-card')
+      await expect(cards).toHaveCount(3)
+      await expect(cards.first()).toContainText(de.reasons.NO_CAPACITY)
+      await expect(cards.first()).toContainText(de.status.REJECTED)
+      await expect(cards.nth(1).getByRole('link')).toHaveAttribute('href', '/workshop/orders/order-7')
+      await expect(page.getByTestId('booking-requests-expired-week')).toContainText('1')
+      await expectNoOverflow(page)
+      if (width === 375) await expectTapTarget(page.getByRole('tab', { name: de.tabDone }))
+      await attach(page, testInfo, `booking-requests-done-de-${width}`)
+
+      await page.getByTestId('booking-requests-search').fill('w 777')
+      await expect(page).toHaveURL(/q=w\+777|q=w%20777/)
+      await expect(cards).toHaveCount(1)
+      await expect(cards.first()).toContainText('Lena Huber-Schmid')
+      await attach(page, testInfo, `booking-requests-done-search-de-${width}`)
+
+      await page.reload()
+      await expect(page.getByTestId('booking-requests-search')).toHaveValue('w 777')
+      await expect(cards).toHaveCount(1)
+
+      await page.getByTestId('booking-requests-search').fill('nichts')
+      await expect(page.getByText(de.historyNoMatch)).toBeVisible()
+      await attach(page, testInfo, `booking-requests-done-nomatch-de-${width}`)
+    }
+    expect(searches).toContain('w 777')
+    expect(consoleErrors).toEqual([])
+    expect(failedRequests).toEqual([])
+  })
+
+  test('AUT-1891: WHEN the history cannot be loaded THEN the error message shows', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page, { items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/history'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ statusCode: 500, message: 'x' }) }),
+    )
+    await page.goto('/workshop/booking-requests?tab=done')
+    await expect(page.getByRole('alert')).toContainText(de.loadFailed)
+    await attach(page, testInfo, 'booking-requests-done-error-de-1280')
   })
 
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {

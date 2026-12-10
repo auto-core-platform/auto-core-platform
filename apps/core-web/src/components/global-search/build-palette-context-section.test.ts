@@ -7,7 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
-import type { Invoice, WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { Invoice, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import { downloadCreditNotePdf, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
@@ -707,6 +707,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
         version: 1,
         status: 'SENT',
         sent_at: '2026-10-10T08:05:00.000Z',
+        sent_channel: null,
         valid_from: null,
         valid_until: '2026-10-24T08:05:00.000Z',
         total_net: '180.00',
@@ -921,5 +922,47 @@ describe('invoice workshop order action in Cmd+K', () => {
     expect(item?.label).toBe('Im Werkstattauftrag ausstellen')
     item!.onSelect()
     expect(navigate.mock.calls).toEqual([['/workshop/orders/wo-9']])
+  })
+})
+
+describe('vendor palette context (AUT-1835)', () => {
+  function vendorSection(isActive: boolean) {
+    const navigate = vi.fn()
+    const onSetActive = vi.fn()
+    const vendor = { id: 'vendor-1', name: 'Nordteile', is_active: isActive } as Vendor
+    const section = buildPaletteContextSection(
+      { entity: 'vendor', id: vendor.id }, accessForRole('ADMIN'), '', { vendor }, translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        vendor: { navigate, onDelete: vi.fn(), onSetActive },
+      },
+    )
+    return { section, onSetActive }
+  }
+
+  it('offers deactivation and a new purchase order for an active vendor', () => {
+    const { section, onSetActive } = vendorSection(true)
+    const ids = section!.items.map((item) => item.id)
+    expect(ids).toContain('vendor.newPurchaseOrder')
+    const toggle = section!.items.find((item) => item.id === 'vendor.toggleActive')
+    expect(toggle?.label).toBe('Deaktivieren')
+    toggle!.onSelect()
+    expect(onSetActive).toHaveBeenCalledWith('vendor-1', false)
+  })
+
+  it('offers reactivation and no new purchase order for an inactive vendor', () => {
+    const { section, onSetActive } = vendorSection(false)
+    expect(section!.items.map((item) => item.id)).not.toContain('vendor.newPurchaseOrder')
+    expect(section!.items.map((item) => item.id)).not.toContain('vendor.newPurchaseBill')
+    const toggle = section!.items.find((item) => item.id === 'vendor.toggleActive')
+    expect(toggle?.label).toBe('Aktivieren')
+    toggle!.onSelect()
+    expect(onSetActive).toHaveBeenCalledWith('vendor-1', true)
   })
 })
