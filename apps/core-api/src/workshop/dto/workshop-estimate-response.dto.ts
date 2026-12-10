@@ -119,6 +119,13 @@ export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty({ type: String, nullable: true })
   sent_at!: string | null;
 
+  @ApiProperty({
+    enum: ['EMAIL', 'IN_PERSON'],
+    nullable: true,
+    description: 'How the version reached the customer; null while a draft.',
+  })
+  sent_channel!: 'EMAIL' | 'IN_PERSON' | null;
+
   @ApiProperty({ type: String, nullable: true })
   valid_from!: string | null;
 
