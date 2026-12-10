@@ -44,18 +44,23 @@ function lineItemFields(order: OrderView, line: OrderLineView): string[] {
     serializeField('Unit', line.unit),
     serializeField('Id', line.id),
     serializeField('Number', line.sku),
-    jobView ? job(jobView) : serializeGroup('CustomerOrderJob', []),
+    // A line without a job (sales and branch orders) sends no CustomerOrderJob: autoscan reads an empty element as a
+    // job and rejects its missing Number.
+    jobView ? job(jobView) : '',
     serializeField('ReferenceNumber', ''),
     serializeField('AdditionalInfo', ''),
   ];
 }
 
-/** `UpdateCustomerOrderLineItem`'s `LineItem`: the base `CustomerOrderLineItem`. */
+/**
+ * `UpdateCustomerOrderLineItem`'s `LineItem`. The WSDL types it as the abstract `CustomerOrderLineItem`; autoscan only maps
+ * the concrete subtypes, so the element names its type with `xsi:type` and carries the full article line.
+ */
 export function serializeLineItem(
   order: OrderView,
   line: OrderLineView,
 ): string {
-  return serializeGroup('LineItem', lineItemFields(order, line));
+  return `<LineItem xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CustomerOrderArticleLineItem">${articleLineFields(order, line).join('')}</LineItem>`;
 }
 
 /** WSDL `LineItemStorageInfo`: a bin with the quantity that can be taken from it. */
@@ -108,16 +113,22 @@ export function serializeLineArticle(
       'TargetStorageCodes',
       targetStorageCodes.map((code) => serializeField('string', code)),
     ),
-    serializeGroup('LotTracking', [
-      serializeField('ExpirationDateMode', 'None'),
-    ]),
+    // No LotTracking element: autoscan treats any LotTracking (even ExpirationDateMode None) as a lot-tracked article.
     serializeGroup('Images', []),
     serializeGroup('ActualStorages', actualStorages),
   ]);
 }
 
 function articleLineItem(order: OrderView, line: OrderLineView): string {
-  return serializeGroup('CustomerOrderArticleLineItem', [
+  return serializeGroup(
+    'CustomerOrderArticleLineItem',
+    articleLineFields(order, line),
+  );
+}
+
+/** `CustomerOrderArticleLineItem` fields in WSDL order. */
+function articleLineFields(order: OrderView, line: OrderLineView): string[] {
+  return [
     ...lineItemFields(order, line),
     serializeGroup(
       'ActualStorageCodes',
@@ -131,7 +142,7 @@ function articleLineItem(order: OrderView, line: OrderLineView): string {
       line,
       line.storages.map((s) => storageInfo(s, line.unit)),
     ),
-  ]);
+  ];
 }
 
 /** Lines whose reservation waits for a requisition: shown, not issuable. */

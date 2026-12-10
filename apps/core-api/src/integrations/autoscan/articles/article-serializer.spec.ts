@@ -64,10 +64,15 @@ const view: ScannerArticleView = {
   ],
 };
 
-/** Exactly the WSDL sequence, in order, nothing missing and nothing extra. */
+/** The WSDL sequence, in order, nothing extra and every mandatory field present (deliberately omitted optional ones may be absent). */
 function conforms(node: unknown, type: string) {
   const def = types[type];
-  expect(Object.keys(node as Record<string, unknown>)).toEqual(def.sequence);
+  const keys = Object.keys(node as Record<string, unknown>);
+  expect(keys).toEqual(
+    def.sequence.filter(
+      (field) => def.mandatory.includes(field) || keys.includes(field),
+    ),
+  );
   for (const [field, allowed] of Object.entries(def.enums ?? {})) {
     expect(allowed).toContain((node as Record<string, string>)[field]);
   }
@@ -100,7 +105,7 @@ describe('article serializers (WSDL types)', () => {
       article.CustomerOrderReservations.CustomerOrderReservation,
       'CustomerOrderReservation',
     );
-    conforms(article.LotTracking, 'LotTracking');
+    expect(article.LotTracking).toBeUndefined();
     expect(article.AvailableQuantity).toBe('4.235');
     expect(article.Codes.Code.map((c: any) => c.Value)).toEqual([
       '4012345678901',
