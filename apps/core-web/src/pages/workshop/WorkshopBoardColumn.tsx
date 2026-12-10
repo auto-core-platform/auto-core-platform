@@ -11,7 +11,11 @@ import {
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
 import { boardSearchMatchOf } from './workshop-board-search'
-import { workshopBoardColumnClassName } from './workshop-board-column-styles'
+import {
+  workshopBoardColumnClassName,
+  workshopBoardCountBadgeClassName,
+  workshopBoardUnassignedColumnClassName,
+} from './workshop-board-column-styles'
 
 const WORKSHOP_BOARD_WAITING_COLUMN_ID = 'waiting'
 
@@ -67,12 +71,14 @@ function WorkshopBoardColumnHeader({
   label,
   count,
   isReassign,
+  isUnassigned,
   isWaiting,
   isMoveTarget,
 }: {
   label: string
   count: number
   isReassign: boolean
+  isUnassigned: boolean
   isWaiting: boolean
   isMoveTarget: boolean
 }) {
@@ -91,7 +97,10 @@ function WorkshopBoardColumnHeader({
         </InfoHint>
       )}
       {isMoveTarget && <Spinner className="size-3.5 text-muted-foreground" />}
-      <span className="text-xs font-medium rounded-full bg-border text-muted-foreground px-2 py-0.5 tabular-nums">
+      <span
+        data-testid={isUnassigned ? 'board-unassigned-count' : undefined}
+        className={workshopBoardCountBadgeClassName(isUnassigned && count > 0)}
+      >
         {count}
       </span>
     </div>
@@ -132,6 +141,7 @@ export function WorkshopBoardColumn({
 
   const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
+  const isUnassigned = id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
     <div
@@ -139,6 +149,8 @@ export function WorkshopBoardColumn({
       aria-busy={isMoveTarget || undefined}
       data-testid={`board-column-${boardColumnTestId(id)}`}
       className={`${workshopBoardColumnClassName} ${
+        isUnassigned ? `${workshopBoardUnassignedColumnClassName} ` : ''
+      }${
         isReassign
           ? 'border-2 border-foreground/40'
           : isOver
@@ -150,6 +162,7 @@ export function WorkshopBoardColumn({
         label={label}
         count={orders.length}
         isReassign={isReassign}
+        isUnassigned={isUnassigned}
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
