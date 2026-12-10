@@ -1,4 +1,4 @@
-import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
+import { useForm, type UseFormRegisterReturn, type UseFormReturn } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog'
@@ -12,7 +12,8 @@ import { QuickRegisterCustomerMatch, useQuickRegisterSubmit } from './QuickRegis
 import { QuickRegisterExistingVehicle } from './QuickRegisterExistingVehicle'
 
 /** Plate or VIN is enough: a walk-in without registration papers gives the plate only (AUT-1948). */
-const hasText = (value: string | undefined) => Boolean(value?.trim())
+const plateOrVinGiven = (plate: string | undefined, vin: string | undefined) =>
+    Boolean(plate?.trim() || vin?.trim())
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -61,6 +62,31 @@ function EmailField({ invalid, registration }: { invalid: boolean; registration:
     )
 }
 
+function PlateVinFields({ form }: { form: UseFormReturn<RegisterIntakePayload> }) {
+    const { t } = useTranslation('workshop')
+    const { register, getValues, formState: { errors } } = form
+    const invalid = Boolean(errors.plate)
+    const described = invalid ? 'plate-error' : undefined
+    return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+                <Label htmlFor="vin">{t('quickRegister.vin')}</Label>
+                <Input id="vin" aria-invalid={invalid} aria-describedby={described} {...register('vin', { deps: ['plate'] })} />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="plate">{t('quickRegister.plate')}</Label>
+                <Input
+                    id="plate"
+                    aria-invalid={invalid}
+                    aria-describedby={described}
+                    {...register('plate', { validate: (value) => plateOrVinGiven(value, getValues('vin')) })}
+                />
+                {invalid && <span id="plate-error" className="text-destructive text-xs">{t('quickRegister.plateOrVinRequired')}</span>}
+            </div>
+        </div>
+    )
+}
+
 function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmailInvalid: () => void) {
     if (hasEmailFieldError(error)) markEmailInvalid()
     else toast.error(t('quickRegister.error'))
@@ -68,12 +94,13 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
 
 export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
-    const { register, handleSubmit, reset, setError, watch, getValues, formState: { errors } } = useForm<RegisterIntakePayload>({
+    const form = useForm<RegisterIntakePayload>({
         defaultValues: {
             vin: defaultVin || '',
             year: new Date().getFullYear(),
         }
     })
+    const { register, handleSubmit, reset, setError, watch, formState: { errors } } = form
 
     const { isPending, candidate, existingVehicle, submit, choose, confirmOwnerChange, clearMatch } = useQuickRegisterSubmit({
         watch,
@@ -122,27 +149,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                     />
                 )}
                 <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                            <Label htmlFor="vin">{t('quickRegister.vin')}</Label>
-                            <Input
-                                id="vin"
-                                aria-invalid={Boolean(errors.plate)}
-                                aria-describedby={errors.plate ? 'plate-error' : undefined}
-                                {...register('vin', { deps: ['plate'] })}
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="plate">{t('quickRegister.plate')}</Label>
-                            <Input
-                                id="plate"
-                                aria-invalid={Boolean(errors.plate)}
-                                aria-describedby={errors.plate ? 'plate-error' : undefined}
-                                {...register('plate', { validate: (value) => hasText(value) || hasText(getValues('vin')) })}
-                            />
-                            {errors.plate && <span id="plate-error" className="text-destructive text-xs">{t('quickRegister.plateOrVinRequired')}</span>}
-                        </div>
-                    </div>
+                    <PlateVinFields form={form} />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                          <div className="space-y-2">
                             <Label htmlFor="make">{t('quickRegister.make')}</Label>

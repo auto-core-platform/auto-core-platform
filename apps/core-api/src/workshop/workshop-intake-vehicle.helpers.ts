@@ -320,6 +320,18 @@ function ownerDisplayName(
   return person || customer.company_name || '';
 }
 
+/** Same owner and same (or no) plate: nothing would change, so there is nothing to confirm. */
+function intakeChangesNothing(
+  existing: { customer_id: string | null; plate: string | null },
+  dto: RegisterIntakeDto,
+): boolean {
+  if (dto.customerId === undefined || dto.customerId !== existing.customer_id) {
+    return false;
+  }
+  const plate = normalizePlate(dto.plate);
+  return plate === null || plate === normalizePlate(existing.plate);
+}
+
 /**
  * An existing vehicle with this VIN (or, without a VIN, this plate) is never handed to another customer or re-plated silently:
  * without `confirmOwnerChange` the caller gets a 409 that names the vehicle and its owner.
@@ -350,13 +362,7 @@ export async function assertIntakeVinFreeOrConfirmed(
   if (!existing) {
     return;
   }
-  // Same owner and same (or no) plate: nothing would change, so there is nothing to confirm.
-  if (
-    dto.customerId !== undefined &&
-    dto.customerId === existing.customer_id &&
-    (normalizePlate(dto.plate) === null ||
-      normalizePlate(existing.plate) === normalizePlate(dto.plate))
-  ) {
+  if (intakeChangesNothing(existing, dto)) {
     return;
   }
   throw new ConflictException({
