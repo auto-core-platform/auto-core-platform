@@ -19,6 +19,7 @@ const kpiRow = (key: string, mechanic: string | null) => ({
   sold_hours: '142.25',
   labor_net_revenue: '12450.00',
   parts_net_revenue: '8120.50',
+  fees_net_revenue: '310.00',
   utilisation_percent: '82.19',
   productivity_percent: '108.17',
   closed_orders: 38,
@@ -31,12 +32,14 @@ const kpiReport = {
   meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, unassigned_orders: [], groupBy: 'mechanic' },
   parts_turnover: {
     issued_cost: '9120.00',
+    workshop_issued_cost: '7000.00',
+    counter_issued_cost: '2120.00',
     average_stock_value: '30400.00',
     turnover: '0.30',
     unvalued_stock_item_count: 0,
     slow_movers: [
-      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212 },
-      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null },
+      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212, last_receipt_date: '2026-01-15' },
+      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null, last_receipt_date: '2026-01-15' },
     ],
   },
 }
@@ -127,13 +130,28 @@ test.describe('Page content on a phone (AUT-752)', () => {
   }
 
   for (const width of PHONE_WIDTHS) {
-    test(`Werkstatt-KPIs tables scroll inside their card at ${width}px`, async ({ page }) => {
+    test(`Werkstatt-KPIs tables scroll inside their card at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
       await expect(page.getByText('BRK-0001')).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'Am Lager seit' })).toBeVisible()
+      await expect(page.getByRole('row', { name: /BRK-0001/ })).toContainText('15.01.2026')
+      const slowMoverRow = page.getByRole('row', { name: /BRK-0001/ })
+      const receiptCell = slowMoverRow.getByRole('cell', { name: '15.01.2026' })
+      await receiptCell.scrollIntoViewIfNeeded()
+      await expect(receiptCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-stocked-since-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      const issueCell = slowMoverRow.getByRole('cell', { name: '212' })
+      await issueCell.scrollIntoViewIfNeeded()
+      await expect(issueCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-last-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      for (const table of await page.locator('main table').all()) {
+      // AUT-1977: the labor table gives way to mechanic cards on narrow screens, so only visible tables are checked.
+      await expect(page.getByTestId('kpi-mechanic-cards')).toBeVisible()
+      const tables = await page.locator('main table:visible').all()
+      expect(tables.length, 'the parts table stays visible').toBeGreaterThan(0)
+      for (const table of tables) {
         // ui/table wraps every table in its own focusable scroll region.
         const scroller = table.locator('xpath=ancestor::*[@role="region"][1]')
         const box = await scroller.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))

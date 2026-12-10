@@ -1,4 +1,8 @@
-import { ImportEntityType, ImportJobStatus, ImportRowAction } from '@prisma/client';
+import {
+  ImportEntityType,
+  ImportJobStatus,
+  ImportRowAction,
+} from '@prisma/client';
 import { serializeImportJob } from './import-job.serializer.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import type { ImportJobTotals } from './import.types.js';
@@ -36,10 +40,7 @@ describe('ImportApplyDispatcher.annotateTechnicalErrors', () => {
   const c = setupImportCollaborators(h);
 
   function serializedJob(status: ImportJobStatus) {
-    return serializeImportJob(
-      importJobRecord({ status }) as never,
-      TOTALS,
-    );
+    return serializeImportJob(importJobRecord({ status }) as never, TOTALS);
   }
 
   it('counts only technical error rows of the tenant and job', async () => {
@@ -72,7 +73,10 @@ describe('ImportApplyDispatcher.annotateTechnicalErrors', () => {
   ])('leaves a %s job unchanged and reads no rows', async (_label, status) => {
     const job = serializedJob(status);
 
-    const annotated = await c.dispatcher.annotateTechnicalErrors(TENANT_ID, job);
+    const annotated = await c.dispatcher.annotateTechnicalErrors(
+      TENANT_ID,
+      job,
+    );
 
     expect(annotated).toEqual(job);
     expect(annotated.options.technical_error_rows).toBeUndefined();

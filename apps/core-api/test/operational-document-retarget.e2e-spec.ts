@@ -584,6 +584,7 @@ describe('Operational Document Retarget (e2e)', () => {
           vehicleId: scheduled.body.vehicle_id,
           odometer: 12000,
           fuelLevel: 60,
+          scheduledOrderId: scheduled.body.id,
         })
         .expect(201);
 

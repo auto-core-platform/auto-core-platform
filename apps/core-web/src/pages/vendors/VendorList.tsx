@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { useBrands } from '@/api/brands'
 import { VENDOR_BRAND_FILTER_FIELD, useVendorListState } from '@/api/vendor-list'
+import { vendorDeleteErrorMessage } from './vendor-delete-error'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -103,7 +104,7 @@ function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
             await deleteMutation.mutateAsync(id)
             toast.success(t('vendors.list.deleted'))
         } catch (error: unknown) {
-            const message = getErrorMessage(error, t('vendors.list.deleteFailed'))
+            const message = vendorDeleteErrorMessage(error, t)
             if (normalizeApiError(error)?.code === 'VENDOR_HAS_LINKED_RECORDS') {
                 toast.error(message, {
                     action: { label: t('vendors.list.deactivateInstead'), onClick: () => void deactivate(id) },

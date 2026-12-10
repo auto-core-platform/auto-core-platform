@@ -31,14 +31,16 @@ describe('ImportService - Supplier Price List', () => {
       })),
     };
     h.prisma.importJob.findFirst.mockImplementation(async () => state.job);
-    h.prisma.importJob.updateMany.mockImplementation(async ({ where, data }: any) => {
-      const expected = where?.status;
-      if (typeof expected === 'string' && state.job.status !== expected) {
-        return { count: 0 };
-      }
-      Object.assign(state.job, data);
-      return { count: 1 };
-    });
+    h.prisma.importJob.updateMany.mockImplementation(
+      async ({ where, data }: any) => {
+        const expected = where?.status;
+        if (typeof expected === 'string' && state.job.status !== expected) {
+          return { count: 0 };
+        }
+        Object.assign(state.job, data);
+        return { count: 1 };
+      },
+    );
     h.prisma.importJob.update.mockImplementation(async ({ data }: any) => {
       Object.assign(state.job, data);
       return state.job;
@@ -51,10 +53,13 @@ describe('ImportService - Supplier Price List', () => {
         return seq > minSeq && (!action || row.action === action);
       });
     });
-    h.prisma.importJobRow.findFirst = jest.fn(async () => state.rows.at(-1) ?? null);
+    h.prisma.importJobRow.findFirst = jest.fn(
+      async () => state.rows.at(-1) ?? null,
+    );
     h.prisma.importJobRow.count = jest.fn(async (args?: any) => {
       const action = args?.where?.action;
-      return state.rows.filter((row) => !action || row.action === action).length;
+      return state.rows.filter((row) => !action || row.action === action)
+        .length;
     });
     h.prisma.importJobRow.update.mockImplementation(async (args: any) => {
       const rowNo = args.where?.tenant_id_import_job_id_row_no?.row_no;
@@ -262,39 +267,40 @@ describe('ImportService - Supplier Price List', () => {
           totals_json: { rows: 2, create: 1, update: 1, skip: 0, error: 0 },
         },
         [
-        {
-          tenant_id: 'tenant-1',
-          import_job_id: 'job-1',
-          row_no: 1,
-          action: ImportRowAction.UPDATE,
-          entity_id: 'item-1',
-          external_id: 'ART-100',
-          normalized_json: {
-            supplier_article_no: 'ART-100',
-            price_jump_flagged: true,
-            cost_price: 100,
-            retail_price: 150,
-            rrp: 180,
+          {
+            tenant_id: 'tenant-1',
+            import_job_id: 'job-1',
+            row_no: 1,
+            action: ImportRowAction.UPDATE,
+            entity_id: 'item-1',
+            external_id: 'ART-100',
+            normalized_json: {
+              supplier_article_no: 'ART-100',
+              price_jump_flagged: true,
+              cost_price: 100,
+              retail_price: 150,
+              rrp: 180,
+            },
           },
-        },
-        {
-          tenant_id: 'tenant-1',
-          import_job_id: 'job-1',
-          row_no: 2,
-          action: ImportRowAction.CREATE,
-          entity_id: null,
-          external_id: 'ART-200',
-          normalized_json: {
-            supplier_article_no: 'ART-200',
-            description: 'New Oil Filter',
-            cost_price: 15,
-            retail_price: 25,
-            rrp: 30,
-            unit: 'pcs',
-            ean: '4000000000',
+          {
+            tenant_id: 'tenant-1',
+            import_job_id: 'job-1',
+            row_no: 2,
+            action: ImportRowAction.CREATE,
+            entity_id: null,
+            external_id: 'ART-200',
+            normalized_json: {
+              supplier_article_no: 'ART-200',
+              description: 'New Oil Filter',
+              cost_price: 15,
+              retail_price: 25,
+              rrp: 30,
+              unit: 'pcs',
+              ean: '4000000000',
+            },
           },
-        },
-      ]);
+        ],
+      );
 
       h.prisma.catalogItem.findFirst.mockResolvedValue({
         id: 'item-1',
@@ -393,21 +399,21 @@ describe('ImportService - Supplier Price List', () => {
           totals_json: { rows: 1, create: 0, update: 1, skip: 0, error: 0 },
         },
         [
-        {
-          tenant_id: 'tenant-1',
-          import_job_id: 'job-idempotent',
-          row_no: 1,
-          action: ImportRowAction.UPDATE,
-          entity_id: 'item-1',
-          external_id: 'ART-100',
-          normalized_json: {
-            supplier_article_no: 'ART-100',
-            price_jump_flagged: false,
-            cost_price: 50, // same as DB
-            retail_price: 80, // same as DB
-            rrp: 100,
+          {
+            tenant_id: 'tenant-1',
+            import_job_id: 'job-idempotent',
+            row_no: 1,
+            action: ImportRowAction.UPDATE,
+            entity_id: 'item-1',
+            external_id: 'ART-100',
+            normalized_json: {
+              supplier_article_no: 'ART-100',
+              price_jump_flagged: false,
+              cost_price: 50, // same as DB
+              retail_price: 80, // same as DB
+              rrp: 100,
+            },
           },
-        },
         ],
       );
 
@@ -467,20 +473,20 @@ describe('ImportService - Supplier Price List', () => {
           totals_json: { rows: 1, create: 0, update: 1, skip: 0, error: 0 },
         },
         [
-        {
-          tenant_id: 'tenant-1',
-          import_job_id: 'job-accepted-rows',
-          row_no: 5,
-          action: ImportRowAction.UPDATE,
-          entity_id: 'item-1',
-          external_id: 'ART-500',
-          normalized_json: {
-            supplier_article_no: 'ART-500',
-            price_jump_flagged: true,
-            cost_price: 150,
-            retail_price: 250,
+          {
+            tenant_id: 'tenant-1',
+            import_job_id: 'job-accepted-rows',
+            row_no: 5,
+            action: ImportRowAction.UPDATE,
+            entity_id: 'item-1',
+            external_id: 'ART-500',
+            normalized_json: {
+              supplier_article_no: 'ART-500',
+              price_jump_flagged: true,
+              cost_price: 150,
+              retail_price: 250,
+            },
           },
-        },
         ],
       );
 
@@ -573,7 +579,10 @@ describe('ImportService - Supplier Price List', () => {
         },
       });
 
-      const arrangeApply = (jobId: string, rows: Array<Record<string, unknown>>) => {
+      const arrangeApply = (
+        jobId: string,
+        rows: Array<Record<string, unknown>>,
+      ) => {
         bindApplyJob(
           {
             id: jobId,
@@ -584,8 +593,9 @@ describe('ImportService - Supplier Price List', () => {
             options_json: { vendor_id: 'vendor-1' },
             totals_json: {
               rows: rows.length,
-              create: rows.filter((row) => row.action === ImportRowAction.CREATE)
-                .length,
+              create: rows.filter(
+                (row) => row.action === ImportRowAction.CREATE,
+              ).length,
               update: 0,
               skip: rows.filter((row) => row.action === ImportRowAction.SKIP)
                 .length,
@@ -758,7 +768,6 @@ describe('ImportService - Supplier Price List', () => {
         ).toBe(true);
         serializeSpy.mockRestore();
       });
-
     });
   });
 });

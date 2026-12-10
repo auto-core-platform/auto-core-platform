@@ -50,19 +50,23 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, [])
   await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
+  await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
-    if (route.request().method() !== 'POST') return route.fallback()
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+    }
     return route.fulfill({ status: createStatus, contentType: 'application/json', body: JSON.stringify(createBody) })
   })
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto(`/vehicles/${vehicle.id}`)
   await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).first().click()
-  const dialog = page.getByRole('dialog', { name: deWorkshop.startService.title })
-  await dialog.getByLabel(deWorkshop.startService.odometer).fill('12000')
-  await dialog.getByLabel(deWorkshop.startService.fuelLevel).fill('50')
-  await dialog.getByRole('button', { name: deWorkshop.startService.submit }).click()
+  const dialog = page.getByRole('dialog', { name: deWorkshop.orderIntake.title })
+  await expect(dialog.getByText(/Skoda Fabia/).first()).toBeVisible()
+  await dialog.getByLabel(deWorkshop.orderIntake.odometerPlaceholder).fill('12000')
+  await dialog.getByLabel(deWorkshop.orderIntake.fuelPlaceholder).fill('50')
+  await dialog.getByRole('button', { name: deWorkshop.orderIntake.createOrder }).click()
   return dialog
 }
 
@@ -78,6 +82,8 @@ test.describe('Service starten with an open order (AUT-1792)', () => {
     })
     await expect(dialog.getByText('WO-2026-0009').first()).toBeVisible()
     const open = dialog.getByRole('button', { name: deWorkshop.orderIntake.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0009') })
+    await expect(open).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByTestId('intake-conflict')).toBeInViewport()
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut1792-start-service-active-order-de-375', {
       body: await page.screenshot(),
@@ -94,7 +100,6 @@ test.describe('Service starten with an open order (AUT-1792)', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('button', { name: /WO-/ })).toHaveCount(0)
     await expect(page.getByText(deErrors.codes.HTTP_500, { exact: true })).toBeVisible()
-    await expect(page.getByText(deWorkshop.startService.error, { exact: true })).toHaveCount(0)
     await testInfo.attach('aut1792-start-service-other-error-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

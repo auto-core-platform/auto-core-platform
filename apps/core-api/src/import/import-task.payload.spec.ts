@@ -1,4 +1,7 @@
-import { signImportTaskPayload, verifyImportTaskPayload } from './import-task.payload.js';
+import {
+  signImportTaskPayload,
+  verifyImportTaskPayload,
+} from './import-task.payload.js';
 
 describe('import task payload', () => {
   it('round-trips a signed worker payload', () => {

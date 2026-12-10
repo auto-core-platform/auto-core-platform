@@ -247,6 +247,10 @@
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."
       },
+      "orderShortages": {
+        "label": "Order missing parts",
+        "description": "Order open parts requests from workshop orders."
+      },
       "createEstimate": {
         "label": "New estimate",
         "description": "Pick customer and vehicle, then add items."

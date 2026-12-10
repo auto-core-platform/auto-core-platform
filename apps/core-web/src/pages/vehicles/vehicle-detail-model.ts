@@ -97,10 +97,6 @@ export function getVehicleTitle(vehicle: VehicleDetailResponse, fallback: string
   return formatVehicleLabel(vehicle) || vehicle.plate || fallback
 }
 
-export function getVehicleDescription(vehicle: VehicleDetailResponse) {
-  const base = formatVehicleLabel(vehicle)
-  return vehicle.plate ? `${base} (${vehicle.plate})` : base
-}
 
 /** First registration date as `YYYY-MM-DD` for date inputs and the NoVA preview. */
 export function getFirstRegistrationDate(vehicle: VehicleDetailResponse) {
