@@ -19,6 +19,7 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { findIntakeCustomerMatch } from './workshop-intake-customer-match.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import {
   VEHICLE_IDENTITY_RESET,
@@ -225,8 +226,8 @@ function isSameCustomerName(
   );
 }
 
-/** The email belongs to a customer with another name: the client must pick explicitly (AUT-1943). */
-function emailMatchConflict(customer: EmailMatchCandidate): ConflictException {
+/** An existing customer matches by email (AUT-1943), phone or name (AUT-1945): the client must pick explicitly. */
+function matchConflict(customer: EmailMatchCandidate): ConflictException {
   return new ConflictException({
     code: EMAIL_MATCH_CODE,
     message: 'A customer with this email already exists under another name.',
@@ -263,8 +264,15 @@ export async function computeCustomerId(
       } else if (isSameCustomerName(existingCustomer, dto)) {
         return existingCustomer.id;
       } else {
-        throw emailMatchConflict(existingCustomer);
+        throw matchConflict(existingCustomer);
       }
+    }
+  }
+
+  if (!dto.createNewCustomer) {
+    const match = await findIntakeCustomerMatch(prisma, tenantId, dto);
+    if (match) {
+      throw matchConflict(match);
     }
   }
 
