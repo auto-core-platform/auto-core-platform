@@ -43948,6 +43948,9 @@
           "parts_net_revenue": {
             "type": "string"
           },
+          "fees_net_revenue": {
+            "type": "string"
+          },
           "utilisation_percent": {
             "type": "string",
             "nullable": true
@@ -43978,6 +43981,7 @@
           "sold_hours",
           "labor_net_revenue",
           "parts_net_revenue",
+          "fees_net_revenue",
           "utilisation_percent",
           "productivity_percent",
           "closed_orders",

@@ -52,6 +52,7 @@ type MetricAccumulator = {
   soldHours: Prisma.Decimal;
   laborRevenue: Prisma.Decimal;
   partsRevenue: Prisma.Decimal;
+  feesRevenue: Prisma.Decimal;
   revenue: Prisma.Decimal;
   closedOrders: number;
   openEntries: number;
@@ -219,6 +220,7 @@ function createAccumulator(
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
     partsRevenue: new Prisma.Decimal(0),
+    feesRevenue: new Prisma.Decimal(0),
     revenue: new Prisma.Decimal(0),
     closedOrders: 0,
     openEntries: 0,
@@ -244,6 +246,7 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     sold_hours: value.soldHours.toFixed(2),
     labor_net_revenue: value.laborRevenue.toFixed(2),
     parts_net_revenue: value.partsRevenue.toFixed(2),
+    fees_net_revenue: value.feesRevenue.toFixed(2),
     utilisation_percent:
       calculateUtilisation(value.clockedHours, availableHours)?.toFixed(2) ??
       null,
@@ -265,12 +268,10 @@ function decimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
 }
 
 const invoiceItemSelect = {
-  catalog_item_id: true,
-  description: true,
+  workshop_task_line_item_id: true,
   quantity: true,
   unit_price: true,
   line_total: true,
-  revenue_group_name: true,
 } satisfies Prisma.InvoiceItemSelect;
 
 function workshopOrderSelect(tenantId: string) {
@@ -285,9 +286,8 @@ function workshopOrderSelect(tenantId: string) {
           line_items: {
             where: { tenant_id: tenantId },
             select: {
+              id: true,
               type: true,
-              catalog_item_id: true,
-              description: true,
               quantity: true,
             },
           },
@@ -316,6 +316,7 @@ type InvoiceAmounts = {
   soldHours: Prisma.Decimal;
   laborRevenue: Prisma.Decimal;
   partsRevenue: Prisma.Decimal;
+  feesRevenue: Prisma.Decimal;
 };
 
 type InvoiceTotals = InvoiceAmounts & {
@@ -324,10 +325,8 @@ type InvoiceTotals = InvoiceAmounts & {
   creditedNet: Prisma.Decimal;
 };
 
-type LineTypeIndex = {
-  byLine: Map<string, WorkshopLineItemType>;
-  bySource: Map<string, WorkshopLineItemType | null>;
-};
+/** Workshop line id -> line type: the stable origin of an invoice line. */
+type LineTypeIndex = Map<string, WorkshopLineItemType>;
 
 function rangeLabel(query: WorkshopKpiReportQueryDto): string {
   return `${query.from}–${query.to}`;
@@ -528,56 +527,87 @@ function addOpenEntries(
 }
 
 function indexLineTypes(tasks: ReportOrder['tasks']): LineTypeIndex {
-  const index: LineTypeIndex = { byLine: new Map(), bySource: new Map() };
+  const index: LineTypeIndex = new Map();
   for (const task of tasks) {
-    for (const line of task.line_items) {
-      const sourceKey = `${line.catalog_item_id ?? ''}|${line.description}`;
-      index.byLine.set(`${sourceKey}|${line.quantity.toString()}`, line.type);
-      if (!index.bySource.has(sourceKey)) {
-        index.bySource.set(sourceKey, line.type);
-      } else if (index.bySource.get(sourceKey) !== line.type) {
-        // The same source booked as labor and part: let the revenue group decide.
-        index.bySource.set(sourceKey, null);
-      }
-    }
+    for (const line of task.line_items) index.set(line.id, line.type);
   }
   return index;
 }
 
+function emptyAmounts(): InvoiceAmounts {
+  return {
+    soldHours: new Prisma.Decimal(0),
+    laborRevenue: new Prisma.Decimal(0),
+    partsRevenue: new Prisma.Decimal(0),
+    feesRevenue: new Prisma.Decimal(0),
+  };
+}
+
+type ClassifiableLine = { workshop_task_line_item_id: string | null };
+
+/**
+ * Type of an invoice line from the workshop line it references; never from text or
+ * revenue group. Lines without a workshop line (manual lines) count as parts.
+ */
 function invoiceLineType(
-  item: ReportInvoice['items'][number],
+  item: ClassifiableLine,
   index: LineTypeIndex,
 ): WorkshopLineItemType {
-  const sourceKey = `${item.catalog_item_id ?? ''}|${item.description}`;
   return (
-    index.byLine.get(`${sourceKey}|${item.quantity.toString()}`) ??
-    index.bySource.get(sourceKey) ??
-    (item.revenue_group_name?.toLowerCase().includes('labor')
-      ? WorkshopLineItemType.LABOR
-      : WorkshopLineItemType.PART)
+    (item.workshop_task_line_item_id
+      ? index.get(item.workshop_task_line_item_id)
+      : undefined) ?? WorkshopLineItemType.PART
   );
+}
+
+function addLine(
+  amounts: InvoiceAmounts,
+  type: WorkshopLineItemType,
+  net: Prisma.Decimal,
+  hours: Prisma.Decimal,
+): void {
+  if (type === WorkshopLineItemType.LABOR) {
+    amounts.laborRevenue = amounts.laborRevenue.plus(net);
+    amounts.soldHours = amounts.soldHours.plus(hours);
+  } else if (type === WorkshopLineItemType.FEE) {
+    amounts.feesRevenue = amounts.feesRevenue.plus(net);
+  } else {
+    amounts.partsRevenue = amounts.partsRevenue.plus(net);
+  }
+}
+
+/** Scales the revenue split to the document net (overall discount); fees take the rounding rest. */
+function scaleToDocumentNet(
+  amounts: InvoiceAmounts,
+  documentNet: Prisma.Decimal,
+): InvoiceAmounts {
+  const lineSum = amounts.laborRevenue
+    .plus(amounts.partsRevenue)
+    .plus(amounts.feesRevenue);
+  if (lineSum.isZero() || lineSum.equals(documentNet)) return amounts;
+  const factor = documentNet.dividedBy(lineSum);
+  const laborRevenue = amounts.laborRevenue.mul(factor);
+  const partsRevenue = amounts.partsRevenue.mul(factor);
+  return {
+    soldHours: amounts.soldHours,
+    laborRevenue,
+    partsRevenue,
+    feesRevenue: documentNet.minus(laborRevenue).minus(partsRevenue),
+  };
 }
 
 function invoiceAmounts(
   items: ReportInvoice['items'],
   tasks: ReportOrder['tasks'],
+  documentNet: Prisma.Decimal,
 ): InvoiceAmounts {
   const index = indexLineTypes(tasks);
-  const amounts: InvoiceAmounts = {
-    soldHours: new Prisma.Decimal(0),
-    laborRevenue: new Prisma.Decimal(0),
-    partsRevenue: new Prisma.Decimal(0),
-  };
+  const amounts = emptyAmounts();
   for (const item of items) {
     const lineNet = item.line_total ?? item.quantity.mul(item.unit_price);
-    if (invoiceLineType(item, index) === WorkshopLineItemType.LABOR) {
-      amounts.laborRevenue = amounts.laborRevenue.plus(lineNet);
-      amounts.soldHours = amounts.soldHours.plus(item.quantity);
-    } else {
-      amounts.partsRevenue = amounts.partsRevenue.plus(lineNet);
-    }
+    addLine(amounts, invoiceLineType(item, index), lineNet, item.quantity);
   }
-  return amounts;
+  return scaleToDocumentNet(amounts, documentNet);
 }
 
 function laborHoursByMechanic(
@@ -615,6 +645,7 @@ function addInvoiceAmounts(
   target.revenue = target.revenue.plus(revenue);
   target.laborRevenue = target.laborRevenue.plus(amounts.laborRevenue);
   target.partsRevenue = target.partsRevenue.plus(amounts.partsRevenue);
+  target.feesRevenue = target.feesRevenue.plus(amounts.feesRevenue);
   target.closedOrders += orderDelta;
 }
 
@@ -646,6 +677,7 @@ function addInvoiceToMechanics(
         ),
         laborRevenue: amounts.laborRevenue.mul(mechanicShare),
         partsRevenue: amounts.partsRevenue.mul(mechanicShare),
+        feesRevenue: amounts.feesRevenue.mul(mechanicShare),
       },
       decimal(totalNet).mul(mechanicShare),
       orderDelta,
@@ -665,6 +697,7 @@ function addInvoices(
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
     partsRevenue: new Prisma.Decimal(0),
+    feesRevenue: new Prisma.Decimal(0),
   };
   for (const invoice of invoices) {
     const order = invoice.workshop_order;
@@ -679,10 +712,15 @@ function addInvoices(
         ? 0
         : 1;
     const laborByMechanic = laborHoursByMechanic(buckets, order);
-    const amounts = invoiceAmounts(invoice.items, order.tasks);
+    const amounts = invoiceAmounts(
+      invoice.items,
+      order.tasks,
+      invoice.total_net,
+    );
     totals.soldHours = totals.soldHours.plus(amounts.soldHours);
     totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
     totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
@@ -706,6 +744,7 @@ function negateAmounts(amounts: InvoiceAmounts): InvoiceAmounts {
     soldHours: amounts.soldHours.neg(),
     laborRevenue: amounts.laborRevenue.neg(),
     partsRevenue: amounts.partsRevenue.neg(),
+    feesRevenue: amounts.feesRevenue.neg(),
   };
 }
 
@@ -716,25 +755,16 @@ function creditNoteAmounts(credit: ReportCreditNote): InvoiceAmounts {
   const originals = new Map(
     credit.original_invoice.items.map((item) => [item.id, item]),
   );
-  const amounts: InvoiceAmounts = {
-    soldHours: new Prisma.Decimal(0),
-    laborRevenue: new Prisma.Decimal(0),
-    partsRevenue: new Prisma.Decimal(0),
-  };
+  const amounts = emptyAmounts();
   for (const item of credit.items) {
     const original = originals.get(item.original_invoice_item_id);
     if (!original) continue;
     const net = new Prisma.Decimal(
       (item.snapshot as { net?: string | number } | null)?.net ?? 0,
     );
-    if (invoiceLineType(original, index) === WorkshopLineItemType.LABOR) {
-      amounts.laborRevenue = amounts.laborRevenue.plus(net);
-      amounts.soldHours = amounts.soldHours.plus(item.quantity);
-    } else {
-      amounts.partsRevenue = amounts.partsRevenue.plus(net);
-    }
+    addLine(amounts, invoiceLineType(original, index), net, item.quantity);
   }
-  return amounts;
+  return scaleToDocumentNet(amounts, credit.total_net);
 }
 
 /** Date (ISO) on which the finalized credits of an invoice first reach its net, per invoice id. */
@@ -787,6 +817,7 @@ function addCreditNotes(
     totals.soldHours = totals.soldHours.plus(amounts.soldHours);
     totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
     totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
     totals.creditedNet = totals.creditedNet.plus(totalNet);
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
@@ -826,6 +857,7 @@ function totalRow(
       total.soldHours = total.soldHours.plus(row.soldHours);
       total.laborRevenue = total.laborRevenue.plus(row.laborRevenue);
       total.partsRevenue = total.partsRevenue.plus(row.partsRevenue);
+      total.feesRevenue = total.feesRevenue.plus(row.feesRevenue);
       total.revenue = total.revenue.plus(row.revenue);
       total.closedOrders += row.closedOrders;
       total.openEntries += row.openEntries;
@@ -849,6 +881,7 @@ function totalRow(
       )?.toFixed(2) ?? null,
     labor_net_revenue: invoiceTotals.laborRevenue.toFixed(2),
     parts_net_revenue: invoiceTotals.partsRevenue.toFixed(2),
+    fees_net_revenue: invoiceTotals.feesRevenue.toFixed(2),
     average_net_revenue_per_order: orderCount
       ? totalInvoiceRevenue.dividedBy(orderCount).toFixed(2)
       : null,

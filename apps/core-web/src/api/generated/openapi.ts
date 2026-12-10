@@ -13250,6 +13250,7 @@ export interface components {
             sold_hours: string;
             labor_net_revenue: string;
             parts_net_revenue: string;
+            fees_net_revenue: string;
             utilisation_percent: string | null;
             productivity_percent: string | null;
             closed_orders: number;

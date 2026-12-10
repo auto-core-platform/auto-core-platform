@@ -107,6 +107,7 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
       <TableCell>{number(row.sold_hours, '', missing)}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
+      <TableCell>{money(row.fees_net_revenue, missing)}</TableCell>
       <TableCell>{number(row.utilisation_percent, ' %', missing)}</TableCell>
       <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
@@ -119,9 +120,9 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
 function LaborBody({ report, isLoading, missing }: { report: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
   const { t } = useTranslation(['reports', 'common'])
 
-  if (isLoading) return <TableSkeleton cols={12} />
+  if (isLoading) return <TableSkeleton cols={13} />
   const rows = report ? [...report.data, report.totals] : []
-  if (!report?.data.length) return <EmptyRow colSpan={12}>{t('workshopKpi.laborPerformance.empty')}</EmptyRow>
+  if (!report?.data.length) return <EmptyRow colSpan={13}>{t('workshopKpi.laborPerformance.empty')}</EmptyRow>
 
   return rows.map((row) => (
     <TableRow key={row.key}>
@@ -149,6 +150,7 @@ export function LaborPerformanceCard({
       t('workshopKpi.laborPerformance.columns.sold'),
       t('workshopKpi.laborPerformance.columns.laborNet'),
       t('workshopKpi.laborPerformance.columns.partsNet'),
+      t('workshopKpi.laborPerformance.columns.feesNet'),
       t('workshopKpi.laborPerformance.columns.utilisation'),
       t('workshopKpi.laborPerformance.columns.productivity'),
       t('workshopKpi.laborPerformance.columns.orders'),
