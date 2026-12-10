@@ -73,6 +73,9 @@ vi.mock('@dnd-kit/core', () => {
   return {
     DndContext,
     DragOverlay,
+    MeasuringStrategy: { Always: 'always' },
+    pointerWithin: () => [],
+    rectIntersection: () => [],
     MouseSensor: function MouseSensor() {},
     TouchSensor: function TouchSensor() {},
     KeyboardSensor: function KeyboardSensor() {},
