@@ -28,6 +28,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   bookingRequestActionId,
@@ -44,6 +45,7 @@ import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/Resch
 import { type RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { BookingRequestDoneTab, useHistoryView } from './BookingRequestHistory'
 import { contactHref } from '@/components/contact/contact-href'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
@@ -403,6 +405,7 @@ function RejectDialog({
 
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
+  const view = useHistoryView()
   const navigate = useNavigate()
   const access = useActionAccess()
   const requests = useBookingRequests()
@@ -461,7 +464,22 @@ export default function BookingRequestsPage() {
         }
       />
 
-      <RequestList requests={requests} items={items} buttonProps={buttonProps} />
+      <Tabs value={view.tab} onValueChange={view.setTab}>
+        <TabsList>
+          <TabsTrigger value="open" className="max-md:min-h-11">
+            {t('bookingRequests.tabOpen')}
+          </TabsTrigger>
+          <TabsTrigger value="done" className="max-md:min-h-11">
+            {t('bookingRequests.tabDone')}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="open" className="mt-4">
+          <RequestList requests={requests} items={items} buttonProps={buttonProps} />
+        </TabsContent>
+        <TabsContent value="done" className="mt-4 space-y-4">
+          <BookingRequestDoneTab q={view.q} draft={view.draft} onDraft={view.setDraft} />
+        </TabsContent>
+      </Tabs>
 
       <AcceptDialog
         target={acceptTarget}
@@ -473,7 +491,7 @@ export default function BookingRequestsPage() {
         selectedId={flow.customerId}
         onSelect={flow.setCustomerId}
         onCancel={flow.close}
-        onConfirm={() => void flow.confirm()}
+        onConfirm={() => acceptTarget && void flow.confirm(acceptTarget.slotStartAt)}
       />
       <RejectDialog
         target={rejectTarget}

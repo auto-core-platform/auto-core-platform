@@ -14,6 +14,7 @@ import { formatDate } from '@/lib/format'
 import { describeVendorEmailError, vendorEmailSchema } from './vendor-email-field'
 import type { PurchaseInvoiceStatus, PurchaseOrderStatus, Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
+import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
 export type VendorPurchaseOrderSummary = {
   id: string
@@ -89,6 +90,14 @@ export function VendorContactCard({
   onDismissField: (field: VendorField) => void
 }) {
   const { t } = useTranslation(['finance', 'common'])
+  const nameSchema = vendorTextSchema(VENDOR_NAME_MAX_LENGTH, {
+    required: t('vendors.dialog.errors.nameRequired', { ns: 'finance' }),
+    tooLong: t('vendors.dialog.errors.nameTooLong', { ns: 'finance', max: VENDOR_NAME_MAX_LENGTH }),
+  })
+  const accountNumberSchema = vendorTextSchema(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, {
+    required: t('vendors.dialog.errors.accountNumberRequired', { ns: 'finance' }),
+    tooLong: t('vendors.dialog.errors.accountNumberTooLong', { ns: 'finance', max: VENDOR_ACCOUNT_NUMBER_MAX_LENGTH }),
+  })
   const emailInvalid = t('vendors.detail.emailInvalid', { ns: 'finance' })
   const emailSchema = useMemo(() => vendorEmailSchema(emailInvalid), [emailInvalid])
   const describeEmailError = useMemo(() => describeVendorEmailError(emailInvalid), [emailInvalid])
@@ -116,6 +125,8 @@ export function VendorContactCard({
           <InlineEdit
             value={vendor.name}
             onSave={(nextValue) => onSaveField('name', nextValue)}
+            schema={nameSchema}
+            maxLength={VENDOR_NAME_MAX_LENGTH}
             placeholder={t('vendors.detail.vendorNamePlaceholder', { ns: 'finance' })}
             emptyText={t('vendors.detail.addVendorName', { ns: 'finance' })}
             ariaLabel={t('vendors.detail.vendorNameAria', { ns: 'finance' })}
@@ -141,6 +152,8 @@ export function VendorContactCard({
             <InlineEdit
               value={vendor.account_number}
               onSave={(nextValue) => onSaveField('account_number', nextValue)}
+              schema={accountNumberSchema}
+              maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
               placeholder={t('vendors.detail.accountNumberPlaceholder', { ns: 'finance' })}
               emptyText={t('vendors.detail.addAccountNumber', { ns: 'finance' })}
               ariaLabel={t('vendors.detail.accountNumberAria', { ns: 'finance' })}
