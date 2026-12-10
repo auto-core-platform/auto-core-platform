@@ -10,18 +10,28 @@ type ReportQueryState = {
   from: string
   to: string
   page: number
+  sortQuery: { sort?: string }
+  searchQuery: { q?: string }
 }
 
-/** Site scope plus both paged report queries; the filters double as the CSV export filters. */
-export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, page }: ReportQueryState) {
-  const scope = useReportSiteScope()
-  const ageExportFilters: AgeExportFilters = {
-    siteId: scope.siteId,
+/** Active age-report filters; "ALL" means no filter. */
+function buildAgeFilters(
+  { bucket, inventoryRole, stockStatus }: { bucket: string; inventoryRole: string; stockStatus: string },
+  extra: AgeExportFilters,
+): AgeExportFilters {
+  return {
+    ...extra,
     ...(bucket !== 'ALL' ? { bucket: bucket as VehicleStockAgeBucket } : {}),
     ...(inventoryRole !== 'ALL' ? { inventory_role: inventoryRole } : {}),
     ...(stockStatus !== 'ALL' ? { stock_status: stockStatus } : {}),
   }
-  const marginExportFilters = { from, to, siteId: scope.siteId }
+}
+
+/** Site scope plus both paged report queries; the filters double as the CSV export filters. */
+export function useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, from, to, page, sortQuery, searchQuery }: ReportQueryState) {
+  const scope = useReportSiteScope()
+  const ageExportFilters = buildAgeFilters({ bucket, inventoryRole, stockStatus }, { siteId: scope.siteId, ...sortQuery, ...searchQuery })
+  const marginExportFilters = { from, to, siteId: scope.siteId, ...sortQuery }
   const ageReport = useVehicleStockAgeReport({ page, limit: 25, ...ageExportFilters })
   const marginReport = useVehicleStockMarginReport({ page, limit: 25, ...marginExportFilters })
   return { scope, ageExportFilters, marginExportFilters, ageReport, marginReport }

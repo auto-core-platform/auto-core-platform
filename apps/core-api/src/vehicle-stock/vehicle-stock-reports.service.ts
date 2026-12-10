@@ -30,6 +30,16 @@ import {
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import {
+  AGE_REPORT_SORT_FIELDS,
+  MARGIN_REPORT_SORT_FIELDS,
+  pageIdsByValue,
+  parseReportSort,
+  reorderByIds,
+  type AgeReportSortField,
+  type MarginReportSortField,
+  type ReportSort,
+} from './vehicle-stock-reports.sort.js';
 
 const DEALER_ROLES = [
   VehicleInventoryRole.USED,
@@ -148,8 +158,67 @@ function stockReceivedWindow(
 }
 
 /** Plain equality for one site keeps the single-site queries unchanged. */
-function siteFilter(siteIds: string[]): string | { in: string[] } {
+type SiteFilter = string | { in: string[] };
+
+function siteFilter(siteIds: string[]): SiteFilter {
   return siteIds.length === 1 ? siteIds[0] : { in: siteIds };
+}
+
+/** Strips whitespace and separators so "W 123-AB", "w123ab" and "W-123AB" are one key (same as the stock list). */
+function compactSearchKey(term: string): string {
+  return term.replace(/[\s.-]+/g, '');
+}
+
+/** Case-insensitive search in plate (via `plate_normalized`), VIN, make and model. */
+function vehicleSearchFilter(q?: string): Prisma.VehicleWhereInput {
+  const term = q?.trim();
+  if (!term) return {};
+  const compact = compactSearchKey(term);
+  const contains = (value: string) => ({
+    contains: value,
+    mode: 'insensitive' as const,
+  });
+  return {
+    OR: [
+      ...(compact
+        ? [{ plate_normalized: { contains: compact.toUpperCase() } }]
+        : []),
+      { vin: contains(term) },
+      ...(compact && compact !== term ? [{ vin: contains(compact) }] : []),
+      { make: contains(term) },
+      { model: contains(term) },
+    ],
+  };
+}
+
+function ageOrderBy(
+  sort?: ReportSort<AgeReportSortField>,
+): Prisma.VehicleOrderByWithRelationInput[] {
+  const tieBreak = { id: 'asc' as const };
+  if (sort?.field === 'cost_basis') {
+    return [
+      { stock_cost_basis: { sort: sort.direction, nulls: 'last' } },
+      tieBreak,
+    ];
+  }
+  // Longer in stock means an earlier stock-in date, so the direction flips.
+  const receivedDirection = sort?.direction === 'asc' ? 'desc' : 'asc';
+  return [
+    { stock_received_at: { sort: receivedDirection, nulls: 'last' } },
+    tieBreak,
+  ];
+}
+
+function marginOrderBy(
+  sort?: ReportSort<MarginReportSortField>,
+): Prisma.VehicleSaleOrderByWithRelationInput[] {
+  const dateDirection =
+    sort?.field === 'invoice_date' ? sort.direction : 'desc';
+  return [
+    { invoice: { date: dateDirection } },
+    { createdAt: 'desc' },
+    { id: 'asc' },
+  ];
 }
 
 function asDecimal(value: Prisma.Decimal | null | undefined): Prisma.Decimal {
@@ -169,6 +238,14 @@ function averageDifference(
     return null;
   }
   return first.sub(second).toDecimalPlaces(2).toFixed(2);
+}
+
+function averagePercentValue(
+  margin: Prisma.Decimal,
+  salePrice: Prisma.Decimal,
+): Prisma.Decimal | null {
+  if (salePrice.isZero()) return null;
+  return calculateMarginPercent(margin, salePrice);
 }
 
 function averageOf(
@@ -253,6 +330,26 @@ function askingFigures(vehicle: AskingFiguresVehicle) {
   return { asking, profit };
 }
 
+/** Listing of the current purchase cycle; its price is the asking price shown in the report. */
+function currentListingSelect(tenantId: string, siteId: SiteFilter) {
+  return {
+    where: { tenant_id: tenantId, status: VehiclePurchaseStatus.RECEIVED },
+    orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
+    take: 1,
+    select: {
+      listings: {
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          price_gross_eur: { not: null },
+        },
+        take: 1,
+        select: { price_gross_eur: true, vat_display: true },
+      },
+    },
+  } satisfies Prisma.Vehicle$purchasesArgs;
+}
+
 @Injectable()
 export class VehicleStockReportsService {
   constructor(
@@ -277,6 +374,84 @@ export class VehicleStockReportsService {
     return [siteId];
   }
 
+  /** Page ids ordered by the latest draft sale price; vehicles without a draft sort last. */
+  private async askingPricePageIds(
+    where: Prisma.VehicleWhereInput,
+    siteId: SiteFilter,
+    sort: ReportSort<AgeReportSortField>,
+    skip: number,
+    limit: number,
+  ): Promise<string[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vehicles = await this.prisma.vehicle.findMany({
+      where,
+      select: {
+        id: true,
+        sales: {
+          where: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            status: VehicleSaleStatus.DRAFT,
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { sale_price: true },
+        },
+        purchases: currentListingSelect(tenantId, siteId),
+      },
+    });
+    return pageIdsByValue(
+      vehicles.map((vehicle) => ({
+        id: vehicle.id,
+        value:
+          pickAskingPrice(
+            vehicle.purchases[0]?.listings[0]?.price_gross_eur,
+            vehicle.sales[0]?.sale_price,
+          )?.price ?? null,
+      })),
+      sort.direction,
+      skip,
+      limit,
+    );
+  }
+
+  /** Page ids ordered by gross margin (EUR or %); sales with an unknown cost basis sort last. */
+  private async marginPageIds(
+    where: Prisma.VehicleSaleWhereInput,
+    tenantId: string,
+    siteId: SiteFilter,
+    partialCredits: ReadonlyMap<string, Prisma.Decimal>,
+    sort: ReportSort<MarginReportSortField>,
+    skip: number,
+    limit: number,
+  ): Promise<string[]> {
+    const sales = await this.prisma.vehicleSale.findMany({
+      where: { AND: [where], tenant_id: tenantId, site_id: siteId },
+      select: {
+        id: true,
+        cost_basis_snapshot: true,
+        invoice: { select: { id: true, total_net: true } },
+      },
+    });
+    return pageIdsByValue(
+      sales.map((sale) => {
+        const cost = sale.cost_basis_snapshot;
+        const net = sale.invoice?.total_net.sub(
+          partialCredits.get(sale.invoice.id) ?? 0,
+        );
+        const margin = cost && net ? calculateGrossMargin(net, cost) : null;
+        const value =
+          sort.field === 'gross_margin_percent' && margin && net
+            ? averagePercentValue(margin, net)
+            : margin;
+        return { id: sale.id, value };
+      }),
+      sort.direction,
+      skip,
+      limit,
+    );
+  }
+
   async stockAge(params: VehicleStockAgeReportParams) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.resolveReportSiteIds(params.siteId);
@@ -296,6 +471,7 @@ export class VehicleStockReportsService {
         : {}),
       ...(params.stock_status ? { stock_status: params.stock_status } : {}),
       ...stockReceivedWindow(params.stockReceivedFrom, params.stockReceivedTo),
+      ...vehicleSearchFilter(params.q),
     };
     const where: Prisma.VehicleWhereInput = {
       ...baseWhere,
@@ -312,8 +488,13 @@ export class VehicleStockReportsService {
       '91_180',
       'over_180',
     ] as const;
+    const sort = parseReportSort(params.sort, AGE_REPORT_SORT_FIELDS);
+    const pageIds =
+      sort?.field === 'asking_price'
+        ? await this.askingPricePageIds(where, siteId, sort, skip, limit)
+        : undefined;
     const [
-      vehicles,
+      foundVehicles,
       total,
       summary,
       bucketCountEntries,
@@ -322,7 +503,7 @@ export class VehicleStockReportsService {
       totalsDates,
     ] = await Promise.all([
       this.prisma.vehicle.findMany({
-        where,
+        where: pageIds ? { AND: [where, { id: { in: pageIds } }] } : where,
         include: {
           location: { select: { id: true, name: true, site_id: true } },
           sales: {
@@ -335,32 +516,10 @@ export class VehicleStockReportsService {
             take: 1,
             select: { sale_price: true },
           },
-          purchases: {
-            where: {
-              tenant_id: tenantId,
-              status: VehiclePurchaseStatus.RECEIVED,
-            },
-            orderBy: [{ received_at: 'desc' }, { createdAt: 'desc' }],
-            take: 1,
-            select: {
-              listings: {
-                where: {
-                  tenant_id: tenantId,
-                  site_id: siteId,
-                  price_gross_eur: { not: null },
-                },
-                take: 1,
-                select: { price_gross_eur: true, vat_display: true },
-              },
-            },
-          },
+          purchases: currentListingSelect(tenantId, siteId),
         },
-        orderBy: [
-          { stock_received_at: { sort: 'asc', nulls: 'last' } },
-          { id: 'asc' },
-        ],
-        skip,
-        take: limit,
+        orderBy: ageOrderBy(sort),
+        ...(pageIds ? {} : { skip, take: limit }),
       }),
       this.prisma.vehicle.count({ where }),
       this.prisma.vehicle.aggregate({
@@ -396,6 +555,9 @@ export class VehicleStockReportsService {
         select: { stock_received_at: true },
       }),
     ]);
+    const vehicles = pageIds
+      ? reorderByIds(foundVehicles, pageIds)
+      : foundVehicles;
     const bucketCounts = Object.fromEntries(bucketCountEntries) as Record<
       (typeof bucketNames)[number],
       number
@@ -530,8 +692,21 @@ export class VehicleStockReportsService {
       ...saleWhere,
       cost_basis_snapshot: { not: null },
     };
+    const sort = parseReportSort(params.sort, MARGIN_REPORT_SORT_FIELDS);
+    const pageIds =
+      sort && sort.field !== 'invoice_date'
+        ? await this.marginPageIds(
+            saleWhere,
+            tenantId,
+            siteId,
+            credits.partialById,
+            sort,
+            skip,
+            limit,
+          )
+        : undefined;
     const [
-      sales,
+      foundSales,
       count,
       knownSnapshotCount,
       saleTotals,
@@ -539,7 +714,11 @@ export class VehicleStockReportsService {
       invoiceTotalsWithSnapshot,
     ] = await Promise.all([
       this.prisma.vehicleSale.findMany({
-        where: saleWhere,
+        where: {
+          ...saleWhere,
+          site_id: siteId,
+          ...(pageIds ? { id: { in: pageIds } } : {}),
+        },
         include: {
           invoice: {
             select: {
@@ -557,13 +736,8 @@ export class VehicleStockReportsService {
             select: { company_name: true, first_name: true, last_name: true },
           },
         },
-        orderBy: [
-          { invoice: { date: 'desc' } },
-          { createdAt: 'desc' },
-          { id: 'asc' },
-        ],
-        skip,
-        take: limit,
+        orderBy: marginOrderBy(sort),
+        ...(pageIds ? {} : { skip, take: limit }),
       }),
       this.prisma.vehicleSale.count({ where: saleWhere }),
       this.prisma.vehicleSale.count({
@@ -592,6 +766,7 @@ export class VehicleStockReportsService {
         _sum: { total_net: true },
       }),
     ]);
+    const sales = pageIds ? reorderByIds(foundSales, pageIds) : foundSales;
     const costTotal = asDecimal(saleTotals._sum.cost_basis_snapshot);
     const netTotal = asDecimal(invoiceTotalsWithSnapshot._sum.total_net).sub(
       credits.partialWithSnapshot,

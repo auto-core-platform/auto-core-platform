@@ -163,8 +163,8 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.salesInvoices} element={<Lazy.InvoiceListPage />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['finance']} />}>
-                <Route path={APP_ROUTE_PATHS.vendors} element={<Lazy.VendorList />} />
-                <Route path={APP_ROUTE_PATHS.vendorDetail} element={<Lazy.VendorDetail />} />
+                <Route path={APP_ROUTE_PATHS.vendors} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vendorDetail} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrders} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<RequirePermission anyOf={['purchase.order.create']}><Lazy.PurchaseOrderCreate /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDetail} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderDetail /></RequirePermission>} />

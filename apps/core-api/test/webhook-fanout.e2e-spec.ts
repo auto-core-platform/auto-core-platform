@@ -348,20 +348,34 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
       const second = await appendEvent();
       const start = new Date();
 
-      await tick(start);
+      // The simulated clock moves with real time, and the runner reads it after the send: a retry is due
+      // `delay` after tick time plus the real time the tick took. Measure that time to bound the wait.
+      const timedTick = async (at: Date) => {
+        const startedAt = Date.now();
+        await tick(at);
+        return Date.now() - startedAt;
+      };
+      let tickMs = await timedTick(start);
       await tick(start);
       await tick(new Date(start.getTime() + 5_000));
       expect(sent(target.host)).toHaveLength(1);
 
       let now = start;
       let head = (await deliveries(target.id))[0];
+      // No retry is due after the 24 h mark of the first attempt (nextAttemptAt). With high jitter the sum of
+      // the delays passes that mark, and the last retry is moved forward to it: its wait is then shorter.
+      const mark = head.first_attempt_at!.getTime() + WEBHOOK_RETRY_WINDOW_MS;
       for (let attempt = 1; attempt < WEBHOOK_MAX_ATTEMPTS; attempt += 1) {
         const base = WEBHOOK_RETRY_DELAYS_MS[attempt - 1];
-        const wait = head.next_attempt_at.getTime() - now.getTime();
-        expect(wait).toBeGreaterThanOrEqual(Math.round(base * 0.9) - 1);
-        expect(wait).toBeLessThanOrEqual(Math.round(base * 1.1) + 1);
+        const due = head.next_attempt_at.getTime();
+        const wait = due - now.getTime();
+        expect(due).toBeLessThanOrEqual(mark);
+        if (due < mark) {
+          expect(wait).toBeGreaterThanOrEqual(Math.round(base * 0.9) - 1);
+        }
+        expect(wait).toBeLessThanOrEqual(Math.round(base * 1.1) + 1 + tickMs);
         now = head.next_attempt_at;
-        await tick(now);
+        tickMs = await timedTick(now);
         head = (await deliveries(target.id))[0];
       }
 
