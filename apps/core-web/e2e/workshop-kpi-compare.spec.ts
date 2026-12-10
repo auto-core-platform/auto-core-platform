@@ -73,11 +73,8 @@ test.describe('AUT-1978: KPI report comparison', () => {
     expect(requests.map((q) => `${q.get('from')}..${q.get('to')}`)).toContain('2026-10-01..2026-10-31')
     await expect(visibleDelta(page, 'kpi-delta-laborNet').first()).toHaveText(/^= €\s0,00$/)
     expect(errors).toEqual([])
-    const card = page.locator('div.rounded-xl').filter({ hasText: 'Arbeitsleistung' }).first()
-    await card.scrollIntoViewIfNeeded()
-    await testInfo.attach('aut1978-compare-previous-rows-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    await visibleDelta(page, 'kpi-delta-sold').first().scrollIntoViewIfNeeded()
-    await testInfo.attach('aut1978-compare-previous-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    // Full page: range line, total tiles with deltas and the mechanic card with deltas in one image.
+    await testInfo.attach('aut1978-compare-previous-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN comparison is Vorjahr THEN the request asks the same range one year earlier', async ({ page }, testInfo) => {
