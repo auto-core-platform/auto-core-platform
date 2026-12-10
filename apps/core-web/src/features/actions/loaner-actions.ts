@@ -211,7 +211,7 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
     }),
     bookingAction(t, {
       id: ENTITY_ACTION_IDS.loanerBookingProtocol,
-      permission: 'loaner.booking.read',
+      permission: 'loaner.booking.hand_over',
       kind: 'navigate',
       label: t('registryActions.loanerProtocol'),
       icon: FileText,
@@ -308,7 +308,7 @@ export function createLoanerBookingPrintAction(
     kind: 'run',
     label: t('registryActions.loanerPrint'),
     icon: Printer,
-    isAllowed: (access) => can(access, 'loaner.booking.read'),
+    isAllowed: (access) => can(access, 'loaner.booking.hand_over'),
     isEnabled: () => true,
     run: () => window.print(),
   }
