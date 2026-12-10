@@ -40,6 +40,11 @@ export function formatStatusLabel(status: string): string {
   })
 }
 
+/** Pickerl status label (`enums:pickerlStatus.<VALUE>`): there OVERDUE reads "Abgelaufen", not the shared "Überfällig". */
+export function formatPickerlStatusLabel(status: string): string {
+  return enumsT()(`pickerlStatus.${status}`, { defaultValue: formatStatusLabel(status) })
+}
+
 /**
  * Localized label for a tyre set wire value. Tyre-set wording lives in `enums:tyreSetStatus.*`
  * (its NEW means "not racked yet"); values without a tyre-set key fall back to `enums:status.*`.

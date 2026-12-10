@@ -5377,6 +5377,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/{id}/pickerl-hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleController_hidePickerlVehicle"];
+        delete: operations["VehicleController_unhidePickerlVehicle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicles/capped-count": {
         parameters: {
             query?: never;
@@ -10221,7 +10237,7 @@ export interface components {
             pickerl_task_status?: string | null;
         };
         /** @enum {string} */
-        PickerlDueStatus: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+        PickerlDueStatus: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
         PickerlWarningDto: {
             code: string;
             message: string;
@@ -10251,6 +10267,16 @@ export interface components {
              */
             due_month: string | null;
             status: components["schemas"]["PickerlDueStatus"];
+            /**
+             * @description Last day the sticker is still tolerated (YYYY-MM-DD, 2027 cap included); null while UNKNOWN
+             * @example 2026-12-31
+             */
+            latest_valid_until?: string | null;
+            /**
+             * @description Days left until latest_valid_until; set only while DUE_SOON or IN_GRACE
+             * @example 25
+             */
+            days_remaining?: number | null;
             rule_id: string;
             warnings: components["schemas"]["PickerlWarningDto"][];
             /**
@@ -10316,6 +10342,15 @@ export interface components {
             /** @description Workshop order that already carries the campaign task. */
             workshop_order_id: string | null;
         };
+        /** @enum {string} */
+        PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
+        PickerlHiddenDto: {
+            reason: components["schemas"]["PickerlHideReason"];
+            note: string | null;
+            /** Format: date-time */
+            hidden_at: string;
+            hidden_by: string | null;
+        };
         VehicleResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -10375,6 +10410,8 @@ export interface components {
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -12423,6 +12460,8 @@ export interface components {
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -12486,6 +12525,8 @@ export interface components {
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -15621,6 +15662,10 @@ export interface components {
             actor_name: string | null;
             phone_consent_allowed: boolean;
         };
+        HidePickerlVehicleDto: {
+            reason: components["schemas"]["PickerlHideReason"];
+            note?: string;
+        };
         VehiclePaginatedResponseDto: {
             data: components["schemas"]["VehicleListItemDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -15822,6 +15867,8 @@ export interface components {
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
+        OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
+        /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
         /**
          * @description Why the notice was closed without a workshop order.
@@ -15862,11 +15909,30 @@ export interface components {
             updatedAt: string;
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
         };
+        OpenVehicleNoticeActionDto: {
+            external_ref: string | null;
+            type: components["schemas"]["VehicleActionNoticeType"];
+            title: string;
+            /** Format: date */
+            due_date: string | null;
+            /** @description Vehicles affected: all states. */
+            total: number;
+            /** @description Open and not yet planned. */
+            open: number;
+            /** @description Open with a planned workshop order. */
+            planned: number;
+            done: number;
+            dismissed: number;
+        };
         OpenVehicleNoticesResponseDto: {
             data: components["schemas"]["OpenVehicleNoticeItemDto"][];
             total: number;
             page: number;
             limit: number;
+            /** @description Counts per action over all states, tenant-scoped. Finished actions are left out unless state is DONE/DISMISSED; capped at 50. */
+            actions: components["schemas"]["OpenVehicleNoticeActionDto"][];
+            /** @description Number of actions before the cap. */
+            actions_total: number;
         };
         VehicleNoticeResponseDto: {
             id: string;
@@ -27581,6 +27647,10 @@ export interface operations {
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 limit?: number;
                 page?: number;
+                /** @description Search in plate, VIN, make and model */
+                q?: string;
+                /** @description Sort as field:direction, e.g. cost_basis:desc */
+                sort?: "cost_basis:asc" | "cost_basis:desc" | "days_in_stock:asc" | "days_in_stock:desc" | "asking_price:asc" | "asking_price:desc";
                 stock_status?: "IN_STOCK" | "RESERVED" | "IN_PREP";
             };
             header?: never;
@@ -27606,6 +27676,8 @@ export interface operations {
                 from: string;
                 limit?: number;
                 page?: number;
+                /** @description Sort as field:direction, e.g. cost_basis:desc */
+                sort?: "invoice_date:asc" | "invoice_date:desc" | "gross_margin_eur:asc" | "gross_margin_eur:desc" | "gross_margin_percent:asc" | "gross_margin_percent:desc";
                 to: string;
             };
             header?: never;
@@ -29999,14 +30071,16 @@ export interface operations {
     VehicleController_findPickerlDue: {
         parameters: {
             query?: {
-                contacted?: "yes" | "no" | "older_than";
+                contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
+                hidden?: "only";
                 page?: number;
                 /** @description Larger values are clamped to 50. */
                 pageSize?: number;
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
-                status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+                status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
             header?: never;
@@ -30028,11 +30102,11 @@ export interface operations {
     VehicleController_exportPickerlDue: {
         parameters: {
             query?: {
-                contacted?: "yes" | "no" | "older_than";
+                contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
-                status?: "OK" | "DUE_SOON" | "OVERDUE" | "UNKNOWN";
+                status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
                 window?: 30 | 60 | 90;
             };
             header?: never;
@@ -30092,6 +30166,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PickerlContactLogResponseDto"];
                 };
+            };
+        };
+    };
+    VehicleController_hidePickerlVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HidePickerlVehicleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerlHiddenDto"];
+                };
+            };
+        };
+    };
+    VehicleController_unhidePickerlVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -30551,6 +30669,8 @@ export interface operations {
     VehicleNoticeController_listOpen: {
         parameters: {
             query?: {
+                /** @description Exact campaign code of one action (summary row click). */
+                action_ref?: string;
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;
@@ -30559,6 +30679,8 @@ export interface operations {
                 page?: number;
                 /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
                 search?: string;
+                /** @description OPEN = open and not planned, PLANNED = open with a workshop order, DONE, DISMISSED. Omitted = open incl. planned. */
+                state?: components["schemas"]["OpenVehicleNoticeState"];
                 type?: components["schemas"]["VehicleActionNoticeType"];
             };
             header?: never;

@@ -49,7 +49,7 @@ function BankHistory({ vendorId }: { vendorId: string }) {
 }
 
 /** IBAN and BIC of a vendor (AUT-1828). Invalid values are shown at the field; every change lands in the audit log. */
-export function VendorBankCard({ vendor }: { vendor: Vendor }) {
+export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation(['finance', 'errors'])
   const updateVendor = useUpdateVendor()
   const [draft, setDraft] = useState<Draft>({ iban: formatIban(vendor.iban), bic: vendor.bic ?? '' })
@@ -101,6 +101,7 @@ export function VendorBankCard({ vendor }: { vendor: Vendor }) {
                 id={`vendor-${field}`}
                 className='max-sm:min-h-11'
                 autoComplete='off'
+                readOnly={!canEdit}
                 value={draft[field]}
                 placeholder={placeholder}
                 aria-invalid={errors[field] ? true : undefined}
@@ -114,9 +115,11 @@ export function VendorBankCard({ vendor }: { vendor: Vendor }) {
               )}
             </div>
           ))}
-          <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-            {t('vendors.detail.bank.save', { ns: 'finance' })}
-          </Button>
+          {canEdit && (
+            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
+              {t('vendors.detail.bank.save', { ns: 'finance' })}
+            </Button>
+          )}
         </form>
         <BankHistory vendorId={vendor.id} />
       </CardContent>

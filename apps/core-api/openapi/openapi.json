@@ -13437,6 +13437,33 @@
             }
           },
           {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Search in plate, VIN, make and model",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort as field:direction, e.g. cost_basis:desc",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cost_basis:asc",
+                "cost_basis:desc",
+                "days_in_stock:asc",
+                "days_in_stock:desc",
+                "asking_price:asc",
+                "asking_price:desc"
+              ]
+            }
+          },
+          {
             "name": "stock_status",
             "required": false,
             "in": "query",
@@ -13501,6 +13528,23 @@
               "maximum": 90071992547410,
               "default": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Sort as field:direction, e.g. cost_basis:desc",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "invoice_date:asc",
+                "invoice_date:desc",
+                "gross_margin_eur:asc",
+                "gross_margin_eur:desc",
+                "gross_margin_percent:asc",
+                "gross_margin_percent:desc"
+              ]
             }
           },
           {
@@ -17613,7 +17657,9 @@
               "enum": [
                 "yes",
                 "no",
-                "older_than"
+                "older_than",
+                "no_answer",
+                "declined"
               ]
             }
           },
@@ -17624,6 +17670,18 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "hidden",
+            "required": false,
+            "in": "query",
+            "description": "Without it hidden vehicles are left out. \"only\" lists just the hidden ones.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "only"
+              ]
             }
           },
           {
@@ -17665,6 +17723,7 @@
               "enum": [
                 "OK",
                 "DUE_SOON",
+                "IN_GRACE",
                 "OVERDUE",
                 "UNKNOWN"
               ]
@@ -17714,7 +17773,9 @@
               "enum": [
                 "yes",
                 "no",
-                "older_than"
+                "older_than",
+                "no_answer",
+                "declined"
               ]
             }
           },
@@ -17746,6 +17807,7 @@
               "enum": [
                 "OK",
                 "DUE_SOON",
+                "IN_GRACE",
                 "OVERDUE",
                 "UNKNOWN"
               ]
@@ -17844,6 +17906,67 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/pickerl-hide": {
+      "post": {
+        "operationId": "VehicleController_hidePickerlVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HidePickerlVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerlHiddenDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleController_unhidePickerlVehicle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -18613,6 +18736,15 @@
         "operationId": "VehicleNoticeController_listOpen",
         "parameters": [
           {
+            "name": "action_ref",
+            "required": false,
+            "in": "query",
+            "description": "Exact campaign code of one action (summary row click).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "external_ref",
             "required": false,
             "in": "query",
@@ -18658,6 +18790,15 @@
             "description": "Licence plate (any spelling), VIN part or customer name (first and last name in any order).",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "description": "OPEN = open and not planned, PLANNED = open with a workshop order, DONE, DISMISSED. Omitted = open incl. planned.",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeState"
             }
           },
           {
@@ -33156,6 +33297,7 @@
         "enum": [
           "OK",
           "DUE_SOON",
+          "IN_GRACE",
           "OVERDUE",
           "UNKNOWN"
         ]
@@ -33240,6 +33382,18 @@
                 "$ref": "#/components/schemas/PickerlDueStatus"
               }
             ]
+          },
+          "latest_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last day the sticker is still tolerated (YYYY-MM-DD, 2027 cap included); null while UNKNOWN",
+            "example": "2026-12-31"
+          },
+          "days_remaining": {
+            "type": "number",
+            "nullable": true,
+            "description": "Days left until latest_valid_until; set only while DUE_SOON or IN_GRACE",
+            "example": 25
           },
           "rule_id": {
             "type": "string"
@@ -33508,6 +33662,45 @@
           "workshop_order_id"
         ]
       },
+      "PickerlHideReason": {
+        "type": "string",
+        "enum": [
+          "DEREGISTERED",
+          "SOLD_OR_OTHER_KEEPER",
+          "OTHER_WORKSHOP",
+          "CUSTOMER_DECLINED"
+        ]
+      },
+      "PickerlHiddenDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHideReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "hidden_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hidden_by": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "hidden_at",
+          "hidden_by"
+        ]
+      },
       "VehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -33710,6 +33903,16 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
           },
           "custom_fields": {
             "type": "object",
@@ -40829,6 +41032,16 @@
           "phone_consent_allowed": {
             "type": "boolean"
           },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -41043,6 +41256,16 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
           },
           "custom_fields": {
             "type": "object",
@@ -51965,6 +52188,25 @@
           "phone_consent_allowed"
         ]
       },
+      "HidePickerlVehicleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHideReason"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "VehiclePaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -52617,6 +52859,15 @@
           "RECALL"
         ]
       },
+      "OpenVehicleNoticeState": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "PLANNED",
+          "DONE",
+          "DISMISSED"
+        ]
+      },
       "VehicleNoticeStatus": {
         "type": "string",
         "enum": [
@@ -52776,6 +53027,59 @@
           "vehicle"
         ]
       },
+      "OpenVehicleNoticeActionDto": {
+        "type": "object",
+        "properties": {
+          "external_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleActionNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "total": {
+            "type": "number",
+            "description": "Vehicles affected: all states."
+          },
+          "open": {
+            "type": "number",
+            "description": "Open and not yet planned."
+          },
+          "planned": {
+            "type": "number",
+            "description": "Open with a planned workshop order."
+          },
+          "done": {
+            "type": "number"
+          },
+          "dismissed": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "external_ref",
+          "type",
+          "title",
+          "due_date",
+          "total",
+          "open",
+          "planned",
+          "done",
+          "dismissed"
+        ]
+      },
       "OpenVehicleNoticesResponseDto": {
         "type": "object",
         "properties": {
@@ -52793,13 +53097,26 @@
           },
           "limit": {
             "type": "number"
+          },
+          "actions": {
+            "description": "Counts per action over all states, tenant-scoped. Finished actions are left out unless state is DONE/DISMISSED; capped at 50.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeActionDto"
+            }
+          },
+          "actions_total": {
+            "type": "number",
+            "description": "Number of actions before the cap."
           }
         },
         "required": [
           "data",
           "total",
           "page",
-          "limit"
+          "limit",
+          "actions",
+          "actions_total"
         ]
       },
       "VehicleNoticeResponseDto": {

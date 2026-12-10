@@ -72,7 +72,12 @@
     "seller": "Seller",
     "noOrigin": "No purchase recorded",
     "listingLoadFailed": "Price not loadable",
-    "kindValues": {"USED": "Used", "NEW": "New", "DEMO": "Demo", "CUSTOMER": "Customer vehicle"},
+    "kindValues": {
+      "USED": "Used",
+      "NEW": "New",
+      "DEMO": "Demo",
+      "CUSTOMER": "Customer vehicle"
+    },
     "loading": "Loading stock vehicle...",
     "loadFailed": "Stock vehicle could not be loaded.",
     "noVin": "No VIN",
@@ -419,7 +424,15 @@
       "grossMarginPercent": "Gross margin (%)",
       "daysToSell": "Days to sell",
       "marginTaxation": "Margin taxation"
-    }
+    },
+    "sortBy": "Sort by {{column}}",
+    "searchLabel": "Search vehicles",
+    "searchPlaceholder": "Plate, VIN, make",
+    "searchNoResults": "No vehicle matches the search.",
+    "sortLabel": "Sort",
+    "sortDefault": "Default order",
+    "sortHighest": "{{column}}: highest first",
+    "sortLowest": "{{column}}: lowest first"
   },
   "listing": {
     "title": "Edit listing",
