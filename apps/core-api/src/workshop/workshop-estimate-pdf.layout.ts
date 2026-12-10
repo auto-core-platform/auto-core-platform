@@ -429,6 +429,7 @@ function buildLegalSection(
 }
 
 /** Full document for the body pages. The branded header and footer are separate templates. */
+const PREVIEW_PAGE_CLASS = 'preview-page';
 const DRAFT_WATERMARK_STYLE = `.draft-watermark{position:fixed;top:45%;left:0;right:0;text-align:center;transform:rotate(-30deg);font-size:96pt;font-weight:700;letter-spacing:8pt;color:rgba(160,160,160,.28);pointer-events:none;z-index:1000}`;
 
 /** Repeats on every printed page, so an unsent preview can never pass for the frozen document. */
@@ -493,24 +494,27 @@ export function buildWorkshopEstimateHtmlPreview(
     escape,
     { draftWatermark: true },
   );
+  // The document head already carries the fonts, so the header and footer fragments need not repeat them.
   const header = buildWorkshopEstimateHeaderTemplate(
     snapshot,
     logoDataUrl,
     escape,
-    fontFaceCss,
   );
-  const footer = buildWorkshopEstimateFooterTemplate(
-    snapshot,
-    escape,
-    fontFaceCss,
-  ).replace(
-    /<span class="pageNumber"><\/span> \/ <span class="totalPages"><\/span>/,
+  const footer = buildWorkshopEstimateFooterTemplate(snapshot, escape).replace(
+    / · <span class="pageNumber"><\/span> \/ <span class="totalPages"><\/span>/,
     '',
   );
+  // The PDF prints the body inside 16mm page margins. The bands keep the full width, the content gets the margin.
   return document
-    .replace('</head>', '<style>html,body{background:#fff}</style></head>')
-    .replace(/<body>\n/, `<body>\n${header}\n`)
-    .replace('</body>', `${footer}\n</body>`);
+    .replace(
+      '</head>',
+      `<style>html,body{background:#fff}.${PREVIEW_PAGE_CLASS}{padding:0 16mm}</style></head>`,
+    )
+    .replace(
+      /<body>\n/,
+      `<body>\n${header}\n<main class="${PREVIEW_PAGE_CLASS}">\n`,
+    )
+    .replace('</body>', `</main>\n${footer}\n</body>`);
 }
 
 /** Page header on every page: frozen band, logo (when pinned) and the header text. */

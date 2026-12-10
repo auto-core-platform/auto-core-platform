@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
@@ -5,17 +7,11 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 const ORDER_ID = 'order-est-preview'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
 const PREVIEW = /\/api\/workshop\/estimates\/v1\/preview(\?.*)?$/
-/** Shaped like the API output: customer view of the draft with the watermark on top (the real markup is covered by the API layout spec). */
-const PREVIEW_HTML = `<!doctype html><html lang="de-AT"><head><meta charset="utf-8"><style>
-html,body{background:#fff;font-family:sans-serif;color:#111;margin:0;padding:24px}
-.draft-watermark{position:fixed;top:40%;left:0;right:0;text-align:center;transform:rotate(-30deg);font-size:96px;font-weight:700;color:rgba(160,160,160,.35)}
-table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
-</style></head><body><div class="draft-watermark" aria-hidden="true">ENTWURF</div>
-<h1>Kostenvoranschlag</h1><p>KV-2026-0005 · Version 1</p>
-<table><tr><th>Position</th><th>Menge</th><th>Preis</th></tr>
-<tr><td>Arbeitszeit Bremsenservice</td><td>1,5</td><td>€ 114,00 netto</td></tr>
-<tr><td>Bremsbeläge vorne</td><td>1</td><td>€ 62,00 netto</td></tr></table>
-<p><strong>Gesamt brutto: € 211,20</strong></p></body></html>`
+/**
+ * Real output of the API's buildWorkshopEstimateHtmlPreview for a sample draft (a core-api layout spec keeps the file
+ * in sync), so the screenshot shows the actual customer view.
+ */
+const PREVIEW_HTML = readFileSync(path.join(import.meta.dirname, 'fixtures', 'workshop-estimate-preview.html'), 'utf8')
 
 function draftEstimate() {
   return {
@@ -130,7 +126,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await expect(frame).toBeVisible()
     await expect(frame).toHaveAttribute('sandbox', '')
     await expect(page.frameLocator('[data-testid="estimate-preview-frame"]').getByText('ENTWURF')).toBeVisible()
-    await expect(page.frameLocator('[data-testid="estimate-preview-frame"]').getByText('Bremsbeläge vorne')).toBeVisible()
+    await expect(page.frameLocator('[data-testid="estimate-preview-frame"]').getByText('Ölwechsel')).toBeVisible()
     expect(previewRequests).toBe(1)
     await testInfo.attach('estimate-draft-preview-open-de-1280', {
       body: await page.screenshot(),

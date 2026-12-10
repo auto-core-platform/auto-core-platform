@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CustomerType, WorkshopLineItemType } from '@prisma/client';
 import { escapeHtml } from '../common/pdf/pdf-layout.js';
 import {
@@ -20,7 +22,26 @@ import {
 const FONT_CSS = '/* font fixture */';
 const LOGO_URL = 'data:image/png;base64,AAAA';
 
+/** Real preview output for the web e2e screenshot (fonts left out to keep it small). Regenerate with UPDATE_PREVIEW_FIXTURE=1. */
+const PREVIEW_FIXTURE = resolve(
+  process.cwd(),
+  '../core-web/e2e/fixtures/workshop-estimate-preview.html',
+);
+
 describe('workshop estimate PDF layout', () => {
+  it('keeps the e2e preview fixture identical to the real preview output', () => {
+    const html = buildWorkshopEstimateHtmlPreview(
+      buildEstimateSnapshot(),
+      null,
+      '',
+      escapeHtml,
+    );
+    if (process.env.UPDATE_PREVIEW_FIXTURE === '1') {
+      writeFileSync(PREVIEW_FIXTURE, html);
+    }
+    expect(readFileSync(PREVIEW_FIXTURE, 'utf8')).toBe(html);
+  });
+
   it('marks only the preview with the draft watermark, in the document language', () => {
     const de = buildEstimateSnapshot();
     const en = buildEstimateSnapshot({ documentLocale: 'en' });
@@ -50,6 +71,13 @@ describe('workshop estimate PDF layout', () => {
     expect(html).toContain('KV-2026-0001 · Version 1');
     expect(html).not.toContain('class="pageNumber"');
     expect(html.trimEnd().endsWith('</html>')).toBe(true);
+    // Same side margin as the PDF page; the bands stay outside of it and the fonts are not repeated.
+    expect(html).toContain('.preview-page{padding:0 16mm}');
+    expect(html.indexOf('<main class="preview-page">')).toBeGreaterThan(
+      html.indexOf(LOGO_URL),
+    );
+    expect(html.split(FONT_CSS).length - 1).toBe(1);
+    expect(html).not.toMatch(/Version 1 · <\/span>/);
   });
 
   it('prints the title, the estimate number and version, and the exact expiry', () => {
