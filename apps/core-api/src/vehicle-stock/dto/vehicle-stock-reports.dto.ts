@@ -7,14 +7,34 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsString,
+  Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import type { VehicleStockAgeBucket } from '../vehicle-stock-reports.math.js';
+import {
+  AGE_REPORT_SORT_FIELDS,
+  MARGIN_REPORT_SORT_FIELDS,
+  sortPattern,
+} from '../vehicle-stock-reports.sort.js';
+
+/** One site UUID, or `ALL` for every site the caller is authorized for. */
+const REPORT_SITE_PATTERN =
+  /^(ALL|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 const MAX_REPORT_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / 100) + 1;
 
 export class VehicleStockAgeReportQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Site UUID, or ALL for every authorized site. Default: active site.',
+  })
+  @IsOptional()
+  @Matches(REPORT_SITE_PATTERN)
+  siteId?: string;
+
   @ApiPropertyOptional({ enum: ['USED', 'NEW', 'DEMO'] })
   @IsOptional()
   @IsIn(['USED', 'NEW', 'DEMO'])
@@ -38,6 +58,26 @@ export class VehicleStockAgeReportQueryDto {
     OVER_NINETY: 'over_90',
   })
   bucket?: VehicleStockAgeBucket | 'over_90';
+
+  @ApiPropertyOptional({
+    description: 'Sort as field:direction, e.g. cost_basis:desc',
+    enum: AGE_REPORT_SORT_FIELDS.flatMap((field) => [
+      `${field}:asc`,
+      `${field}:desc`,
+    ]),
+  })
+  @IsOptional()
+  @Matches(sortPattern(AGE_REPORT_SORT_FIELDS))
+  sort?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 100,
+    description: 'Search in plate, VIN, make and model',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_REPORT_PAGE, default: 1 })
   @IsOptional()
@@ -64,6 +104,25 @@ export class VehicleStockMarginReportQueryDto {
   @ApiProperty({ format: 'date' })
   @IsDateString()
   to!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Site UUID, or ALL for every authorized site. Default: active site.',
+  })
+  @IsOptional()
+  @Matches(REPORT_SITE_PATTERN)
+  siteId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Sort as field:direction, e.g. cost_basis:desc',
+    enum: MARGIN_REPORT_SORT_FIELDS.flatMap((field) => [
+      `${field}:asc`,
+      `${field}:desc`,
+    ]),
+  })
+  @IsOptional()
+  @Matches(sortPattern(MARGIN_REPORT_SORT_FIELDS))
+  sort?: string;
 
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_REPORT_PAGE, default: 1 })
   @IsOptional()
@@ -122,6 +181,7 @@ export class VehicleStockAgeReportRowDto {
   @ApiProperty({ type: String, nullable: true }) calculated_profit!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) location!: string | null;
+  @ApiProperty({ type: String, nullable: true }) site_id!: string | null;
 }
 
 export class VehicleStockMarginReportRowDto {
@@ -146,6 +206,7 @@ export class VehicleStockMarginReportRowDto {
     string | null;
   @ApiProperty({ type: Number, nullable: true }) days_to_sell!: number | null;
   @ApiProperty() margin_taxed!: boolean;
+  @ApiProperty({ type: String, nullable: true }) site_id!: string | null;
 }
 
 export class VehicleStockAgeReportTotalsDto {

@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export const WORKSHOP_COMMUNICATION_KINDS = [
   'ESTIMATE_EMAIL',
+  'ESTIMATE_HANDOVER',
   'READY_EMAIL',
   'ESTIMATE_APPROVAL',
   'OVERRUN_DETECTED',
@@ -40,7 +41,7 @@ export type WorkshopCommunicationDecision =
 export class WorkshopOrderCommunicationDto {
   @ApiProperty({
     description:
-      'Outbox row id for an estimate email, approval id for a customer decision, overrun record id for an overrun notice.',
+      'Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice.',
   })
   id!: string;
 
@@ -80,6 +81,14 @@ export class WorkshopOrderCommunicationDto {
     description: 'The customer decision. Set for an approval only.',
   })
   decision!: WorkshopCommunicationDecision | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown.',
+  })
+  actor_name!: string | null;
 }
 
 export class WorkshopOrderCommunicationsResponseDto {

@@ -12,6 +12,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehicleRecordSource,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -21,8 +22,13 @@ import type {
   ResolveVehicleNoticeDto,
   UpdateVehicleNoticeDto,
 } from './dto/vehicle-notice.dto.js';
-import { writeNoticeAudit } from './vehicle-notice-audit.js';
+import {
+  openNoticeScope,
+  openNoticeStateFilter,
+  summarizeOpenNoticeActions,
+} from './vehicle-notice-open.query.js';
 import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
+import { writeNoticeAudit } from './vehicle-notice-audit.js';
 import {
   NOTICE_ORDER_SELECT,
   toNoticeResponse,
@@ -182,25 +188,25 @@ export class VehicleNoticeService {
     };
   }
 
-  async listOpen(query: ListOpenVehicleNoticesQueryDto) {
+  async listOpen(
+    query: ListOpenVehicleNoticesQueryDto,
+    activeSiteId: string | null = null,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const page = query.page ?? 1;
     const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const vehicleFilter = openNoticeVehicleFilter({
+      make: query.make
+        ? await this.openMakeFilter(tenantId, query.make, query.type)
+        : undefined,
+      search: query.search,
+    });
+    const scope = openNoticeScope(tenantId, query, vehicleFilter);
     const where: Prisma.VehicleNoticeWhereInput = {
-      ...this.openActionWhere(tenantId, query.type),
-      ...(query.external_ref
-        ? {
-            external_ref: { contains: query.external_ref, mode: 'insensitive' },
-          }
-        : {}),
-      ...openNoticeVehicleFilter({
-        make: query.make
-          ? await this.openMakeFilter(tenantId, query.make, query.type)
-          : undefined,
-        search: query.search,
-      }),
+      ...scope,
+      ...openNoticeStateFilter(query.state),
     };
-    const [rows, total] = await Promise.all([
+    const [rows, total, summary] = await Promise.all([
       this.prisma.vehicleNotice.findMany({
         where,
         include: {
@@ -220,16 +226,71 @@ export class VehicleNoticeService {
         take: limit,
       }),
       this.prisma.vehicleNotice.count({ where }),
+      summarizeOpenNoticeActions(
+        this.prisma,
+        // The overview ignores the selected action so the other cards stay available.
+        openNoticeScope(
+          tenantId,
+          { ...query, action_ref: undefined },
+          vehicleFilter,
+        ),
+        query.state,
+      ),
     ]);
+    const openOrders = await this.findOpenOrders(
+      tenantId,
+      activeSiteId,
+      rows.map((row) => row.vehicle.id),
+    );
     return {
       data: rows.map((row) => ({
         ...toNoticeResponse(row),
         vehicle: row.vehicle,
+        open_order: openOrders.get(row.vehicle.id) ?? null,
       })),
       total,
       page,
       limit,
+      actions: summary.actions,
+      actions_total: summary.actions_total,
     };
+  }
+
+  /** Newest not yet completed order per vehicle at the active site (tenant and site scoped). */
+  private async findOpenOrders(
+    tenantId: string,
+    siteId: string | null,
+    vehicleIds: string[],
+  ) {
+    const result = new Map<
+      string,
+      { id: string; order_number: string; status: WorkshopOrderStatus }
+    >();
+    if (!siteId || vehicleIds.length === 0) {
+      return result;
+    }
+    const orders = await this.prisma.workshopOrder.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: { in: vehicleIds },
+        status: {
+          notIn: [WorkshopOrderStatus.COMPLETED, WorkshopOrderStatus.INVOICED],
+        },
+      },
+      select: { id: true, order_number: true, status: true, vehicle_id: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    for (const order of orders) {
+      if (!result.has(order.vehicle_id)) {
+        result.set(order.vehicle_id, {
+          id: order.id,
+          order_number: order.order_number,
+          status: order.status,
+        });
+      }
+    }
+    return result;
   }
 
   async create(vehicleId: string, dto: CreateVehicleNoticeDto) {

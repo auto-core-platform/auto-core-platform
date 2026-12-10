@@ -123,7 +123,8 @@
       "engine_code": "Motorcode",
       "vin": "FIN",
       "plate": "Kennzeichen"
-    }
+    },
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "pickerlDue": {
     "title": "Pickerl fällig",
@@ -149,12 +150,20 @@
     "contactedYes": "Kontaktiert: Ja",
     "contactedNo": "Kontaktiert: Nein",
     "contactedOlderThan": "Vor mehr als N Tagen",
+    "contactedNoAnswer": "Nicht erreicht",
+    "contactedDeclined": "Abgelehnt",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
     "obtainConsentHint": "Einwilligung beim nächsten Kontakt einholen",
     "statusOk": "OK",
     "statusDueSoon": "Bald fällig",
-    "statusOverdue": "Überfällig",
+    "statusOverdue": "Abgelaufen",
+    "statusInGrace": "In Nachfrist",
+    "statusInfo": "Bald fällig: Fälligkeitsmonat läuft (ab 1 Monat vorher). In Nachfrist: Monat vorbei, Toleranz läuft bis „Spätestens bis“. Abgelaufen: keine gültige Plakette mehr, das Fahrzeug darf so nicht fahren.",
+    "statusInfoAria": "Status erklärt",
+    "graceRemaining_one": "noch {{count}} Tag",
+    "graceRemaining_other": "noch {{count}} Tage",
+    "graceLastDay": "nur noch heute",
     "statusUnknown": "Unbekannt",
     "vehicleRowAria": "Fahrzeug {{plate}}",
     "columns": {
@@ -162,11 +171,13 @@
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
       "dueMonth": "Fällig im Monat",
+      "graceEnd": "Spätestens bis",
       "status": "Status",
       "lastInspection": "Letzte Überprüfung",
       "lastContact": "Kontaktiert am / über",
       "phone": "Telefon",
-      "email": "E-Mail"
+      "email": "E-Mail",
+      "hidden": "Ausgeblendet"
     },
     "contactDialog": {
       "title": "Kontakt erfassen",
@@ -200,8 +211,43 @@
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
-      }
-    }
+      },
+      "note": "Notiz",
+      "notePlaceholder": "z. B. ruft nach dem Urlaub zurück",
+      "followUp": "Wiedervorlage am",
+      "followUpTomorrow": "Morgen",
+      "followUpWeek": "In 1 Woche",
+      "followUpClear": "Entfernen"
+    },
+    "followUpAria": "Wiedervorlage filtern",
+    "followUpAll": "Wiedervorlage: Alle",
+    "followUpDue": "Wiedervorlage fällig",
+    "followUpLabel": "Wiedervorlage {{date}}",
+    "hideAction": "Nicht mehr erinnern",
+    "unhideAction": "Wieder einblenden",
+    "viewAria": "Ansicht",
+    "viewActive": "Aktiv",
+    "viewHidden": "Ausgeblendet",
+    "hideDialog": {
+      "title": "Nicht mehr erinnern",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund auswählen",
+      "reasonHint": "Das Fahrzeug erscheint wieder bei neuer Plakette oder Halterwechsel.",
+      "reasonHintAria": "Hinweis zum Grund",
+      "reasons": {
+        "DEREGISTERED": "Abgemeldet",
+        "SOLD_OR_OTHER_KEEPER": "Verkauft / anderer Halter",
+        "OTHER_WORKSHOP": "Pickerl bei anderer Werkstatt",
+        "CUSTOMER_DECLINED": "Kunde lehnt ab"
+      },
+      "note": "Notiz (optional)",
+      "submit": "Ausblenden",
+      "saveSuccess": "Fahrzeug ausgeblendet.",
+      "saveError": "Das Fahrzeug konnte nicht ausgeblendet werden. Bitte versuchen Sie es erneut."
+    },
+    "unhideSuccess": "Fahrzeug wieder eingeblendet.",
+    "unhideError": "Das Fahrzeug konnte nicht eingeblendet werden. Bitte versuchen Sie es erneut.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -212,7 +258,7 @@
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
-    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde, Frist",
+    "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
@@ -273,6 +319,8 @@
     "engineCode": "Motorcode",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
+    "yearHint": "Pflicht. Kommt aus der Erstzulassung, falls eingetragen.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Kunde",
@@ -286,7 +334,6 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "yearInvalid": "Baujahr als ganze Zahl von 1900 bis 2100 angeben",
     "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
   "pickerlSection": {
@@ -470,13 +517,46 @@
       "search": "Kennzeichen, FIN, Kunde",
       "code": "Aktionscode",
       "make": "Marke",
-      "allMakes": "Alle Marken"
+      "allMakes": "Alle Marken",
+      "state": "Status"
     },
     "loadFailed": "Aktionen konnten nicht geladen werden.",
     "empty": "Keine offenen Aktionen.",
     "previous": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pageCount}}",
+    "openOrder": "Offener Auftrag {{number}} ({{status}})",
+    "addToOrder": "Zum Auftrag hinzufügen",
+    "addSelected": "Markierte hinzufügen ({{count}})",
+    "selectRow": "{{title}} auswählen",
+    "selectAll": "Alle auswählbaren markieren",
+    "added": "Zum Auftrag hinzugefügt.",
+    "addedCount_one": "{{count}} Aufgabe hinzugefügt.",
+    "addedCount_other": "{{count}} Aufgaben hinzugefügt.",
+    "addFailed": "Aufgabe konnte nicht hinzugefügt werden.",
+    "addFailedCount": "{{count}} nicht hinzugefügt.",
+    "summaryTitle": "Je Aktion",
+    "total": "Treffer: {{count}}",
+    "noRef": "Ohne Code",
+    "summaryDue": "Fällig {{date}}",
+    "progress": "Erledigt {{done}} von {{total}}",
+    "selectAction": "Fälle der Aktion {{name}} anzeigen",
+    "counts": {
+      "total": "Fahrzeuge",
+      "open": "Offen",
+      "planned": "Geplant",
+      "done": "Erledigt",
+      "dismissed": "Verworfen"
+    },
+    "states": {
+      "active": "Offen + geplant",
+      "OPEN": "Offen",
+      "PLANNED": "Geplant",
+      "DONE": "Erledigt",
+      "DISMISSED": "Verworfen"
+    },
+    "emptyState": "Keine Fälle für diese Filter.",
+    "moreActions": "{{shown}} von {{total}} Aktionen angezeigt. Mit Suche oder Code eingrenzen.",
     "due": {
       "on": "Fällig am {{date}}",
       "mileage": "Fällig bei {{mileage}}",
@@ -485,6 +565,49 @@
       "today": "Heute fällig",
       "in_one": "In {{count}} Tag",
       "in_other": "In {{count}} Tagen"
+    }
+  },
+  "followUp": {
+    "title": "Nachfassen",
+    "action": "Nachfassen",
+    "outcome": "Ergebnis",
+    "outcomePlaceholder": "Ergebnis wählen",
+    "note": "Notiz",
+    "followUpOn": "Wiedervorlage am",
+    "followUpOnPast": "Der Tag darf nicht in der Vergangenheit liegen.",
+    "saveSuccess": "Nachfassen gespeichert.",
+    "saveError": "Nachfassen konnte nicht gespeichert werden.",
+    "resubmission": "Wiedervorlage {{date}}",
+    "workOrder": "Auftrag {{number}}",
+    "workOrderDated": "Auftrag {{number}} · Termin {{date}}",
+    "filterLabel": "Stand",
+    "filterAria": "Stand filtern",
+    "columns": {
+      "stand": "Stand"
+    },
+    "stand": {
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt"
+    },
+    "filter": {
+      "ACTIVE": "Offen und in Bearbeitung",
+      "OPEN": "Offen",
+      "IN_PROGRESS": "In Bearbeitung",
+      "DONE": "Erledigt",
+      "ALL": "Alle"
+    },
+    "outcomes": {
+      "REACHED": "Erreicht",
+      "NO_ANSWER": "Nicht erreicht",
+      "APPOINTMENT_BOOKED": "Termin vereinbart",
+      "DECLINED": "Kein Interesse"
+    },
+    "history": {
+      "title": "Verlauf",
+      "loading": "Verlauf wird geladen.",
+      "error": "Verlauf konnte nicht geladen werden.",
+      "empty": "Noch kein Eintrag."
     }
   },
   "customerContact": {

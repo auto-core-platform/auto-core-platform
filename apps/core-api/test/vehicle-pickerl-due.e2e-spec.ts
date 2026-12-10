@@ -763,6 +763,110 @@ describe('Pickerl Due (e2e)', () => {
       expect(auditEntry?.actor_email).toBe(adminEmail);
     });
 
+    it('rejects a contact time in the future with PICKERL_CONTACT_IN_FUTURE (AUT-1806)', async () => {
+      const future = new Date(Date.now() + 24 * 3_600_000).toISOString();
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', contacted_at: future })
+        .expect(400);
+      expect(res.body.code).toBe('PICKERL_CONTACT_IN_FUTURE');
+    });
+
+    it('rejects a contact time far before the due month with PICKERL_CONTACT_TOO_OLD (AUT-1806)', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          channel: 'EMAIL',
+          contacted_at: new Date(
+            Date.now() - 10 * 365 * 24 * 3_600_000,
+          ).toISOString(),
+        })
+        .expect(400);
+      expect(res.body.code).toBe('PICKERL_CONTACT_TOO_OLD');
+    });
+
+    it('rejects month 13 and foreign due months with PICKERL_DUE_MONTH_INVALID, accepts the current one (AUT-1806)', async () => {
+      for (const dueMonth of ['2026-13', '1999-01']) {
+        const res = await request(app.getHttpServer())
+          .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'EMAIL', due_month: dueMonth })
+          .expect(400);
+        expect(res.body.code).toBe('PICKERL_DUE_MONTH_INVALID');
+      }
+      const vehicle = await request(app.getHttpServer())
+        .get(`/api/vehicles/${contactVehicleId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      const currentDueMonth = vehicle.body.pickerl_due.due_month as string;
+      const ok = await request(app.getHttpServer())
+        .post(`/api/vehicles/${contactVehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', due_month: currentDueMonth })
+        .expect(201);
+      expect(ok.body.due_month).toBe(currentDueMonth);
+    });
+
+    it('accepts default and explicit posts for a vehicle due more than 12 months ahead and takes the previous due month from the prior record (AUT-1806)', async () => {
+      const todayYear = new Date().getUTCFullYear();
+      const farVehicle = await runWithTenantContext(tenantId, async () => {
+        const vehicle = await basePrisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: consentedCustomerId,
+            make: 'VW',
+            model: 'FarDue',
+            year: 2020,
+            plate: 'W-FARDUE',
+            inventory_role: 'CUSTOMER',
+            first_registration_date: FIXTURE_FIRST_REGISTRATION,
+          },
+        });
+        await basePrisma.vehicleInspectionRecord.createMany({
+          data: [
+            {
+              tenant_id: tenantId,
+              vehicle_id: vehicle.id,
+              inspection_type: 'PICKERL_57A',
+              inspected_on: new Date(`${todayYear - 3}-06-15`),
+              plaketten_valid_until_year: todayYear - 1,
+              plaketten_valid_until_month: 6,
+            },
+            {
+              tenant_id: tenantId,
+              vehicle_id: vehicle.id,
+              inspection_type: 'PICKERL_57A',
+              inspected_on: new Date(`${todayYear - 1}-06-15`),
+              plaketten_valid_until_year: todayYear + 2,
+              plaketten_valid_until_month: 6,
+            },
+          ],
+        });
+        return vehicle;
+      });
+      const url = `/api/vehicles/${farVehicle.id}/pickerl-contacts`;
+      const defaults = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL' })
+        .expect(201);
+      expect(defaults.body.due_month).toBe(`${todayYear + 2}-06`);
+      const previous = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', due_month: `${todayYear - 1}-06` })
+        .expect(201);
+      expect(previous.body.due_month).toBe(`${todayYear - 1}-06`);
+      const yearly = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ channel: 'EMAIL', due_month: `${todayYear + 1}-06` })
+        .expect(400);
+      expect(yearly.body.code).toBe('PICKERL_DUE_MONTH_INVALID');
+    });
+
     it('creates no NotificationOutbox row when recording a contact (Anti-criterion 4)', async () => {
       const outboxBefore = await runWithTenantContext(tenantId, () =>
         basePrisma.notificationOutbox.count({
@@ -803,6 +907,46 @@ describe('Pickerl Due (e2e)', () => {
       const yesIds = yesRes.body.data.map((v: { id: string }) => v.id);
       expect(yesIds).toContain(contactVehicleId);
       expect(yesIds).not.toContain(uncontactedVehicleId);
+    });
+
+    it('filters by last contact outcome in list and CSV export (AUT-1812)', async () => {
+      const post = (id: string, outcome: string, contactedAt: string) =>
+        request(app.getHttpServer())
+          .post(`/api/vehicles/${id}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel: 'PHONE', outcome, contacted_at: contactedAt })
+          .expect(201);
+      const later = new Date(Date.now() + 2_000).toISOString();
+      await post(contactVehicleId, 'NO_ANSWER', later);
+      await post(uncontactedVehicleId, 'DECLINED', later);
+
+      const listIds = async (contacted: string) => {
+        const res = await request(app.getHttpServer())
+          .get(`/api/vehicles/pickerl-due?contacted=${contacted}&pageSize=50`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        return res.body.data.map((v: { id: string }) => v.id);
+      };
+      const noAnswerIds = await listIds('no_answer');
+      expect(noAnswerIds).toContain(contactVehicleId);
+      expect(noAnswerIds).not.toContain(uncontactedVehicleId);
+      const declinedIds = await listIds('declined');
+      expect(declinedIds).toContain(uncontactedVehicleId);
+      expect(declinedIds).not.toContain(contactVehicleId);
+
+      const exportCsv = async (contacted: string) =>
+        (
+          await request(app.getHttpServer())
+            .get(`/api/vehicles/pickerl-due/export?contacted=${contacted}`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(200)
+        ).text;
+      const noAnswerCsv = await exportCsv('no_answer');
+      expect(noAnswerCsv).toContain('W-CONTACT-1');
+      expect(noAnswerCsv).not.toContain('W-UNCONTACTED-1');
+      const declinedCsv = await exportCsv('declined');
+      expect(declinedCsv).toContain('W-UNCONTACTED-1');
+      expect(declinedCsv).not.toContain('W-CONTACT-1');
     });
 
     it('does not count earlier contacts when due date advances (Scenario 4)', async () => {

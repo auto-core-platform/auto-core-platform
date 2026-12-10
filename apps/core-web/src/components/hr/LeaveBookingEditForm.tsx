@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
+import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
 
@@ -48,7 +48,7 @@ export function LeaveBookingEditForm({ booking, t, onCancel, onSaved }: LeaveBoo
           <Input id='leave-edit-end' type='date' value={endOn} onChange={(e) => setEndOn(e.target.value)} required />
         </div>
       </div>
-      <LeaveMissingHolidaysHint startOn={startOn} endOn={endOn} />
+      <MissingHolidaysHint startOn={startOn} endOn={endOn} />
       <div className='space-y-2'>
         <Label htmlFor='leave-edit-note'>{t('leave.bookingSheet.note')}</Label>
         <textarea

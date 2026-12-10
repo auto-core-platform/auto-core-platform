@@ -23,6 +23,10 @@ describe('Workshop Board Assign (e2e)', () => {
   let orderId: string;
   let mechanicId: string;
   let nonMechanicEmployeeId: string;
+  let foreignMechanicId: string;
+  let siteMechanicId: string;
+  let movedAwayMechanicId: string;
+  let movedInMechanicId: string;
   let authToken: string;
   let testTenantResult: Awaited<ReturnType<typeof createTestTenant>>;
 
@@ -94,6 +98,62 @@ describe('Workshop Board Assign (e2e)', () => {
       },
     });
     nonMechanicEmployeeId = nonMechanic.id;
+
+    // AUT-1858: the site link of an employee is the work schedule.
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { id: siteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'GRZ',
+        name: 'Graz',
+        is_active: true,
+      },
+    });
+    const foreign = await prisma.employee.create({
+      data: { tenant_id: tenantId, name: 'Graz Mechanic', role: 'MECHANIC', is_active: true },
+    });
+    foreignMechanicId = foreign.id;
+    await prisma.employeeWorkSchedule.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: foreign.id,
+        site_id: otherSite.id,
+        effective_from: new Date(0),
+      },
+    });
+    const local = await prisma.employee.create({
+      data: { tenant_id: tenantId, name: 'Main Site Mechanic', role: 'MECHANIC', is_active: true },
+    });
+    siteMechanicId = local.id;
+    await prisma.employeeWorkSchedule.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: local.id,
+        site_id: siteId,
+        effective_from: new Date(0),
+      },
+    });
+
+    // Versioned schedules: only the version in force today counts.
+    const makeVersioned = async (name: string, oldSite: string, currentSite: string) => {
+      const employee = await prisma.employee.create({
+        data: { tenant_id: tenantId, name, role: 'MECHANIC', is_active: true },
+      });
+      await prisma.employeeWorkSchedule.create({
+        data: { tenant_id: tenantId, employee_id: employee.id, site_id: oldSite, effective_from: new Date(0) },
+      });
+      await prisma.employeeWorkSchedule.create({
+        // Same instant for old and new current version would clash; one day after epoch is in the past.
+        data: { tenant_id: tenantId, employee_id: employee.id, site_id: currentSite, effective_from: new Date(86_400_000) },
+      });
+      return employee.id;
+    };
+    movedAwayMechanicId = await makeVersioned('Moved Away', siteId, otherSite.id);
+    movedInMechanicId = await makeVersioned('Moved In', otherSite.id, siteId);
   });
 
   afterAll(async () => {
@@ -131,6 +191,57 @@ describe('Workshop Board Assign (e2e)', () => {
     expect(res.body.mechanicId).toBeNull();
   });
 
+  it('lists only mechanics of the active site (or without a site link)', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/resources')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const ids = (res.body.mechanics as { id: string }[]).map((m) => m.id);
+    expect(ids).toContain(mechanicId);
+    expect(ids).toContain(siteMechanicId);
+    expect(ids).not.toContain(foreignMechanicId);
+  });
+
+  it('uses the current schedule version, not older ones', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/resources')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const ids = (res.body.mechanics as { id: string }[]).map((m) => m.id);
+    expect(ids).toContain(movedInMechanicId);
+    expect(ids).not.toContain(movedAwayMechanicId);
+  });
+
+  it('rejects a mechanic whose current version moved to another site with 422', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, mechanicId: movedAwayMechanicId })
+      .expect(422);
+
+    expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE');
+  });
+
+  it('accepts a mechanic whose old version was elsewhere but current is here', async () => {
+    await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, mechanicId: movedInMechanicId })
+      .expect(200);
+  });
+
+  it('rejects assigning a mechanic of another site with 422 and a code', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId, mechanicId: foreignMechanicId })
+      .expect(422);
+
+    expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE');
+  });
+
   it('rejects assigning a non-mechanic employee with 422', async () => {
     const res = await request(app.getHttpServer())
       .patch('/api/workshop/board/assign')
@@ -141,7 +252,38 @@ describe('Workshop Board Assign (e2e)', () => {
       })
       .expect(422);
 
-    expect(String(res.body.message)).toContain('is not a MECHANIC');
+    expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_WRONG_ROLE');
+  });
+
+  it('rejects an unknown order with 404 and a code (AUT-1871)', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId: '00000000-0000-4000-8000-000000000000', mechanicId })
+      .expect(404);
+
+    expect(res.body.code).toBe('WORKSHOP_BOARD_ORDER_NOT_FOUND');
+  });
+
+  it('rejects a completed order with 422 and a code (AUT-1871)', async () => {
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'COMPLETED' },
+    });
+    try {
+      const res = await request(app.getHttpServer())
+        .patch('/api/workshop/board/assign')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ orderId, mechanicId })
+        .expect(422);
+
+      expect(res.body.code).toBe('WORKSHOP_BOARD_ORDER_NOT_ACTIVE');
+    } finally {
+      await prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { status: 'INTAKE' },
+      });
+    }
   });
 
   describe('order with started work', () => {

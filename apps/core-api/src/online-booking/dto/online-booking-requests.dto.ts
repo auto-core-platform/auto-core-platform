@@ -1,6 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsISO8601,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 /** The reasons staff may pick (ADR-0041 §8). `EXPIRED` and `ONLINE_BOOKING_DISABLED` are system reasons. */
 export const STAFF_REJECT_REASONS = [
@@ -46,11 +58,96 @@ export class BookingRequestListItemDto {
 
   @ApiProperty()
   holdExpiresAt!: string;
+
+  @ApiProperty({ enum: ['MATCHED', 'CANDIDATES', 'NEW'] })
+  customerStatus!: 'MATCHED' | 'CANDIDATES' | 'NEW';
+
+  @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
+  vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
 }
 
 export class BookingRequestListResponseDto {
   @ApiProperty({ type: [BookingRequestListItemDto] })
   items!: BookingRequestListItemDto[];
+}
+
+export const BOOKING_REQUEST_HISTORY_STATUSES = [
+  'ACCEPTED',
+  'REJECTED',
+  'EXPIRED',
+] as const;
+
+export class BookingRequestHistoryQueryDto {
+  @ApiPropertyOptional({ description: 'Name, plate or email.', maxLength: 120 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  q?: string;
+
+  @ApiPropertyOptional({ description: 'Cursor of the previous page.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
+}
+
+export class BookingRequestHistoryItemDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty()
+  plate!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  vehicleLabel!: string | null;
+
+  @ApiProperty()
+  appointmentTypeName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  slotStartAt!: string | null;
+
+  @ApiProperty({ enum: BOOKING_REQUEST_HISTORY_STATUSES })
+  status!: (typeof BOOKING_REQUEST_HISTORY_STATUSES)[number];
+
+  @ApiProperty({ nullable: true, enum: WorkshopBookingRequestReason })
+  reason!: WorkshopBookingRequestReason | null;
+
+  @ApiProperty({
+    description: 'Decision time; the hold expiry for a lapsed hold.',
+  })
+  decidedAt!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderNumber!: string | null;
+}
+
+export class BookingRequestHistoryResponseDto {
+  @ApiProperty({ type: [BookingRequestHistoryItemDto] })
+  items!: BookingRequestHistoryItemDto[];
+
+  @ApiProperty({ nullable: true, type: String })
+  nextCursor!: string | null;
+
+  @ApiProperty({ description: 'Requests that lapsed since Monday 00:00 UTC.' })
+  expiredThisWeek!: number;
 }
 
 export class AcceptBookingRequestDto {
@@ -68,6 +165,40 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsUUID()
   vehicleId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Explicit choice to create a new customer although candidates exist; ignored when customerId is set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  createCustomer?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.',
+  })
+  @IsOptional()
+  @IsUUID()
+  bayId?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledStartAt?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'Other end than the reserved one; requires scheduledStartAt.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  scheduledEndAt?: string;
 }
 
 export class RejectBookingRequestDto {
@@ -85,4 +216,58 @@ export class BookingRequestDecisionResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  orderNumber!: string | null;
+}
+
+export class BookingMatchCustomerDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  firstName!: string;
+
+  @ApiProperty()
+  lastName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  email!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  phone!: string | null;
+
+  @ApiProperty()
+  blockLevel!: string;
+}
+
+export class BookingMatchVehicleDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  plate!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  label!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  customerId!: string | null;
+}
+
+export class BookingRequestMatchResponseDto {
+  @ApiProperty({ enum: ['MATCHED', 'CANDIDATES', 'NEW'] })
+  customerStatus!: 'MATCHED' | 'CANDIDATES' | 'NEW';
+
+  @ApiProperty({ nullable: true, type: BookingMatchCustomerDto })
+  customer!: BookingMatchCustomerDto | null;
+
+  @ApiProperty({ type: [BookingMatchCustomerDto] })
+  candidates!: BookingMatchCustomerDto[];
+
+  @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
+  vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
+
+  @ApiProperty({ nullable: true, type: BookingMatchVehicleDto })
+  vehicle!: BookingMatchVehicleDto | null;
 }

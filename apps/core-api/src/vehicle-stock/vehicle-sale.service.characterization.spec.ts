@@ -715,6 +715,11 @@ describe('VehicleSaleService characterization', () => {
           stock_cost_basis: null,
           inventory_role: VehicleInventoryRole.CUSTOMER,
           reserved_for_customer_id: null,
+          reserved_until: null,
+          reservation_note: null,
+          reservation_deposit: null,
+          reserved_at: null,
+          reserved_by_user_id: null,
         },
       });
       // The buyer becomes the OWNER through the party writer; the stock write sets no customer_id.

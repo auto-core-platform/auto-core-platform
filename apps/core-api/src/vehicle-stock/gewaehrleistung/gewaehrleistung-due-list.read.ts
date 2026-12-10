@@ -4,7 +4,9 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { GewaehrleistungDueListQueryDto } from '../dto/gewaehrleistung-due-list.dto.js';
 import {
+  GEWAEHRLEISTUNG_DUE_ORDER_BY,
   gewaehrleistungDueSaleSelect,
+  gewaehrleistungDueUnpagedMeta,
   gewaehrleistungDueWhere,
 } from './gewaehrleistung-due.select.js';
 import {
@@ -41,17 +43,9 @@ export class GewaehrleistungDueListReadService {
         site_id: siteId,
       },
       select: gewaehrleistungDueSaleSelect,
-      orderBy: [{ gewaehrleistung_ends_on: 'asc' }, { id: 'asc' }],
+      orderBy: GEWAEHRLEISTUNG_DUE_ORDER_BY,
     });
 
-    return {
-      data,
-      meta: {
-        total: data.length,
-        page: 1,
-        pageSize: data.length,
-        pageCount: data.length === 0 ? 0 : 1,
-      },
-    };
+    return { data, meta: gewaehrleistungDueUnpagedMeta(data.length) };
   }
 }

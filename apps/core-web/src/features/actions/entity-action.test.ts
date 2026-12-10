@@ -31,7 +31,7 @@ import { createCustomerNoteActions } from './customer-note-actions'
 import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderLineReleasePicksAction, createSalesOrderRowActions } from './sales-order-row-actions'
-import { createEstimateRowActions } from './estimate-row-actions'
+import { createEstimateListActions, createEstimateRowActions } from './estimate-row-actions'
 import {
   ENTITY_ACTION_IDS,
   executeEntityAction,
@@ -47,8 +47,14 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
-import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './vehicle-notice-actions'
-import { createVehiclePickerlContactAction, createVehicleRowActions } from './vehicle-row-actions'
+import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions, createVehicleNoticeActions } from './vehicle-notice-actions'
+import {
+  createGewaehrleistungFollowUpAction,
+  createVehiclePickerlContactAction,
+  createVehiclePickerlHideAction,
+  createVehiclePickerlUnhideAction,
+  createVehicleRowActions,
+} from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
@@ -92,6 +98,7 @@ import {
   createVehicleStockDeleteDraftAction,
   createVehicleCostActions,
   createVehicleStockDetailActions,
+  createVehicleStockReservationActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
 import { listVehicleListingActions } from './vehicle-listing-actions'
@@ -174,6 +181,7 @@ describe('entity action registry helpers', () => {
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsPlanningActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
@@ -188,7 +196,11 @@ describe('entity action registry helpers', () => {
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
+      createGewaehrleistungFollowUpAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlHideAction(passthroughT as TFunction<'vehicles'>),
+      createVehiclePickerlUnhideAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
+      ...Object.values(createEstimateListActions(passthroughT as TFunction<'workshop'>)),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
       ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
       ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
@@ -225,6 +237,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
       createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehicleStockReservationActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleCostActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
