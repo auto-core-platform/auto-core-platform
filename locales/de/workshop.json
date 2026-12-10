@@ -1017,8 +1017,9 @@
       "loadError": "Ersatzwagen konnten nicht geladen werden",
       "empty": "Keine Ersatzwagen vorhanden",
       "listAria": "Ersatzwagen heute",
-      "free": "Frei heute",
-      "occupied": "Belegt heute",
+      "today": "Heute",
+      "free": "Frei",
+      "occupied": "Belegt",
       "bookFailed": "Auftrag angelegt, Ersatzwagen nicht gebucht"
     }
   },

@@ -1017,8 +1017,9 @@
       "loadError": "Could not load loaners",
       "empty": "No loaners available",
       "listAria": "Loaners today",
-      "free": "Free today",
-      "occupied": "Booked today",
+      "today": "Today",
+      "free": "Free",
+      "occupied": "Booked",
       "bookFailed": "Order created, loaner not booked"
     }
   },

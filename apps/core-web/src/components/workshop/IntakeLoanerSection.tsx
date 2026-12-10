@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '../ui/checkbox'
-import { Label } from '../ui/label'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 
 type IntakeLoaner = ReturnType<typeof useIntakeLoaner>
@@ -14,14 +13,13 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
 
   return (
     <div className="space-y-2" data-testid="intake-loaner">
-      <div className="flex min-h-11 items-center gap-2">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
         <Checkbox
-          id="intake-loaner-needed"
           checked={loaner.requested}
           onCheckedChange={(value) => loaner.setRequested(value === true)}
         />
-        <Label htmlFor="intake-loaner-needed">{t('startService.loaner.needed')}</Label>
-      </div>
+        {t('startService.loaner.needed')}
+      </label>
       {loaner.requested ? (
         <div className="space-y-1">
           {isLoading ? <p className="text-sm text-muted-foreground">{t('startService.loaner.loading')}</p> : null}
@@ -29,6 +27,7 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
           {!isLoading && !isError && items.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('startService.loaner.empty')}</p>
           ) : null}
+          <p className="text-xs text-muted-foreground">{t('startService.loaner.today')}</p>
           <ul className="space-y-1" role="radiogroup" aria-label={t('startService.loaner.listAria')}>
             {items.map(({ vehicle, available }) => (
               <li key={vehicle.id}>

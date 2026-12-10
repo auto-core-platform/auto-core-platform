@@ -5,10 +5,13 @@ import { useAccess } from '@/access/use-access'
 import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 
-/** Loan window offered at intake: now until the end of the local day (same-day return). */
+const MIN_WINDOW_MS = 60 * 60 * 1000
+
+/** Loan window offered at intake: now until the end of the local day, at least one hour long. */
 export function intakeLoanerWindow(now: Date): { from: string; to: string } {
   const end = new Date(now)
   end.setHours(23, 59, 0, 0)
+  if (end.getTime() - now.getTime() < MIN_WINDOW_MS) end.setTime(now.getTime() + MIN_WINDOW_MS)
   return { from: now.toISOString(), to: end.toISOString() }
 }
 
@@ -26,17 +29,18 @@ export function useIntakeLoaner(customerId: string) {
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */
   const book = async (workshopOrderId: string, failedMessage: string): Promise<boolean> => {
     if (!allowed || !requested || !vehicleId) return true
+    const bookingWindow = intakeLoanerWindow(new Date())
     try {
       await createBooking.mutateAsync({
         loanerVehicleId: vehicleId,
         customerId,
         workshopOrderId,
-        plannedFrom: window.from,
-        plannedTo: window.to,
+        plannedFrom: bookingWindow.from,
+        plannedTo: bookingWindow.to,
       })
       return true
     } catch (error) {
-      toast.error(getErrorMessage(error, failedMessage))
+      toast.error(failedMessage, { description: getErrorMessage(error) })
       return false
     }
   }

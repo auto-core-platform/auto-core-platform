@@ -63,8 +63,8 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
     })
     await openDialog(page, OPERATOR)
     await page.getByLabel('Ersatzwagen benötigt').click()
-    await expect(page.getByText('Frei heute')).toBeVisible()
-    await expect(page.getByText('Belegt heute')).toBeVisible()
+    await expect(page.getByText('Frei', { exact: true })).toBeVisible()
+    await expect(page.getByText('Belegt', { exact: true })).toBeVisible()
     await expect(page.getByLabel('W-ERS2UA')).toBeDisabled()
     await page.getByLabel('W-ERS1UA').check()
     await testInfo.attach('intake-loaner-picker-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -77,10 +77,14 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
 
   test('WHEN opened on a phone THEN the loaner list is usable at 375px', async ({ page }, testInfo) => {
     await openDialog(page, OPERATOR, { width: 375, height: 800 })
-    await page.getByLabel('Ersatzwagen benötigt').click()
+    await page.getByText('Ersatzwagen benötigt').click()
     const row = page.getByLabel('W-ERS1UA')
     await expect(row).toBeVisible()
     await row.scrollIntoViewIfNeeded()
+    const toggle = await page.getByText('Ersatzwagen benötigt').boundingBox()
+    const rowBox = await page.locator('label', { has: row }).boundingBox()
+    expect(toggle?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(44)
     await testInfo.attach('intake-loaner-picker-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
