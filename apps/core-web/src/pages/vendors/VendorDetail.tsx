@@ -26,10 +26,15 @@ import {
 } from './vendor-detail-tabs'
 import { useVendorDetailActions } from './useVendorDetailActions'
 
-function VendorMessage({ children }: { children: string }) {
+function VendorMessage({ children, backLabel }: { children: string; backLabel?: string }) {
   return (
     <Empty>
       <EmptyDescription>{children}</EmptyDescription>
+      {backLabel ? (
+        <Button variant='outline' className='max-sm:min-h-11' asChild>
+          <Link to='/vendors'>{backLabel}</Link>
+        </Button>
+      ) : null}
     </Empty>
   )
 }
@@ -51,10 +56,14 @@ export default function VendorDetail() {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
   }
   if (error) {
-    return <VendorMessage>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
+    return <VendorMessage backLabel={t('vendors.detail.backToList', { ns: 'finance' })}>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
   }
   if (!vendor) {
-    return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>
+    return (
+      <VendorMessage backLabel={t('vendors.detail.backToList', { ns: 'finance' })}>
+        {t('vendors.detail.notFound', { ns: 'finance' })}
+      </VendorMessage>
+    )
   }
 
   const activeOrders = (vendor.purchase_orders ?? [])
