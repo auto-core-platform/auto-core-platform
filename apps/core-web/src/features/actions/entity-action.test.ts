@@ -47,7 +47,7 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
-import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './vehicle-notice-actions'
+import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions, createVehicleNoticeActions } from './vehicle-notice-actions'
 import {
   createGewaehrleistungFollowUpAction,
   createVehiclePickerlContactAction,
@@ -181,6 +181,7 @@ describe('entity action registry helpers', () => {
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
       ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsPlanningActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
