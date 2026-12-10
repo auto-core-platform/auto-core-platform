@@ -12500,7 +12500,38 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
+            /**
+             * @description Site-wide available hours that day: open window times the number of active bays.
+             * @example 28.5
+             */
+            availableHours: number;
+            /**
+             * @description Site-wide free hours: available minus booked, never below 0.
+             * @example 22
+             */
+            freeHours: number;
+            /**
+             * @description Booked / available in percent (one decimal). Null when nothing is available.
+             * @example 22.8
+             */
+            utilizationPercent: number | null;
             holidayName?: string | null;
+        };
+        WorkshopCapacityTotalsDto: {
+            /** @example 171 */
+            availableHours: number;
+            /** @example 48.5 */
+            bookedHours: number;
+            /**
+             * @description Free hours from today on (past days no longer count), never below 0.
+             * @example 122.5
+             */
+            freeHours: number;
+            /**
+             * @description Week booked / available in percent. Null when nothing is available.
+             * @example 28.4
+             */
+            utilizationPercent: number | null;
         };
         WorkshopCapacityOrderDto: {
             orderId: string;
@@ -12569,6 +12600,7 @@ export interface components {
              */
             weekStart: string;
             days: components["schemas"]["WorkshopCapacityDayDto"][];
+            totals: components["schemas"]["WorkshopCapacityTotalsDto"];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
             /** @description Active orders without a bay, one cell per day (no capacity of their own). */
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
