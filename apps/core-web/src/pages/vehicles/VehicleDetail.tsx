@@ -21,6 +21,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
 import { VehicleInfoCard } from './VehicleInfoCard'
+import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
@@ -87,6 +88,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
         </div>
       </div>
+
+      <OpenBookingRequestsHint matcher={{ plate: vehicle.plate }} />
 
       <VehicleDialog
         vehicle={vehicle}

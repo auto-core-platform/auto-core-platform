@@ -1067,6 +1067,7 @@ export async function downloadWorkshopPdf(
 
 export type WorkshopResourcesResponse = components['schemas']['WorkshopResourcesResponseDto']
 export type BoardOrder = components['schemas']['BoardOrderDto']
+export type BoardCompletedOrder = components['schemas']['BoardCompletedOrderDto']
 export type BoardActiveResponse = components['schemas']['BoardActiveResponseDto']
 export type AssignBoardPayload = components['schemas']['AssignBoardDto']
 
