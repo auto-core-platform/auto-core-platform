@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
+import { refreshInfiniteLists, removeRowFromInfiniteLists } from '@/lib/infinite-list-query'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 import { throwHttpError } from '@/lib/error-utils'
@@ -104,7 +105,9 @@ export function useCreateVendor() {
             return res.json() as Promise<{ id: string }>
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: vendorKeys.all })
+            void queryClient.invalidateQueries({ queryKey: vendorKeys.all })
+            // Cursor lists never refetch on invalidation: load page one again so the new row appears.
+            void refreshInfiniteLists(queryClient, vendorKeys.cursorLists())
         },
     })
 }
@@ -191,8 +194,11 @@ export function useDeleteVendor() {
             if (!res.ok) await throwApiResponseError(res, 'Failed to delete vendor')
             return id
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: vendorKeys.all })
+        onSuccess: (id) => {
+            // Cursor lists keep their loaded pages (R7): the row is removed and the count adjusted, not refetched.
+            removeRowFromInfiniteLists(queryClient, vendorKeys.cursorLists(), id)
+            queryClient.removeQueries({ queryKey: vendorKeys.detail(id) })
+            void queryClient.invalidateQueries({ queryKey: vendorKeys.lists() })
         },
     })
 }
