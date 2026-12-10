@@ -23,7 +23,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
     order_number: 'WO-2026-0003',
     status: 'INTAKE',
     customer: null,
-    vehicle: { id: 'v1', make: 'Skoda', model: 'Octavia', year: 2020, plate: null },
+    vehicle: {
+      id: 'v1',
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2020,
+      plate: null,
+    },
     mechanic_id: null,
     bay_id: null,
     staging_location_id: null,
@@ -34,9 +40,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns the scheduled window and keeps the tenant/site scope', async () => {
     const { service, findMany } = build(
-      jest.fn().mockResolvedValue([
-        { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
-      ]),
+      jest
+        .fn()
+        .mockResolvedValue([
+          { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
+        ]),
     );
 
     const result = await service.getBoardActive();
@@ -96,9 +104,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns null for unplanned orders', async () => {
     const { service } = build(
-      jest.fn().mockResolvedValue([
-        { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
-      ]),
+      jest
+        .fn()
+        .mockResolvedValue([
+          { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
+        ]),
     );
 
     const result = await service.getBoardActive();
@@ -108,17 +118,81 @@ describe('WorkshopBoardService.getBoardActive', () => {
       scheduledEndAt: null,
     });
   });
+
+  describe('day filter (Europe/Vienna)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('keeps on-floor, unplanned and overdue orders but drops appointments after the day', async () => {
+      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      await service.getBoardActive('2026-12-06');
+
+      const where = findMany.mock.calls[0][0].where;
+      expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+      // 2026-12-07 00:00 Vienna (CET) is 2026-12-06T23:00:00Z.
+      expect(where.OR).toEqual([
+        { status: { not: 'SCHEDULED' } },
+        { scheduled_start_at: null },
+        { scheduled_start_at: { lt: new Date('2026-12-06T23:00:00.000Z') } },
+      ]);
+    });
+
+    it('uses the summer-time offset for the day boundary', async () => {
+      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      await service.getBoardActive('2026-07-10');
+
+      const where = findMany.mock.calls[0][0].where;
+      expect(where.OR[2]).toEqual({
+        scheduled_start_at: { lt: new Date('2026-07-10T22:00:00.000Z') },
+      });
+    });
+
+    it('defaults to today in Vienna, not in UTC', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T23:30:00.000Z') });
+      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      await service.getBoardActive();
+
+      // 23:30Z on the 6th is already the 7th in Vienna, so the cut-off is the start of the 8th.
+      expect(findMany.mock.calls[0][0].where.OR[2]).toEqual({
+        scheduled_start_at: { lt: new Date('2026-12-07T23:00:00.000Z') },
+      });
+    });
+
+    it('rejects a calendar-impossible date', async () => {
+      const { service, findMany } = build(jest.fn());
+      await expect(service.getBoardActive('2026-02-31')).rejects.toThrow(
+        'valid YYYY-MM-DD',
+      );
+      expect(findMany).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
-  it.each(['WORKSHOP_MANAGER', 'SALES', 'ACCOUNTING', 'APPRENTICE', 'DETAILER', 'OTHER'])(
+  it.each([
+    'WORKSHOP_MANAGER',
+    'SALES',
+    'ACCOUNTING',
+    'APPRENTICE',
+    'DETAILER',
+    'OTHER',
+  ])(
     'lists only active MECHANIC rows of the tenant, never %s staff',
     async () => {
       const findMany = jest.fn().mockResolvedValue([
-        { id: 'm1', name: 'Mech', role: 'MECHANIC', is_active: true, sort_order: 0 },
+        {
+          id: 'm1',
+          name: 'Mech',
+          role: 'MECHANIC',
+          is_active: true,
+          sort_order: 0,
+          workSchedules: [],
+        },
       ]);
       const prisma = {
         employee: { findMany },
+        site: {
+          findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+        },
         bay: { findMany: jest.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
@@ -137,4 +211,50 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
       expect(result.mechanics.map((m) => m.id)).toEqual(['m1']);
     },
   );
+});
+
+describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
+  const row = (id: string, site: string | null | undefined) => ({
+    id,
+    name: id,
+    role: 'MECHANIC',
+    is_active: true,
+    sort_order: 0,
+    workSchedules: site === undefined ? [] : [{ site_id: site }],
+  });
+
+  it('keeps only mechanics whose current schedule version is at the active site', async () => {
+    const prisma = {
+      employee: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            row('here', 'site-1'),
+            row('moved-away', 'site-2'),
+            row('all-sites', null),
+            row('no-schedule', undefined),
+          ]),
+      },
+      site: {
+        findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+      },
+      bay: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+    );
+
+    const result = await service.getBoardResources();
+
+    expect(result.mechanics.map((m) => m.id)).toEqual([
+      'here',
+      'all-sites',
+      'no-schedule',
+    ]);
+    const select = prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
+    expect(select.take).toBe(1);
+    expect(select.orderBy).toEqual({ effective_from: 'desc' });
+  });
 });

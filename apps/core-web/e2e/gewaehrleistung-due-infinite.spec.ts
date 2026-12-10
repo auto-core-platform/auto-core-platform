@@ -154,7 +154,8 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
 
     const card = rowLocator(page, 390).first()
-    await expect(card).toContainText('W-1000 · 2020')
+    await expect(card).toContainText('W-1000')
+    await expect(card).toContainText('Skoda Octavia · 2020')
     await expect(card).toContainText('Maria Gruber 1')
     await expect(card).toContainText('10.01.2027')
     await expectNoPageScroll(page)
@@ -182,5 +183,47 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await expect(page.getByRole('button', { name: deCommon.dataTable.loading.retry })).toBeVisible()
     await expectNoPageScroll(page)
     await attach(testInfo, 'gewaehrleistung-due-error-de-375', page)
+  })
+
+  test('a failed unpaged list shows the error and retry, never the empty state', async ({ page }, testInfo) => {
+    let fail = true
+    // Browser "Failed to load resource" lines carry no URL and also come from unrelated, unmocked shell requests, so
+    // network errors are checked per response: only the injected 500 on this endpoint may fail.
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        problems.push(`console: ${message.text()}`)
+      }
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      const url = response.url()
+      if (response.status() >= 400 && url.includes(API) && response.status() !== 500) {
+        problems.push(`${response.status()}: ${url}`)
+      }
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(API), async (route) => {
+      if (fail) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: dueRows().slice(0, 3), meta: { total: 3, page: 1, pageSize: 3, pageCount: 1 } }),
+      })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(`${PATH}?search=W-1000`)
+
+    await expect(page.getByRole('alert')).toContainText(deCommon.dataTable.loading.loadFailed)
+    await expect(page.getByText(deVehicles.gewaehrleistungDue.empty)).toHaveCount(0)
+    await attach(testInfo, 'gewaehrleistung-due-unpaged-error-de-375', page)
+
+    fail = false
+    await page.getByRole('button', { name: deCommon.dataTable.loading.retry }).click()
+    await expect(rowLocator(page, 375).first()).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(problems).toEqual([])
   })
 })

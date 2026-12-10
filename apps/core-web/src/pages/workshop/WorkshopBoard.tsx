@@ -4,6 +4,8 @@ import {
   DndContext,
   DragOverlay,
 } from '@dnd-kit/core'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
@@ -22,6 +24,8 @@ import {
   readWorkshopBoardViewMode,
   WORKSHOP_BOARD_VIEW_MODE_KEY,
 } from './workshop-board-view-mode'
+import { BoardDayNav } from './BoardDayNav'
+import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
@@ -39,8 +43,10 @@ export default function WorkshopBoard() {
     }
   }, [viewMode])
 
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData()
+  const boardDay = useBoardDay()
+  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(boardDay.date)
   const sensors = useDndSensors()
+  const canAssign = can(useAccess(), 'workshop.board.assign')
 
   const quickAssignTargets = React.useMemo(
     () => buildQuickAssignTargets(resourcesData),
@@ -102,6 +108,8 @@ export default function WorkshopBoard() {
         actions={<BoardViewToggle value={viewMode} onChange={setViewMode} />}
       />
 
+      <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
+
       {isLoading ? (
         <div role="status" aria-busy="true" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <span className="sr-only">{t('board.loading')}</span>
@@ -138,6 +146,7 @@ export default function WorkshopBoard() {
                   pendingMoves={pendingMoves}
                   mechanicNameById={mechanicNameById}
                   onQuickAssign={performBoardAssign}
+                  canAssign={canAssign}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={completedOrders} />

@@ -167,6 +167,11 @@
     "title": "Werkstattboard",
     "description": "Aufträge per Drag & Drop Mechanikern und Hebebühnen zuweisen.",
     "loading": "Board wird geladen…",
+    "day": {
+      "previous": "Vorheriger Tag",
+      "today": "Heute",
+      "next": "Nächster Tag"
+    },
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -2094,7 +2099,9 @@
     "taskAdded": "Aufgabe im Auftrag",
     "plannedElsewhere": "In anderem Auftrag geplant",
     "taskAddedToast": "Aufgabe hinzugefügt.",
-    "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
+    "taskFailed": "Aufgabe konnte nicht hinzugefügt werden.",
+    "takeAsTask": "Als Aufgabe übernehmen",
+    "intakeTaskFailed": "Auftrag angelegt, Aufgabe fehlt: {{actions}}. Im Auftrag hinzufügen."
   },
   "publicBooking": {
     "pageTitle": "Termin buchen",

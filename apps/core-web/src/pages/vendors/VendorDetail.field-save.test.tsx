@@ -4,13 +4,16 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { vendorKeys } from '@/api/vendors'
 import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorDetail from './VendorDetail'
+import { describeVendorEmailError, isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const vendor = {
@@ -115,5 +118,38 @@ describe('vendor name save (ADR-0036 R1)', () => {
       'Alt',
       'Andere',
     ])
+  })
+
+  // AUT-1839: only the e-mail field shows its 400 at the field; other fields keep the failure toast.
+  it('still shows the failure toast when the server answers 400 for the name', async () => {
+    renderDetail()
+    await screen.findByRole('heading', { name: 'Alt' })
+
+    await rename('Neu')
+    await act(async () => putGate?.resolve(400))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deFinance.vendors.detail.toast.updateFailed))
+  })
+})
+
+describe('vendor email helpers (AUT-1839)', () => {
+  const schema = vendorEmailSchema('invalid')
+  it.each([
+    ['sales@bosch-parts.com', true],
+    ['kein-mail', false],
+    ['a@b', false],
+    ['', true],
+  ])('checks the format of %j before saving: %s', (value, valid) => {
+    expect(schema.safeParse(value).success).toBe(valid)
+  })
+
+  it.each([
+    [400, 'invalid', true],
+    [403, null, false],
+    [500, null, false],
+  ])('maps a %i answer to the field text %j', (status, text, refused) => {
+    const error = { status, data: { statusCode: status } }
+    expect(describeVendorEmailError('invalid')(error)).toBe(text)
+    expect(isVendorEmailRefused(error)).toBe(refused)
   })
 })
