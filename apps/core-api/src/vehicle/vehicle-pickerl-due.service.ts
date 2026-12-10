@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditLogAction, PickerlContactChannel } from '@prisma/client';
+import {
+  AuditLogAction,
+  PickerlContactChannel,
+  type Prisma,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { projectVehicleListOperationalFields } from '../common/projections/vehicle-entity.projection.js';
@@ -13,8 +17,16 @@ import type {
   PickerlContactLogResponseDto,
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
+import type {
+  HidePickerlVehicleDto,
+  PickerlHiddenDto,
+} from './dto/pickerl-hide.dto.js';
 import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
+import {
+  indexEffectiveHides,
+  toPickerlHiddenDto,
+} from './pickerl/pickerl-hidden.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
@@ -89,8 +101,10 @@ export class VehiclePickerlDueService {
         ),
       );
 
-    const vehicleIds = withinWindow.map((vehicle) => vehicle.id);
-    const customerIds = withinWindow
+    const listed = await this.splitHidden(withinWindow, query, scope.tenantId);
+
+    const vehicleIds = listed.map((vehicle) => vehicle.id);
+    const customerIds = listed
       .map((vehicle) => vehicle.customer_id)
       .filter((id): id is string => Boolean(id));
 
@@ -102,7 +116,7 @@ export class VehiclePickerlDueService {
       ),
     ]);
 
-    return withinWindow
+    return listed
       .map((vehicle) => {
         const dueMonth = vehicle.pickerl_due.due_month ?? null;
         const latestContact = contactLogs.find(
@@ -128,11 +142,42 @@ export class VehiclePickerlDueService {
           vehicle.last_contacted_at,
           query,
           today,
+          vehicle.last_contact_outcome,
         ),
       )
       .sort((left, right) =>
         VehiclePickerlQueryBuilder.compareRows(left, right),
       );
+  }
+
+  /** Hidden vehicles are left out of the list and export; `hidden=only` lists just those (AUT-1810). */
+  private async splitHidden<
+    TRow extends {
+      id: string;
+      customer_id?: string | null;
+      pickerl_due: { due_month?: string | null };
+    },
+  >(rows: TRow[], query: VehiclePickerlQuery, tenantId: string) {
+    const hiddenRows = await this.persistence.findPickerlHiddenVehicles(
+      tenantId,
+      rows.map((row) => row.id),
+    );
+    const effective = indexEffectiveHides(rows, hiddenRows);
+    const onlyHidden = 'hidden' in query && query.hidden === 'only';
+    return rows
+      .filter((row) => effective.has(row.id) === onlyHidden)
+      .map((row) => {
+        const hidden = effective.get(row.id);
+        return {
+          ...row,
+          pickerl_hidden: hidden
+            ? toPickerlHiddenDto(
+                hidden,
+                formatActorName(hidden.hidden_by_member?.user),
+              )
+            : null,
+        };
+      });
   }
 
   async findDuePage<TRow extends { id: string }>(
@@ -195,66 +240,24 @@ export class VehiclePickerlDueService {
       this.resolveHasPhoneConsent(scope.tenantId, vehicle.customer_id),
     ]);
 
-    if (
-      channel === PickerlContactChannel.PHONE &&
-      !hasPhoneConsent &&
-      !dto.no_consent_reason
-    ) {
-      throw new BadRequestException({
-        code: 'PICKERL_NO_CONSENT_REASON_REQUIRED',
-        message:
-          'A reason is required when logging a phone contact without active phone consent.',
-      });
-    }
-
-    const created = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.pickerlContactLog.create({
-        data: {
-          id: randomUUID(),
-          tenant_id: scope.tenantId,
-          vehicle_id: vehicleId,
-          customer_id: vehicle.customer_id,
-          due_month: dueMonth,
-          contacted_at: contactedAt,
-          channel,
-          outcome: dto.outcome ?? null,
-          no_consent_reason: dto.no_consent_reason ?? null,
-          actor_member_id: actorMember?.id ?? null,
-        },
-      });
-
-      if (dto.revoke_phone_consent && vehicle.customer_id) {
-        await this.customerConsent.revokePhonePickerlConsents({
-          tenantId: scope.tenantId,
-          customerId: vehicle.customer_id,
-          actorMemberId: actorMember?.id ?? null,
-          actorUserId: scope.userId ?? null,
-          tx,
-        });
-      }
-
-      await this.auditService.recordTenantMutation(
-        {
-          entityType: 'PickerlContactLog',
-          entityId: row.id,
-          action: AuditLogAction.CREATE,
-          actorUserId: scope.userId ?? null,
-          source: resolveContactAuditSource(dto.no_consent_reason),
-          after: buildContactAuditAfter({
-            vehicleId,
-            customerId: vehicle.customer_id,
-            dueMonth,
-            contactedAt,
-            channel,
-            dto,
-            actorMemberId: actorMember?.id ?? null,
-          }),
-        },
-        tx,
-      );
-
-      return row;
+    assertContactAllowed({
+      channel,
+      hasPhoneConsent,
+      dto,
+      customerId: vehicle.customer_id,
     });
+
+    const created = await this.prisma.$transaction((tx) =>
+      this.persistContact(tx, {
+        dto,
+        scope,
+        vehicle,
+        channel,
+        dueMonth,
+        contactedAt,
+        actorMemberId: actorMember?.id ?? null,
+      }),
+    );
 
     return {
       id: created.id,
@@ -267,8 +270,174 @@ export class VehiclePickerlDueService {
       no_consent_reason: created.no_consent_reason,
       actor_member_id: created.actor_member_id,
       actor_name: formatActorName(actorMember?.user),
-      phone_consent_allowed: dto.revoke_phone_consent ? false : hasPhoneConsent,
+      phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
     };
+  }
+
+  async hideVehicle(
+    vehicleId: string,
+    dto: HidePickerlVehicleDto,
+    scope: VehiclePickerlContactScope,
+  ): Promise<PickerlHiddenDto> {
+    const vehicle = await this.findVehicleForContact(vehicleId, scope.tenantId);
+    const dueMonth =
+      attachPickerlDue(vehicle, new Date()).pickerl_due.due_month ?? null;
+    const actorMember = await this.resolveActorMember(
+      scope.tenantId,
+      scope.userId,
+    );
+    const data = {
+      reason: dto.reason,
+      note: dto.note ?? null,
+      due_month: dueMonth,
+      customer_id: vehicle.customer_id ?? null,
+      hidden_at: new Date(),
+      hidden_by_member_id: actorMember?.id ?? null,
+    };
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.pickerlHiddenVehicle.upsert({
+        where: {
+          tenant_id_vehicle_id: {
+            tenant_id: scope.tenantId,
+            vehicle_id: vehicleId,
+          },
+        },
+        create: {
+          id: randomUUID(),
+          tenant_id: scope.tenantId,
+          vehicle_id: vehicleId,
+          ...data,
+        },
+        update: data,
+      });
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'PickerlHiddenVehicle',
+          entityId: saved.id,
+          action: AuditLogAction.CREATE,
+          actorUserId: scope.userId ?? null,
+          source: 'PICKERL_HIDE',
+          after: { vehicle_id: vehicleId, ...data },
+        },
+        tx,
+      );
+      return saved;
+    });
+
+    return toPickerlHiddenDto(row, formatActorName(actorMember?.user));
+  }
+
+  async unhideVehicle(
+    vehicleId: string,
+    scope: VehiclePickerlContactScope,
+  ): Promise<void> {
+    const existing = await this.prisma.pickerlHiddenVehicle.findFirst({
+      where: { tenant_id: scope.tenantId, vehicle_id: vehicleId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Vehicle is not hidden.');
+    }
+    await this.prisma.pickerlHiddenVehicle.deleteMany({
+      where: { tenant_id: scope.tenantId, id: existing.id },
+    });
+  }
+
+  private async persistContact(
+    tx: Prisma.TransactionClient,
+    p: {
+      dto: RecordPickerlContactDto;
+      scope: VehiclePickerlContactScope;
+      vehicle: {
+        id: string;
+        customer_id: string | null;
+        site_id: string | null;
+      };
+      channel: PickerlContactChannel;
+      dueMonth: string | null;
+      contactedAt: Date;
+      actorMemberId: string | null;
+    },
+  ) {
+    const { dto, scope, vehicle } = p;
+    const row = await tx.pickerlContactLog.create({
+      data: {
+        id: randomUUID(),
+        tenant_id: scope.tenantId,
+        vehicle_id: vehicle.id,
+        customer_id: vehicle.customer_id,
+        due_month: p.dueMonth,
+        contacted_at: p.contactedAt,
+        channel: p.channel,
+        outcome: dto.outcome ?? null,
+        no_consent_reason: dto.no_consent_reason ?? null,
+        actor_member_id: p.actorMemberId,
+      },
+    });
+    await this.applyPhoneConsentChange({
+      dto,
+      tenantId: scope.tenantId,
+      customerId: vehicle.customer_id,
+      siteId: vehicle.site_id,
+      actorMemberId: p.actorMemberId,
+      actorUserId: scope.userId ?? null,
+      tx,
+    });
+    await this.auditService.recordTenantMutation(
+      {
+        entityType: 'PickerlContactLog',
+        entityId: row.id,
+        action: AuditLogAction.CREATE,
+        actorUserId: scope.userId ?? null,
+        source: resolveContactAuditSource(dto.no_consent_reason),
+        after: buildContactAuditAfter({
+          vehicleId: vehicle.id,
+          customerId: vehicle.customer_id,
+          dueMonth: p.dueMonth,
+          contactedAt: p.contactedAt,
+          channel: p.channel,
+          dto,
+          actorMemberId: p.actorMemberId,
+        }),
+      },
+      tx,
+    );
+    return row;
+  }
+
+  private async applyPhoneConsentChange(params: {
+    dto: RecordPickerlContactDto;
+    tenantId: string;
+    customerId: string | null;
+    siteId: string | null;
+    actorMemberId: string | null;
+    actorUserId: string | null;
+    tx: Prisma.TransactionClient;
+  }): Promise<void> {
+    const { dto, customerId, tx } = params;
+    if (!customerId) {
+      return;
+    }
+    const base = {
+      tenantId: params.tenantId,
+      customerId,
+      actorMemberId: params.actorMemberId,
+      actorUserId: params.actorUserId,
+      tx,
+    };
+    if (dto.revoke_phone_consent) {
+      await this.customerConsent.revokePhonePickerlConsents(base);
+    }
+    if (dto.grant_phone_consent) {
+      await this.customerConsent.grantPhonePickerlConsents({
+        ...base,
+        textVersion: dto.phone_consent_text_version ?? '',
+        textSnapshot: dto.phone_consent_text_snapshot ?? '',
+        textLanguage: dto.phone_consent_text_language,
+        siteId: params.siteId,
+      });
+    }
   }
 
   private async findVehicleForContact(vehicleId: string, tenantId: string) {
@@ -331,6 +500,49 @@ export class VehiclePickerlDueService {
   }
 }
 
+function assertContactAllowed(params: {
+  channel: PickerlContactChannel;
+  hasPhoneConsent: boolean;
+  dto: RecordPickerlContactDto;
+  customerId: string | null;
+}): void {
+  const { dto } = params;
+  if (dto.grant_phone_consent && dto.revoke_phone_consent) {
+    throw new BadRequestException({
+      code: 'PICKERL_CONSENT_BLOCKED',
+      message: 'Phone consent cannot be granted and revoked in one contact.',
+    });
+  }
+  if (dto.grant_phone_consent && !params.customerId) {
+    throw new BadRequestException({
+      code: 'PICKERL_CONSENT_BLOCKED',
+      message: 'Phone consent needs a customer on the vehicle.',
+    });
+  }
+  if (
+    params.channel === PickerlContactChannel.PHONE &&
+    !params.hasPhoneConsent &&
+    !dto.grant_phone_consent &&
+    !dto.no_consent_reason
+  ) {
+    throw new BadRequestException({
+      code: 'PICKERL_NO_CONSENT_REASON_REQUIRED',
+      message:
+        'A reason is required when logging a phone contact without active phone consent.',
+    });
+  }
+}
+
+function resolvePhoneConsentAfter(
+  dto: RecordPickerlContactDto,
+  hasPhoneConsent: boolean,
+): boolean {
+  if (dto.revoke_phone_consent) {
+    return false;
+  }
+  return hasPhoneConsent || Boolean(dto.grant_phone_consent);
+}
+
 function resolveContactAuditSource(
   reason?: RecordPickerlContactDto['no_consent_reason'],
 ): string {
@@ -358,6 +570,7 @@ function buildContactAuditAfter(params: {
     no_consent_reason: params.dto.no_consent_reason ?? null,
     actor_member_id: params.actorMemberId,
     revoke_phone_consent: Boolean(params.dto.revoke_phone_consent),
+    grant_phone_consent: Boolean(params.dto.grant_phone_consent),
   };
 }
 

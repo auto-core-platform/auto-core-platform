@@ -1,5 +1,6 @@
 import {
   Inject,
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -10,7 +11,19 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
-import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import {
+  assertAssignableBoardResources,
+  currentScheduleSelect,
+  resolveSiteToday,
+  worksAtSite,
+} from './workshop-board-assign.helpers.js';
+import {
+  addIsoDays,
+  formatLocalDate,
+  isValidIsoDate,
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from './workshop-planner.time.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -23,6 +36,14 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
 ];
+
+const BOARD_TIME_ZONE = 'Europe/Vienna';
+
+/** UTC instant at which the day after `isoDate` starts in the board time zone. */
+function endOfBoardDayUtc(isoDate: string): Date {
+  const { year, month, day } = parseLocalDate(addIsoDays(isoDate, 1));
+  return zonedWallClockToUtc(BOARD_TIME_ZONE, year, month, day, 0, 0);
+}
 
 @Injectable()
 export class WorkshopBoardService {
@@ -40,9 +61,14 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
-    const [mechanics, bays] = await Promise.all([
+    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
-        where: { tenant_id: tenantId, role: 'MECHANIC', is_active: true },
+        where: {
+          tenant_id: tenantId,
+          role: 'MECHANIC',
+          is_active: true,
+        },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
         select: {
           id: true,
@@ -50,6 +76,7 @@ export class WorkshopBoardService {
           role: true,
           is_active: true,
           sort_order: true,
+          workSchedules: currentScheduleSelect(today),
         },
       }),
       this.prisma.bay.findMany({
@@ -58,6 +85,10 @@ export class WorkshopBoardService {
         select: { id: true, name: true, is_active: true, sort_order: true },
       }),
     ]);
+
+    const mechanics = candidates.filter((m) =>
+      worksAtSite(m.workSchedules, siteId),
+    );
 
     return {
       mechanics: mechanics.map((m) => ({
@@ -76,7 +107,16 @@ export class WorkshopBoardService {
     };
   }
 
-  async getBoardActive() {
+  /**
+   * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
+   * floor and unplanned orders. Later appointments are left out.
+   */
+  async getBoardActive(date?: string) {
+    const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
+    if (!isValidIsoDate(day)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
+    const dayEnd = endOfBoardDayUtc(day);
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -88,6 +128,11 @@ export class WorkshopBoardService {
         tenant_id: tenantId,
         site_id: siteId,
         status: { in: ACTIVE_ORDER_STATUSES },
+        OR: [
+          { status: { not: WorkshopOrderStatus.SCHEDULED } },
+          { scheduled_start_at: null },
+          { scheduled_start_at: { lt: dayEnd } },
+        ],
       },
       include: {
         customer: true,

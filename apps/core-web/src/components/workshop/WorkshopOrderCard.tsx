@@ -1,8 +1,9 @@
 import { useDraggable } from '@dnd-kit/core'
+import { Link } from 'react-router-dom'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
-import { useEffect, useState, type SyntheticEvent } from 'react'
+import { useEffect, useState, type PointerEvent, type SyntheticEvent } from 'react'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -29,6 +30,8 @@ import type {
 interface WorkshopOrderCardContentProps {
   order: BoardOrder
   isDragging?: boolean
+  /** View-only: no drag affordance. */
+  readOnly?: boolean
   /** The card being dragged keeps its slot in the source column (invisible) so the column height stays stable. */
   isPlaceholder?: boolean
   /** A server-confirmed move is in flight: the card stays put, cannot be moved again and shows pending. */
@@ -64,17 +67,43 @@ function stopEventFromStartingDrag(event: SyntheticEvent) {
   event.stopPropagation()
 }
 
+const DRAG_DISTANCE_PX = 5
+
+/**
+ * dnd-kit swallows the click that ends a drag but cannot cancel the anchor's default navigation.
+ * A one-shot capture listener, registered before dnd-kit's own, cancels the click when the pointer
+ * moved past the drag threshold between press and release.
+ */
+function cancelLinkClickAfterDrag(event: PointerEvent<HTMLElement>) {
+  const startX = event.clientX
+  const startY = event.clientY
+  const onClick = (click: MouseEvent) => {
+    if (Math.hypot(click.clientX - startX, click.clientY - startY) >= DRAG_DISTANCE_PX) {
+      click.preventDefault()
+    }
+  }
+  document.addEventListener('click', onClick, { capture: true, once: true })
+  window.addEventListener(
+    'pointerup',
+    () => window.setTimeout(() => document.removeEventListener('click', onClick, true), 0),
+    { once: true },
+  )
+}
+
 /** Keyboard drag handle. It is a sibling of the Assign control, so no button sits inside another. */
 function DragGrip({
   orderNumber,
   activatorRef,
   attributes,
+  hidden = false,
 }: {
+  hidden?: boolean
   orderNumber: string
   activatorRef?: (element: HTMLElement | null) => void
   attributes?: ReturnType<typeof useDraggable>['attributes']
 }) {
   const { t } = useTranslation('workshop')
+  if (hidden) return null
   if (!attributes) {
     return (
       <div className="absolute top-2 right-2 text-muted-foreground/60 pointer-events-none" aria-hidden="true">
@@ -157,9 +186,63 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
   )
 }
 
+function QuickAssignMenu({
+  orderNumber,
+  targets,
+  isMoving,
+  onQuickAssign,
+}: {
+  orderNumber: string
+  targets: BoardAssignmentTarget[]
+  isMoving: boolean
+  onQuickAssign?: (target: BoardAssignmentTarget) => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (targets.length === 0) return null
+  return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={t('orderCard.assignAria', { orderNumber: orderNumber })}
+            className="ml-auto min-h-11 min-w-11 px-3"
+            disabled={isMoving}
+            onMouseDown={stopEventFromStartingDrag}
+            onPointerDown={stopEventFromStartingDrag}
+            onTouchStart={stopEventFromStartingDrag}
+          >
+            {isMoving && <Spinner className="size-3.5" />}
+            {t('orderCard.assign')}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          onMouseDown={stopEventFromStartingDrag}
+          onPointerDown={stopEventFromStartingDrag}
+          onTouchStart={stopEventFromStartingDrag}
+        >
+          <DropdownMenuLabel>{t('orderCard.assignTo')}</DropdownMenuLabel>
+          {targets.map((target) => (
+            <DropdownMenuItem
+              key={`${target.kind}-${target.id}`}
+              data-testid={`assign-${target.kind}-${target.id}`}
+              className="max-md:min-h-11"
+              onSelect={() => onQuickAssign?.(target)}
+            >
+              {target.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+  )
+}
+
 export function WorkshopOrderCardContent({
   order,
   isDragging = false,
+  readOnly = false,
   isPlaceholder = false,
   isMoving = false,
   quickAssignTargets = [],
@@ -179,17 +262,33 @@ export function WorkshopOrderCardContent({
       data-testid={`workshop-order-card-${order.id}`}
       aria-busy={isMoving || undefined}
       className={cn(
-        'relative rounded-md border bg-card shadow-sm border-l-4 p-3 cursor-grab active:cursor-grabbing select-none transition-shadow',
+        'relative rounded-md border bg-card shadow-sm border-l-4 p-3 select-none transition-shadow',
+        !readOnly && 'cursor-grab active:cursor-grabbing',
         borderColor,
         isDragging && 'shadow-lg ring-2 ring-muted-foreground/30 touch-none',
         isPlaceholder && 'invisible touch-none',
       )}
       {...dragListeners}
     >
-      <DragGrip orderNumber={order.orderNumber} activatorRef={setActivatorNodeRef} attributes={dragAttributes} />
+      <DragGrip
+        orderNumber={order.orderNumber}
+        activatorRef={setActivatorNodeRef}
+        attributes={dragAttributes}
+        hidden={readOnly}
+      />
 
       {/* Order number */}
-      <p className="text-xs font-mono text-muted-foreground mb-1">{order.orderNumber}</p>
+      <p className="text-xs font-mono mb-1">
+        <Link
+          to={`/workshop/orders/${order.id}`}
+          draggable={false}
+          data-testid={`order-card-link-${order.id}`}
+          className="inline-flex min-h-11 items-center -my-2.5 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+          onPointerDown={cancelLinkClickAfterDrag}
+        >
+          {order.orderNumber}
+        </Link>
+      </p>
 
       {/* Customer */}
       <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
@@ -217,44 +316,12 @@ export function WorkshopOrderCardContent({
             label={formatStatusLabel(order.partsStatus)}
           />
         ) : null}
-        {quickAssignTargets.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={t('orderCard.assignAria', { orderNumber: order.orderNumber })}
-                className="ml-auto min-h-11 min-w-11 px-3"
-                disabled={isMoving}
-                onMouseDown={stopEventFromStartingDrag}
-                onPointerDown={stopEventFromStartingDrag}
-                onTouchStart={stopEventFromStartingDrag}
-              >
-                {isMoving && <Spinner className="size-3.5" />}
-                {t('orderCard.assign')}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onMouseDown={stopEventFromStartingDrag}
-              onPointerDown={stopEventFromStartingDrag}
-              onTouchStart={stopEventFromStartingDrag}
-            >
-              <DropdownMenuLabel>{t('orderCard.assignTo')}</DropdownMenuLabel>
-              {quickAssignTargets.map((target) => (
-                <DropdownMenuItem
-                  key={`${target.kind}-${target.id}`}
-                  data-testid={`assign-${target.kind}-${target.id}`}
-                  className="max-md:min-h-11"
-                  onSelect={() => onQuickAssign?.(target)}
-                >
-                  {target.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
+        <QuickAssignMenu
+          orderNumber={order.orderNumber}
+          targets={quickAssignTargets}
+          isMoving={isMoving}
+          onQuickAssign={onQuickAssign}
+        />
       </div>
     </div>
   )
@@ -267,9 +334,25 @@ interface WorkshopOrderCardProps {
   quickAssignTargets?: BoardAssignmentTarget[]
   taskMechanicNames?: string[]
   onQuickAssign?: (target: BoardAssignmentTarget) => void
+  /** False: view-only card without drag handle, drag listeners or assign menu. */
+  canAssign?: boolean
 }
 
-export function WorkshopOrderCard({
+export function WorkshopOrderCard({ canAssign = true, ...props }: WorkshopOrderCardProps) {
+  if (!canAssign) {
+    return (
+      <WorkshopOrderCardContent
+        order={props.order}
+        isMoving={props.isMoving}
+        taskMechanicNames={props.taskMechanicNames}
+        readOnly
+      />
+    )
+  }
+  return <DraggableWorkshopOrderCard {...props} />
+}
+
+function DraggableWorkshopOrderCard({
   order,
   isPlaceholder = false,
   isMoving = false,

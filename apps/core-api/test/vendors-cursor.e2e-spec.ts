@@ -27,6 +27,7 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
   let tenant: TestTenantResult;
   let otherTenant: TestTenantResult;
   let bearer: string;
+  let techBearer: string;
   let scopeContext: string;
   let scopeContextDigest: string;
   let vendorSeq = 0;
@@ -44,6 +45,12 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
     bearer = `Bearer ${createTestAuthToken(app.get(AuthService), tenant, {
       auth_time: 1_700_000_000,
     })}`;
+    techBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'TECH',
+    );
     const handshake = await request(app.getHttpServer())
       .post('/api/auth/scope-context')
       .set('Authorization', bearer)
@@ -225,12 +232,6 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
 
   // Regression: the new count route or cursor mode bypassing `vendor.read`.
   it('403 list and count', async () => {
-    const techBearer = await createMemberBearer(
-      basePrisma,
-      app.get(AuthService),
-      tenant,
-      'TECH',
-    );
     await request(app.getHttpServer())
       .get(VENDORS)
       .query({ pagination: 'cursor' })
@@ -242,6 +243,43 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
       .set('Authorization', techBearer)
       .set(SCOPE_CONTEXT_HEADER, scopeContext)
       .expect(403);
+  });
+
+  // AUT-1838: unknown or foreign-tenant id answered 200 with an empty body; invalid id reached the query.
+  it.each([
+    ['an invalid id', 'not-a-uuid', 400],
+    ['an unknown id', '00000000-0000-0000-0000-000000000000', 404],
+  ])('GET /vendors/:id with %s answers %i', async (_label, id, status) => {
+    await request(app.getHttpServer())
+      .get(`${VENDORS}/${id}`)
+      .set('Authorization', bearer)
+      .expect(status);
+  });
+
+  it('GET /vendors/:id answers 404 for a vendor of another tenant and 403 for TECH', async () => {
+    const otherPrisma = createTenantAwarePrisma(
+      basePrisma,
+      otherTenant.tenantId,
+    );
+    const foreign = await otherPrisma.vendor.create({
+      data: {
+        tenant_id: otherTenant.tenantId,
+        name: 'Foreign Vendor',
+        email: `vendor-foreign-detail-${Date.now()}@example.com`,
+        account_number: 'VF2',
+      },
+    });
+    await request(app.getHttpServer())
+      .get(`${VENDORS}/${foreign.id}`)
+      .set('Authorization', bearer)
+      .expect(404);
+    await request(app.getHttpServer())
+      .get(`${VENDORS}/${foreign.id}`)
+      .set('Authorization', techBearer)
+      .expect(403);
+    await otherPrisma.vendor.deleteMany({
+      where: { tenant_id: otherTenant.tenantId },
+    });
   });
 
   // Regression: another tenant's suppliers visible in list or count (visibility widened).
@@ -328,5 +366,58 @@ describe('Suppliers cursor list (AUT-961 e2e)', () => {
       pageCount: 1,
     });
     expect(offset.body.meta.scopeContextDigest).toBeUndefined();
+  });
+
+  // AUT-1847: the brand filter finds suppliers by supportedBrands, not by name, in the caller tenant only.
+  it('filters the list, the count and the offset list by brand inside the tenant', async () => {
+    const brandName = `Bosch-${Date.now()}`;
+    const brand = await prisma.brand.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: brandName,
+        normalized_name: brandName.toLowerCase(),
+        isPartManufacturer: true,
+      },
+    });
+    const otherBrand = await prisma.brand.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: `${brandName}-other`,
+        normalized_name: `${brandName.toLowerCase()}-other`,
+        isPartManufacturer: true,
+      },
+    });
+    await seedVendors([{ name: 'Autoteile Berger' }, { name: 'Ohne Marke' }]);
+    const berger = await prisma.vendor.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, name: 'Autoteile Berger' },
+    });
+    await prisma.vendor.update({
+      where: { id: berger.id },
+      data: { supportedBrands: { connect: [{ id: brand.id }] } },
+    });
+    const brandIds = String(brand.id);
+
+    const page = await list({ brandIds }).expect(200);
+    expect((page.body.data as { name: string }[]).map((r) => r.name)).toEqual([
+      'Autoteile Berger',
+    ]);
+    const counted = await count({ brandIds }).expect(200);
+    expect(counted.body.count).toBe(1);
+    const none = await list({ brandIds: String(otherBrand.id) }).expect(200);
+    expect(none.body.data).toEqual([]);
+    const both = await list({
+      brandIds: `${brand.id},${otherBrand.id}`,
+    }).expect(200);
+    expect(both.body.data).toHaveLength(1);
+
+    const offset = await request(app.getHttpServer())
+      .get(VENDORS)
+      .query({ page: '1', pageSize: '10', brandIds })
+      .set('Authorization', bearer)
+      .expect(200);
+    expect((offset.body.data as { name: string }[]).map((r) => r.name)).toEqual(
+      ['Autoteile Berger'],
+    );
+    expect(offset.body.meta.total).toBe(1);
   });
 });

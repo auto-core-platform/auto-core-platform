@@ -167,6 +167,11 @@
     "title": "Workshop Board",
     "description": "Drag & drop orders to assign mechanics and bays.",
     "loading": "Loading board…",
+    "day": {
+      "previous": "Previous day",
+      "today": "Today",
+      "next": "Next day"
+    },
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
@@ -2084,7 +2089,9 @@
     "taskAdded": "Task on this order",
     "plannedElsewhere": "Planned on another order",
     "taskAddedToast": "Task added.",
-    "taskFailed": "The task could not be added."
+    "taskFailed": "The task could not be added.",
+    "takeAsTask": "Add as task",
+    "intakeTaskFailed": "Order created, task missing: {{actions}}. Add it on the order."
   },
   "publicBooking": {
     "pageTitle": "Book appointment",

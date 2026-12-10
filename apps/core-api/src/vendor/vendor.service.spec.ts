@@ -252,6 +252,76 @@ describe('VendorService', () => {
     });
   });
 
+  describe('address and VAT ID (AUT-1829)', () => {
+    const base = { name: 'ZZ', email: 'a@b.at', accountNumber: 'ZZ-1' };
+
+    it('stores the address and a VAT ID without spaces, country upper case', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
+      await service.create({
+        ...base,
+        addressStreet: ' Ring 1 ',
+        addressZip: '1010',
+        addressCity: 'Wien',
+        addressCountry: 'at',
+        vatId: 'atu 1234 5678',
+      });
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: 'tenant-1',
+        address_street: 'Ring 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+        vat_id: 'ATU12345678',
+      });
+    });
+
+    it('rejects a VAT ID that does not fit the country with a field error code', async () => {
+      await expect(
+        service.create({ ...base, addressCountry: 'AT', vatId: 'DE123456789' }),
+      ).rejects.toMatchObject({
+        response: { code: 'VENDOR_VAT_ID_INVALID', field: 'vatId' },
+      });
+      await expect(
+        service.create({ ...base, vatId: 'ATU123' }),
+      ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
+      expect(mockPrisma.vendor.create).not.toHaveBeenCalled();
+    });
+
+    it('accepts an EU VAT ID of another country and maps GR to the EL prefix', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v1' });
+      await service.create({ ...base, addressCountry: 'FR', vatId: 'FR12345678901' });
+      await service.create({ ...base, addressCountry: 'GR', vatId: 'EL123456789' });
+      expect(mockPrisma.vendor.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a country that is not a two-letter code', async () => {
+      await expect(
+        service.create({ ...base, addressCountry: 'Austria' }),
+      ).rejects.toMatchObject({
+        response: { code: 'VENDOR_COUNTRY_INVALID', field: 'addressCountry' },
+      });
+    });
+
+    it('checks an update against the stored country and clears a field with blank', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v1',
+        address_country: 'AT',
+        vat_id: null,
+        skonto_percent: null,
+      });
+      await expect(
+        service.update('v1', { vatId: 'DE123456789' }),
+      ).rejects.toMatchObject({ response: { code: 'VENDOR_VAT_ID_INVALID' } });
+
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v1' });
+      await service.update('v1', { addressStreet: '', vatId: 'ATU12345678' });
+      const data = mockPrisma.vendor.update.mock.calls[0][0].data;
+      expect(data.address_street).toBeNull();
+      expect(data.vat_id).toBe('ATU12345678');
+      expect(data.address_city).toBeUndefined();
+    });
+  });
+
   it('deletes vendor when unlinked', async () => {
     mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
     mockPrisma.purchaseOrder.count.mockResolvedValue(0);
@@ -325,6 +395,32 @@ describe('VendorService', () => {
   it('throws not found when vendor is missing', async () => {
     mockPrisma.vendor.findFirst.mockResolvedValue(null);
     await expect(service.remove('missing')).rejects.toThrow(NotFoundException);
+  });
+
+  describe('findOne (AUT-1838)', () => {
+    it('throws not found for an unknown vendor id', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      await expect(
+        service.findOne('00000000-0000-0000-0000-000000000000'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('scopes the lookup to the tenant, so a foreign tenant vendor is not found', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue(null);
+      await expect(service.findOne('v-other-tenant')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'v-other-tenant', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('returns the vendor when it exists', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
+      await expect(service.findOne('v-1')).resolves.toEqual({ id: 'v-1' });
+    });
   });
 
   describe('getArticles', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -8,7 +8,8 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { GewaehrleistungDueWindow, VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
-import { formatDateUtcMedium, localeCompareDisplay, normalizeForSearch } from '@/lib/format'
+import { formatDateUtcMedium, localeCompareDisplay } from '@/lib/format'
+import { matchesDueSearch, type DueSearchFields } from './gewaehrleistung-due-search'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -61,6 +62,8 @@ type DueRow = {
   id: string
   vehicleId: string
   vehicle: string
+  vehicleDetail: string
+  searchFields: DueSearchFields
   customer: string
   customerId: string | null
   phone: string
@@ -99,13 +102,29 @@ export default function GewaehrleistungDueList() {
   }, [windowDays, search, setPagination])
 
   const emDash = t('shared.emDash')
+  const notAvailable = t('shared.notAvailable')
 
   const rows = useMemo<DueRow[]>(
     () =>
       listState.rows.map((row) => ({
         id: row.id,
         vehicleId: row.vehicle.id,
-        vehicle: `${row.vehicle.plate || `${row.vehicle.make} ${row.vehicle.model}`} · ${row.vehicle.year}`,
+        vehicle: row.vehicle.plate || notAvailable,
+        vehicleDetail: `${row.vehicle.make} ${row.vehicle.model} · ${row.vehicle.year}`,
+        searchFields: {
+          plate: row.vehicle.plate ?? '',
+          make: row.vehicle.make,
+          model: row.vehicle.model,
+          vin: row.vehicle.vin ?? '',
+          saleNumber: row.sale_number,
+          customer: customerName(row),
+          phone: row.customer.phone ?? '',
+          dateLabels: [
+            row.handed_over_at ? formatDueDate(row.handed_over_at) : '',
+            formatDueDate(row.gewaehrleistung_ends_on),
+            row.presumption_ends_on ? formatDueDate(row.presumption_ends_on) : '',
+          ],
+        },
         customer: customerName(row) || emDash,
         ...contactFields(row),
         handedOver: row.handed_over_at?.slice(0, 10) ?? '',
@@ -117,19 +136,13 @@ export default function GewaehrleistungDueList() {
           ? formatDueDate(row.presumption_ends_on)
           : emDash,
       })),
-    [listState.rows, emDash],
+    [listState.rows, emDash, notAvailable],
   )
 
   const { sortField, sortDirection } = queryParams
   const filteredRows = useMemo(() => {
-    const term = search?.trim() ? normalizeForSearch(search.trim()) : ''
-    const matchingRows = term
-      ? rows.filter((row) =>
-          [row.vehicle, row.customer, row.handedOverLabel, row.warrantyEndsLabel, row.presumptionEndsLabel].some(
-            (value) => normalizeForSearch(value).includes(term),
-          ),
-        )
-      : rows
+    const term = search?.trim() ?? ''
+    const matchingRows = term ? rows.filter((row) => matchesDueSearch(row.searchFields, term)) : rows
     if (!sortField || !sortDirection) return matchingRows
     return [...matchingRows].sort((left, right) => {
       const a = String(left[sortField as keyof DueRow] ?? '')
@@ -153,6 +166,12 @@ export default function GewaehrleistungDueList() {
         meta: { rowLink: true, mobile: 'title' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.vehicle')} />
+        ),
+        cell: ({ row }) => (
+          <div className="min-w-0">
+            <div className="font-semibold">{row.original.vehicle}</div>
+            <div className="text-xs text-muted-foreground">{row.original.vehicleDetail}</div>
+          </div>
         ),
       },
       {
@@ -189,10 +208,21 @@ export default function GewaehrleistungDueList() {
       },
       {
         accessorKey: 'saleNumber',
+        meta: { mobile: 'additional' },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.saleNumber')} />
         ),
-        cell: ({ row }) => row.original.saleNumber || emDash,
+        cell: ({ row }) =>
+          row.original.saleNumber ? (
+            <Link
+              to={`/vehicle-stock/sales/${row.original.id}`}
+              className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+            >
+              {row.original.saleNumber}
+            </Link>
+          ) : (
+            emDash
+          ),
       },
       {
         accessorKey: 'handedOver',
@@ -258,9 +288,6 @@ export default function GewaehrleistungDueList() {
           ))}
         </select>
       </label>
-      {!listState.infinite && listState.isError ? (
-        <p role="alert">{t('gewaehrleistungDue.loadError')}</p>
-      ) : null}
       <DataTable
         columns={columns}
         data={pageRows}
@@ -269,11 +296,18 @@ export default function GewaehrleistungDueList() {
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
         rowBehaviour={{
           getRowHref: (row) => `/vehicles/${row.vehicleId}`,
-          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: row.vehicle }),
+          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: `${row.vehicle} ${row.vehicleDetail}` }),
           onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
         }}
         {...tableState}
-        {...(listState.infinite ? listState.tableProps : { isLoading: listState.isLoading })}
+        {...(listState.infinite
+          ? listState.tableProps
+          : {
+              isLoading: listState.isLoading,
+              isError: listState.isError,
+              hasUsableData: listState.hasUsableData,
+              onRetry: () => void listState.refetch(),
+            })}
       />
     </div>
   )

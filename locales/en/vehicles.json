@@ -149,12 +149,20 @@
     "contactedYes": "Contacted: Yes",
     "contactedNo": "Contacted: No",
     "contactedOlderThan": "More than N days ago",
+    "contactedNoAnswer": "Not reached",
+    "contactedDeclined": "Declined",
     "contactedDaysAria": "Days since last contact",
     "noPhoneConsentHint": "No phone consent – do not call for marketing purposes",
     "obtainConsentHint": "Obtain consent at next contact",
     "statusOk": "OK",
     "statusDueSoon": "Due soon",
-    "statusOverdue": "Overdue",
+    "statusOverdue": "Expired",
+    "statusInGrace": "In grace period",
+    "statusInfo": "Due soon: due month running (from 1 month before). In grace period: month over, tolerance runs until “Latest by”. Expired: no valid sticker, the vehicle must not be driven.",
+    "statusInfoAria": "Status explained",
+    "graceRemaining_one": "{{count}} day left",
+    "graceRemaining_other": "{{count}} days left",
+    "graceLastDay": "last day today",
     "statusUnknown": "Unknown",
     "vehicleRowAria": "Vehicle {{plate}}",
     "columns": {
@@ -162,11 +170,13 @@
       "vehicle": "Vehicle",
       "customer": "Customer",
       "dueMonth": "Due month",
+      "graceEnd": "Latest by",
       "status": "Status",
       "lastInspection": "Last inspection",
       "lastContact": "Contacted on / via",
       "phone": "Phone",
-      "email": "Email"
+      "email": "Email",
+      "hidden": "Hidden"
     },
     "contactDialog": {
       "title": "Log contact",
@@ -178,6 +188,9 @@
       "marketingWithoutConsentWarning": "Warning: A marketing call without consent is logged in the audit log for administrators.",
       "revokeConsent": "Customer revokes consent",
       "revokeConsentHint": "Phone consent will be deactivated immediately.",
+      "grantConsent": "Customer consents to phone reminders (inspection/service)",
+      "grantConsentInfoLabel": "Consent wording",
+      "grantConsentWording": "The customer agrees to be called by the workshop with reminders about inspection and service appointments. Consent can be withdrawn at any time.",
       "saveSuccess": "Contact logged.",
       "saveError": "Could not save the contact. Please try again.",
       "channels": {
@@ -198,7 +211,32 @@
         "ACTIVE_ORDER": "Active order",
         "MARKETING_CALL_WITHOUT_CONSENT": "Marketing call without consent"
       }
-    }
+    },
+    "hideAction": "Stop reminders",
+    "unhideAction": "Show again",
+    "viewAria": "View",
+    "viewActive": "Active",
+    "viewHidden": "Hidden",
+    "hideDialog": {
+      "title": "Stop reminders",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonHint": "The vehicle comes back with a new plaque or a keeper change.",
+      "reasonHintAria": "Hint on the reason",
+      "reasons": {
+        "DEREGISTERED": "Deregistered",
+        "SOLD_OR_OTHER_KEEPER": "Sold / other keeper",
+        "OTHER_WORKSHOP": "Inspection at another workshop",
+        "CUSTOMER_DECLINED": "Customer declines"
+      },
+      "note": "Note (optional)",
+      "submit": "Hide",
+      "saveSuccess": "Vehicle hidden.",
+      "saveError": "The vehicle could not be hidden. Please try again."
+    },
+    "unhideSuccess": "Vehicle shown again.",
+    "unhideError": "The vehicle could not be shown again. Please try again.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Warranty due",
@@ -207,10 +245,9 @@
     "windowAria": "Period",
     "windowDays": "{{count}} days",
     "windowExpired": "Expired (30 days)",
-    "loadError": "Could not load warranty due list.",
     "empty": "No due vehicles in the selected window.",
     "emptyExpired": "No expired deadlines in the last 30 days.",
-    "searchPlaceholder": "Vehicle, customer or deadline",
+    "searchPlaceholder": "Vehicle, VIN, customer, phone",
     "columns": {
       "vehicle": "Vehicle",
       "customer": "Customer",
@@ -271,6 +308,8 @@
     "engineCode": "Engine code",
     "makeRequired": "Enter a make",
     "modelRequired": "Enter a model",
+    "yearRange": "Enter a year between {{min}} and {{max}}",
+    "yearHint": "Required. Taken from the first registration if entered.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Customer",
@@ -284,7 +323,6 @@
     "moreDetails": "More details",
     "requiredNote": "* Required",
     "yearRequired": "Enter a year",
-    "yearInvalid": "Enter a whole-number year from 1900 to 2100",
     "co2OutOfRange": "Enter CO₂ as a whole number from 0 to 600"
   },
   "pickerlSection": {
@@ -364,12 +402,18 @@
     "b2b": "B2B — warranty per contract",
     "dataUnknown": "Warranty data unknown.",
     "noSale": "No completed vehicle sale warranty on file.",
+    "saleLink": "Sale {{number}}",
+    "invoiceLink": "Invoice",
+    "invoiceLinkNumber": "Invoice {{number}}",
     "repairsNote": "Extensions from repairs are not tracked.",
     "repairsNoteAria": "Show extension note"
   },
   "gewaehrleistungFristen": {
     "basisfrist": "Base period until {{date}}",
     "presumption": "Presumption period until {{date}}",
+    "shortened": "Shortened to 1 year (agreed)",
+    "warranty_one": "Warranty {{count}} month",
+    "warranty_other": "Warranty {{count}} months",
     "expired": "Expired"
   },
   "dashboardWidgets": {
@@ -461,13 +505,36 @@
     "filters": {
       "search": "Plate, VIN, customer",
       "code": "Campaign code",
-      "make": "Make"
+      "make": "Make",
+      "state": "Status"
     },
     "loadFailed": "Campaigns could not be loaded.",
     "empty": "No open campaigns.",
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "summaryTitle": "By campaign",
+    "total": "Results: {{count}}",
+    "noRef": "No code",
+    "summaryDue": "Due {{date}}",
+    "progress": "Done {{done}} of {{total}}",
+    "selectAction": "Show cases of campaign {{name}}",
+    "counts": {
+      "total": "Vehicles",
+      "open": "Open",
+      "planned": "Planned",
+      "done": "Done",
+      "dismissed": "Dismissed"
+    },
+    "states": {
+      "active": "Open + planned",
+      "OPEN": "Open",
+      "PLANNED": "Planned",
+      "DONE": "Done",
+      "DISMISSED": "Dismissed"
+    },
+    "emptyState": "No cases for these filters.",
+    "moreActions": "Showing {{shown}} of {{total}} campaigns. Narrow down with search or code.",
     "due": {
       "on": "Due {{date}}",
       "mileage": "Due at {{mileage}}",

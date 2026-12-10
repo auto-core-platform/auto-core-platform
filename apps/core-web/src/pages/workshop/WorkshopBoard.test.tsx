@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import * as React from 'react'
@@ -7,6 +8,8 @@ import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
 import { i18n } from '@/lib/i18n'
 import { toast } from 'sonner'
+import { accessForRole } from '@/access/test-access'
+import type { Access } from '@/access/access'
 import errorsDe from '../../../../../locales/de/errors.json' with { type: 'json' }
 
 const orderCard = deWorkshop.orderCard
@@ -20,6 +23,8 @@ const mechanicColumn = (name: string) =>
   })
 const orderNo = 'WO-2026-0001'
 
+const accessMock = vi.hoisted(() => ({ current: null as unknown as Access }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessMock.current }))
 vi.mock('@/api/workshop')
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
@@ -113,6 +118,7 @@ describe('WorkshopBoard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    accessMock.current = accessForRole('OWNER')
     capturedOnDragEnd = null
     capturedOnDragStart = null
     capturedDropAnimation = 'unset'
@@ -201,7 +207,7 @@ describe('WorkshopBoard', () => {
     })
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -224,7 +230,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -244,7 +250,7 @@ describe('WorkshopBoard', () => {
   function renderBoard() {
     return render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
   }
@@ -305,7 +311,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -326,7 +332,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -415,7 +421,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -490,7 +496,7 @@ describe('WorkshopBoard', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -525,7 +531,7 @@ describe('WorkshopBoard', () => {
 
       render(
         <QueryClientProvider client={createQueryClient()}>
-          <WorkshopBoard />
+          <MemoryRouter><WorkshopBoard /></MemoryRouter>
         </QueryClientProvider>,
       )
 
@@ -538,5 +544,27 @@ describe('WorkshopBoard', () => {
       expect(refetchResources).toHaveBeenCalledTimes(1)
     },
   )
+
+  it('WHEN the role only holds workshop.board.read (DEMO) THEN cards show without Zuweisen and drag grip', () => {
+    accessMock.current = accessForRole('DEMO')
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByTestId('workshop-order-card-order-1')).toBeInTheDocument()
+    expect(screen.queryByText(orderCard.assign)).not.toBeInTheDocument()
+    expect(document.querySelector('[data-dnd-grip-handle]')).toBeNull()
+  })
+
+  it('WHEN the role holds workshop.board.assign THEN Zuweisen and drag grip are offered', () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.getAllByText(orderCard.assign).length).toBeGreaterThan(0)
+    expect(document.querySelector('[data-dnd-grip-handle]')).not.toBeNull()
+  })
 })
 

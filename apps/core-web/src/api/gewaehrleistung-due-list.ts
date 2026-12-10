@@ -63,5 +63,7 @@ export function useGewaehrleistungDueListState(days: GewaehrleistungDueWindow, q
     rows: unpaged.data?.data ?? NO_ROWS,
     isLoading: unpaged.isLoading,
     isError: unpaged.isError,
+    hasUsableData: unpaged.data !== undefined,
+    refetch: unpaged.refetch,
   }
 }
