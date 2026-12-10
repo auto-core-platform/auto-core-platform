@@ -50,11 +50,11 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   vehicle_id!: string;
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
-  @ApiProperty()
-  fuel_level!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  fuel_level!: number | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reported_issue?: string | null;

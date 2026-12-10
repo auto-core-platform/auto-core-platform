@@ -11,7 +11,7 @@ const record: BookingRequestsActionRecord = { id: 'list', requests: [{ id: 'req-
 const empty: BookingRequestsActionRecord = { id: 'list', requests: [] }
 
 describe('booking request registry actions', () => {
-  it('offers accept and reject to advisors and owners only', () => {
+  it('offers accept, reschedule and reject to advisors and owners only', () => {
     for (const action of actions) {
       expect(action.isAllowed(accessForRole('OWNER'))).toBe(true)
       expect(action.isAllowed(accessForRole('SALES'))).toBe(true)
@@ -26,9 +26,10 @@ describe('booking request registry actions', () => {
 
   it.each([
     [ENTITY_ACTION_IDS.bookingRequestAccept, 'accept'],
+    [ENTITY_ACTION_IDS.bookingRequestReschedule, 'reschedule'],
     [ENTITY_ACTION_IDS.bookingRequestReject, 'reject'],
   ] as const)('%s runs the page handler when on the page', (parentId, handler) => {
-    const page = { accept: vi.fn(), reject: vi.fn() }
+    const page = { accept: vi.fn(), reschedule: vi.fn(), reject: vi.fn() }
     const context = { navigate: vi.fn(), page }
     const child = findEntityActionById(actions, bookingRequestActionId(parentId, 'req-1'), record, context)
     expect(child).not.toBeNull()
