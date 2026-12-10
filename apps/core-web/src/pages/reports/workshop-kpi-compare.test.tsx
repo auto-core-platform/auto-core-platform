@@ -11,7 +11,10 @@ const row = (key: string, utilisation: string | null): WorkshopKpiReportRow => (
 
 describe('compareRange', () => {
   it('uses the same-length range directly before the current one', () => {
-    expect(compareRange('previous', '2026-11-01', '2026-11-30')).toEqual({ from: '2026-10-02', to: '2026-10-31' })
+    expect(compareRange('previous', '2026-11-01', '2026-11-30')).toEqual({ from: '2026-10-01', to: '2026-10-31' })
+    expect(compareRange('previous', '2026-03-01', '2026-03-31')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(compareRange('previous', '2026-01-01', '2026-03-31')).toEqual({ from: '2025-10-01', to: '2025-12-31' })
+    expect(compareRange('previous', '2026-11-02', '2026-11-30')).toEqual({ from: '2026-10-04', to: '2026-11-01' })
     expect(compareRange('previous', '2026-12-01', '2026-12-07')).toEqual({ from: '2026-11-24', to: '2026-11-30' })
   })
   it('shifts by one year, clamping 29.02.', () => {
@@ -20,6 +23,7 @@ describe('compareRange', () => {
   it('is null when off or the range is invalid', () => {
     expect(compareRange('off', '2026-11-01', '2026-11-30')).toBeNull()
     expect(compareRange('previous', '2026-11-30', '2026-11-01')).toBeNull()
+    expect(compareRange('year', '2026-11-30', '2026-11-01')).toBeNull()
   })
 })
 
@@ -34,6 +38,10 @@ describe('deltas', () => {
     expect(previousRowFor(row('a', '1'), prev, 'mechanic')?.key).toBe('a')
     expect(previousRowFor(row('a', '1'), prev, 'week')).toBeUndefined()
     expect(previousRowFor(row('total', '1'), prev, 'week')?.key).toBe('total')
+  })
+  it('formats the euro delta', () => {
+    render(<KpiDelta metric="laborNet" diff={-250} />)
+    expect(screen.getByTestId('kpi-delta-laborNet').textContent).toMatch(/▼ −.*250,00/)
   })
   it('renders sign and arrow as text', () => {
     const { rerender } = render(<KpiDelta metric="utilisation" diff={4.2} />)

@@ -143,7 +143,7 @@ export default function WorkshopKpiReportsPage() {
   const [groupBy, setGroupBy] = useState<KpiGroupBy>('mechanic')
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
   const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
-  const { compare, setCompare, range, previousReport } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
+  const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
 
   const exportCsv = useCallback(() => {
@@ -181,7 +181,7 @@ export default function WorkshopKpiReportsPage() {
           {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
         </p>
       )}
-      <KpiCompareRangeNote range={range} />
+      <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
       <LaborPerformanceCard report={report.data} previousReport={previousReport} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />

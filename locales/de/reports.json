@@ -91,7 +91,8 @@
       "off": "Aus",
       "ppUnit": "Pp",
       "hoursUnit": "h",
-      "range": "Vergleich: {{range}}"
+      "range": "Vergleich: {{range}}",
+      "failed": "Vergleich konnte nicht geladen werden"
     }
   }
 }

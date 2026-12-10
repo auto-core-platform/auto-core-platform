@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { formatCurrency, formatNumber } from '@/lib/format'
+import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { cn } from '@/lib/utils'
 import { formatKpiPeriod } from './workshop-kpi-format'
 
@@ -26,12 +27,33 @@ function shiftYear(iso: string): string {
   return toIso(Date.UTC(y - 1, m - 1, Math.min(d, lastDay)))
 }
 
-/** "previous" = same-length range directly before `from`; "year" = same range one year earlier. */
+function isoParts(iso: string): [number, number, number] {
+  const [y, m, d] = iso.split('-').map(Number)
+  return [y, m, d]
+}
+
+/** Number of whole calendar months when the range runs from the 1st to a month's last day, else null. */
+function wholeMonths(from: string, to: string): number | null {
+  const [fy, fm, fd] = isoParts(from)
+  const [ty, tm, td] = isoParts(to)
+  if (fd !== 1 || td !== new Date(Date.UTC(ty, tm, 0)).getUTCDate()) return null
+  const months = (ty - fy) * 12 + (tm - fm) + 1
+  return months > 0 ? months : null
+}
+
+/**
+ * "previous" = the same number of whole calendar months directly before (when the range is whole months),
+ * otherwise the same-length range directly before `from`; "year" = same range one year earlier.
+ */
 export function compareRange(mode: KpiCompareMode, from: string, to: string): { from: string; to: string } | null {
-  if (mode === 'off' || !from || !to) return null
+  if (mode === 'off' || !from || !to || parseIso(to) < parseIso(from)) return null
   if (mode === 'year') return { from: shiftYear(from), to: shiftYear(to) }
+  const months = wholeMonths(from, to)
+  if (months != null) {
+    const [fy, fm] = isoParts(from)
+    return { from: toIso(Date.UTC(fy, fm - 1 - months, 1)), to: toIso(parseIso(from) - DAY_MS) }
+  }
   const days = Math.round((parseIso(to) - parseIso(from)) / DAY_MS) + 1
-  if (!(days > 0)) return null
   const prevTo = parseIso(from) - DAY_MS
   return { from: toIso(prevTo - (days - 1) * DAY_MS), to: toIso(prevTo) }
 }
@@ -103,12 +125,30 @@ export function useKpiComparison(filters: { siteId: string; from: string; to: st
   const [compare, setCompare] = useState<KpiCompareMode>('previous')
   const range = compareRange(compare, filters.from, filters.to)
   const query = useWorkshopKpiReport({ ...filters, from: range?.from ?? '', to: range?.to ?? '' }, range != null)
-  return { compare, setCompare, range, previousReport: range ? query.data : undefined }
+  return {
+    compare,
+    setCompare,
+    range,
+    previousReport: range ? query.data : undefined,
+    isError: range != null && query.isError,
+    retry: () => void query.refetch(),
+  }
 }
 
-export function KpiCompareRangeNote({ range }: { range: { from: string; to: string } | null }) {
+export function KpiCompareRangeNote({
+  range,
+  isError,
+  onRetry,
+}: {
+  range: { from: string; to: string } | null
+  isError: boolean
+  onRetry: () => void
+}) {
   const { t } = useTranslation('reports')
   if (!range) return null
+  if (isError) {
+    return <DashboardCardError showPlaceholder={false} message={t('workshopKpi.compare.failed')} onRetry={onRetry} />
+  }
   return (
     <p className="text-sm text-muted-foreground" data-testid="kpi-compare-range">
       {t('workshopKpi.compare.range', { range: formatKpiPeriod(`${range.from} – ${range.to}`) })}
