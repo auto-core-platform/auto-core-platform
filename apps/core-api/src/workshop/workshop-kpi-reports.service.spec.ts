@@ -193,7 +193,7 @@ describe('WorkshopKpiReportsService', () => {
             quantity: new Prisma.Decimal('1.000'),
             type: 'PURCHASE_RECEIPT',
             cost_basis: new Prisma.Decimal('10.00'),
-            createdAt: new Date('2026-01-01T08:00:00.000Z'),
+            createdAt: new Date('2025-09-01T08:00:00.000Z'),
             seq: 1n,
           },
           {
@@ -202,7 +202,7 @@ describe('WorkshopKpiReportsService', () => {
             quantity: new Prisma.Decimal('1.000'),
             type: 'PURCHASE_RECEIPT',
             cost_basis: new Prisma.Decimal('20.00'),
-            createdAt: new Date('2026-01-01T09:00:00.000Z'),
+            createdAt: new Date('2025-09-02T09:00:00.000Z'),
             seq: 2n,
           },
         ]),
@@ -255,6 +255,7 @@ describe('WorkshopKpiReportsService', () => {
           quantity_on_hand: '2.000',
           stock_value: '30.00',
           days_since_last_issue: null,
+          last_receipt_date: '2025-09-02',
         },
       ],
     });
@@ -491,6 +492,27 @@ const emptyPartsTurnover = {
   unvalued_stock_item_count: 0,
   slow_movers: [],
 };
+
+function ledgerTx(
+  item: string,
+  createdAt: string,
+  seq: bigint,
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    item_id: item,
+    location_id: 'location-1',
+    quantity: new Prisma.Decimal('1.000'),
+    type: 'PURCHASE_RECEIPT',
+    cost_basis: new Prisma.Decimal('10.00'),
+    createdAt: new Date(createdAt),
+    seq,
+    reference_id: null,
+    movement_group_id: null,
+    reversal_of_transaction_id: null,
+    ...overrides,
+  };
+}
 
 // Characterization tests (AUT-671): pin getReport's current behavior.
 describe('WorkshopKpiReportsService.getReport characterization', () => {
@@ -755,6 +777,78 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         where: { tenant_id: 'tenant-1', site_id: 'site-1', createdAt: { lt: rangeEnd } },
       }),
     );
+  });
+
+  it('lists only stock older than 90 days without issue, scoped by tenant and site', async () => {
+    const { service, prisma } = reportService({});
+    const tx = (item: string, createdAt: string, seq: bigint) =>
+      ledgerTx(item, createdAt, seq);
+    prisma.inventoryTransaction.findMany.mockResolvedValue([
+      tx('old', '2025-09-01T08:00:00.000Z', 1n),
+      tx('fresh', '2026-01-02T08:00:00.000Z', 2n),
+    ]);
+    prisma.catalogItem.findMany.mockResolvedValue([
+      { id: 'old', sku: 'OLD', name: 'Old stock' },
+      { id: 'fresh', sku: 'FRESH', name: 'Fresh stock' },
+    ]);
+
+    const report = await service.getReport({
+      siteId: 'site-1',
+      from: '2026-01-01',
+      to: '2026-01-03',
+      groupBy: 'mechanic',
+    });
+
+    expect(report.parts_turnover.slow_movers).toEqual([
+      expect.objectContaining({
+        sku: 'OLD',
+        days_since_last_issue: null,
+        last_receipt_date: '2025-09-01',
+      }),
+    ]);
+    expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1', site_id: 'site-1' }),
+      }),
+    );
+  });
+
+  it.each([
+    ['bin move in the same site', { reference_id: 'MOVE-1', movement_group_id: 'MOVE-1' }, true],
+    ['pick into a tote and release', { reference_id: 'WO-RELEASE-1' }, true],
+    ['positive adjustment', null, false],
+  ])('keeps an old part listed after %s', async (_name, pair, paired) => {
+    const { service, prisma } = reportService({});
+    const rows = [ledgerTx('old', '2025-09-01T08:00:00.000Z', 1n)];
+    if (paired && pair) {
+      rows.push(
+        ledgerTx('old', '2026-01-02T08:00:00.000Z', 2n, { ...pair, type: 'TRANSFER_OUT', quantity: new Prisma.Decimal('-1.000'), location_id: 'location-1' }),
+        ledgerTx('old', '2026-01-02T08:00:00.000Z', 3n, { ...pair, type: 'TRANSFER_IN', location_id: 'location-2' }),
+      );
+    } else {
+      rows.push(ledgerTx('old', '2026-01-02T08:00:00.000Z', 2n, { type: 'ADJUSTMENT' }));
+    }
+    prisma.inventoryTransaction.findMany.mockResolvedValue(rows);
+    prisma.catalogItem.findMany.mockResolvedValue([{ id: 'old', sku: 'OLD', name: 'Old stock' }]);
+
+    const report = await service.getReport({ siteId: 'site-1', from: '2026-01-01', to: '2026-01-03', groupBy: 'mechanic' });
+
+    expect(report.parts_turnover.slow_movers).toEqual([
+      expect.objectContaining({ sku: 'OLD', last_receipt_date: '2025-09-01' }),
+    ]);
+  });
+
+  it('treats a transfer from another site as a real receipt', async () => {
+    const { service, prisma } = reportService({});
+    prisma.inventoryTransaction.findMany.mockResolvedValue([
+      ledgerTx('moved', '2025-09-01T08:00:00.000Z', 1n),
+      ledgerTx('moved', '2026-01-02T08:00:00.000Z', 2n, { type: 'TRANSFER_IN', reference_id: 'XFER-1' }),
+    ]);
+    prisma.catalogItem.findMany.mockResolvedValue([{ id: 'moved', sku: 'MOVED', name: 'Moved' }]);
+
+    const report = await service.getReport({ siteId: 'site-1', from: '2026-01-01', to: '2026-01-03', groupBy: 'mechanic' });
+
+    expect(report.parts_turnover.slow_movers).toEqual([]);
   });
 
   it('builds monthly KPIs and splits clocked time at the month boundary', async () => {

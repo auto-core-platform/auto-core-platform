@@ -99,10 +99,9 @@ export async function readWorkshopEstimate(
         thresholdPct,
       })
     : null;
-  const overrun =
-    approved && warning
-      ? await overruns.observe(scope.tenantId, approved.id, warning)
-      : null;
+  const overrun = approved
+    ? await overruns.observe(scope.tenantId, approved.id, warning)
+    : null;
 
   const customerSendBlockers = collectEstimateCustomerSendBlockers(
     collectEstimateSourceLines(order.tasks),

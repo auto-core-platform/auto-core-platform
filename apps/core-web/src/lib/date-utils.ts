@@ -63,5 +63,21 @@ export function isBeforeDateInput(value: string, min: string | undefined): boole
  * by one day near midnight).
  */
 export function isFutureDateInput(value: string, now: Date = new Date()): boolean {
-  return value !== '' && value > todayInputValue(now)
+  return isAfterDateInput(value, todayInputValue(now))
+}
+
+/** True when a `YYYY-MM-DD` value lies after the `YYYY-MM-DD` maximum (empty-safe). */
+export function isAfterDateInput(value: string, max: string): boolean {
+  return value !== '' && value > max
+}
+
+/**
+ * Latest selectable `YYYY-MM-DD` for a date that must not lie in the future: the browser-local today, or
+ * `notFutureDate` when that is later. Pass a day the API already fixed in the site time zone (such as the invoice
+ * date): when the browser time zone lags behind the site (e.g. UTC browser, Europe/Vienna site, 23:00-24:00 UTC)
+ * that day is still "tomorrow" for the browser, but it is not in the future for the API.
+ */
+export function latestNotFutureDateInput(notFutureDate: string | undefined, now: Date = new Date()): string {
+  const today = todayInputValue(now)
+  return notFutureDate && notFutureDate > today ? notFutureDate : today
 }

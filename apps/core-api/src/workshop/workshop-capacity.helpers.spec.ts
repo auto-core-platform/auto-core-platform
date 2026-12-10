@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   buildCapacityBays,
   buildCapacityDays,
+  buildCapacityTotals,
   buildUnassignedCells,
   openWindowHours,
   toCapacityOrderRows,
@@ -80,18 +81,22 @@ describe('workshop-capacity.helpers', () => {
   describe('buildCapacityDays', () => {
     it('reports open hours and the holiday name for each date', () => {
       expect(
-        buildCapacityDays([
-          monday,
-          {
-            date: '2026-10-26',
-            hours: {
-              isClosed: true,
-              openTime: null,
-              closeTime: null,
-              holidayName: 'Nationalfeiertag',
+        buildCapacityDays(
+          [
+            monday,
+            {
+              date: '2026-10-26',
+              hours: {
+                isClosed: true,
+                openTime: null,
+                closeTime: null,
+                holidayName: 'Nationalfeiertag',
+              },
             },
-          },
-        ]),
+          ],
+          [],
+          3,
+        ),
       ).toEqual([
         {
           date: '2026-10-12',
@@ -100,6 +105,9 @@ describe('workshop-capacity.helpers', () => {
           closeTime: '17:00',
           capacityHours: 9.5,
           bookedHours: 0,
+          availableHours: 28.5,
+          freeHours: 28.5,
+          utilizationPercent: 0,
           holidayName: null,
         },
         {
@@ -109,9 +117,84 @@ describe('workshop-capacity.helpers', () => {
           closeTime: null,
           capacityHours: 0,
           bookedHours: 0,
+          availableHours: 0,
+          freeHours: 0,
+          utilizationPercent: null,
           holidayName: 'Nationalfeiertag',
         },
       ]);
+    });
+  });
+
+  describe('site totals (AUT-1905)', () => {
+    const booked = (hours: string, bayId: string | null = 'bay-1') =>
+      row({
+        orderId: `o-${hours}`,
+        bayId,
+        localDate: '2026-10-12',
+        plannedLaborHours: new Prisma.Decimal(hours),
+      });
+
+    it('pools booked, available, free and percent per day across bays', () => {
+      const [day] = buildCapacityDays(
+        [monday],
+        [booked('12'), booked('3', null)],
+        3,
+      );
+      expect(day).toMatchObject({
+        bookedHours: 15,
+        availableHours: 28.5,
+        freeHours: 13.5,
+        utilizationPercent: 52.6,
+      });
+    });
+
+    it('keeps free at 0 and percent above 100 when overbooked', () => {
+      const [day] = buildCapacityDays([monday], [booked('20')], 1);
+      expect(day).toMatchObject({ freeHours: 0, utilizationPercent: 210.5 });
+    });
+
+    it('reports null percent on a closed day or without active bays', () => {
+      const closed = { date: '2026-10-12', hours: closedHours };
+      expect(
+        buildCapacityDays([closed], [], 3)[0].utilizationPercent,
+      ).toBeNull();
+      expect(
+        buildCapacityDays([monday], [], 0)[0].utilizationPercent,
+      ).toBeNull();
+    });
+
+    it('sums the week from unrounded figures ', () => {
+      const days = [monday, saturday];
+      const orders = [booked('12'), booked('1', null)];
+      const totals = buildCapacityTotals(days, orders, 3, '2026-10-12');
+      expect(totals).toEqual({
+        availableHours: 40.5,
+        bookedHours: 13,
+        freeHours: 27.5,
+        utilizationPercent: 32.1,
+      });
+    });
+
+    it('counts free hours only from today on while booked and percent cover the week', () => {
+      const days = [monday, saturday];
+      const orders = [booked('12'), booked('1', null)];
+      const totals = buildCapacityTotals(days, orders, 3, '2026-10-17');
+      expect(totals).toEqual({
+        availableHours: 40.5,
+        bookedHours: 13,
+        freeHours: 12,
+        utilizationPercent: 32.1,
+      });
+    });
+
+    it('returns an empty week as zero hours and null percent', () => {
+      expect(buildCapacityTotals([], [], 3, '2026-10-12')).toEqual({
+        availableHours: 0,
+        bookedHours: 0,
+        freeHours: 0,
+        utilizationPercent: null,
+      });
     });
   });
 
@@ -357,7 +440,7 @@ describe('workshop-capacity.helpers', () => {
     });
 
     it('counts them in the day total but not in any bay cell', () => {
-      const days = buildCapacityDays([monday], [unassigned]);
+      const days = buildCapacityDays([monday], [unassigned], 2);
       const [bay1] = buildCapacityBays({
         bays,
         days: [monday],

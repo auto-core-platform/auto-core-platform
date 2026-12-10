@@ -37,6 +37,7 @@ export function useWorkshopOrderListRows(
       vehicle: `${formatVehicleLabel(order.vehicle)}`,
       openedAt: formatDate(order.createdAt),
       status: order.status,
+      estimateState: order.estimateState ?? null,
     }))
   }, [visibleOrders])
   const pending = useWorkshopOrderListPendingRows(loadedRows, dataUpdatedAt, infinite)

@@ -43,6 +43,14 @@ export async function createEstimateRevisionInTx(
     });
   }
 
+  await tx.workshopEstimateVersion.updateMany({
+    where: {
+      tenant_id: scope.tenantId,
+      estimate_id: estimate.id,
+      is_latest: true,
+    },
+    data: { is_latest: false },
+  });
   const created = await tx.workshopEstimateVersion.create({
     data: {
       tenant_id: scope.tenantId,
