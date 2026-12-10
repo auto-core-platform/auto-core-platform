@@ -3563,6 +3563,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ESTIMATE_NOT_APPROVED": {
       "public": true,
       "params": [
