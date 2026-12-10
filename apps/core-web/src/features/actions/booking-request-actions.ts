@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { CalendarCheck, CalendarX } from 'lucide-react'
+import { CalendarCheck, CalendarClock, CalendarX } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -18,6 +18,7 @@ export type BookingRequestActionContext = {
   navigate: NavigateFunction
   page?: {
     accept: (requestId: string) => void
+    reschedule: (requestId: string) => void
     reject: (requestId: string) => void
   }
 }
@@ -35,7 +36,7 @@ export function bookingRequestActionId(parentId: string, requestId: string): str
 
 function decisionAction(
   t: TFunction<'workshop'>,
-  spec: { id: string; label: string; icon: BookingRequestActionDefinition['icon']; open: 'accept' | 'reject' },
+  spec: { id: string; label: string; icon: BookingRequestActionDefinition['icon']; open: 'accept' | 'reschedule' | 'reject' },
 ): BookingRequestActionDefinition {
   return {
     id: spec.id,
@@ -60,7 +61,7 @@ function decisionAction(
   }
 }
 
-/** Accept and reject of the request list. Both open the confirming dialog of the page: the server decides. */
+/** Accept, accept with another slot and reject of the request list. All open the confirming dialog of the page: the server decides. */
 export function createBookingRequestActions(t: TFunction<'workshop'>): BookingRequestActionDefinition[] {
   return [
     decisionAction(t, {
@@ -68,6 +69,12 @@ export function createBookingRequestActions(t: TFunction<'workshop'>): BookingRe
       label: t('registryActions.bookingRequestAccept'),
       icon: CalendarCheck,
       open: 'accept',
+    }),
+    decisionAction(t, {
+      id: ENTITY_ACTION_IDS.bookingRequestReschedule,
+      label: t('registryActions.bookingRequestReschedule'),
+      icon: CalendarClock,
+      open: 'reschedule',
     }),
     decisionAction(t, {
       id: ENTITY_ACTION_IDS.bookingRequestReject,

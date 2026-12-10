@@ -55,7 +55,7 @@ export interface PublicEstimateView {
   }
   order: {
     order_number: string
-    odometer: number
+    odometer: number | null
   }
   lines: Array<{
     type: string

@@ -12694,6 +12694,18 @@ export interface components {
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
             /** @description Own mechanic of the task; it takes precedence over the order mechanic. */
             mechanicId: string | null;
+            /**
+             * Format: date-time
+             * @description Start of the open labor entry; null when nobody is clocked in.
+             */
+            runningSince?: string | null;
+            /** @description Name of the mechanic with the open labor entry. */
+            runningMechanicName?: string | null;
+            /**
+             * @description Reason of the latest pause while the task is paused or waiting.
+             * @enum {string|null}
+             */
+            pauseReason?: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | null;
             lineItems: components["schemas"]["BoardLineItemDto"][];
         };
         BoardOrderDto: {
@@ -12916,8 +12928,8 @@ export interface components {
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             reported_issue?: string | null;
             reportedIssue?: string | null;
             notes?: string | null;
@@ -13569,8 +13581,8 @@ export interface components {
             items_left: string;
             key_count: number;
             warning_lights: string[];
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             /** Format: uuid */
             inspection_id?: string | null;
             content_sha256?: string | null;
@@ -14632,7 +14644,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             reportedComplaint?: string | null;
-            odometer: number;
+            odometer: number | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
@@ -18938,6 +18950,21 @@ export interface components {
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
+            /**
+             * Format: uuid
+             * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
+             */
+            bayId?: string;
+            /**
+             * Format: date-time
+             * @description Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window.
+             */
+            scheduledStartAt?: string;
+            /**
+             * Format: date-time
+             * @description Other end than the reserved one; requires scheduledStartAt.
+             */
+            scheduledEndAt?: string;
         };
         BookingRequestDecisionResponseDto: {
             requestId: string;
@@ -19592,8 +19619,8 @@ export interface components {
             customerId?: string | null;
             /** Format: uuid */
             vehicleId: string;
-            odometer: number;
-            fuelLevel: number;
+            odometer: number | null;
+            fuelLevel: number | null;
             reportedIssue?: string | null;
             /** Format: date-time */
             scheduledStartAt?: string | null;
