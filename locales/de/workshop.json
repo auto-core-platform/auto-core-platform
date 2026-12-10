@@ -1175,6 +1175,9 @@
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
+      "plan": "Planen",
+      "planAria": "{{bay}}, {{date}} im Planer planen",
+      "spaceHint": "Platz am selben Tag: {{bays}}",
       "bookedOfAvailable": "{{booked}} / {{available}}",
       "notWorking": "Arbeitsfrei",
       "absence": {
@@ -1221,6 +1224,15 @@
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
       "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
+    },
+    "move": {
+      "trigger": "{{number}} verschieben",
+      "toBay": "Auf Bühne verschieben",
+      "toDay": "Auf Tag verschieben",
+      "noTargets": "Kein freier Platz",
+      "done": "Auftrag verschoben",
+      "failed": "Verschieben fehlgeschlagen",
+      "occupied": "Bühne zu dieser Zeit belegt"
     }
   },
   "catalog": {
