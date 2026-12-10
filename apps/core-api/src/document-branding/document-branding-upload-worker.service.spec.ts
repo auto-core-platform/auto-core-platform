@@ -1,8 +1,14 @@
+import { createHash } from 'node:crypto';
+import { Storage, type Bucket } from '@google-cloud/storage';
 import sharp from 'sharp';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DocumentBrandingAssetStorage } from './document-branding-asset-storage.js';
 import { DocumentBrandingPdfParser } from './document-branding-pdf-parser.js';
 import { DocumentBrandingUploadWorkerService } from './document-branding-upload-worker.service.js';
+
+function asBucket(stub: object): Bucket {
+  return stub as Bucket;
+}
 
 describe('DocumentBrandingUploadWorkerService', () => {
   const lease = new Date('2026-09-28T12:15:00.000Z');
@@ -405,23 +411,68 @@ describe('DocumentBrandingUploadWorkerService', () => {
     beforeEach(() => {
       process.env.DOCUMENT_BRANDING_BUCKET = 'private-branding';
     });
+    let restoreBucket: (() => void) | undefined;
     afterEach(() => {
+      restoreBucket?.();
+      restoreBucket = undefined;
       delete process.env.DOCUMENT_BRANDING_BUCKET;
     });
 
-    it('ends READY with the adopted generation when a leftover object exists', async () => {
-      (storage.storeImmutableOrAdopt as jest.Mock).mockResolvedValue({
-        bucket: 'private-branding',
-        generation: '777',
-      });
-      await expect(service.validate('asset-1', 'tenant-1')).resolves.toEqual({
+    it('ends READY with the existing generation when the first save fails with 412 and an identical object exists', async () => {
+      const file = {
+        save: jest
+          .fn()
+          .mockRejectedValue(Object.assign(new Error('412'), { code: 412 })),
+        getMetadata: jest.fn().mockImplementation(async () => {
+          const published = file.save.mock.calls[0][0] as Buffer;
+          return [
+            {
+              md5Hash: createHash('md5').update(published).digest('base64'),
+              generation: 900,
+            },
+          ];
+        }),
+        delete: jest.fn(),
+      };
+      const bucketSpy = jest
+        .spyOn(Storage.prototype, 'bucket')
+        .mockReturnValue(
+          asBucket({ file: jest.fn().mockReturnValue(file) }),
+        );
+      restoreBucket = () => bucketSpy.mockRestore();
+      const realStorage = new DocumentBrandingAssetStorage();
+      const quarantined = await sharp({
+        create: { width: 2, height: 3, channels: 4, background: '#ff0000' },
+      })
+        .png()
+        .toBuffer();
+      const adopting = new DocumentBrandingUploadWorkerService(
+        prisma,
+        {
+          readGeneration: jest.fn().mockResolvedValue(quarantined),
+          storeImmutableOrAdopt:
+            realStorage.storeImmutableOrAdopt.bind(realStorage),
+          deleteGeneration: jest.fn(),
+        } as never,
+        pdfParser,
+        {
+          scheduleDocumentSortForText,
+          classifyDocumentTextForOutcome,
+        } as never,
+        { getTraceId: () => undefined } as never,
+        { isLiveForTenant, applyDocumentSortForAsset } as never,
+      );
+
+      await expect(adopting.validate('asset-1', 'tenant-1')).resolves.toEqual({
         state: 'READY',
       });
+      expect(file.save).toHaveBeenCalledTimes(1);
+      expect(file.delete).not.toHaveBeenCalled();
       expect(updateMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             state: 'READY',
-            object_generation: '777',
+            object_generation: '900',
           }),
         }),
       );

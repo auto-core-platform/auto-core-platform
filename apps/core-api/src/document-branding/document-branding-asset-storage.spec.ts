@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Storage, type Bucket } from '@google-cloud/storage';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +9,10 @@ import {
   BUNDLED_DEMO_LOGO_OBJECT_KEY,
   DocumentBrandingAssetStorage,
 } from './document-branding-asset-storage.js';
+
+function asBucket(stub: object): Bucket {
+  return stub as Bucket;
+}
 
 describe('DocumentBrandingAssetStorage', () => {
   it('reads the bundled demo logo PNG from disk without calling GCS', async () => {
@@ -61,13 +66,13 @@ describe('DocumentBrandingAssetStorage', () => {
     function setup(file: Record<string, jest.Mock>) {
       process.env.DOCUMENT_BRANDING_BUCKET = 'bucket-1';
       const fileFn = jest.fn().mockReturnValue(file);
-      const storage = new DocumentBrandingAssetStorage();
-      (storage as unknown as { storage: unknown }).storage = {
-        bucket: () => ({ file: fileFn }),
-      };
-      return { storage, fileFn };
+      jest
+        .spyOn(Storage.prototype, 'bucket')
+        .mockReturnValue(asBucket({ file: fileFn }));
+      return { storage: new DocumentBrandingAssetStorage(), fileFn };
     }
     afterEach(() => {
+      jest.restoreAllMocks();
       delete process.env.DOCUMENT_BRANDING_BUCKET;
     });
 
