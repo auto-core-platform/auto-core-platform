@@ -14,8 +14,13 @@
       "week": "Week",
       "month": "Month"
     },
-    "total": "Total",
+    "totalPeriod": "Period total",
     "inactive": "inactive",
+    "unassignedRow": {
+      "label": "No mechanic",
+      "assign_one": "{{count}} order without mechanic – assign",
+      "assign_other": "{{count}} orders without mechanic – assign"
+    },
     "never": "Never",
     "laborPerformance": {
       "title": "Labor performance",
@@ -41,12 +46,13 @@
       "title": "Parts turnover",
       "summary": "Issued cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
       "unvaluedStock": "Unvalued stock items: {{count}}",
-      "slowMoversTitle": "Parts with no workshop consumption in the last 90 days",
+      "slowMoversTitle": "Parts in stock over 90 days without workshop use",
       "columns": {
         "article": "Article",
         "quantity": "Quantity",
         "stockValue": "Stock value",
-        "daysSinceIssue": "Days since issue"
+        "stockedSince": "In stock since",
+        "daysSinceIssue": "Last issue (days)"
       },
       "slowMoversEmpty": "No matching parts in stock."
     },

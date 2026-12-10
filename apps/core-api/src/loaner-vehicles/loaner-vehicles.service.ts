@@ -82,6 +82,10 @@ const LOANER_BOOKING_INCLUDE = {
   loaner_vehicle: {
     select: { id: true, display_name: true, site_id: true },
   },
+  // Relation is keyed on (tenant_id, workshop_order_id), so it stays tenant-scoped.
+  workshop_order: {
+    select: { id: true, order_number: true },
+  },
 } as const;
 
 @Injectable()
@@ -124,7 +128,7 @@ export class LoanerVehiclesService {
   }
 
   async createFleetVehicle(dto: CreateLoanerVehicleDto) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -153,7 +157,7 @@ export class LoanerVehiclesService {
   }
 
   async updateFleetVehicle(id: string, dto: UpdateLoanerVehicleDto) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -181,7 +185,7 @@ export class LoanerVehiclesService {
   }
 
   async deleteFleetVehicle(id: string) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -301,7 +305,7 @@ export class LoanerVehiclesService {
   }
 
   async createBooking(dto: CreateLoanerBookingDto) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -490,7 +494,7 @@ export class LoanerVehiclesService {
   }
 
   async updateBooking(id: string, dto: UpdateLoanerBookingDto) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -599,7 +603,7 @@ export class LoanerVehiclesService {
   }
 
   async cancelBooking(id: string) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -636,7 +640,7 @@ export class LoanerVehiclesService {
   }
 
   async markNoShow(id: string) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -683,7 +687,7 @@ export class LoanerVehiclesService {
   }
 
   async handOverBooking(id: string, dto: HandOverLoanerBookingDto) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -765,7 +769,7 @@ export class LoanerVehiclesService {
   }
 
   async returnBooking(id: string, dto: ReturnLoanerBookingDto) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -897,7 +901,7 @@ export class LoanerVehiclesService {
 
   /** Cost proposal for the return dialog (actual duration up to now). */
   async getReturnCostPreview(id: string) {
-    await this.authorization.assertWriteAccess();
+    this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),

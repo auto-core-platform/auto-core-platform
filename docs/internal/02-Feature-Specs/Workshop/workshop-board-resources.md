@@ -523,3 +523,9 @@ All open questions have been resolved. These rulings are **binding** for impleme
 | Project | Auto Core Platform |
 | Milestone | Workshop Planner Kanban Board |
 | Issues | To be linked at implementation kickoff |
+
+## Anwesenheit je Mechaniker (AUT-1868)
+
+`GET /api/workshop/resources` liefert je Mechaniker `presenceStatus` (`PRESENT`, `PAUSED`, `AT_DOCTOR`, `ON_LEAVE`, `NOT_PRESENT`), `presentSince` (erster Einstempel-Zeitpunkt der offenen Schicht) und `leaveUntil` (Ende des gebuchten Urlaubs heute). Quellen: wirksame `attendance_events` und gebuchte `leave_requests` (BOOKED), beide mit `tenant_id`-Scope, Tag nach Standort-Zeitzone. Wer eingestempelt ist, gilt trotz gebuchtem Urlaub als anwesend. Krankenstand ist im Datenmodell nicht abgebildet und erscheint daher nicht.
+Das Board zeigt den Status im Spaltenkopf (Urlaub: abgesetzt und abgedunkelt). Zuweisen an „Urlaub“ oder „noch nicht da“ zeigt eine Warnung.
+Stempeldaten (`PRESENT`, `PAUSED`, `AT_DOCTOR`, `NOT_PRESENT`, `presentSince`) liefert die API nur mit `hr.attendance.read` (OWNER, ADMIN). Alle anderen Rollen erhalten `ON_LEAVE` (Urlaub ist über `hr.leave.read` lesbar) oder `UNKNOWN`; `UNKNOWN` zeigt weder Statuszeile noch Hinweis. Für einen anderen Board-Tag (`?date=`) liefert die API nur den Urlaub dieses Tages, Stempeldaten gelten nur für heute (sonst `UNKNOWN`); der Hinweis beim Zuweisen gilt auch für Cmd+K und das Peek-Sheet.

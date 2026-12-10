@@ -17,6 +17,20 @@ const report = {
   parts_turnover: { issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 }
 
+/** Collects console errors, page errors and failed or >=400 responses of the tested flow. */
+function collectBrowserErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
 async function openReport(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 })
   await page.clock.setFixedTime(new Date('2026-12-06T08:00:00+01:00'))
@@ -28,6 +42,7 @@ async function openReport(page: Page, width: number) {
 test.describe('AUT-1973: workshop KPI fees column', () => {
   for (const width of [375, 1280]) {
     test(`WHEN the report has fee revenue THEN fees show next to labor and parts (${width}px)`, async ({ page }, testInfo) => {
+      const browserErrors = collectBrowserErrors(page)
       await openReport(page, width)
 
       const header = page.getByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.feesNet })
@@ -36,6 +51,7 @@ test.describe('AUT-1973: workshop KPI fees column', () => {
       await expect(totalRow).toContainText('289,00')
       await expect(totalRow).toContainText('31,00')
       await header.scrollIntoViewIfNeeded()
+      expect(browserErrors).toEqual([])
       await testInfo.attach(`aut1973-kpi-fees-column-de-${width}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',

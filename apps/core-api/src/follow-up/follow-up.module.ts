@@ -9,5 +9,6 @@ import { FollowUpService } from './follow-up.service.js';
   imports: [PrismaModule, AuditModule, CommonModule],
   controllers: [FollowUpController],
   providers: [FollowUpService],
+  exports: [FollowUpService],
 })
 export class FollowUpModule {}

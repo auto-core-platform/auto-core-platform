@@ -41,6 +41,58 @@ const FINAL_INVOICE_STATUSES = [
   InvoiceStatus.ISSUED,
   InvoiceStatus.PAID,
 ];
+type LedgerTransactionForReceipts = {
+  item_id: string;
+  quantity: Prisma.Decimal;
+  type: TransactionType;
+  reference_id: string | null;
+  movement_group_id: string | null;
+  reversal_of_transaction_id: string | null;
+};
+
+function transferKeys(transaction: LedgerTransactionForReceipts): string[] {
+  return [transaction.reference_id, transaction.movement_group_id]
+    .filter((id): id is string => typeof id === 'string')
+    .map((id) => `${transaction.item_id}:${id}`);
+}
+
+/** TRANSFER_OUT bookings of this site: their TRANSFER_IN twin is an internal move. */
+function collectInternalTransferKeys(
+  transactions: LedgerTransactionForReceipts[],
+): Set<string> {
+  const keys = new Set<string>();
+  for (const transaction of transactions) {
+    if (transaction.type === TransactionType.TRANSFER_OUT) {
+      for (const key of transferKeys(transaction)) keys.add(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Real stock receipts only: purchase receipts, opening balances and transfers
+ * from another site. Bin moves, picks/releases, adjustments and reversals do
+ * not make stock "new".
+ */
+function isRealReceipt(
+  transaction: LedgerTransactionForReceipts,
+  internalTransferKeys: Set<string>,
+): boolean {
+  if (!transaction.quantity.gt(0) || transaction.reversal_of_transaction_id) {
+    return false;
+  }
+  if (
+    transaction.type === TransactionType.PURCHASE_RECEIPT ||
+    transaction.type === TransactionType.INITIAL_BALANCE
+  ) {
+    return true;
+  }
+  return (
+    transaction.type === TransactionType.TRANSFER_IN &&
+    !transferKeys(transaction).some((key) => internalTransferKeys.has(key))
+  );
+}
+
 type MetricAccumulator = {
   key: string;
   period: string;
@@ -202,6 +254,8 @@ function resolveSchedule(
   return resolved;
 }
 
+const UNASSIGNED_ROW_KEY = 'unassigned';
+
 function createAccumulator(
   key: string,
   period: string,
@@ -278,6 +332,7 @@ function workshopOrderSelect(tenantId: string) {
   return {
     select: {
       id: true,
+      order_number: true,
       mechanic_id: true,
       tasks: {
         where: { tenant_id: tenantId },
@@ -310,6 +365,9 @@ type ReportBuckets = {
   mechanics: Map<string, MetricAccumulator>;
   periods: Map<string, MetricAccumulator>;
   reportMechanicIds: Set<string>;
+  /** Invoiced work no mechanic can be assigned to (mechanic grouping only). */
+  unassigned: MetricAccumulator;
+  unassignedOrders: Map<string, string>;
 };
 
 type InvoiceAmounts = {
@@ -382,6 +440,13 @@ function createBuckets(
       ]),
     ),
     reportMechanicIds: new Set<string>(),
+    unassigned: createAccumulator(
+      UNASSIGNED_ROW_KEY,
+      rangeLabel(query),
+      null,
+      null,
+    ),
+    unassignedOrders: new Map<string, string>(),
   };
 }
 
@@ -652,6 +717,7 @@ function addInvoiceAmounts(
 /** Shares an invoice by labor hours; without labor hours revenue is split evenly and no hours are sold. */
 function addInvoiceToMechanics(
   buckets: ReportBuckets,
+  order: ReportOrder,
   laborByMechanic: Map<string, Prisma.Decimal>,
   period: string,
   amounts: InvoiceAmounts,
@@ -659,6 +725,18 @@ function addInvoiceToMechanics(
   orderDelta = 1,
 ): void {
   const allocations = [...laborByMechanic.entries()];
+  if (allocations.length === 0) {
+    addInvoiceAmounts(
+      buckets.unassigned,
+      amounts,
+      decimal(totalNet),
+      orderDelta,
+    );
+    if (orderDelta > 0) {
+      buckets.unassignedOrders.set(order.id, order.order_number);
+    }
+    return;
+  }
   const assignedLaborHours = allocations.reduce(
     (total, [, hours]) => total.plus(hours),
     new Prisma.Decimal(0),
@@ -724,6 +802,7 @@ function addInvoices(
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
+        order,
         laborByMechanic,
         period,
         amounts,
@@ -822,6 +901,7 @@ function addCreditNotes(
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
+        order,
         laborHoursByMechanic(buckets, order),
         period,
         amounts,
@@ -835,12 +915,24 @@ function addCreditNotes(
   }
 }
 
+function hasUnassignedShare(accumulator: MetricAccumulator): boolean {
+  return (
+    accumulator.closedOrders !== 0 ||
+    !accumulator.soldHours.isZero() ||
+    !accumulator.revenue.isZero()
+  );
+}
+
 function reportEntries(buckets: ReportBuckets): MetricAccumulator[] {
-  return buckets.query.groupBy === 'mechanic'
-    ? [...buckets.mechanics.entries()]
-        .filter(([employeeId]) => buckets.reportMechanicIds.has(employeeId))
-        .map(([, accumulator]) => accumulator)
-    : [...buckets.periods.values()];
+  if (buckets.query.groupBy !== 'mechanic') {
+    return [...buckets.periods.values()];
+  }
+  const mechanics = [...buckets.mechanics.entries()]
+    .filter(([employeeId]) => buckets.reportMechanicIds.has(employeeId))
+    .map(([, accumulator]) => accumulator);
+  return hasUnassignedShare(buckets.unassigned)
+    ? [...mechanics, buckets.unassigned]
+    : mechanics;
 }
 
 /** Sums the rows, then takes sold hours, revenue and orders from all invoices (unassigned work included). */
@@ -950,6 +1042,9 @@ export class WorkshopKpiReportsService {
         timezone: site.timezone,
         groupBy: query.groupBy,
         unassigned_mechanic_count: employeesMissingSite.size,
+        unassigned_orders: [...buckets.unassignedOrders.entries()].map(
+          ([id, orderNumber]) => ({ id, order_number: orderNumber }),
+        ),
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
@@ -1161,6 +1256,9 @@ export class WorkshopKpiReportsService {
         cost_basis: true,
         createdAt: true,
         seq: true,
+        reference_id: true,
+        movement_group_id: true,
+        reversal_of_transaction_id: true,
       },
       orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
     });
@@ -1178,7 +1276,13 @@ export class WorkshopKpiReportsService {
     let transactionIndex = 0;
     let issuedCost = new Prisma.Decimal(0);
     const issuesByItem = new Map<string, Date>();
+    const lastReceiptByItem = new Map<string, Date>();
+    const internalTransferKeys = collectInternalTransferKeys(transactions);
     for (const transaction of transactions) {
+      if (isRealReceipt(transaction, internalTransferKeys)) {
+        // Transactions are ordered ascending, so the last write is the latest receipt.
+        lastReceiptByItem.set(transaction.item_id, transaction.createdAt);
+      }
       if (
         transaction.type === TransactionType.WORKSHOP_CONSUMPTION &&
         transaction.quantity.lt(0)
@@ -1276,11 +1380,15 @@ export class WorkshopKpiReportsService {
     const slowMovers = [...stockByItem.entries()]
       .filter(([itemId]) => {
         const lastIssue = issuesByItem.get(itemId);
+        const lastReceipt = lastReceiptByItem.get(itemId);
+        // Only stock that has been on hand longer than the threshold counts.
+        if (!lastReceipt || lastReceipt >= cutoff) return false;
         return !lastIssue || lastIssue < cutoff;
       })
       .map(([catalogItemId, stock]) => {
         const catalogItem = catalogById.get(catalogItemId);
-        if (!catalogItem) return null;
+        const lastReceipt = lastReceiptByItem.get(catalogItemId);
+        if (!catalogItem || !lastReceipt) return null;
         const lastIssue = issuesByItem.get(catalogItemId);
         const age = lastIssue
           ? Math.floor(
@@ -1296,6 +1404,7 @@ export class WorkshopKpiReportsService {
           quantity_on_hand: stock.quantity.toFixed(3),
           stock_value: stock.unvalued ? null : stock.stockValue.toFixed(2),
           days_since_last_issue: age,
+          last_receipt_date: localDateForInstant(lastReceipt, timeZone),
           sort_value: stock.unvalued
             ? new Prisma.Decimal(-1)
             : stock.stockValue,
@@ -1311,6 +1420,7 @@ export class WorkshopKpiReportsService {
         quantity_on_hand: row.quantity_on_hand,
         stock_value: row.stock_value,
         days_since_last_issue: row.days_since_last_issue,
+        last_receipt_date: row.last_receipt_date,
       }));
 
     return {

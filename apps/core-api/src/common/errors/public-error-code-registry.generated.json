@@ -780,6 +780,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_PREVIEW_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_REACTION_MISMATCH": {
       "public": true,
       "params": []
@@ -2464,6 +2468,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
       "params": []
@@ -2718,6 +2726,10 @@
       ]
     },
     "SALES_ORDER_INVOICED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_LINE_DISCOUNT_INVALID": {
       "public": true,
       "params": []
     },
@@ -3770,6 +3782,18 @@
       ]
     },
     "WORKSHOP_PICK_TOTE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_BLANK": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_FIELD_TOO_LONG": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_REGISTER_VALIDATION_FAILED": {
       "public": true,
       "params": []
     },

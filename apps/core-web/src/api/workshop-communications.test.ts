@@ -30,6 +30,7 @@ const ENTRY = {
   occurred_at: '2026-10-10T08:05:00.000Z',
   status: 'SENT',
   decision: null,
+  actor_name: null,
 } as const
 
 describe('workshop communications API', () => {

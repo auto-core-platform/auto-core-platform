@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import {
   DndContext,
   DragOverlay,
+  MeasuringStrategy,
 } from '@dnd-kit/core'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -18,6 +19,7 @@ import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
+import { workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
@@ -86,7 +88,18 @@ export default function WorkshopBoard() {
     () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.name])),
     [resourcesData],
   )
-  const handoverContext = React.useMemo(() => ({ orders, mechanicNameById }), [orders, mechanicNameById])
+  const presenceByMechanicId = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic])),
+    [resourcesData],
+  )
+  const targetHoursById = React.useMemo(
+    () => new Map((resourcesData?.mechanics ?? []).map((mechanic) => [mechanic.id, mechanic.targetHoursOnDay ?? null])),
+    [resourcesData],
+  )
+  const handoverContext = React.useMemo(
+    () => ({ orders, mechanicNameById, presenceByMechanicId }),
+    [orders, mechanicNameById, presenceByMechanicId],
+  )
   const {
     assign: performBoardAssign,
     pendingMoves,
@@ -148,6 +161,8 @@ export default function WorkshopBoard() {
           <DndContext
             sensors={sensors}
             accessibility={accessibility}
+            collisionDetection={workshopBoardCollisionDetection}
+            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
             onDragStart={dragHandlers.onDragStart}
             onDragEnd={dragHandlers.onDragEnd}
             onDragCancel={dragHandlers.onDragCancel}
@@ -162,6 +177,7 @@ export default function WorkshopBoard() {
                   key={col.id}
                   id={col.id}
                   label={col.label}
+                  presence={col.presence}
                   orders={col.orders}
                   activeId={activeId}
                   matchingIds={matchingIds}
@@ -171,6 +187,7 @@ export default function WorkshopBoard() {
                   onQuickAssign={performBoardAssign}
                   onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
                   canAssign={lanesAssignable}
+                  targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
                 />
               ))}
               <WorkshopBoardCompletedSection orders={completedOrders} />
