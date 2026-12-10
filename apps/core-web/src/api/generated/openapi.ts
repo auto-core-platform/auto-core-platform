@@ -10467,6 +10467,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -12529,6 +12532,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -12594,6 +12600,9 @@ export interface components {
             last_contact_by?: string | null;
             /** @enum {string|null} */
             last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -15791,6 +15800,13 @@ export interface components {
             phone_consent_text_snapshot?: string;
             /** @description Language (e.g. de) of the wording. */
             phone_consent_text_language?: string;
+            /** @description Free-text note (trimmed; empty counts as none). */
+            note?: string;
+            /**
+             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.
+             * @example 2026-12-15
+             */
+            follow_up_on?: string;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -15804,6 +15820,8 @@ export interface components {
             outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
             /** @enum {string|null} */
             no_consent_reason: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT" | null;
+            note: string | null;
+            follow_up_on: string | null;
             actor_member_id: string | null;
             actor_name: string | null;
             phone_consent_allowed: boolean;
@@ -30344,6 +30362,7 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
                 page?: number;
@@ -30375,6 +30394,9 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                followUp?: "due";
+                /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
+                hidden?: "only";
                 /** @description Searches all matches: plate (normalised), VIN, customer name, phone, email. */
                 search?: string;
                 status?: "OK" | "DUE_SOON" | "IN_GRACE" | "OVERDUE" | "UNKNOWN";
