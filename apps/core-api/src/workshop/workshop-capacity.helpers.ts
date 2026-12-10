@@ -3,6 +3,7 @@ import type {
   WorkshopCapacityBayDto,
   WorkshopCapacityCellDto,
   WorkshopCapacityDayDto,
+  WorkshopCapacityHoursSource,
   WorkshopCapacityOrderDto,
   WorkshopCapacityOrderStatus,
 } from './dto/workshop-capacity.dto.js';
@@ -27,6 +28,8 @@ export type CapacityOrderRow = {
   plate: string | null;
   /** Share of the order's labor hours that falls on `localDate`. */
   plannedLaborHours: Prisma.Decimal;
+  /** POSITIONS = LABOR line items; APPOINTMENT = no positions, appointment window counted. */
+  plannedHoursSource: WorkshopCapacityHoursSource;
   /** 1-based position among the days the order occupies. */
   dayIndex: number;
   /** Number of days the order occupies (1 for single-day orders). */
@@ -186,6 +189,7 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     occupancyKind: order.occupancyKind,
     plate: order.plate,
     plannedLaborHours: roundHours(order.plannedLaborHours),
+    plannedHoursSource: order.plannedHoursSource,
     dayIndex: order.dayIndex,
     dayCount: order.dayCount,
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
@@ -227,7 +231,7 @@ export function toCapacityOrderRows(
     ? formatLocalDate(scheduled, week.timezone)
     : week.today;
   const dates = occupiedDates(startDate, order, week);
-  const total = sumPlannedLaborHours(order.tasks);
+  const { total, source } = plannedHoursOf(order, dates, week);
   // Active orders whose last planned day has passed (still on the floor, or
   // overdue) are carried over to today while the shown week contains it.
   const carriedOver =
@@ -247,6 +251,7 @@ export function toCapacityOrderRows(
       localDate: share.date,
       plate: order.vehicle.plate,
       plannedLaborHours: share.hours,
+      plannedHoursSource: source,
       dayIndex: share.dayIndex,
       dayCount: shares.length,
       scheduledStartAt: scheduled,
@@ -292,6 +297,32 @@ function spreadAcrossDays(
     date: day.date,
     hours: total.mul(day.weight).div(weightSum),
   }));
+}
+
+/**
+ * LABOR positions define the effort. Without any position the appointment
+ * window counts (same span the planner blocks): end - start on a single day,
+ * the open windows of the occupied days when it spans several.
+ */
+function plannedHoursOf(
+  order: CapacitySourceOrder,
+  dates: string[],
+  week: CapacityWindow,
+): { total: Prisma.Decimal; source: WorkshopCapacityHoursSource } {
+  const hasPositions = order.tasks.some((task) => task.line_items.length > 0);
+  const start = order.scheduled_start_at;
+  const end = order.scheduled_end_at;
+  if (hasPositions || !start || !end || end <= start) {
+    return { total: sumPlannedLaborHours(order.tasks), source: 'POSITIONS' };
+  }
+  const total =
+    dates.length === 1
+      ? new Prisma.Decimal(end.getTime() - start.getTime()).div(3_600_000)
+      : dates.reduce(
+          (sum, date) => sum.plus(openWindowHours(week.hoursFor(date))),
+          ZERO,
+        );
+  return { total, source: 'APPOINTMENT' };
 }
 
 function sumPlannedLaborHours(

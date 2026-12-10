@@ -12309,6 +12309,12 @@ export interface components {
              */
             plannedLaborHours: number;
             /**
+             * @description POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts.
+             * @example POSITIONS
+             * @enum {string}
+             */
+            plannedHoursSource: "POSITIONS" | "APPOINTMENT";
+            /**
              * @description 1-based position among the days the order occupies.
              * @example 2
              */

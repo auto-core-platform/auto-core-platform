@@ -1045,7 +1045,10 @@
       "onFloor": "Already on the floor",
       "noPlate": "No plate",
       "overdueSince": "Overdue since {{date}}",
-      "occupiedSince": "Occupied since {{date}}"
+      "occupiedSince": "Occupied since {{date}}",
+      "hoursPositions": "per line items",
+      "hoursAppointment": "per appointment",
+      "noLaborTime": "No labour time set"
     },
     "page": {
       "title": "Workshop Capacity",

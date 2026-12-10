@@ -4,6 +4,9 @@ import { IsOptional, Matches } from 'class-validator';
 export type WorkshopCapacityOrderStatus =
   'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
 
+export type WorkshopCapacityHoursSource = 'POSITIONS' | 'APPOINTMENT';
+const WORKSHOP_CAPACITY_HOURS_SOURCES = ['POSITIONS', 'APPOINTMENT'];
+
 export class WorkshopCapacityQueryDto {
   @ApiPropertyOptional({
     type: String,
@@ -38,6 +41,14 @@ export class WorkshopCapacityOrderDto {
     description: "This day's share of the order's LABOR hours.",
   })
   plannedLaborHours!: number;
+
+  @ApiProperty({
+    enum: WORKSHOP_CAPACITY_HOURS_SOURCES,
+    example: 'POSITIONS',
+    description:
+      'POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts.',
+  })
+  plannedHoursSource!: WorkshopCapacityHoursSource;
 
   @ApiProperty({
     example: 2,

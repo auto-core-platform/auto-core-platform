@@ -15,6 +15,7 @@ type DemoOrder = {
   dayIndex?: number
   dayCount?: number
   carriedOverFrom?: string
+  hoursSource?: 'POSITIONS' | 'APPOINTMENT'
 }
 
 const WEEK_DAYS = [
@@ -43,7 +44,7 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
       { id: 'demo-202', number: 'WO-DEMO-202', status: 'SCHEDULED', plate: 'K 222 JK', hours: 3.5, start: '2026-10-13T07:00:00.000Z' },
     ],
     '2026-10-14': [
-      { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z' },
+      { id: 'demo-203', number: 'WO-DEMO-203', status: 'SCHEDULED', plate: 'L 333 LM', hours: 2, start: '2026-10-14T05:30:00.000Z', hoursSource: 'APPOINTMENT' },
       { id: 'demo-205', number: 'WO-DEMO-MULTI', status: 'IN_PROGRESS', plate: 'M 777 XY', hours: 4.7, start: '2026-10-14T05:30:00.000Z', dayIndex: 1, dayCount: 3 },
     ],
     '2026-10-15': [
@@ -86,6 +87,7 @@ function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number]) {
       occupancyKind: 'BOOKING',
       plate: order.plate,
       plannedLaborHours: order.hours,
+      plannedHoursSource: order.hoursSource ?? 'POSITIONS',
       dayIndex: order.dayIndex ?? 1,
       dayCount: order.dayCount ?? 1,
       scheduledStartAt: order.start,
@@ -149,6 +151,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
           occupancyKind: 'BOOKING',
           plate: order.plate,
           plannedLaborHours: order.hours,
+          plannedHoursSource: order.hoursSource ?? 'POSITIONS',
           scheduledStartAt: order.start,
           carriedOverFrom: null,
           dayIndex: 1,
@@ -350,6 +353,24 @@ test.describe('Workshop capacity week board', () => {
     await page.getByRole('button', { name: C.page.nextWeek }).click()
 
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
+  })
+
+  test('WHEN an order has no positions THEN the chip shows the appointment hours with a missing-labor-time hint', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [])
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    const appointmentChip = page.getByRole('link', { name: /WO-DEMO-203/ })
+    await expect(appointmentChip.getByTestId('capacity-chip-hours')).toContainText(C.chip.hoursAppointment)
+    await expect(appointmentChip.getByTestId('capacity-chip-no-labor-time')).toHaveText(C.chip.noLaborTime)
+    const positionsChip = page.getByRole('link', { name: /WO-DEMO-101/ })
+    await expect(positionsChip.getByTestId('capacity-chip-hours')).toContainText(C.chip.hoursPositions)
+    await expect(positionsChip.getByTestId('capacity-chip-no-labor-time')).toHaveCount(0)
+
+    await testInfo.attach('capacity-chip-appointment-hours-de-desktop', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {

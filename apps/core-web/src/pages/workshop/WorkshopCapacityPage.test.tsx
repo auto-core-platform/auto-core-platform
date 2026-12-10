@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formattedHours } from '@/test/format-assertions'
@@ -70,6 +70,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-CAP-1',
         plannedLaborHours: 2.5,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
@@ -82,6 +83,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-CAP-2',
         plannedLaborHours: 4,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T08:00:00.000Z',
@@ -102,6 +104,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: null,
         plannedLaborHours: 10,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-13T06:00:00.000Z',
@@ -121,6 +124,7 @@ function buildBays(): WorkshopCapacityBay[] {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-SUN',
         plannedLaborHours: 3,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-18T08:00:00.000Z',
@@ -233,6 +237,7 @@ describe('WorkshopCapacityPage', () => {
           occupancyKind: 'BOOKING',
           plate: 'W-9',
           plannedLaborHours: 0.4,
+          plannedHoursSource: 'POSITIONS' as const,
           scheduledStartAt: '2026-10-12T07:00:00.000Z',
           carriedOverFrom: null,
           dayIndex: 1,
@@ -298,6 +303,7 @@ describe('WorkshopCapacityPage', () => {
           occupancyKind: 'BOOKING' as const,
           plate: 'W-MULTI',
           plannedLaborHours: 4.67,
+          plannedHoursSource: 'POSITIONS' as const,
           dayIndex,
           dayCount: 3,
           scheduledStartAt: '2026-10-12T08:00:00.000Z',
@@ -379,6 +385,7 @@ describe('WorkshopCapacityPage', () => {
                       occupancyKind: 'BOOKING' as const,
                       plate: 'W-LATE',
                       plannedLaborHours: 2,
+                      plannedHoursSource: 'POSITIONS' as const,
                       dayIndex: 1,
                       dayCount: 1,
                       scheduledStartAt: '2026-10-12T06:00:00.000Z',
@@ -391,6 +398,7 @@ describe('WorkshopCapacityPage', () => {
                       occupancyKind: 'BOOKING' as const,
                       plate: 'W-BUSY',
                       plannedLaborHours: 3,
+                      plannedHoursSource: 'POSITIONS' as const,
                       dayIndex: 1,
                       dayCount: 1,
                       scheduledStartAt: '2026-10-05T06:00:00.000Z',
@@ -408,6 +416,23 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getByText('Überfällig seit 12.10.2026')).toBeInTheDocument()
     expect(screen.getByText('Belegt seit 05.10.2026')).toBeInTheDocument()
     expect(screen.getAllByTestId('capacity-chip-carried-over')).toHaveLength(2)
+  })
+
+  it('AUT-1901: labels chip hours per positions or per appointment and hints at missing labor time', () => {
+    const bays = buildBays()
+    bays[0].days[0].orders[1] = { ...bays[0].days[0].orders[1], plannedHoursSource: 'APPOINTMENT' }
+    mockCapacity({ data: buildWeek(bays) })
+    renderPage()
+    const appointment = screen.getByRole('link', { name: /WO-CAP-2/ })
+    expect(within(appointment).getByTestId('capacity-chip-hours')).toHaveTextContent(
+      i18n.t('capacity.chip.hoursAppointment', { ns: 'workshop' }),
+    )
+    expect(within(appointment).getByTestId('capacity-chip-no-labor-time')).toBeInTheDocument()
+    const positions = screen.getByRole('link', { name: /WO-CAP-1/ })
+    expect(within(positions).getByTestId('capacity-chip-hours')).toHaveTextContent(
+      i18n.t('capacity.chip.hoursPositions', { ns: 'workshop' }),
+    )
+    expect(within(positions).queryByTestId('capacity-chip-no-labor-time')).not.toBeInTheDocument()
   })
 
   it('shows no carried-over marker for orders on their planned day', () => {

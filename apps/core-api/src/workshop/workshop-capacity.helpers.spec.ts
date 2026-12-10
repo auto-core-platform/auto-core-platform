@@ -45,6 +45,7 @@ function row(
     status: 'SCHEDULED',
     occupancyKind: 'BOOKING',
     plate: 'W-123AB',
+    plannedHoursSource: 'POSITIONS',
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
@@ -407,6 +408,33 @@ describe('workshop-capacity.helpers', () => {
 
     const hoursOf = (rows: CapacityOrderRow[]) =>
       rows.map((r) => [r.localDate, r.plannedLaborHours.toNumber()]);
+
+    it('AUT-1901: counts the appointment window when the order has no LABOR positions', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          tasks: [],
+          scheduled_end_at: new Date('2026-10-12T08:00:00.000Z'),
+        }),
+        week,
+      );
+      expect(hoursOf(rows)).toEqual([['2026-10-14', 2]]);
+      expect(rows[0].plannedHoursSource).toBe('APPOINTMENT');
+    });
+
+    it('AUT-1901: keeps the positions sum when positions exist, even with an appointment window', () => {
+      const rows = toCapacityOrderRows(
+        source({ scheduled_end_at: new Date('2026-10-12T08:00:00.000Z') }),
+        week,
+      );
+      expect(hoursOf(rows)).toEqual([['2026-10-14', 4]]);
+      expect(rows[0].plannedHoursSource).toBe('POSITIONS');
+    });
+
+    it('AUT-1901: counts 0 h from positions when there is neither a position nor an end', () => {
+      const rows = toCapacityOrderRows(source({ tasks: [] }), week);
+      expect(hoursOf(rows)).toEqual([['2026-10-14', 0]]);
+      expect(rows[0].plannedHoursSource).toBe('POSITIONS');
+    });
 
     it('keeps a Sunday order in the week and counts every order of the week once', () => {
       const sunday = toCapacityOrderRows(
