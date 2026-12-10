@@ -29,16 +29,18 @@ export class LastOdometerResponseDto {
 
 /**
  * Last known odometer of a vehicle: the newest workshop order with a reading, else the value kept on the
- * vehicle record (import). Tenant-scoped; the order history spans sites on purpose.
+ * vehicle record (import, or carried over at acceptance). Order history is scoped to the active site.
  */
 export async function findLastKnownOdometer(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   vehicleId: string,
 ): Promise<LastOdometerResponseDto> {
   const order = await tx.workshopOrder.findFirst({
     where: {
       tenant_id: tenantId,
+      site_id: siteId,
       vehicle_id: vehicleId,
       odometer: { not: null },
     },

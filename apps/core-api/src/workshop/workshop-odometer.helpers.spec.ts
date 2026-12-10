@@ -20,7 +20,7 @@ describe('findLastKnownOdometer', () => {
       { odometer: 82310, order_number: 'WO-1', createdAt: created },
       { mileage: 1 },
     );
-    const result = await findLastKnownOdometer(tx as never, 't1', 'v1');
+    const result = await findLastKnownOdometer(tx as never, 't1', 's1', 'v1');
     expect(result).toEqual({
       odometer: 82310,
       recordedAt: created.toISOString(),
@@ -29,14 +29,18 @@ describe('findLastKnownOdometer', () => {
     });
     expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ tenant_id: 't1', vehicle_id: 'v1' }),
+        where: expect.objectContaining({
+          tenant_id: 't1',
+          site_id: 's1',
+          vehicle_id: 'v1',
+        }),
       }),
     );
   });
 
   it('falls back to the vehicle record', async () => {
     const tx = makeTx(null, { mileage: 50000 });
-    expect(await findLastKnownOdometer(tx as never, 't1', 'v1')).toEqual({
+    expect(await findLastKnownOdometer(tx as never, 't1', 's1', 'v1')).toEqual({
       odometer: 50000,
       recordedAt: null,
       orderNumber: null,
@@ -47,7 +51,7 @@ describe('findLastKnownOdometer', () => {
   it('returns an empty result without any reading', async () => {
     const tx = makeTx(null, { mileage: null });
     expect(
-      (await findLastKnownOdometer(tx as never, 't1', 'v1')).odometer,
+      (await findLastKnownOdometer(tx as never, 't1', 's1', 'v1')).odometer,
     ).toBeNull();
   });
 });

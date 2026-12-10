@@ -139,7 +139,8 @@ export class WorkshopIntakeService {
   async lastOdometer(vehicleId: string) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
-    return findLastKnownOdometer(services.prisma, tenantId, vehicleId);
+    const siteId = await services.siteContext.getSiteId();
+    return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
   }
 
   async findOne(id: string) {

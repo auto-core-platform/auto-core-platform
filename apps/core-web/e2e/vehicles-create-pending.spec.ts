@@ -109,6 +109,7 @@ test.describe('Vehicle create replaces the pending row (AUT-1742)', () => {
       [`/api/vehicles/${created.id}/notices`, { data: [] }],
       [`/api/vehicles/${created.id}/notices?status=OPEN`, { data: [] }],
       ['/api/inspection-source-connections', { data: [] }],
+      ['/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null }],
       [`/api/tyre-sets/by-vehicle/${created.id}`, []],
       [`/api/tyre-sets/by-customer/${customer.id}`, []],
     ] as const) {
