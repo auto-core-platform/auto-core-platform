@@ -12759,6 +12759,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        WorkshopOrderOnlineBookingRequestDto: {
+            /** Format: date-time */
+            receivedAt: string;
+            appointmentTypeName: string;
+            message: string | null;
+            vehicleLabel: string | null;
+        };
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
@@ -12838,6 +12845,8 @@ export interface components {
             bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
+            /** @description AUT-1884: set when the order came from an accepted online booking request. */
+            onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
