@@ -4,7 +4,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import { getApiErrorBody } from '@/api/api-error'
-import { Inbox, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   useAgentProposals,
@@ -20,6 +20,8 @@ import {
 import { BatchSelectionBar } from './ApprovalsTab.groups'
 import { ApprovalsRows } from './ApprovalsTab.rows'
 import { isStaleTargetMessage, useApprovalRows } from './use-batch-approval'
+import { ApprovalsEmptyState, ApprovalsHistoryFilters } from './ApprovalsTab.historyFilters'
+import { useApprovalHistoryFilters } from './use-approval-history-filters'
 import { RejectProposalDialog } from './RejectProposalDialog'
 import { AgentLoadingState } from '@/components/agent/agent-tab-parts'
 
@@ -34,7 +36,9 @@ type DisplayRow =
 export function ApprovalsTab({
   onSelectTraceId,
 }: ApprovalsTabProps) {
-  const [pendingOnly, setPendingOnly] = useState(true)
+  const history = useApprovalHistoryFilters()
+  const pendingOnly = !history.state.showAll
+  const setPendingOnly = (value: boolean) => history.setShowAll(!value)
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [rejectingProposal, setRejectingProposal] =
     useState<AgentProposal | null>(null)
@@ -70,7 +74,7 @@ export function ApprovalsTab({
     enabled: pendingOnly && pendingApprovalIds.length > 0,
   })
 
-  const allProposalsQuery = useAgentProposals({ limit: 100 }, !pendingOnly)
+  const allProposalsQuery = useAgentProposals(history.filters, !pendingOnly)
 
   const {
     data: proposalsData,
@@ -131,8 +135,6 @@ export function ApprovalsTab({
     !isError &&
     displayRows.length === 0 &&
     !(pendingOnly && proposalsError)
-
-
   const handleApprove = async (proposal: AgentProposal) => {
     try {
       await approveMutation.mutateAsync(proposal.id)
@@ -196,6 +198,8 @@ export function ApprovalsTab({
           {t('common.refresh')}
         </Button>
       </div>
+
+      <ApprovalsHistoryFilters history={history} />
 
       {/* Loading state */}
       {isLoading && <AgentLoadingState />}
@@ -263,25 +267,9 @@ export function ApprovalsTab({
         </div>
       )}
 
-      {/* Empty state */}
       {showEmptyInboxState && (
-        <div
-          className="rounded-lg border border-dashed border-border bg-muted/50 p-12 text-center"
-          data-testid="approvals-empty-state"
-        >
-          <Inbox
-            className="mx-auto mb-3 h-10 w-10 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <h3 className="text-base font-semibold text-foreground">
-            {t('approvals.emptyState')}
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t('approvals.emptyStateDesc')}
-          </p>
-        </div>
+        <ApprovalsEmptyState filtered={history.isFiltering} />
       )}
-
 
       <BatchSelectionBar batch={batch} />
 

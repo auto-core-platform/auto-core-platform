@@ -62,9 +62,7 @@ describe('AgentProposalReadService', () => {
       role: 'TECH',
     });
 
-    await expect(h.reads.listProposals({})).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(h.reads.listProposals({})).rejects.toThrow(ForbiddenException);
     expect(h.mockPrisma.agentProposal.updateMany).not.toHaveBeenCalled();
   });
 
@@ -121,7 +119,10 @@ describe('AgentProposalReadService', () => {
   it('returns no pending-approval triage rows without authorized sites', async () => {
     h.mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([]);
 
-    const rows = await h.reads.listPendingApprovalTriageCandidates(tenantId, []);
+    const rows = await h.reads.listPendingApprovalTriageCandidates(
+      tenantId,
+      [],
+    );
 
     expect(rows).toEqual([]);
     expect(h.mockPrisma.agentProposal.findMany).not.toHaveBeenCalled();
@@ -367,5 +368,165 @@ describe('AgentProposalReadService', () => {
         }),
       }),
     );
+  });
+
+  describe('search and filters (AUT-1246)', () => {
+    it('resolves the search to tenant- and site-scoped orders and filters proposals by them', async () => {
+      h.mockPrisma.workshopOrder.findMany
+        .mockResolvedValueOnce([{ id: 'wo-1' }])
+        .mockResolvedValue([]);
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({ q: 'WO-2026-0001' });
+
+      const orderWhere =
+        h.mockPrisma.workshopOrder.findMany.mock.calls[0][0].where;
+      expect(orderWhere.tenant_id).toBe(tenantId);
+      expect(orderWhere.site_id).toEqual({ in: ['site-1'] });
+      expect(orderWhere.OR).toEqual(
+        expect.arrayContaining([
+          { order_number: { contains: 'WO-2026-0001', mode: 'insensitive' } },
+          {
+            vehicle: {
+              plate: { contains: 'WO-2026-0001', mode: 'insensitive' },
+            },
+          },
+        ]),
+      );
+      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      expect(where.tenant_id).toBe(tenantId);
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          { payload_json: { path: ['workshop_order_id'], equals: 'wo-1' } },
+          { payload_json: { path: ['order_id'], equals: 'wo-1' } },
+          { reason: { contains: 'WO-2026-0001', mode: 'insensitive' } },
+        ]),
+      );
+    });
+
+    it('matches a full customer name across first and last name', async () => {
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({ q: 'Max Mustermann' });
+
+      const orderWhere =
+        h.mockPrisma.workshopOrder.findMany.mock.calls[0][0].where;
+      expect(orderWhere.OR).toEqual(
+        expect.arrayContaining([
+          {
+            customer: {
+              AND: [
+                {
+                  OR: [
+                    { first_name: { contains: 'Max', mode: 'insensitive' } },
+                    { last_name: { contains: 'Max', mode: 'insensitive' } },
+                    { company_name: { contains: 'Max', mode: 'insensitive' } },
+                  ],
+                },
+                {
+                  OR: [
+                    {
+                      first_name: {
+                        contains: 'Mustermann',
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      last_name: {
+                        contains: 'Mustermann',
+                        mode: 'insensitive',
+                      },
+                    },
+                    {
+                      company_name: {
+                        contains: 'Mustermann',
+                        mode: 'insensitive',
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ]),
+      );
+    });
+
+    it('does not search orders without authorized sites but still matches proposal text', async () => {
+      h.mockSiteContext.listAuthorizedSiteIds.mockResolvedValue([]);
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({ q: 'Bremsbelag' });
+
+      expect(h.mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
+      const where = h.mockPrisma.agentProposal.findMany.mock.calls[0][0].where;
+      expect(where.tenant_id).toBe(tenantId);
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          {
+            payload_json: {
+              path: ['description'],
+              string_contains: 'Bremsbelag',
+            },
+          },
+        ]),
+      );
+    });
+
+    it('combines status and created range with the tenant scope', async () => {
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({
+        status: AgentProposalStatus.REJECTED,
+        created_from: '2026-12-01T00:00:00.000Z',
+        created_to: '2026-12-08T00:00:00.000Z',
+      });
+
+      expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: tenantId,
+            status: AgentProposalStatus.REJECTED,
+            createdAt: {
+              gte: new Date('2026-12-01T00:00:00.000Z'),
+              lt: new Date('2026-12-08T00:00:00.000Z'),
+            },
+          },
+        }),
+      );
+      expect(h.mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
+    });
+
+    it('treats the approved filter as approved or executed', async () => {
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([]);
+
+      await h.reads.listProposals({ status: AgentProposalStatus.APPROVED });
+
+      expect(h.mockPrisma.agentProposal.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: tenantId,
+            status: {
+              in: [AgentProposalStatus.APPROVED, AgentProposalStatus.EXECUTED],
+            },
+          },
+        }),
+      );
+    });
+
+    it('returns the rejection reason for rejected proposals', async () => {
+      h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+        createMockProposal({
+          status: AgentProposalStatus.REJECTED,
+          reason: 'Kunde lehnt ab',
+        }),
+      ]);
+
+      const result = await h.reads.listProposals({
+        status: AgentProposalStatus.REJECTED,
+      });
+
+      expect(result.data[0].reason).toBe('Kunde lehnt ab');
+    });
   });
 });

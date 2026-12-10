@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
@@ -192,6 +192,20 @@ function renderTab(options: SetupOptions = {}, props: { onSelectTraceId?: (id: s
   return render(
     <MemoryRouter>
       <ApprovalsTab {...props} />
+    </MemoryRouter>,
+  )
+}
+
+function LocationProbe() {
+  return <div data-testid="location">{useLocation().search}</div>
+}
+
+function renderTabAt(url: string, options: SetupOptions = {}) {
+  setupHooks(options)
+  return render(
+    <MemoryRouter initialEntries={[url]}>
+      <ApprovalsTab />
+      <LocationProbe />
     </MemoryRouter>,
   )
 }
@@ -1251,5 +1265,65 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     const reason = await screen.findByTestId('batch-failure-line-part')
     expect(reason).toHaveTextContent(deAgent.approvals.batch.unknownError)
     expect(reason).not.toHaveTextContent('Apply failed')
+  })
+})
+
+describe('ApprovalsTab history filters (AUT-1246)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows no history filters in the pending view', () => {
+    renderTabAt('/agent/supervision', { proposals: [proposal()] })
+    expect(screen.queryByTestId('approvals-history-filters')).not.toBeInTheDocument()
+  })
+
+  it('writes search and status to the URL and queries the server with them', async () => {
+    renderTabAt('/agent/supervision?view=all')
+
+    fireEvent.change(screen.getByTestId('approvals-search-input'), { target: { value: 'WO-2026-0001' } })
+    fireEvent.click(screen.getByTestId('history-status-REJECTED'))
+
+    await waitFor(() =>
+      expect(useAgentProposals).toHaveBeenLastCalledWith(
+        { limit: 100, status: 'REJECTED', q: 'WO-2026-0001' },
+        true,
+      ),
+    )
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('q=WO-2026-0001'))
+    expect(screen.getByTestId('location')).toHaveTextContent('status=REJECTED')
+    expect(screen.getByTestId('history-status-REJECTED')).toHaveAttribute('data-state', 'on')
+  })
+
+  it('sends the period start with the query', () => {
+    renderTabAt('/agent/supervision?view=all&period=30d')
+
+    expect(screen.getByTestId('history-period-30d')).toHaveAttribute('data-state', 'on')
+    expect(useAgentProposals).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 100, created_from: expect.any(String) }),
+      true,
+    )
+  })
+
+  it('does not rewrite the URL for a whitespace-only search', async () => {
+    renderTabAt('/agent/supervision?view=all')
+
+    fireEvent.change(screen.getByTestId('approvals-search-input'), { target: { value: '   ' } })
+    await new Promise((resolve) => setTimeout(resolve, 450))
+
+    expect(screen.getByTestId('location')).toHaveTextContent('?view=all')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('q=')
+  })
+
+  it('drops the filters when switching back to pending only', () => {
+    renderTabAt('/agent/supervision?view=all&q=x&status=REJECTED')
+
+    fireEvent.click(screen.getByTestId('filter-pending-btn'))
+
+    expect(screen.getByTestId('location').textContent).toBe('')
+    expect(screen.queryByTestId('approvals-history-filters')).not.toBeInTheDocument()
   })
 })
