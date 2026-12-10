@@ -24,7 +24,7 @@ export async function findOrderInScope(
   return order;
 }
 
-/** Writes only touch orders still in intake or in progress (COMPLETED and INVOICED are closed). */
+/** Writes only touch orders still open (scheduled, intake or in progress) (COMPLETED and INVOICED are closed). */
 export async function loadOrderForWrite(
   client: EstimateDbClient,
   scope: EstimateScope,

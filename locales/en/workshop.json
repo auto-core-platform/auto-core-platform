@@ -1557,6 +1557,10 @@
     "loadErrorFallback": "Could not load estimate.",
     "emptyEditable": "No estimate for this job yet.",
     "emptyReadonly": "No estimate was created for this job.",
+    "emptyClosed": {
+      "invoiced": "Order invoiced – no new estimate possible",
+      "completed": "Order completed – no new estimate possible"
+    },
     "overrunNoticeLine": "Customer notified {{date}} · {{channel}} · Reaction: {{reaction}}{{note}}",
     "overrunNoticeNote": " · Note: {{note}}",
     "overrunBannerTitle": "Job exceeds approved estimate",
