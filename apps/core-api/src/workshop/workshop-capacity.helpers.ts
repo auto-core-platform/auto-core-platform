@@ -431,6 +431,7 @@ export function plannedLaborHoursOnDay(
   const rows = toCapacityOrderRows(
     {
       ...order,
+      mechanic_id: null,
       vehicle: { plate: order.vehicle.plate ?? null },
       tasks: order.tasks.map((task) => ({
         line_items: task.line_items

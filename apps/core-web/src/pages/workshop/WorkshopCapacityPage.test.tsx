@@ -595,6 +595,7 @@ describe('WorkshopCapacityPage', () => {
         occupancyKind: 'BOOKING' as const,
         plate: 'W-MECH',
         plannedLaborHours: hours,
+        plannedHoursSource: 'POSITIONS' as const,
         dayIndex: 1,
         dayCount: 1,
         scheduledStartAt: '2026-10-12T06:00:00.000Z',
