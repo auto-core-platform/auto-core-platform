@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatNumber } from '@/lib/format'
 import { formatKpiPeriod, money, number } from './workshop-kpi-format'
+import { KpiDelta, deltaValue, previousRowFor, type KpiCompareMode, type KpiDeltaMetric } from './workshop-kpi-compare'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
 
@@ -31,20 +32,24 @@ export function KpiFilters({
   from,
   to,
   groupBy,
+  compare,
   onSiteChange,
   onFromChange,
   onToChange,
   onGroupByChange,
+  onCompareChange,
 }: {
   sites: Array<{ id: string; name: string }>
   siteId: string
   from: string
   to: string
   groupBy: KpiGroupBy
+  compare: KpiCompareMode
   onSiteChange: (id: string) => void
   onFromChange: (value: string) => void
   onToChange: (value: string) => void
   onGroupByChange: (value: KpiGroupBy) => void
+  onCompareChange: (value: KpiCompareMode) => void
 }) {
   const { t } = useTranslation(['reports', 'common'])
 
@@ -84,14 +89,30 @@ export function KpiFilters({
           </SelectContent>
         </Select>
       </div>
+      <div className="grid gap-1 text-sm">
+        <label htmlFor="workshop-report-compare">{t('workshopKpi.compare.label')}</label>
+        <Select value={compare} onValueChange={(value) => onCompareChange(value as KpiCompareMode)}>
+          <SelectTrigger id="workshop-report-compare" className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="previous">{t('workshopKpi.compare.previous')}</SelectItem>
+            <SelectItem value="year">{t('workshopKpi.compare.year')}</SelectItem>
+            <SelectItem value="off">{t('workshopKpi.compare.off')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   )
 }
 
 type LaborRow = WorkshopKpiReport['data'][number]
 
-function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
+type PreviousRow = LaborRow | undefined
+
+function LaborRowCells({ row, previous, missing }: { row: LaborRow; previous: PreviousRow; missing: string }) {
   const { t } = useTranslation(['reports', 'common'])
+  const delta = (metric: KpiDeltaMetric) => <KpiDelta metric={metric} diff={deltaValue(metric, row, previous)} />
 
   return (
     <>
@@ -104,11 +125,11 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
       <TableCell>{formatKpiPeriod(row.period)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
-      <TableCell>{number(row.sold_hours, '', missing)}</TableCell>
-      <TableCell>{money(row.labor_net_revenue, missing)}</TableCell>
+      <TableCell>{number(row.sold_hours, '', missing)}{delta('sold')}</TableCell>
+      <TableCell>{money(row.labor_net_revenue, missing)}{delta('laborNet')}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
-      <TableCell>{number(row.utilisation_percent, ' %', missing)}</TableCell>
-      <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
+      <TableCell>{number(row.utilisation_percent, ' %', missing)}{delta('utilisation')}</TableCell>
+      <TableCell>{number(row.productivity_percent, ' %', missing)}{delta('productivity')}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
       <TableCell>{row.open_labor_entry_count}</TableCell>
@@ -116,7 +137,17 @@ function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
   )
 }
 
-function LaborBody({ report, isLoading, missing }: { report: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
+function LaborBody({
+  report,
+  previousReport,
+  isLoading,
+  missing,
+}: {
+  report: WorkshopKpiReport | undefined
+  previousReport: WorkshopKpiReport | undefined
+  isLoading: boolean
+  missing: string
+}) {
   const { t } = useTranslation(['reports', 'common'])
 
   if (isLoading) return <TableSkeleton cols={12} />
@@ -125,17 +156,19 @@ function LaborBody({ report, isLoading, missing }: { report: WorkshopKpiReport |
 
   return rows.map((row) => (
     <TableRow key={row.key}>
-      <LaborRowCells row={row} missing={missing} />
+      <LaborRowCells row={row} previous={previousRowFor(row, previousReport, report?.meta.groupBy ?? 'mechanic')} missing={missing} />
     </TableRow>
   ))
 }
 
 export function LaborPerformanceCard({
   report,
+  previousReport,
   isLoading,
   missing,
 }: {
   report: WorkshopKpiReport | undefined
+  previousReport?: WorkshopKpiReport | undefined
   isLoading: boolean
   missing: string
 }) {
@@ -173,7 +206,7 @@ export function LaborPerformanceCard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            <LaborBody report={report} isLoading={isLoading} missing={missing} />
+            <LaborBody report={report} previousReport={previousReport} isLoading={isLoading} missing={missing} />
           </TableBody>
         </Table>
         {report && (

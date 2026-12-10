@@ -1,0 +1,97 @@
+import { useTranslation } from 'react-i18next'
+import type { WorkshopKpiReport, WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
+import { formatCurrency, formatNumber } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+export type KpiCompareMode = 'previous' | 'year' | 'off'
+export type KpiDeltaMetric = 'utilisation' | 'productivity' | 'sold' | 'laborNet'
+
+const DAY_MS = 86_400_000
+
+function parseIso(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+
+function toIso(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+function shiftYear(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  // 29.02. falls back to 28.02. in a non-leap year.
+  const lastDay = new Date(Date.UTC(y - 1, m, 0)).getUTCDate()
+  return toIso(Date.UTC(y - 1, m - 1, Math.min(d, lastDay)))
+}
+
+/** "previous" = same-length range directly before `from`; "year" = same range one year earlier. */
+export function compareRange(mode: KpiCompareMode, from: string, to: string): { from: string; to: string } | null {
+  if (mode === 'off' || !from || !to) return null
+  if (mode === 'year') return { from: shiftYear(from), to: shiftYear(to) }
+  const days = Math.round((parseIso(to) - parseIso(from)) / DAY_MS) + 1
+  if (!(days > 0)) return null
+  const prevTo = parseIso(from) - DAY_MS
+  return { from: toIso(prevTo - (days - 1) * DAY_MS), to: toIso(prevTo) }
+}
+
+const FIELD: Record<KpiDeltaMetric, keyof WorkshopKpiReportRow> = {
+  utilisation: 'utilisation_percent',
+  productivity: 'productivity_percent',
+  sold: 'sold_hours',
+  laborNet: 'labor_net_revenue',
+}
+
+/** Current minus previous; null when either side is missing or there is no comparison row. */
+export function deltaValue(
+  metric: KpiDeltaMetric,
+  current: WorkshopKpiReportRow,
+  previous: WorkshopKpiReportRow | undefined,
+): number | null {
+  const now = current[FIELD[metric]]
+  const before = previous?.[FIELD[metric]]
+  if (now == null || before == null) return null
+  const diff = Number(now) - Number(before)
+  return Number.isFinite(diff) ? diff : null
+}
+
+/** Mechanic rows match by mechanic; week/month rows have no counterpart, only the total does. */
+export function previousRowFor(
+  row: WorkshopKpiReportRow,
+  previous: WorkshopKpiReport | undefined,
+  groupBy: string,
+): WorkshopKpiReportRow | undefined {
+  if (!previous) return undefined
+  if (row.key === 'total') return previous.totals
+  if (groupBy !== 'mechanic') return undefined
+  return previous.data.find((candidate) => candidate.key === row.key)
+}
+
+function formatDelta(metric: KpiDeltaMetric, diff: number): string {
+  const sign = diff > 0 ? '+' : diff < 0 ? '−' : ''
+  const abs = Math.abs(diff)
+  if (metric === 'laborNet') return `${sign}${formatCurrency(abs)}`
+  return `${sign}${formatNumber(abs, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`
+}
+
+export function KpiDelta({ metric, diff }: { metric: KpiDeltaMetric; diff: number | null }) {
+  const { t } = useTranslation('reports')
+  if (diff == null) return null
+  const rounded = Math.abs(diff) < 0.05 && metric !== 'laborNet' ? 0 : diff
+  const arrow = rounded > 0 ? '▲' : rounded < 0 ? '▼' : '='
+  const unit = metric === 'sold' ? ` ${t('workshopKpi.compare.hoursUnit')}` : metric === 'laborNet' ? '' : ` ${t('workshopKpi.compare.ppUnit')}`
+  return (
+    <span
+      data-testid={`kpi-delta-${metric}`}
+      className={cn(
+        'block text-xs font-medium',
+        rounded > 0 && 'text-success',
+        rounded < 0 && 'text-destructive',
+        rounded === 0 && 'text-muted-foreground',
+      )}
+    >
+      <span aria-hidden="true">{arrow} </span>
+      {formatDelta(metric, rounded)}
+      {unit}
+    </span>
+  )
+}

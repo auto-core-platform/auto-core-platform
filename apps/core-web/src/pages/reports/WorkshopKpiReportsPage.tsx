@@ -11,8 +11,9 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
-import { dateDaysAgo, localIsoDate } from './workshop-kpi-format'
+import { dateDaysAgo, formatKpiPeriod, localIsoDate } from './workshop-kpi-format'
 import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { compareRange, type KpiCompareMode } from './workshop-kpi-compare'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 type ReportsTranslate = TFunction<'reports'>
@@ -140,8 +141,14 @@ export default function WorkshopKpiReportsPage() {
   const [from, setFrom] = useState(() => dateDaysAgo(29))
   const [to, setTo] = useState(() => localIsoDate(new Date()))
   const [groupBy, setGroupBy] = useState<KpiGroupBy>('mechanic')
+  const [compare, setCompare] = useState<KpiCompareMode>('previous')
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
   const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
+  const range = compareRange(compare, from, to)
+  const previous = useWorkshopKpiReport(
+    { siteId: selectedSiteId, from: range?.from ?? '', to: range?.to ?? '', groupBy },
+    range != null,
+  )
   const missingValue = t('common:placeholders.missing')
 
   const exportCsv = useCallback(() => {
@@ -167,18 +174,25 @@ export default function WorkshopKpiReportsPage() {
         from={from}
         to={to}
         groupBy={groupBy}
+        compare={compare}
         onSiteChange={setSiteId}
         onFromChange={setFrom}
         onToChange={setTo}
         onGroupByChange={setGroupBy}
+        onCompareChange={setCompare}
       />
       {report.isError && (
         <p role="alert" className="text-sm text-destructive">
           {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
         </p>
       )}
+      {range && (
+        <p className="text-sm text-muted-foreground" data-testid="kpi-compare-range">
+          {t('workshopKpi.compare.range', { range: formatKpiPeriod(`${range.from} – ${range.to}`) })}
+        </p>
+      )}
       <UntilTodayNote meta={report.data?.meta} />
-      <LaborPerformanceCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
+      <LaborPerformanceCard report={report.data} previousReport={range ? previous.data : undefined} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )

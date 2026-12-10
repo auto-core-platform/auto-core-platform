@@ -83,6 +83,15 @@
         "slowMover": "Langsamläufer",
         "reportInfo": "Berichtsinfo"
       }
+    },
+    "compare": {
+      "label": "Vergleich",
+      "previous": "Vorperiode",
+      "year": "Vorjahr",
+      "off": "Aus",
+      "ppUnit": "Pp",
+      "hoursUnit": "h",
+      "range": "Vergleich: {{range}}"
     }
   }
 }

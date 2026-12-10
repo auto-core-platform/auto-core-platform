@@ -83,6 +83,15 @@
         "slowMover": "Slow mover",
         "reportInfo": "Report info"
       }
+    },
+    "compare": {
+      "label": "Comparison",
+      "previous": "Previous period",
+      "year": "Previous year",
+      "off": "Off",
+      "ppUnit": "pp",
+      "hoursUnit": "h",
+      "range": "Compared with {{range}}"
     }
   }
 }
