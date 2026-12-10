@@ -115,7 +115,7 @@ describe('WorkshopBoard integration', () => {
     const board = vi.mocked(fetchWithAuth).getMockImplementation()!
     vi.mocked(fetchWithAuth).mockImplementation(async (input, init) => {
       const res = await board(input, init)
-      if (String(input) !== '/api/workshop/board/active') return res
+      if (!String(input).startsWith('/api/workshop/board/active')) return res
       const body = (await res.json()) as { data: Array<Record<string, unknown>> }
       return jsonResponse({ data: body.data.map((order) => ({ ...order, mechanicId: 'mech-1' })) })
     })
