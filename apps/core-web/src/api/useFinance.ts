@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FinanceSettings, RevenueGroup } from './types'
 import { fetchWithAuth } from './client'
+import { throwApiResponseError } from './api-error'
 
 export const financeKeys = {
     all: ['finance'] as const,
@@ -28,7 +29,7 @@ export function useUpdateFinanceSettings() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data),
             })
-            if (!response.ok) throw new Error('Failed to update finance settings')
+            if (!response.ok) await throwApiResponseError(response, 'Failed to update finance settings')
             return response.json()
         },
         onSuccess: () => {

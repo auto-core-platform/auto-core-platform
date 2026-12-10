@@ -36,7 +36,7 @@ import { useSidebarOpen } from '@/components/navigation/sidebar-state'
 import { useGlobalSearchTypeAhead } from '@/hooks/useGlobalSearchTypeAhead'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
-import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
+import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/dashboard-widgets-scope'
 import { RealtimeDashboardSyncProvider } from '@/features/realtime/RealtimeDashboardSyncProvider'
 import { SavedViewRenameHost } from '@/features/saved-views/SavedViewRenameHost'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -178,13 +178,14 @@ function AppShell({
   const [deviceId] = React.useState(getOrCreateDeviceId)
 
   const effectiveUserKey = userId ?? userEmail ?? `anon-${deviceId}`
+  const activeTenantId = activeTenant?.id ?? null
   const [searchOpen, setSearchOpen] = useGlobalSearchShortcut()
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen()
 
   return (
-    <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenant?.id ?? null}>
-      <DashboardWidgetsProvider userKey={effectiveUserKey}>
-        <RealtimeDashboardSyncProvider>
+    <SavedViewsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
+      <DashboardWidgetsProvider userKey={effectiveUserKey} tenantId={activeTenantId}>
+        <RealtimeDashboardSyncProvider activeSiteId={activeSiteId}>
           <>
             <NewVersionAvailableBanner />
             <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { InventoryItemDetail } from '@/api/inventory'
 import { useUpdateInventoryItem } from '@/api/inventory'
 import { BrandCombobox } from '@/components/BrandCombobox'
+import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { trimInventoryTextFields } from './blank-field-errors'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
@@ -31,25 +33,38 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
   }, [])
 
   const updateMutation = useUpdateInventoryItem(item.id)
+  const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
   const [brandId, setBrandId] = React.useState<number | undefined>(item.brand_id ?? undefined)
+
+  const [unit, setUnit] = React.useState<string>(item.unit)
 
   React.useEffect(() => {
     if (open) {
       setBrandId(item.brand_id ?? undefined)
+      setUnit(item.unit)
+      setErrors({})
     }
-  }, [item.brand_id, open])
+  }, [item.brand_id, item.unit, open])
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
+    const { sku, name, errors: nextErrors } = trimInventoryTextFields({
+      sku: String(formData.get('sku')),
+      name: String(formData.get('name')),
+    })
+    setErrors(nextErrors)
+    if (nextErrors.sku || nextErrors.name) return
 
     try {
       await updateMutation.mutateAsync({
-        sku: String(formData.get('sku')),
-        name: String(formData.get('name')),
+        sku,
+        name,
         cost_price: Number(formData.get('cost_price')),
         retail_price: Number(formData.get('retail_price')),
         brandId,
+        // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
+        ...(unit === item.unit ? {} : { unit }),
       })
       toast.success(t('dialogs.editItem.success'))
       onOpenChange(false)
@@ -69,7 +84,19 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-sku">{t('dialogs.editItem.sku')}</Label>
-                <Input id="edit-sku" name="sku" defaultValue={item.sku} required />
+                <Input
+                  id="edit-sku"
+                  name="sku"
+                  defaultValue={item.sku}
+                  required
+                  aria-invalid={errors.sku || undefined}
+                  aria-describedby={errors.sku ? 'edit-sku-error' : undefined}
+                />
+                {errors.sku && (
+                  <p id="edit-sku-error" role="alert" className="text-sm text-destructive">
+                    {t('addItemDialog.errors.required')}
+                  </p>
+                )}
               </div>
               <div className="grid gap-2">
                 <Label>{t('dialogs.editItem.brand')}</Label>
@@ -78,8 +105,21 @@ export function EditInventoryItemDialog({ item, open, onOpenChange }: EditInvent
             </div>
             <div className="grid gap-2">
               <Label htmlFor="edit-name">{t('dialogs.editItem.name')}</Label>
-              <Input id="edit-name" name="name" defaultValue={item.name} required />
+              <Input
+                id="edit-name"
+                name="name"
+                defaultValue={item.name}
+                required
+                aria-invalid={errors.name || undefined}
+                aria-describedby={errors.name ? 'edit-name-error' : undefined}
+              />
+              {errors.name && (
+                <p id="edit-name-error" role="alert" className="text-sm text-destructive">
+                  {t('addItemDialog.errors.required')}
+                </p>
+              )}
             </div>
+            <InventoryUnitSelect id="edit-unit" value={unit} onChange={setUnit} />
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="edit-cost">{t('dialogs.editItem.costPrice')}</Label>

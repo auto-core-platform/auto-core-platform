@@ -200,6 +200,11 @@ export class VehicleSaleService {
     const db = tx ?? this.prisma;
     const vehicle = await db.vehicle.findFirst({
       where: { id: vehicleId, tenant_id: tenantId },
+      include: {
+        reserved_for_customer: {
+          select: { first_name: true, last_name: true, company_name: true },
+        },
+      },
     });
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
@@ -229,7 +234,7 @@ export class VehicleSaleService {
         create: {
           tenant_id: tenantId,
           workshop_order_prefix: `WO-${year}-`,
-          vehicle_sale_prefix: prefix,
+          vehicle_sale_prefix: 'VS-{YYYY}-',
         },
       });
       return tx.financeSettings.update({

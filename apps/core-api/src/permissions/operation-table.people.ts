@@ -11,6 +11,11 @@ import type { OperationTable } from './operation-types.js';
 export const PEOPLE_OPERATIONS: OperationTable = {
   'EmployeeController.findAll': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
   'EmployeeController.findOne': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
+  'EmployeeController.openOrders': op(
+    'employee.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'EmployeeController.create': op('employee.create', BACK_OFFICE, 'tenant'),
   'EmployeeController.update': op('employee.update', BACK_OFFICE, 'tenant'),
   'EmployeeController.remove': op('employee.delete', BACK_OFFICE, 'tenant', [
@@ -50,6 +55,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'own_record',
   ]),
   'HrController.getAttendance': op('hr.attendance.read', ADMINS, 'tenant'),
+  'HrController.attendanceSummary': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.employeeClock': op('hr.attendance.read', ADMINS, 'tenant'),
   'HrController.punchEmployee': op('hr.attendance.punch', ADMINS, 'tenant'),
   'HrController.cancelAttendance': op('hr.attendance.punch', ADMINS, 'tenant'),
@@ -59,6 +65,12 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'own_record',
   ]),
   'HrController.createMyLeave': op(
+    'hr.self.leave.create',
+    BACK_OFFICE_TECH,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
+  'HrController.previewLeave': op(
     'hr.self.leave.create',
     BACK_OFFICE_TECH,
     'self',
@@ -92,5 +104,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'TenantMemberController.invite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.resendInvite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.update': op('member.update', ADMINS, 'tenant'),
+  'TenantMemberController.getSites': op('member.read', ADMINS, 'tenant'),
+  'TenantMemberController.setSites': op('member.update', ADMINS, 'tenant'),
   'TenantMemberController.remove': op('member.update', ADMINS, 'tenant'),
 };

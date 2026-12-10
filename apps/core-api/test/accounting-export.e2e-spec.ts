@@ -529,7 +529,7 @@ describe('Accounting export (e2e)', () => {
             sourceCategoryKey: 'manual_line',
             sourceCategoryLabel: 'Manual invoice lines',
             taxMode: 'STANDARD',
-            taxRate: '20.00',
+            taxRate: '19.00',
             revenueAccount: '9999',
             taxTreatment: 'automatic',
           },
@@ -1258,16 +1258,17 @@ describe('Accounting export (e2e)', () => {
     expect(response.body.message).toBe('Export period is not closed.');
   });
 
-  it('returns EXPORT_INVALID_RANGE when the preview spans two fiscal years', async () => {
+  it('returns EXPORT_RANGE_CROSSES_FISCAL_YEAR when the preview spans two fiscal years', async () => {
     const response = await previewExport({
       legalEntityId: deEntityId,
       dateFrom: '2026-12-01',
       dateTo: '2027-01-15',
     }).expect(422);
 
-    expect(response.body.code).toBe('EXPORT_INVALID_RANGE');
+    expect(response.body.code).toBe('EXPORT_RANGE_CROSSES_FISCAL_YEAR');
     expect(response.body.message).toBe(
       'Export range must stay within one fiscal year.',
     );
+    expect(response.body.fiscalYearStartMonth).toBe('1');
   });
 });

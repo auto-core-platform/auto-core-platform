@@ -6,6 +6,10 @@ import {
   embedCatalogItemForHttp,
   mapNestedCatalogItemsForHttp,
 } from '../inventory/catalog-item-response.mapper.js';
+import {
+  JOB_RESERVATION_SELECT,
+  withJobReservations,
+} from './purchase-order-job-reservation.mapper.js';
 
 export function buildLegacyPurchaseOrderWhere(
   tenantId: string,
@@ -97,11 +101,16 @@ export async function executeFindOnePurchaseOrder(
     include: {
       vendor: { include: { supportedBrands: true } },
       items: {
-        include: { catalog_item: true },
+        include: {
+          catalog_item: true,
+          parts_reservation: { select: JOB_RESERVATION_SELECT },
+        },
       },
     },
   });
-  return order ? mapNestedCatalogItemsForHttp(order) : null;
+  return order
+    ? withJobReservations(mapNestedCatalogItemsForHttp(order))
+    : null;
 }
 
 export async function executeFindAllPurchaseOrders(
@@ -136,4 +145,64 @@ export async function executeFindAllPurchaseOrders(
     orderBy: { createdAt: 'desc' },
   });
   return { data, total: data.length };
+}
+
+/**
+ * Offset list sorted by order value (sum of quantity x unit cost). Raw SQL is banned (AUT-65), so the value is
+ * computed from a slim projection (id, order number, line quantity and cost) of ALL matching orders: the total and
+ * the order are exact, nothing is capped. Only the requested page is then loaded with its relations.
+ * Equal values fall back to the order number ascending, whatever the direction.
+ */
+export async function executeFindAllPurchaseOrdersByTotal(
+  prisma: PrismaService,
+  tenantId: string,
+  siteId: string,
+  params: Prisma.PurchaseOrderFindManyArgs,
+  direction: 'asc' | 'desc',
+  skip: number,
+  take: number,
+): Promise<PaginatedPurchaseOrderResult> {
+  const where = {
+    ...(params.where ?? {}),
+    tenant_id: tenantId,
+    site_id: siteId,
+  };
+  const slim = await prisma.purchaseOrder.findMany({
+    where,
+    select: {
+      id: true,
+      order_number: true,
+      items: { select: { quantity: true, unit_cost: true } },
+    },
+  });
+  const sign = direction === 'desc' ? -1 : 1;
+  const sortedIds = slim
+    .map((order) => ({ order, total: purchaseOrderTotal(order.items) }))
+    .sort(
+      (a, b) =>
+        sign * a.total.comparedTo(b.total) ||
+        a.order.order_number.localeCompare(b.order.order_number),
+    )
+    .map(({ order }) => order.id);
+  const pageIds = sortedIds.slice(skip, skip + take);
+  if (pageIds.length === 0) return { data: [], total: sortedIds.length };
+
+  const rows = await prisma.purchaseOrder.findMany({
+    where: { id: { in: pageIds }, tenant_id: tenantId, site_id: siteId },
+    include: { vendor: true, items: true },
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return {
+    data: pageIds.flatMap((id) => byId.get(id) ?? []),
+    total: sortedIds.length,
+  };
+}
+
+function purchaseOrderTotal(
+  items: { quantity: Prisma.Decimal; unit_cost: Prisma.Decimal }[],
+): Prisma.Decimal {
+  return items.reduce(
+    (sum, item) => sum.plus(item.quantity.mul(item.unit_cost)),
+    new Prisma.Decimal(0),
+  );
 }

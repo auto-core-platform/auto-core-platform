@@ -1,0 +1,101 @@
+import { useEffect, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { useUpdateWorkshopOrder, useWorkshopOrder, type PlannerBooking } from '@/api/workshop'
+import { getErrorMessage } from '@/lib/error-utils'
+import { intervalsOverlap } from '@/features/workshop/planner/planner-hours'
+
+type ScheduleSetters = {
+  setMechanicId: (update: (current: string | null) => string | null) => void
+  setBayId: (update: (current: string) => string) => void
+  setStartAt: (update: (current: string) => string) => void
+  setEndAt: (update: (current: string) => string) => void
+}
+
+/**
+ * Order mode of the create sheet: loads the order to schedule and, once per order, fills the fields the URL left
+ * empty with the order's own mechanic, bay and times. Returns the order's current mechanic, so the PATCH can leave
+ * it out when the advisor did not change it.
+ */
+export function usePlannerScheduledOrder(scheduledOrderId: string | undefined, setters: ScheduleSetters) {
+  const { data: order } = useWorkshopOrder(scheduledOrderId ?? '')
+  const mechanicId = order?.mechanicId ?? order?.mechanic_id ?? null
+  const appliedRef = useRef<string | null>(null)
+  const { setMechanicId, setBayId, setStartAt, setEndAt } = setters
+
+  useEffect(() => {
+    if (!scheduledOrderId) {
+      appliedRef.current = null
+      return
+    }
+    if (!order || order.id !== scheduledOrderId || appliedRef.current === scheduledOrderId) return
+    appliedRef.current = scheduledOrderId
+    setMechanicId((current) => current ?? mechanicId)
+    setBayId((current) => current || (order.bayId ?? order.bay_id) || '')
+    setStartAt((current) => current || (order.scheduledStartAt ?? order.scheduled_start_at) || '')
+    setEndAt((current) => current || (order.scheduledEndAt ?? order.scheduled_end_at) || '')
+  }, [scheduledOrderId, order, mechanicId, setMechanicId, setBayId, setStartAt, setEndAt])
+
+  return { order, mechanicId }
+}
+
+/** Order number of the first booking that overlaps the window and matches, ignoring the order being scheduled. */
+export function findOverlappingBooking(
+  bookings: PlannerBooking[],
+  window: { startAt: string; endAt: string; ignoreOrderId?: string },
+  matches: (booking: PlannerBooking) => boolean,
+): string | null {
+  const start = new Date(window.startAt)
+  const end = new Date(window.endAt)
+  const hit = bookings.find(
+    (booking) =>
+      booking.orderId !== window.ignoreOrderId &&
+      matches(booking) &&
+      intervalsOverlap(start, end, new Date(booking.scheduledStartAt), new Date(booking.scheduledEndAt)),
+  )
+  return hit?.orderNumber ?? null
+}
+
+/** Title, description and submit label of the create sheet: "Termin planen" for an existing order, else a new one. */
+export function usePlannerSheetLabels(scheduledOrderId: string | undefined, orderNumber: string | undefined) {
+  const { t } = useTranslation('workshop')
+  if (!scheduledOrderId) {
+    return {
+      title: t('planner.createSheet.title'),
+      description: t('planner.createSheet.description'),
+      submit: t('planner.createSheet.createButton'),
+    }
+  }
+  return {
+    title: t('planner.createSheet.scheduleTitle'),
+    description: t('planner.createSheet.scheduleDescription', { orderNumber: orderNumber ?? '…' }),
+    submit: t('planner.createSheet.scheduleButton'),
+  }
+}
+
+type ScheduleValues = { bayId: string; mechanicId: string | null; startAt: string; endAt: string }
+
+/** Saves bay, times and (only if the advisor changed it) the mechanic on the existing order, then opens it. */
+export function useScheduleExistingOrder(orderMechanicId: string | null, onDone: () => void) {
+  const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
+  const updateOrder = useUpdateWorkshopOrder()
+  const schedule = async (orderId: string, values: ScheduleValues) => {
+    try {
+      await updateOrder.mutateAsync({
+        id: orderId,
+        bayId: values.bayId,
+        ...(values.mechanicId !== orderMechanicId ? { mechanicId: values.mechanicId } : {}),
+        scheduledStartAt: values.startAt,
+        scheduledEndAt: values.endAt,
+      })
+      toast.success(t('planner.createSheet.toastScheduled'))
+      onDone()
+      navigate(`/workshop/orders/${orderId}`)
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('planner.createSheet.toastCreateFailed')))
+    }
+  }
+  return { schedule, isPending: updateOrder.isPending }
+}

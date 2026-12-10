@@ -65,7 +65,7 @@ describe('Gewährleistung-due cursor helpers', () => {
     const where = buildGewaehrleistungDueCursorWhere(
       't-1',
       's-1',
-      30,
+      { endsWithinDays: 30 },
       new Date('2026-12-31T23:30:00.000Z'),
     );
     expect(where).toMatchObject({
@@ -78,5 +78,23 @@ describe('Gewährleistung-due cursor helpers', () => {
         lte: new Date('2027-01-31T23:59:59.999Z'),
       },
     });
+  });
+
+  it('WHEN the expired view is selected THEN the where covers the last 30 days up to yesterday', () => {
+    const where = buildGewaehrleistungDueCursorWhere(
+      't-1',
+      's-1',
+      { expiredWithinDays: 30 },
+      new Date('2026-12-06T10:00:00.000Z'),
+    );
+    expect(where).toMatchObject({
+      gewaehrleistung_ends_on: {
+        gte: new Date('2026-11-06T00:00:00.000Z'),
+        lte: new Date('2026-12-05T23:59:59.999Z'),
+      },
+    });
+    expect(
+      gewaehrleistungDueFilterContext({ expiredWithinDays: 30 }),
+    ).not.toEqual(gewaehrleistungDueFilterContext({ endsWithinDays: 30 }));
   });
 });

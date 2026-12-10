@@ -1,3 +1,5 @@
+export type PurchaseTaxCode = 'DOMESTIC' | 'INTRA_COMMUNITY' | 'REVERSE_CHARGE' | 'THIRD_COUNTRY'
+
 export interface BillLine {
   tempId: string
   source: 'receipt' | 'manual'
@@ -8,7 +10,10 @@ export interface BillLine {
   description: string
   quantity: number
   unitCost: number
+  /** Unit cost on the purchase order line; undefined for manual lines. */
+  orderUnitCost?: number
   taxRate: number
+  taxCode: PurchaseTaxCode
   maxQuantity?: number
 }
 
@@ -28,13 +33,14 @@ export interface StagedBillItem {
   unitCost: number
 }
 
-export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error'
+export type PurchaseBillSaveStatus = 'saved' | 'saving' | 'error' | 'invalid'
 
 export type PurchaseBillSnapshot = {
   vendorId: string
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  documentTotal: string
   lines: BillLine[]
   immediate?: boolean
 }

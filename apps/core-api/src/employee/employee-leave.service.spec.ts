@@ -13,8 +13,14 @@ describe('EmployeeLeaveService', () => {
       findMany: jest.fn(),
       upsert: jest.fn(),
     },
+    tenantMember: {
+      findMany: jest.fn(),
+    },
     leaveRequest: {
       groupBy: jest.fn(),
+    },
+    employeeWorkSchedule: {
+      findMany: jest.fn(),
     },
   };
 
@@ -44,6 +50,8 @@ describe('EmployeeLeaveService', () => {
     });
     mockPrisma.employeeLeaveBalance.findMany.mockResolvedValue([]);
     mockPrisma.leaveRequest.groupBy.mockResolvedValue([]);
+    mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([]);
+    mockPrisma.tenantMember.findMany.mockResolvedValue([]);
     service = new EmployeeLeaveService(
       mockPrisma as unknown as PrismaService,
       mockScheduleService as unknown as HrWorkScheduleService,
@@ -87,6 +95,89 @@ describe('EmployeeLeaveService', () => {
     expect(result[0].remainingLeaveMinutes).toBe(11055);
     expect(result[0].carryoverMinutes).toBe(1030);
     expect(result[0].leaveBalanceYear).toBe(2026);
+  });
+
+  it('attaches the average workday of the latest schedule version and falls back to 480 without one', async () => {
+    const workingDay = (start: string, end: string, breakMinutes: number) => ({
+      is_working: true,
+      start_time: start,
+      end_time: end,
+      break_minutes: breakMinutes,
+    });
+    mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+      { employee_id: 'emp-1', days: [workingDay('08:00', '17:00', 60)] },
+      { employee_id: 'emp-1', days: [workingDay('08:00', '12:30', 30)] },
+    ]);
+
+    const result = await service.attachRemaining('tenant-1', [
+      baseEmployee,
+      { ...baseEmployee, id: 'emp-2' },
+    ]);
+
+    expect(result[0].averageWorkdayMinutes).toBe(240);
+    expect(result[1].averageWorkdayMinutes).toBe(480);
+  });
+
+  it('attaches e-mail and name of the linked login, scoped to the tenant', async () => {
+    mockPrisma.tenantMember.findMany.mockResolvedValue([
+      {
+        user_id: 'user-1',
+        user: {
+          email: 'lukas@auto.core.at',
+          firstName: 'Lukas',
+          lastName: 'Hofer',
+        },
+      },
+    ]);
+
+    const [linked, unlinked] = await service.attachRemaining('tenant-1', [
+      { ...baseEmployee, user_id: 'user-1' },
+      { ...baseEmployee, id: 'emp-2', user_id: null },
+    ]);
+
+    expect(mockPrisma.tenantMember.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', user_id: { in: ['user-1'] } },
+      }),
+    );
+    expect(linked.userEmail).toBe('lukas@auto.core.at');
+    expect(linked.userDisplayName).toBe('Lukas Hofer');
+    expect(unlinked.userEmail).toBeNull();
+    expect(unlinked.userDisplayName).toBeNull();
+  });
+
+  it('returns no account when the login is not a member of the tenant', async () => {
+    const [result] = await service.attachRemaining('tenant-1', [
+      { ...baseEmployee, user_id: 'foreign-user' },
+    ]);
+    expect(result.userEmail).toBeNull();
+    expect(result.userId).toBe('foreign-user');
+  });
+
+  it('reports zero remaining leave before the hire year', async () => {
+    const year = await service.getCurrentLocalYear('tenant-1');
+    const result = await service.attachRemaining('tenant-1', [
+      {
+        ...baseEmployee,
+        annual_leave_minutes: 12000,
+        hired_on: new Date(Date.UTC(year + 1, 0, 4)),
+      },
+    ]);
+
+    expect(result[0].remainingLeaveMinutes).toBe(0);
+  });
+
+  it('prorates the allowance in the hire year', async () => {
+    const year = await service.getCurrentLocalYear('tenant-1');
+    const result = await service.attachRemaining('tenant-1', [
+      {
+        ...baseEmployee,
+        annual_leave_minutes: 12000,
+        hired_on: new Date(Date.UTC(year, 8, 1)),
+      },
+    ]);
+
+    expect(result[0].remainingLeaveMinutes).toBe(4000);
   });
 
   it('seeds schedule and computes default annual leave minutes', async () => {

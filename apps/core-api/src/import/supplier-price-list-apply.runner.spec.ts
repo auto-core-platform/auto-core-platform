@@ -47,15 +47,13 @@ function supplierInput(
       id: 'job-supplier',
       source_system: 'legacy',
       options_json: {},
-      totals_json:
-        overrides.totalsJson ??
-        ({
-          rows: rows.length,
-          create: 0,
-          update: 0,
-          skip: 0,
-          error: 0,
-        }),
+      totals_json: overrides.totalsJson ?? {
+        rows: rows.length,
+        create: 0,
+        update: 0,
+        skip: 0,
+        error: 0,
+      },
       ...overrides.job,
     },
     rows,

@@ -67,9 +67,9 @@ describe('WorkshopBookingPackageService', () => {
   });
 
   it('requires loaner write access before booking a loaner', async () => {
-    mockLoanerAuth.assertWriteAccess.mockRejectedValue(
-      new ForbiddenException('forbidden'),
-    );
+    mockLoanerAuth.assertWriteAccess.mockImplementation(() => {
+      throw new ForbiddenException('forbidden');
+    });
     await expect(
       service.applyPackage({
         customer_id: '00000000-0000-4000-8000-000000000001',

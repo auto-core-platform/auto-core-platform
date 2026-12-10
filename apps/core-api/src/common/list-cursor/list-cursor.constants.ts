@@ -6,6 +6,7 @@ export const UNSCOPED_LIST_CURSOR_VERSION = 1 as const;
 export const LIST_CURSOR_ENDPOINT = {
   vehicleStock: 'vehicle-stock',
   inventory: 'inventory',
+  inventoryHistory: 'inventory-history',
   invoices: 'invoices',
   creditNotes: 'credit-notes',
   purchaseInvoices: 'purchase-invoices',
@@ -19,6 +20,7 @@ export const LIST_CURSOR_ENDPOINT = {
   customers: 'customers',
   vehicles: 'vehicles',
   bankTransactions: 'bank-transactions',
+  bankStatementImports: 'bank-statement-imports',
   receivables: 'receivables',
   receivableCustomers: 'receivable-customers',
 } as const;

@@ -211,14 +211,16 @@ const MOCK_TRANSFER = {
   fromSiteName: 'Zentrale',
   toSiteId: 's2',
   toSiteName: 'Filiale',
-  status: 'PENDING',
+  status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'u1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-11-20T09:00:00.000Z',
   updatedAt: '2026-11-20T09:00:00.000Z',
   lines: [],
@@ -369,9 +371,9 @@ async function mockWorkshopOrderDetail(page: Page) {
 }
 
 async function mockDashboardWidgets(page: Page) {
-  await page.addInitScript((value) => {
-    window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
-  }, WIDGETS)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: WIDGETS }) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
   )
@@ -644,7 +646,6 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     await expect(page.locator('[data-sidebar="menu-button"]').first()).toBeVisible()
   }
 
-  
   test('WHEN the nav drawer is opened at 375 and 390 THEN every menu row and group header is at least 44 px high', async ({ page }, testInfo) => {
     for (const width of WIDTHS) {
       await openNavDrawer(page, width)
@@ -913,13 +914,18 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       const actions = page.locator('[role="presentation"] button').filter({ hasText: /.+/ })
       const count = await actions.count()
       expect(count, `Pickerl row actions at ${width}px`).toBeGreaterThanOrEqual(3)
-      const boxes: { y: number; x: number; height: number; width: number }[] = []
       for (let index = 0; index < count; index += 1) {
         const action = actions.nth(index)
         const measured = await box(action)
-        boxes.push(measured)
         expect(measured.height, `Pickerl action "${(await action.innerText()).trim()}" at ${width}px`).toBeGreaterThanOrEqual(44)
       }
+      // Measured in one pass: scrolling a lower button into view must not shift the boxes taken before it.
+      const boxes = await actions.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { x, y, width: w, height } = node.getBoundingClientRect()
+          return { x, y, width: w, height }
+        }),
+      )
       for (let index = 1; index < boxes.length; index += 1) {
         const previous = boxes[index - 1]
         const current = boxes[index]

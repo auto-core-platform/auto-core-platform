@@ -43,6 +43,38 @@ async function mockMechanicApis(page: Page) {
   );
 }
 
+/** Collects page, console, failed-request and API >= 400 errors of a flow; assert `toEqual([])` at the end. */
+function collectFlowErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('console', (message) => {
+    // Resource-load failures are covered by the response/requestfailed listeners below.
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().includes('/api/')) errors.push(`requestfailed: ${request.url()}`);
+  });
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
+  });
+  return errors;
+}
+
+/** At phone width the full title must be visible (not ellipsised) and the status chip must not sit under an action button. */
+async function expectPhoneHeadReadable(page: Page) {
+  const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const chip = await page.getByTestId('mechanic-queue-punch-chip').boundingBox();
+  const buttons = await page.locator('main').getByRole('button').or(page.getByTestId('mechanic-leave-link')).evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.y < 150).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })),
+  );
+  expect(chip).not.toBeNull();
+  for (const b of buttons) {
+    const overlap = chip!.x < b.x + b.w && chip!.x + chip!.width > b.x && chip!.y < b.y + b.h && chip!.y + chip!.height > b.y;
+    expect(overlap).toBe(false);
+  }
+}
+
 async function expectPhoneLayout(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
@@ -77,18 +109,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     test.use({ hasTouch: true });
     test(`tablet ${viewport.width}x${viewport.height}: nav is visible, 44px, search opens by tap (AUT-1493)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
-      const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
-      page.on('console', (message) => {
-        // Resource-load failures are covered by the response/requestfailed listeners below.
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
-      });
-      page.on('requestfailed', (request) => {
-        if (request.url().includes('/api/')) errors.push(`requestfailed: ${request.url()}`);
-      });
-      page.on('response', (response) => {
-        if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()}: ${response.url()}`);
-      });
+      const errors = collectFlowErrors(page);
       await mockMechanicApis(page);
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
       await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
@@ -111,6 +132,66 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     });
     });
   }
+
+  test('queue: first card in the upper third, punching only in the bottom bar at 390x844 (AUT-1494)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors = collectFlowErrors(page);
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    const card = page.getByRole('link', { name: /Demo task/ });
+    await expect(card).toBeVisible();
+    expect((await card.boundingBox())?.y).toBeLessThan(250);
+    await expectPhoneHeadReadable(page);
+    // The head has no punch buttons; only the status chip and the bottom bar "Stempeln".
+    await expect(page.locator('main').getByRole('button', { name: 'Pause' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Stempeln' })).toHaveCount(1);
+    await testInfo.attach('mechanic-queue-compact-head-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await expect(page.getByTestId('mechanic-queue-punch-chip')).toContainText('Eingestempelt');
+    await page.getByRole('button', { name: 'Stempeln' }).click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Pause' })).toBeVisible();
+    await testInfo.attach('mechanic-queue-punch-sheet-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('queue: with the tyre scan button the title stays on one line and the card above 250 px at 390x844 (AUT-1494)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-qr-scan-enabled', 'true'));
+    const errors = collectFlowErrors(page);
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    await expect(page.getByRole('button', { name: deWorkshop.mechanic.queue.scanLabel })).toBeVisible();
+    const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+    expect((await heading.boundingBox())?.height).toBeLessThan(40);
+    const card = page.getByRole('link', { name: /Demo task/ });
+    await expect(card).toBeVisible();
+    expect((await card.boundingBox())?.y).toBeLessThan(250);
+    await expectPhoneHeadReadable(page);
+    await expectPhoneLayout(page);
+    await testInfo.attach('mechanic-queue-scan-head-de-390x844', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+
+  test('queue: tablet head keeps the title on one line (AUT-1494)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const errors = collectFlowErrors(page);
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+
+    const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+    await expect(heading).toBeVisible();
+    expect((await heading.boundingBox())?.height).toBeLessThan(40);
+    await testInfo.attach('mechanic-queue-head-de-768x1024', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
 
   test('queue header still fits at tablet portrait width (768px)', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
@@ -161,7 +242,7 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await testInfo.attach('mechanic-parts-requested-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
-  test('request a part: submit, toast and Angefordert badge, no console or network errors (AUT-1483)', async ({ page }, testInfo) => {
+  test('request a part by free text only, no part number (AUT-1483, AUT-1484)', async ({ page }, testInfo) => {
     const problems: string[] = [];
     page.on('console', (message) => {
       if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`);
@@ -186,25 +267,131 @@ test.describe('Mechanic phone view (AUT-739)', () => {
         }),
       ),
     );
+    let payload: unknown = null;
     await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
       requested = true;
+      payload = route.request().postDataJSON();
       return route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 'line-9', itemNo: 'OF-1013-CON', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'PENDING_PICK' }),
+        body: JSON.stringify({ id: 'line-9', itemNo: '', description: 'Ölfilter Continental', qty: 1, partExecutionStatus: 'REQUESTED' }),
       });
     });
     await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
 
     await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
-    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.itemNo).fill('OF-1013-CON');
-    await page.getByLabel(deWorkshop.mechanic.taskDetail.requestPart.description).fill('Ölfilter Continental');
+    await page.getByRole('combobox', { name: new RegExp(deWorkshop.mechanic.taskDetail.requestPart.search) }).fill('Ölfilter Continental');
     await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.requestPart.submit }).click();
 
     await expect(page.getByText(deWorkshop.mechanic.taskDetail.partRequest.toast.submitted)).toBeVisible();
     await expect(page.getByText('Angefordert', { exact: true })).toBeVisible();
+    expect(payload).toEqual({ description: 'Ölfilter Continental', qty: 1 });
     expect(problems).toEqual([]);
-    await testInfo.attach('mechanic-part-request-submitted-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await testInfo.attach('mechanic-part-request-free-text-submitted-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  });
+
+  test('request a part by search: suggestions without prices, pick, submit with part number (AUT-1484)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.url().includes('/api/mechanic/') && response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
+    });
+    await mockMechanicApis(page);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/part-suggestions`), (route) =>
+      route.fulfill(
+        json({
+          data: [
+            { sku: 'OF-1013-CON', name: 'Ölfilter Continental', ean: '4011234567890', inStock: true },
+            { sku: 'OF-1013-BOS', name: 'Ölfilter Bosch', ean: null, inStock: false },
+          ],
+        }),
+      ),
+    );
+    let payload: unknown = null;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
+      payload = route.request().postDataJSON();
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'line-9', itemNo: 'OF-1013-CON', description: 'Ölfilter Continental', qty: 2, partExecutionStatus: 'PENDING_PICK' }),
+      });
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    const copy = deWorkshop.mechanic.taskDetail.requestPart;
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await page.getByRole('combobox', { name: new RegExp(copy.search) }).fill('ölfilter');
+    await expect(page.getByText(copy.inStock, { exact: true })).toBeVisible();
+    await expect(page.getByText(copy.outOfStock, { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('€')).toHaveCount(0);
+    await testInfo.attach('mechanic-part-request-suggestions-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: /Ölfilter Continental/ }).click();
+    await page.getByRole('button', { name: copy.quantityIncrease }).click();
+    await expect(page.getByText(copy.partNo.replace('{{itemNo}}', 'OF-1013-CON'))).toBeVisible();
+    await testInfo.attach('mechanic-part-request-picked-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.getByRole('button', { name: copy.submit }).click();
+
+    await expect(page.getByText(deWorkshop.mechanic.taskDetail.partRequest.toast.submitted)).toBeVisible();
+    expect(payload).toEqual({ itemNo: 'OF-1013-CON', description: 'Ölfilter Continental', qty: 2 });
+    expect(problems).toEqual([]);
+  });
+
+  test('request a part: empty submit shows all field errors at once and sends nothing (AUT-1484)', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    let partCalls = 0;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
+      partCalls += 1;
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/part-suggestions`), (route) => route.fulfill(json({ data: [] })));
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    const copy = deWorkshop.mechanic.taskDetail.requestPart;
+    const validation = deWorkshop.mechanic.taskDetail.partRequest.validation;
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await expect(page.getByText(copy.requiredLegend)).toBeVisible();
+    await page.getByRole('spinbutton').fill('0');
+    await page.getByRole('button', { name: copy.submit }).click();
+
+    await expect(page.getByText(validation.descriptionRequired)).toBeVisible();
+    await expect(page.getByText(validation.quantityMin)).toBeVisible();
+    expect(partCalls).toBe(0);
+    await testInfo.attach('mechanic-part-request-field-errors-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('combobox', { name: new RegExp(copy.search) }).fill('Spezialdichtung');
+    await expect(page.getByText(copy.noMatch)).toBeVisible();
+    await testInfo.attach('mechanic-part-request-no-match-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('request a part: oversized quantity shows the error at the Menge field, sends nothing (AUT-1486)', async ({ page }, testInfo) => {
+    await mockMechanicApis(page);
+    let posted = false;
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts`), (route) => {
+      posted = true;
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'PART_REQUEST_QTY_TOO_LARGE', message: 'Quantity must not exceed 999.', max: 999 }),
+      });
+    });
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.parts.request }).click();
+    await page.getByRole('combobox', { name: new RegExp(deWorkshop.mechanic.taskDetail.requestPart.search) }).fill('Handschuhe');
+    await page.locator('#part-qty').fill('100000000');
+    await page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.requestPart.submit }).click();
+
+    const fieldError = page.locator('#part-qty-error');
+    await expect(fieldError).toHaveText(deWorkshop.mechanic.taskDetail.partRequest.validation.quantityMax.replace('{{max}}', '999'));
+    await expect(page.locator('#part-qty')).toHaveAttribute('aria-invalid', 'true');
+    expect(posted).toBe(false);
+    await expect(fieldError).toBeInViewport();
+    await testInfo.attach('mechanic-part-request-qty-too-large-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   for (const viewport of [PHONE, { width: 768, height: 1024 }]) {

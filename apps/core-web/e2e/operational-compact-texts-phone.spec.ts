@@ -230,9 +230,9 @@ test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
   })
 
   test('dashboard shows compact onboarding and empty widget messages', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: [] })))
     // Role defaults are put in on a first visit; this test needs the empty state of a user who removed them.
     await page.addInitScript(() => {
-      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', '[]')
       window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user:defaults', '1')
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
@@ -1212,10 +1212,10 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
 
 test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem(
-        'acp:dashboard-widgets:e2e-test-user',
-        JSON.stringify([
+    await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
+      route.fulfill(
+        json({
+          data: [
           {
             id: 'veh-list',
             name: 'Vehicles List',
@@ -1235,9 +1235,10 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             metricCalculation: 'count',
             createdAt: '2026-01-01T00:00:00.000Z',
           },
-        ]),
-      )
-    })
+        ],
+        }),
+      ),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
         json({
@@ -1299,6 +1300,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
               sold_hours: '6.00',
               labor_net_revenue: '100.00',
               parts_net_revenue: '25.50',
+              fees_net_revenue: '31.00',
               utilisation_percent: '75.00',
               productivity_percent: '80.00',
               closed_orders: 2,
@@ -1316,6 +1318,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             sold_hours: '6.00',
             labor_net_revenue: '100.00',
             parts_net_revenue: '25.50',
+              fees_net_revenue: '31.00',
             utilisation_percent: '75.00',
             productivity_percent: '80.00',
             closed_orders: 2,
@@ -1328,6 +1331,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             timezone: 'Europe/Vienna',
             groupBy: 'mechanic',
             unassigned_mechanic_count: 0,
+            unassigned_orders: [],
           },
           parts_turnover: {
             issued_cost: '40.00',
@@ -2002,8 +2006,9 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice] })
         await page.goto('/sales/invoices?filter_status=ISSUED')
         await expect(page.getByText('RE-2026-0001')).toBeVisible()
-        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(enumsLocale.status.ISSUED)
-        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(1)
+        const openLabel = (language === 'de' ? deSales : enSales).invoices.paymentState.open
+        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(openLabel)
+        await expect(page.locator('[data-table-row]').getByText(openLabel, { exact: true })).toHaveCount(0)
         await testInfo.attach(`aut-1112-invoices-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -2012,7 +2017,7 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice, draftInvoice] })
         await page.goto('/sales/invoices')
         await expect(page.getByText('RE-D-0002')).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toBeVisible()
+        await expect(page.locator('[data-table-row]').getByText(openLabel, { exact: true })).toBeVisible()
         await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toBeVisible()
         await testInfo.attach(`aut-1112-invoices-all-${language}-${viewport.name}`, {
           body: await page.screenshot(),
@@ -2037,7 +2042,7 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder] })
         await page.goto('/sales-orders?filter_status=CONFIRMED')
         await expect(page.getByText('SO-2026-0001')).toBeVisible()
-        await expect(page.getByTestId('status-filter-chip-CONFIRMED')).toHaveText(enumsLocale.status.CONFIRMED)
+        await expect(page.getByTestId('sales-order-quick-filter-CONFIRMED')).toHaveAttribute('aria-pressed', 'true')
         await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(1)
         await testInfo.attach(`aut-1112-sales-orders-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
@@ -2047,8 +2052,9 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder, draftOrder] })
         await page.goto('/sales-orders')
         await expect(page.getByText('SO-2026-0002')).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toBeVisible()
+        // Quick filter button plus row badge each.
+        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(2)
+        await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toHaveCount(2)
         await testInfo.attach(`aut-1112-sales-orders-all-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',

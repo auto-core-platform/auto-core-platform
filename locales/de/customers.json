@@ -228,7 +228,8 @@
     },
     "legacyOpenItems": "Offene Posten Vorsystem: {{amount}}",
     "receivablesBadge": "Offen {{open}} / davon überfällig {{overdue}}",
-    "receivablesBadgeOpen": "Offen {{open}}"
+    "receivablesBadgeOpen": "Offen {{open}}",
+    "newEstimate": "Neuer Kostenvoranschlag"
   },
   "dialog": {
     "editTitle": "Kunde bearbeiten",
@@ -263,6 +264,7 @@
     "addressSection": "Adresse",
     "saveChanges": "Änderungen speichern",
     "createCustomer": "Kunde anlegen",
+    "createAndOpen": "Anlegen und öffnen",
     "phone": "Telefon",
     "vatId": "UID",
     "street": "Straße",

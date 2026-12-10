@@ -2,7 +2,7 @@ import { createCustomerPageActions, useLiftCustomerLegacyRestrictionAction } fro
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +14,7 @@ import { ArrowLeft, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
+import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -23,6 +24,7 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+import { CustomerReceivablesCredit } from '@/components/finance/CustomerCreditNotice'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
 
 export default function CustomerDetail() {
@@ -61,7 +63,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
   const { t } = useTranslation('customers')
   const access = useAccess()
   const showNotes = canReadCustomerNotes(access)
-  const { salesOrder } = createCustomerPageActions(t)
+  const navigate = useNavigate()
+  const { salesOrder, newEstimate: estimateAction } = createCustomerPageActions(t)
   const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
   const newSalesOrder = salesOrder.isAllowed(access) && (
     <Button asChild>
@@ -107,11 +110,23 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                 />
               ) : null}
               {newSalesOrder}
+              <RegistryActionButton
+                variant='outline'
+                className='max-sm:min-h-11'
+                action={estimateAction}
+                record={customer}
+                runContext={{ navigate }}
+                access={access}
+              />
               <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
             </div>
           </div>
         }
       />
+
+      <CustomerReceivablesCredit customerId={customer.id} />
+
+      <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         <div className='lg:col-span-1 space-y-6'>

@@ -25,7 +25,10 @@ function leaseJob(overrides: Partial<LeaseJobRecord> = {}): LeaseJobRecord {
   };
 }
 
-function claimStore(job: LeaseJobRecord, updateMany = jest.fn(async () => ({ count: 1 }))) {
+function claimStore(
+  job: LeaseJobRecord,
+  updateMany = jest.fn(async () => ({ count: 1 })),
+) {
   const findFirst = jest.fn(async () => job);
   const prisma = {
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
@@ -43,14 +46,18 @@ describe('ImportJobStore worker lease', () => {
           worker: {
             phase: 'dry_run',
             lease_token: 'token-a',
-            lease_until: new Date(Date.now() + IMPORT_WORKER_LEASE_MS).toISOString(),
+            lease_until: new Date(
+              Date.now() + IMPORT_WORKER_LEASE_MS,
+            ).toISOString(),
             processed_rows: 0,
             started_at: new Date().toISOString(),
           },
         },
       });
       const { store } = claimStore(job);
-      expect(await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run')).toBeNull();
+      expect(
+        await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run'),
+      ).toBeNull();
     });
 
     it('claims and rotates the lease token when the lease has expired', async () => {
@@ -67,14 +74,19 @@ describe('ImportJobStore worker lease', () => {
         },
       });
       const { store, updateMany } = claimStore(job);
-      const claimed = await store.claimWorkerLease('tenant-1', 'job-1', 'apply');
+      const claimed = await store.claimWorkerLease(
+        'tenant-1',
+        'job-1',
+        'apply',
+      );
       expect(claimed?.lease_token).not.toBe('token-a');
       expect(updateMany).toHaveBeenCalled();
     });
 
     it('marks the job FAILED after repeated claims without progress', async () => {
       const job = leaseJob({
-        attempts_without_progress: IMPORT_WORKER_POISON_ATTEMPTS_WITHOUT_PROGRESS - 1,
+        attempts_without_progress:
+          IMPORT_WORKER_POISON_ATTEMPTS_WITHOUT_PROGRESS - 1,
         options_json: {
           worker: {
             phase: 'apply',
@@ -88,7 +100,9 @@ describe('ImportJobStore worker lease', () => {
         },
       });
       const { store, updateMany } = claimStore(job);
-      expect(await store.claimWorkerLease('tenant-1', 'job-1', 'apply')).toBeNull();
+      expect(
+        await store.claimWorkerLease('tenant-1', 'job-1', 'apply'),
+      ).toBeNull();
       expect(updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -117,7 +131,9 @@ describe('ImportJobStore worker lease', () => {
         },
       });
       const { store, updateMany } = claimStore(job);
-      expect(await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run')).not.toBeNull();
+      expect(
+        await store.claimWorkerLease('tenant-1', 'job-1', 'dry_run'),
+      ).not.toBeNull();
       expect(updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ attempts_without_progress: 0 }),
@@ -130,7 +146,9 @@ describe('ImportJobStore worker lease', () => {
     function extendStore(
       job: LeaseJobRecord,
       updateMany = jest.fn(
-        async (_args: { data: { options_json: { worker: { lease_until: string } } } }) => ({
+        async (_args: {
+          data: { options_json: { worker: { lease_until: string } } };
+        }) => ({
           count: 1,
         }),
       ),
@@ -158,10 +176,14 @@ describe('ImportJobStore worker lease', () => {
       });
       const { store, updateMany } = extendStore(job);
       const before = Date.now();
-      expect(await store.extendWorkerLease('tenant-1', 'job-1', 'token-a')).toBe(true);
+      expect(
+        await store.extendWorkerLease('tenant-1', 'job-1', 'token-a'),
+      ).toBe(true);
       const patch = updateMany.mock.calls[0]![0];
       const leaseUntil = Date.parse(patch.data.options_json.worker.lease_until);
-      expect(leaseUntil).toBeGreaterThanOrEqual(before + IMPORT_WORKER_LEASE_MS - 50);
+      expect(leaseUntil).toBeGreaterThanOrEqual(
+        before + IMPORT_WORKER_LEASE_MS - 50,
+      );
     });
 
     it('refuses to extend when the lease token is stale', async () => {
@@ -177,7 +199,9 @@ describe('ImportJobStore worker lease', () => {
         },
       });
       const { store, updateMany } = extendStore(job, jest.fn());
-      expect(await store.extendWorkerLease('tenant-1', 'job-1', 'token-a')).toBe(false);
+      expect(
+        await store.extendWorkerLease('tenant-1', 'job-1', 'token-a'),
+      ).toBe(false);
       expect(updateMany).not.toHaveBeenCalled();
     });
   });

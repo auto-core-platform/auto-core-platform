@@ -30,6 +30,9 @@ export type ParsedCamt053Entry = {
 export type ParsedCamt053Statement = {
   statementId: string | null;
   receivingIban: string;
+  /** Period the statement covers (`FrToDt`), ISO dates; null when the file omits it. */
+  periodFrom: string | null;
+  periodTo: string | null;
   entries: ParsedCamt053Entry[];
 };
 
@@ -411,6 +414,11 @@ function parseEntry(
   };
 }
 
+function isoDatePart(value: string | null): string | null {
+  const date = value?.trim().slice(0, 10) ?? '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
+}
+
 export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
   const xml =
     typeof xmlInput === 'string' ? xmlInput : xmlInput.toString('utf8');
@@ -454,6 +462,8 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
     return {
       statementId: textOf(child(stmt, 'Id')),
       receivingIban: normalizeIban(rawIban),
+      periodFrom: isoDatePart(pathText(stmt, 'FrToDt', 'FrDtTm')),
+      periodTo: isoDatePart(pathText(stmt, 'FrToDt', 'ToDtTm')),
       entries,
     };
   });

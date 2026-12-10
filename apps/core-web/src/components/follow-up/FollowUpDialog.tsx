@@ -1,0 +1,141 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  FOLLOW_UP_OUTCOMES,
+  useFollowUpHistory,
+  useRecordFollowUp,
+  type FollowUpOutcome,
+  type FollowUpSubjectType,
+} from '@/api/follow-up'
+import { getErrorMessage } from '@/lib/error-utils'
+import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
+import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
+import { FollowUpHistory } from './FollowUpHistory'
+import { useFollowUpLabels } from './follow-up-labels'
+
+const NOTE_MAX_LENGTH = 500
+const TEXTAREA_CLASS =
+  'flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm'
+
+type FollowUpDialogProps = {
+  subjectType: FollowUpSubjectType
+  subjectId: string
+  /** Heading of the case, e.g. the plate. */
+  caseLabel: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+/**
+ * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
+ * Generic: a due list passes its subject type and id (AUT-1769).
+ */
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange }: FollowUpDialogProps) {
+  const { t } = useTranslation(['vehicles', 'common'])
+  const labels = useFollowUpLabels()
+  const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
+  const [note, setNote] = useState('')
+  const [followUpOn, setFollowUpOn] = useState('')
+  const today = todayInputValue()
+  const record = useRecordFollowUp()
+  const history = useFollowUpHistory(subjectType, subjectId, open)
+  const dayInvalid = isBeforeDateInput(followUpOn, today)
+  const canSubmit = outcome !== '' && !dayInvalid && !record.isPending
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!canSubmit) return
+    try {
+      await record.mutateAsync({
+        subject_type: subjectType,
+        subject_id: subjectId,
+        outcome,
+        note: note.trim() || undefined,
+        follow_up_on: followUpOn || undefined,
+      })
+      toast.success(t('vehicles:followUp.saveSuccess'))
+      onOpenChange(false)
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('vehicles:followUp.saveError')))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[480px]" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>
+            {t('vehicles:followUp.title')} · {caseLabel}
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="follow-up-outcome">{t('vehicles:followUp.outcome')}</Label>
+            <Select value={outcome} onValueChange={(value) => setOutcome(value as FollowUpOutcome)}>
+              <SelectTrigger id="follow-up-outcome" className="max-sm:min-h-11">
+                <SelectValue placeholder={t('vehicles:followUp.outcomePlaceholder')} />
+              </SelectTrigger>
+              <SelectContent>
+                {FOLLOW_UP_OUTCOMES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {labels.outcome(value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="follow-up-note">{t('vehicles:followUp.note')}</Label>
+            <textarea
+              id="follow-up-note"
+              rows={3}
+              maxLength={NOTE_MAX_LENGTH}
+              className={TEXTAREA_CLASS}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="follow-up-on">{t('vehicles:followUp.followUpOn')}</Label>
+            <Input
+              id="follow-up-on"
+              type="date"
+              min={today}
+              value={followUpOn}
+              aria-invalid={dayInvalid}
+              onChange={(event) => setFollowUpOn(event.target.value)}
+            />
+            {dayInvalid ? (
+              <p role="alert" className="text-sm text-destructive">
+                {t('vehicles:followUp.followUpOnPast')}
+              </p>
+            ) : null}
+          </div>
+          <FollowUpHistory
+            isLoading={history.isLoading}
+            isError={history.isError}
+            entries={history.data?.data ?? []}
+            formatTimestamp={formatDateTime}
+            formatDay={(day) => formatDateUtcMedium(`${day}T00:00:00Z`)}
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+              {t('common:actions.cancel')}
+            </Button>
+            <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
+              {record.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {record.isPending ? t('common:documentSave.saving') : t('common:actions.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

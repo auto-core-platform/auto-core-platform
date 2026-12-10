@@ -228,7 +228,8 @@
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "receivablesBadge": "Open {{open}} / of which overdue {{overdue}}",
-    "receivablesBadgeOpen": "Open {{open}}"
+    "receivablesBadgeOpen": "Open {{open}}",
+    "newEstimate": "New estimate"
   },
   "dialog": {
     "editTitle": "Edit Customer",
@@ -263,6 +264,7 @@
     "addressSection": "Address",
     "saveChanges": "Save Changes",
     "createCustomer": "Create Customer",
+    "createAndOpen": "Create and Open",
     "phone": "Phone",
     "vatId": "VAT ID",
     "street": "Street",

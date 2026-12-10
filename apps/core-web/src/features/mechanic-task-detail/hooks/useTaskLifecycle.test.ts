@@ -1,3 +1,5 @@
+import { createElement, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -22,6 +24,13 @@ vi.mock('sonner', () => ({
 }))
 
 const TASK_ID = 'test-task-123'
+
+const queryClient = new QueryClient()
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client: queryClient }, children)
+const attendanceRequired = Object.assign(new Error('x'), {
+  response: { status: 409, data: { code: 'MECHANIC_ATTENDANCE_REQUIRED' } },
+})
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
@@ -60,13 +69,24 @@ describe('useTaskLifecycle', () => {
     mockRefetch.mockResolvedValue({})
   })
 
-  const setupHook = () =>
-    renderHook(() =>
-      useTaskLifecycle({
-        taskId: TASK_ID,
-        refetch: mockRefetch,
-        cancelPendingSave: mockCancelPendingSave,
-      }),
+  const runningTask = {
+    taskId: 'task-running',
+    taskTitle: 'Bremsbeläge vorne erneuern',
+    orderNumber: 'WO-2026-0003',
+    plate: 'W-7741UA',
+    startedAt: '2026-03-01T08:12:00.000Z',
+  }
+
+  const setupHook = (running?: typeof runningTask) =>
+    renderHook(
+      () =>
+        useTaskLifecycle({
+          taskId: TASK_ID,
+          refetch: mockRefetch,
+          runningTask: running,
+          cancelPendingSave: mockCancelPendingSave,
+        }),
+      { wrapper },
     )
 
   it('initializes with default dialog states and reasons', () => {
@@ -80,6 +100,31 @@ describe('useTaskLifecycle', () => {
   })
 
   describe('handleStart', () => {
+    it('opens the switch dialog instead of starting while another task runs', async () => {
+      const { result } = setupHook(runningTask)
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('reloads and opens the switch dialog instead of a conflict toast on a 409 start', async () => {
+      mockStartMutateAsync.mockRejectedValue({ response: { status: 409 }, message: 'Conflict' })
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(mockRefetch).toHaveBeenCalledOnce()
+      expect(result.current.switchDialogOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
     it('successfully starts the task and displays success toast', async () => {
       mockStartMutateAsync.mockResolvedValueOnce({})
       const { result } = setupHook()
@@ -98,6 +143,47 @@ describe('useTaskLifecycle', () => {
 
       await act(async () => {
         await result.current.handleStart()
+      })
+
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
+    })
+
+    it('opens the clock-in sheet instead of an error toast when the mechanic is not clocked in (AUT-1492)', async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('clocks in and starts with one request, closes the sheet and reloads attendance (AUT-1492)', async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired).mockResolvedValueOnce({})
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+      await act(async () => {
+        await result.current.handleClockInStart()
+      })
+
+      expect(mockStartMutateAsync).toHaveBeenLastCalledWith({ taskId: TASK_ID, clockIn: true })
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskStarted)
+      expect(result.current.clockInStartOpen).toBe(false)
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
+    })
+
+    it('shows the error toast when clock-in and start fails (AUT-1492)', async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(new Error('Network error'))
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleClockInStart()
       })
 
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
@@ -165,7 +251,7 @@ describe('useTaskLifecycle', () => {
   })
 
   describe('handleComplete', () => {
-    it('cancels pending saves, completes task, navigates to queue, and shows toast', async () => {
+    it('cancels pending saves, completes task, stays on the task for the handoff, and shows toast', async () => {
       mockCompleteMutateAsync.mockResolvedValueOnce({})
       const { result } = setupHook()
 
@@ -176,7 +262,8 @@ describe('useTaskLifecycle', () => {
       expect(mockCancelPendingSave).toHaveBeenCalled()
       expect(mockCompleteMutateAsync).toHaveBeenCalledWith({ taskId: TASK_ID })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskCompleted)
-      expect(mockNavigate).toHaveBeenCalledWith('/mechanic/queue')
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(result.current.justCompleted).toBe(true)
     })
 
     it('closes the confirmation dialog on success and keeps it open on failure', async () => {
@@ -198,13 +285,15 @@ describe('useTaskLifecycle', () => {
     it('drops the unsynced notes draft only once the server confirmed the completion', async () => {
       const onCompleted = vi.fn()
       mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
-      const { result } = renderHook(() =>
-        useTaskLifecycle({
-          taskId: TASK_ID,
-          refetch: mockRefetch,
-          cancelPendingSave: mockCancelPendingSave,
-          onCompleted,
-        }),
+      const { result } = renderHook(
+        () =>
+          useTaskLifecycle({
+            taskId: TASK_ID,
+            refetch: mockRefetch,
+            cancelPendingSave: mockCancelPendingSave,
+            onCompleted,
+          }),
+        { wrapper },
       )
 
       await act(async () => {
@@ -283,6 +372,77 @@ describe('useTaskLifecycle', () => {
       })
       expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
       expect(result.current.switchDialogOpen).toBe(false)
+    })
+
+    it('opens the clock-in sheet instead of the retry-as-start toast when the switch is refused for attendance (AUT-1492)', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired)
+      const { result } = setupHook(runningTask)
+
+      act(() => {
+        result.current.setSwitchDialogOpen(true)
+      })
+      await act(async () => {
+        await result.current.handleSwitchConfirm()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(result.current.switchDialogOpen).toBe(false)
+      expect(mockStartMutateAsync).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('re-sends the switch with clockIn from the sheet and reloads attendance (AUT-1492)', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(attendanceRequired).mockResolvedValueOnce({})
+      const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = setupHook(runningTask)
+
+      act(() => {
+        result.current.setSelectedSwitchReason('WAITING_PARTS')
+      })
+      await act(async () => {
+        await result.current.handleSwitchConfirm()
+      })
+      await act(async () => {
+        await result.current.handleClockInStart()
+      })
+
+      expect(mockSwitchMutateAsync).toHaveBeenLastCalledWith({
+        taskId: TASK_ID,
+        payload: { previousPauseReason: 'WAITING_PARTS', clockIn: true },
+      })
+      expect(toast.success).toHaveBeenCalledWith(lifecycleToast.taskSwitched)
+      expect(result.current.clockInStartOpen).toBe(false)
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['hr'] })
+    })
+
+    it('opens the clock-in sheet when the retry-as-start is refused for attendance (AUT-1492)', async () => {
+      mockSwitchMutateAsync.mockRejectedValueOnce(
+        Object.assign(new Error('x'), { response: { status: 409, data: {} } }),
+      )
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired)
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleSwitchConfirm()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('keeps the clock-in sheet open when clock-in and start fails (AUT-1492)', async () => {
+      mockStartMutateAsync.mockRejectedValueOnce(attendanceRequired).mockRejectedValueOnce(new Error('Network error'))
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleStart()
+      })
+      await act(async () => {
+        await result.current.handleClockInStart()
+      })
+
+      expect(result.current.clockInStartOpen).toBe(true)
+      expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskStartFailed)
     })
 
     it('displays error toast when switch fails with non-409 error', async () => {

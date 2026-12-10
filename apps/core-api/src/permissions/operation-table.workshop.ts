@@ -236,6 +236,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.createQuote': op(
+    'workshop.estimate.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.create': op(
     'workshop.estimate.create',
     BACK_OFFICE,
@@ -276,6 +282,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.followUpHistory': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'WorkshopEstimateController.recordFollowUp': op(
+    'workshop.estimate.send',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopEstimateController.send': op(
     'workshop.estimate.send',
     BACK_OFFICE,
@@ -301,6 +317,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.getPdf': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.getPreview': op(
     'workshop.estimate.read',
     BACK_OFFICE,
     'site',
@@ -435,19 +457,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'loaner.vehicle.create',
     BACK_OFFICE,
     'site',
-    ['employee_identity'],
   ),
   'LoanerVehiclesController.update': op(
     'loaner.vehicle.update',
     BACK_OFFICE,
     'site',
-    ['employee_identity'],
   ),
   'LoanerVehiclesController.remove': op(
     'loaner.vehicle.delete',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
@@ -473,43 +493,42 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'loaner.booking.create',
     BACK_OFFICE,
     'site',
-    ['employee_identity'],
   ),
   'LoanerBookingsController.update': op(
     'loaner.booking.update',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'LoanerBookingsController.cancel': op(
     'loaner.booking.cancel',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'LoanerBookingsController.markNoShow': op(
     'loaner.booking.no_show',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'LoanerBookingsController.handOver': op(
     'loaner.booking.hand_over',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'LoanerBookingsController.returnBooking': op(
     'loaner.booking.return',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'LoanerBookingsController.returnCostPreview': op(
     'loaner.booking.return',
     BACK_OFFICE,
     'site',
-    ['employee_identity', 'business_state'],
+    ['business_state'],
   ),
   'RegistrationIntakeController.create': op(
     'registration_intake.create',
@@ -775,6 +794,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'MechanicController.submitFinding': op(
     'mechanic.finding.submit',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
+  'MechanicController.suggestParts': op(
+    'mechanic.part.suggest',
     TECH_ONLY,
     'site',
     ['employee_identity', 'task_assignment'],

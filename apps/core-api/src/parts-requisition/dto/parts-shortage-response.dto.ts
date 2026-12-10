@@ -45,4 +45,35 @@ export class PartsShortageResponseDto {
     description: 'Vehicle-make Brand id used to group the requisition sheet.',
   })
   vehicleMakeBrandId!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Licence plate of the workshop order vehicle.',
+  })
+  plate!: string | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'Scheduled start of the workshop order.',
+  })
+  scheduledStartAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'uuid',
+    description:
+      'Catalog item of the line; a line without one cannot be ordered.',
+  })
+  catalogItemId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '12.50',
+    description: 'Catalog cost price, offered as a default unit cost.',
+  })
+  suggestedUnitCost!: string | null;
 }

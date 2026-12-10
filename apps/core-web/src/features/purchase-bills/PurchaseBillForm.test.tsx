@@ -7,12 +7,12 @@ registerGermanUiForTests()
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { MemoryRouter } from 'react-router-dom'
 import { PurchaseBillForm } from './PurchaseBillForm'
-import { getFreeTextCandidate } from './hooks/usePurchaseBillForm'
+import { getFreeTextCandidate, splitInventoryByBrand } from './hooks/usePurchaseBillForm'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as vendorApi from '@/api/vendors'
 import * as inventoryApi from '@/api/inventory'
-import type { PurchaseInvoice } from '@/api/types'
+import type { InventoryItem, PurchaseInvoice } from '@/api/types'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
 
 vi.mock('@/access/use-access', async () => {
@@ -130,6 +130,21 @@ describe('PurchaseBillForm Characterization', () => {
     expect(updateMutation).not.toHaveBeenCalled()
   })
 
+  it('starts the article search for a vendor without brands (AUT-1528)', async () => {
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [] },
+      isLoading: false,
+    })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isFetching: false })
+    renderComponent()
+    fireEvent.change(screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder), {
+      target: { value: 'Nichts' },
+    })
+    await waitFor(() =>
+      expect(asMock(inventoryApi.useInventory).mock.calls.at(-1)?.[1]).toMatchObject({ enabled: true }),
+    )
+  })
+
   it('adds no free line while the article search is loading', async () => {
     asMock(vendorApi.useVendor).mockReturnValue({
       data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [{ id: 1, name: 'Bosch' }] },
@@ -208,5 +223,19 @@ describe('getFreeTextCandidate', () => {
     ['blank text', { searchQuery: '  ', debouncedSearchQuery: '' }],
   ])('returns null while %s', (_name, override) => {
     expect(getFreeTextCandidate({ ...settled, ...override })).toBeNull()
+  })
+})
+
+describe('splitInventoryByBrand (AUT-1528)', () => {
+  const item = (id: string, brand: string) => ({ id, brand }) as InventoryItem
+  it('puts vendor brands first and keeps every other hit', () => {
+    const result = splitInventoryByBrand([item('a', 'Mahle'), item('b', 'Bosch')], ['Bosch'])
+    expect(result.vendorBrandItems.map((i) => i.id)).toEqual(['b'])
+    expect(result.otherItems.map((i) => i.id)).toEqual(['a'])
+  })
+  it('treats all hits as other items for a vendor without brands', () => {
+    const result = splitInventoryByBrand([item('a', 'Mahle')], [])
+    expect(result.vendorBrandItems).toEqual([])
+    expect(result.otherItems.map((i) => i.id)).toEqual(['a'])
   })
 })

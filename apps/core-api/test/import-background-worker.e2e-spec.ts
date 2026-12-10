@@ -12,6 +12,8 @@ import { readUploadRef } from '../src/import/import-job.worker-state.js';
 import { RequestContextService } from '../src/common/services/request-context.service.js';
 import { ImportUploadRetentionService } from '../src/import/import-upload-retention.service.js';
 import { Prisma } from '@prisma/client';
+import { SchedulerRegistry } from '@nestjs/schedule';
+import { isSchedulerEnabled } from '../src/scheduler/scheduler-enabled.js';
 import { signImportTaskPayload } from '../src/import/import-task.payload.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
@@ -65,6 +67,11 @@ describe('Import background worker (e2e)', () => {
       builder.overrideProvider(ImportCloudTasksService).useValue(cloudTasks);
 
     app = await createE2eApp(configure);
+    // The tests call ImportRecoveryService.run() themselves. The every-minute cron would also call it
+    // whenever a test spans a wall-clock minute, which broke "without waiting for recovery".
+    if (isSchedulerEnabled()) {
+      app.get(SchedulerRegistry).deleteCronJob('import-job-worker-recovery');
+    }
     basePrisma = app.get(PrismaService);
     const auth = app.get(AuthService);
     tenant = await createTestTenant(basePrisma, 'import-bg-worker');

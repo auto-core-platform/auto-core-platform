@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router-dom";
+import type { TFunction } from "i18next";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
   useReceiveGoods,
@@ -28,19 +29,33 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
+import { allRemaining, hasReceiveQuantity, type ReceiveQuantities } from "./receive-quantities";
+import { ListChecksIcon } from "lucide-react";
+import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
+import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import { usePurchaseOrderEditAccess, type PurchaseOrderEditAccess } from "./usePurchaseOrderEditAccess";
+import { ReceiveQuantityInput, openRemainder } from "./ReceiveQuantityInput";
+import {
+  OverDeliveryChoice,
+  OverDeliveryHint,
+  hasUndecidedExcess,
+  overDeliveryExcess,
+  type OverDeliveryDecision,
+} from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect, warehousesOf } from "./ReceiveWarehouseSelect";
+import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
+import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
+import { JobReservationLink, ReceiveTarget } from "./JobReservationLink";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
@@ -49,6 +64,7 @@ import { Empty, EmptyDescription } from '@/components/ui/empty'
 function usePurchaseOrderActionParams(
   po: PurchaseOrder | undefined,
   setReceiveOpen: (open: boolean) => void,
+  setSendOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
 ) {
   const poLoaded = Boolean(po);
@@ -57,6 +73,11 @@ function usePurchaseOrderActionParams(
   const dispatch = useCallback((actionId: string) => {
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderReceive) {
       setReceiveOpen(true);
+      return true;
+    }
+    if (actionId === ENTITY_ACTION_IDS.purchaseOrderSend) {
+      if (!poLoaded) return false;
+      setSendOpen(true);
       return true;
     }
     if (actionId === ENTITY_ACTION_IDS.purchaseOrderEdit) {
@@ -69,10 +90,11 @@ function usePurchaseOrderActionParams(
     if (!poLoaded || !itemInputRef.current) return false;
     itemInputRef.current.focus();
     return true;
-  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen]);
+  }, [canUnlock, itemInputRef, poLoaded, setConfirmOpen, setReceiveOpen, setSendOpen]);
 
   useActionParamDispatch(dispatch);
-  return editAccess;
+  const openSend = useCallback(() => setSendOpen(true), [setSendOpen]);
+  return { ...editAccess, openSend };
 }
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
@@ -80,6 +102,42 @@ function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
   return unbilledItems.filter(
     (item) => item.purchaseOrderNumber === po?.order_number,
   ).length;
+}
+
+function purchaseOrderLoadState({
+  isLoading,
+  hasError,
+  found,
+  t,
+}: {
+  isLoading: boolean;
+  hasError: boolean;
+  found: boolean;
+  t: TFunction<"finance">;
+}) {
+  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
+  if (!hasError && found) return null;
+  const key = hasError ? "purchaseOrders.detail.loadError" : "purchaseOrders.detail.notFound";
+  return (
+    <Empty>
+      <EmptyDescription>{t(key)}</EmptyDescription>
+    </Empty>
+  );
+}
+
+async function markPurchaseOrderSent(
+  orderId: string,
+  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
+  markAsSent: ReturnType<typeof useMarkPOSent>,
+  t: TFunction<"finance">,
+) {
+  const pendingSave = lineEditing.flushPendingEdit();
+  if (pendingSave) await pendingSave;
+  toast.promise(markAsSent.mutateAsync(orderId), {
+    loading: t("purchaseOrders.detail.toast.markingSent"),
+    success: t("purchaseOrders.detail.toast.markedSent"),
+    error: t("purchaseOrders.detail.toast.markSentFailed"),
+  });
 }
 
 export default function PurchaseOrderDetail() {
@@ -93,6 +151,7 @@ export default function PurchaseOrderDetail() {
   const { data: po, isLoading, error } = usePurchaseOrder(id!);
   useDocumentTitle(po?.order_number);
   const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
+  const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
 
   const mergeFeedback = useMergeFeedback();
   const quickAdd = usePurchaseOrderQuickAdd({
@@ -101,35 +160,14 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
-  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, quickAdd.itemInputRef);
+  const editAccess = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, setIsSendDialogOpen, quickAdd.itemInputRef);
 
   const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
 
-  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
-  if (error) {
-    return (
-      <Empty>
-        <EmptyDescription>{t("purchaseOrders.detail.loadError")}</EmptyDescription>
-      </Empty>
-    );
-  }
-  if (!po) {
-    return (
-      <Empty>
-        <EmptyDescription>{t("purchaseOrders.detail.notFound")}</EmptyDescription>
-      </Empty>
-    );
-  }
+  const loadState = purchaseOrderLoadState({ isLoading, hasError: Boolean(error), found: Boolean(po), t });
+  if (loadState || !po) return loadState;
 
-  const handleMarkAsSent = async () => {
-    const pendingSave = lineEditing.flushPendingEdit();
-    if (pendingSave) await pendingSave;
-    toast.promise(markAsSent.mutateAsync(po.id), {
-      loading: t("purchaseOrders.detail.toast.markingSent"),
-      success: t("purchaseOrders.detail.toast.markedSent"),
-      error: t("purchaseOrders.detail.toast.markSentFailed"),
-    });
-  };
+  const handleMarkAsSent = () => markPurchaseOrderSent(po.id, lineEditing, markAsSent, t);
 
   return (
     <div className="space-y-8">
@@ -139,6 +177,7 @@ export default function PurchaseOrderDetail() {
         unbilledCount={poUnbilledCount}
         isMarkingSent={markAsSent.isPending}
         onMarkAsSent={handleMarkAsSent}
+        onSend={editAccess.openSend}
         onReceive={() => setIsReceiveDialogOpen(true)}
       />
 
@@ -154,7 +193,18 @@ export default function PurchaseOrderDetail() {
             editAccess={editAccess}
           />
         </div>
+        <div className="lg:col-span-3">
+          <PurchaseOrderReceipts po={po} />
+        </div>
       </div>
+
+      <PurchaseOrderSendDialog
+        open={isSendDialogOpen}
+        onOpenChange={setIsSendDialogOpen}
+        po={po}
+        beforeSend={lineEditing.flushPendingEdit}
+        onMarkOnly={handleMarkAsSent}
+      />
 
       <ReceiveGoodsDialog
         open={isReceiveDialogOpen}
@@ -211,38 +261,57 @@ function ReceiveGoodsDialog({
   po: PurchaseOrder;
 }) {
   const { t } = useTranslation("finance");
-  const [receiveQuantities, setReceiveQuantities] = useState<
-    Record<string, number>
-  >({});
+  const [receiveQuantities, setReceiveQuantities] = useState<ReceiveQuantities>({});
+  const [decisions, setDecisions] = useState<Record<string, OverDeliveryDecision>>({});
   const receiveGoods = useReceiveGoods();
+  const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState("");
   const locations = useLocations({ enabled: open });
   const warehouses = warehousesOf(locations.data);
   const needsWarehouse = warehouses.length > 1;
+  const receiveDocument = useReceiveDocument();
+
 
   const handleQuantityChange = (itemId: string, qty: number) => {
     setReceiveQuantities((prev) => ({ ...prev, [itemId]: qty }));
   };
 
+  const hasQuantity = hasReceiveQuantity(receiveQuantities);
+  const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
+  const hasExcess = po.items.some((item) => overDeliveryExcess(item, receiveQuantities[item.id] ?? 0) > 0);
+
   const handleSubmit = () => {
     const itemsToReceive = Object.entries(receiveQuantities)
       .filter(([, qty]) => qty > 0)
-      .map(([itemId, quantity]) => ({ itemId, quantity }));
+      .map(([itemId, quantity]) => {
+        const item = po.items.find((i) => i.id === itemId);
+        const decision = item && overDeliveryExcess(item, quantity) > 0 ? decisions[itemId] : undefined;
+        return { itemId, quantity, ...(decision ? { overDelivery: decision } : {}) };
+      });
 
-    if (itemsToReceive.length === 0) return;
+    if (itemsToReceive.length === 0 || undecided) return;
     if (needsWarehouse && !warehouseId) return;
 
     receiveGoods.mutate(
       {
         orderId: po.id,
         items: itemsToReceive,
+        ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
       {
         onSuccess: () => {
-          toast.success(t("purchaseOrders.detail.toast.received"));
+          toast.success(t("purchaseOrders.detail.toast.received"), {
+            action: {
+              label: t("purchaseOrders.detail.toast.createBill"),
+              onClick: () =>
+                navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`),
+            },
+          });
           onOpenChange(false);
           setReceiveQuantities({});
+          receiveDocument.reset();
+          setDecisions({});
         },
         onError: (error) => {
           toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
@@ -264,6 +333,15 @@ function ReceiveGoodsDialog({
           onChange={setWarehouseId}
         />
 
+        <div className="flex justify-end pt-4">
+          <ReceiveQuantityButton
+            variant="secondary"
+            onClick={() => setReceiveQuantities(allRemaining(po.items))}
+          >
+            {t("purchaseOrders.detail.receiveDialog.receiveAll")}
+          </ReceiveQuantityButton>
+        </div>
+
         <div className="py-4">
           <Table>
             <TableHeader>
@@ -273,56 +351,89 @@ function ReceiveGoodsDialog({
                 <TableHead className="w-[150px] text-right">
                   {t("purchaseOrders.detail.receiveDialog.receiveNow")}
                 </TableHead>
+                <TableHead className="w-12 sm:w-[140px]">
+                  <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {po.items.map((item: PurchaseOrderItem) => {
-                const remaining = item.quantity - item.quantity_received;
+                const remaining = openRemainder(item);
                 if (remaining <= 0) return null;
 
+                const excess = overDeliveryExcess(item, receiveQuantities[item.id] ?? 0);
+
                 return (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <div className="font-medium">{item.catalog_item?.sku}</div>
-                      <div className="text-sm text-muted-foreground">
-                        {item.catalog_item?.name}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">{remaining}</TableCell>
-                    <TableCell>
-                      <Input
-                        type="number"
-                        min="0"
-                        max={remaining}
-                        step="0.001"
-                        className="text-right max-sm:min-h-11"
-                        placeholder="0"
-                        value={receiveQuantities[item.id] || ""}
-                        onChange={(e) =>
-                          handleQuantityChange(
-                            item.id,
-                            parseFloat(e.target.value) || 0,
-                          )
-                        }
-                      />
-                    </TableCell>
-                  </TableRow>
+                  <Fragment key={item.id}>
+                    <TableRow>
+                      <TableCell>
+                        <div className="font-medium">{item.catalog_item?.sku}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {item.catalog_item?.name}
+                        </div>
+                        {item.job_reservation ? <JobReservationLink job={item.job_reservation} /> : null}
+                        <ReceiveTarget item={item} />
+                      </TableCell>
+                      <TableCell className="text-right">{remaining}</TableCell>
+                      <TableCell>
+                        <ReceiveQuantityInput
+                          value={receiveQuantities[item.id]}
+                          onChange={(qty) => handleQuantityChange(item.id, qty)}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <ReceiveQuantityButton
+                          variant="outline"
+                          onClick={() => handleQuantityChange(item.id, remaining)}
+                        >
+                          <ListChecksIcon aria-hidden="true" className="size-4 sm:hidden" />
+                          <span className="max-sm:sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
+                        </ReceiveQuantityButton>
+                      </TableCell>
+                    </TableRow>
+                    {excess > 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4}>
+                          <OverDeliveryChoice
+                            itemId={item.id}
+                            excess={excess}
+                            value={decisions[item.id]}
+                            onChange={(itemId, decision) =>
+                              setDecisions((prev) => ({ ...prev, [itemId]: decision }))
+                            }
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
                 );
               })}
             </TableBody>
           </Table>
         </div>
 
+        {hasExcess && <OverDeliveryHint undecided={undecided} />}
+
+        <ReceiveDocumentFields
+          values={receiveDocument.values}
+          onChange={receiveDocument.setValues}
+        />
+
         <DialogFooter>
-          <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+          {!hasQuantity ? (
+            <p className="text-sm text-muted-foreground sm:mr-auto sm:self-center">
+              {t("purchaseOrders.detail.receiveDialog.quantityRequired")}
+            </p>
+          ) : null}
+          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
             {t("actions.cancel")}
           </Button>
           <SubmitButtonPending
             pending={receiveGoods.isPending}
             label={t("actions.confirmReceipt")}
             onClick={handleSubmit}
-            disabled={locations.isLoading || (needsWarehouse && !warehouseId)}
-            className="max-sm:min-h-11"
+            disabled={locations.isLoading || (needsWarehouse && !warehouseId) || !hasQuantity || undecided}
+            className="min-h-11"
           />
         </DialogFooter>
       </DialogContent>

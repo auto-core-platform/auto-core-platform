@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
-import { bankTransaction } from './pom/bank-reconciliation-mocks'
+import { bankTransaction, mockBankTransactionSummary } from './pom/bank-reconciliation-mocks'
 
 const CREDIT = bankTransaction({
   id: 'tx-ign-credit',
@@ -49,6 +49,10 @@ test.describe('Bank reconciliation ignored tab (AUT-1321)', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
     })
+    await mockBankTransactionSummary(page, 0)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/imports/accounts'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), (route) => {
       const debit = new URL(route.request().url()).searchParams.get('direction') === 'DEBIT'
       return route.fulfill({

@@ -9,11 +9,10 @@ import type {
   useUpdateEmployee,
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
-import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
-import { daysToMinutes } from '@/lib/hr-leave-minutes'
+import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
-
-export const MIN_LEAVE_MINUTES = 0
+import { buildMasterPatch, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
 
 function hrT(key: string, options?: Record<string, unknown>): string {
   const t = i18n.getFixedT(i18n.language, 'hr') as (k: string, o?: Record<string, unknown>) => string
@@ -58,12 +57,18 @@ export function parseAllowanceDays(allowanceDays: string): number {
   return parsed
 }
 
-export function parseCarryoverMinutes(carryover: string): number {
+export function parseCarryoverDays(carryover: string): number {
   const parsed = Number(carryover.trim())
-  if (!Number.isInteger(parsed) || parsed < MIN_LEAVE_MINUTES) {
+  if (!carryover.trim() || !Number.isFinite(parsed) || parsed < 0) {
     throw new Error(hrT('employees.validation.carryoverNonNegative'))
   }
   return parsed
+}
+
+/** Leave minutes as the text of a days input (one decimal, dot as separator); '' while the workday is unknown. */
+export function leaveDaysInputValue(minutes: number, avgMinutesPerWorkday: number): string {
+  const days = approxLeaveDays(minutes, avgMinutesPerWorkday)
+  return days === null ? '' : String(days)
 }
 
 export function applyCarryoverBalanceUpdate(
@@ -112,6 +117,44 @@ export function validateAndBuildCreatePayload(
   }
 }
 
+type MasterSavePlan =
+  | { kind: 'invalid'; message: string }
+  | { kind: 'unchanged' }
+  | {
+      kind: 'save'
+      patch: ReturnType<typeof buildMasterPatch>
+      accountOnly: boolean
+      success: string
+      failure: string
+    }
+
+/** Decides what a master data save sends and which messages it shows. A login-only change keeps its own texts. */
+function prepareMasterSave(draft: MasterDraft, employee: Employee): MasterSavePlan {
+  if (!draft.name.trim()) return { kind: 'invalid', message: hrT('employees.validation.nameRequired') }
+  if (!isSortOrderValid(draft.sortOrder)) {
+    return { kind: 'invalid', message: hrT('employees.validation.sortOrderNonNegative') }
+  }
+  const patch = buildMasterPatch(draft, employee)
+  if (Object.keys(patch).length === 0) return { kind: 'unchanged' }
+  const accountOnly = isAccountOnlyPatch(patch)
+  const linkKey = patch.userId ? 'employees.toast.accountLinked' : 'employees.toast.accountUnlinked'
+  return {
+    kind: 'save',
+    patch,
+    accountOnly,
+    success: hrT(accountOnly ? linkKey : 'employees.toast.updated'),
+    failure: hrT(accountOnly ? 'employees.toast.accountUpdateFailed' : 'employees.toast.updateFailed'),
+  }
+}
+
+/** A domain code (EMPLOYEE_HAS_*) carries name and count; a bare 409 keeps the generic blocked text. */
+function getBlockedDeleteMessage(error: unknown): string {
+  const code = getErrorCode(error)
+  return code?.startsWith('EMPLOYEE_')
+    ? getErrorMessage(error, hrT('employees.toast.deleteBlocked'))
+    : hrT('employees.toast.deleteBlocked')
+}
+
 export type UseEmployeeTableActionsOptions = {
   createMutation: ReturnType<typeof useCreateEmployee>
   updateMutation: ReturnType<typeof useUpdateEmployee>
@@ -125,8 +168,8 @@ export type UseEmployeeTableActionsOptions = {
   onCreateOpenChange: (open: boolean) => void
   sheetAllowanceDays: string
   sheetAvgMinutes: number
-  carryoverMinutes: string
-  setCarryoverMinutes: React.Dispatch<React.SetStateAction<string>>
+  carryoverDays: string
+  setCarryoverDays: React.Dispatch<React.SetStateAction<string>>
 }
 
 export function useEmployeeTableActions({
@@ -142,8 +185,8 @@ export function useEmployeeTableActions({
   onCreateOpenChange,
   sheetAllowanceDays,
   sheetAvgMinutes,
-  carryoverMinutes,
-  setCarryoverMinutes,
+  carryoverDays,
+  setCarryoverDays,
 }: UseEmployeeTableActionsOptions) {
   const runUpdate = React.useCallback(
     async (
@@ -152,6 +195,7 @@ export function useEmployeeTableActions({
         name?: string
         role?: EmployeeRole
         isActive?: boolean
+        reassignOpenOrdersTo?: string | null
         sortOrder?: number
         motherLanguageCode?: string | null
         hiredOn?: string | null
@@ -196,35 +240,16 @@ export function useEmployeeTableActions({
     [createMutation, formState, hasHrEditAccess, onCreateOpenChange, setFormState],
   )
 
-  const handleDelete = React.useCallback(
-    async (id: string) => {
-      try {
-        const result = await deleteMutation.mutateAsync(id)
-        if (result.deleted) {
-          toast.success(hrT('employees.toast.deleted'))
-          return
-        }
-
-        toast.success(hrT('employees.toast.deactivated'))
-      } catch (error: unknown) {
-        // 409: the employee still has orders, attendance, leave or other records and stays deactivated.
-        toast.error(
-          getErrorStatus(error) === 409
-            ? hrT('employees.toast.deleteBlocked')
-            : getErrorMessage(error, hrT('employees.toast.deleteFailed')),
-        )
-      }
-    },
-    [deleteMutation],
-  )
-
   const handleDeactivate = React.useCallback(
-    async (id: string) => {
+    async (id: string, reassignOpenOrdersTo?: string | null) => {
       try {
-        await updateMutation.mutateAsync({ id, data: { isActive: false } })
+        await updateMutation.mutateAsync({
+          id,
+          data: { isActive: false, ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }) },
+        })
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
-        return
+        return false
       }
       toast.success(hrT('employees.toast.deactivated'), {
         action: {
@@ -239,23 +264,58 @@ export function useEmployeeTableActions({
           },
         },
       })
+      return true
     },
     [runUpdate, updateMutation],
   )
 
-  const handleSaveAllowanceDays = React.useCallback(async () => {
-    if (!selectedEmployee || !hasHrEditAccess || !sheetAllowanceDays.trim()) return
+  const handleDelete = React.useCallback(
+    async (id: string) => {
+      try {
+        const result = await deleteMutation.mutateAsync(id)
+        if (result.deleted) {
+          toast.success(hrT('employees.toast.deleted'))
+          return
+        }
+
+        toast.success(hrT('employees.toast.deactivated'))
+      } catch (error: unknown) {
+        // 409 (AUT-1399): the domain code names the blocking records; an active employee can be deactivated instead.
+        const blocked = getErrorStatus(error) === 409
+        // The server reports the current state, so a reactivated (stale-row) employee still gets the action.
+        const isActive = getErrorBody(error)?.isActive === 'true'
+        const message = blocked
+          ? getBlockedDeleteMessage(error)
+          : getErrorMessage(error, hrT('employees.toast.deleteFailed'))
+        toast.error(
+          message,
+          blocked && isActive
+            ? {
+                action: {
+                  label: hrT('employees.deactivate'),
+                  onClick: () => void handleDeactivate(id),
+                },
+              }
+            : undefined,
+        )
+      }
+    },
+    [deleteMutation, handleDeactivate],
+  )
+
+  const handleSaveAllowanceDays = React.useCallback(async (): Promise<boolean> => {
+    if (!selectedEmployee || !hasHrEditAccess || !sheetAllowanceDays.trim()) return true
 
     let parsedDays: number
     try {
       parsedDays = parseAllowanceDays(sheetAllowanceDays)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, hrT('employees.validation.leaveDaysNonNegative')))
-      return
+      return false
     }
 
     const annualLeaveMinutes = daysToMinutes(parsedDays, sheetAvgMinutes)
-    if (annualLeaveMinutes === selectedEmployee.annualLeaveMinutes) return
+    if (annualLeaveMinutes === selectedEmployee.annualLeaveMinutes) return true
 
     try {
       await runUpdate(
@@ -267,8 +327,10 @@ export function useEmployeeTableActions({
       setSelectedEmployee((current) =>
         current?.id === selectedEmployee.id ? { ...current, annualLeaveMinutes } : current,
       )
+      return true
     } catch {
       // runUpdate already toasted
+      return false
     }
   }, [
     hasHrEditAccess,
@@ -279,18 +341,23 @@ export function useEmployeeTableActions({
     sheetAvgMinutes,
   ])
 
-  const handleSaveCarryover = React.useCallback(async () => {
-    if (!selectedEmployee || !hasHrEditAccess || !carryoverMinutes.trim()) return
+  const handleSaveCarryover = React.useCallback(async (): Promise<boolean> => {
+    if (!selectedEmployee || !hasHrEditAccess || !carryoverDays.trim()) return true
 
-    let parsedCarryoverMinutes: number
+    let parsedCarryoverDays: number
     try {
-      parsedCarryoverMinutes = parseCarryoverMinutes(carryoverMinutes)
+      parsedCarryoverDays = parseCarryoverDays(carryoverDays)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, hrT('employees.validation.carryoverNonNegative')))
-      return
+      return false
     }
 
-    if (parsedCarryoverMinutes === selectedEmployee.carryoverMinutes) return
+    // The input shows rounded days: an untouched value must not rewrite the exact minutes.
+    const avgMinutes = selectedEmployee.averageWorkdayMinutes
+    const shownDays = leaveDaysInputValue(selectedEmployee.carryoverMinutes, avgMinutes)
+    if (carryoverDays.trim() === shownDays) return true
+    const parsedCarryoverMinutes = daysToMinutes(parsedCarryoverDays, avgMinutes)
+    if (parsedCarryoverMinutes === selectedEmployee.carryoverMinutes) return true
 
     try {
       const updatedBalance = await patchLeaveBalanceMutation.mutateAsync({
@@ -306,19 +373,43 @@ export function useEmployeeTableActions({
           ? applyCarryoverBalanceUpdate(current, updatedBalance)
           : current,
       )
-      setCarryoverMinutes(String(updatedBalance.carryoverMinutes))
+      setCarryoverDays(leaveDaysInputValue(updatedBalance.carryoverMinutes, avgMinutes))
       toast.success(hrT('employees.toast.carryoverUpdated'))
+      return true
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, hrT('employees.toast.updateCarryoverFailed')))
+      return false
     }
   }, [
-    carryoverMinutes,
+    carryoverDays,
     hasHrEditAccess,
     patchLeaveBalanceMutation,
     selectedEmployee,
-    setCarryoverMinutes,
+    setCarryoverDays,
     setSelectedEmployee,
   ])
+
+  const [pendingMasterPatch, setPendingMasterPatch] = React.useState<ReturnType<typeof buildMasterPatch> | null>(null)
+
+  const confirmDeactivate = React.useCallback(
+    async (id: string, reassignOpenOrdersTo?: string | null) => {
+      const rest = pendingMasterPatch
+      setPendingMasterPatch(null)
+      if (rest && Object.keys(rest).length > 0) {
+        try {
+          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+        } catch {
+          return
+        }
+        setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
+      }
+      const done = await handleDeactivate(id, reassignOpenOrdersTo)
+      if (done) setSelectedEmployee((current) => (current?.id === id ? { ...current, isActive: false } : current))
+    },
+    [handleDeactivate, pendingMasterPatch, runUpdate, setSelectedEmployee],
+  )
+
+  const cancelDeactivate = React.useCallback(() => setPendingMasterPatch(null), [])
 
   const [accountError, setAccountError] = React.useState<string | null>(null)
   const selectedId = selectedEmployee?.id
@@ -326,21 +417,41 @@ export function useEmployeeTableActions({
     setAccountError(null)
   }, [selectedId])
 
-  const handleAccountChange = React.useCallback(
-    async (userId: string | null) => {
-      if (!selectedEmployee || !hasHrEditAccess || (selectedEmployee.userId ?? null) === userId) return
+  /** Saves all changed master data fields (name, role, hire date, language, account) in one PATCH. */
+  const handleSaveMaster = React.useCallback(
+    async (draft: MasterDraft, requestDeactivate?: (employee: Employee) => void): Promise<boolean> => {
+      if (!selectedEmployee || !hasHrEditAccess) return false
       setAccountError(null)
+      const plan = prepareMasterSave(draft, selectedEmployee)
+      if (plan.kind === 'invalid') {
+        toast.error(plan.message)
+        return false
+      }
+      if (plan.kind === 'unchanged') return true
+      if (plan.patch.isActive === false && requestDeactivate) {
+        // Deactivating must go through the open-orders dialog; the other fields are saved on confirm.
+        const rest = { ...plan.patch }
+        delete rest.isActive
+        setPendingMasterPatch(rest)
+        requestDeactivate(selectedEmployee)
+        return false
+      }
       try {
-        await runUpdate(
-          selectedEmployee.id,
-          { userId },
-          hrT(userId ? 'employees.toast.accountLinked' : 'employees.toast.accountUnlinked'),
-          hrT('employees.toast.accountUpdateFailed'),
+        await runUpdate(selectedEmployee.id, plan.patch, plan.success, plan.failure)
+        setSelectedEmployee((current) =>
+          current?.id === selectedEmployee.id
+            ? ({
+                ...current,
+                ...plan.patch,
+                ...('userId' in plan.patch && { userEmail: null, userDisplayName: null }),
+              } as Employee)
+            : current,
         )
-        setSelectedEmployee((current) => (current?.id === selectedEmployee.id ? { ...current, userId } : current))
+        return true
       } catch (error: unknown) {
         // runUpdate already toasted; the message also stays inline, a toast is easy to miss in a side sheet.
-        setAccountError(getErrorMessage(error, hrT('employees.toast.accountUpdateFailed')))
+        if (plan.accountOnly) setAccountError(getErrorMessage(error, plan.failure))
+        return false
       }
     },
     [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
@@ -349,11 +460,13 @@ export function useEmployeeTableActions({
   return {
     runUpdate,
     accountError,
-    handleAccountChange,
+    handleSaveMaster,
     handleCreate,
     handleDelete,
     handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    confirmDeactivate,
+    cancelDeactivate,
   }
 }

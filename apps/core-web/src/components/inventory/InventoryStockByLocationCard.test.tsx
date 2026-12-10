@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -23,17 +24,19 @@ vi.mock('@/api/locations', () => ({
 }))
 
 const text = deInventory.stockByLocation
-const item = { id: 'item-1', sku: 'OF-1007-MAH', name: 'Ölfilter' }
+const item = { id: 'item-1', sku: 'OF-1007-MAH', name: 'Ölfilter', unit: 'pcs' }
 const rows = [
   { location_id: 'bin-1', location_code: 'A01', location_name: 'Fach A01', quantity_on_hand: 3, quantity_reserved: 1, last_movement_at: '2026-11-21T10:00:00.000Z' },
   { location_id: 'bin-2', location_code: 'A02', location_name: 'Fach A02', quantity_on_hand: 10, quantity_reserved: 0, last_movement_at: null },
 ]
 
-function renderCard(canMove = true) {
+function renderCard(canMove = true, url = '/inventory/item-1/ledger') {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <InventoryStockByLocationCard item={item} canMove={canMove} />
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={[url]}>
+      <QueryClientProvider client={new QueryClient()}>
+        <InventoryStockByLocationCard item={item} canMove={canMove} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -42,5 +45,17 @@ describe('InventoryStockByLocationCard', () => {
     stockQuery.current = { data: [rows[1]], isLoading: false, error: null }
     renderCard()
     expect(screen.getByText(new RegExp(`${text.columns.lastMovement}: ${deInventory.partsList.notAvailable}`))).toBeInTheDocument()
+  })
+
+  it('opens the move dialog from the Strg+K deep link when the role may move stock', async () => {
+    stockQuery.current = { data: rows, isLoading: false, error: null }
+    renderCard(true, '/inventory/item-1/ledger?action=inventoryItem.move')
+    expect(await screen.findByRole('dialog')).toBeVisible()
+  })
+
+  it('ignores the move deep link without the stock.move permission', () => {
+    stockQuery.current = { data: rows, isLoading: false, error: null }
+    renderCard(false, '/inventory/item-1/ledger?action=inventoryItem.move')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

@@ -1099,7 +1099,7 @@ export class WorkshopCommandResolver {
     { loanerVehicleId: string } | { clarification: ClarificationPayload }
   > {
     try {
-      await this.loanerAuthorization.assertWriteAccess();
+      this.loanerAuthorization.assertWriteAccess();
     } catch {
       return { clarification: this.loanerNotPermitted() };
     }

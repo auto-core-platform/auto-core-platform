@@ -1,4 +1,8 @@
-import type { Prisma, StockTransferStatus } from '@prisma/client';
+import type {
+  Prisma,
+  StockTransferReturnReason,
+  StockTransferStatus,
+} from '@prisma/client';
 import { createHash } from 'node:crypto';
 
 export interface SerializedTransferLine {
@@ -17,6 +21,14 @@ export interface SerializedTransferLine {
   fromBinName: string | null;
   toBinCode: string | null;
   toBinName: string | null;
+  /** Available at the source site (on hand minus reserved); null when not applicable. */
+  availableQty: string | null;
+  availableByBin: Array<{
+    locationId: string;
+    code: string;
+    name: string;
+    qty: string;
+  }> | null;
 }
 
 export interface SerializedStockTransfer {
@@ -29,11 +41,14 @@ export interface SerializedStockTransfer {
   status: StockTransferStatus;
   version: number;
   requestedByUserId: string;
+  /** True when the caller (DB user id) filed the request; the UI cannot compare DB ids with the Firebase UID. */
+  requestedByMe: boolean;
   approvedByUserId: string | null;
   shippedByUserId: string | null;
   receivedByUserId: string | null;
   rejectReason: string | null;
   cancelReason: string | null;
+  returnReason: StockTransferReturnReason | null;
   createdAt: Date;
   updatedAt: Date;
   lines: SerializedTransferLine[];
@@ -93,7 +108,7 @@ function serializeBins(
  */
 export function serializeStockTransfer(
   transfer: StockTransferWithSitesAndLines,
-  options: { includeSourceBin: boolean },
+  options: { includeSourceBin: boolean; viewerUserId?: string | null },
 ): SerializedStockTransfer {
   const includeSourceBin = options.includeSourceBin;
   return {
@@ -106,11 +121,15 @@ export function serializeStockTransfer(
     status: transfer.status,
     version: transfer.version,
     requestedByUserId: transfer.requested_by_user_id,
+    requestedByMe:
+      !!options.viewerUserId &&
+      transfer.requested_by_user_id === options.viewerUserId,
     approvedByUserId: transfer.approved_by_user_id,
     shippedByUserId: transfer.shipped_by_user_id,
     receivedByUserId: transfer.received_by_user_id,
     rejectReason: transfer.reject_reason,
     cancelReason: transfer.cancel_reason,
+    returnReason: transfer.return_reason,
     createdAt: transfer.createdAt,
     updatedAt: transfer.updatedAt,
     lines: transfer.lines.map((line) => ({
@@ -123,6 +142,8 @@ export function serializeStockTransfer(
       shippedQty: line.shipped_qty.toString(),
       receivedQty: line.received_qty.toString(),
       returnedQty: line.returned_qty.toString(),
+      availableQty: null,
+      availableByBin: null,
       ...serializeBins(line, includeSourceBin),
     })),
   };
@@ -141,6 +162,7 @@ type TransferRow = {
   received_by_user_id: string | null;
   reject_reason: string | null;
   cancel_reason: string | null;
+  return_reason: StockTransferReturnReason | null;
   createdAt: Date;
   updatedAt: Date;
   from_site: { name: string } | null;
@@ -171,17 +193,24 @@ export type StockTransferWithSitesAndLines = TransferRow;
 export function redactStoredCommandResponse<T extends SerializedStockTransfer>(
   stored: T,
   includeSourceBin: boolean,
+  viewerUserId?: string | null,
 ): T {
+  const withViewer = {
+    ...stored,
+    requestedByMe: !!viewerUserId && stored.requestedByUserId === viewerUserId,
+  };
   if (includeSourceBin) {
-    return stored;
+    return withViewer;
   }
   return {
-    ...stored,
+    ...withViewer,
     lines: stored.lines.map((line) => ({
       ...line,
       sourceLocationId: null,
       fromBinCode: null,
       fromBinName: null,
+      availableQty: null,
+      availableByBin: null,
     })),
   };
 }

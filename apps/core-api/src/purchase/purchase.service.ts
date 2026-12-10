@@ -23,10 +23,15 @@ export type ReceivedItemInput = {
   itemId: string;
   quantity: number;
   locationId?: string;
+  overDelivery?: 'ACCEPT' | 'REJECT';
 };
 
 import { SiteContextService } from '../site/site-context.service.js';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import {
+  listReceiptDocuments,
+  type ReceiptDocumentInput,
+} from './purchase-receipt-document.helpers.js';
 import { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import * as helpers from './purchase-order.helpers.js';
 import {
@@ -84,12 +89,19 @@ export class PurchaseService {
     orderId: string,
     receivedItems: ReceivedItemInput[],
     warehouseRootId?: string,
+    document?: ReceiptDocumentInput,
   ) {
     return this.receiptService.receiveItems(
       orderId,
       receivedItems,
       warehouseRootId,
+      document,
     );
+  }
+
+  async listReceipts(orderId: string) {
+    const [tenantId, siteId] = await this.getScope();
+    return listReceiptDocuments(this.prisma, tenantId, siteId, orderId);
   }
 
   async addItemsToPurchaseOrder(
@@ -166,6 +178,24 @@ export class PurchaseService {
       tenantId,
       siteId,
       params,
+    );
+  }
+
+  async findAllByTotal(
+    params: Prisma.PurchaseOrderFindManyArgs,
+    direction: 'asc' | 'desc',
+    skip: number,
+    take: number,
+  ): Promise<PaginatedPurchaseOrderResult> {
+    const [tenantId, siteId] = await this.getScope();
+    return helpers.executeFindAllPurchaseOrdersByTotal(
+      this.prisma,
+      tenantId,
+      siteId,
+      params,
+      direction,
+      skip,
+      take,
     );
   }
 

@@ -17,8 +17,10 @@ import {
   CorrectHrAttendanceDto,
   CreateHrAttendanceDto,
   QueryHrAttendanceDto,
+  QueryHrAttendanceSummaryDto,
 } from './dto/hr-attendance.dto.js';
 import {
+  AttendanceDaySummaryDto,
   AttendanceEventResponseDto,
   ClockResponseDto,
   HrMeResponseDto,
@@ -29,10 +31,12 @@ import {
   CreateEmployeeLeaveDto,
   CreateMyLeaveDto,
   LeaveBalanceResponseDto,
+  LeavePreviewResponseDto,
   LeaveRequestResponseDto,
   MyLeaveResponseDto,
   PatchLeaveBalanceDto,
   QueryHrLeaveDto,
+  QueryLeavePreviewDto,
   QueryMyLeaveDto,
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
@@ -97,6 +101,18 @@ export class HrController {
     @Query() query: QueryHrAttendanceDto,
   ): Promise<AttendanceEventResponseDto[]> {
     return this.attendance.getAttendance(query);
+  }
+
+  @Get('attendance/summary')
+  @ApiOperation({
+    summary:
+      'Get work, break and doctor totals of one employee day (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: AttendanceDaySummaryDto })
+  async attendanceSummary(
+    @Query() query: QueryHrAttendanceSummaryDto,
+  ): Promise<AttendanceDaySummaryDto> {
+    return this.attendance.getAttendanceSummary(query);
   }
 
   @Get('attendance/:employeeId/clock')
@@ -194,6 +210,19 @@ export class HrController {
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async cancelLeave(@Param('id') id: string): Promise<LeaveRequestResponseDto> {
     return this.leave.cancelLeave(id);
+  }
+
+  @Get('leave/preview')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Preview chargeable days and remaining leave before booking (employeeId: OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeavePreviewResponseDto })
+  async previewLeave(
+    @Query() query: QueryLeavePreviewDto,
+  ): Promise<LeavePreviewResponseDto> {
+    return this.leave.previewLeave(query);
   }
 
   @Get('leave')

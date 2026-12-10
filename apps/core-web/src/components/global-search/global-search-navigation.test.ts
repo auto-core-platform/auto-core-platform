@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
+import { filterQuickActionSections } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 
 type Role = Parameters<typeof accessForRole>[0]
@@ -148,6 +149,43 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
+  it('offers Fehlteile bestellen only to roles that may order requisitions (AUT-1575)', () => {
+    const href = '/purchase-orders/shortages'
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(createHrefs(role)).toContain(href)
+    }
+    for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
+      const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+      expect(items).not.toContain(href)
+    }
+  })
+
+  it('offers Artikel anlegen to roles that manage inventory items, with the create dialog deep link (AUT-1446)', () => {
+    const href = '/inventory?action=inventoryItem.create'
+    expect(createHrefs('ADMIN')).toContain(href)
+    const tech = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
+    expect(tech).not.toContain(href)
+    const found = filterQuickActionSections(getGlobalSearchQuickActionSections(null, accessForRole('ADMIN')), 'Artikel anlegen')
+    expect(found.flatMap((section) => hrefs(section))).toEqual([href])
+  })
+
+  it('offers Neuer Kostenvoranschlag with customer and vehicle of the context, not to TECH (AUT-1918)', () => {
+    const base = '/workshop/estimates?action=estimate.create'
+    expect(createHrefs('SALES')).toContain(base)
+    const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
+    const vehicleId = '5c1f0f0e-2a55-4f67-8d0f-5d3d1b6a7c22'
+    const prefilled = getGlobalSearchQuickActionSections({ customerId, vehicleId }, accessForRole('SALES')).flatMap((section) => hrefs(section))
+    const href = prefilled.find((item) => item.startsWith('/workshop/estimates'))
+    const params = new URL(href ?? '', 'http://x').searchParams
+    expect(params.get('action')).toBe('estimate.create')
+    expect(params.get('quoteCustomerId')).toBe(customerId)
+    expect(params.get('quoteVehicleId')).toBe(vehicleId)
+    const found = filterQuickActionSections(getGlobalSearchQuickActionSections(null, accessForRole('SALES')), 'Kostenvoranschlag')
+    expect(found.flatMap((section) => hrefs(section))).toEqual([base])
+    const tech = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
+    expect(tech).not.toContain(base)
+  })
+
   it('keeps the intake prefill for the work order entry', () => {
     const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
     const items = getGlobalSearchQuickActionSections({ customerId }, accessForRole('ADMIN')).flatMap((section) => hrefs(section))
@@ -188,6 +226,45 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     }
     for (const role of ['DEMO', 'ACCOUNTING'] as const) {
       expect(prepareHrefs(role, true)).not.toContain('/workshop/tyre-storage/prepare')
+    }
+  })
+
+  it.each([
+    ['Rechnungsnummern', '/settings/finance'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Stundensatz', '/settings/labor'],
+    ['Mitglied einladen', '/settings/team'],
+  ])('finds %s by the settings page keywords (AUT-1659)', (query, href) => {
+    const sections = getPaletteSections(context('ADMIN'), query)
+    expect(sections.flatMap(hrefs)).toContain(href)
+  })
+
+  it.each(['Rückruf', 'Kampagne', 'Herstelleraktion', 'Recall'])(
+    'finds the open campaigns page by "%s" (AUT-1798)',
+    (query) => {
+      expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/vehicles/open-campaigns')
+    },
+  )
+
+  it('keeps the open campaigns page out of the palette for roles without vehicle.notice.plan (AUT-1798)', () => {
+    expect(getPaletteSections(context('TECH'), 'Rückruf').flatMap(hrefs)).not.toContain('/vehicles/open-campaigns')
+  })
+
+  it('keeps admin-only settings pages out of the palette for other roles (AUT-1659)', () => {
+    expect(getPaletteSections(context('SALES'), 'IBAN').flatMap(hrefs)).not.toContain('/settings/legal-entities')
+  })
+
+  it.each([
+    ['Invoice numbers', '/settings/finance'],
+    ['IBAN', '/settings/legal-entities'],
+    ['Hourly rate', '/settings/labor'],
+    ['Invite member', '/settings/team'],
+  ])('finds %s by the settings page keywords in the English UI (AUT-1659)', async (query, href) => {
+    await changeUiLanguage('en')
+    try {
+      expect(getPaletteSections(context('ADMIN'), query).flatMap(hrefs)).toContain(href)
+    } finally {
+      await changeUiLanguage('de')
     }
   })
 })

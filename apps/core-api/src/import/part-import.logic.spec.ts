@@ -1,5 +1,6 @@
 import { ImportRowAction } from '@prisma/client';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { skuKey } from '../inventory/catalog-item-sku.js';
 import {
   normalizePartRow,
   planPartDryRunRows,
@@ -228,7 +229,13 @@ describe('part-import.logic', () => {
       specs: null,
     });
     const results = planPartDryRunRows(
-      [makePartRecord({ ean: '', core_charge_net: '35.00', is_core_part: 'ja' })],
+      [
+        makePartRecord({
+          ean: '',
+          core_charge_net: '35.00',
+          is_core_part: 'ja',
+        }),
+      ],
       IDENTITY_MAPPING,
       'incadea:pilot',
       { update_existing: true, fill_empty_only: true },
@@ -291,6 +298,54 @@ describe('part-import.logic', () => {
         }),
       ]),
     );
+  });
+
+  it('flags SKUs that differ only by case as duplicates within a file (AUT-1461)', () => {
+    const results = planPartDryRunRows(
+      [
+        makePartRecord({ external_id: 'P-1', sku: 'abc-1', ean: '' }),
+        makePartRecord({ external_id: 'P-2', sku: 'ABC-1', ean: '' }),
+      ],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      emptyPartContext(),
+    );
+
+    expect(results[0]?.action).toBe(ImportRowAction.CREATE);
+    expect(results[1]?.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.DUPLICATE_SKU_IN_FILE,
+    );
+  });
+
+  it('matches an existing item case-insensitively instead of planning a create (AUT-1461)', () => {
+    const context = emptyPartContext();
+    context.itemBySku.set(skuKey('AB-100'), 'item-1');
+    context.itemById.set('item-1', {
+      id: 'item-1',
+      sku: 'AB-100',
+      name: 'Ölfilter',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: null,
+      brand_id: 10,
+      revenue_group_id: 20,
+      source_system: 'incadea:pilot',
+      external_article_id: 'P-9',
+      superseded_by_id: null,
+      specs: { is_core_part: false, core_charge_net: 0 },
+    });
+
+    const results = planPartDryRunRows(
+      [makePartRecord({ external_id: 'P-9', sku: 'ab-100', ean: '' })],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      { update_existing: true },
+      context,
+    );
+
+    expect(results[0]?.action).not.toBe(ImportRowAction.CREATE);
   });
 
   it('matches by external_id -> sku -> ean and respects fill_empty_only and idempotency', () => {

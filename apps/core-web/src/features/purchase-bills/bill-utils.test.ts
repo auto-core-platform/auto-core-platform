@@ -2,15 +2,23 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
 import {
+  calculateTotalDifference,
+  formatDocumentTotalInput,
+  parseDocumentTotal,
   appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
   hasMissingUnitCost,
+  isDueBeforeInvoiceDate,
   purchaseCostOf,
+  getBillLineLimitError,
   calculateBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   parseNumber,
+  taxCodeUpdates,
+  taxDefaultsForVendor,
+  taxRateOptions,
   toLocalDateIsoString,
 } from './bill-utils'
 import type { BillLine } from './types'
@@ -22,6 +30,7 @@ const manualLine: BillLine = {
   quantity: 1,
   unitCost: 100,
   taxRate: 20,
+  taxCode: 'DOMESTIC',
 }
 
 describe('parseNumber', () => {
@@ -31,6 +40,50 @@ describe('parseNumber', () => {
 
   it('returns the fallback for non-numeric input', () => {
     expect(parseNumber('abc', 7)).toBe(7)
+  })
+})
+
+describe('parseDocumentTotal', () => {
+  it.each([
+    ['140', 140],
+    [' 140,00 ', 140],
+    ['133.2', 133.2],
+    ['0', 0],
+    ['', null],
+    ['abc', null],
+    ['-5', null],
+  ])('parses %j as %j', (input, expected) => {
+    expect(parseDocumentTotal(input)).toBe(expected)
+  })
+})
+
+describe('formatDocumentTotalInput', () => {
+  it.each([
+    ['133.20', '133,20'],
+    ['140.00', '140,00'],
+    ['1234.5', '1234,50'],
+    [null, ''],
+    [undefined, ''],
+  ])('formats %j as %j', (stored, expected) => {
+    expect(formatDocumentTotalInput(stored)).toBe(expected)
+  })
+
+  it('round-trips through parseDocumentTotal', () => {
+    expect(parseDocumentTotal(formatDocumentTotalInput('133.20'))).toBe(133.2)
+  })
+})
+
+describe('calculateTotalDifference', () => {
+  it('is null while no document total is entered', () => {
+    expect(calculateTotalDifference('', 133.2)).toBeNull()
+  })
+
+  it('is the document total minus the calculated total in cents', () => {
+    expect(calculateTotalDifference('140', 133.2)).toBe(6.8)
+  })
+
+  it('is exactly zero when both match despite float noise', () => {
+    expect(calculateTotalDifference('133,20', 111 + 111 * 0.2)).toBe(0)
   })
 })
 
@@ -133,12 +186,14 @@ describe('mapInvoiceLinesToBillLines', () => {
         purchase_order_item: {
           id: 'poi-1',
           purchase_order_id: 'po-1',
+          unit_cost: '45.50',
           purchase_order: { id: 'po-1', order_number: 'PO-1' },
         },
         description: 'Part A',
         quantity: '2',
         unit_price: '50',
         tax_rate: 20,
+        tax_code: 'DOMESTIC',
         line_total: '120',
       },
     ])
@@ -153,7 +208,9 @@ describe('mapInvoiceLinesToBillLines', () => {
         description: 'Part A',
         quantity: 2,
         unitCost: 50,
+        orderUnitCost: 45.5,
         taxRate: 20,
+        taxCode: 'DOMESTIC',
       },
     ])
   })
@@ -167,6 +224,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         quantity: '6.00',
         unit_price: '18.50',
         tax_rate: '20' as unknown as number,
+        tax_code: 'DOMESTIC',
         line_total: '111',
       },
     ])
@@ -183,6 +241,7 @@ describe('mapInvoiceLinesToBillLines', () => {
         quantity: '1',
         unit_price: '10',
         tax_rate: 0,
+        tax_code: 'DOMESTIC',
         line_total: '10',
       },
     ])
@@ -209,6 +268,7 @@ describe('buildInvoiceItems', () => {
         quantity: 1,
         unitPrice: 100,
         taxRate: 20,
+        taxCode: 'DOMESTIC',
       },
     ])
   })
@@ -285,5 +345,70 @@ describe('hasMissingUnitCost', () => {
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
     expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
     expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
+  })
+})
+
+describe('tax rate and tax code (AUT-1536)', () => {
+  it('offers only the Austrian rates and keeps a legacy rate visible', () => {
+    expect(taxRateOptions(20)).toEqual([20, 13, 10, 0])
+    expect(taxRateOptions(19)).toEqual([20, 13, 10, 0, 19])
+  })
+
+  it('sets the rate to 0 for non-domestic codes and leaves it for domestic', () => {
+    expect(taxCodeUpdates('REVERSE_CHARGE')).toEqual({ taxCode: 'REVERSE_CHARGE', taxRate: 0 })
+    expect(taxCodeUpdates('DOMESTIC')).toEqual({ taxCode: 'DOMESTIC' })
+  })
+
+  it('sends the tax code in the invoice payload', () => {
+    const [item] = buildInvoiceItems([{ ...manualLine, taxCode: 'INTRA_COMMUNITY', taxRate: 0 }])
+    expect(item).toMatchObject({ taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
+  })
+})
+
+describe('taxDefaultsForVendor (AUT-1536)', () => {
+  it.each([
+    [undefined, undefined, 20, 'DOMESTIC'],
+    ['', null, 20, 'DOMESTIC'],
+    ['AT', 'ATU12345678', 20, 'DOMESTIC'],
+    ['de', 'DE123456789', 0, 'INTRA_COMMUNITY'],
+    ['DE', null, 20, 'DOMESTIC'],
+    ['CH', 'CHE-123.456.789', 0, 'THIRD_COUNTRY'],
+    ['US', null, 0, 'THIRD_COUNTRY'],
+  ])('country %s / VAT ID %s gives %s %% and %s', (country, vatId, taxRate, taxCode) => {
+    expect(taxDefaultsForVendor({ address_country: country, vat_id: vatId })).toEqual({ taxRate, taxCode })
+  })
+
+  it('falls back to domestic without a vendor', () => {
+    expect(taxDefaultsForVendor(null)).toEqual({ taxRate: 20, taxCode: 'DOMESTIC' })
+  })
+
+  it('applies the supplier defaults to a new free-text line', () => {
+    const [line] = appendFreeTextLine([], 'Fracht', { taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
+    expect(line).toMatchObject({ taxRate: 0, taxCode: 'INTRA_COMMUNITY' })
+  })
+})
+
+describe('isDueBeforeInvoiceDate', () => {
+  it('is true only when both dates are set and due is earlier', () => {
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2025-01-01')).toBe(true)
+    expect(isDueBeforeInvoiceDate('2026-12-06', '2026-12-06')).toBe(false)
+    expect(isDueBeforeInvoiceDate('', '2025-01-01')).toBe(false)
+  })
+})
+
+describe('getBillLineLimitError', () => {
+  it('accepts a normal line', () => {
+    expect(getBillLineLimitError({ ...manualLine, quantity: 10, unitCost: 17 })).toBeNull()
+  })
+
+  it('flags a too large quantity, price and line total', () => {
+    expect(getBillLineLimitError({ ...manualLine, quantity: 100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: -100000000 })).toEqual({ key: 'qty', max: 99999 })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: -100000 })?.key).toBe('unitCost')
+    expect(getBillLineLimitError({ ...manualLine, quantity: 1, unitCost: 100000 })).toEqual({
+      key: 'unitCost',
+      max: 99999.99,
+    })
+    expect(getBillLineLimitError({ ...manualLine, quantity: 99999, unitCost: 5000, taxRate: 20 })?.key).toBe('total')
   })
 })

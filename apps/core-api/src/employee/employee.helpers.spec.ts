@@ -87,6 +87,7 @@ describe('employee.helpers', () => {
         remainingLeaveMinutes: 10000,
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
+        averageWorkdayMinutes: 480,
       };
 
       const result = mapEmployee(raw, leaveSummary);
@@ -97,12 +98,15 @@ describe('employee.helpers', () => {
         isActive: true,
         sortOrder: 2,
         userId: 'user-1',
+        userEmail: null,
+        userDisplayName: null,
         motherLanguageCode: 'en',
         hiredOn: '2024-05-10',
         annualLeaveMinutes: 12000,
         carryoverMinutes: 500,
         leaveBalanceYear: 2026,
         remainingLeaveMinutes: 10000,
+        averageWorkdayMinutes: 480,
         createdAt: raw.createdAt,
         updatedAt: raw.updatedAt,
       });

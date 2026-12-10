@@ -65,6 +65,21 @@ const VALID_CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
 </Document>`;
 
 describe('parseCamt053', () => {
+  it('reads the statement period from FrToDt and leaves it null when absent', () => {
+    const withPeriod = VALID_CAMT053.replace(
+      '<Id>STMT-2026-001</Id>',
+      '<Id>STMT-2026-001</Id><FrToDt><FrDtTm>2026-11-01T00:00:00</FrDtTm><ToDtTm>2026-11-12T23:59:59</ToDtTm></FrToDt>',
+    );
+    expect(parseCamt053(withPeriod).statements[0]).toMatchObject({
+      periodFrom: '2026-11-01',
+      periodTo: '2026-11-12',
+    });
+    expect(parseCamt053(VALID_CAMT053).statements[0]).toMatchObject({
+      periodFrom: null,
+      periodTo: null,
+    });
+  });
+
   it('parses booked credits and debits, normalizes IBANs, and flags non-EUR credits', () => {
     const result = parseCamt053(VALID_CAMT053);
     expect(result.statements).toHaveLength(1);

@@ -1,11 +1,15 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
-import type { BankTransactionStatus } from '@/api/useBankReconciliation'
+import type { BankTransactionStatus, BankTransactionSummary } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { BankIgnoreReasonDialog } from '@/components/finance/bank-ignore-reason-dialog'
 import { Button } from '@/components/ui/button'
+import { BankTransactionFilterBar } from '@/components/finance/bank-transaction-filters'
+import { formatCurrency } from '@/lib/format'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { BankImportStatus } from '@/components/finance/BankImportStatus'
 import {
   TransactionDetailPane,
   TransactionListPane,
@@ -15,6 +19,67 @@ import { IgnoredKindFilter } from '@/components/finance/bank-ignored-info'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
 
 const STATUS_TABS = ['UNMATCHED', 'MATCHED', 'IGNORED'] as const
+
+const TAB_LABEL_KEYS = {
+  UNMATCHED: 'bankReconciliation.filters.unmatched',
+  MATCHED: 'bankReconciliation.filters.matched',
+  IGNORED: 'bankReconciliation.filters.ignored',
+} as const
+
+function tabCount(summary: BankTransactionSummary | undefined, status: BankTransactionStatus) {
+  if (!summary) return null
+  if (status === 'UNMATCHED') return summary.unmatchedCount
+  return status === 'MATCHED' ? summary.matchedCount : summary.ignoredCount
+}
+
+function OpenSummary({ summary }: { summary: BankTransactionSummary | undefined }) {
+  const { t } = useTranslation('finance')
+  if (!summary) return null
+  return (
+    <p className="mb-4 text-sm font-medium" data-testid="bank-open-summary">
+      {t('bankReconciliation.openSummary', {
+        count: summary.unmatchedCount,
+        amount: formatCurrency(Number(summary.unmatchedOpenAmount)),
+      })}
+    </p>
+  )
+}
+
+type IgnoredKindProps = React.ComponentProps<typeof IgnoredKindFilter>
+
+/** Open sum above the Offen list, kind switch above the Ignoriert list. */
+function TabIntro({
+  status,
+  summary,
+  ignoredKind,
+  onIgnoredKindChange,
+}: {
+  status: BankTransactionStatus
+  summary: BankTransactionSummary | undefined
+  ignoredKind: IgnoredKindProps['value']
+  onIgnoredKindChange: IgnoredKindProps['onChange']
+}) {
+  if (status === 'UNMATCHED') return <OpenSummary summary={summary} />
+  if (status === 'IGNORED') return <IgnoredKindFilter value={ignoredKind} onChange={onIgnoredKindChange} />
+  return null
+}
+
+function StatusTabs({ summary }: { summary: BankTransactionSummary | undefined }) {
+  const { t } = useTranslation('finance')
+  return (
+    <TabsList>
+      {STATUS_TABS.map((status) => {
+        const count = tabCount(summary, status)
+        return (
+          <TabsTrigger key={status} value={status} className="max-sm:min-h-11">
+            {t(TAB_LABEL_KEYS[status])}
+            {count === null ? null : <span className="ml-1.5 tabular-nums text-muted-foreground">{count}</span>}
+          </TabsTrigger>
+        )
+      })}
+    </TabsList>
+  )
+}
 
 export default function BankReconciliationPage() {
   const { t } = useTranslation('finance')
@@ -67,34 +132,38 @@ export default function BankReconciliationPage() {
         }
       />
 
+      <BankImportStatus />
+      <BankTransactionFilterBar
+        search={review.filterState.searchDraft}
+        onSearchChange={review.filterState.setSearchDraft}
+        period={review.filterState.filters}
+        onPeriodChange={review.filterState.setPeriod}
+        hasFilters={review.filterState.hasFilters}
+        onClear={review.filterState.clear}
+      />
+
       <Tabs
         value={review.statusFilter}
         onValueChange={(value) => review.setStatusFilter(value as BankTransactionStatus)}
       >
-        <TabsList>
-          <TabsTrigger value="UNMATCHED" className="max-sm:min-h-11">
-            {t('bankReconciliation.filters.unmatched')}
-          </TabsTrigger>
-          <TabsTrigger value="MATCHED" className="max-sm:min-h-11">
-            {t('bankReconciliation.filters.matched')}
-          </TabsTrigger>
-          <TabsTrigger value="IGNORED" className="max-sm:min-h-11">
-            {t('bankReconciliation.filters.ignored')}
-          </TabsTrigger>
-        </TabsList>
+        <StatusTabs summary={review.summary} />
 
         {STATUS_TABS.map((status) => (
           <TabsContent key={status} value={status} className="mt-6">
             {review.statusFilter === status ? (
               <>
-              {status === 'IGNORED' ? (
-                <IgnoredKindFilter value={review.ignoredKind} onChange={review.setIgnoredKind} />
-              ) : null}
+              <TabIntro
+                status={status}
+                summary={review.summary}
+                ignoredKind={review.ignoredKind}
+                onIgnoredKindChange={review.setIgnoredKind}
+              />
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="min-w-0 lg:col-span-5">
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
+                    hasFilters={review.filterState.hasFilters}
                     isLoading={
                       review.transactionsQuery.isLoading ||
                       review.transactionsQuery.isPlaceholderData
@@ -129,8 +198,9 @@ export default function BankReconciliationPage() {
                     manual={review.manual}
                     canConfirm={review.canConfirm}
                     onConfirm={() => void review.handleConfirm()}
-                    onIgnore={() => void review.handleIgnore()}
+                    onIgnore={review.requestIgnore}
                     onRequestUndo={review.requestUndoConfirmation}
+                    onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
                     isConfirming={review.isConfirming}
                     isIgnoring={review.isIgnoring}
@@ -143,6 +213,12 @@ export default function BankReconciliationPage() {
           </TabsContent>
         ))}
       </Tabs>
+
+      <BankIgnoreReasonDialog
+        open={review.ignoreDialogOpen}
+        onOpenChange={review.setIgnoreDialogOpen}
+        onSubmit={review.submitIgnore}
+      />
 
       <UndoBankTransactionDialog
         target={review.undoDialogTarget}

@@ -51,6 +51,36 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'Copy a permitted saved view into own personal views.',
     BACK_OFFICE_TECH_ACCOUNTING,
   ),
+  'DashboardWidgetsController.list': classified(
+    'session',
+    "List the caller's own dashboard widgets in the active tenant.",
+    EVERY_ROLE,
+  ),
+  'DashboardWidgetsController.importWidgets': classified(
+    'session',
+    'Import local dashboard widgets (additive, duplicates skipped, limit 30).',
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.create': classified(
+    'session',
+    "Create one of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.update': classified(
+    'session',
+    "Edit the display of one of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.swap': classified(
+    'session',
+    "Swap the positions of two of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
+  'DashboardWidgetsController.remove': classified(
+    'session',
+    "Delete one of the caller's own dashboard widgets (tenant and user scoped).",
+    BACK_OFFICE_TECH_ACCOUNTING,
+  ),
   'CustomFieldsController.listDefinitions': op(
     'custom_field.definition.read',
     BACK_OFFICE_DEMO,
@@ -462,6 +492,21 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'OnlineBookingRequestsController.list': op(
+    'online_booking.request.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRequestsController.summary': op(
+    'online_booking.request.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRequestsController.match': op(
+    'online_booking.request.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRequestsController.history': op(
     'online_booking.request.read',
     BACK_OFFICE,
     'site',

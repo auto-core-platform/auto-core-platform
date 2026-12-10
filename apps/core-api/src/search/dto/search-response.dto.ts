@@ -5,7 +5,10 @@ export class SearchResultDto {
   @ApiProperty({ enum: SEARCH_RESULT_TYPES })
   type!: SearchResultType;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    description:
+      'Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77).',
+  })
   id!: string;
 
   @ApiProperty()
@@ -25,10 +28,37 @@ export class SearchResultDto {
   score!: number;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'True for a similarity hit (probable typo), ranked after all exact hits.',
+  })
+  fuzzy?: true;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description: 'Owning site for site-scoped types.',
   })
   siteId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Parts only: available quantity at the active site, without staging totes and transit.',
+  })
+  availableQuantity?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Parts only: bin with the most available stock at the active site.',
+  })
+  binLocation?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Parts only: open quantity on order or in transit to the active site.',
+  })
+  onOrderQuantity?: number;
 }
 
 export class SearchGroupDto {

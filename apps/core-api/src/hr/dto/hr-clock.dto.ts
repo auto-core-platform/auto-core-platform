@@ -67,6 +67,30 @@ export class AttendanceEventResponseDto {
   needsReview!: boolean;
 }
 
+export class AttendanceDaySummaryDto {
+  @ApiProperty({ description: 'Minutes worked (CLOCK_IN intervals)' })
+  workMinutes!: number;
+
+  @ApiProperty({ description: 'Minutes on break (PAUSE intervals)' })
+  pauseMinutes!: number;
+
+  @ApiProperty({
+    description: 'Minutes at the doctor (DOCTOR intervals), shown separately',
+  })
+  doctorMinutes!: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Start of the running work interval when clocked in today',
+  })
+  runningSince!: Date | null;
+
+  @ApiProperty({ description: 'More than 6 h worked and no break recorded' })
+  breakMissing!: boolean;
+}
+
 export class ClockResponseDto {
   @ApiProperty()
   timezone!: string;
@@ -82,6 +106,9 @@ export class ClockResponseDto {
 
   @ApiProperty({ type: [AttendanceEventResponseDto] })
   todayEvents!: AttendanceEventResponseDto[];
+
+  @ApiProperty({ type: AttendanceDaySummaryDto })
+  summary!: AttendanceDaySummaryDto;
 }
 
 export class PunchResponseDto {
@@ -124,6 +151,13 @@ export class HrMeResponseDto {
 
   @ApiProperty()
   remainingLeaveMinutes!: number;
+
+  @ApiProperty({
+    description:
+      'Average working minutes per workday of the current work schedule (480 without one); basis for showing leave minutes as days.',
+    example: 480,
+  })
+  averageWorkdayMinutes!: number;
 
   @ApiProperty()
   timezone!: string;

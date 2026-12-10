@@ -23,7 +23,7 @@ import { validateStockPrepVehicle } from './workshop-intake-vehicle.helpers.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
 import {
   assertCanCreatePickerlOrder,
-  PICKERL_TASK_TITLE,
+  pickerlOrderMatch,
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
@@ -36,12 +36,24 @@ import {
 export function validateCreateOrderInput(
   dto: CreateWorkshopOrderDto,
   isScheduled: boolean,
+  omitIntakeValues = false,
 ): void {
+  // A phone-booked §57a order is opened before the car is there: the real intake records km and fuel.
+  // An estimate-only order (AUT-1918) has no intake at all.
+  if (isScheduled || dto.createPickerlTask || omitIntakeValues) {
+    return;
+  }
+  // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
+  const fuelLevelRequired = dto.purpose !== WorkshopOrderPurpose.STOCK_PREP;
   if (
-    !isScheduled &&
-    (dto.odometer === undefined || dto.fuelLevel === undefined)
+    dto.odometer === undefined ||
+    (fuelLevelRequired && dto.fuelLevel === undefined)
   ) {
-    throw new BadRequestException('odometer and fuelLevel are required');
+    throw new BadRequestException(
+      fuelLevelRequired
+        ? 'odometer and fuelLevel are required'
+        : 'odometer is required',
+    );
   }
 }
 
@@ -147,10 +159,51 @@ export async function findPickerlDuplicate(
       site_id: siteId,
       vehicle_id: dto.vehicleId,
       status: { in: LIVE_ORDER_STATUSES },
-      tasks: { some: { title: PICKERL_TASK_TITLE } },
+      ...pickerlOrderMatch(tenantId),
     },
     include: ORDER_WITH_RELATIONS,
   });
+}
+
+/**
+ * A live §57a order for this vehicle at another site the caller may use. Creating a second one needs an explicit
+ * confirmation (`confirmPickerlOtherSite`); without it the request is rejected with the existing order named.
+ */
+export async function assertNoPickerlOrderAtOtherSite(
+  services: Pick<WorkshopIntakeServices, 'prisma' | 'siteContext'>,
+  tenantId: string,
+  siteId: string,
+  dto: CreateWorkshopOrderDto,
+): Promise<void> {
+  if (!dto.createPickerlTask || dto.confirmPickerlOtherSite) {
+    return;
+  }
+  const authorizedSiteIds = (
+    await services.siteContext.listAuthorizedSiteIds()
+  ).filter((id) => id !== siteId);
+  if (authorizedSiteIds.length === 0) {
+    return;
+  }
+  const other = await services.prisma.workshopOrder.findFirst({
+    where: {
+      tenant_id: tenantId,
+      site_id: { in: authorizedSiteIds },
+      vehicle_id: dto.vehicleId,
+      status: { in: LIVE_ORDER_STATUSES },
+      ...pickerlOrderMatch(tenantId),
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, order_number: true, site: { select: { name: true } } },
+  });
+  if (other) {
+    throw new ConflictException({
+      code: 'PICKERL_ORDER_AT_OTHER_SITE',
+      message: 'A §57a order for this vehicle is already open at another site.',
+      orderId: other.id,
+      orderNumber: other.order_number,
+      siteName: other.site?.name ?? '',
+    });
+  }
 }
 
 /**
@@ -233,6 +286,7 @@ export async function executeCreateWorkshopOrder(
   dto: CreateWorkshopOrderDto,
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
   expectedSiteId?: string,
+  omitIntakeValues = false,
 ): Promise<WorkshopOrderWithRelations> {
   const tenantId = await services.tenantContext.getTenantId();
   const siteId = await authorizeAndResolveCreateSite(
@@ -243,7 +297,7 @@ export async function executeCreateWorkshopOrder(
   const purpose = dto.purpose ?? WorkshopOrderPurpose.CUSTOMER_REPAIR;
   const isScheduled = dto.status === WorkshopOrderStatus.SCHEDULED;
 
-  validateCreateOrderInput(dto, isScheduled);
+  validateCreateOrderInput(dto, isScheduled, omitIntakeValues);
   const { vehicle, customer } = await validateCreatePrerequisites(
     services.prisma,
     tenantId,
@@ -297,6 +351,8 @@ export async function executeCreateWorkshopOrder(
     );
     return existingPickerlOrder;
   }
+
+  await assertNoPickerlOrderAtOtherSite(services, tenantId, siteId, dto);
 
   try {
     const traceId = services.requestContext.getTraceId();

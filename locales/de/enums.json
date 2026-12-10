@@ -1,5 +1,11 @@
 {
   "status": {
+    "KVA_DRAFT": "KVA Entwurf",
+    "KVA_PENDING": "KVA ausstehend",
+    "KVA_APPROVED": "KVA freigegeben",
+    "KVA_DECLINED": "KVA abgelehnt",
+    "KVA_EXPIRED": "KVA abgelaufen",
+    "KVA_DEVIATES": "KVA weicht ab",
     "DRAFT": "Entwurf",
     "RESTRICTED": "Eingeschränkt",
     "SUBMITTED_EXTERNALLY": "Extern eingereicht",
@@ -83,6 +89,7 @@
     "NO_SHOW": "Nicht erschienen",
     "OK": "OK",
     "DUE_SOON": "Bald fällig",
+    "IN_GRACE": "In Nachfrist",
     "OVERDUE": "Überfällig",
     "START_MISSED": "Start verpasst",
     "UNKNOWN": "Unbekannt",
@@ -133,7 +140,9 @@
     "NOT_FOUND": "Nicht gefunden",
     "INVALID": "Ungültig",
     "OPEN": "Offen",
-    "COUNTING": "In Zählung"
+    "COUNTING": "In Zählung",
+    "ALL": "Alle",
+    "PURCHASE_DRAFT": "Ankauf-Entwurf"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"
@@ -478,7 +487,8 @@
     "ADMIN": "Administrator",
     "TECH": "Mechaniker",
     "SALES": "Verkauf",
-    "ACCOUNTING": "Buchhaltung"
+    "ACCOUNTING": "Buchhaltung",
+    "DEMO": "Demo"
   },
   "vehiclePartyRole": {
     "OWNER": "Halter",
@@ -540,10 +550,24 @@
     "WARNING": "Warnung",
     "SERVICE_DUE": "Service fällig"
   },
+  "vehicleNoticeResolutionReason": {
+    "OTHER_DEALER": "Bei anderem Händler erledigt",
+    "VEHICLE_SOLD": "Fahrzeug verkauft/exportiert",
+    "NOT_AFFECTED": "Nicht betroffen laut Hersteller",
+    "CUSTOMER_DECLINED": "Kunde lehnt ab",
+    "OTHER": "Sonstiges"
+  },
   "vehicleNoticeStatus": {
     "OPEN": "Offen",
     "DONE": "Erledigt",
     "DISMISSED": "Verworfen"
+  },
+  "pickerlStatus": {
+    "OK": "OK",
+    "DUE_SOON": "Bald fällig",
+    "IN_GRACE": "In Nachfrist",
+    "OVERDUE": "Abgelaufen",
+    "UNKNOWN": "Unbekannt"
   },
   "customerType": {
     "PRIVATE": "Privat",

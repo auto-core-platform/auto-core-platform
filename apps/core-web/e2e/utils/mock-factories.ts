@@ -9,6 +9,7 @@
  * the relevant factory here so that mock data never drifts from the real API shape.
  */
 
+import type { components } from '../../src/api/generated/openapi';
 import type { InventoryCount, InventoryCountLine } from '../../src/api/inventory-counts';
 import type { StockTransfer } from '../../src/api/stock-transfers';
 
@@ -66,6 +67,9 @@ type MockVendorShape = {
   address: string | null;
   account_number: string;
   supportedBrands: MockBrand[];
+  payment_term_days?: number | null;
+  skonto_days?: number | null;
+  skonto_percent?: string | null;
 };
 
 export const createMockVehicle = (overrides: Partial<MockVehicle> = {}): MockVehicle => ({
@@ -103,6 +107,8 @@ type MockVehicleStockRow = {
   inventory_role: string;
   mileage: number | null;
   draft_purchase_id?: string | null;
+  purchase_number?: string | null;
+  created_at?: string | null;
 };
 
 export const createMockVehicleStockRow = (
@@ -277,6 +283,7 @@ type MockInventoryItem = {
   price: number;
   stock_quantity: number;
   quantity_available: number;
+  unit?: string;
 };
 
 export const createMockInventoryItem = (
@@ -304,6 +311,8 @@ type MockPurchaseOrder = {
   vendor_id: string;
   vendor: MockVendorShape;
   items: unknown[];
+  expected_delivery_date: string | null;
+  sent_at: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -317,6 +326,8 @@ export const createMockPurchaseOrder = (
   vendor_id: 'vendor-123',
   vendor: createMockVendor(),
   items: [],
+  expected_delivery_date: null,
+  sent_at: null,
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
   ...overrides,
@@ -328,10 +339,13 @@ export const createMockPurchaseOrder = (
 
 type MockPurchaseBill = {
   id: string;
+  invoice_number?: string | null;
   vendor_invoice_number: string;
   status: string;
   invoice_date: string;
   due_date: string;
+  skonto_deadline?: string | null;
+  skonto_percent?: string | null;
   total_amount: string;
   lines: unknown[];
   vendor_id: string;
@@ -560,7 +574,7 @@ export const createMockRevenueGroup = (
 type MockEmployee = {
   id: string;
   name: string;
-  role: 'MECHANIC' | 'SERVICE_ADVISOR' | 'PARTS_CLERK';
+  role: components['schemas']['EmployeeRole'];
   isActive: boolean;
   sortOrder: number;
   createdAt: string;
@@ -667,11 +681,13 @@ export const createMockStockTransfer = (
   status: 'REQUESTED',
   version: 1,
   requestedByUserId: 'user-1',
+  requestedByMe: false,
   approvedByUserId: null,
   shippedByUserId: null,
   receivedByUserId: null,
   rejectReason: null,
   cancelReason: null,
+  returnReason: null,
   createdAt: '2026-09-17T10:00:00.000Z',
   updatedAt: '2026-09-17T10:00:00.000Z',
   lines: [
@@ -868,6 +884,8 @@ export const createMockLegalEntity = (
 
 type MockCreditNote = {
   id: string;
+  customerName?: string | null;
+  originalInvoiceNumber?: string | null;
   originalInvoiceId: string;
   status: 'DRAFT' | 'FINALIZED' | 'VOID';
   creditNumber: string | null;
@@ -1177,5 +1195,36 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
     paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'],
   },
   tyre_report: null,
+  decision: null,
+  ...overrides,
+})
+
+export type MockInvoiceDraftItem = {
+  id: string
+  description: string
+  quantity: string
+  unit_price: string
+  tax_rate: string
+  line_total: string
+}
+
+/** A DRAFT sales invoice as the editor loads it (`/api/sales/invoices/:id`). */
+export const createMockInvoiceDraft = (
+  overrides: Partial<{ id: string; items: MockInvoiceDraftItem[] }> = {},
+) => ({
+  id: 'inv-draft-1',
+  status: 'DRAFT',
+  sales_order_id: 'so-draft-1',
+  customer_id: 'cust-draft-1',
+  customer: { id: 'cust-draft-1', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', email: 'jane@example.com', block_level: 'NONE' },
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '100.00',
+  total_tax: '20.00',
+  total_gross: '120.00',
+  items: [
+    { id: 'line-1', description: 'Bremsbeläge vorne', quantity: '2', unit_price: '50.5', tax_rate: '20', line_total: '101' },
+    { id: 'line-2', description: 'Arbeitszeit', quantity: '1', unit_price: '80', tax_rate: '20', line_total: '80' },
+  ],
   ...overrides,
 })

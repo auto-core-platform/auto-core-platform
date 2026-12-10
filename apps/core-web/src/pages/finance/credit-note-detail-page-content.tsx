@@ -21,6 +21,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
 import {
   CreditedLinesCard,
   CreditNoteDialogs,
@@ -210,6 +211,8 @@ export default function CreditNoteDetailPage() {
           />
         }
       />
+
+      <CustomerCreditNotice amount={originalInvoice?.customer_credit_amount} className='mt-6' />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">

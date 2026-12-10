@@ -93,6 +93,7 @@ export class ScannerTransferService {
             toLocationId: to.id,
             quantity,
             setAsDefault: input.setAsDefault,
+            requireWholeUnits: true,
           },
           tx,
         ),
