@@ -29,9 +29,9 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
       title={title}
       className="flex flex-col gap-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs shadow-sm transition hover:border-muted-foreground/40 hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <span className="truncate font-medium text-foreground">{order.orderNumber}</span>
+      <span className="break-all font-medium text-foreground">{order.orderNumber}</span>
       <span className="flex items-center justify-between gap-2 text-muted-foreground">
-        <span className="truncate">{order.plate ?? t('capacity.chip.noPlate')}</span>
+        <span className="break-words">{order.plate ?? t('capacity.chip.noPlate')}</span>
         <span className="shrink-0 tabular-nums text-muted-foreground">
           {formatHours(order.plannedLaborHours)}
         </span>

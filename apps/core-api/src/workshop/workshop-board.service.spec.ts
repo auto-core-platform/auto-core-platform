@@ -19,10 +19,14 @@ describe('WorkshopBoardService.getBoardActive', () => {
   const start = new Date('2026-12-07T07:00:00.000Z');
   const end = new Date('2026-12-07T09:00:00.000Z');
 
-  function build(findMany: jest.Mock) {
+  function build(
+    findMany: jest.Mock,
+    laborFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
+  ) {
     const prisma = {
       workshopOrder: { findMany },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: laborFindMany },
       inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
       catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
     };
@@ -32,7 +36,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       SETTINGS as never,
     );
-    return { service, findMany };
+    return { service, findMany, laborFindMany };
   }
 
   const baseOrder = {
@@ -75,6 +79,101 @@ describe('WorkshopBoardService.getBoardActive', () => {
       site_id: 'site-1',
     });
   });
+
+  it('adds the running mechanic, start and pause reason per task (tenant scoped)', async () => {
+    const since = new Date('2026-12-07T07:12:00.000Z');
+    const task = (id: string, status: string) => ({
+      id,
+      title: id,
+      status,
+      mechanic_id: null,
+      line_items: [],
+    });
+    const { service, laborFindMany } = build(
+      jest.fn().mockResolvedValue([
+        {
+          ...baseOrder,
+          scheduled_start_at: null,
+          scheduled_end_at: null,
+          tasks: [
+            task('t1', 'IN_PROGRESS'),
+            task('t2', 'PAUSED'),
+            task('t3', 'NOT_STARTED'),
+          ],
+        },
+      ]),
+      jest.fn().mockResolvedValue([
+        {
+          workshop_task_id: 't1',
+          started_at: since,
+          ended_at: null,
+          pause_reason: null,
+          employee: { name: 'Lukas' },
+        },
+        {
+          workshop_task_id: 't2',
+          started_at: since,
+          ended_at: new Date('2026-12-07T08:00:00.000Z'),
+          pause_reason: 'WAITING_PARTS',
+          employee: { name: 'Lukas' },
+        },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    const [t1, t2, t3] = result.data[0].tasks;
+    expect(t1).toMatchObject({
+      runningSince: since,
+      runningMechanicName: 'Lukas',
+      pauseReason: null,
+    });
+    expect(t2).toMatchObject({
+      runningSince: null,
+      pauseReason: 'WAITING_PARTS',
+    });
+    expect(t3).toMatchObject({ runningSince: null, pauseReason: null });
+    expect(laborFindMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+    });
+  });
+
+  it.each([
+    ['IN_PROGRESS', 'OTHER', 'OTHER'],
+    ['IN_PROGRESS', 'AUTO_SHIFT_CLOSE', 'AUTO_SHIFT_CLOSE'],
+    ['WAITING_CUSTOMER', 'WAITING_CUSTOMER', 'WAITING_CUSTOMER'],
+    ['DONE', 'OTHER', null],
+    ['NOT_STARTED', 'OTHER', null],
+  ])(
+    'task status %s with closed entry reason %s gives pauseReason %s',
+    async (status, reason, expected) => {
+      const { service } = build(
+        jest.fn().mockResolvedValue([
+          {
+            ...baseOrder,
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+            tasks: [
+              { id: 't1', title: 't1', status, mechanic_id: null, line_items: [] },
+            ],
+          },
+        ]),
+        jest.fn().mockResolvedValue([
+          {
+            workshop_task_id: 't1',
+            started_at: start,
+            ended_at: end,
+            pause_reason: reason,
+            employee: { name: 'Lukas' },
+          },
+        ]),
+      );
+
+      const result = await service.getBoardActive();
+
+      expect(result.data[0].tasks[0].pauseReason).toBe(expected);
+    },
+  );
 
   it('returns null for unplanned orders', async () => {
     const { service } = build(
@@ -258,6 +357,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
     const part = { ...labor(9), type: 'PART', item_no: 'P1' };
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -421,6 +521,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
     const prisma = {
       workshopOrder: { findMany: jest.fn().mockResolvedValue([order('o1', over)]) },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+      laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
       catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
     };
