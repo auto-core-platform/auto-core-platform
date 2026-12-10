@@ -346,4 +346,60 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       .set('Authorization', `Bearer ${techToken}`)
       .expect(403);
   });
+
+  it('keeps the entry with an empty actor when its member is removed from the tenant', async () => {
+    const leaverUid = `e2e-leaver-follow-up-${Date.now()}`;
+    const leaver = await prisma.user.create({
+      data: { firebaseUid: leaverUid, email: `${leaverUid}@test.local` },
+    });
+    await seedTestTenantMember(prisma, {
+      tenantId,
+      userId: leaver.id,
+      role: 'SALES',
+    });
+    const scoped = createTenantAwarePrisma(prisma, tenantId);
+    await scoped.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: leaver.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    await prisma.user.update({
+      where: { id: leaver.id },
+      data: { active_site_id: siteId },
+    });
+    const leaverToken = app.get(AuthService).createTestToken({
+      sub: leaverUid,
+      email: leaver.email,
+      tenantId,
+      role: 'SALES',
+    });
+    await record(
+      { subject_id: saleIds[2], outcome: 'NO_ANSWER' },
+      leaverToken,
+    ).expect(201);
+    const member = await scoped.tenantMember.findFirstOrThrow({
+      where: { tenant_id: tenantId, user_id: leaver.id },
+    });
+
+    // The actor FK nulls only `actor_member_id`; `tenant_id` is NOT NULL and must survive the member delete.
+    await request(app.getHttpServer())
+      .delete(`/api/tenant-members/${member.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
+
+    const history = await request(app.getHttpServer())
+      .get(
+        `/api/follow-ups?subject_type=GEWAEHRLEISTUNG_SALE&subject_id=${saleIds[2]}`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(history.body.data).toHaveLength(1);
+    expect(history.body.data[0]).toMatchObject({
+      outcome: 'NO_ANSWER',
+      actor_name: null,
+    });
+  });
 });

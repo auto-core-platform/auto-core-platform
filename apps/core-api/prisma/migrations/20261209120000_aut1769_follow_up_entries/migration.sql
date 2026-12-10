@@ -43,4 +43,5 @@ ALTER TABLE "follow_up_entries" ADD CONSTRAINT "follow_up_entries_tenant_id_fkey
 ALTER TABLE "follow_up_entries" ADD CONSTRAINT "follow_up_entries_tenant_id_vehicle_sale_id_fkey" FOREIGN KEY ("tenant_id", "vehicle_sale_id") REFERENCES "vehicle_sales"("tenant_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "follow_up_entries" ADD CONSTRAINT "follow_up_entries_tenant_id_actor_member_id_fkey" FOREIGN KEY ("tenant_id", "actor_member_id") REFERENCES "tenant_members"("tenant_id", "id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- Postgres 15 column-list ON DELETE SET NULL: tenant_id is NOT NULL and must stay (Prisma onDelete: SetNull cannot emit the column list; SQL is authoritative)
+ALTER TABLE "follow_up_entries" ADD CONSTRAINT "follow_up_entries_tenant_id_actor_member_id_fkey" FOREIGN KEY ("tenant_id", "actor_member_id") REFERENCES "tenant_members"("tenant_id", "id") ON DELETE SET NULL ("actor_member_id") ON UPDATE CASCADE;
