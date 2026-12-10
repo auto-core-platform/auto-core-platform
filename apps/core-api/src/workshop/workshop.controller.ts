@@ -11,6 +11,7 @@ import {
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   AssignBoardDto,
+  BoardActiveQueryDto,
   BoardActiveResponseDto,
   RegisterIntakeDto,
   WorkshopResourcesResponseDto,
@@ -61,9 +62,9 @@ export class WorkshopController {
 
   @Get('board/active')
   @ApiOkResponse({ type: BoardActiveResponseDto })
-  getBoardActive() {
+  getBoardActive(@Query() query: BoardActiveQueryDto) {
     this.logAction('getBoardActive');
-    return this.boardService.getBoardActive();
+    return this.boardService.getBoardActive(query.date);
   }
 
   @Patch('board/assign')

@@ -556,6 +556,110 @@ describe('Workshop check-in (e2e)', () => {
     expect(signatureRow?.id).toBe(signatureId);
   });
 
+  it('AUT-1815: WHEN an order without km/fuel is checked in THEN the draft is empty, completing needs both and the order receives them', async () => {
+    const first = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { customer_id: true, site_id: true },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2019,
+        vin: `VIN-AUT1815-${Date.now()}`,
+        customer_id: first.customer_id,
+      },
+    });
+    const bareOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT1815-${Date.now()}`,
+        site_id: first.site_id,
+        customer_id: first.customer_id,
+        vehicle_id: vehicle.id,
+        status: 'INTAKE',
+      },
+    });
+    expect(bareOrder.odometer).toBeNull();
+    expect(bareOrder.fuel_level).toBeNull();
+    const base = `/api/workshop/orders/${bareOrder.id}/check-in`;
+
+    const createRes = await request(app.getHttpServer())
+      .post(base)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ id: '51500000-0000-4000-8000-000000001815' })
+      .expect(201);
+    expect(createRes.body.odometer).toBeNull();
+    expect(createRes.body.fuel_level).toBeNull();
+
+    const signatureId = '51500000-0000-4000-8000-000000001816';
+    const signatureBytes = await sharp({
+      create: {
+        width: 120,
+        height: 60,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 0 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const uploadRes = await request(app.getHttpServer())
+      .post(`${base}/media`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', String(createRes.body.revision))
+      .attach('file', signatureBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    expect(uploadRes.body.purpose).toBe('CHECK_IN_SIGNATURE');
+
+    const completeBody = (revision: number) => ({
+      expected_revision: revision,
+      signature_media_id: signatureId,
+      signed_by_name: 'Signer Example',
+      acknowledgement_version: 'check-in-signature-v1',
+      acknowledgement_locale: 'de',
+      acknowledged: true,
+    });
+    const draft = await request(app.getHttpServer())
+      .get(base)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const refused = await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(completeBody(draft.body.revision))
+      .expect(422);
+    expect(refused.body.code).toBe('CHECK_IN_VEHICLE_VALUES_REQUIRED');
+
+    const patched = await request(app.getHttpServer())
+      .patch(base)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: draft.body.revision,
+        odometer: 87000,
+        fuel_level: 25,
+      })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`${base}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(completeBody(patched.body.revision))
+      .expect(200);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: bareOrder.id, tenant_id: tenantId },
+    });
+    expect(stored.odometer).toBe(87000);
+    expect(stored.fuel_level).toBe(25);
+  });
+
   it('returns 200 with JSON null and application/json when an in-tenant order has no check-in', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/workshop/orders/${otherOrderId}/check-in`)

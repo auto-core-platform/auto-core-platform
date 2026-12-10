@@ -34,6 +34,29 @@ describe('CreateWorkshopOrderDto', () => {
     expect(errors.some((error) => error.property === 'status')).toBe(true);
   });
 
+  it('accepts a §57a order without odometer and fuel level', async () => {
+    const dto = plainToInstance(CreateWorkshopOrderDto, {
+      vehicleId,
+      customerId,
+      createPickerlTask: true,
+    });
+
+    await expect(validate(dto)).resolves.toEqual([]);
+  });
+
+  it('still rejects an invalid odometer on a §57a order', async () => {
+    const dto = plainToInstance(CreateWorkshopOrderDto, {
+      vehicleId,
+      customerId,
+      createPickerlTask: true,
+      odometer: -5,
+    });
+
+    const errors = await validate(dto);
+
+    expect(errors.some((error) => error.property === 'odometer')).toBe(true);
+  });
+
   it('accepts a stock prep without a fuel level', async () => {
     const dto = plainToInstance(CreateWorkshopOrderDto, {
       vehicleId,

@@ -51,24 +51,24 @@ describe('warranty due list state (AUT-963)', () => {
   })
 
   it('WHEN the default order is shown THEN blocks load in cursor mode for the window and a capped count is read', async () => {
-    const { result } = renderHook(() => useGewaehrleistungDueListState(60, {}), { wrapper: wrapper() })
+    const { result } = renderHook(() => useGewaehrleistungDueListState(60, 'ACTIVE', {}), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.rows).toEqual([{ id: 'sale-1' }]))
     expect(result.current.infinite).toBe(true)
     const list = vi.mocked(fetchWithAuth).mock.calls.map(urlOf).find((url) => url.pathname === '/api/vehicle-stock/gewaehrleistung-due')
-    expect(Object.fromEntries(list?.searchParams ?? [])).toEqual({ pagination: 'cursor', limit: '50', endsWithinDays: '60' })
+    expect(Object.fromEntries(list?.searchParams ?? [])).toEqual({ pagination: 'cursor', limit: '50', endsWithinDays: '60', followUpStand: 'ACTIVE' })
     await waitFor(() => {
       const count = vi
         .mocked(fetchWithAuth)
         .mock.calls.map(urlOf)
         .find((url) => url.pathname === '/api/vehicle-stock/gewaehrleistung-due/capped-count')
-      expect(Object.fromEntries(count?.searchParams ?? [])).toEqual({ endsWithinDays: '60' })
+      expect(Object.fromEntries(count?.searchParams ?? [])).toEqual({ endsWithinDays: '60', followUpStand: 'ACTIVE' })
     })
   })
 
   it('WHEN the end-day column is sorted descending THEN the cursor list carries the API sort', async () => {
     const { result } = renderHook(
-      () => useGewaehrleistungDueListState(30, { sortField: 'warrantyEnds', sortDirection: 'desc' }),
+      () => useGewaehrleistungDueListState(30, 'ACTIVE', { sortField: 'warrantyEnds', sortDirection: 'desc' }),
       { wrapper: wrapper() },
     )
 
@@ -80,13 +80,21 @@ describe('warranty due list state (AUT-963)', () => {
     })
   })
 
+  it('WHEN a stand is chosen THEN the cursor list and its count carry it', async () => {
+    const { result } = renderHook(() => useGewaehrleistungDueListState(30, 'DONE', {}), { wrapper: wrapper() })
+
+    await waitFor(() => expect(result.current.rows).toEqual([{ id: 'sale-1' }]))
+    const list = vi.mocked(fetchWithAuth).mock.calls.map(urlOf).find((url) => url.pathname === '/api/vehicle-stock/gewaehrleistung-due')
+    expect(list?.searchParams.get('followUpStand')).toBe('DONE')
+  })
+
   it('WHEN a search is active THEN the unpaged list loads and nothing asks for a cursor', async () => {
-    const { result } = renderHook(() => useGewaehrleistungDueListState(30, { search: 'golf' }), { wrapper: wrapper() })
+    const { result } = renderHook(() => useGewaehrleistungDueListState(30, 'ACTIVE', { search: 'golf' }), { wrapper: wrapper() })
 
     await waitFor(() => expect(result.current.rows).toEqual([{ id: 'sale-unpaged' }]))
     expect(result.current.infinite).toBe(false)
     const urls = vi.mocked(fetchWithAuth).mock.calls.map(urlOf)
     expect(urls.every((url) => !url.searchParams.has('pagination') && !url.pathname.endsWith('capped-count'))).toBe(true)
-    expect(Object.fromEntries(urls[0].searchParams)).toEqual({ endsWithinDays: '30' })
+    expect(Object.fromEntries(urls[0].searchParams)).toEqual({ endsWithinDays: '30', followUpStand: 'ACTIVE' })
   })
 })

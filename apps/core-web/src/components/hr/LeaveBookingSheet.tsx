@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/sheet'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
 import { LeaveBookingPreview, useLeaveBookingPreview } from '@/components/hr/LeaveBookingPreview'
-import { LeaveMissingHolidaysHint } from '@/components/hr/LeaveMissingHolidaysHint'
+import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { useLeavePlannedOrders } from './useLeavePlannedOrders'
@@ -393,7 +393,7 @@ function LeaveBookingForm({
       <LeaveBookingPreview state={previewState} />
 
       <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
-      <LeaveMissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
+      <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
       <LeavePlannedOrdersHint conflicts={conflicts} />
 
       <div className='space-y-2'>

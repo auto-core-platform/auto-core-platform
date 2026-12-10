@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { useMySites, useSetActiveSite } from '@/api/sites'
+import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
@@ -17,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
+import { CapacityWeekView } from '@/components/workshop/capacity/CapacityWeekView'
 import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
 import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
 
@@ -28,6 +29,11 @@ function CapacityOverbookedInfoPopover() {
         {t('capacity.page.overbookedHint')}
       </InfoHint>
   )
+}
+
+function CapacityHolidaysHint({ weekStart }: { weekStart: string | undefined }) {
+  if (!weekStart) return null
+  return <MissingHolidaysHint variant="openDays" startOn={weekStart} endOn={addLocalDays(weekStart, 6)} />
 }
 
 export default function WorkshopCapacityPage() {
@@ -110,6 +116,8 @@ export default function WorkshopCapacityPage() {
         <CapacityOverbookedInfoPopover />
       </div>
 
+      <CapacityHolidaysHint weekStart={shownWeekStart} />
+
       {capacity.isError && !week ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
           <p>{t('capacity.page.loadError')}</p>
@@ -137,7 +145,7 @@ export default function WorkshopCapacityPage() {
           aria-busy={capacity.isPlaceholderData}
           className={capacity.isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
         >
-          <CapacityWeekGrid week={week} />
+          <CapacityWeekView week={week} />
         </div>
         </>
       )}

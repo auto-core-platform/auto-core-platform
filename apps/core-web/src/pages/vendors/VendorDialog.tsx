@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { VendorDuplicateHint } from './vendor-duplicate'
 
 interface VendorDialogProps {
     open: boolean
@@ -83,6 +84,7 @@ export function VendorDialog({ open, onOpenChange, onCreate }: VendorDialogProps
                             required
                         />
                     </div>
+                    <VendorDuplicateHint name={name} email={email} />
                     <div className="grid gap-2">
                         <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
                         <Input
