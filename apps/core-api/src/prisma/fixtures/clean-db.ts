@@ -443,6 +443,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.pickerlContactLog.deleteMany(),
   },
   {
+    table: 'pickerl_hidden_vehicles',
+    clean: (p) => p.pickerlHiddenVehicle.deleteMany(),
+  },
+  {
     table: 'customer_dunning_blocks',
     clean: (p) => p.customerDunningBlock.deleteMany(),
   },
