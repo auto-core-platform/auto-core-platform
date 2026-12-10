@@ -6336,14 +6336,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         ]
       },
       "odometer": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "fuel_level": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "reported_issue": {
         "type": [
@@ -8416,14 +8430,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               ]
             },
             "odometer": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "fuel_level": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "reported_issue": {
               "type": [
@@ -16628,14 +16656,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         ]
       },
       "odometer": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "fuel_level": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "reported_issue": {
         "type": [
@@ -19742,14 +19784,28 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               ]
             },
             "odometer": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "fuel_level": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9007199254740991
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "reported_issue": {
               "type": [

@@ -285,6 +285,11 @@ export function canDeleteVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.delete')
 }
 
+/** The data import lives in the admin-only settings tab; offer its entry points only to members who can open it (AUT-1844). */
+export function canOpenDataImport(access: Access | null | undefined): boolean {
+  return can(access, 'member.update')
+}
+
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
 export function canWriteTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.update')

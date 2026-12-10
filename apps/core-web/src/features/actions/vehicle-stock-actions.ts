@@ -252,6 +252,33 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
   return { back, listing, stockPrep, sell }
 }
 
+export type VehicleStockReservationActionContext = {
+  reserve: () => void
+  change: () => void
+  release: () => void
+}
+
+/** Reservation buttons of the stock detail; the panel asks for confirmation before it changes or releases. */
+export function createVehicleStockReservationActions(t: TFunction<'vehicleStock'>) {
+  const make = (
+    id: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockReservationActionContext>['id'],
+    label: string,
+    key: keyof VehicleStockReservationActionContext,
+  ): EntityActionDefinition<VehicleStockDetailRecord, VehicleStockReservationActionContext> => ({
+    id,
+    kind: 'run',
+    label,
+    isAllowed: canOpenVehicleStock,
+    isEnabled: () => true,
+    run: (_record, context) => context[key](),
+  })
+  return {
+    reserve: make(ENTITY_ACTION_IDS.vehicleStockReserve, t('reservation.reserve'), 'reserve'),
+    change: make(ENTITY_ACTION_IDS.vehicleStockReserveChange, t('reservation.change'), 'change'),
+    release: make(ENTITY_ACTION_IDS.vehicleStockReserveRelease, t('reservation.release'), 'release'),
+  }
+}
+
 export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
   const back: EntityActionDefinition<VehiclePurchaseActionRecord, VehiclePurchaseActionContext> = {
     id: ENTITY_ACTION_IDS.vehiclePurchaseBack,
