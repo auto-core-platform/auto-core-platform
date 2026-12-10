@@ -141,9 +141,24 @@ type HistoryRow = WorkshopBookingRequest & {
   order: { id: string; order_number: string } | null;
 };
 
+/** A hold that ran out before the cron wrote it still reads as expired. */
+function historyOutcome(row: HistoryRow): {
+  status: BookingRequestHistoryItemDto['status'];
+  reason: WorkshopBookingRequestReason | null;
+} {
+  if (row.status === WorkshopBookingRequestStatus.HELD) {
+    return {
+      status: WorkshopBookingRequestStatus.EXPIRED,
+      reason: WorkshopBookingRequestReason.EXPIRED,
+    };
+  }
+  return {
+    status: row.status as BookingRequestHistoryItemDto['status'],
+    reason: row.reason,
+  };
+}
+
 function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
-  // A hold that ran out before the cron wrote it still reads as expired.
-  const lapsed = row.status === WorkshopBookingRequestStatus.HELD;
   return {
     id: row.id,
     customerName: row.customer_name,
@@ -152,10 +167,7 @@ function toHistoryItem(row: HistoryRow): BookingRequestHistoryItemDto {
     vehicleLabel: row.vehicle_label,
     appointmentTypeName: row.appointment_type.name,
     slotStartAt: row.scheduled_start_at?.toISOString() ?? null,
-    status: lapsed
-      ? WorkshopBookingRequestStatus.EXPIRED
-      : (row.status as BookingRequestHistoryItemDto['status']),
-    reason: lapsed ? WorkshopBookingRequestReason.EXPIRED : row.reason,
+    ...historyOutcome(row),
     decidedAt: (
       row.decided_at ??
       row.hold_expires_at ??
