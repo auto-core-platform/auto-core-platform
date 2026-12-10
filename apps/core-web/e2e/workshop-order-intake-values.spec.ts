@@ -15,8 +15,7 @@ function collectBrowserErrors(page: Page) {
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
   page.on('response', (response) => {
     const url = response.url()
-    // The estimate list is mocked as failing on purpose so the page stays deterministic.
-    if (response.status() >= 400 && url.includes('/api/workshop/orders') && !url.includes('/estimates')) {
+    if (response.status() >= 400 && url.includes('/api/workshop/orders')) {
       errors.push(`http ${response.status()}: ${url}`)
     }
   })
@@ -29,7 +28,10 @@ async function openOrder(page: Page, intake: { odometer: number | null; fuel_lev
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) =>
-    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Estimate unavailable' }) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+  )
+  await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
   for (const sub of ['mechanic-findings', 'communications']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) =>
@@ -53,6 +55,8 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     await expect(fuel).toContainText(DE_COMMON.placeholders.missing)
     await expect(mileage).not.toContainText('0 km')
     await expect(fuel).not.toContainText('0%')
+    await mileage.scrollIntoViewIfNeeded()
+    await expect(fuel).toBeInViewport()
     expect(browserErrors).toEqual([])
     await testInfo.attach('workshop-order-header-no-km-fuel-de-1280', {
       body: await page.screenshot(),
@@ -68,6 +72,8 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     const fuel = page.getByText(DE_WORKSHOP.orderHeader.fuel, { exact: true }).locator('xpath=..')
     await expect(mileage).toContainText('87.000')
     await expect(fuel).toContainText('25%')
+    await mileage.scrollIntoViewIfNeeded()
+    await expect(fuel).toBeInViewport()
     expect(browserErrors).toEqual([])
     await testInfo.attach('workshop-order-header-km-fuel-recorded-de-1280', {
       body: await page.screenshot(),
