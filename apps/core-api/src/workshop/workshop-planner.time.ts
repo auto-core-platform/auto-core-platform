@@ -121,3 +121,10 @@ export function isoMondayOnOrBefore(isoDate: string): string {
   const { year, month, day } = parseLocalDate(isoDate);
   return addIsoDays(isoDate, 1 - isoWeekdayFromUtcDate(year, month, day));
 }
+
+/** Monday of the shown week by default: on Saturday/Sunday the coming week. */
+export function upcomingIsoMonday(isoDate: string): string {
+  const { year, month, day } = parseLocalDate(isoDate);
+  const weekday = isoWeekdayFromUtcDate(year, month, day);
+  return addIsoDays(isoDate, weekday >= 6 ? 8 - weekday : 1 - weekday);
+}
