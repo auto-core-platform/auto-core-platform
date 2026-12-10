@@ -38,7 +38,7 @@ export function buildQuickAssignTargets(
 }
 
 /**
- * One column per active resource, plus "Unassigned" (no resource) and, only when needed,
+ * "Unassigned" (no resource) comes first so the distribution lane is always visible, then, only when needed,
  * "Reassign" for orders pointing at a resource that is not in the list (inactive, deleted or the
  * resource list failed to load). Every order lands in exactly one column.
  */
@@ -67,11 +67,11 @@ export function buildWorkshopBoardColumns(
   )
 
   return [
+    { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: unassignedOrders },
     ...(reassignOrders.length > 0
       ? [{ id: WORKSHOP_BOARD_REASSIGN_COLUMN_ID, label: reassignLabel, orders: reassignOrders }]
       : []),
     ...resourceCols,
-    { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: unassignedOrders },
   ]
 }
 

@@ -53,10 +53,7 @@ import {
   SendWorkshopEstimateVersionDto,
   WorkshopPdfGenerationResponseDto,
 } from './dto/index.js';
-import {
-  WorkshopEstimatePdfService,
-  type WorkshopEstimatePdfStream,
-} from './workshop-estimate-pdf.service.js';
+import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
 import {
   CreateWorkshopEstimateQuoteDto,
@@ -69,10 +66,12 @@ import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.serv
 import { WorkshopMechanicFindingListResponseDto } from './dto/workshop-mechanic-finding.dto.js';
 
 async function servePdfDownload(
-  load: Promise<WorkshopEstimatePdfStream>,
+  estimates: WorkshopEstimateService,
+  versionId: string,
   res: Response,
 ) {
-  const { stream, filename, contentType, contentLength } = await load;
+  const { stream, filename, contentType, contentLength } =
+    await estimates.getVersionPdf(versionId);
   const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
   res.set({
     'Content-Type': contentType,
@@ -256,7 +255,7 @@ export class WorkshopEstimateController {
     @Param('versionId', ParseUUIDPipe) versionId: string,
     @Res() res: Response,
   ) {
-    await servePdfDownload(this.estimates.getVersionPdf(versionId), res);
+    await servePdfDownload(this.estimates, versionId, res);
   }
 
   /** Watermarked HTML preview of a DRAFT. Read-only: nothing is stored or frozen, and no browser is involved. */
