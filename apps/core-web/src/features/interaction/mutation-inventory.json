@@ -717,6 +717,13 @@
       "serverConfirmedReason": "The daily rate drives the loaner cost proposed on return; the server validates write access and the value."
     },
     {
+      "operationId": "loaner.vehicle.delete",
+      "owningHook": "useDeleteLoanerVehicle",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Removing a loaner vehicle only succeeds on the server while it has no booking history; otherwise the server blocks it and the client shows that hint."
+    },
+    {
       "operationId": "tenant-member.resendInvite",
       "owningHook": "useResendTenantMemberInvite",
       "sourceFile": "api/tenant-members.ts",

@@ -13,6 +13,7 @@ import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/a
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
@@ -92,7 +93,8 @@ export default function LoanerVehiclesPage() {
   const { ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
   })
-  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet()
+  const fleetManagement = useLoanerFleetManagement()
+  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
@@ -317,7 +319,7 @@ export default function LoanerVehiclesPage() {
 
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
 
-  const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
+  const { fleetButtonProps, bookingButtonProps, getFleetRowActions } = useLoanerPageActions({
     bookingsData,
     overdueData,
     notPickedUpData,
@@ -326,6 +328,8 @@ export default function LoanerVehiclesPage() {
     selectedVehicle,
     cancelBooking: cancelBooking.mutateAsync,
     markNoShow: noShowBooking.mutateAsync,
+    updateVehicle: fleetManagement.updateVehicle,
+    openVehicleDialog: fleetManagement.openVehicleDialog,
     openAddVehicle: () => setAddVehicleOpen(true),
     openBooking: () => setBookingDialogOpen(true),
     openHandOver: openHandOverDialog,
@@ -364,7 +368,11 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
+        toolbarFilters={
+          <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
+        }
         rowBehaviour={{
+          getRowContextActions: (row) => getFleetRowActions(row),
           getRowAccessibleName: (row) => t('loaner.rowAria', { name: row.displayName }),
           onRowClick: (row) =>
             setSelectedVehicleId((current) => (current === row.id ? null : row.id)),
@@ -586,6 +594,13 @@ export default function LoanerVehiclesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LoanerFleetDialogs
+        dialog={fleetManagement.dialog}
+        fleet={fleetData}
+        bookings={bookingsData}
+        onClose={fleetManagement.closeDialog}
+      />
 
       <LoanerExtendDialog booking={extendBooking} onClose={() => setExtendBooking(null)} />
 

@@ -331,7 +331,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByRole('button', { name: 'Buchung' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toBeVisible()
     await testInfo.attach('loaner-sales-write-actions-de-desktop', {
       body: await page.screenshot(),
@@ -351,7 +351,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
     await expect(page.getByText('Golf Ersatz').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Buchung' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true })).toHaveCount(0)
     await expect(page.getByRole('textbox', { name: 'Tagessatz' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
     await testInfo.attach('loaner-read-only-no-write-actions-de-375', {
@@ -400,7 +400,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByRole('heading', { name: 'Ersatzfahrzeuge', exact: true })).toBeVisible()
     await expect(corePage.createButton).toBeVisible()
     await expect(page.getByRole('table')).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'Golf Ersatz' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
   })
 
   test('renders fleet rows as cards at 375px', async ({ page }) => {
@@ -814,7 +814,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await setupLoanerRoutes(page)
     await page.goto('/workshop/loaner-vehicles')
 
-    await expect(page.getByRole('cell', { name: 'Golf Ersatz' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
     await expect(page.getByText('Nicht abgeholt', { exact: true })).toHaveCount(0)
     await testInfo.attach('not-picked-up-empty-de', {
       body: await page.screenshot(),
@@ -1336,6 +1336,252 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
   })
 
+  test.describe('fleet maintenance (AUT-2008)', () => {
+    type FleetVehicle = (typeof mockFleet)[number] & Record<string, unknown>
+
+    /** A stateful fleet: PATCH merges into the vehicle, DELETE removes it, GET honours includeInactive. */
+    async function mockManagedFleet(page: Page, options: { deleteStatus?: number; bookings?: unknown[] } = {}) {
+      const fleet: FleetVehicle[] = mockFleet.map((vehicle) => ({ ...vehicle }))
+      const requests: { patch: Record<string, unknown>[]; deletes: number; listQueries: string[] } = {
+        patch: [],
+        deletes: 0,
+        listQueries: [],
+      }
+      await setupLoanerRoutes(page)
+      if (options.bookings) await mockBookingsList(page, options.bookings)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'GET') {
+          await route.fallback()
+          return
+        }
+        const url = new URL(route.request().url())
+        requests.listQueries.push(url.search)
+        const includeInactive = url.searchParams.get('includeInactive') === 'true'
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: fleet.filter((vehicle) => includeInactive || vehicle.active) }),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'), async (route) => {
+        const url = new URL(route.request().url())
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            from: url.searchParams.get('from') ?? '',
+            to: url.searchParams.get('to') ?? '',
+            asOf: new Date().toISOString(),
+            data: fleet
+              .filter((vehicle) => vehicle.active)
+              .map((vehicle) => ({ vehicle, available: vehicle.status === 'AVAILABLE' })),
+          }),
+        })
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1'), async (route) => {
+        const method = route.request().method()
+        if (method === 'PATCH') {
+          const body = route.request().postDataJSON() as Record<string, unknown>
+          requests.patch.push(body)
+          Object.assign(fleet[0], body)
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fleet[0]) })
+          return
+        }
+        if (method === 'DELETE') {
+          requests.deletes += 1
+          if (options.deleteStatus) {
+            await route.fulfill({
+              status: options.deleteStatus,
+              contentType: 'application/json',
+              body: JSON.stringify({ statusCode: options.deleteStatus, code: 'LOANER_FLEET_DELETE_BLOCKED', message: 'blocked' }),
+            })
+            return
+          }
+          fleet.splice(0, 1)
+          await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'loaner-1', deleted: true }) })
+          return
+        }
+        await route.fallback()
+      })
+      return requests
+    }
+
+    async function openRowMenu(page: Page) {
+      await page.getByRole('button', { name: 'Aktionen für Ersatzfahrzeug Golf Ersatz' }).click()
+    }
+
+    test('edit changes name, daily rate and insurance note', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests = await mockManagedFleet(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Bearbeiten' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Ersatzfahrzeug bearbeiten' })
+      await dialog.getByLabel('Name').fill('Scala Ersatz')
+      await dialog.getByLabel('Tagessatz').fill('45')
+      await dialog.getByLabel('Versicherungshinweis').fill('Vollkasko, SB 500')
+      await testInfo.attach('loaner-edit-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+      await expect.poll(() => requests.patch[0]).toEqual({
+        displayName: 'Scala Ersatz',
+        dailyRateCents: 4500,
+        insuranceNote: 'Vollkasko, SB 500',
+      })
+      await expect(page.getByRole('cell', { name: 'Scala Ersatz', exact: true })).toBeVisible()
+      await testInfo.attach('loaner-edit-saved-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    for (const viewport of [
+      { name: 'desktop', width: 1280, height: 800 },
+      { name: '375', width: 375, height: 812 },
+    ]) {
+      test(`in workshop lists the affected reservations and blocks booking (${viewport.name})`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+        await page.setViewportSize({ width: viewport.width, height: viewport.height })
+        const requests = await mockManagedFleet(page, { bookings: mockBookings.data })
+        await page.goto('/workshop/loaner-vehicles')
+        const availabilityRow = page.getByTestId('availability-row-loaner-1')
+        await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toBeVisible()
+        await openRowMenu(page)
+        await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
+        const dialog = page.getByRole('dialog', { name: 'In Werkstatt: Golf Ersatz' })
+        await expect(dialog.getByRole('list', { name: 'Betroffene Reservierungen' })).toContainText('Pilot Customer')
+        await testInfo.attach(`loaner-maintenance-affected-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await dialog.getByRole('button', { name: 'In Werkstatt setzen' }).click()
+        await expect.poll(() => requests.patch[0]).toEqual({ status: 'MAINTENANCE' })
+        await expect(page.getByText('Wartung', { exact: true }).first()).toBeVisible()
+        // Not bookable afterwards: no Buchen button in the availability view, no booking action for the vehicle.
+        await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toHaveCount(0)
+        await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+        await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Buchung', exact: true })).toHaveCount(0)
+        await openRowMenu(page)
+        await expect(page.getByRole('menuitem', { name: 'Wieder verfügbar' })).toBeVisible()
+        await expect(page.getByRole('menuitem', { name: 'In Werkstatt' })).toHaveCount(0)
+        await testInfo.attach(`loaner-maintenance-set-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
+
+    test('in workshop without open reservations says so (empty state)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockManagedFleet(page, { bookings: [] })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
+      await expect(page.getByRole('dialog').getByText('Keine offenen Reservierungen.')).toBeVisible()
+      await testInfo.attach('loaner-maintenance-no-reservations-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
+    test('available again reverts the vehicle to bookable', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests = await mockManagedFleet(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'In Werkstatt setzen' }).click()
+      await expect.poll(() => requests.patch.length).toBe(1)
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Wieder verfügbar' }).click()
+      await expect.poll(() => requests.patch[1]).toEqual({ status: 'AVAILABLE', active: true })
+      await expect(page.getByText('Wagen wieder buchbar')).toBeVisible()
+      await testInfo.attach('loaner-available-again-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('retire hides the vehicle and "Außer Dienst anzeigen" brings it back', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests = await mockManagedFleet(page)
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Außer Dienst' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Außer Dienst setzen' }).click()
+      await expect.poll(() => requests.patch[0]).toEqual({ status: 'RETIRED', active: false })
+      await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toHaveCount(0)
+      await page.getByLabel('Außer Dienst anzeigen').click()
+      await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
+      expect(requests.listQueries.some((query) => query.includes('includeInactive=true'))).toBe(true)
+      await testInfo.attach('loaner-retired-shown-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('remove asks first and deletes a vehicle without history', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const requests = await mockManagedFleet(page, { bookings: [] })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Entfernen' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Entfernen: Golf Ersatz' })
+      await expect(dialog).toBeVisible()
+      expect(requests.deletes).toBe(0)
+      await testInfo.attach('loaner-remove-confirm-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Entfernen' }).click()
+      await expect.poll(() => requests.deletes).toBe(1)
+      await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('remove with history explains and points to "Außer Dienst" instead of a raw error (375)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize({ width: 375, height: 812 })
+      const requests = await mockManagedFleet(page, { bookings: mockBookings.data })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Entfernen' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Entfernen: Golf Ersatz' })
+      await expect(dialog.getByText('Hat Buchungen. Stattdessen „Außer Dienst“ wählen.')).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Entfernen' })).toBeDisabled()
+      expect(requests.deletes).toBe(0)
+      await testInfo.attach('loaner-remove-history-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('a server-side delete block shows the translated hint (error state)', async ({ page }, testInfo) => {
+      const errors = trackErrors(page, { status: 409, urlSuffix: '/api/workshop/loaner-vehicles/loaner-1' })
+      await mockManagedFleet(page, { bookings: [], deleteStatus: 409 })
+      await page.goto('/workshop/loaner-vehicles')
+      await openRowMenu(page)
+      await page.getByRole('menuitem', { name: 'Entfernen' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click()
+      const toast = await expectMountedToast(page, 'Wagen hat Buchungen. Bitte „Außer Dienst“ statt löschen.')
+      await attachToastShots(page, testInfo, toast, 'loaner-remove-blocked-de-desktop')
+      expect(errors).toEqual([])
+    })
+
+    test('Cmd+K lists the fleet actions and ?action=loanerVehicle.maintenance opens the workshop dialog', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await mockManagedFleet(page, { bookings: mockBookings.data })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      )
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
+      // The palette acts on the focused fleet row.
+      await page.getByRole('cell', { name: 'Golf Ersatz', exact: true }).click()
+      await page.keyboard.press('Control+k')
+      const palette = page.getByRole('dialog', { name: 'Globale Suche' })
+      for (const name of ['Bearbeiten', 'In Werkstatt', 'Außer Dienst', 'Entfernen']) {
+        await expect(palette.getByRole('option', { name: new RegExp(`^${name}`) })).toBeVisible()
+      }
+      await testInfo.attach('loaner-cmdk-fleet-actions-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerVehicle.maintenance')
+      await expect(page.getByRole('dialog', { name: 'In Werkstatt: Golf Ersatz' })).toBeVisible()
+      await testInfo.attach('loaner-cmdk-maintenance-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  })
+
   test.describe('AUT-2007 add loaner vehicle dialog', () => {
     const customerGolf = {
       id: 'veh-customer-golf',
@@ -1663,7 +1909,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
       await page.goto('/workshop/loaner-vehicles')
 
-      await expect(page.getByRole('cell', { name: 'Golf Ersatz' })).toBeVisible()
+      await expect(page.getByRole('cell', { name: 'Golf Ersatz', exact: true })).toBeVisible()
       await testInfo.attach('loaner-fleet-occupancy-bookings-error-de-1280', {
         body: await page.screenshot(),
         contentType: 'image/png',

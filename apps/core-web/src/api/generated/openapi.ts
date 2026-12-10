@@ -14456,7 +14456,7 @@ export interface components {
             /** @enum {string} */
             status?: "AVAILABLE" | "ON_LOAN" | "MAINTENANCE" | "RETIRED";
             dailyRateCents?: number | null;
-            insuranceNote?: Record<string, never>;
+            insuranceNote?: string | null;
             active?: boolean;
         };
         LoanerBookingCustomerSummaryDto: {

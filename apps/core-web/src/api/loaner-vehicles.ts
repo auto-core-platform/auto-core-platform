@@ -136,6 +136,22 @@ export function useUpdateLoanerVehicle() {
   });
 }
 
+export function useDeleteLoanerVehicle() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'vehicle', 'delete'],
+    mutationFn: (id: string) =>
+      fetchJsonWithAuth<{ id: string; deleted: boolean }>(
+        `${LOANER_VEHICLES_API}/${id}`,
+        "Failed to delete loaner vehicle",
+        { method: "DELETE" },
+      ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+    },
+  });
+}
+
 export function useLoanerReturnCostPreview(id: string | null) {
   return useQuery<LoanerReturnCostPreview>({
     queryKey: loanerKeys.returnCost(id ?? ''),

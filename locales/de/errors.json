@@ -484,7 +484,7 @@
     "LOANER_ALREADY_RETURNED": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
     "LOANER_BOOKING_OVERLAP": "Der Wagen ist von {{bookedFrom}} bis {{bookedTo}} bereits gebucht.",
     "LOANER_FEE_REASON_REQUIRED": "Für geänderte oder nicht an den Kunden verrechnete Leihkosten ist ein Grund erforderlich.",
-    "LOANER_FLEET_DELETE_BLOCKED": "Wagen hat Buchungen. Bitte deaktivieren statt löschen.",
+    "LOANER_FLEET_DELETE_BLOCKED": "Wagen hat Buchungen. Bitte „Außer Dienst“ statt löschen.",
     "LOANER_FLEET_NOT_BOOKABLE": "Wagen ist inaktiv, in Wartung oder ausgemustert.",
     "LOANER_FORBIDDEN_WRITE": "Ihre Rolle darf Ersatzfahrzeuge und Buchungen nicht ändern.",
     "LOANER_INVALID_HANDOVER_STATE": "Nur reservierte Buchungen können übergeben oder geändert werden.",
