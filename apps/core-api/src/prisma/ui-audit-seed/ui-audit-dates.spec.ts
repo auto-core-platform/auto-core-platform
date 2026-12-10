@@ -80,11 +80,16 @@ describe('ui-audit-dates', () => {
       expect(upcomingSlotDay(14, wedMorning)).toBe(0);
     });
 
-    it('moves a passed slot to the next weekday', () => {
-      expect(upcomingSlotDay(14, wedAfternoon)).toBe(1);
-      expect(upcomingSlotDay(14, wedNight)).toBe(1);
-      expect(upcomingSlotDay(14, friEvening)).toBe(3);
-    });
+    it.each([
+      { label: 'Wed 14:15', now: wedAfternoon, expected: 1 },
+      { label: 'Wed 23:59', now: wedNight, expected: 1 },
+      { label: 'Fri 23:30 to Monday', now: friEvening, expected: 3 },
+    ])(
+      'moves a passed slot to the next weekday ($label)',
+      ({ now, expected }) => {
+        expect(upcomingSlotDay(14, now)).toBe(expected);
+      },
+    );
 
     it('never yields a start in the past, at any time of day', () => {
       for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
