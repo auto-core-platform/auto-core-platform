@@ -94,6 +94,7 @@ model Tenant {
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
   pickerlContactLogs               PickerlContactLog[]
+  followUpEntries                  FollowUpEntry[]
   pickerlHiddenVehicles            PickerlHiddenVehicle[]
   inspectionSourceConnections      InspectionSourceConnection[]
   inspectionExchangeImports        InspectionExchangeImport[]
@@ -383,6 +384,7 @@ model User {
   siteMemberships                   SiteMembership[]
   platformAdmin                     PlatformAdmin?
   employees                         Employee[]
+  vehiclesReserved                  Vehicle[]                    @relation("VehicleReservedBy")
   transfersRequested                StockTransfer[]              @relation("StockTransferRequestedBy")
   transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
@@ -451,6 +453,7 @@ model TenantMember {
   roleAssignments    TenantMemberRoleAssignment[]
   siteMemberships    SiteMembership[]
   pickerlContactLogs PickerlContactLog[]
+  followUpEntries    FollowUpEntry[]
   pickerlHiddenVehicles PickerlHiddenVehicle[]
   customerNotes      CustomerNote[]
 
@@ -2309,6 +2312,8 @@ model Vendor {
   payment_term_days Int?
   skonto_days       Int?
   skonto_percent    Decimal? @db.Decimal(5, 2)
+  /// AUT-1835: inactive suppliers are hidden from pickers for new documents; existing documents keep them.
+  is_active         Boolean  @default(true)
   /// AUT-1829 address and VAT ID. Country is ISO 3166-1 alpha-2, VAT ID is stored without spaces.
   address_street    String?
   address_zip       String?
@@ -2328,6 +2333,7 @@ model Vendor {
   @@index([tenant_id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, createdAt, id])
+  // Case-insensitive uniqueness (AUT-1833): raw index vendors_tenant_id_account_number_ci_key on (tenant_id, upper(btrim(account_number))), see migration.
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
   @@index([account_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_account_number_trgm_idx")
@@ -2783,6 +2789,13 @@ model Vehicle {
   location                        StorageLocation?                @relation("VehicleLot", fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: Restrict)
   reserved_for_customer_id        String?
   reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [tenant_id, reserved_for_customer_id], references: [tenant_id, id], onDelete: SetNull)
+  /// AUT-1703: last day the reservation holds; past it the reservation counts as expired (Vienna day).
+  reserved_until                  DateTime?                       @db.Date
+  reservation_note                String?
+  reservation_deposit             Decimal?                        @db.Decimal(12, 2)
+  reserved_at                     DateTime?
+  reserved_by_user_id             String?
+  reserved_by                     User?                           @relation("VehicleReservedBy", fields: [reserved_by_user_id], references: [id], onDelete: SetNull)
   invoices                        Invoice[]
   sales_orders                    SalesOrder[]
   workshop_orders                 WorkshopOrder[]
@@ -2811,6 +2824,14 @@ model Vehicle {
   parties                         VehicleParty[]
   notices                         VehicleNotice[]
   custom_fields                   Json                            @default("{}")
+  /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
+  pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
+  /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.
+  pickerl_forced_unknown          Boolean                         @default(false) @map("pickerl_forced_unknown")
+  /// AUT-1820: due month index under the legacy 3-2-1 rule set: latest record, else first registration + 3 years. Kept by DB triggers.
+  pickerl_due_idx_legacy          Int?                            @map("pickerl_due_idx_legacy")
+  /// AUT-1820: due month index under the KFG 42 rule set (4-2-2-2-1): latest record, else first registration + 4 years. Kept by DB triggers.
+  pickerl_due_idx_kfg42           Int?                            @map("pickerl_due_idx_kfg42")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2819,6 +2840,8 @@ model Vehicle {
   @@index([tenant_id])
   @@index([tenant_id, national_code])
   @@index([tenant_id, inventory_role, stock_status])
+  @@index([tenant_id, stock_status, reserved_until])
+  @@index([reserved_by_user_id])
   @@index([tenant_id, site_id, stock_received_at])
   @@index([tenant_id, hsn, tsn])
   @@index([tenant_id, site_id])
@@ -2834,6 +2857,8 @@ model Vehicle {
   @@index([tenant_id, site_id, vin, id])
   @@index([tenant_id, site_id, color, id])
   @@index([tenant_id, site_id, stock_status, id])
+  @@index([tenant_id, pickerl_due_idx_legacy, id], map: "idx_vehicles_tenant_pickerl_due_legacy")
+  @@index([tenant_id, pickerl_due_idx_kfg42, id], map: "idx_vehicles_tenant_pickerl_due_kfg42")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
   @@map("vehicles")
@@ -3258,6 +3283,8 @@ model VehicleSale {
   ledger_entries                       VehicleLedgerEntry[]
   createdAt                            DateTime             @default(now())
   updatedAt                            DateTime             @updatedAt
+
+  follow_up_entries FollowUpEntry[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sale_number])
@@ -4958,8 +4985,9 @@ model WorkshopOrder {
   online_booking_request_id String?
   online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
-  odometer                        Int
-  fuel_level                      Int // 0-100
+  /// AUT-1815: null = not captured yet (phone-booked §57a, online request); the real intake records it.
+  odometer                        Int?
+  fuel_level                      Int? // 0-100
   reported_issue                  String?
   notes                           String?
   scheduled_start_at              DateTime?
@@ -5069,6 +5097,7 @@ model WorkshopEstimateVersion {
   legal_entity_id        String?
   legal_entity           LegalEntity?                         @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
   sent_at                DateTime?
+  sent_channel           EstimateSendChannel?
   valid_from             DateTime?
   valid_until            DateTime?
   total_net              Decimal?                             @db.Decimal(10, 2)
@@ -5172,6 +5201,12 @@ enum EstimateNotificationChannel {
   PHONE
   IN_PERSON
   EMAIL
+}
+
+/// How a sent estimate version reached the customer (AUT-1921): emailed link or handed over at the counter.
+enum EstimateSendChannel {
+  EMAIL
+  IN_PERSON
 }
 
 enum EstimateApprovalDecision {
@@ -6136,8 +6171,9 @@ model WorkshopCheckIn {
   items_left              String                @default("")
   key_count               Int                   @default(0)
   warning_lights          String[]              @default([])
-  odometer                Int
-  fuel_level              Int
+  /// AUT-1815: null until the Annahme records it; completing requires both.
+  odometer                Int?
+  fuel_level              Int?
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?
@@ -7426,4 +7462,44 @@ model InventoryCountEntry {
 
   @@index([tenant_id, line_id, counted_at])
   @@map("inventory_count_entries")
+}
+
+enum FollowUpSubjectType {
+  GEWAEHRLEISTUNG_SALE
+}
+
+enum FollowUpOutcome {
+  REACHED
+  NO_ANSWER
+  APPOINTMENT_BOOKED
+  DECLINED
+}
+
+enum FollowUpStatus {
+  IN_PROGRESS
+  DONE
+}
+
+/// AUT-1769: generic follow-up history of due lists (Gewährleistung now; Pickerl and campaigns add a subject type
+/// and a nullable subject FK). Append-only; `is_current` marks the latest entry of a subject, which sets its stand.
+model FollowUpEntry {
+  id              String              @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant              @relation(fields: [tenant_id], references: [id])
+  subject_type    FollowUpSubjectType
+  vehicle_sale_id String?
+  vehicle_sale    VehicleSale?        @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  outcome         FollowUpOutcome
+  status          FollowUpStatus
+  is_current      Boolean             @default(true)
+  note            String?             @db.VarChar(500)
+  follow_up_on    DateTime?           @db.Date
+  actor_member_id String?
+  actor_member    TenantMember?       @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at      DateTime            @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, vehicle_sale_id, created_at])
+  @@index([tenant_id, vehicle_sale_id, is_current])
+  @@map("follow_up_entries")
 }

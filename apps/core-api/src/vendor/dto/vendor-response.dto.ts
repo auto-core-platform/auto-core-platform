@@ -36,6 +36,9 @@ export class VendorResponseDto {
   })
   skonto_percent?: string | null;
 
+  @ApiProperty({ description: 'false = deactivated (AUT-1835)' })
+  is_active!: boolean;
+
   @ApiProperty({ type: String, nullable: true, required: false })
   address_street?: string | null;
 
@@ -75,6 +78,20 @@ export class VendorCursorPageResponseDto {
 
   @ApiProperty({ type: ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
+}
+
+export class VendorDuplicateCandidateDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  accountNumber!: string;
+
+  @ApiProperty({ enum: ['name', 'email'], isArray: true })
+  matchedOn!: Array<'name' | 'email'>;
 }
 
 export class VendorBankChangeResponseDto {

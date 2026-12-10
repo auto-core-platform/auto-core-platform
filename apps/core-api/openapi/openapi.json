@@ -3796,6 +3796,15 @@
             }
           },
           {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "true also lists deactivated suppliers (default: active only).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -3912,6 +3921,14 @@
             }
           },
           {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": true,
             "in": "query",
@@ -3957,6 +3974,56 @@
           }
         },
         "summary": "Bounded match count for the supplier list (ADR-0035)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/duplicates": {
+      "get": {
+        "operationId": "VendorController_findDuplicates",
+        "parameters": [
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorDuplicateCandidateDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
         "tags": [
           "Vendor"
         ]
@@ -9419,7 +9486,19 @@
     "/api/workshop/board/active": {
       "get": {
         "operationId": "WorkshopController_getBoardActive",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today.",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -13357,7 +13436,8 @@
                 "RESERVED",
                 "IN_PREP",
                 "SOLD",
-                "PURCHASE_DRAFT"
+                "PURCHASE_DRAFT",
+                "RESERVATION_EXPIRED"
               ]
             }
           },
@@ -13447,6 +13527,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -13531,6 +13620,15 @@
             }
           },
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "Site UUID, or ALL for every authorized site. Default: active site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",
@@ -13611,6 +13709,22 @@
               "type": "number",
               "enum": [
                 30
+              ]
+            }
+          },
+          {
+            "name": "followUpStand",
+            "required": false,
+            "in": "query",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "OPEN",
+                "IN_PROGRESS",
+                "DONE"
               ]
             }
           },
@@ -13739,6 +13853,22 @@
               "type": "number",
               "enum": [
                 30
+              ]
+            }
+          },
+          {
+            "name": "followUpStand",
+            "required": false,
+            "in": "query",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALL",
+                "ACTIVE",
+                "OPEN",
+                "IN_PROGRESS",
+                "DONE"
               ]
             }
           },
@@ -19388,6 +19518,76 @@
         "summary": "Set or release the legal hold (audited)",
         "tags": [
           "LegacyDocument"
+        ]
+      }
+    },
+    "/api/follow-ups": {
+      "get": {
+        "operationId": "FollowUpController_history",
+        "parameters": [
+          {
+            "name": "subject_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject_type",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GEWAEHRLEISTUNG_SALE"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      },
+      "post": {
+        "operationId": "FollowUpController_record",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
         ]
       }
     },
@@ -25990,6 +26190,59 @@
         ]
       }
     },
+    "/api/online-booking/requests/history": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_history",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Cursor of the previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Name, plate or email.",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Decided and expired booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/online-booking/requests/{id}/accept": {
       "post": {
         "operationId": "OnlineBookingRequestsController_accept",
@@ -30498,6 +30751,10 @@
             "nullable": true,
             "description": "Decimal string"
           },
+          "is_active": {
+            "type": "boolean",
+            "description": "false = deactivated (AUT-1835)"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -30538,6 +30795,7 @@
           "name",
           "email",
           "account_number",
+          "is_active",
           "createdAt",
           "updatedAt"
         ]
@@ -32853,6 +33111,36 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "VendorDuplicateCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "matchedOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "email"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accountNumber",
+          "matchedOn"
         ]
       },
       "UpdateVendorDto": {
@@ -41748,6 +42036,29 @@
             "nullable": true,
             "description": "Own mechanic of the task; it takes precedence over the order mechanic."
           },
+          "runningSince": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Start of the open labor entry; null when nobody is clocked in."
+          },
+          "runningMechanicName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic with the open labor entry."
+          },
+          "pauseReason": {
+            "type": "string",
+            "enum": [
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "AUTO_SHIFT_CLOSE",
+              "SWITCHED_TO_HIGHER_PRIORITY",
+              "OTHER"
+            ],
+            "nullable": true,
+            "description": "Reason of the latest pause while the task is paused or waiting."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -42285,6 +42596,32 @@
           "updatedAt"
         ]
       },
+      "WorkshopOrderOnlineBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "receivedAt",
+          "appointmentTypeName",
+          "message",
+          "vehicleLabel"
+        ]
+      },
       "WorkshopInvoiceSummaryDto": {
         "type": "object",
         "properties": {
@@ -42542,10 +42879,12 @@
             "type": "string"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reported_issue": {
             "type": "string",
@@ -42594,6 +42933,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopTaskResponseDto"
             }
+          },
+          "onlineBookingRequest": {
+            "nullable": true,
+            "description": "AUT-1884: set when the order came from an accepted online booking request.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderOnlineBookingRequestDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -43796,6 +44145,15 @@
             "type": "string",
             "nullable": true
           },
+          "sent_channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "IN_PERSON"
+            ],
+            "nullable": true,
+            "description": "How the version reached the customer; null while a draft."
+          },
           "valid_from": {
             "type": "string",
             "nullable": true
@@ -43854,6 +44212,7 @@
           "version",
           "status",
           "sent_at",
+          "sent_channel",
           "valid_from",
           "valid_until",
           "total_net",
@@ -44392,6 +44751,15 @@
             "type": "string",
             "nullable": true
           },
+          "sent_channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "IN_PERSON"
+            ],
+            "nullable": true,
+            "description": "How the version reached the customer; null while a draft."
+          },
           "valid_from": {
             "type": "string",
             "nullable": true
@@ -44477,6 +44845,7 @@
           "version",
           "status",
           "sent_at",
+          "sent_channel",
           "valid_from",
           "valid_until",
           "total_net",
@@ -44835,10 +45204,12 @@
             }
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "inspection_id": {
             "type": "string",
@@ -46987,6 +47358,88 @@
           "phone"
         ]
       },
+      "FollowUpEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "DONE"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "is_current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "status",
+          "note",
+          "follow_up_on",
+          "actor_name",
+          "created_at",
+          "is_current"
+        ]
+      },
+      "GewaehrleistungDueWorkOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS"
+            ]
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "scheduled_start_at"
+        ]
+      },
       "GewaehrleistungDueListItemDto": {
         "type": "object",
         "properties": {
@@ -47026,6 +47479,24 @@
           "customer": {
             "$ref": "#/components/schemas/GewaehrleistungDueCustomerDto"
           },
+          "follow_up": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+              }
+            ]
+          },
+          "work_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GewaehrleistungDueWorkOrderDto"
+              }
+            ]
+          },
           "phone_consent_allowed": {
             "type": "boolean",
             "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
@@ -47042,6 +47513,8 @@
           "gewaehrleistung_rule_version",
           "vehicle",
           "customer",
+          "follow_up",
+          "work_order",
           "phone_consent_allowed"
         ]
       },
@@ -47165,6 +47638,10 @@
           "location": {
             "type": "string",
             "nullable": true
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47184,7 +47661,8 @@
           "asking_price",
           "asking_price_source",
           "calculated_profit",
-          "location"
+          "location",
+          "site_id"
         ]
       },
       "VehicleStockReportPaginationMetaDto": {
@@ -47366,6 +47844,10 @@
           },
           "margin_taxed": {
             "type": "boolean"
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -47385,7 +47867,8 @@
           "gross_margin_eur",
           "gross_margin_percent",
           "days_to_sell",
-          "margin_taxed"
+          "margin_taxed",
+          "site_id"
         ]
       },
       "VehicleStockMarginReportTotalsDto": {
@@ -47511,6 +47994,19 @@
             "type": "string"
           },
           "reserved_for_customer_id": {
+            "type": "object",
+            "nullable": true
+          },
+          "reserved_until": {
+            "type": "object",
+            "nullable": true,
+            "description": "Last day the reservation holds (YYYY-MM-DD)."
+          },
+          "reservation_note": {
+            "type": "object",
+            "nullable": true
+          },
+          "reservation_deposit": {
             "type": "object",
             "nullable": true
           },
@@ -48568,7 +49064,8 @@
             "nullable": true
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicTaskVehicleDto"
@@ -52941,6 +53438,29 @@
           "vin"
         ]
       },
+      "OpenVehicleNoticeOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status"
+        ]
+      },
       "OpenVehicleNoticeItemDto": {
         "type": "object",
         "properties": {
@@ -53029,6 +53549,16 @@
           },
           "vehicle": {
             "$ref": "#/components/schemas/OpenVehicleNoticeVehicleDto"
+          },
+          "open_order": {
+            "nullable": true,
+            "description": "Newest open workshop order of the vehicle at the active site, if any",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenVehicleNoticeOrderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -53049,7 +53579,8 @@
           "resolution_note",
           "createdAt",
           "updatedAt",
-          "vehicle"
+          "vehicle",
+          "open_order"
         ]
       },
       "OpenVehicleNoticeActionDto": {
@@ -53996,6 +54527,60 @@
         },
         "required": [
           "legal_hold"
+        ]
+      },
+      "FollowUpHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RecordFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "GEWAEHRLEISTUNG_SALE"
+            ]
+          },
+          "subject_id": {
+            "type": "string",
+            "description": "Id of the subject, e.g. the vehicle sale."
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          }
+        },
+        "required": [
+          "subject_type",
+          "subject_id",
+          "outcome"
         ]
       },
       "VehicleEquipmentOptionDto": {
@@ -62164,6 +62749,104 @@
           "items"
         ]
       },
+      "BookingRequestHistoryItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "slotStartAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED",
+              "EXPIRED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER",
+              "EXPIRED",
+              "ONLINE_BOOKING_DISABLED"
+            ]
+          },
+          "decidedAt": {
+            "type": "string",
+            "description": "Decision time; the hold expiry for a lapsed hold."
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "vehicleLabel",
+          "appointmentTypeName",
+          "slotStartAt",
+          "status",
+          "reason",
+          "decidedAt",
+          "orderId",
+          "orderNumber"
+        ]
+      },
+      "BookingRequestHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestHistoryItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiredThisWeek": {
+            "type": "number",
+            "description": "Requests that lapsed since Monday 00:00 UTC."
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "expiredThisWeek"
+        ]
+      },
       "AcceptBookingRequestDto": {
         "type": "object",
         "properties": {
@@ -62174,6 +62857,21 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "bayId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site."
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other start than the reserved one; requires scheduledEndAt. The order and the confirmation mail use this window."
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Other end than the reserved one; requires scheduledStartAt."
           }
         }
       },
@@ -62193,12 +62891,17 @@
           "orderId": {
             "type": "string",
             "nullable": true
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "requestId",
           "status",
-          "orderId"
+          "orderId",
+          "orderNumber"
         ]
       },
       "RejectBookingRequestDto": {
@@ -64266,10 +64969,12 @@
             "format": "uuid"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuelLevel": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reportedIssue": {
             "type": "string",

@@ -8,7 +8,7 @@ import {
   type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
-import { getErrorCode, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { boardPresenceText, isBoardPresenceAbsent, type BoardPresence } from './workshop-board-presence'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 import type { BoardHandoverRequest } from './BoardHandoverDialog'
@@ -34,6 +34,15 @@ interface PendingHandover {
   target: BoardAssignmentTarget | null
   payload: AssignBoardPayload
   request: BoardHandoverRequest
+}
+
+/** A rejected move names its reason when the server sent a domain code (order closed, mechanic inactive, ...); a 403 gets the permission copy. */
+export function getBoardAssignErrorMessage(error: unknown, fallback: string, orderNumber: string | undefined) {
+  const code = getErrorCode(error)
+  const hasDomainCode = code !== undefined && !code.startsWith('HTTP_')
+  if (getErrorStatus(error) !== 403 && !hasDomainCode) return fallback
+  if (hasDomainCode && !orderNumber) return fallback
+  return getErrorMessage(error, fallback, { orderNumber })
 }
 
 const NO_HANDOVER_CONTEXT: BoardHandoverContext = { orders: [], mechanicNameById: new Map() }
@@ -112,7 +121,8 @@ export function useWorkshopBoardAssignment(
             })
             return
           }
-          toast.error(getPermissionAwareErrorMessage(error, t('board.assignError')))
+          const orderNumber = orders.find((candidate) => candidate.id === orderId)?.orderNumber
+          toast.error(getBoardAssignErrorMessage(error, t('board.assignError'), orderNumber))
         })
         .finally(() => {
           inFlight.current.delete(orderId)
@@ -123,7 +133,7 @@ export function useWorkshopBoardAssignment(
           })
         })
     },
-    [buildHandoverRequest, mutateAsync, presenceByMechanicId, t, viewMode],
+    [buildHandoverRequest, mutateAsync, orders, presenceByMechanicId, t, viewMode],
   )
 
   const assign = React.useCallback(
