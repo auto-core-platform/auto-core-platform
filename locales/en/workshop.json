@@ -1112,6 +1112,9 @@
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}",
+      "plan": "Plan",
+      "planAria": "Plan {{bay}}, {{date}} in the planner",
+      "spaceHint": "Room the same day: {{bays}}",
       "bookedOfAvailable": "{{booked}} / {{available}}",
       "notWorking": "Day off",
       "absence": {
@@ -1158,6 +1161,15 @@
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
       "invalidHours": "Enter {{min}} to {{max}} hours."
+    },
+    "move": {
+      "trigger": "Move {{number}}",
+      "toBay": "Move to bay",
+      "toDay": "Move to day",
+      "noTargets": "No free room",
+      "done": "Order moved",
+      "failed": "Move failed",
+      "occupied": "Bay is taken at that time"
     }
   },
   "catalog": {
@@ -1231,7 +1243,20 @@
     "orderScheduled": "Appointment {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} since {{when}} · {{orderNumber}}",
     "openOrder": "Open order",
-    "acceptAppointment": "Accept appointment"
+    "acceptAppointment": "Accept appointment",
+    "today": {
+      "expectedTitle": "Expected today",
+      "acceptedTitle": "Accepted today",
+      "expectedEmpty": "No open appointments.",
+      "acceptedEmpty": "Nothing accepted yet.",
+      "loading": "Loading appointments…",
+      "loadError": "Could not load appointments.",
+      "state": {
+        "expected": "Expected",
+        "overdue": "Overdue",
+        "accepted": "Accepted"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",
@@ -1467,6 +1492,20 @@
     "searchVehicle": "Search vehicle",
     "searchVehiclePlaceholder": "Plate, VIN, model…",
     "selected": "Selected: {{label}}",
+    "customerVehiclesHidden_one": "{{count}} customer vehicle hidden",
+    "customerVehiclesHidden_other": "{{count}} customer vehicles hidden",
+    "noHouseVehicleFound": "No house vehicle found.",
+    "newVehicle": {
+      "open": "Create new house vehicle",
+      "backToSearch": "Back to search",
+      "plate": "Licence plate",
+      "vin": "VIN",
+      "make": "Make",
+      "model": "Model",
+      "year": "Year",
+      "required": "Required",
+      "yearInvalid": "Year between 1900 and 2100"
+    },
     "displayName": "Display name",
     "displayNamePlaceholder": "e.g. Golf loaner",
     "newBookingTitle": "New booking",
@@ -1803,7 +1842,9 @@
     "pickerlNotesDefault": "§57a inspection",
     "createOrder": "Create Order",
     "checkInLater": "Check-in later",
-    "successCheckInLater": "Order created. Check-in later on tablet.",
+    "successCheckInLater": "Order {{orderNumber}} created. Check-in later on tablet.",
+    "successCheckInLaterNoNumber": "Order created. Check-in later on tablet.",
+    "openOrder": "Open",
     "toastSelectVehicle": "Select a vehicle linked to a customer.",
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
@@ -1812,7 +1853,9 @@
     "toastCreateFailed": "Failed to create workshop order",
     "activeOrderConflict": "This vehicle already has an open workshop order ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "This vehicle already has an open workshop order.",
-    "na": "N/A"
+    "na": "N/A",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: a §57a order is already open.",
+    "pickerlOtherSiteConfirm": "Create anyway"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
@@ -1887,7 +1930,7 @@
     "return": "Return",
     "time": "Time",
     "odometer": "Odometer",
-    "fuel": "Fuel (%)",
+    "fuel": "Fuel",
     "licenceChecked": "Driver licence checked",
     "damageNotes": "Damage / notes",
     "signatureHandover": "Customer signature (handover)",
@@ -1895,7 +1938,17 @@
     "bookingNotes": "Booking notes",
     "yes": "Yes",
     "no": "No",
-    "emDash": "—"
+    "emDash": "—",
+    "plate": "Licence plate",
+    "vin": "VIN",
+    "address": "Address",
+    "phone": "Phone",
+    "termsSection": "Terms",
+    "dailyRate": "Daily rate",
+    "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
+    "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
+    "signatureDatePlace": "Date, place",
+    "licenceCheckedBy": "Yes, checked by {{name}}"
   },
   "checkIn": {
     "flowLabel": "Vehicle check-in",

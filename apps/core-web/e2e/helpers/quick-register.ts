@@ -46,6 +46,9 @@ export async function openIntakeNewVehicleDialog(
 ) {
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
+  // The intake page lists today's appointments (AUT-1956).
+  await mockJson(page, '/api/workshop/settings', { timezone: 'Europe/Vienna' })
+  await mockJson(page, '/api/workshop/planner', { timezone: 'Europe/Vienna', bookings: [] })
   await new AutoCorePage(page, '').navigate('/workshop/intake')
   await page.getByRole('button', { name: openButtonName }).click()
   const dialog = page.getByRole('dialog')

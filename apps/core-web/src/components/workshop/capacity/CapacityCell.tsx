@@ -1,7 +1,17 @@
-import type { WorkshopCapacityCell } from '@/api/workshop'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import type { WorkshopCapacityCell, WorkshopCapacityOrder } from '@/api/workshop'
 import { cn } from '@/lib/utils'
 import { i18n } from '@/lib/i18n'
 import { describeCellHours, formatHours } from '@/features/workshop/capacity/capacity-format'
+import { formatDateLabel } from '@/features/workshop/planner/planner-time'
+import {
+  buildCapacityCellPlannerHref,
+  type CapacityMoveOptions,
+  type CapacityMoveRequest,
+  type CapacitySpaceHint,
+} from '@/features/workshop/capacity/capacity-move'
+import { CapacityMoveMenu } from './CapacityMoveMenu'
 import { CapacityOrderList } from './CapacityOrderList'
 
 type CapacityCellProps = {
@@ -12,6 +22,12 @@ type CapacityCellProps = {
   inactive?: boolean
   /** Day before today: muted, no free-hours status (booked hours only). */
   isPast?: boolean
+  bayId?: string
+  /** Free hours on other bays the same day, shown on overbooked cells. */
+  space?: CapacitySpaceHint[]
+  moveOptionsFor?: (order: WorkshopCapacityOrder) => CapacityMoveOptions
+  movingId?: string | null
+  onMove?: (request: CapacityMoveRequest) => void
 }
 
 function CapacityCellStatus({
@@ -92,10 +108,54 @@ function CapacityCellHeader({
   return <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
 }
 
-export function CapacityCell({ cell, bayName, timezone, inactive = false, isPast = false }: CapacityCellProps) {
+function CapacityMoveAction({ order, props }: { order: WorkshopCapacityOrder; props: CapacityCellProps }) {
+  const { cell, timezone, moveOptionsFor, movingId, onMove } = props
+  if (!onMove || !moveOptionsFor || order.status !== 'SCHEDULED') return null
+  return (
+    <CapacityMoveMenu
+      orderId={order.orderId}
+      orderNumber={order.orderNumber}
+      date={cell.date}
+      timezone={timezone}
+      options={moveOptionsFor(order)}
+      carriedOver={!!order.carriedOverFrom}
+      disabled={movingId === order.orderId}
+      onMove={onMove}
+    />
+  )
+}
+
+function CapacityCellPlanLink({ cell, bayId, bayName, timezone }: { cell: WorkshopCapacityCell; bayId: string; bayName: string; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Link
+      to={buildCapacityCellPlannerHref(cell.date, bayId)}
+      aria-label={t('capacity.cell.planAria', { bay: bayName, date: formatDateLabel(cell.date, timezone) })}
+      className="mt-auto flex min-h-11 items-center justify-center rounded-md border border-dashed border-border px-2 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
+    >
+      {t('capacity.cell.plan')}
+    </Link>
+  )
+}
+
+function CapacitySpaceHintLine({ space }: { space: CapacitySpaceHint[] }) {
+  const { t } = useTranslation('workshop')
+  if (space.length === 0) return null
+  return (
+    <p data-testid="capacity-space-hint" className="text-xs text-muted-foreground">
+      {t('capacity.cell.spaceHint', { bays: space.map((entry) => `${entry.name} (${entry.hours})`).join(', ') })}
+    </p>
+  )
+}
+
+export function CapacityCell(props: CapacityCellProps) {
+  const { cell, bayName, timezone, bayId, space } = props
+  const inactive = !!props.inactive
+  const isPast = !!props.isPast
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
   const isClosedConflict = !isPast && !inactive && cell.capacityHours === 0 && cell.orders.length > 0
   const isAlert = !isPast && (cell.isOverbooked || isClosedConflict)
+  const canPlan = !isPast && !inactive && !!bayId && cell.capacityHours > 0 && !cell.isOverbooked
 
   return (
     <div
@@ -109,7 +169,13 @@ export function CapacityCell({ cell, bayName, timezone, inactive = false, isPast
       )}
     >
       <CapacityCellHeader cell={cell} bayName={bayName} inactive={inactive} isPast={isPast} isAlert={isAlert} />
-      <CapacityOrderList orders={cell.orders} timezone={timezone} />
+      {cell.isOverbooked && !isPast ? <CapacitySpaceHintLine space={space ?? []} /> : null}
+      <CapacityOrderList
+        orders={cell.orders}
+        timezone={timezone}
+        renderAction={(order) => <CapacityMoveAction order={order} props={props} />}
+      />
+      {canPlan && bayId ? <CapacityCellPlanLink cell={cell} bayId={bayId} bayName={bayName} timezone={timezone} /> : null}
     </div>
   )
 }

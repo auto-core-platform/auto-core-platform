@@ -1112,6 +1112,9 @@
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
       "meterValue": "{{booked}} von {{capacity}}",
+      "plan": "Planen",
+      "planAria": "{{bay}}, {{date}} im Planer planen",
+      "spaceHint": "Platz am selben Tag: {{bays}}",
       "bookedOfAvailable": "{{booked}} / {{available}}",
       "notWorking": "Arbeitsfrei",
       "absence": {
@@ -1158,6 +1161,15 @@
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
       "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
+    },
+    "move": {
+      "trigger": "{{number}} verschieben",
+      "toBay": "Auf Bühne verschieben",
+      "toDay": "Auf Tag verschieben",
+      "noTargets": "Kein freier Platz",
+      "done": "Auftrag verschoben",
+      "failed": "Verschieben fehlgeschlagen",
+      "occupied": "Bühne zu dieser Zeit belegt"
     }
   },
   "catalog": {
@@ -1231,7 +1243,20 @@
     "orderScheduled": "Termin {{when}} · {{orderNumber}}",
     "orderActive": "{{status}} seit {{when}} · {{orderNumber}}",
     "openOrder": "Auftrag öffnen",
-    "acceptAppointment": "Termin annehmen"
+    "acceptAppointment": "Termin annehmen",
+    "today": {
+      "expectedTitle": "Heute erwartet",
+      "acceptedTitle": "Heute angenommen",
+      "expectedEmpty": "Keine offenen Termine.",
+      "acceptedEmpty": "Noch nichts angenommen.",
+      "loading": "Termine laden…",
+      "loadError": "Termine konnten nicht geladen werden.",
+      "state": {
+        "expected": "Erwartet",
+        "overdue": "Überfällig",
+        "accepted": "Angenommen"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
@@ -1467,6 +1492,20 @@
     "searchVehicle": "Fahrzeug suchen",
     "searchVehiclePlaceholder": "Kennzeichen, FIN, Modell…",
     "selected": "Ausgewählt: {{label}}",
+    "customerVehiclesHidden_one": "{{count}} Kundenfahrzeug ausgeblendet",
+    "customerVehiclesHidden_other": "{{count}} Kundenfahrzeuge ausgeblendet",
+    "noHouseVehicleFound": "Kein Hausfahrzeug gefunden.",
+    "newVehicle": {
+      "open": "Neues Hausfahrzeug anlegen",
+      "backToSearch": "Zurück zur Suche",
+      "plate": "Kennzeichen",
+      "vin": "FIN",
+      "make": "Marke",
+      "model": "Modell",
+      "year": "Baujahr",
+      "required": "Pflichtfeld",
+      "yearInvalid": "Jahr zwischen 1900 und 2100"
+    },
     "displayName": "Anzeigename",
     "displayNamePlaceholder": "z. B. Golf Ersatzwagen",
     "newBookingTitle": "Neue Buchung",
@@ -1803,7 +1842,9 @@
     "pickerlNotesDefault": "§57a Begutachtung",
     "createOrder": "Auftrag anlegen",
     "checkInLater": "Check-in später",
-    "successCheckInLater": "Auftrag angelegt. Check-in später am Tablet.",
+    "successCheckInLater": "Auftrag {{orderNumber}} angelegt. Check-in später am Tablet.",
+    "successCheckInLaterNoNumber": "Auftrag angelegt. Check-in später am Tablet.",
+    "openOrder": "Öffnen",
     "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
     "toastOrderCreated": "Werkstattauftrag erstellt",
@@ -1812,7 +1853,9 @@
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
     "activeOrderConflict": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
-    "na": "k. A."
+    "na": "k. A.",
+    "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
+    "pickerlOtherSiteConfirm": "Trotzdem anlegen"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -1887,7 +1930,7 @@
     "return": "Rückgabe",
     "time": "Zeitpunkt",
     "odometer": "Kilometerstand",
-    "fuel": "Tank (%)",
+    "fuel": "Tank",
     "licenceChecked": "Führerschein geprüft",
     "damageNotes": "Schäden / Notizen",
     "signatureHandover": "Unterschrift Kunde (Übergabe)",
@@ -1895,7 +1938,17 @@
     "bookingNotes": "Buchungsnotizen",
     "yes": "Ja",
     "no": "Nein",
-    "emDash": "—"
+    "emDash": "—",
+    "plate": "Kennzeichen",
+    "vin": "FIN",
+    "address": "Anschrift",
+    "phone": "Telefon",
+    "termsSection": "Konditionen",
+    "dailyRate": "Tagessatz",
+    "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
+    "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
+    "signatureDatePlace": "Datum, Ort",
+    "licenceCheckedBy": "Ja, geprüft von {{name}}"
   },
   "checkIn": {
     "flowLabel": "Fahrzeugannahme",

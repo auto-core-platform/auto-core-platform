@@ -10,7 +10,11 @@ export interface PurchaseOrderDocumentData {
     email: string | null;
     phone: string | null;
   };
-  vendor: { name: string; email: string; accountNumber: string };
+  vendor: {
+    name: string;
+    email: string | null;
+    accountNumber: string | null;
+  };
   lines: {
     position: number;
     vendorArticleNo: string | null;
@@ -125,8 +129,8 @@ export function buildPurchaseOrderHtml(
       <div>${t.date}: ${e(formatDate(data.createdAt, language))}</div></div>
   </header>
   <div><strong>${t.vendor}</strong><div>${e(data.vendor.name)}</div>
-    <div>${e(data.vendor.email)}</div>
-    <div>${t.account}: ${e(data.vendor.accountNumber)}</div></div>
+    ${data.vendor.email ? `<div>${e(data.vendor.email)}</div>` : ''}
+    ${data.vendor.accountNumber ? `<div>${t.account}: ${e(data.vendor.accountNumber)}</div>` : ''}</div>
   <table><thead><tr>
     <th>${t.pos}</th><th>${t.article}</th><th>${t.sku}</th><th>${t.description}</th>
     <th class="num">${t.qty}</th><th class="num">${t.unitPrice}</th><th class="num">${t.total}</th>
@@ -188,7 +192,11 @@ interface OrderInput {
   order_number: string;
   createdAt: Date;
   expected_delivery_date: Date | null;
-  vendor: { name: string; email: string; account_number: string };
+  vendor: {
+    name: string;
+    email: string | null;
+    account_number: string | null;
+  };
   site: {
     name: string;
     legal_entity: {

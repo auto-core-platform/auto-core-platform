@@ -31,6 +31,7 @@ vi.mock('@/api/workshop', () => ({
   useWorkshopSearch: () => ({ isLoading: false, data: { data: mocks.result } }),
 }))
 vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({ WorkshopOrderIntakeDialog: () => null }))
+vi.mock('./IntakeTodayList', () => ({ IntakeTodayList: () => null }))
 
 async function search(term: string) {
   fireEvent.change(screen.getByRole('textbox'), { target: { value: term } })

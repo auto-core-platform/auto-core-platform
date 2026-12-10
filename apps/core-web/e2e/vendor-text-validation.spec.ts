@@ -40,7 +40,7 @@ for (const { width, height } of viewports) {
       await mockShell(page)
     })
 
-    test(`WHEN name and account number are only spaces THEN the create dialog shows both field errors and sends nothing (${width})`, async ({ page }, testInfo) => {
+    test(`WHEN the name is only spaces THEN the create dialog shows the name error, accepts a blank optional creditor number and sends nothing (${width})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const writes = trackWrites(page)
       await mockCursorList(page, { path: '/api/vendors', rows: [VENDOR] })
@@ -54,7 +54,7 @@ for (const { width, height } of viewports) {
       await dialog.getByRole('button', { name: finance.dialog.saveVendor }).click()
 
       await expect(dialog.getByText(finance.dialog.errors.nameRequired)).toBeVisible()
-      await expect(dialog.getByText(finance.dialog.errors.accountNumberRequired)).toBeVisible()
+      await expect(dialog.getByText(finance.dialog.errors.accountNumberRequired)).toBeHidden()
       await expect(dialog).toBeVisible()
       expect(writes).toEqual([])
       if (width < 768) await expectNoPageScroll(page)

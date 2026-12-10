@@ -1,6 +1,6 @@
 import {
-  IsNotEmpty,
   IsEmail,
+  IsNotEmpty,
   IsArray,
   IsInt,
   IsOptional,
@@ -51,14 +51,15 @@ export class CreateVendorDto {
   name!: string;
 
   @IsEmail()
-  @IsNotEmpty()
-  email!: string;
+  @IsOptional()
+  email?: string | null;
 
   @TrimmedNonEmptyString(
     VENDOR_ACCOUNT_NUMBER_MAX_LENGTH,
     VENDOR_TEXT_ERROR_CODES,
   )
-  accountNumber!: string;
+  @IsOptional()
+  accountNumber?: string | null;
 
   @IsString()
   @MaxLength(40)

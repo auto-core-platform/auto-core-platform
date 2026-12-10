@@ -1,3 +1,4 @@
+import { toOpenPickerlOrder } from './pickerl/open-pickerl-order.js';
 import {
   Inject,
   Injectable,
@@ -117,14 +118,16 @@ export class VehicleService {
       offset: skip,
       limit: pageSize,
     });
-    const [tenantId, activeSiteId] = await Promise.all([
+    const [tenantId, authorizedSiteIds, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
+      this.siteContext.listAuthorizedSiteIds(),
       this.siteContext.resolveSiteId(),
     ]);
 
     return {
       data: await this.pickerlDue.attachOpenOrders(rows, {
         tenantId,
+        authorizedSiteIds,
         activeSiteId,
       }),
       meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
@@ -132,12 +135,18 @@ export class VehicleService {
   }
 
   async findOpenPickerlWorkshopOrder(vehicleId: string) {
-    const [tenantId, siteId] = await Promise.all([
+    const [tenantId, authorizedSiteIds, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
+      this.siteContext.listAuthorizedSiteIds(),
       this.siteContext.getSiteId(),
     ]);
 
-    return this.persistence.findOpenPickerlOrder(vehicleId, tenantId, siteId);
+    const order = await this.persistence.findOpenPickerlOrder(
+      vehicleId,
+      tenantId,
+      authorizedSiteIds,
+    );
+    return order ? toOpenPickerlOrder(order, activeSiteId) : null;
   }
 
   async exportPickerlDueCsv(query: PickerlDueListExportQueryDto) {

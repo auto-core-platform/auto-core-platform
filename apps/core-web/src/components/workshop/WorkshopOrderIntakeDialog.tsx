@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   buildIntakeValuesPayload,
@@ -31,6 +32,7 @@ import type {
   IntakeTab,
   NewCustomerForm,
   NewVehicleForm,
+  OtherSitePickerlOrder,
 } from '@/features/workshop/intake-form'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -111,6 +113,7 @@ export function WorkshopOrderIntakeDialog({
   const [fuelLevel, setFuelLevel] = useState('')
   const [notes, setNotes] = useState('')
   const [internalNote, setInternalNote] = useState('')
+  const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
@@ -202,12 +205,19 @@ export function WorkshopOrderIntakeDialog({
 
   const checkInLaterRef = useRef(false)
 
-  function openCreatedOrder(orderId: string, message: string) {
+  function openCreatedOrder(orderId: string, message: string, orderNumber?: string) {
     const later = offerCheckIn && checkInLaterRef.current
-    toast.success(later ? t('orderIntake.successCheckInLater') : message)
+    const orderPath = `/workshop/orders/${orderId}`
+    if (later && orderNumber) {
+      toast.success(t('orderIntake.successCheckInLater', { orderNumber }), {
+        action: { label: t('orderIntake.openOrder'), onClick: () => navigate(orderPath) },
+      })
+    } else {
+      toast.success(later ? t('orderIntake.successCheckInLaterNoNumber') : message)
+    }
     handleDialogOpenChange(false)
     if (later) return
-    navigate(offerCheckIn ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId) : `/workshop/orders/${orderId}`)
+    navigate(offerCheckIn ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId) : orderPath)
   }
 
   function handleOpenExistingOrder(orderId: string) {
@@ -233,9 +243,14 @@ export function WorkshopOrderIntakeDialog({
   // Editing the form drops the email-match prompt, so a retry never resends stale values.
   useEffect(() => setCustomerMatch(null), [formSignature])
 
-  async function handleCreateOrder(customerChoice?: CustomerMatchChoice, checkInLater = checkInLaterRef.current) {
+  async function handleCreateOrder(
+    customerChoice?: CustomerMatchChoice,
+    confirmPickerlOtherSite = false,
+    checkInLater = checkInLaterRef.current,
+  ) {
     checkInLaterRef.current = checkInLater
     setExistingOrderConflict(null)
+    setOtherSiteOrder(null)
     setCustomerMatch(null)
     attemptRef.current += 1
     const attempt = attemptRef.current
@@ -251,6 +266,7 @@ export function WorkshopOrderIntakeDialog({
       isCurrentAttempt: () => attempt === attemptRef.current,
       formSignature,
       customerChoice,
+      confirmPickerlOtherSite,
       messages: {
         selectVehicle: t('orderIntake.toastSelectVehicle'),
         selectCustomer: t('orderIntake.toastSelectCustomer'),
@@ -268,10 +284,11 @@ export function WorkshopOrderIntakeDialog({
       pendingCallbacks,
       notify: {
         toastSuccess: (message) => toast.success(message),
-        onNavigateCreated: (orderId, message) => openCreatedOrder(orderId, message),
+        onNavigateCreated: (orderId, message, orderNumber) => openCreatedOrder(orderId, message, orderNumber),
         toastError: (message) => toast.error(message),
         onVehicleExists: setFoundVehicleId,
         onConflict: setExistingOrderConflict,
+        onOtherSitePickerlOrder: setOtherSiteOrder,
         onCustomerMatch: setCustomerMatch,
         onPendingFailed: (localId, failure) => onPendingOrderFailed?.(localId, failure),
       },
@@ -404,6 +421,13 @@ export function WorkshopOrderIntakeDialog({
             onChoose={handleCreateOrder}
           />
 
+          <PickerlOtherSiteConfirm
+            order={otherSiteOrder}
+            vehicleId={selectedVehicle?.id}
+            pending={createOrder.isPending}
+            onConfirm={() => handleCreateOrder(undefined, true)}
+          />
+
           {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
         </DialogBody>
 
@@ -416,7 +440,7 @@ export function WorkshopOrderIntakeDialog({
               type="button"
               variant="outline"
               disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document' || createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
-              onClick={() => handleCreateOrder(undefined, true)}
+              onClick={() => handleCreateOrder(undefined, false, true)}
             >
               {t('orderIntake.checkInLater')}
             </Button>
@@ -426,7 +450,7 @@ export function WorkshopOrderIntakeDialog({
             pending={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
             label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
             disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
-            onClick={() => handleCreateOrder(undefined, false)}
+            onClick={() => handleCreateOrder(undefined, false, false)}
           />
         </DialogFooter>
           </>

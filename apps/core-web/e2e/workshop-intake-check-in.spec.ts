@@ -102,7 +102,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await startService(page, DE_WORKSHOP.orderIntake.checkInLater)
 
     await expect(page).toHaveURL(/\/workshop\/intake$/)
-    await expect(page.getByText(DE_WORKSHOP.orderIntake.successCheckInLater)).toBeVisible()
+    await expect(page.getByText(DE_WORKSHOP.orderIntake.successCheckInLater.replace('{{orderNumber}}', 'WO-2026-1952'))).toBeVisible()
     await testInfo.attach('aut-1952-check-in-later-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goto(`/workshop/orders/${ORDER_ID}`)

@@ -9546,8 +9546,8 @@ export interface components {
         VendorResponseDto: {
             id: string;
             name: string;
-            email: string;
-            account_number: string;
+            email: string | null;
+            account_number: string | null;
             phone?: string | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
@@ -9563,6 +9563,8 @@ export interface components {
             address_city?: string | null;
             address_country?: string | null;
             vat_id?: string | null;
+            /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor */
+            linked_records_count?: number;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -10471,7 +10473,7 @@ export interface components {
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
-            accountNumber: string;
+            accountNumber: string | null;
             matchedOn: ("name" | "email")[];
         };
         UpdateVendorDto: {
@@ -10656,6 +10658,11 @@ export interface components {
         OpenPickerlOrderDto: {
             id: string;
             order_number: string;
+            /** Format: uuid */
+            site_id: string | null;
+            site_name: string | null;
+            /** @description True when the order belongs to the caller's active site. */
+            is_active_site: boolean;
             pickerl_task_id?: string | null;
             pickerl_task_status?: string | null;
         };
@@ -13257,6 +13264,8 @@ export interface components {
         CreateWorkshopOrderDto: {
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
+            /** @description Confirms creating a §57a order although one is already open for the vehicle at another site. */
+            confirmPickerlOtherSite?: boolean;
             /** Format: uuid */
             customerId?: string;
             /**
@@ -14454,11 +14463,37 @@ export interface components {
             firstName: string;
             lastName: string;
             companyName: string | null;
+            phone: string | null;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            addressCountry: string | null;
+        };
+        LoanerBookingFleetVehicleDto: {
+            make: string;
+            model: string;
+            year: number;
+            plate: string | null;
+            vin: string | null;
+        };
+        LoanerBookingLegalEntityDto: {
+            name: string;
+            addressStreet: string | null;
+            addressLine2: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            phone: string | null;
+            email: string | null;
+            vatId: string | null;
         };
         LoanerBookingVehicleSummaryDto: {
             id: string;
             displayName: string;
             siteId: string;
+            dailyRateCents: number | null;
+            insuranceNote: string | null;
+            vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
+            legalEntity: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
         LoanerBookingWorkshopOrderSummaryDto: {
             id: string;
@@ -14488,6 +14523,7 @@ export interface components {
             damageNotesIn: string | null;
             driverLicenceChecked: boolean;
             licenceCheckedById: string | null;
+            licenceCheckedByName: string | null;
             notes: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -31097,6 +31133,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
+                exclude_unknown?: "true";
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";
@@ -31129,6 +31167,8 @@ export interface operations {
             query?: {
                 contacted?: "yes" | "no" | "older_than" | "no_answer" | "declined";
                 contactedDays?: number;
+                /** @description Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set. */
+                exclude_unknown?: "true";
                 followUp?: "due";
                 /** @description Without it hidden vehicles are left out. "only" lists just the hidden ones. */
                 hidden?: "only";

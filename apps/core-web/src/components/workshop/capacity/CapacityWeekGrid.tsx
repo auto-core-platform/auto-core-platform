@@ -6,6 +6,7 @@ import { CapacityCell } from './CapacityCell'
 import { CapacityGridHeader } from './CapacityGridHeader'
 import { CapacityUnassignedCell } from './CapacityUnassignedCell'
 import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
+import { useCapacityCellActions } from './use-capacity-cell-actions'
 import { CapacityTotalsRow } from './CapacityTotalsRow'
 
 type CapacityWeekGridProps = {
@@ -14,6 +15,7 @@ type CapacityWeekGridProps = {
 
 export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
   const { t } = useTranslation('workshop')
+  const cellActions = useCapacityCellActions(week)
   const hasUnassigned = week.unassigned.some((cell) => cell.orders.length > 0)
 
   return (
@@ -63,6 +65,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
                     timezone={week.timezone}
                     inactive={bay.isActive === false}
                     isPast={cell.date < week.today}
+                    {...cellActions(bay, cell)}
                   />
                 </TableCell>
               ))}

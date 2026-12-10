@@ -22,6 +22,8 @@ const SEARCH_RESULT = {
 
 async function openIntake(page: Page, search: unknown) {
   await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/workshop/settings', { timezone: 'Europe/Vienna' })
+  await mockJson(page, '/api/workshop/planner', { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings: [], onlineRequests: [] })
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/workshop/search', search)
   await mockJson(page, '/api/vehicles/veh-1', { ...SEARCH_RESULT.data.vehicles[0] })

@@ -18208,6 +18208,18 @@
             }
           },
           {
+            "name": "exclude_unknown",
+            "required": false,
+            "in": "query",
+            "description": "Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "followUp",
             "required": false,
             "in": "query",
@@ -18332,6 +18344,18 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "exclude_unknown",
+            "required": false,
+            "in": "query",
+            "description": "Leaves out vehicles without Pickerl data (UNKNOWN) when no status filter is set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -31195,10 +31219,12 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "account_number": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "phone": {
             "type": "string",
@@ -31254,6 +31280,10 @@
           "vat_id": {
             "type": "string",
             "nullable": true
+          },
+          "linked_records_count": {
+            "type": "number",
+            "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor"
           },
           "supportedBrands": {
             "type": "array",
@@ -34315,7 +34345,8 @@
             "type": "string"
           },
           "accountNumber": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "matchedOn": {
             "type": "array",
@@ -34893,6 +34924,19 @@
           "order_number": {
             "type": "string"
           },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "site_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_active_site": {
+            "type": "boolean",
+            "description": "True when the order belongs to the caller's active site."
+          },
           "pickerl_task_id": {
             "type": "string",
             "nullable": true
@@ -34904,7 +34948,10 @@
         },
         "required": [
           "id",
-          "order_number"
+          "order_number",
+          "site_id",
+          "site_name",
+          "is_active_site"
         ]
       },
       "PickerlDueStatus": {
@@ -43805,6 +43852,10 @@
             "type": "boolean",
             "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
           },
+          "confirmPickerlOtherSite": {
+            "type": "boolean",
+            "description": "Confirms creating a §57a order although one is already open for the vehicle at another site."
+          },
           "customerId": {
             "type": "string",
             "format": "uuid"
@@ -48148,13 +48199,113 @@
           "companyName": {
             "type": "string",
             "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "firstName",
           "lastName",
-          "companyName"
+          "companyName",
+          "phone",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry"
+        ]
+      },
+      "LoanerBookingFleetVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "plate",
+          "vin"
+        ]
+      },
+      "LoanerBookingLegalEntityDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressLine2": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "vatId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "addressStreet",
+          "addressLine2",
+          "addressZip",
+          "addressCity",
+          "phone",
+          "email",
+          "vatId"
         ]
       },
       "LoanerBookingVehicleSummaryDto": {
@@ -48168,12 +48319,42 @@
           },
           "siteId": {
             "type": "string"
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "insuranceNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingFleetVehicleDto"
+              }
+            ]
+          },
+          "legalEntity": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingLegalEntityDto"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "displayName",
-          "siteId"
+          "siteId",
+          "dailyRateCents",
+          "insuranceNote",
+          "vehicle",
+          "legalEntity"
         ]
       },
       "LoanerBookingWorkshopOrderSummaryDto": {
@@ -48267,6 +48448,10 @@
             "type": "string",
             "nullable": true
           },
+          "licenceCheckedByName": {
+            "type": "string",
+            "nullable": true
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -48317,6 +48502,7 @@
           "damageNotesIn",
           "driverLicenceChecked",
           "licenceCheckedById",
+          "licenceCheckedByName",
           "notes",
           "createdAt",
           "updatedAt"
