@@ -17,8 +17,6 @@ describe('online-request-conflict', () => {
   })
 
   it('WHEN the request is linked THEN the href opens the accept dialog of that request', () => {
-    const href = onlineRequestHref('req-1')
-    expect(href.startsWith('/workshop/booking-requests?action=')).toBe(true)
-    expect(href).toBe('/workshop/booking-requests?action=bookingRequest.accept.req1')
+    expect(onlineRequestHref('req-1')).toBe('/workshop/booking-requests?action=bookingRequest.accept.req1')
   })
 })

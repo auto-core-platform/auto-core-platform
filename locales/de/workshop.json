@@ -510,7 +510,6 @@
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
     "onlineRequest": {
-      "heldTitle": "Diese Bühne ist online reserviert",
       "region": "Online-Anfragen",
       "label": "Online-Anfrage ({{name}})",
       "open": "Anfrage öffnen"

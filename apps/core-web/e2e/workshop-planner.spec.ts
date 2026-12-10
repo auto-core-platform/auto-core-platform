@@ -974,10 +974,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       await page.locator('#planner-end').fill('2026-08-21T09:30')
       await page.getByRole('button', { name: P.page.createOrder }).click()
 
-      await expect(page.getByText('Diese Bühne ist durch eine Online-Anfrage von Klaus Kombi reserviert.')).toBeVisible()
-      await expect(page.getByText('Bay is already held by an online booking request')).not.toBeVisible()
-      const open = page.getByTestId('planner-held-bay-alert').getByRole('link', { name: P.onlineRequest.open })
-      await expect(open).toBeVisible()
+      const alert = page.getByTestId('planner-held-bay-alert')
+      await expect(alert).toContainText('Diese Bühne ist durch eine Online-Anfrage von Klaus Kombi reserviert.')
+      await expect(page.getByText('Bay is already held by an online booking request')).toHaveCount(0)
+      const open = alert.getByRole('link', { name: P.onlineRequest.open })
+      await expect(open).toBeInViewport()
       await testInfo.attach(`aut-1895-held-bay-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await open.click()
