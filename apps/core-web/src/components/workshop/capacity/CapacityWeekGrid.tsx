@@ -34,9 +34,11 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
               <TableHead
                 key={day.date}
                 scope="col"
+                data-today={day.date === week.today ? 'true' : undefined}
                 className={cn(
                   'h-auto border-b border-border px-2 py-2 align-top font-semibold text-foreground',
-                  day.date === week.today && 'bg-muted/50',
+                  day.date === week.today && 'bg-primary/10',
+                  day.date < week.today && 'text-muted-foreground',
                 )}
               >
                 <span className="block">{formatDateLabel(day.date, week.timezone)}</span>
@@ -51,7 +53,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
                   </span>
                 ) : null}
                 {day.date === week.today ? (
-                  <span className="block text-xs font-medium text-foreground">{t('capacity.weekGrid.today')}</span>
+                  <span className="block text-xs font-semibold text-primary">{t('capacity.weekGrid.today')}</span>
                 ) : null}
               </TableHead>
             ))}
@@ -98,6 +100,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
                     bayName={bay.name}
                     timezone={week.timezone}
                     inactive={bay.isActive === false}
+                    isPast={cell.date < week.today}
                     {...cellActions(bay, cell)}
                   />
                 </TableCell>

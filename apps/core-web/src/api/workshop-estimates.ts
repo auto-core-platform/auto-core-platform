@@ -163,6 +163,25 @@ export function useCreateWorkshopEstimate() {
   })
 }
 
+export type WorkshopEstimateQuote = components['schemas']['WorkshopEstimateQuoteResponseDto']
+
+/** "Neuer Kostenvoranschlag": customer and vehicle in, open order and estimate out. No odometer or fuel level. */
+export function useCreateWorkshopEstimateQuote() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...workshopEstimateKeys.all, 'create-quote'],
+    mutationFn: async (input: { customerId: string; vehicleId: string }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/estimates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      return readJson<WorkshopEstimateQuote>(response, 'Kostenvoranschlag konnte nicht angelegt werden.')
+    },
+    onSuccess: (quote) => invalidateEstimate(queryClient, quote.orderId),
+  })
+}
+
 /** A revision is a new DRAFT version under the same number. The sent versions stay readable. */
 export function useReviseWorkshopEstimate() {
   const queryClient = useQueryClient()
