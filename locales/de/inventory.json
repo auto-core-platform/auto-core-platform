@@ -517,7 +517,8 @@
         "returned": "Zurückgebucht",
         "outstanding": "Offen",
         "sourceBin": "Quell-Lagerplatz",
-        "destBin": "Ziel-Lagerplatz"
+        "destBin": "Ziel-Lagerplatz",
+        "available": "Verfügbar"
       },
       "confirmSourceBin": "Quell-Lagerplatz bestätigen",
       "noSourceStock": "Kein Bestand an diesem Standort",
@@ -577,6 +578,19 @@
         "enterReceiveQty": "Geben Sie Empfangsmenge und Ziel-Lagerplatz für mindestens eine Position ein",
         "enterReturnQty": "Geben Sie eine Rückbuchungsmenge für mindestens eine Position ein",
         "approveQtyInvalid": "Freigabemenge: 0 bis angefragte Menge, max. 3 Nachkommastellen"
+      },
+      "availability": {
+        "binsLabel": "Verfügbar je Lagerplatz",
+        "none": "Kein Bestand",
+        "short": "Nur {{available}} von {{requested}} verfügbar"
+      },
+      "approveShortfall": {
+        "title": "Bestand reicht nicht aus",
+        "line": "{{sku}}: {{available}} von {{requested}} verfügbar",
+        "partial": "Nur Verfügbares freigeben",
+        "force": "Trotzdem freigeben",
+        "back": "Zurück",
+        "lead": "Weniger verfügbar als angefragt."
       },
       "history": {
         "title": "Verlauf",

@@ -526,6 +526,24 @@ describe('Workshop Intake Module (e2e)', () => {
     expect(res.body.vin).toBe('NEWVIN123');
   });
 
+  it('/api/workshop/register (POST) - AUT-1947: refuses build year 2099 with 400 and error code', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/workshop/register')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vin: 'YEAR2099VIN',
+        plate: 'YEAR-2099',
+        make: 'Opel',
+        model: 'Astra',
+        year: 2099,
+        firstName: 'New',
+        lastName: 'User',
+      })
+      .expect(400);
+
+    expect(res.body.code).toBe('VEHICLE_YEAR_OUT_OF_RANGE');
+  });
+
   describe('/api/workshop/register (POST) - existing VIN (AUT-1942)', () => {
     const body = (extra: Record<string, unknown> = {}) => ({
       vin: 'VWZZZ19420000001',
