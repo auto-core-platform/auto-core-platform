@@ -14,8 +14,13 @@
       "week": "Week",
       "month": "Month"
     },
-    "total": "Total",
+    "totalPeriod": "Period total",
     "inactive": "inactive",
+    "unassignedRow": {
+      "label": "No mechanic",
+      "assign_one": "{{count}} order without mechanic – assign",
+      "assign_other": "{{count}} orders without mechanic – assign"
+    },
     "never": "Never",
     "laborPerformance": {
       "title": "Labor performance",

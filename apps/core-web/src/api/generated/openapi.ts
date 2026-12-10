@@ -3218,6 +3218,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_followUpHistory"];
+        put?: never;
+        post: operations["WorkshopEstimateController_recordFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/estimates/{versionId}/send": {
         parameters: {
             query?: never;
@@ -3276,6 +3292,22 @@ export interface paths {
         get: operations["WorkshopEstimateController_getPdf"];
         put?: never;
         post: operations["WorkshopEstimateController_requestPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/{versionId}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_getPreview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4338,6 +4370,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["RegistrationIntakeController_purgeBytes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FollowUpController_history"];
+        put?: never;
+        post: operations["FollowUpController_record"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5567,6 +5615,23 @@ export interface paths {
         patch: operations["VehiclePartyController_end"];
         trace?: never;
     };
+    "/api/vehicle-notices/open/makes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List makes that occur in open campaigns/recalls */
+        get: operations["VehicleNoticeController_listOpenMakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-notices/open": {
         parameters: {
             query?: never;
@@ -5787,22 +5852,6 @@ export interface paths {
         head?: never;
         /** Set or release the legal hold (audited) */
         patch: operations["LegacyDocumentController_setLegalHold"];
-        trace?: never;
-    };
-    "/api/follow-ups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["FollowUpController_history"];
-        put?: never;
-        post: operations["FollowUpController_record"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/vehicle-equipment-options": {
@@ -7947,6 +7996,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/requests/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count and soonest expiry of the open booking requests */
+        get: operations["OnlineBookingRequestsController_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview the customer and vehicle an accept would use */
+        get: operations["OnlineBookingRequestsController_match"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/online-booking/requests/history": {
         parameters: {
             query?: never;
@@ -9393,6 +9476,12 @@ export interface components {
             /** @description Items to include in the purchase order */
             items: components["schemas"]["PurchaseOrderItemDto"][];
         };
+        VendorContactResponseDto: {
+            name: string;
+            role?: string | null;
+            phone?: string | null;
+            email?: string | null;
+        };
         BrandResponseDto: {
             id: number;
             name: string;
@@ -9409,6 +9498,8 @@ export interface components {
             name: string;
             email: string;
             account_number: string;
+            phone?: string | null;
+            contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
             payment_term_days?: number | null;
@@ -10128,7 +10219,10 @@ export interface components {
             /** Format: uuid */
             activeSiteId: string | null;
         };
-        CreateVendorDto: Record<string, never>;
+        VendorContactDto: Record<string, never>;
+        CreateVendorDto: {
+            contacts?: components["schemas"]["VendorContactDto"][];
+        };
         VendorPaginatedResponseDto: {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -10143,7 +10237,9 @@ export interface components {
             accountNumber: string;
             matchedOn: ("name" | "email")[];
         };
-        UpdateVendorDto: Record<string, never>;
+        UpdateVendorDto: {
+            contacts?: components["schemas"]["VendorContactDto"][];
+        };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
             id: string;
@@ -12028,6 +12124,10 @@ export interface components {
             /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
+            /** @description Line discount type. Requires line_discount_value; null clears the discount. */
+            line_discount_type?: components["schemas"]["DiscountType"] | null;
+            /** @description Line discount: percent (0-100) or flat amount up to the line value. */
+            line_discount_value?: number | null;
         };
         CreateSalesOrderDto: {
             /** Format: uuid */
@@ -12051,6 +12151,9 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            line_discount_type?: components["schemas"]["DiscountType"] | null;
+            /** @example 10.00 */
+            line_discount_value?: string | null;
             /**
              * @description Picked quantity still reserved on the pick location.
              * @example 0.000
@@ -12105,6 +12208,10 @@ export interface components {
             /** @description Unit price, must not be negative. */
             unit_price: number;
             tax_rate?: number;
+            /** @description Line discount type. Requires line_discount_value; null clears the discount. */
+            line_discount_type?: components["schemas"]["DiscountType"] | null;
+            /** @description Line discount: percent (0-100) or flat amount up to the line value. */
+            line_discount_value?: number | null;
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
@@ -12393,7 +12500,38 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
+            /**
+             * @description Site-wide available hours that day: open window times the number of active bays.
+             * @example 28.5
+             */
+            availableHours: number;
+            /**
+             * @description Site-wide free hours: available minus booked, never below 0.
+             * @example 22
+             */
+            freeHours: number;
+            /**
+             * @description Booked / available in percent (one decimal). Null when nothing is available.
+             * @example 22.8
+             */
+            utilizationPercent: number | null;
             holidayName?: string | null;
+        };
+        WorkshopCapacityTotalsDto: {
+            /** @example 171 */
+            availableHours: number;
+            /** @example 48.5 */
+            bookedHours: number;
+            /**
+             * @description Free hours from today on (past days no longer count), never below 0.
+             * @example 122.5
+             */
+            freeHours: number;
+            /**
+             * @description Week booked / available in percent. Null when nothing is available.
+             * @example 28.4
+             */
+            utilizationPercent: number | null;
         };
         WorkshopCapacityOrderDto: {
             orderId: string;
@@ -12408,6 +12546,12 @@ export interface components {
              * @example 2.5
              */
             plannedLaborHours: number;
+            /**
+             * @description POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts.
+             * @example POSITIONS
+             * @enum {string}
+             */
+            plannedHoursSource: "POSITIONS" | "APPOINTMENT";
             /**
              * @description 1-based position among the days the order occupies.
              * @example 2
@@ -12456,13 +12600,16 @@ export interface components {
              */
             weekStart: string;
             days: components["schemas"]["WorkshopCapacityDayDto"][];
+            totals: components["schemas"]["WorkshopCapacityTotalsDto"];
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
             /** @description Active orders without a bay, one cell per day (no capacity of their own). */
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
-            vin: string;
-            plate: string;
+            /** @description Required when plate is missing */
+            vin?: string;
+            /** @description Required when vin is missing */
+            plate?: string;
             make: string;
             model: string;
             year: number;
@@ -12542,6 +12689,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @enum {string} */
+        WorkshopOrderStatus: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED";
+        WorkshopSearchActiveOrderDto: {
+            id: string;
+            order_number: string;
+            status: components["schemas"]["WorkshopOrderStatus"];
+            /** Format: date-time */
+            scheduled_start_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
         WorkshopSearchVehicleDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -12609,6 +12767,76 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+            active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+        };
+        WorkshopSearchCustomerVehicleDto: {
+            /**
+             * @description Indicates whether the request was executed in dry-run mode
+             * @example true
+             */
+            dry_run?: boolean;
+            /** @description List of changes that would occur if executed without dry_run */
+            would_change?: components["schemas"]["WouldChangeItemDto"][];
+            readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
+            open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
+            make_brand_id?: number | null;
+            hsn?: string | null;
+            tsn?: string | null;
+            identity_keys?: {
+                [key: string]: unknown;
+            } | null;
+            identity_input_fingerprint?: string | null;
+            /** Format: date-time */
+            identity_resolved_at?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
+            customer_id?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            mileage?: number | null;
+            color?: string | null;
+            co2_wltp_g_km?: number | null;
+            co2_nedc_g_km?: number | null;
+            typenschein_no?: string | null;
+            nova_class?: string | null;
+            emission_class?: string | null;
+            customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
+            pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: parties active today, each with role and customer. */
+            parties?: components["schemas"]["VehiclePartyResponseDto"][];
+            /** @description Detail only: open service-due notices, soonest first (read only). */
+            open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** Format: date-time */
+            last_contacted_at?: string | null;
+            /** @enum {string|null} */
+            last_contact_channel?: "PHONE" | "EMAIL" | "SMS" | "IN_PERSON" | "POST" | null;
+            last_contact_by?: string | null;
+            /** @enum {string|null} */
+            last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
+            phone_consent_allowed?: boolean;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
+            custom_fields?: {
+                [key: string]: unknown;
+            };
+            active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
         };
         WorkshopSearchCustomerDto: {
             /**
@@ -12653,7 +12881,7 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            vehicles: components["schemas"]["VehicleResponseDto"][];
+            vehicles: components["schemas"]["WorkshopSearchCustomerVehicleDto"][];
         };
         WorkshopSearchDataDto: {
             vehicles: components["schemas"]["WorkshopSearchVehicleDto"][];
@@ -12676,6 +12904,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            /**
+             * @description Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.
+             * @example 7.7
+             */
+            targetHoursOnDay?: number | null;
         };
         WorkshopBayDto: {
             id: string;
@@ -12747,6 +12980,16 @@ export interface components {
             stagingLocationId?: string | null;
             /** @enum {string} */
             partsStatus: "READY" | "SHORTAGE" | "WAITING" | "NO_PARTS";
+            /**
+             * @description Sum of the LABOR hours of all tasks, counted like the capacity grid.
+             * @example 2.5
+             */
+            plannedLaborHours?: number;
+            /**
+             * @description Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
+             * @example 1.5
+             */
+            plannedLaborHoursOnDay?: number;
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
             scheduledStartAt?: string | null;
@@ -12789,7 +13032,7 @@ export interface components {
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
         /** @enum {string} */
-        WorkshopOrderStatus: "SCHEDULED" | "INTAKE";
+        WorkshopOrderCreateStatus: "SCHEDULED" | "INTAKE";
         CreateWorkshopOrderDto: {
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
@@ -12803,7 +13046,7 @@ export interface components {
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
-            status?: components["schemas"]["WorkshopOrderStatus"];
+            status?: components["schemas"]["WorkshopOrderCreateStatus"];
             /** Format: uuid */
             bayId?: string;
             /** Format: uuid */
@@ -13256,6 +13499,10 @@ export interface components {
             average_net_revenue_per_order: string | null;
             open_labor_entry_count: number;
         };
+        WorkshopKpiUnassignedOrderDto: {
+            id: string;
+            order_number: string;
+        };
         WorkshopKpiReportMetaDto: {
             /** Format: date */
             from: string;
@@ -13270,6 +13517,8 @@ export interface components {
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
             unassigned_mechanic_count: number;
+            /** @description Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row. */
+            unassigned_orders: components["schemas"]["WorkshopKpiUnassignedOrderDto"][];
         };
         WorkshopKpiSlowMoverDto: {
             catalog_item_id: string;
@@ -13420,10 +13669,10 @@ export interface components {
             data: components["schemas"]["WorkshopEstimateResponseDto"][];
         };
         WorkshopOrderCommunicationDto: {
-            /** @description Outbox row id for an estimate email, approval id for a customer decision, overrun record id for an overrun notice. */
+            /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "READY_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -13443,6 +13692,8 @@ export interface components {
              * @enum {string|null}
              */
             decision: "APPROVED" | "DECLINED" | null;
+            /** @description Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown. */
+            actor_name: string | null;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -13545,6 +13796,19 @@ export interface components {
         };
         /** @enum {string} */
         WorkshopEstimateStatus: "DRAFT" | "SENT" | "APPROVED" | "DECLINED" | "EXPIRED" | "SUPERSEDED";
+        FollowUpEntryResponseDto: {
+            id: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            /** @enum {string} */
+            status: "IN_PROGRESS" | "DONE";
+            note: string | null;
+            /** Format: date */
+            follow_up_on: string | null;
+            actor_name: string | null;
+            created_at: string;
+            is_current: boolean;
+        };
         WorkshopEstimateListRowDto: {
             /** Format: uuid */
             version_id: string;
@@ -13565,6 +13829,9 @@ export interface components {
             /** Format: date-time */
             decided_at: string | null;
             total_gross: string | null;
+            customer_phone: string | null;
+            phone_consent_allowed: boolean;
+            follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
         };
         WorkshopEstimateListPageMetaDto: {
             page_size: number;
@@ -13573,6 +13840,19 @@ export interface components {
         WorkshopEstimateListPageResponseDto: {
             data: components["schemas"]["WorkshopEstimateListRowDto"][];
             meta: components["schemas"]["WorkshopEstimateListPageMetaDto"];
+        };
+        FollowUpHistoryResponseDto: {
+            data: components["schemas"]["FollowUpEntryResponseDto"][];
+        };
+        RecordEstimateFollowUpDto: {
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            note?: string | null;
+            /**
+             * Format: date
+             * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
+             */
+            follow_up_on?: string | null;
         };
         SendWorkshopEstimateVersionDto: {
             /** @default false */
@@ -13628,6 +13908,10 @@ export interface components {
             /** @enum {string} */
             customer_reaction: "AGREED" | "DECLINED" | "QUESTIONED" | "CALLBACK_REQUESTED" | "NO_RESPONSE";
             note: string;
+        };
+        WorkshopEstimatePreviewDto: {
+            /** @description Self-contained HTML of the unsent draft with the draft watermark. Show it in a sandboxed frame. */
+            html: string;
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
@@ -14244,19 +14528,6 @@ export interface components {
             email: string | null;
             phone: string | null;
         };
-        FollowUpEntryResponseDto: {
-            id: string;
-            /** @enum {string} */
-            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
-            /** @enum {string} */
-            status: "IN_PROGRESS" | "DONE";
-            note: string | null;
-            /** Format: date */
-            follow_up_on: string | null;
-            actor_name: string | null;
-            created_at: string;
-            is_current: boolean;
-        };
         GewaehrleistungDueWorkOrderDto: {
             id: string;
             order_number: string;
@@ -14516,6 +14787,20 @@ export interface components {
             fuelLevel?: number;
             reportedIssue?: string;
             notes?: string;
+        };
+        RecordFollowUpDto: {
+            /** @enum {string} */
+            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+            /** @description Id of the subject, e.g. the vehicle sale. */
+            subject_id: string;
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            note?: string | null;
+            /**
+             * Format: date
+             * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
+             */
+            follow_up_on?: string | null;
         };
         WarrantyClaimLineResponseDto: {
             id: string;
@@ -16042,6 +16327,16 @@ export interface components {
              */
             valid_to?: string;
         };
+        OpenVehicleNoticeMakeDto: {
+            /** @description Accent-insensitive make key (filter value). */
+            key: string;
+            label: string;
+            /** @description Open campaigns/recalls for this make. */
+            count: number;
+        };
+        OpenVehicleNoticeMakesResponseDto: {
+            data: components["schemas"]["OpenVehicleNoticeMakeDto"][];
+        };
         /** @enum {string} */
         VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
         /** @enum {string} */
@@ -16335,23 +16630,6 @@ export interface components {
         SetLegacyDocumentHoldDto: {
             legal_hold: boolean;
             reason?: string;
-        };
-        FollowUpHistoryResponseDto: {
-            data: components["schemas"]["FollowUpEntryResponseDto"][];
-        };
-        RecordFollowUpDto: {
-            /** @enum {string} */
-            subject_type: "GEWAEHRLEISTUNG_SALE";
-            /** @description Id of the subject, e.g. the vehicle sale. */
-            subject_id: string;
-            /** @enum {string} */
-            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
-            note?: string | null;
-            /**
-             * Format: date
-             * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
-             */
-            follow_up_on?: string | null;
         };
         VehicleEquipmentOptionDto: {
             /** Format: uuid */
@@ -19019,6 +19297,11 @@ export interface components {
             isOnlineBookable?: boolean;
             isActive?: boolean;
         };
+        BookingRequestOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            scheduledStartAt: string | null;
+        };
         BookingRequestListItemDto: {
             id: string;
             customerName: string;
@@ -19032,9 +19315,44 @@ export interface components {
             slotStartAt: string;
             slotEndAt: string;
             holdExpiresAt: string;
+            /** @enum {string} */
+            customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
+            /** @enum {string} */
+            vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            /** @description Live workshop order of the requested plate at this site, if any. */
+            openOrder: components["schemas"]["BookingRequestOpenOrderDto"] | null;
         };
         BookingRequestListResponseDto: {
             items: components["schemas"]["BookingRequestListItemDto"][];
+        };
+        BookingRequestSummaryResponseDto: {
+            /** @description Open requests of the active site. */
+            count: number;
+            /** @description Soonest hold expiry among the open requests. */
+            nextExpiresAt: string | null;
+        };
+        BookingMatchCustomerDto: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            email: string | null;
+            phone: string | null;
+            blockLevel: string;
+        };
+        BookingMatchVehicleDto: {
+            id: string;
+            plate: string | null;
+            label: string | null;
+            customerId: string | null;
+        };
+        BookingRequestMatchResponseDto: {
+            /** @enum {string} */
+            customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
+            customer: components["schemas"]["BookingMatchCustomerDto"] | null;
+            candidates: components["schemas"]["BookingMatchCustomerDto"][];
+            /** @enum {string} */
+            vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            vehicle: components["schemas"]["BookingMatchVehicleDto"] | null;
         };
         BookingRequestHistoryItemDto: {
             id: string;
@@ -19064,6 +19382,10 @@ export interface components {
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
             vehicleId?: string;
+            /** @description Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released. */
+            attachToOrderId?: string;
+            /** @description Explicit choice to create a new customer although candidates exist; ignored when customerId is set. */
+            createCustomer?: boolean;
             /**
              * Format: uuid
              * @description Other bay than the reserved one (AUT-1887). Must be a free, active bay of the site.
@@ -25422,6 +25744,8 @@ export interface operations {
     WorkshopController_getCapacityWeek: {
         parameters: {
             query?: {
+                /** @description View filter: show this site instead of the active site. The caller needs an active membership of the site (403 otherwise). The stored active site is never changed. */
+                siteId?: string;
                 /** @description Any date in the wanted week; the server snaps it to that ISO week Monday. Defaults to the week containing today in the site timezone. */
                 weekStart?: string;
             };
@@ -25487,7 +25811,12 @@ export interface operations {
     };
     WorkshopController_getBoardResources: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
+                date?: string;
+                /** @description Also return orders completed or invoiced on the board day, for the status view. */
+                includeDone?: "true" | "false";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26412,6 +26741,52 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_followUpHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_recordFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordEstimateFollowUpDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_send: {
         parameters: {
             query?: never;
@@ -26523,6 +26898,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPdfGenerationResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_getPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimatePreviewDto"];
                 };
             };
         };
@@ -28470,6 +28866,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    FollowUpController_history: {
+        parameters: {
+            query: {
+                subject_id: string;
+                subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordFollowUpDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
             };
         };
     };
@@ -30987,6 +31428,32 @@ export interface operations {
             };
         };
     };
+    VehicleNoticeController_listOpenMakes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenVehicleNoticeMakesResponseDto"];
+                };
+            };
+            /** @description Role may not plan open campaigns */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleNoticeController_listOpen: {
         parameters: {
             query?: {
@@ -30995,7 +31462,7 @@ export interface operations {
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;
-                /** @description Vehicle make, case-insensitive. */
+                /** @description Make key from the open-makes list; accent-insensitive. */
                 make?: string;
                 page?: number;
                 /** @description Licence plate (any spelling), VIN part or customer name (first and last name in any order). */
@@ -31399,51 +31866,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    FollowUpController_history: {
-        parameters: {
-            query: {
-                subject_id: string;
-                subject_type: "GEWAEHRLEISTUNG_SALE";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
-                };
-            };
-        };
-    };
-    FollowUpController_record: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordFollowUpDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FollowUpEntryResponseDto"];
-                };
             };
         };
     };
@@ -35551,6 +35973,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestSummaryResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestMatchResponseDto"];
                 };
             };
         };

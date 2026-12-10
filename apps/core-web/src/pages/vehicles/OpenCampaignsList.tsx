@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
+import { useOpenNoticeMakes, useOpenVehicleNotices, type OpenNoticeFilters } from '@/api/vehicle-notices'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -13,6 +13,7 @@ import { createOpenCampaignsPagerActions, createOpenCampaignsPlanningActions } f
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
@@ -40,6 +41,31 @@ function FilterField({
     <div className='space-y-1'>
       <Label htmlFor={id}>{label}</Label>
       <Input id={id} value={value} onChange={(event) => onChange(event.target.value)} />
+    </div>
+  )
+}
+
+const ALL_MAKES = '__all__'
+
+function MakeSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation('vehicles')
+  const makes = useOpenNoticeMakes().data ?? []
+  return (
+    <div className='space-y-1'>
+      <Label htmlFor='open-campaigns-make'>{t('openCampaigns.filters.make')}</Label>
+      <Select value={value || ALL_MAKES} onValueChange={(next) => onChange(next === ALL_MAKES ? '' : next)}>
+        <SelectTrigger id='open-campaigns-make'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL_MAKES}>{t('openCampaigns.filters.allMakes')}</SelectItem>
+          {makes.map((option) => (
+            <SelectItem key={option.key} value={option.key}>
+              {option.label} ({option.count})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
 }
@@ -224,7 +250,7 @@ function useCampaignFilters() {
   const filters: OpenNoticeFilters = {
     search: search.trim() || undefined,
     external_ref: code.trim() || undefined,
-    make: make.trim() || undefined,
+    make: make || undefined,
     action_ref: actionRef,
     state,
     page,
@@ -303,7 +329,7 @@ export default function OpenCampaignsList() {
           onChange={onSearch}
         />
         <FilterField id='open-campaigns-code' label={t('openCampaigns.filters.code')} value={code} onChange={onCode} />
-        <FilterField id='open-campaigns-make' label={t('openCampaigns.filters.make')} value={make} onChange={onMake} />
+        <MakeSelect value={make} onChange={onMake} />
         <StateSelect value={state} onChange={onState} />
       </div>
       <OpenCampaignsSummary

@@ -28,7 +28,7 @@ const kpiRow = (key: string, mechanic: string | null) => ({
 const kpiReport = {
   data: [kpiRow('m1', 'Max Mechaniker'), kpiRow('m2', 'Erika Werkstatt')],
   totals: kpiRow('total', null),
-  meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, groupBy: 'mechanic' },
+  meta: { from: '2026-10-01', to: '2026-10-27', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, unassigned_orders: [], groupBy: 'mechanic' },
   parts_turnover: {
     issued_cost: '9120.00',
     average_stock_value: '30400.00',

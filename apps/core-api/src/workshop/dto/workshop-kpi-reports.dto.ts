@@ -75,6 +75,11 @@ export class WorkshopKpiPartsTurnoverDto {
   slow_movers!: WorkshopKpiSlowMoverDto[];
 }
 
+export class WorkshopKpiUnassignedOrderDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() order_number!: string;
+}
+
 export class WorkshopKpiReportMetaDto {
   @ApiProperty({ format: 'date' }) from!: string;
   @ApiProperty({ format: 'date' }) to!: string;
@@ -87,6 +92,12 @@ export class WorkshopKpiReportMetaDto {
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
   @ApiProperty() unassigned_mechanic_count!: number;
+  @ApiProperty({
+    type: [WorkshopKpiUnassignedOrderDto],
+    description:
+      'Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row.',
+  })
+  unassigned_orders!: WorkshopKpiUnassignedOrderDto[];
 }
 
 export class WorkshopKpiReportResponseDto {

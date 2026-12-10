@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { canOpenEstimate } from '@/features/actions/action-role-predicates'
 import {
   createEstimateRowActions,
+  type EstimateActionRecord,
   getEstimateRowHref,
   type EstimateListRow,
 } from '@/features/actions/estimate-row-actions'
@@ -13,13 +14,13 @@ import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-beh
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 
 /** Row click, link, context menu and `o` shortcut of the estimates list, all from the registry. */
-export function useEstimateListRowBehaviour(records: EstimateListRow[]) {
+export function useEstimateListRowBehaviour(records: EstimateListRow[], onFollowUp: (row: EstimateActionRecord) => void) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const access = useActionAccess()
 
   const definitions = useMemo(() => createEstimateRowActions(t), [t])
-  const runContext = useMemo(() => ({ navigate }), [navigate])
+  const runContext = useMemo(() => ({ navigate, onFollowUp }), [navigate, onFollowUp])
 
   const tableBehaviour = useMemo(
     () => ({
