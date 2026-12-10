@@ -52,6 +52,22 @@ function version(id: string, number: number, status: 'APPROVED' | 'SENT', gross:
   }
 }
 
+/** Console errors, uncaught page errors and failed order/estimate responses of the flow (unmocked shell calls are not part of it). */
+function trackFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  const isFlowUrl = (url: string) => new RegExp(`/api/workshop/orders/${ORDER_ID}(/estimates|/communications)?(\\?|$)`).test(url)
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    const isResourceNoise = message.text().startsWith('Failed to load resource') && !isFlowUrl(message.location().url)
+    if (!isResourceNoise) errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400 && isFlowUrl(response.url())) errors.push(`${response.status()} ${response.url()}`)
+  })
+  return errors
+}
+
 async function mockOrder(page: Page, versions: ReturnType<typeof version>[]): Promise<{ revisionCalls: () => number }> {
   const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0779', status: 'IN_PROGRESS' })
   const customer = createMockCustomer()
@@ -91,6 +107,7 @@ test.describe('Workshop order: overrun banner after the revised estimate was sen
   for (const width of [1280, 375]) {
     test(`banner names the open version and offers no second revision (${width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
+      const errors = trackFlowErrors(page)
       const mock = await mockOrder(page, [version('v1', 1, 'APPROVED', '331.20'), version('v2', 2, 'SENT', '456.00')])
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
@@ -105,19 +122,21 @@ test.describe('Workshop order: overrun banner after the revised estimate was sen
 
       await banner.scrollIntoViewIfNeeded()
       await testInfo.attach(`overrun-banner-version-sent-pending-de-${width}`, {
-        body: await banner.screenshot(),
+        body: await page.screenshot(),
         contentType: 'image/png',
       })
+      expect(errors).toEqual([])
     })
   }
 
   test('cancelling the revised-send dialog creates no new version', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
     const mock = await mockOrder(page, [version('v1', 1, 'APPROVED', '331.20')])
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
     await page.getByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByText('Version 2 an Kunden senden?')).toBeVisible()
+    await expect(dialog.getByText('Version 2 übergeben?')).toBeVisible()
     await testInfo.attach('overrun-revised-send-dialog-open-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -127,9 +146,11 @@ test.describe('Workshop order: overrun banner after the revised estimate was sen
     await expect(dialog).toHaveCount(0)
     expect(mock.revisionCalls()).toBe(0)
     await expect(page.getByTestId('estimate-version-2')).toHaveCount(0)
+    await page.getByTestId('estimate-overrun-banner').scrollIntoViewIfNeeded()
     await testInfo.attach('overrun-revised-send-cancelled-no-draft-de-1280', {
-      body: await page.getByTestId('estimate-overrun-banner').screenshot(),
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(errors).toEqual([])
   })
 })
