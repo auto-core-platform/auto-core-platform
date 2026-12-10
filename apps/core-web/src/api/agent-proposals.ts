@@ -23,6 +23,9 @@ export interface AgentProposalFilters {
   status?: string
   limit?: number
   ids?: string[]
+  q?: string
+  created_from?: string
+  created_to?: string
 }
 
 export interface RejectAgentProposalParams {
@@ -66,6 +69,9 @@ export async function fetchAgentProposalsList(
   const params = new URLSearchParams()
   if (filters.status) params.append('status', filters.status)
   if (filters.limit !== undefined) params.append('limit', String(filters.limit))
+  if (filters.q) params.append('q', filters.q)
+  if (filters.created_from) params.append('created_from', filters.created_from)
+  if (filters.created_to) params.append('created_to', filters.created_to)
   if (filters.ids?.length) {
     for (const id of filters.ids) {
       params.append('ids', id)

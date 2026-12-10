@@ -68,6 +68,8 @@ export class WorkshopKpiSlowMoverDto {
 
 export class WorkshopKpiPartsTurnoverDto {
   @ApiProperty() issued_cost!: string;
+  @ApiProperty() workshop_issued_cost!: string;
+  @ApiProperty() counter_issued_cost!: string;
   @ApiProperty({ type: String, nullable: true }) average_stock_value!:
     string | null;
   @ApiProperty({ type: String, nullable: true }) turnover!: string | null;

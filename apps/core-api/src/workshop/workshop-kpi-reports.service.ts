@@ -1007,6 +1007,46 @@ function totalRow(
   };
 }
 
+type IssueTransaction = {
+  item_id: string;
+  quantity: Prisma.Decimal;
+  type: TransactionType;
+  cost_basis: Prisma.Decimal | null;
+  createdAt: Date;
+};
+
+/**
+ * Issues are workshop consumption and counter sales; transfers and
+ * adjustments are no issue.
+ */
+function summarizeIssues(
+  transactions: IssueTransaction[],
+  rangeStart: Date,
+  rangeEnd: Date,
+) {
+  let workshopIssuedCost = new Prisma.Decimal(0);
+  let counterIssuedCost = new Prisma.Decimal(0);
+  const issuesByItem = new Map<string, Date>();
+  for (const transaction of transactions) {
+    const isWorkshop =
+      transaction.type === TransactionType.WORKSHOP_CONSUMPTION;
+    const isCounter = transaction.type === TransactionType.SALE_ISSUE;
+    if (!(isWorkshop || isCounter) || !transaction.quantity.lt(0)) continue;
+    const inRange =
+      transaction.createdAt >= rangeStart && transaction.createdAt < rangeEnd;
+    if (inRange && transaction.cost_basis) {
+      const cost = transaction.quantity.abs().mul(transaction.cost_basis);
+      if (isWorkshop) workshopIssuedCost = workshopIssuedCost.plus(cost);
+      else counterIssuedCost = counterIssuedCost.plus(cost);
+    }
+    const latestIssue = issuesByItem.get(transaction.item_id);
+    if (!latestIssue || transaction.createdAt > latestIssue) {
+      issuesByItem.set(transaction.item_id, transaction.createdAt);
+    }
+  }
+  return { workshopIssuedCost, counterIssuedCost, issuesByItem };
+}
+
 @Injectable()
 export class WorkshopKpiReportsService {
   constructor(
@@ -1318,33 +1358,14 @@ export class WorkshopKpiReportsService {
     const dates = enumerateDates(from, to);
     const balances = new Map<string, InventoryBalance>();
     let transactionIndex = 0;
-    let issuedCost = new Prisma.Decimal(0);
-    const issuesByItem = new Map<string, Date>();
+    const { workshopIssuedCost, counterIssuedCost, issuesByItem } =
+      summarizeIssues(transactions, rangeStart, rangeEnd);
     const lastReceiptByItem = new Map<string, Date>();
     const internalTransferKeys = collectInternalTransferKeys(transactions);
     for (const transaction of transactions) {
       if (isRealReceipt(transaction, internalTransferKeys)) {
         // Transactions are ordered ascending, so the last write is the latest receipt.
         lastReceiptByItem.set(transaction.item_id, transaction.createdAt);
-      }
-      if (
-        transaction.type === TransactionType.WORKSHOP_CONSUMPTION &&
-        transaction.quantity.lt(0)
-      ) {
-        if (
-          transaction.createdAt >= rangeStart &&
-          transaction.createdAt < rangeEnd
-        ) {
-          if (transaction.cost_basis) {
-            issuedCost = issuedCost.plus(
-              transaction.quantity.abs().mul(transaction.cost_basis),
-            );
-          }
-        }
-        const latestIssue = issuesByItem.get(transaction.item_id);
-        if (!latestIssue || transaction.createdAt > latestIssue) {
-          issuesByItem.set(transaction.item_id, transaction.createdAt);
-        }
       }
     }
 
@@ -1467,8 +1488,11 @@ export class WorkshopKpiReportsService {
         last_receipt_date: row.last_receipt_date,
       }));
 
+    const issuedCost = workshopIssuedCost.plus(counterIssuedCost);
     return {
       issued_cost: issuedCost.toFixed(2),
+      workshop_issued_cost: workshopIssuedCost.toFixed(2),
+      counter_issued_cost: counterIssuedCost.toFixed(2),
       average_stock_value: averageStockValue?.toFixed(2) ?? null,
       turnover: averageStockValue
         ? (calculatePartsTurnover(issuedCost, averageStockValue)?.toFixed(2) ??
