@@ -580,6 +580,9 @@
     "createSheet": {
       "title": "Schedule workshop order",
       "description": "Search for a customer vehicle and book a bay slot.",
+      "scheduleTitle": "Plan appointment",
+      "scheduleDescription": "Set the appointment for order {{orderNumber}}.",
+      "scheduleButton": "Save appointment",
       "createButton": "+ Workshop Order",
       "searchLabel": "Search vehicle or customer",
       "searchPlaceholder": "VIN, plate, or customer name",

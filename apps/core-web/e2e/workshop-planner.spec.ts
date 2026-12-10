@@ -852,6 +852,14 @@ test.describe('Blueprint: Workshop Planner', () => {
     )
     const writes: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-sched'), async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'order-sched', order_number: 'WO-2026-0888', status: 'INTAKE', mechanic_id: 'mech-1', bay_id: null, scheduled_start_at: null, scheduled_end_at: null }),
+        })
+        return
+      }
       if (route.request().method() === 'PATCH') {
         writes.push(`PATCH ${route.request().postData() ?? ''}`)
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'order-sched' }) })
@@ -869,17 +877,19 @@ test.describe('Blueprint: Workshop Planner', () => {
     await corePage.navigate(
       `/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-gw&orderId=order-sched&bayId=${BAY_ID}&start=${start}&end=${end}`,
     )
-    await expect(page.getByTestId('planner-selected-vehicle')).toContainText('DEMO-GW-2Y')
     await expect(page.locator('#planner-start')).not.toHaveValue('')
+    await expect(page.getByText('Termin für Auftrag WO-2026-0888 festlegen.')).toBeVisible()
+    await expect(page.locator('#planner-search')).toHaveCount(0)
     expect(problems).toEqual([])
     await testInfo.attach('aut-1926-order-schedule-prefilled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: P.page.createOrder }).first().click()
+    await page.getByRole('button', { name: 'Termin speichern' }).first().click()
     await page.waitForURL(/\/workshop\/orders\/order-sched/)
     expect(writes).toHaveLength(1)
     expect(writes[0]).toContain('PATCH')
     expect(writes[0]).toContain(BAY_ID)
     expect(writes[0]).toContain(start)
+    expect(writes[0]).not.toContain('mechanicId')
   })
 
   test('AUT-1767: unknown or foreign vehicleId is ignored and reported', async ({ page }, testInfo) => {

@@ -89,7 +89,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
   test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
-    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS', vehicle_id: 'veh-est-1' })
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'INTAKE', vehicle_id: 'veh-est-1' })
     const customer = createMockCustomer()
     const state: MockState = {
       versions: [{ id: 'v1', version: 1, status: 'SENT', approval: null }],
@@ -192,9 +192,9 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(planButton).toBeVisible()
     await planButton.scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-approved-plan-appointment-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
     await planButton.click()
     await expect(page).toHaveURL(new RegExp(`/workshop/planner\\?action=create&vehicleId=veh-est-1&orderId=${ORDER_ID}`))
+    expect(problems).toEqual([])
   })
 
   test('after a decline the card offers to go to billing', async ({ page }, testInfo) => {

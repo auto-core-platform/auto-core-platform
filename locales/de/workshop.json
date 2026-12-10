@@ -580,6 +580,9 @@
     "createSheet": {
       "title": "Werkstattauftrag planen",
       "description": "Fahrzeug suchen und einen Hebebühne-Slot buchen.",
+      "scheduleTitle": "Termin planen",
+      "scheduleDescription": "Termin für Auftrag {{orderNumber}} festlegen.",
+      "scheduleButton": "Termin speichern",
       "createButton": "+ Werkstattauftrag",
       "searchLabel": "Fahrzeug oder Kunde suchen",
       "searchPlaceholder": "FIN, Kennzeichen oder Kundenname",

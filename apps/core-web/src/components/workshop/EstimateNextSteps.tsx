@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { Access } from '@/access/access'
 import { Button } from '@/components/ui/button'
-import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { ENTITY_ACTION_IDS, filterEntityActions } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import type {
   WorkOrderEstimateActionContext,
@@ -31,6 +31,12 @@ interface EstimateNextStepsProps {
 export function EstimateNextSteps({ status, canEdit, actions, actionRecord, runContext, access }: EstimateNextStepsProps) {
   const { t } = useTranslation('workshop')
   if (!canEdit || (status !== 'APPROVED' && status !== 'DECLINED')) return null
+  if (
+    status === 'APPROVED' &&
+    !filterEntityActions(actions, access, actionRecord).some((action) => action.id === ENTITY_ACTION_IDS.workOrderPlanAppointment)
+  ) {
+    return null
+  }
   return (
     <div className='flex flex-wrap items-center gap-2' role='group' aria-label={t('estimateCard.nextSteps.label')} data-testid='estimate-next-steps'>
       {status === 'APPROVED' ? (

@@ -221,6 +221,7 @@ export function createWorkOrderEstimateActions(
       isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         canEditEstimate(record) &&
+        record.orderStatus === 'INTAKE' &&
         Boolean(record.vehicleId) &&
         latestEstimateVersion(record.estimate)?.status === 'APPROVED',
       run: (record, context) => {

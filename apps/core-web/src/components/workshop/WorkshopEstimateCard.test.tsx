@@ -774,7 +774,7 @@ describe('next steps after the customer decided (AUT-1926)', () => {
   it('"Termin planen" opens the planner for this order and its vehicle once the estimate is approved', () => {
     store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
     syncStore()
-    render(withClient(<>{card()}<CurrentUrl /></>))
+    render(withClient(<>{card('INTAKE')}<CurrentUrl /></>))
 
     fireEvent.click(within(screen.getByTestId('estimate-next-steps')).getByRole('button', { name: 'Termin planen' }))
 
@@ -802,7 +802,8 @@ describe('next steps after the customer decided (AUT-1926)', () => {
   })
 
   it.each([
-    ['not yet decided', 'IN_PROGRESS', false, 'SENT'],
+    ['not yet decided', 'INTAKE', false, 'SENT'],
+    ['order already running', 'IN_PROGRESS', false, 'APPROVED'],
     ['locked order', 'INVOICED', true, 'APPROVED'],
   ] as const)('shows no next step: %s', (_name, orderStatus, isLocked, status) => {
     store.versions = [{ ...sentVersion('v1', 1), status }]

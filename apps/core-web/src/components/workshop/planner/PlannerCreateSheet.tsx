@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import {
   type PlannerBooking,
   useCreateWorkshopOrder,
   useUpdateWorkshopOrder,
+  useWorkshopOrder,
   useWorkshopResources,
 } from '@/api/workshop'
 import { PlannerSelectedVehicle } from '@/components/workshop/planner/PlannerSelectedVehicle'
@@ -88,6 +89,9 @@ export function PlannerCreateSheet({
   const createOrder = useCreateWorkshopOrder()
   const updateOrder = useUpdateWorkshopOrder()
   const { data: resources } = useWorkshopResources()
+  const scheduledOrderId = open ? prefill?.orderId : undefined
+  const { data: scheduledOrder } = useWorkshopOrder(scheduledOrderId ?? '')
+  const orderMechanicId = scheduledOrder?.mechanicId ?? scheduledOrder?.mechanic_id ?? null
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -107,6 +111,23 @@ export function PlannerCreateSheet({
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
   }, [open, prefill])
+
+  const appliedOrderRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!scheduledOrderId) {
+      appliedOrderRef.current = null
+      return
+    }
+    if (!scheduledOrder || scheduledOrder.id !== scheduledOrderId || appliedOrderRef.current === scheduledOrderId) return
+    appliedOrderRef.current = scheduledOrderId
+    const orderBay = scheduledOrder.bayId ?? scheduledOrder.bay_id
+    const orderStart = scheduledOrder.scheduledStartAt ?? scheduledOrder.scheduled_start_at
+    const orderEnd = scheduledOrder.scheduledEndAt ?? scheduledOrder.scheduled_end_at
+    setMechanicId((current) => current ?? orderMechanicId)
+    setBayId((current) => current || orderBay || '')
+    setStartAt((current) => current || orderStart || '')
+    setEndAt((current) => current || orderEnd || '')
+  }, [scheduledOrderId, scheduledOrder, orderMechanicId])
 
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
@@ -149,6 +170,7 @@ export function PlannerCreateSheet({
     const end = new Date(endAt)
     const hit = bookings.find(
       (booking) =>
+        booking.orderId !== scheduledOrderId &&
         booking.bayId === bayId &&
         intervalsOverlap(
           start,
@@ -158,7 +180,7 @@ export function PlannerCreateSheet({
         ),
     )
     return hit?.orderNumber ?? null
-  }, [bayId, startAt, endAt, bookings])
+  }, [bayId, startAt, endAt, bookings, scheduledOrderId])
 
   const mechanicOverlap = useMemo(() => {
     if (!mechanicId || !startAt || !endAt) return null
@@ -166,6 +188,7 @@ export function PlannerCreateSheet({
     const end = new Date(endAt)
     const hit = bookings.find(
       (booking) =>
+        booking.orderId !== scheduledOrderId &&
         booking.mechanicId === mechanicId &&
         intervalsOverlap(
           start,
@@ -175,7 +198,7 @@ export function PlannerCreateSheet({
         ),
     )
     return hit?.orderNumber ?? null
-  }, [mechanicId, startAt, endAt, bookings])
+  }, [mechanicId, startAt, endAt, bookings, scheduledOrderId])
 
   const outsideHours =
     startAt &&
@@ -191,7 +214,7 @@ export function PlannerCreateSheet({
     )
 
   const canSubmit =
-    !!selectedVehicle?.customer?.id &&
+    (!!scheduledOrderId || !!selectedVehicle?.customer?.id) &&
     !!bayId &&
     !!startAt &&
     !!endAt &&
@@ -200,29 +223,37 @@ export function PlannerCreateSheet({
     !createOrder.isPending &&
     !updateOrder.isPending
 
+  async function handleSchedule(orderId: string) {
+    try {
+      await updateOrder.mutateAsync({
+        id: orderId,
+        bayId,
+        ...(mechanicId !== orderMechanicId ? { mechanicId } : {}),
+        scheduledStartAt: startAt,
+        scheduledEndAt: endAt,
+      })
+      toast.success(t('planner.createSheet.toastScheduled'))
+      handleOpenChange(false)
+      navigate(`/workshop/orders/${orderId}`)
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('planner.createSheet.toastCreateFailed')))
+    }
+  }
+
   async function handleCreate() {
-    if (!selectedVehicle?.customer?.id) {
+    if (scheduledOrderId) {
+      await handleSchedule(scheduledOrderId)
+      return
+    }
+    const customerId = selectedVehicle?.customer?.id
+    if (!selectedVehicle || !customerId) {
       toast.error(t('planner.createSheet.toastSelectVehicle'))
       return
     }
 
     try {
-      const existingOrderId = open ? prefill?.orderId : undefined
-      if (existingOrderId) {
-        await updateOrder.mutateAsync({
-          id: existingOrderId,
-          bayId,
-          mechanicId,
-          scheduledStartAt: startAt,
-          scheduledEndAt: endAt,
-        })
-        toast.success(t('planner.createSheet.toastScheduled'))
-        handleOpenChange(false)
-        navigate(`/workshop/orders/${existingOrderId}`)
-        return
-      }
       const order = await createOrder.mutateAsync({
-        customerId: selectedVehicle.customer.id,
+        customerId,
         vehicleId: selectedVehicle.id,
         status: 'SCHEDULED',
         bayId,
@@ -246,15 +277,20 @@ export function PlannerCreateSheet({
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>button:first-of-type]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
         <SheetHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
           <div>
-            <SheetTitle>{t('planner.createSheet.title')}</SheetTitle>
-            <SheetDescription>{t('planner.createSheet.description')}</SheetDescription>
+            <SheetTitle>{scheduledOrderId ? t('planner.createSheet.scheduleTitle') : t('planner.createSheet.title')}</SheetTitle>
+            <SheetDescription>
+              {scheduledOrderId
+                ? t('planner.createSheet.scheduleDescription', { orderNumber: scheduledOrder?.order_number ?? '…' })
+                : t('planner.createSheet.description')}
+            </SheetDescription>
           </div>
           <Button className="max-sm:hidden" onClick={handleCreate} disabled={!canSubmit}>
-            {t('planner.createSheet.createButton')}
+            {scheduledOrderId ? t('planner.createSheet.scheduleButton') : t('planner.createSheet.createButton')}
           </Button>
         </SheetHeader>
 
         <div className="mt-6 space-y-4">
+          {!scheduledOrderId && (
           <div className="space-y-2">
             <Label htmlFor="planner-search">{t('planner.createSheet.searchLabel')}</Label>
             <Input
@@ -273,6 +309,7 @@ export function PlannerCreateSheet({
               />
             )}
           </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
@@ -334,6 +371,7 @@ export function PlannerCreateSheet({
             </div>
           </div>
 
+          {!scheduledOrderId && (
           <div className="space-y-2">
             <Label htmlFor="planner-issue">{t('planner.createSheet.reportedIssue')}</Label>
             <Input
@@ -343,6 +381,7 @@ export function PlannerCreateSheet({
               placeholder={t('planner.createSheet.optional')}
             />
           </div>
+          )}
 
           {outsideHours && (
             <Alert className="border-warning/30 bg-warning/10 text-warning">
@@ -380,7 +419,7 @@ export function PlannerCreateSheet({
         {/* Phone: the primary action moves from the header to a pinned, safe-area aware footer. */}
         <SheetFooter className="sticky bottom-0 -mx-6 mt-auto border-t bg-background px-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:hidden">
           <Button className="min-h-11" onClick={handleCreate} disabled={!canSubmit}>
-            {t('planner.createSheet.createButton')}
+            {scheduledOrderId ? t('planner.createSheet.scheduleButton') : t('planner.createSheet.createButton')}
           </Button>
         </SheetFooter>
       </SheetContent>
