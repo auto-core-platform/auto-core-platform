@@ -68,6 +68,10 @@ async function loadVendorMatchContext(
       name: vendor.name,
       account_number: vendor.account_number,
       email: vendor.email,
+      address_street: vendor.address_street,
+      address_zip: vendor.address_zip,
+      address_city: vendor.address_city,
+      address_country: vendor.address_country,
       brand_ids: vendor.supportedBrands.map((b) => b.id),
     });
   }

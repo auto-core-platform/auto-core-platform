@@ -1,0 +1,82 @@
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
+import { describe, expect, it, jest } from '@jest/globals';
+import { OPERATION_TABLE } from '../permissions/operation-table.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { VendorController } from './vendor.controller.js';
+
+type Handler = (...args: never[]) => unknown;
+type Route = { handler: string; method: string; path: string };
+
+const WRITES: Route[] = [
+  { handler: 'create', method: 'POST', path: '/api/vendors' },
+  { handler: 'update', method: 'PUT', path: '/api/vendors/v1' },
+  { handler: 'remove', method: 'DELETE', path: '/api/vendors/v1' },
+];
+
+const READS: Route[] = [
+  { handler: 'findAll', method: 'GET', path: '/api/vendors' },
+  { handler: 'cappedCount', method: 'GET', path: '/api/vendors/capped-count' },
+  { handler: 'findOne', method: 'GET', path: '/api/vendors/v1' },
+  { handler: 'getArticles', method: 'GET', path: '/api/vendors/v1/articles' },
+  {
+    handler: 'getBankHistory',
+    method: 'GET',
+    path: '/api/vendors/v1/bank-history',
+  },
+];
+
+function canActivate(role: string, route: Route): Promise<boolean> {
+  const resolver = new PermissionResolver({
+    tenantMember: {
+      findFirst: jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue({ role, demo_access_expires_at: null }),
+    },
+  } as never);
+  const context = {
+    getClass: () => VendorController,
+    getHandler: () =>
+      (VendorController.prototype as unknown as Record<string, Handler>)[
+        route.handler
+      ],
+    switchToHttp: () => ({
+      getRequest: () => ({
+        user: { userId: 'uid-1', tenantId: 'tenant-1', role },
+        method: route.method,
+        path: route.path,
+      }),
+    }),
+  } as unknown as ExecutionContext;
+  return new PermissionGuard(resolver).canActivate(context);
+}
+
+describe('VendorController permissions (AUT-1829)', () => {
+  it('classifies every controller handler in the operation table', () => {
+    const handlers = Object.getOwnPropertyNames(
+      VendorController.prototype,
+    ).filter((name) => name !== 'constructor' && !name.startsWith('findAllOff'));
+    const classified = handlers.filter(
+      (name) => `VendorController.${name}` in OPERATION_TABLE,
+    );
+    const routed = [...WRITES, ...READS].map((r) => r.handler);
+    expect([...routed].sort()).toEqual([...classified].sort());
+  });
+
+  it.each(
+    ['ACCOUNTING', 'MECHANIC', 'DEMO'].flatMap((role) =>
+      WRITES.map((route) => [role, route.handler, route] as const),
+    ),
+  )('denies %s on %s with 403', async (role, _handler, route) => {
+    await expect(canActivate(role, route)).rejects.toThrow(ForbiddenException);
+  });
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'allows %s on every write and read route',
+    async (role) => {
+      for (const route of [...WRITES, ...READS]) {
+        await expect(canActivate(role, route)).resolves.toBe(true);
+      }
+    },
+  );
+});
