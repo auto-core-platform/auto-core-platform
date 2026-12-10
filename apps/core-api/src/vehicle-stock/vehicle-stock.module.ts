@@ -11,6 +11,7 @@ import { KaufvertragPdfRenderer } from './kaufvertrag/kaufvertrag-pdf.renderer.j
 import { KaufvertragPdfArchiveService } from './kaufvertrag/kaufvertrag-pdf.archive.service.js';
 import { KaufvertragPdfSnapshotService } from './kaufvertrag/kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
+import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
@@ -19,6 +20,8 @@ import { VehicleSaleController } from './vehicle-sale.controller.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
+import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
 import { GewaehrleistungDueCursorListService } from './gewaehrleistung/gewaehrleistung-due-cursor-list.service.js';
 import { VehicleStockQueryService } from './vehicle-stock-query.service.js';
 import { VehicleStockController } from './vehicle-stock.controller.js';
@@ -45,6 +48,7 @@ import {
     EffectiveCapabilitiesModule,
     DocumentBrandingModule,
     Autoscout24DmsModule,
+    CustomerConsentModule,
   ],
   controllers: [
     VehiclePurchaseController,
@@ -54,6 +58,7 @@ import {
   ],
   providers: [
     VehicleLedgerService,
+    VehicleCostService,
     VehiclePurchaseService,
     VehicleSaleService,
     VehicleSaleTransitionService,
@@ -65,6 +70,7 @@ import {
     VehicleSaleKaufvertragPdfService,
     VehicleStockQueryService,
     GewaehrleistungDueCursorListService,
+    GewaehrleistungDueContactService,
     VehicleStockMoveService,
     VehicleStockReportsService,
     GcsVehicleMediaStorage,

@@ -10,14 +10,10 @@ import {
 } from '../workshop/workshop-customer-name-search.helpers.js';
 import { normalizePlate } from './vehicle-plate.util.js';
 import {
-  addMonths,
   compareUtcDates,
   endOfMonthUtc,
   parseYearMonthString,
-  startOfMonthUtc,
-  toYearMonthFromDate,
 } from './pickerl/pickerl-date.util.js';
-import { PICKERL_RULE_SETS } from './pickerl/pickerl-rule-sets.js';
 
 const MIN_PHONE_SEARCH_DIGITS = 5;
 
@@ -27,46 +23,13 @@ export type VehiclePickerlQuery =
 export interface VehiclePickerlDueSummary {
   status: string;
   due_month?: string | null;
+  latest_valid_until?: string | null;
 }
-
-/** Shortest / longest first inspection interval across all rule sets. */
-const MIN_FIRST_PICKERL_YEARS = Math.min(
-  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
-);
-const MAX_FIRST_PICKERL_YEARS = Math.max(
-  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
-);
-const MAX_TOLERANCE_MONTHS_AFTER = Math.max(
-  ...PICKERL_RULE_SETS.map((set) => set.tolerance.monthsAfter),
-);
 
 export class VehiclePickerlQueryBuilder {
   static readonly DEFAULT_PAGE_SIZE = 25;
   /** Larger requests are clamped, not rejected (AUT-807), as on the vehicle list. */
   static readonly MAX_PAGE_SIZE = 50;
-
-  static buildCustomerWhere(
-    tenantId: string,
-    query: VehiclePickerlQuery,
-    today: Date,
-  ): { where: Prisma.VehicleWhereInput; windowEndDate: Date | null } {
-    const windowEndDate = this.resolveWindowEnd(query, today);
-    const where: Prisma.VehicleWhereInput = {
-      tenant_id: tenantId,
-      inventory_role: 'CUSTOMER',
-    };
-
-    if (query.window && windowEndDate) {
-      where.OR = this.buildWindowBranches(query, today, windowEndDate);
-    }
-
-    const searchWhere = this.buildSearchWhere(query.search);
-    if (searchWhere) {
-      where.AND = [searchWhere];
-    }
-
-    return { where, windowEndDate };
-  }
 
   /**
    * Server-side search over all candidates (AUT-1804): normalised plate ("w pk 20" finds W-PK20), VIN,
@@ -126,8 +89,8 @@ export class VehiclePickerlQueryBuilder {
       return true;
     }
 
-    // OVERDUE is always included when filtering by any window.
-    if (pickerlDue.status === 'OVERDUE') {
+    // OVERDUE and IN_GRACE are always included when filtering by any window.
+    if (pickerlDue.status === 'OVERDUE' || pickerlDue.status === 'IN_GRACE') {
       return true;
     }
 
@@ -145,9 +108,16 @@ export class VehiclePickerlQueryBuilder {
     lastContactedAt: string | Date | null | undefined,
     query: VehiclePickerlQuery,
     today: Date,
+    lastContactOutcome?: string | null,
   ): boolean {
     if (!query.contacted) {
       return true;
+    }
+    if (query.contacted === 'no_answer') {
+      return lastContactOutcome === 'NO_ANSWER';
+    }
+    if (query.contacted === 'declined') {
+      return lastContactOutcome === 'DECLINED';
     }
     if (query.contacted === 'yes') {
       return Boolean(lastContactedAt);
@@ -173,7 +143,10 @@ export class VehiclePickerlQueryBuilder {
     return true;
   }
 
-  /** Sort: OVERDUE first, then by due_month ascending, then UNKNOWN. */
+  /**
+   * Sort: OVERDUE, IN_GRACE (soonest grace end first), DUE_SOON, OK, UNKNOWN;
+   * by due_month ascending within a status.
+   */
   static compareRows(
     left: { pickerl_due: VehiclePickerlDueSummary },
     right: { pickerl_due: VehiclePickerlDueSummary },
@@ -182,6 +155,13 @@ export class VehiclePickerlQueryBuilder {
       rankPickerlStatus(left.pickerl_due.status) -
       rankPickerlStatus(right.pickerl_due.status);
     if (rankDiff !== 0) return rankDiff;
+
+    if (left.pickerl_due.status === 'IN_GRACE') {
+      const graceDiff = (
+        left.pickerl_due.latest_valid_until ?? '9999-12-31'
+      ).localeCompare(right.pickerl_due.latest_valid_until ?? '9999-12-31');
+      if (graceDiff !== 0) return graceDiff;
+    }
 
     const leftMonth = left.pickerl_due.due_month || '9999-99';
     const rightMonth = right.pickerl_due.due_month || '9999-99';
@@ -202,8 +182,9 @@ export class VehiclePickerlQueryBuilder {
     return { page, pageSize, skip: (page - 1) * pageSize };
   }
 
-  private static resolveWindowEnd(
-    query: VehiclePickerlQuery,
+  /** Last millisecond (UTC) of today + window days; null without a window. */
+  static resolveWindowEnd(
+    query: { window?: number },
     today: Date,
   ): Date | null {
     if (!query.window) {
@@ -222,99 +203,14 @@ export class VehiclePickerlQueryBuilder {
       ),
     );
   }
-
-  private static buildWindowBranches(
-    query: VehiclePickerlQuery,
-    today: Date,
-    windowEndDate: Date,
-  ): Prisma.VehicleWhereInput[] {
-    const branches: Prisma.VehicleWhereInput[] = [
-      {
-        inspection_records: {
-          some: validUntilBeforeMonth(
-            today.getUTCFullYear(),
-            today.getUTCMonth() + 1,
-          ),
-        },
-      },
-      {
-        inspection_records: {
-          some: validUntilOnOrBeforeMonth(
-            windowEndDate.getUTCFullYear(),
-            windowEndDate.getUTCMonth() + 1,
-          ),
-        },
-      },
-    ];
-
-    // First Pickerl without any inspection record is derived from the first
-    // registration. Bounded on both sides: vehicles past their tolerance turn
-    // UNKNOWN (own branch below) and must not be loaded for every window.
-    branches.push({
-      inspection_records: { none: {} },
-      first_registration_date: {
-        gte: startOfMonthUtc(
-          addMonths(
-            toYearMonthFromDate(today),
-            -(MAX_FIRST_PICKERL_YEARS * 12 + MAX_TOLERANCE_MONTHS_AFTER),
-          ),
-        ),
-        lte: new Date(
-          Date.UTC(
-            windowEndDate.getUTCFullYear() - MIN_FIRST_PICKERL_YEARS,
-            windowEndDate.getUTCMonth() + 1,
-            0,
-            23,
-            59,
-            59,
-            999,
-          ),
-        ),
-      },
-    });
-
-    if (query.status === 'UNKNOWN') {
-      branches.push({ inspection_records: { none: {} } });
-    }
-
-    return branches;
-  }
 }
 
 function rankPickerlStatus(status: string): number {
-  return status === 'OVERDUE'
-    ? 1
-    : status === 'DUE_SOON'
-      ? 2
-      : status === 'OK'
-        ? 3
-        : 4;
-}
-
-function validUntilOnOrBeforeMonth(year: number, month: number) {
-  return {
-    OR: [
-      { plaketten_valid_until_year: { lt: year } },
-      {
-        AND: [
-          { plaketten_valid_until_year: year },
-          { plaketten_valid_until_month: { lte: month } },
-        ],
-      },
-    ],
+  const ranks: Record<string, number> = {
+    OVERDUE: 1,
+    IN_GRACE: 2,
+    DUE_SOON: 3,
+    OK: 4,
   };
-}
-
-function validUntilBeforeMonth(year: number, month: number) {
-  return {
-    OR: [
-      { plaketten_valid_until_year: { lt: year } },
-      {
-        AND: [
-          { plaketten_valid_until_year: year },
-          { plaketten_valid_until_month: { lt: month } },
-        ],
-      },
-    ],
-  };
+  return ranks[status] ?? 5;
 }

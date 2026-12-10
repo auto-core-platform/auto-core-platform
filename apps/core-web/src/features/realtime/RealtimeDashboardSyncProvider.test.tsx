@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { act, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authSessionKeys } from "@/api/auth-session";
 import { clearLocalSiteSwitch, markLocalSiteSwitch } from "@/api/local-site-switch";
+import { bookingRequestKeys } from "@/api/online-booking";
 import { customerKeys } from "@/api/customers";
 import { inventoryKeys } from "@/api/inventory";
 import { hrKeys } from "@/api/hr";
@@ -726,6 +727,45 @@ describe("RealtimeDashboardSyncProvider", () => {
         refetchType: "active",
       });
     });
+  });
+
+  it("refetches the open booking-request list and the counter summary when a WORKSHOP_BOOKING_REQUEST event arrives", async () => {
+    const queryClient = createQueryClient();
+    const listFn = vi.fn(async () => ({ items: [] }));
+    const summaryFn = vi.fn(async () => ({ count: 0, nextExpiresAt: null }));
+    const unsubscribe = [
+      new QueryObserver(queryClient, { queryKey: bookingRequestKeys.all, queryFn: listFn }),
+      new QueryObserver(queryClient, { queryKey: bookingRequestKeys.summary(), queryFn: summaryFn }),
+    ].map((observer) => observer.subscribe(() => undefined));
+
+    render(<div />, { wrapper: createWrapper(queryClient) });
+    await waitFor(() => {
+      expect(mocks.socket.on).toHaveBeenCalledWith(ENTITY_UPDATED_EVENT, expect.any(Function));
+    });
+    await waitFor(() => {
+      expect(listFn).toHaveBeenCalledTimes(1);
+      expect(summaryFn).toHaveBeenCalledTimes(1);
+    });
+    const entityUpdatedHandler = mocks.socket.on.mock.calls.find(
+      ([eventName]) => eventName === ENTITY_UPDATED_EVENT,
+    )?.[1] as ((payload: unknown) => void) | undefined;
+
+    await act(async () => {
+      entityUpdatedHandler?.({
+        type: "WORKSHOP_BOOKING_REQUEST",
+        action: "UPDATED",
+        entityId: "request-1",
+        siteId: "site-1",
+        status: "ACCEPTED",
+        timestamp: "2026-12-10T10:00:00.000Z",
+      });
+    });
+
+    await waitFor(() => {
+      expect(listFn).toHaveBeenCalledTimes(2);
+      expect(summaryFn).toHaveBeenCalledTimes(2);
+    });
+    unsubscribe.forEach((stop) => stop());
   });
 
   it("preserves vehicle-stock domain invalidation for vehicle stock events", async () => {

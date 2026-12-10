@@ -19,7 +19,13 @@
   },
   "aria": {
     "mainNavigation": "Hauptnavigation",
-    "navigatedTo": "Navigiert zu {{title}}"
+    "navigatedTo": "Navigiert zu {{title}}",
+    "stockTransfersOpenSteps_one": "{{count}} offener Schritt",
+    "stockTransfersOpenSteps_other": "{{count}} offene Schritte",
+    "bookingRequestsOpen_one": "{{count}} offene Buchungsanfrage",
+    "bookingRequestsOpen_other": "{{count}} offene Buchungsanfragen",
+    "bookingRequestsOpenExpiring_one": "{{count}} offene Buchungsanfrage, eine läuft bald ab",
+    "bookingRequestsOpenExpiring_other": "{{count}} offene Buchungsanfragen, eine läuft bald ab"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -131,6 +137,7 @@
     "emptyMechanicHint": "Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.",
     "unavailable": "Suche vorübergehend nicht verfügbar.",
     "groupUnavailable": "Diese Ergebnisse sind vorübergehend nicht verfügbar.",
+    "didYouMean": "Meinten Sie …",
     "part": {
       "quantity": "{{quantity}} Stk.",
       "noBin": "Kein Platz",
@@ -151,6 +158,7 @@
       "workshopOrder": "Werkstattaufträge",
       "mechanicTask": "Meine Aufgaben",
       "appointment": "Termine",
+      "bookingRequest": "Online-Anfragen",
       "estimate": "Kostenvoranschläge",
       "salesOrder": "Kundenaufträge",
       "vehicleSale": "Fahrzeugverkäufe",
@@ -162,6 +170,7 @@
       "vendor": "Lieferanten",
       "purchaseOrder": "Bestellungen",
       "purchaseInvoice": "Eingangsrechnungen",
+      "stockTransfer": "Umlagerungen",
       "employee": "Mitarbeiter",
       "user": "Benutzer",
       "legalEntity": "Firmen",
@@ -217,6 +226,10 @@
         "label": "Artikel anlegen",
         "description": "Neuen Lagerartikel erfassen."
       },
+      "createStockTransfer": {
+        "label": "Neue Umlagerung",
+        "description": "Teile zwischen Standorten umlagern."
+      },
       "createTyreSet": {
         "label": "Reifensatz einlagern",
         "description": "Satz, Messung und Lager in einem Schritt"
@@ -233,6 +246,10 @@
       "orderShortages": {
         "label": "Fehlteile bestellen",
         "description": "Offene Teileanforderungen aus Werkstattaufträgen bestellen."
+      },
+      "createEstimate": {
+        "label": "Neuer Kostenvoranschlag",
+        "description": "Kunde und Fahrzeug wählen, Positionen erfassen."
       }
     }
   },

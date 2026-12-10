@@ -36,11 +36,12 @@
         "paid": "Bezahlt"
       },
       "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
-      "searchPlaceholder": "Rechnungen durchsuchen…",
+      "searchPlaceholder": "Nr., Kunde, Kennz., Auftr., Betrag",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Rechnung Nr.",
         "date": "Datum",
+        "dueDate": "Fällig am",
         "customer": "Kunde",
         "status": "Status",
         "paid": "Bezahlt",
@@ -50,24 +51,27 @@
       "createUnconfirmed": "Entwurf nicht bestätigt. Bitte prüfen Sie die Rechnungsliste, bevor Sie ihn erneut anlegen.",
       "createFailed": "Rechnungsentwurf konnte nicht angelegt werden."
     },
+    "overdue": {
+      "badge_one": "Überfällig · {{count}} Tag",
+      "badge_other": "Überfällig · {{count}} Tage"
+    },
     "paymentState": {
       "partiallyPaid": "Teilweise bezahlt",
       "open": "Offen",
       "credited": "Gutgeschrieben"
     },
-    "newPage": {
-      "title": "Verkaufsrechnungen benötigen einen Quellauftrag",
-      "descriptionBefore": "Rechnungsentwürfe ohne Auftrag sind nicht möglich. Legen Sie zuerst einen Kundenauftrag an und wählen Sie dann",
-      "createInvoiceAction": "Rechnung erstellen",
-      "descriptionAfter": "auf dem Auftrag, um einen verknüpften Entwurf zu öffnen.",
-      "workflowTitle": "Empfohlener Ablauf",
-      "step1": "Kundenauftrag mit Kunde und Positionen anlegen oder öffnen.",
-      "step2Before": "Auf der Auftragsdetailseite",
-      "step2Action": "Rechnung erstellen",
-      "step2After": "wählen.",
-      "step3": "Entwurf prüfen, Positionen bei Bedarf anpassen und die Rechnung ausstellen.",
-      "openOrders": "Kundenaufträge öffnen",
-      "newOrder": "+ Kundenauftrag"
+    "picker": {
+      "title": "Auftrag abrechnen",
+      "dialogLabel": "Abgeschlossene Kundenaufträge wählen.",
+      "searchPlaceholder": "Kunde oder Auftragsnr.",
+      "loading": "Aufträge werden geladen…",
+      "loadFailed": "Aufträge konnten nicht geladen werden.",
+      "empty": "Keine abrechenbaren Aufträge.",
+      "create": "Rechnung erstellen",
+      "openDraft": "Entwurf öffnen",
+      "workshopHint": "Werkstattaufträge rechnen Sie im Auftrag ab.",
+      "workshopLink": "Werkstattaufträge öffnen",
+      "openOrders": "Kundenaufträge öffnen"
     },
     "detail": {
       "loading": "Rechnung wird geladen…",
@@ -115,7 +119,10 @@
         "total": "Summe",
         "paid": "Bezahlt",
         "outstanding": "Offen"
-      }
+      },
+      "vehicle": "Fahrzeug",
+      "workshopOrder": "Werkstattauftrag",
+      "salesOrder": "Kundenauftrag"
     },
     "draft": {
       "notFound": "Rechnung nicht gefunden",
@@ -158,6 +165,10 @@
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
       "newOrder": "Neuer Auftrag",
       "searchPlaceholder": "Aufträge durchsuchen…",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen"
+      },
       "saveViewTitle": "Kundenaufträge",
       "deleteConfirmTitle": "Kundenauftrag löschen",
       "deleteConfirm": "Diesen Kundenauftrag wirklich löschen?",
@@ -169,7 +180,7 @@
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
         "status": "Status",
-        "total": "Summe"
+        "total": "Netto"
       }
     },
     "detail": {
@@ -181,8 +192,11 @@
       "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
+      "createInvoiceNoItems": "Erst Positionen erfassen",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "createInvoiceLinkedConfirm": "Zu diesem Kundenauftrag wird ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
+      "openInvoice": "Rechnung öffnen",
+      "invoiceCardTitle": "Rechnung",
       "openInvoiceDraft": "Rechnungsentwurf öffnen",
       "invoiceDraftCreated": "Rechnungsentwurf erstellt",
       "invoiceCreateFailed": "Rechnung konnte nicht erstellt werden",
@@ -203,7 +217,14 @@
         "qty": "Menge",
         "price": "Preis",
         "picked": "Kommissioniert",
-        "total": "Summe"
+        "total": "Netto",
+        "tax": "USt."
+      },
+      "advance": {
+        "confirm": "Bestätigen",
+        "start": "In Arbeit setzen",
+        "complete": "Abschließen",
+        "done": "Status aktualisiert"
       },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
@@ -213,13 +234,20 @@
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "tableAria": "Auftragspositionen",
       "orderTotal": "Auftragssumme",
-      "totalAmount": "Gesamtbetrag:"
+      "lockedTitle": "Bereits verrechnet",
+      "lockedAria": "Hinweis zu gesperrten Positionen",
+      "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
+      "discountLine": "Rabatt {{value}}",
+      "subtotal": "Zwischensumme",
+      "discountTotal": "Rabatt gesamt"
     },
     "create": {
       "backAria": "Zurück",
       "title": "Neuer Kundenauftrag",
       "description": "Auftragsentwurf für einen Kunden anlegen.",
       "customerDetails": "Kundendaten",
+      "vehicleLabel": "Fahrzeug (optional)",
+      "vehicleNone": "Kein Fahrzeug",
       "selectCustomer": "Kunde auswählen",
       "lineItems": "Positionen",
       "addLine": "Position hinzufügen",
@@ -234,7 +262,8 @@
         "qty": "Menge",
         "price": "Preis",
         "tax": "USt.",
-        "total": "Summe"
+        "total": "Netto",
+        "discount": "Rabatt"
       },
       "done": "Fertig",
       "descriptionPlaceholder": "Beschreibung",
@@ -244,14 +273,15 @@
       "stock": {"available": "verfügbar {{count}}", "none": "nicht auf Lager", "location": "Lagerplatz {{location}}"},
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
+      "fieldAria": "{{field}}: {{label}}",
       "removeLineAria": "Position {{label}} entfernen",
-      "totalAmount": "Gesamtbetrag:",
       "rowNumber": "#",
       "tableAria": "Positionen",
       "errors": {
         "descriptionRequired": "Beschreibung fehlt",
         "quantityPositive": "Menge muss größer als 0 sein",
-        "priceNegative": "Preis darf nicht negativ sein"
+        "priceNegative": "Preis darf nicht negativ sein",
+        "discountInvalid": "Rabatt ungültig (0–100 % bzw. höchstens Positionswert)"
       },
       "customerRequired": "Bitte Kunde auswählen",
       "leave": {
@@ -259,7 +289,21 @@
         "message": "Die erfassten Positionen sind noch nicht gespeichert.",
         "stay": "Bleiben",
         "discard": "Verwerfen"
-      }
+      },
+      "discountTypeAria": "Rabattart Position {{index}}",
+      "discountValueAria": "Rabatt Position {{index}}",
+      "discountType": {
+        "PERCENTAGE": "%",
+        "FLAT_AMOUNT": "€"
+      },
+      "subtotal": "Zwischensumme",
+      "discountTotal": "Rabatt gesamt",
+      "taxRateAria": "USt.-Satz Zeile {{index}}"
+    },
+    "totals": {
+      "net": "Netto",
+      "tax": "USt. {{rate}} %",
+      "gross": "Brutto"
     }
   },
   "invoiceEditor": {
@@ -276,9 +320,11 @@
       "errors": {
         "description": "Beschreibung fehlt",
         "quantity": "Menge > 0",
-        "totalNegative": "Summe unter 0. Gutschrift verwenden."
+        "totalNegative": "Summe unter 0. Gutschrift verwenden.",
+        "taxRate": "USt-Satz wählen"
       },
-      "addLine": "Position hinzufügen"
+      "addLine": "Position hinzufügen",
+      "discountLine": "Rabatt {{value}}"
     },
     "finalizeDialog": {
       "title": "Rechnung ausstellen?",

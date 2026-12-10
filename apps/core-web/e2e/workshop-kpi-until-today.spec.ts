@@ -11,7 +11,7 @@ const row = {
 }
 const report = (from: string, to: string, effectiveTo: string) => ({
   data: [], totals: row,
-  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
+  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
   parts_turnover: { issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 })
 

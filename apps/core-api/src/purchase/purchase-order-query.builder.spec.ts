@@ -3,6 +3,24 @@ import type { FindPurchaseOrdersQueryDto } from './dto/find-purchase-orders-quer
 
 describe('PurchaseOrderQueryBuilder', () => {
   describe('usesAdvancedQuery', () => {
+    it('WHEN status is OVERDUE without any paging THEN the advanced path is used (the legacy path cannot filter it)', () => {
+      expect(
+        PurchaseOrderQueryBuilder.usesAdvancedQuery({ status: 'OVERDUE' }),
+      ).toBe(true);
+      const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery({
+        status: 'OVERDUE',
+      });
+      expect(prismaQuery.where).toEqual({
+        AND: [
+          {},
+          {
+            status: { in: ['SENT', 'PARTIAL'] },
+            expected_delivery_date: { lt: expect.any(Date) },
+          },
+        ],
+      });
+    });
+
     it('returns false when only open or all status is provided', () => {
       expect(
         PurchaseOrderQueryBuilder.usesAdvancedQuery({ status: 'open' }),
@@ -14,9 +32,9 @@ describe('PurchaseOrderQueryBuilder', () => {
     });
 
     it('returns true when pagination, search, sort, or concrete status is provided', () => {
-      expect(
-        PurchaseOrderQueryBuilder.usesAdvancedQuery({ page: 2 }),
-      ).toBe(true);
+      expect(PurchaseOrderQueryBuilder.usesAdvancedQuery({ page: 2 })).toBe(
+        true,
+      );
       expect(
         PurchaseOrderQueryBuilder.usesAdvancedQuery({ search: 'PO-2026' }),
       ).toBe(true);
@@ -32,6 +50,23 @@ describe('PurchaseOrderQueryBuilder', () => {
   });
 
   describe('toPrismaQuery', () => {
+    it('WHEN status is OVERDUE THEN it filters open orders past their delivery day instead of a status equals', () => {
+      const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery({
+        status: 'OVERDUE',
+        page: 1,
+      });
+      expect(JSON.stringify(prismaQuery.where)).not.toContain('"equals"');
+      expect(prismaQuery.where).toEqual({
+        AND: [
+          expect.anything(),
+          {
+            status: { in: ['SENT', 'PARTIAL'] },
+            expected_delivery_date: { lt: expect.any(Date) },
+          },
+        ],
+      });
+    });
+
     it('builds prisma query with status filter and pagination', () => {
       const query: FindPurchaseOrdersQueryDto = {
         status: 'SENT',
@@ -62,6 +97,19 @@ describe('PurchaseOrderQueryBuilder', () => {
         ],
       });
       expect(prismaQuery.orderBy).toEqual([{ createdAt: 'desc' }]);
+    });
+  });
+
+  describe('toPrismaQuery in_transit', () => {
+    it('filters sent and partially received orders', () => {
+      const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery({
+        status: 'in_transit',
+        page: 1,
+        pageSize: 10,
+      });
+      expect(prismaQuery.where).toEqual({
+        status: { in: ['SENT', 'PARTIAL'] },
+      });
     });
   });
 

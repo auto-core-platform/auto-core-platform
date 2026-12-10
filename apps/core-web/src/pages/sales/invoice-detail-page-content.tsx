@@ -27,12 +27,15 @@ import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
+import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
 import { toNumber } from './invoice-detail-lines'
 import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
 import { resolveSettlementOutstanding } from './invoice-balance-display'
+import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
+import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
@@ -118,17 +121,21 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
         <CardTitle className="text-base font-semibold">{t('invoices.detail.invoiceInfo')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        <div>
-          <div className="text-muted-foreground">{t('invoices.detail.customer')}</div>
-          <div className="font-medium">{customerDisplayName(invoice.customer)}</div>
-        </div>
+        <InvoiceCustomerRow invoice={invoice} name={customerDisplayName(invoice.customer)} />
+        <InvoiceOriginOrderRow invoice={invoice} />
+        <InvoiceVehicleRow invoice={invoice} />
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
           <div className="font-medium">{formatDate(invoice.date)}</div>
         </div>
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
-          <div className="font-medium">{formatDate(invoice.due_date)}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={getInvoiceOverdueDays(invoice) > 0 ? 'font-medium text-destructive' : 'font-medium'}>
+              {formatDate(invoice.due_date)}
+            </span>
+            <InvoiceOverdueBadge invoice={invoice} />
+          </div>
         </div>
         <div>
           <div className="text-muted-foreground">{t('invoices.detail.supplyDate')}</div>

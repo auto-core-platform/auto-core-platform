@@ -644,12 +644,12 @@ describe('Import Undo (e2e)', () => {
     const updatedVeh = await tenantPrisma.vehicle.findFirstOrThrow({
       where: { id: preExistingVehicle.id },
     });
-    expect(updatedVeh.plate).toBe('WUPDATED1');
+    expect(updatedVeh.plate).toBe('W-UPDATED-1');
 
     const createdVeh = await tenantPrisma.vehicle.findFirstOrThrow({
       where: { vin: newVin },
     });
-    expect(createdVeh.plate).toBe('WNEW2');
+    expect(createdVeh.plate).toBe('W-NEW-2');
 
     // 3. Preview undo
     const previewRes = await request(app.getHttpServer())

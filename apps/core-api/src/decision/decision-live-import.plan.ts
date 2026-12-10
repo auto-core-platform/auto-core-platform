@@ -34,7 +34,7 @@ export type ImportPlan =
 export type ImportWriteState = {
   appliedRowNos: ReadonlySet<number>;
   applyFailed: boolean;
-  proposalFailed: boolean;
+  proposedRowNos: ReadonlySet<number>;
 };
 
 /** Pairs each redacted choice label with the real label at the same position. */
@@ -162,17 +162,17 @@ function proposeImportOutcome(
   plan: ChangeImportPlan,
   write: ImportWriteState,
 ): Pick<LiveDecision, 'outcome' | 'reason' | 'targetEntityId'> {
-  if (write.proposalFailed) {
+  if (write.proposedRowNos.has(plan.change.row_no)) {
     return {
-      outcome: 'fallback',
-      reason: 'apply_failed',
-      targetEntityId: null,
+      outcome: 'proposed',
+      reason: null,
+      targetEntityId: plan.change.customer_id,
     };
   }
   return {
-    outcome: 'proposed',
-    reason: null,
-    targetEntityId: plan.change.customer_id,
+    outcome: 'fallback',
+    reason: 'apply_failed',
+    targetEntityId: null,
   };
 }
 
@@ -183,6 +183,6 @@ export function emptyImportWrite(totals: ImportJobTotals): ImportWriteResult {
     totals,
     appliedRowNos: new Set<number>(),
     applyFailed: false,
-    proposalFailed: false,
+    proposedRowNos: new Set<number>(),
   };
 }

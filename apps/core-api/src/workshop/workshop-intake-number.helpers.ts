@@ -18,7 +18,7 @@ export async function generateNextWorkshopOrderNumber(
       next_invoice_number: 1,
       invoice_prefix: 'RE-{YYYY}-',
       next_sales_order_number: 1001,
-      sales_order_prefix: 'SO-2026-',
+      sales_order_prefix: 'SO-{YYYY}-',
       next_workshop_order_number: 1,
       workshop_order_prefix: prefix,
     },

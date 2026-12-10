@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   CustomerType,
   EmployeeRole,
+  LaborPauseReason,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -25,6 +26,16 @@ export class WorkshopMechanicDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    example: 7.7,
+    description:
+      "Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.",
+  })
+  targetHoursOnDay?: number | null;
 }
 
 export class WorkshopBayDto {
@@ -106,6 +117,32 @@ export class BoardTaskDto {
   })
   mechanicId!: string | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    required: false,
+    description:
+      'Start of the open labor entry; null when nobody is clocked in.',
+  })
+  runningSince?: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Name of the mechanic with the open labor entry.',
+  })
+  runningMechanicName?: string | null;
+
+  @ApiProperty({
+    enum: LaborPauseReason,
+    nullable: true,
+    required: false,
+    description:
+      'Reason of the latest pause while the task is paused or waiting.',
+  })
+  pauseReason?: LaborPauseReason | null;
+
   @ApiProperty({ type: [BoardLineItemDto] })
   lineItems!: BoardLineItemDto[];
 }
@@ -176,6 +213,22 @@ export class BoardOrderDto {
   @ApiProperty({ enum: PartsStatus })
   partsStatus!: PartsStatus;
 
+  @ApiProperty({
+    required: false,
+    example: 2.5,
+    description:
+      'Sum of the LABOR hours of all tasks, counted like the capacity grid.',
+  })
+  plannedLaborHours?: number;
+
+  @ApiProperty({
+    required: false,
+    example: 1.5,
+    description:
+      "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
+  })
+  plannedLaborHoursOnDay?: number;
+
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];
 
@@ -192,7 +245,38 @@ export class BoardOrderDto {
   updatedAt!: Date;
 }
 
+export class BoardCompletedOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({
+    type: () => BoardCustomerDto,
+    required: false,
+    nullable: true,
+  })
+  customer?: BoardCustomerDto | null;
+
+  @ApiProperty({ type: () => BoardVehicleDto })
+  vehicle!: BoardVehicleDto;
+
+  @ApiProperty({
+    type: Date,
+    description: 'Last order update, used as the completion time.',
+  })
+  completedAt!: Date;
+}
+
 export class BoardActiveResponseDto {
   @ApiProperty({ type: [BoardOrderDto] })
   data!: BoardOrderDto[];
+
+  @ApiProperty({
+    type: [BoardCompletedOrderDto],
+    description:
+      'Completed orders without a live invoice (ready for pickup); not assignable.',
+  })
+  completed!: BoardCompletedOrderDto[];
 }

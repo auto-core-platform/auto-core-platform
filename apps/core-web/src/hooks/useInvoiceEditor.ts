@@ -1,7 +1,9 @@
 import { useState, useMemo, useCallback } from 'react'
 import { generateId } from '@/lib/id'
 import type { Customer } from '../api/types'
-import { invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
+import type { DiscountType } from '@/api/types'
+import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
+import { DEFAULT_INVOICE_TAX_RATES, invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
 export interface InvoiceEditorItem {
     id?: string
@@ -12,6 +14,18 @@ export interface InvoiceEditorItem {
     quantity: number
     unit_price: number
     tax_rate: number
+    /** Read-only: the discount stored on the draft line (e.g. taken over from a sales order). */
+    line_discount_type?: DiscountType | null
+    line_discount_value?: number | string | null
+}
+
+/** Discount of one draft line in money; 0 for lines without a stored discount. */
+export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
+    return calculateDiscountAmount(
+        item.quantity * item.unit_price,
+        item.line_discount_type,
+        parseDiscountValue(item.line_discount_value),
+    )
 }
 
 export function useInvoiceEditor() {
@@ -25,13 +39,14 @@ export function useInvoiceEditor() {
     const [supplyDate, setSupplyDate] = useState<Date | null>(() => new Date())
     const [supplyDateTo, setSupplyDateTo] = useState<Date | null>(null)
     const [items, setItems] = useState<InvoiceEditorItem[]>([])
+    const [allowedTaxRates, setAllowedTaxRates] = useState<readonly number[]>(DEFAULT_INVOICE_TAX_RATES)
 
     const totals = useMemo(() => {
         let subtotal = 0
         let taxTotal = 0
 
         items.forEach(item => {
-            const lineTotal = item.quantity * item.unit_price
+            const lineTotal = item.quantity * item.unit_price - invoiceEditorLineDiscount(item)
             const lineTax = lineTotal * (item.tax_rate / 100)
             subtotal += lineTotal
             taxTotal += lineTax
@@ -52,7 +67,7 @@ export function useInvoiceEditor() {
                 description: '',
                 quantity: 1,
                 unit_price: 0,
-                tax_rate: 20
+                tax_rate: allowedTaxRates[0] ?? 20
             }
         ])
     }
@@ -60,7 +75,18 @@ export function useInvoiceEditor() {
     const updateItem = (index: number, updates: Partial<InvoiceEditorItem>) => {
         setItems(prev => {
             const newItems = [...prev]
-            newItems[index] = { ...newItems[index], ...updates }
+            const current = newItems[index]
+            // The server keeps a stored discount only while the line is matched again; a renamed free
+            // line is stored without it, so the editor stops showing it.
+            const loseDiscount =
+                !current.catalog_item_id &&
+                updates.description !== undefined &&
+                updates.description !== current.description
+            newItems[index] = {
+                ...current,
+                ...updates,
+                ...(loseDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
+            }
             return newItems
         })
     }
@@ -76,7 +102,9 @@ export function useInvoiceEditor() {
         supplyDate: Date | null
         supplyDateTo: Date | null
         items: InvoiceEditorItem[]
+        allowedTaxRates?: readonly number[]
     }) => {
+        if (snapshot.allowedTaxRates?.length) setAllowedTaxRates(snapshot.allowedTaxRates)
         setCustomer(snapshot.customer)
         setDate(snapshot.date)
         setDueDate(snapshot.dueDate)
@@ -86,8 +114,8 @@ export function useInvoiceEditor() {
     }, [])
 
     const isValid = useMemo(() => {
-        return !!customer && !!date && !!dueDate && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i)) && !invoiceTotalIsNegative(items)
-    }, [customer, date, dueDate, supplyDate, supplyDateTo, items])
+        return !!customer && !!date && !!dueDate && !(supplyDate && supplyDateTo && supplyDateTo < supplyDate) && items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
+    }, [customer, date, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates])
 
     return {
         customer,
@@ -101,6 +129,7 @@ export function useInvoiceEditor() {
         supplyDateTo,
         setSupplyDateTo,
         items,
+        allowedTaxRates,
         addItem,
         updateItem,
         removeItem,

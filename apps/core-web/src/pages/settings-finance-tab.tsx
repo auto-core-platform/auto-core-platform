@@ -25,6 +25,9 @@ import {
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { normalizeApiError } from '@/api/api-error'
+import { getErrorMessage } from '@/lib/error-utils'
+import { invoicePrefixIssue, previewInvoiceNumber } from './settings-finance-invoice-number'
 import { formatLockDate, isLockDateNotPast, latestLockDate, previousMonthEnd } from './settings-finance-lock-date'
 
 // Finance form state lives in the page (not in the tab) so unsaved edits survive a tab switch.
@@ -39,6 +42,18 @@ export function useFinanceSettingsForm() {
         next_invoice_number: 0
     })
     const [isAlertOpen, setIsAlertOpen] = React.useState(false)
+    const [showInvoiceErrors, setShowInvoiceErrors] = React.useState(false)
+    const [nextNumberServerError, setNextNumberServerError] = React.useState<string | null>(null)
+
+    const prefixIssue = invoicePrefixIssue(formState.invoice_prefix)
+    const prefixError = showInvoiceErrors && prefixIssue
+        ? t(prefixIssue === 'empty' ? 'finance.invoicing.prefixEmpty' : 'finance.invoicing.prefixInvalid')
+        : null
+    const nextNumberError = nextNumberServerError
+        ?? (showInvoiceErrors && formState.next_invoice_number < 1 ? t('finance.invoicing.nextNumberInvalid') : null)
+    const invoiceNumberPreview = prefixIssue || formState.next_invoice_number < 1 || nextNumberServerError
+        ? null
+        : previewInvoiceNumber(formState.invoice_prefix, formState.next_invoice_number)
 
     const initialLockDate = settings?.lock_date ? format(new Date(settings.lock_date), 'yyyy-MM-dd') : ""
 
@@ -57,7 +72,8 @@ export function useFinanceSettingsForm() {
 
     const handleSaveRequest = (e: React.FormEvent) => {
         e.preventDefault()
-        if (lockDateNotPast) {
+        setShowInvoiceErrors(true)
+        if (lockDateNotPast || prefixIssue || formState.next_invoice_number < 1) {
             return
         }
         if (initialLockDate && (!formState.lock_date || formState.lock_date < initialLockDate)) {
@@ -84,6 +100,11 @@ export function useFinanceSettingsForm() {
             toast.success(t('finance.toast.updated'))
             setIsAlertOpen(false)
         } catch (error) {
+            if (normalizeApiError(error)?.code === 'INVOICE_NEXT_NUMBER_TOO_LOW') {
+                setNextNumberServerError(getErrorMessage(error, t('finance.toast.updateFailed')))
+                setIsAlertOpen(false)
+                return
+            }
             toast.error(t('finance.toast.updateFailed'))
         }
     }
@@ -94,6 +115,10 @@ export function useFinanceSettingsForm() {
         lockDateNotPast,
         formState,
         setFormState,
+        prefixError,
+        nextNumberError,
+        clearNextNumberError: () => setNextNumberServerError(null),
+        invoiceNumberPreview,
         isPending: updateMutation.isPending,
         isAlertOpen,
         setIsAlertOpen,
@@ -116,7 +141,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     }
 
     return (
-        <form onSubmit={form.handleSaveRequest} className="space-y-8">
+        <form onSubmit={form.handleSaveRequest} noValidate className="space-y-8">
             <div className="grid gap-6 p-6 bg-card border rounded-lg shadow-sm">
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.fiscal.title')} />
@@ -151,27 +176,49 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
 
                 <div className="space-y-4">
                     <SettingsSectionHeading title={t('finance.invoicing.title')} />
-                    <div className="grid grid-cols-2 gap-4 max-w-md">
+                    <div className="grid grid-cols-2 items-start gap-4 max-w-md">
                         <div className="grid gap-2">
                             <Label htmlFor="prefix">{t('finance.invoicing.prefix')}</Label>
                             <Input
                                 id="prefix"
+                                className="min-h-11"
                                 value={formState.invoice_prefix}
                                 disabled={!canEdit}
+                                aria-invalid={form.prefixError ? true : undefined}
+                                aria-describedby="prefix-hint prefix-error"
                                 onChange={e => setFormState(prev => ({ ...prev, invoice_prefix: e.target.value }))}
                             />
+                            {form.prefixError ? (
+                                <p id="prefix-error" role="alert" className="text-sm text-destructive">{form.prefixError}</p>
+                            ) : null}
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="next_number">{t('finance.invoicing.nextNumber')}</Label>
                             <Input
                                 id="next_number"
                                 type="number"
+                                min={1}
+                                className="min-h-11"
                                 value={formState.next_invoice_number}
                                 disabled={!canEdit}
-                                onChange={e => setFormState(prev => ({ ...prev, next_invoice_number: parseInt(e.target.value) || 0 }))}
+                                aria-invalid={form.nextNumberError ? true : undefined}
+                                aria-describedby="next_number-error"
+                                onChange={e => {
+                                    form.clearNextNumberError()
+                                    setFormState(prev => ({ ...prev, next_invoice_number: parseInt(e.target.value) || 0 }))
+                                }}
                             />
+                            {form.nextNumberError ? (
+                                <p id="next_number-error" role="alert" className="text-sm text-destructive">{form.nextNumberError}</p>
+                            ) : null}
                         </div>
                     </div>
+                    <p id="prefix-hint" className="text-sm text-muted-foreground">{t('finance.invoicing.prefixHint')}</p>
+                    {form.invoiceNumberPreview ? (
+                        <p aria-live="polite" className="text-sm font-medium" data-testid="invoice-number-preview">
+                            {t('finance.invoicing.preview', { number: form.invoiceNumberPreview })}
+                        </p>
+                    ) : null}
                 </div>
             </div>
 

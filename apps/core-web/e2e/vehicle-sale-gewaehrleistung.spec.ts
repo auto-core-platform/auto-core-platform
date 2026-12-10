@@ -67,8 +67,17 @@ async function mockSalePage(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
     fulfillJson(route, vehicle),
   );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => fulfillJson(route, {}));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     fulfillJson(route, { data: [], open_count: 0 }),
+  );
+  // The trade-in section reads the buyer's vehicles from the customer detail.
+  await page.route(/\/api\/customers\/[^/?]+(\?.*)?$/, (route) =>
+    fulfillJson(route, { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Customer', email: null, vehicles: [], workshop_orders: [] }),
+  );
+  // The trade-in section looks up the buyer's vehicles (VIN search).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
+    fulfillJson(route, { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), async (route) => {
     if (route.request().method() === 'PATCH') return onPatch(route);

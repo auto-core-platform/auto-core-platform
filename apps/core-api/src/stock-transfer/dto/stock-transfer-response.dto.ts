@@ -1,5 +1,19 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { StockTransferStatus } from '@prisma/client';
+import { StockTransferReturnReason, StockTransferStatus } from '@prisma/client';
+
+export class StockTransferLineBinAvailabilityDto {
+  @ApiProperty()
+  locationId!: string;
+
+  @ApiProperty({ example: 'QA-BIN-MAIN-01' })
+  code!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ example: '5.000' })
+  qty!: string;
+}
 
 export class StockTransferLineResponseDto {
   @ApiProperty()
@@ -46,6 +60,21 @@ export class StockTransferLineResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   toBinName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '5.000',
+    description:
+      'Available at the source site (on hand minus reserved). Only on detail reads of REQUESTED/APPROVED transfers for source-site members.',
+  })
+  availableQty!: string | null;
+
+  @ApiProperty({
+    type: [StockTransferLineBinAvailabilityDto],
+    nullable: true,
+  })
+  availableByBin!: StockTransferLineBinAvailabilityDto[] | null;
 }
 
 export class StockTransferResponseDto {
@@ -76,6 +105,9 @@ export class StockTransferResponseDto {
   @ApiProperty()
   requestedByUserId!: string;
 
+  @ApiProperty()
+  requestedByMe!: boolean;
+
   @ApiProperty({ type: String, nullable: true })
   approvedByUserId!: string | null;
 
@@ -91,6 +123,9 @@ export class StockTransferResponseDto {
   @ApiProperty({ type: String, nullable: true })
   cancelReason!: string | null;
 
+  @ApiProperty({ enum: StockTransferReturnReason, nullable: true })
+  returnReason!: StockTransferReturnReason | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
@@ -99,4 +134,59 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: [StockTransferLineResponseDto] })
   lines!: StockTransferLineResponseDto[];
+}
+
+export class StockTransferOpenStepsResponseDto {
+  @ApiProperty({
+    example: 3,
+    description:
+      'Transfer steps the caller can act on at the site: approve/reject (OWNER/ADMIN) and ship at the source, receive at the destination.',
+  })
+  count!: number;
+}
+
+export class StockTransferHistoryLineDto {
+  @ApiProperty({ type: String, nullable: true })
+  sku!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  name!: string | null;
+
+  @ApiProperty({ example: '2' })
+  quantity!: string;
+}
+
+export class StockTransferHistoryEventDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    enum: [
+      'REQUESTED',
+      'APPROVED',
+      'REJECTED',
+      'CANCELLED',
+      'SHIPPED',
+      'RECEIVED',
+      'RETURNED',
+    ],
+  })
+  kind!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'null for steps from before step times were recorded',
+  })
+  occurredAt!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  actorName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
+
+  @ApiProperty({ type: [StockTransferHistoryLineDto] })
+  lines!: StockTransferHistoryLineDto[];
 }

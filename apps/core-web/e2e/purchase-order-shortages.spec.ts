@@ -100,6 +100,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
     await mockCursorList(page, { path: '/api/purchase-orders', rows: [] })
     await page.setViewportSize(DESKTOP)
 
@@ -143,6 +144,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       const po = { ...orderedPo, items: [{ ...orderedPo.items[0], job_reservation: job }] }
       await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(po)))
       await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
       await page.setViewportSize(DESKTOP)
       await page.goto('/purchase-orders/po-shortage')
       await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
@@ -216,6 +218,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage'), (route) => route.fulfill(json(orderedPo)))
     await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/vendor-vw/unbilled-receipts'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-shortage/receipts'), (route) => route.fulfill(json([])))
     await page.setViewportSize(DESKTOP)
     await page.goto('/purchase-orders/shortages')
     await pickVendor(page)

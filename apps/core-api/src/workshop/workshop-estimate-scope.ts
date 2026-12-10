@@ -78,3 +78,18 @@ export async function resolveActorUserId(deps: {
   }
   return actor.id;
 }
+
+/** Like {@link resolveActorUserId}, but null when the session has no matching user (agent sends, seeds). */
+export async function findActorUserId(deps: {
+  prisma: PrismaService;
+  tenantContext: TenantContextService;
+  tenantId: string;
+}): Promise<string | null> {
+  const firebaseUid = deps.tenantContext.getAuthenticatedUser()?.userId;
+  if (!firebaseUid) return null;
+  const actor = await deps.prisma.user.findFirst({
+    where: { firebaseUid, active_tenant_id: deps.tenantId },
+    select: { id: true },
+  });
+  return actor?.id ?? null;
+}

@@ -222,6 +222,15 @@ function renderOnRoute(path: string, onOpenChange = vi.fn()) {
           }
         />
         <Route
+          path="/sales/invoices"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
           path="/dashboard"
           element={
             <>
@@ -622,12 +631,23 @@ describe('GlobalSearch context actions', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-9#estimate-version-2')
     })
 
+    it('offers the follow-up (estimate.followUp) and links to the list dialog for that version', () => {
+      renderEstimateList()
+
+      fireEvent.click(screen.getByText('Follow up'))
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        '/workshop/estimates?version=ver-1&number=KV-2026-0001&action=estimate.followUp',
+      )
+    })
+
     it('offers no estimate action to a role that cannot manage estimates', () => {
       authState.role = 'TECH'
       mockSession('TECH')
       renderEstimateList()
 
       expect(screen.queryByText('Open estimate')).toBeNull()
+      expect(screen.queryByText('Follow up')).toBeNull()
     })
 
     it('offers no estimate action when no row had focus', () => {
@@ -807,6 +827,12 @@ describe('GlobalSearch context actions', () => {
     renderOnRoute('/dashboard')
     fireEvent.click(screen.getByRole('option', { name: /Add widget/ }))
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?action=dashboard.addWidget', { replace: true })
+  })
+
+  it('offers "Bill an order" on the invoice list and opens the order picker through ?action= (AUT-1593)', () => {
+    renderOnRoute('/sales/invoices')
+    fireEvent.click(screen.getByRole('option', { name: /Bill an order/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices?action=invoice.createFromOrder', { replace: true })
   })
 
   describe('tyre label scan (AUT-1136)', () => {

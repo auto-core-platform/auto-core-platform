@@ -20,7 +20,15 @@ function flowErrors(page: Page) {
   return () => errors.filter((e) => !/^502: |Failed to load resource/.test(e))
 }
 
-async function mockOrderAndInvoice(page: Page, issueRequests: string[]) {
+interface DraftTotals {
+  net: string
+  tax: string
+  gross: string
+  draftNumber?: string
+}
+const defaultTotals: DraftTotals = { net: '100.00', tax: '20.00', gross: '120.00' }
+
+async function mockOrderAndInvoice(page: Page, issueRequests: string[], totals: DraftTotals = defaultTotals) {
   const order = {
     ...createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2024', status: 'COMPLETED' }),
     invoice: { id: invoiceId },
@@ -35,12 +43,12 @@ async function mockOrderAndInvoice(page: Page, issueRequests: string[]) {
     id: invoiceId,
     status: 'DRAFT',
     invoice_number: null,
-    draft_number: 'RE-D-2024',
+    draft_number: totals.draftNumber ?? 'RE-D-2024',
     items: [],
     customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
-    total_net: '100.00',
-    total_tax: '20.00',
-    total_gross: '120.00',
+    total_net: totals.net,
+    total_tax: totals.tax,
+    total_gross: totals.gross,
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${invoiceId}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) }),
@@ -78,6 +86,11 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     const { dialog, copy } = await openIssueDialog(page, 'de')
 
     await expect(dialog.getByText('Erika Muster')).toBeVisible()
+    // AUT-2423: totals come from the invoice, not from the order's lines behind the dialog.
+    const summary = dialog.getByTestId('issue-confirm-summary')
+    await expect(summary).toContainText(/€\s*100,00/)
+    await expect(summary).toContainText(/€\s*20,00/)
+    await expect(summary).toContainText(/€\s*120,00/)
     expect(issueRequests).toEqual([])
     expect(await pageOverflow(page)).toBe(0)
     expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
@@ -94,11 +107,55 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOrderAndInvoice(page, issueRequests)
     const { dialog } = await openIssueDialog(page, 'en')
+    const summary = dialog.getByTestId('issue-confirm-summary')
+    await expect(summary).toContainText(/€\s*120,00/)
+    await expect(summary).toContainText(/€\s*20,00/)
     await testInfo.attach('aut-2024-issue-confirm-en-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: enCommon.actions.cancel }).click()
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     expect(issueRequests).toEqual([])
+    expect(errors()).toEqual([])
+  })
+
+  // AUT-2423: totals are the issued invoice's total_net/tax/gross for split invoices and non-20 % VAT, at both widths.
+  async function checkTotals(
+    page: Page,
+    c: { lang: 'de' | 'en'; width: number; totals: DraftTotals; expected: string[] },
+  ) {
+    const issueRequests: string[] = []
+    const errors = flowErrors(page)
+    await page.setViewportSize({ width: c.width, height: c.width === 375 ? 812 : 800 })
+    await mockOrderAndInvoice(page, issueRequests, c.totals)
+    const { dialog } = await openIssueDialog(page, c.lang)
+    const summary = dialog.getByTestId('issue-confirm-summary')
+    for (const amount of c.expected) await expect(summary).toContainText(new RegExp(`€\\s*${amount}`))
+    expect(await pageOverflow(page)).toBe(0)
+    expect(issueRequests).toEqual([])
+    return errors
+  }
+
+  test('AUT-2423 DE 1280px: 10 % VAT, dialog totals equal the invoice', async ({ page }, testInfo) => {
+    const errors = await checkTotals(page, { lang: 'de', width: 1280, totals: { net: '100.00', tax: '10.00', gross: '110.00' }, expected: ['100,00', '10,00', '110,00'] })
+    await testInfo.attach('aut-2423-issue-confirm-vat10-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors()).toEqual([])
+  })
+
+  test('AUT-2423 EN 1280px: 20 % VAT, dialog totals equal the invoice', async ({ page }, testInfo) => {
+    const errors = await checkTotals(page, { lang: 'en', width: 1280, totals: defaultTotals, expected: ['100,00', '20,00', '120,00'] })
+    await testInfo.attach('aut-2423-issue-confirm-vat20-en-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors()).toEqual([])
+  })
+
+  test('AUT-2423 DE 375px: 0 % VAT, dialog totals equal the invoice', async ({ page }, testInfo) => {
+    const errors = await checkTotals(page, { lang: 'de', width: 375, totals: { net: '100.00', tax: '0.00', gross: '100.00' }, expected: ['100,00', '0,00', '100,00'] })
+    await testInfo.attach('aut-2423-issue-confirm-vat0-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors()).toEqual([])
+  })
+
+  test('AUT-2423 EN 375px: split invoice shows the partial invoice totals', async ({ page }, testInfo) => {
+    const errors = await checkTotals(page, { lang: 'en', width: 375, totals: { net: '50.00', tax: '5.00', gross: '55.00', draftNumber: 'RE-D-2024-2' }, expected: ['50,00', '5,00', '55,00'] })
+    await testInfo.attach('aut-2423-issue-confirm-split-en-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors()).toEqual([])
   })
 })

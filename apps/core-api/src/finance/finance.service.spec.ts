@@ -232,7 +232,9 @@ describe('FinanceService.updateSettings', () => {
     const service = new FinanceService(prisma, tenantContext, siteContext);
     await expect(
       service.updateSettings({ next_invoice_number: 5 }),
-    ).rejects.toThrow('must be greater than the highest issued invoice number');
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '5' },
+    });
     expect(tx.invoiceSequence.updateMany).not.toHaveBeenCalled();
     expect(tx.invoiceSequence.create).not.toHaveBeenCalled();
     expect(tx.financeSettings.update).not.toHaveBeenCalled();
@@ -245,7 +247,10 @@ describe('FinanceService.updateSettings', () => {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       invoiceSequence: {
-        findFirst: jest.fn().mockResolvedValue({ current: 5 }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ current: 5 })
+          .mockResolvedValue({ current: 8 }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         create: jest.fn(),
       },
@@ -272,7 +277,9 @@ describe('FinanceService.updateSettings', () => {
     const service = new FinanceService(prisma, tenantContext, siteContext);
     await expect(
       service.updateSettings({ next_invoice_number: 6 }),
-    ).rejects.toThrow('must be greater than the highest issued invoice number');
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_NEXT_NUMBER_TOO_LOW', highestIssued: '8' },
+    });
     expect(tx.financeSettings.update).not.toHaveBeenCalled();
   });
 
@@ -311,6 +318,42 @@ describe('FinanceService.updateSettings', () => {
     const result = await service.updateSettings({ fiscal_year_start_month: 4 });
     expect(result).toEqual({ fiscal_year_start_month: 4 });
     expect(prisma.financeSettings.update).toHaveBeenCalledTimes(1);
+  });
+
+  function buildSettingsService(prisma: object, role = 'ADMIN') {
+    return new FinanceService(
+      prisma as unknown as PrismaService,
+      {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
+      } as unknown as TenantContextService,
+      {} as unknown as SiteContextService,
+    );
+  }
+
+  it('rejects an empty invoice_prefix without touching the database (AUT-1652)', async () => {
+    const prisma = {
+      financeSettings: { update: jest.fn() },
+      $transaction: jest.fn(),
+    };
+    await expect(
+      buildSettingsService(prisma).updateSettings({ invoice_prefix: '   ' }),
+    ).rejects.toMatchObject({ response: { code: 'INVOICE_PREFIX_INVALID' } });
+    expect(prisma.financeSettings.update).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('stores the trimmed invoice_prefix for the tenant (AUT-1652)', async () => {
+    const prisma = {
+      financeSettings: { update: jest.fn().mockResolvedValue({}) },
+    };
+    await buildSettingsService(prisma).updateSettings({
+      invoice_prefix: ' RE-{YYYY}- ',
+    });
+    expect(prisma.financeSettings.update).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT_ID },
+      data: { invoice_prefix: 'RE-{YYYY}-' },
+    });
   });
 
   it('rejects ADMIN when split_invoicing_enabled is present (OWNER only)', async () => {

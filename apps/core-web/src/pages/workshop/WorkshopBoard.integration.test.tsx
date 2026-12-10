@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'sonner'
@@ -45,7 +46,7 @@ describe('WorkshopBoard integration', () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString()
 
-      if (url === '/api/workshop/resources') {
+      if (url.startsWith('/api/workshop/resources')) {
         return jsonResponse({
           mechanics: [
             { id: 'mech-1', name: 'EmployeeMech', role: 'MECHANIC', isActive: true, sortOrder: 1 },
@@ -55,7 +56,7 @@ describe('WorkshopBoard integration', () => {
         })
       }
 
-      if (url === '/api/workshop/board/active') {
+      if (url.startsWith('/api/workshop/board/active')) {
         if (boardGate) return boardGate
         return jsonResponse({
           data: [
@@ -110,12 +111,54 @@ describe('WorkshopBoard integration', () => {
     cleanup()
   })
 
+  it('sends mechanicId null to /board/assign when removing the mechanic from the Assign menu', async () => {
+    const board = vi.mocked(fetchWithAuth).getMockImplementation()!
+    vi.mocked(fetchWithAuth).mockImplementation(async (input, init) => {
+      const res = await board(input, init)
+      if (!String(input).startsWith('/api/workshop/board/active')) return res
+      const body = (await res.json()) as { data: Array<Record<string, unknown>> }
+      return jsonResponse({ data: body.data.map((order) => ({ ...order, mechanicId: 'mech-1' })) })
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const assignTrigger = await screen.findByRole('button', {
+      name: deWorkshop.orderCard.assignAria.replace('{{orderNumber}}', 'WO-2026-0001'),
+    })
+    fireEvent.keyDown(assignTrigger, { key: 'Enter' })
+    expect(screen.queryByTestId('unassign-bay')).toBeNull()
+    fireEvent.click(await screen.findByTestId('unassign-mechanic'))
+
+    await waitFor(() => {
+      const call = vi
+        .mocked(fetchWithAuth)
+        .mock.calls.find(([input, init]) => input === '/api/workshop/board/assign' && init?.method === 'PATCH')
+      expect(call).toBeDefined()
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ orderId: 'order-1', mechanicId: null })
+    })
+  })
+
+  // AUT-1864: the order number is a real link to the order detail.
+  it('renders the order number as a link to the order detail', async () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const link = await screen.findByRole('link', { name: 'WO-2026-0001' })
+    expect(link).toHaveAttribute('href', '/workshop/orders/order-1')
+  })
+
   it('sends non-null mechanicId to /board/assign when quick-assigning a mechanic', async () => {
     const queryClient = createQueryClient()
 
     render(
       <QueryClientProvider client={queryClient}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -151,7 +194,7 @@ describe('WorkshopBoard integration', () => {
 
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 
@@ -185,7 +228,7 @@ describe('WorkshopBoard integration', () => {
   it('moves the card immediately when /board/assign confirms and shows a success toast', async () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <WorkshopBoard />
+        <MemoryRouter><WorkshopBoard /></MemoryRouter>
       </QueryClientProvider>,
     )
 

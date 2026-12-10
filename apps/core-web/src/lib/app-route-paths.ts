@@ -59,6 +59,7 @@ export const APP_ROUTE_PATHS = {
   purchaseInvoiceNew: '/purchase-invoices/new',
   settings: '/settings',
   settingsSection: '/settings/:section',
+  settingsLegalEntitySection: '/settings/legal-entities/:entityId/:entitySection',
   hr: '/hr',
   hrEmployees: '/hr/employees',
   hrClock: '/hr/clock',

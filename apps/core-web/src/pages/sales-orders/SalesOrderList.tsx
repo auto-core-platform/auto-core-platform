@@ -16,14 +16,33 @@ import {
   getSingleStatusFilter,
   removeStatusFromColumnFilters,
 } from '@/components/data-table/data-table-status-filter-chips'
+import {
+  DataTableStatusQuickFilters,
+  statusesWithoutQuickFilter,
+  toggleQuickFilter,
+  type StatusQuickFilterOption,
+} from '@/components/data-table/data-table-status-quick-filters'
+import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { SalesOrder } from '@/api/types'
 import { DASHBOARD_WIDGET_SOURCE_SALES_ORDERS } from '@/features/dashboard-widgets/sources'
 import { formatDate } from '@/lib/format'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PageLoader } from '@/components/ui/PageLoader'
+import { vehicleOptionLabel } from './sales-order-form'
 import { useSalesLocaleReady } from './useSalesOrderActions'
 import { useSalesOrderListRowBehaviour } from './useSalesOrderListRowBehaviour'
+
+const OPEN_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] as const
+const SINGLE_STATUSES = ['DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'INVOICED'] as const
+
+/** "Open" is every status except INVOICED; the single statuses combine freely (multi-select, `filter_status` in the URL). */
+function salesOrderQuickFilterOptions(openLabel: string): StatusQuickFilterOption[] {
+  return [
+    { key: 'open', label: openLabel, statuses: OPEN_STATUSES },
+    ...SINGLE_STATUSES.map((status) => ({ key: status, label: formatStatusLabel(status), statuses: [status] })),
+  ]
+}
 
 function SalesOrderDateCell({ order }: { order: SalesOrder }) {
   const isMobile = useIsMobile()
@@ -34,10 +53,6 @@ function customerDisplayName(customer: SalesOrder['customer']): string {
   return customer.type === 'COMPANY'
     ? customer.company_name ?? ''
     : `${customer.first_name} ${customer.last_name}`
-}
-
-function vehicleDisplayName(vehicle: NonNullable<SalesOrder['vehicle']>): string {
-  return `${vehicle.make} ${vehicle.model}`
 }
 
 export default function SalesOrderList() {
@@ -58,6 +73,7 @@ function SalesOrderListContent() {
 
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
   const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
+  const quickFilterOptions = salesOrderQuickFilterOptions(t('orders.list.quickFilters.open'))
   const allColumns: ColumnDef<SalesOrder>[] = [
     {
       accessorKey: 'order_number',
@@ -90,7 +106,7 @@ function SalesOrderListContent() {
       enableSorting: false,
       cell: ({ row }) => (
         <span>
-          {row.original.vehicle ? vehicleDisplayName(row.original.vehicle) : t('shared.emDash')}
+          {row.original.vehicle ? vehicleOptionLabel(row.original.vehicle) : t('shared.emDash')}
         </span>
       ),
     },
@@ -143,12 +159,21 @@ function SalesOrderListContent() {
         searchColumn="order_number"
         searchPlaceholder={t('orders.list.searchPlaceholder')}
         toolbarFilters={
-          <DataTableStatusFilterChips
-            statusFilter={statusFilter}
-            onRemoveStatus={(status) =>
-              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
-            }
-          />
+          <>
+            <DataTableStatusQuickFilters
+              statusFilter={statusFilter}
+              options={quickFilterOptions}
+              groupLabel={t('orders.list.quickFilters.label')}
+              testIdPrefix="sales-order-quick-filter"
+              onToggle={(statuses) => tableState.setColumnFilters((previous) => toggleQuickFilter(previous, statuses))}
+            />
+            <DataTableStatusFilterChips
+              statusFilter={statusesWithoutQuickFilter(statusFilter, quickFilterOptions)}
+              onRemoveStatus={(status) =>
+                tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+              }
+            />
+          </>
         }
         rowBehaviour={rowBehaviour}
         {...tableState}

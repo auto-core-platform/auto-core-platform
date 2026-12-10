@@ -43,6 +43,7 @@ describe('buildWorkshopOrderCommunications for overrun records', () => {
       occurred_at: '2026-10-12T08:00:00.000Z',
       status: null,
       decision: null,
+      actor_name: null,
     });
   });
 
@@ -213,6 +214,7 @@ describe('buildWorkshopOrderCommunications', () => {
       occurred_at: '2026-10-11T09:30:00.000Z',
       status: null,
       decision: 'DECLINED',
+      actor_name: null,
     });
   });
 
@@ -258,6 +260,7 @@ describe('buildWorkshopOrderCommunications', () => {
     expect(serialized).not.toContain('Mozilla');
     expect(serialized).not.toContain('Sehr geehrte');
     expect(Object.keys(result[0]).sort()).toEqual([
+      'actor_name',
       'channel',
       'decision',
       'id',
@@ -313,6 +316,84 @@ describe('buildWorkshopOrderCommunications', () => {
       });
     },
   );
+});
+
+describe('buildWorkshopOrderCommunications for sent versions (AUT-1922)', () => {
+  const versionNumbers = new Map([
+    ['v1', 1],
+    ['v2', 2],
+  ]);
+  const sent = (
+    id: string,
+    version: number,
+    actor: string | null,
+    channel: 'EMAIL' | 'IN_PERSON' | null = 'IN_PERSON',
+  ) => ({
+    id,
+    version,
+    sent_at: new Date('2026-12-06T07:16:00.000Z'),
+    sent_channel: channel,
+    actor_name: actor,
+  });
+
+  it('records a send without email as a handover with time, version and sender', () => {
+    const [entry] = buildWorkshopOrderCommunications({
+      sentVersions: [sent('v2', 2, 'Anna Berger')],
+      emails: [],
+      readyEmails: [],
+      approvals: [],
+      versionNumbers,
+    });
+
+    expect(entry).toEqual({
+      id: 'v2',
+      kind: 'ESTIMATE_HANDOVER',
+      channel: null,
+      version: 2,
+      occurred_at: '2026-12-06T07:16:00.000Z',
+      status: null,
+      decision: null,
+      actor_name: 'Anna Berger',
+    });
+  });
+
+  it('keeps a handover without a known sender and skips versions that have an email entry', () => {
+    const result = buildWorkshopOrderCommunications({
+      sentVersions: [
+        sent('v1', 1, null, null),
+        sent('v2', 2, 'Anna Berger', null),
+      ],
+      emails: [
+        {
+          id: 'outbox-a',
+          status: 'ACCEPTED',
+          createdAt: new Date('2026-12-07T07:16:00.000Z'),
+          source_entity_id: 'v2',
+        },
+      ],
+      readyEmails: [],
+      approvals: [],
+      versionNumbers,
+    });
+
+    expect(result.map((entry) => [entry.kind, entry.version])).toEqual([
+      ['ESTIMATE_EMAIL', 2],
+      ['ESTIMATE_HANDOVER', 1],
+    ]);
+    expect(result[1].actor_name).toBeNull();
+  });
+
+  it('shows no handover for an email send whose email was blocked and has no outbox row', () => {
+    const result = buildWorkshopOrderCommunications({
+      sentVersions: [sent('v2', 2, 'Anna Berger', 'EMAIL')],
+      emails: [],
+      readyEmails: [],
+      approvals: [],
+      versionNumbers,
+    });
+
+    expect(result).toEqual([]);
+  });
 });
 
 describe('buildCustomerWaitingTriageCandidates', () => {
