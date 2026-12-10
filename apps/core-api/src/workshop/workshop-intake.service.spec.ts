@@ -602,9 +602,13 @@ describe('WorkshopIntakeService', () => {
     });
 
     expect(result.id).toBe('v-1');
-    expect(mockPrisma.vehicle.updateMany).toHaveBeenLastCalledWith(
+    expect(mockPrisma.vehicle.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: 'v-1', vin: 'VIN-1' }),
+        where: expect.objectContaining({
+          id: 'v-1',
+          vin: 'VIN-1',
+          plate: 'OLD-1',
+        }),
       }),
     );
   });
