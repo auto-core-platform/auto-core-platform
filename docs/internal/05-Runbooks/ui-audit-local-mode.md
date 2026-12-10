@@ -32,6 +32,23 @@ A second run without `--reset` reuses the database and the build and is ready in
 
 Switch the role by running `up` again, for example `npm run ui-audit:up -- --role tech`. In Windows PowerShell 5.1, quote the separator: `npm run ui-audit:up '--' --role tech`.
 
+## Online booking requests (AUT-1897)
+
+`db:seed:ui-audit` switches online booking on for MAIN (flag, five appointment types, fixed link `ui-audit-main`), so the menu item "Buchungsanfragen" (`/workshop/booking-requests`) is visible after `--reset`. No OTP code or SQL is needed: the requests are already verified. Their slots lie on day +2 and +3 (relative to the seed run), each `HELD` request on its own bay and hour, so no bay overlaps a seed order.
+
+| Marker | State | Case |
+| --- | --- | --- |
+| `UIA-BR-01` | HELD | Existing customer, e-mail and plate match exactly |
+| `UIA-BR-02` | HELD | Existing customer (plate known), new e-mail |
+| `UIA-BR-03` | HELD | Plate not on file (other vehicle) |
+| `UIA-BR-04` | HELD | New customer, no vehicle given |
+| `UIA-BR-05` | HELD | Vehicle with an open order |
+| `UIA-BR-06` | HELD | Reservation lapses in 1 hour (from seed run) |
+| `UIA-BR-07` | REJECTED | Rejected, no capacity |
+| `UIA-BR-08` | EXPIRED | Expired |
+
+The marker is the start of the request message. Re-running the seed adds nothing; after a day the "1 hour" hold is expired, so use `--reset` for a fresh set. Public requests (`/book/ui-audit-main`) still stop at the unsent OTP code (AUT-1876).
+
 ## When the seed aborts
 
 If `prisma db seed` or `db:seed:ui-audit` fails, `ui-audit:up` stops with an error that names the failed step. The rows seeded before that step exist. Choose one:
