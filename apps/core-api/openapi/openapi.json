@@ -41841,6 +41841,50 @@
           "year"
         ]
       },
+      "WorkshopOrderStatus": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "INTAKE",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "INVOICED"
+        ]
+      },
+      "WorkshopSearchActiveOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopOrderStatus"
+              }
+            ]
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "scheduled_start_at",
+          "updated_at"
+        ]
+      },
       "WorkshopSearchVehicleDto": {
         "type": "object",
         "properties": {
@@ -42066,6 +42110,15 @@
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
+          },
+          "active_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -42073,7 +42126,252 @@
           "make",
           "model",
           "year",
-          "customer"
+          "customer",
+          "active_order"
+        ]
+      },
+      "WorkshopSearchCustomerVehicleDto": {
+        "type": "object",
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "description": "Indicates whether the request was executed in dry-run mode",
+            "example": true
+          },
+          "would_change": {
+            "description": "List of changes that would occur if executed without dry_run",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "legacy_ids": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyIdDto"
+            }
+          },
+          "open_pickerl_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenPickerlOrderDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "engine_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "make_brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "hsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "tsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "identity_keys": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "identity_input_fingerprint": {
+            "type": "string",
+            "nullable": true
+          },
+          "identity_resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "co2_wltp_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "co2_nedc_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "typenschein_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "nova_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "emission_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerResponseDto"
+              }
+            ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
+          },
+          "pickerl_due": {
+            "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "parties": {
+            "description": "Detail only: parties active today, each with role and customer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehiclePartyResponseDto"
+            }
+          },
+          "open_due_dates": {
+            "description": "Detail only: open service-due notices, soonest first (read only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
+            }
+          },
+          "last_contacted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "last_contact_channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "EMAIL",
+              "SMS",
+              "IN_PERSON",
+              "POST"
+            ],
+            "nullable": true
+          },
+          "last_contact_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_contact_outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
+          "phone_consent_allowed": {
+            "type": "boolean"
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "active_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "year",
+          "active_order"
         ]
       },
       "WorkshopSearchCustomerDto": {
@@ -42227,7 +42525,7 @@
           "vehicles": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/VehicleResponseDto"
+              "$ref": "#/components/schemas/WorkshopSearchCustomerVehicleDto"
             }
           }
         },
@@ -42749,7 +43047,7 @@
           "STOCK_PREP"
         ]
       },
-      "WorkshopOrderStatus": {
+      "WorkshopOrderCreateStatus": {
         "type": "string",
         "enum": [
           "SCHEDULED",
@@ -42787,7 +43085,7 @@
           "status": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WorkshopOrderStatus"
+                "$ref": "#/components/schemas/WorkshopOrderCreateStatus"
               }
             ]
           },
