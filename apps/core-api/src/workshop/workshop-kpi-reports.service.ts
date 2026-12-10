@@ -41,6 +41,58 @@ const FINAL_INVOICE_STATUSES = [
   InvoiceStatus.ISSUED,
   InvoiceStatus.PAID,
 ];
+type LedgerTransactionForReceipts = {
+  item_id: string;
+  quantity: Prisma.Decimal;
+  type: TransactionType;
+  reference_id: string | null;
+  movement_group_id: string | null;
+  reversal_of_transaction_id: string | null;
+};
+
+function transferKeys(transaction: LedgerTransactionForReceipts): string[] {
+  return [transaction.reference_id, transaction.movement_group_id]
+    .filter((id): id is string => typeof id === 'string')
+    .map((id) => `${transaction.item_id}:${id}`);
+}
+
+/** TRANSFER_OUT bookings of this site: their TRANSFER_IN twin is an internal move. */
+function collectInternalTransferKeys(
+  transactions: LedgerTransactionForReceipts[],
+): Set<string> {
+  const keys = new Set<string>();
+  for (const transaction of transactions) {
+    if (transaction.type === TransactionType.TRANSFER_OUT) {
+      for (const key of transferKeys(transaction)) keys.add(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Real stock receipts only: purchase receipts, opening balances and transfers
+ * from another site. Bin moves, picks/releases, adjustments and reversals do
+ * not make stock "new".
+ */
+function isRealReceipt(
+  transaction: LedgerTransactionForReceipts,
+  internalTransferKeys: Set<string>,
+): boolean {
+  if (!transaction.quantity.gt(0) || transaction.reversal_of_transaction_id) {
+    return false;
+  }
+  if (
+    transaction.type === TransactionType.PURCHASE_RECEIPT ||
+    transaction.type === TransactionType.INITIAL_BALANCE
+  ) {
+    return true;
+  }
+  return (
+    transaction.type === TransactionType.TRANSFER_IN &&
+    !transferKeys(transaction).some((key) => internalTransferKeys.has(key))
+  );
+}
+
 type MetricAccumulator = {
   key: string;
   period: string;
@@ -1128,6 +1180,9 @@ export class WorkshopKpiReportsService {
         cost_basis: true,
         createdAt: true,
         seq: true,
+        reference_id: true,
+        movement_group_id: true,
+        reversal_of_transaction_id: true,
       },
       orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
     });
@@ -1146,8 +1201,9 @@ export class WorkshopKpiReportsService {
     let issuedCost = new Prisma.Decimal(0);
     const issuesByItem = new Map<string, Date>();
     const lastReceiptByItem = new Map<string, Date>();
+    const internalTransferKeys = collectInternalTransferKeys(transactions);
     for (const transaction of transactions) {
-      if (transaction.quantity.gt(0)) {
+      if (isRealReceipt(transaction, internalTransferKeys)) {
         // Transactions are ordered ascending, so the last write is the latest receipt.
         lastReceiptByItem.set(transaction.item_id, transaction.createdAt);
       }
@@ -1255,7 +1311,8 @@ export class WorkshopKpiReportsService {
       })
       .map(([catalogItemId, stock]) => {
         const catalogItem = catalogById.get(catalogItemId);
-        if (!catalogItem) return null;
+        const lastReceipt = lastReceiptByItem.get(catalogItemId);
+        if (!catalogItem || !lastReceipt) return null;
         const lastIssue = issuesByItem.get(catalogItemId);
         const age = lastIssue
           ? Math.floor(
@@ -1271,10 +1328,7 @@ export class WorkshopKpiReportsService {
           quantity_on_hand: stock.quantity.toFixed(3),
           stock_value: stock.unvalued ? null : stock.stockValue.toFixed(2),
           days_since_last_issue: age,
-          last_receipt_date: localDateForInstant(
-            lastReceiptByItem.get(catalogItemId) as Date,
-            timeZone,
-          ),
+          last_receipt_date: localDateForInstant(lastReceipt, timeZone),
           sort_value: stock.unvalued
             ? new Prisma.Decimal(-1)
             : stock.stockValue,

@@ -134,7 +134,15 @@ test.describe('Page content on a phone (AUT-752)', () => {
       await expect(page.getByText('BRK-0001')).toBeVisible()
       await expect(page.getByRole('columnheader', { name: 'Am Lager seit' })).toBeVisible()
       await expect(page.getByRole('row', { name: /BRK-0001/ })).toContainText('15.01.2026')
-      await testInfo.attach(`workshop-kpi-slow-movers-stocked-since-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+      const slowMoverRow = page.getByRole('row', { name: /BRK-0001/ })
+      const receiptCell = slowMoverRow.getByRole('cell', { name: '15.01.2026' })
+      await receiptCell.scrollIntoViewIfNeeded()
+      await expect(receiptCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-stocked-since-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      const issueCell = slowMoverRow.getByRole('cell', { name: '212' })
+      await issueCell.scrollIntoViewIfNeeded()
+      await expect(issueCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-last-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       for (const table of await page.locator('main table').all()) {
         // ui/table wraps every table in its own focusable scroll region.

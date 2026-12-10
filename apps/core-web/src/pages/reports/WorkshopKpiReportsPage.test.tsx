@@ -137,6 +137,9 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     for (const table of tables) expect(table.closest('[role="region"]')).not.toBeNull()
     expect(within(regions[0]).getByText('Müller')).toBeInTheDocument()
     expect(within(regions[1]).getByText(/FILTER-1/)).toBeInTheDocument()
+    expect(within(regions[1]).getByText('Am Lager seit')).toBeInTheDocument()
+    expect(within(regions[1]).getByText('15.01.2026')).toBeInTheDocument()
+    expect(within(regions[1]).getByText('120')).toBeInTheDocument()
   })
 
   it('WHEN a row belongs to an inactive mechanic THEN the inaktiv badge is shown only on that row', () => {
