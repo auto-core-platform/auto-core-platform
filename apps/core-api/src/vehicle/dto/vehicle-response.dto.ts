@@ -188,6 +188,17 @@ export class VehicleResponseDto extends DryRunMetaDto {
   @ApiProperty({ enum: PickerlContactOutcome, required: false, nullable: true })
   last_contact_outcome?: PickerlContactOutcome | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  last_contact_note?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Follow-up day (YYYY-MM-DD) of the latest contact.',
+  })
+  follow_up_on?: string | null;
+
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
 

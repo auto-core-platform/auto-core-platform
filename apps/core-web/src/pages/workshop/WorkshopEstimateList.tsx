@@ -3,11 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
 import { useWorkshopEstimateListState } from '@/api/workshop-estimate-list'
+import { useAccess } from '@/access/use-access'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTablePaginationHidden } from '@/components/data-table/data-table-pagination'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { NewEstimateDialog } from '@/components/workshop/NewEstimateDialog'
 import { WorkshopEstimateListFilters } from '@/components/workshop/WorkshopEstimateListFilters'
 import { EstimateListLoadError, EstimateListLoadMore } from '@/components/workshop/WorkshopEstimateListStatus'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createEstimateListActions } from '@/features/actions/estimate-row-actions'
 import {
   parseEstimateListView,
   writeEstimateListView,
@@ -17,6 +21,7 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { createEstimateListColumns } from './estimate-list-columns'
 import { useEstimateFollowUp } from './useEstimateFollowUp'
 import { useEstimateListRowBehaviour } from './useEstimateListRowBehaviour'
+import { useNewEstimateDialog } from './useNewEstimateDialog'
 
 export default function WorkshopEstimateList() {
   const { t } = useTranslation('workshop')
@@ -37,6 +42,8 @@ export default function WorkshopEstimateList() {
   const { canFollowUp, openFollowUp, dialog: followUpDialog } = useEstimateFollowUp()
   const rowBehaviour = useEstimateListRowBehaviour(list.rows, openFollowUp)
   const hideStatusColumn = view.showOlder || view.status !== 'ALL'
+  const access = useAccess()
+  const newEstimate = useNewEstimateDialog()
   const columns = useMemo(
     () =>
       createEstimateListColumns(t, {
@@ -49,7 +56,19 @@ export default function WorkshopEstimateList() {
 
   return (
     <>
-      <PageHeader title={t('estimateList.title')} />
+      <PageHeader
+        title={t('estimateList.title')}
+        actions={
+          <RegistryActionButton
+            className="max-sm:min-h-11"
+            action={createEstimateListActions(t).create}
+            record={{}}
+            runContext={{ openCreate: newEstimate.openEmpty }}
+            access={access}
+          />
+        }
+      />
+      <NewEstimateDialog open={newEstimate.open} onOpenChange={newEstimate.onOpenChange} prefill={newEstimate.prefill} />
       <div className="space-y-4">
         <WorkshopEstimateListFilters view={view} onChange={updateView} />
         <EstimateListBody

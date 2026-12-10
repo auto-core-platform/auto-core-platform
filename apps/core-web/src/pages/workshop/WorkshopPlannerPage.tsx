@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookingBlock'
 import { PlannerMechanicContext } from '@/components/workshop/planner/planner-mechanic-context'
 import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
+import { PlannerOnlineRequestBar } from '@/components/workshop/planner/PlannerOnlineRequestBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
@@ -75,6 +76,7 @@ type WorkshopPlannerPageViewProps = {
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
+  onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   plannerTimezone: string
   subtitle: string
   weekDates: string[]
@@ -111,6 +113,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     holidays,
     bookings,
     employeesAway,
+    onlineRequests,
     plannerTimezone,
     subtitle,
     weekDates,
@@ -193,6 +196,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             holidays={holidays}
             bookings={bookings}
             employeesAway={employeesAway}
+            onlineRequests={onlineRequests}
             plannerTimezone={plannerTimezone}
             weekDates={weekDates}
             daySlots={daySlots}
@@ -234,6 +238,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'holidays'
   | 'bookings'
   | 'employeesAway'
+  | 'onlineRequests'
   | 'plannerTimezone'
   | 'weekDates'
   | 'daySlots'
@@ -299,6 +304,7 @@ function WorkshopPlannerBoard({
   holidays,
   bookings,
   employeesAway,
+  onlineRequests,
   plannerTimezone,
   weekDates,
   daySlots,
@@ -318,6 +324,7 @@ function WorkshopPlannerBoard({
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
       >
       <div className="space-y-6">
+      <PlannerOnlineRequestBar requests={onlineRequests} bays={bays} timezone={plannerTimezone} />
       <PlannerAwayBar
         days={away.awayDays}
         timezone={plannerTimezone}

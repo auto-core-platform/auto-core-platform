@@ -27,6 +27,7 @@ function makeVersion(
     version: 1,
     status: 'DRAFT',
     sent_at: null,
+    sent_channel: null,
     valid_from: null,
     valid_until: null,
     total_net: null,
@@ -149,6 +150,14 @@ describe('work order estimate registry actions', () => {
       ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate,
       ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,
     ])
+  })
+
+  it.each([
+    ['SCHEDULED', true],
+    ['COMPLETED', false],
+  ])('offers estimate creation on a %s order: %s', (orderStatus, offered) => {
+    const ids = visibleIds('OWNER', makeRecord({ orderStatus }))
+    expect(ids.includes(ENTITY_ACTION_IDS.workOrderCreateEstimate)).toBe(offered)
   })
 
   it('keeps only PDF download on a locked or invoiced order', () => {

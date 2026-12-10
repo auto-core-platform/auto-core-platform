@@ -1,0 +1,72 @@
+import { useTranslation } from 'react-i18next'
+
+import { EstimateCustomerPicker } from '@/components/workshop/EstimateCustomerPicker'
+import { NewEstimateVehicleSelect } from '@/components/workshop/NewEstimateVehicleSelect'
+import { useNewEstimateForm } from '@/components/workshop/use-new-estimate-form'
+import { useSubmitNewEstimate } from '@/components/workshop/use-submit-new-estimate'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import type { NewEstimatePrefill } from '@/features/workshop/new-estimate-prefill'
+
+type NewEstimateDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  prefill: NewEstimatePrefill
+}
+
+export function NewEstimateDialog({ open, onOpenChange, prefill }: NewEstimateDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open ? <NewEstimateDialogBody onOpenChange={onOpenChange} prefill={prefill} /> : null}
+    </Dialog>
+  )
+}
+
+function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialogProps, 'open'>) {
+  const { t } = useTranslation('workshop')
+  const form = useNewEstimateForm(prefill)
+  const { submit, error, isPending } = useSubmitNewEstimate(() => onOpenChange(false))
+
+  return (
+    <DialogContent className="sm:max-w-md" fullScreenOnPhone aria-describedby={undefined}>
+      <DialogHeader>
+        <DialogTitle>{t('estimateQuote.title')}</DialogTitle>
+      </DialogHeader>
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <Label>{t('estimateQuote.customer')}</Label>
+          <EstimateCustomerPicker
+            customerId={form.customerId}
+            customerName={form.customerName}
+            emptyLabel={t('estimateQuote.customerPick')}
+            onChange={form.pickCustomer}
+          />
+        </div>
+        <NewEstimateVehicleSelect
+          hasCustomer={form.customerId !== ''}
+          vehicles={form.vehicles}
+          value={form.vehicleId}
+          onChange={form.pickVehicle}
+        />
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <DialogFooter className="gap-2 max-sm:flex-col-reverse">
+        <Button variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
+          {t('estimateQuote.cancel')}
+        </Button>
+        <Button
+          className="max-sm:min-h-11"
+          disabled={!form.customerId || !form.vehicleId || isPending}
+          onClick={() => void submit({ customerId: form.customerId, vehicleId: form.vehicleId })}
+        >
+          {isPending ? t('estimateQuote.submitting') : t('estimateQuote.submit')}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  )
+}
