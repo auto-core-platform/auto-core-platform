@@ -697,6 +697,7 @@
         "vendorArticles": "Artikel"
       },
       "openOrderAria": "Bestellung {{number}} öffnen",
+      "openInvoiceAria": "Eingangsrechnung {{number}} öffnen",
       "noActiveOrders": "Keine aktiven Bestellungen",
       "noPurchaseInvoices": "Keine Eingangsrechnungen",
       "draftShort": "Entwurf",
