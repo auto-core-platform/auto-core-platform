@@ -15,6 +15,7 @@ async function openDialog(page: Page, values: Record<string, string>) {
     {
       [qr.make]: "Opel",
       [qr.model]: "Astra",
+      [qr.year]: "2015",
       [qr.firstName]: "Erika",
       [qr.lastName]: "Neukundin",
       [qr.phone]: "0676 5550001",
