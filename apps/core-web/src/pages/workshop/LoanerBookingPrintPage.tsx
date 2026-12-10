@@ -101,7 +101,7 @@ export default function LoanerBookingPrintPage() {
             <p className='text-sm text-muted-foreground'>
               {t('loanerPrint.workshopOrderLabel')}{' '}
               <Link
-                className='font-medium text-primary underline-offset-2 hover:underline'
+                className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline print:min-h-0'
                 to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
               >
                 {booking.workshopOrder?.orderNumber ?? t('loanerPrint.workshopOrderOpen')}

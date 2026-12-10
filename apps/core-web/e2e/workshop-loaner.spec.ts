@@ -409,8 +409,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(link).toBeVisible()
     await expect(link).toHaveAttribute('href', '/workshop/orders/07ebb956-4410-402d-afdf-4e6f77b33018')
     expect(await page.locator('main').innerText()).not.toMatch(UUID_PATTERN)
+    const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
+    await row.scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-booking-order-link-de-desktop', {
-      body: await page.screenshot(),
+      body: await row.screenshot(),
       contentType: 'image/png',
     })
     expect(problems).toEqual([])
@@ -425,8 +427,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     const link = page.getByRole('link', { name: 'WO-2026-0006' })
     await expect(link).toBeVisible()
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
+    await row.scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-booking-order-link-de-375', {
-      body: await page.screenshot(),
+      body: await row.screenshot(),
       contentType: 'image/png',
     })
   })
@@ -437,8 +441,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
     await expect(page.getByText('Pilot Customer')).toBeVisible()
     await expect(page.getByText('Werkstattauftrag:')).toHaveCount(0)
+    const row = page.locator('li').filter({ hasText: 'Pilot Customer' })
+    await row.scrollIntoViewIfNeeded()
     await testInfo.attach('loaner-booking-no-order-de-desktop', {
-      body: await page.screenshot(),
+      body: await row.screenshot(),
       contentType: 'image/png',
     })
   })
@@ -461,6 +467,24 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       contentType: 'image/png',
     })
     expect(problems).toEqual([])
+  })
+
+  test('protocol order link is a 44px target at 375px (de)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(linkedBooking) }),
+    )
+    await page.goto('/workshop/loaner-bookings/booking-1/print')
+
+    const link = page.getByRole('link', { name: 'WO-2026-0006' })
+    await expect(link).toBeVisible()
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await link.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-protocol-order-link-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('hand-over sends licence-checked payload', async ({ page }) => {

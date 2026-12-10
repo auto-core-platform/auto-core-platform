@@ -51,7 +51,7 @@ test.describe('Per-route document title (AUT-473)', () => {
     await expectNoAxeViolationsForRules(page, ['document-title']);
   });
 
-  test('loaner booking print page adds the booking id to the title', async ({ page }) => {
+  test('loaner booking print page adds vehicle and customer to the title', async ({ page }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
       route.fulfill(
         jsonResponse({
