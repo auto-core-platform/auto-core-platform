@@ -43,6 +43,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { contactHref } from '@/components/contact/contact-href'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
   return `${request.customerName} · ${request.plate} · ${formatDateTime(request.slotStartAt)}`
@@ -54,6 +55,29 @@ type ButtonProps = {
   runContext: BookingRequestActionContext
   access: Access
   showIcon: false
+}
+
+const CONTACT_LINK_CLASS =
+  'inline-flex min-h-11 min-w-0 items-center break-all text-primary hover:underline pointer-coarse:min-h-11 md:min-h-6'
+
+function RequestContact({ request }: { request: Pick<BookingRequestItem, 'phone' | 'email'> }) {
+  const phone = request.phone?.trim()
+  const email = request.email?.trim()
+  if (!phone && !email) return null
+  return (
+    <div className="flex flex-wrap gap-x-4 text-sm" data-testid="booking-request-contact">
+      {phone ? (
+        <a href={contactHref('phone', phone)} className={CONTACT_LINK_CLASS}>
+          {phone}
+        </a>
+      ) : null}
+      {email ? (
+        <a href={contactHref('email', email)} className={CONTACT_LINK_CLASS}>
+          {email}
+        </a>
+      ) : null}
+    </div>
+  )
 }
 
 function RequestCard({
@@ -74,6 +98,7 @@ function RequestCard({
             {[request.plate, request.vehicleLabel].filter(Boolean).join(' · ')}
           </p>
         </div>
+        <RequestContact request={request} />
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.type')}</dt>
@@ -85,6 +110,12 @@ function RequestCard({
               {formatDateTime(request.slotStartAt)} – {formatDateTime(request.slotEndAt)}
             </dd>
           </div>
+          {request.bayName ? (
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-muted-foreground">{t('bookingRequests.bay')}</dt>
+              <dd>{request.bayName}</dd>
+            </div>
+          ) : null}
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.holdUntil')}</dt>
             <dd>{formatDateTime(request.holdExpiresAt)}</dd>
