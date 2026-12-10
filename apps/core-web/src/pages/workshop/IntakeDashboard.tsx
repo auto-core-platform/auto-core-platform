@@ -13,6 +13,7 @@ import { QuickRegisterDialog } from '@/components/workshop/QuickRegisterDialog'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import { Plus, Wrench } from 'lucide-react'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { IntakeTodayList } from './IntakeTodayList'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 
 export function IntakeDashboard() {
@@ -63,6 +64,8 @@ export function IntakeDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      <IntakeTodayList search={debouncedSearch} />
 
       {data && (
         <div className="grid gap-6 md:grid-cols-2">

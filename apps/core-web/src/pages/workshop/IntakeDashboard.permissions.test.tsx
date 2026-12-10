@@ -21,6 +21,7 @@ vi.mock('./use-intake-dashboard-prefill', () => ({ useIntakeDashboardPrefill: ()
 vi.mock('@/api/workshop', () => ({
   useWorkshopSearch: () => ({ isLoading: false, data: { data: mocks.result } }),
 }))
+vi.mock('./IntakeTodayList', () => ({ IntakeTodayList: () => null }))
 vi.mock('@/components/workshop/QuickRegisterDialog', () => ({ QuickRegisterDialog: () => null }))
 vi.mock('@/components/workshop/StartServiceDialog', () => ({ StartServiceDialog: () => null }))
 

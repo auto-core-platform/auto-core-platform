@@ -1,0 +1,140 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { trackErrors } from './utils/track-errors'
+
+/** AUT-1956: the intake page lists today's appointments before any search. */
+const HOUR = 3_600_000
+
+function booking(id: string, status: string, offsetMs: number, name: string, plate: string) {
+  const start = new Date(Date.now() + offsetMs)
+  return {
+    orderId: id,
+    orderNumber: `WO-${id}`,
+    status,
+    occupancyKind: 'BOOKING',
+    bayId: 'bay-1',
+    scheduledStartAt: start.toISOString(),
+    scheduledEndAt: new Date(start.getTime() + HOUR).toISOString(),
+    customer: { id: `cus-${id}`, displayName: name },
+    vehicle: { id: `veh-${id}`, make: 'Skoda', model: 'Octavia', year: 2020, plate },
+  }
+}
+
+const PLANNER = (bookings: unknown[]) => ({
+  timezone: 'Europe/Vienna',
+  slotMinutes: 30,
+  range: { from: '', to: '' },
+  bays: [],
+  openings: [],
+  holidays: [],
+  employeesAway: [],
+  bookings,
+  onlineRequests: [],
+})
+
+const DAY = [
+  booking('1001', 'SCHEDULED', 2 * HOUR, 'Anna Muster', 'W-1956A'),
+  booking('1002', 'SCHEDULED', -HOUR, 'Clara Verspätet', 'S-1956C'),
+  booking('1003', 'INTAKE', -2 * HOUR, 'Bernd Angenommen', 'G-1956B'),
+]
+
+async function mockShell(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+    route.fulfill({ json: { timezone: 'Europe/Vienna' } }),
+  )
+}
+
+async function open(
+  page: Page,
+  bookings: unknown[],
+  viewport = { width: 1280, height: 900 },
+  permissions?: string[],
+) {
+  await page.setViewportSize(viewport)
+  await mockShell(page)
+  if (permissions) {
+    await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), permissions)
+  }
+  let plannerRange = ''
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => {
+    plannerRange = new URL(route.request().url()).search
+    return route.fulfill({ json: PLANNER(bookings) })
+  })
+  await page.goto('/workshop/intake')
+  return () => plannerRange
+}
+
+test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
+  test('WHEN the intake opens THEN today\'s appointments show with time, customer, plate and status', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const range = await open(page, DAY)
+    await expect(page.getByRole('heading', { name: /Heute erwartet \(2\)/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Heute angenommen \(1\)/ })).toBeVisible()
+    const open1 = page.getByRole('link', { name: /Anna Muster/ })
+    await expect(open1).toContainText(/\d\d:\d\d/)
+    await expect(open1).toContainText('W-1956A')
+    await expect(open1).toContainText('Erwartet')
+    await expect(page.getByRole('link', { name: /Clara Verspätet/ })).toContainText('Überfällig')
+    await expect(page.getByRole('link', { name: /Bernd Angenommen/ })).toContainText('Angenommen')
+    expect(range()).toContain('from=')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1956-intake-today-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN opened on a phone THEN rows fit 375px with 44px targets', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, DAY, { width: 375, height: 800 })
+    const row = page.getByRole('link', { name: /Anna Muster/ })
+    await expect(row).toBeVisible()
+    expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1956-intake-today-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN typing a plate THEN the day list narrows first', async ({ page }, testInfo) => {
+    await open(page, DAY)
+    await expect(page.getByRole('link', { name: /Anna Muster/ })).toBeVisible()
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({ json: { data: { vehicles: [], customers: [] } } }),
+    )
+    await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('S-1956C')
+    await expect(page.getByRole('link', { name: /Clara Verspätet/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /Anna Muster/ })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /Heute erwartet \(1\)/ })).toBeVisible()
+    await testInfo.attach('aut-1956-intake-today-search-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
+  test('WHEN clicking an open appointment THEN its check-in opens without a search', async ({ page }) => {
+    await open(page, DAY)
+    await page.getByRole('link', { name: /Anna Muster/ }).click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/1001\/check-in$/)
+  })
+
+  test('WHEN no appointments exist THEN both sections show an empty text', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, [])
+    await expect(page.getByText('Keine offenen Termine.')).toBeVisible()
+    await expect(page.getByText('Noch nichts angenommen.')).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1956-intake-today-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the planner fails THEN an error message shows', async ({ page }, testInfo) => {
+    await mockShell(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill({ status: 500, json: {} }))
+    await page.goto('/workshop/intake')
+    await expect(page.getByRole('alert').filter({ hasText: 'Termine konnten nicht geladen werden.' })).toBeVisible()
+    await testInfo.attach('aut-1956-intake-today-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the member lacks planner access THEN no day list is shown', async ({ page }, testInfo) => {
+    await open(page, DAY, { width: 1280, height: 900 }, ['customer.read', 'workshop.order.read'])
+    await expect(page.getByRole('heading', { name: 'Werkstatt-Annahme' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Heute erwartet/ })).toHaveCount(0)
+    await testInfo.attach('aut-1956-intake-today-no-planner-access-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -1196,7 +1196,20 @@
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
     "noResults": "No results found.",
-    "registerNew": "Register new vehicle"
+    "registerNew": "Register new vehicle",
+    "today": {
+      "expectedTitle": "Expected today",
+      "acceptedTitle": "Accepted today",
+      "expectedEmpty": "No open appointments.",
+      "acceptedEmpty": "Nothing accepted yet.",
+      "loading": "Loading appointments…",
+      "loadError": "Could not load appointments.",
+      "state": {
+        "expected": "Expected",
+        "overdue": "Overdue",
+        "accepted": "Accepted"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Back to order",

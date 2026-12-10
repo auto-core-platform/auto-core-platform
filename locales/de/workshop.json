@@ -1196,7 +1196,20 @@
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
     "noResults": "Keine Treffer.",
-    "registerNew": "Neues Fahrzeug anlegen"
+    "registerNew": "Neues Fahrzeug anlegen",
+    "today": {
+      "expectedTitle": "Heute erwartet",
+      "acceptedTitle": "Heute angenommen",
+      "expectedEmpty": "Keine offenen Termine.",
+      "acceptedEmpty": "Noch nichts angenommen.",
+      "loading": "Termine laden…",
+      "loadError": "Termine konnten nicht geladen werden.",
+      "state": {
+        "expected": "Erwartet",
+        "overdue": "Überfällig",
+        "accepted": "Angenommen"
+      }
+    }
   },
   "warrantyClaimsPage": {
     "backToOrder": "Zurück zum Auftrag",
