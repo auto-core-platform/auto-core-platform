@@ -25229,7 +25229,10 @@ export interface operations {
     };
     WorkshopController_getBoardActive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Board day (YYYY-MM-DD, Europe/Vienna). Shows orders starting on or before that day, orders already on the floor and unplanned orders; later appointments are left out. Defaults to today. */
+                date?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
