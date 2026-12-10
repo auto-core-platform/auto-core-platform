@@ -213,22 +213,15 @@ describe('WorkshopCapacityPage', () => {
     vi.clearAllMocks()
   })
 
-  it('AUT-1908: WHEN ?week= is in the URL THEN that week is requested', () => {
-    renderPage('/workshop/capacity?week=2026-12-07')
+  it.each([
+    ['2026-12-07', '2026-12-07'],
+    ['2026-12-10', '2026-12-07'],
+    ['nonsense', undefined],
+    ['2026-13-45', undefined],
+  ])('AUT-1908: WHEN ?week=%s is in the URL THEN the week %s is requested', (param, expected) => {
+    renderPage(`/workshop/capacity?week=${param}`)
 
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-12-07')
-  })
-
-  it('AUT-1908: WHEN ?week= is a mid-week date THEN it snaps to that Monday', () => {
-    renderPage('/workshop/capacity?week=2026-12-10')
-
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-12-07')
-  })
-
-  it('AUT-1908: WHEN ?week= is invalid THEN the current week is requested', () => {
-    renderPage('/workshop/capacity?week=nonsense')
-
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined)
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(expected)
   })
 
   it('AUT-1908: WHEN the next week is clicked THEN ?week= is written and "this week" clears it', () => {

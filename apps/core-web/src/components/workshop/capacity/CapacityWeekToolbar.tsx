@@ -33,16 +33,17 @@ export function CapacityWeekToolbar({ shownWeekStart, week, onWeekChange }: Capa
           {formatDateLabel(addLocalDays(week.weekStart, 6), week.timezone)}
         </p>
       ) : null}
-      <DateField
-        value={shownWeekStart ?? ''}
-        onChange={(iso) => {
-          if (iso) onWeekChange(startOfWeekMonday(iso))
-        }}
-        disabled={!shownWeekStart}
-        aria-label={t('capacity.page.jumpToDate')}
-        className="w-44 max-md:min-h-11"
-        data-testid="capacity-jump-date"
-      />
+      <div className="w-44">
+        <DateField
+          value={shownWeekStart ?? ''}
+          onChange={(iso) => {
+            if (iso) onWeekChange(startOfWeekMonday(iso))
+          }}
+          disabled={!shownWeekStart}
+          aria-label={t('capacity.page.jumpToDate')}
+          data-testid="capacity-jump-date"
+        />
+      </div>
     </div>
   )
 }

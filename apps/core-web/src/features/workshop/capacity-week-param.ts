@@ -7,11 +7,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 /** Reads `?week=YYYY-MM-DD` and snaps it to that week's Monday; invalid values fall back to the current week. */
 export function readWeekParam(raw: string | null): string | undefined {
   if (!raw || !ISO_DATE.test(raw)) return undefined
-  try {
-    return startOfWeekMonday(raw)
-  } catch {
-    return undefined
-  }
+  const [year, month, day] = raw.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  const isRealDate = date.toISOString().slice(0, 10) === raw
+  return isRealDate ? startOfWeekMonday(raw) : undefined
 }
 
 /** The capacity week anchor lives in the URL so reload, back and shared links keep it. */
