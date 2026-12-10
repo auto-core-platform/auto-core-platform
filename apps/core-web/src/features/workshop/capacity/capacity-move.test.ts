@@ -7,6 +7,7 @@ import {
   clampStartToNow,
   dayDeltaToDate,
   listSpaceOnSameDay,
+  planMoveSchedule,
   shiftSchedule,
 } from './capacity-move'
 
@@ -185,5 +186,26 @@ describe('capacity move helpers', () => {
       ],
     } as unknown as WorkshopCapacityWeek
     expect(buildMoveOptions(cells, 'b1', '2026-12-07', carried).bays).toEqual([])
+  })
+
+  describe('planMoveSchedule', () => {
+    const current = { startIso: '2026-12-04T07:00:00.000Z', endIso: '2026-12-04T10:00:00.000Z' }
+    const base = { timezone: 'Europe/Vienna', today: '2026-12-07', nowMs: Date.parse('2026-12-07T09:07:00.000Z') }
+
+    it('clamps a changed start that lands on today to the next quarter hour', () => {
+      expect(planMoveSchedule(current, { ...base, targetDate: '2026-12-07' })).toEqual({
+        startIso: '2026-12-07T09:15:00.000Z',
+        endIso: '2026-12-07T12:15:00.000Z',
+      })
+    })
+
+    it('keeps the wall-clock time on a later day', () => {
+      expect(planMoveSchedule(current, { ...base, targetDate: '2026-12-09' }).startIso).toBe('2026-12-09T07:00:00.000Z')
+    })
+
+    it('leaves an unchanged start alone even when it is in the past and today', () => {
+      const todayPast = { startIso: '2026-12-07T06:00:00.000Z', endIso: '2026-12-07T08:00:00.000Z' }
+      expect(planMoveSchedule(todayPast, base)).toEqual(todayPast)
+    })
   })
 })

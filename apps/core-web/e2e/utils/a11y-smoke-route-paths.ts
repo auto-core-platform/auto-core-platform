@@ -22,6 +22,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'customers list with add customer dialog open': '/customers',
   'sales orders list': '/sales-orders',
   'purchase orders list': '/purchase-orders',
+  'parts shortage queue': '/purchase-orders/shortages',
   'inventory list': '/inventory',
   'vehicle stock list': '/vehicle-stock',
   'vendors list': '/vendors',

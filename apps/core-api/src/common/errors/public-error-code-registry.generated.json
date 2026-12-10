@@ -2468,6 +2468,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_TOTAL_MISMATCH": {
       "public": true,
       "params": []
@@ -2492,7 +2496,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_PDF_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -2501,6 +2513,10 @@
       "params": [
         "max"
       ]
+    },
+    "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_ORDER_UNIT_COST_TOO_LARGE": {
       "public": true,

@@ -20,17 +20,17 @@ const SEARCH_RESULT = {
   },
 }
 
-async function open(page: Page, permissions: string[], viewport = { width: 1280, height: 800 }) {
+async function open(page: Page, permissions: string[], viewport = { width: 1280, height: 800 }, result: unknown = SEARCH_RESULT, query = 'Skoda') {
   await page.setViewportSize(viewport)
   await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), permissions)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SEARCH_RESULT) }),
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(result) }),
   )
   await page.goto('/workshop/intake')
-  await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Skoda')
+  await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill(query)
 }
 
 test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
@@ -41,6 +41,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '+ Fahrzeug' })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -51,6 +52,7 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await expect(page.getByText('Skoda Octavia')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Schnellanlage' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Service starten' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '+ Fahrzeug' })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1959-intake-accounting-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -103,5 +105,63 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
     await expect(page.locator('#make')).toHaveValue('')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1949-quick-register-reopen-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+/** AUT-1944: "+ Fahrzeug" on a customer card opens the quick registration for that customer. */
+const CUSTOMER_WITHOUT_VEHICLE = {
+  data: {
+    vehicles: [],
+    customers: [{ id: 'cus-max', first_name: 'Max', last_name: 'Mustermann', email: 'max@example.com', vehicles: [] }],
+  },
+}
+const SALES = ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create']
+
+test.describe('AUT-1944: Fahrzeug für bekannten Kunden anlegen', () => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 800 }]) {
+    test(`WHEN the advisor clicks + Fahrzeug on a customer without vehicles THEN the customer is preselected and customerId is sent (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      let body: Record<string, unknown> | null = null
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) => {
+        body = route.request().postDataJSON()
+        return route.fulfill({ json: { id: 'ord-1' } })
+      })
+      await open(page, SALES, viewport, CUSTOMER_WITHOUT_VEHICLE, 'Mustermann')
+
+      const addVehicle = page.getByRole('button', { name: '+ Fahrzeug' })
+      await expect(page.getByText('Max Mustermann')).toBeVisible()
+      await expect(addVehicle).toBeVisible()
+      await testInfo.attach(`aut-1944-customer-card-add-vehicle-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await addVehicle.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByTestId('quick-register-customer')).toHaveText(/Max Mustermann/)
+      await expect(dialog.getByLabel('Vorname')).toHaveCount(0)
+      await testInfo.attach(`aut-1944-add-vehicle-customer-preselected-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await dialog.getByLabel('FIN').fill('WVWZZZ1KZAW000001')
+      await dialog.getByLabel('Kennzeichen').fill('W-ZWEIT')
+      await dialog.getByLabel('Marke').fill('VW')
+      await dialog.getByLabel('Modell').fill('Golf')
+      await dialog.getByLabel('Baujahr').fill('2022')
+      await dialog.getByRole('button', { name: 'Registrieren' }).click()
+
+      await expect(dialog).toBeHidden()
+      expect(body).toMatchObject({ customerId: 'cus-max', vin: 'WVWZZZ1KZAW000001' })
+      expect(body).not.toHaveProperty('firstName')
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('WHEN the advisor switches to Neuer Kunde THEN the name fields appear', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, SALES, { width: 1280, height: 800 }, CUSTOMER_WITHOUT_VEHICLE, 'Mustermann')
+    await page.getByRole('button', { name: '+ Fahrzeug' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Neuer Kunde' }).click()
+    await expect(dialog.getByLabel('Vorname')).toBeVisible()
+    await expect(dialog.getByLabel('Nachname')).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1944-add-vehicle-new-customer-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

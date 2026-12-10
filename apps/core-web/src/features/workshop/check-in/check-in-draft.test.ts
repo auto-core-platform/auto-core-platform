@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopCheckIn } from '@/api/workshop-check-in'
-import { buildUpdatePayload, draftFromCheckIn, hasVehicleValues } from './check-in-draft'
+import { applyOrderPrefill, buildUpdatePayload, draftFromCheckIn, hasVehicleValues } from './check-in-draft'
 
 describe('check-in draft helpers', () => {
   it('builds patch payload with expected revision', () => {
@@ -61,5 +61,19 @@ describe('check-in draft helpers', () => {
     expect(payload).not.toHaveProperty('odometer')
     expect(payload).not.toHaveProperty('fuel_level')
     expect(hasVehicleValues({ ...draft, odometer: 0, fuel_level: 0 })).toBe(true)
+  })
+
+  it('prefills km and fuel from the intake order only where the draft has none (AUT-1952)', () => {
+    const base = draftFromCheckIn({
+      id: 'ci-2', workshop_order_id: 'o', status: 'DRAFT', revision: 1,
+      condition_json: {} as unknown as WorkshopCheckIn['condition_json'],
+      damage_markers_json: [], items_left: '', key_count: 0, warning_lights: [],
+      odometer: null, fuel_level: 40, inspection_id: null, content_sha256: null,
+      completed_at: null, pdf_sha256: null, created_at: '', updated_at: '',
+    } as WorkshopCheckIn)
+    const filled = applyOrderPrefill(base, { odometer: 88000, fuel_level: 60 })
+    expect(filled.odometer).toBe(88000)
+    expect(filled.fuel_level).toBe(40)
+    expect(applyOrderPrefill(base, undefined)).toBe(base)
   })
 })

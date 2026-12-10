@@ -3,8 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, workshopKeys, workshopOrderDetailQueryOptions } from '@/api/workshop'
-import { clampStartToNow, dayDeltaToDate, shiftSchedule, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
-import { formatLocalDate } from '@/features/workshop/planner/planner-time'
+import { planMoveSchedule, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
 import { getErrorStatus, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
 /** Moves an order to another bay and/or day; the API scopes the order to the active tenant and site. */
@@ -24,14 +23,10 @@ export function useCapacityOrderMove(timezone: string, today: string) {
           toast.error(t('capacity.move.failed'))
           return
         }
-        const dayDelta = targetDate ? dayDeltaToDate(order.scheduledStartAt, targetDate, timezone) : 0
-        const shifted = shiftSchedule(order.scheduledStartAt, order.scheduledEndAt, dayDelta, timezone)
-        // A start moved onto today may not lie in the past (the API refuses it); an unchanged start may.
-        const startChanged = shifted.startIso !== new Date(order.scheduledStartAt).toISOString()
-        const landsOnToday = startChanged && formatLocalDate(new Date(shifted.startIso), timezone) === today
-        const { startIso, endIso } = landsOnToday
-          ? clampStartToNow(shifted.startIso, shifted.endIso, Date.now())
-          : shifted
+        const { startIso, endIso } = planMoveSchedule(
+          { startIso: order.scheduledStartAt, endIso: order.scheduledEndAt },
+          { targetDate, timezone, today, nowMs: Date.now() },
+        )
         await updateOrder.mutateAsync({
           id: orderId,
           bayId: targetBayId,

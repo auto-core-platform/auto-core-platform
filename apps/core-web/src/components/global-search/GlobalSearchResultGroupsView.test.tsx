@@ -102,6 +102,25 @@ describe('SearchResults', () => {
     expect(screen.getByText('Eingelagert · R1 · A3 · Max Mustermann')).toBeInTheDocument()
   })
 
+  it('renders a campaign code hit with the localized type (AUT-1798)', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'vehicle_notice',
+          results: [
+            result('vehicle_notice', 'UIA-RC-77', 'UIA-RC-77', {
+              subtitle: 'RECALL · Airbag',
+              href: '/vehicles/open-campaigns?code=UIA-RC-77',
+            }),
+          ],
+        },
+      ],
+    })
+
+    expect(screen.getByText('Aktionen')).toBeInTheDocument()
+    expect(screen.getByText('Rückruf · Airbag')).toBeInTheDocument()
+  })
+
   it('renders a stock transfer hit with localized status and direction', () => {
     renderResults({
       groups: [

@@ -190,11 +190,73 @@ function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12
         })),
       }
     }),
+    ...buildMechanicRows(days.map((day) => day.date)),
     bays: ['Bay 1', 'Bay 2', 'Bay 3'].map((name, index) => ({
       id: `bay-demo-${index + 1}`,
       name,
       sortOrder: index + 1,
       days: WEEK_DAYS.map((day, dayIndex) => buildCell(name, { ...day, date: days[dayIndex].date }, day.date, source)),
+    })),
+  }
+}
+
+const MECHANIC_ORDER = {
+  orderId: 'demo-m1',
+  orderNumber: 'WO-DEMO-M1',
+  status: 'SCHEDULED',
+  occupancyKind: 'BOOKING',
+  plate: 'W 100 LH',
+  plannedLaborHours: 6,
+  dayIndex: 1,
+  dayCount: 1,
+  scheduledStartAt: '2026-10-12T06:00:00.000Z',
+  carriedOverFrom: null,
+}
+
+/** Lukas works Mon-Fri 8 h with leave on Tue/Wed; Florian is on leave all week. */
+function buildMechanicRows(dates: string[]) {
+  const cell = (date: string, capacityHours: number, absence: 'LEAVE' | null, orders: unknown[] = []) => ({
+    date,
+    capacityHours,
+    bookedHours: orders.length ? 6 : 0,
+    freeHours: orders.length ? Math.max(0, capacityHours - 6) : capacityHours,
+    isOverbooked: orders.length > 0 && capacityHours < 6,
+    absence,
+    orders,
+  })
+  const working = (index: number) => (index < 5 ? 8 : 0)
+  return {
+    mechanics: [
+      {
+        id: 'mech-demo-1',
+        name: 'Lukas Hofer',
+        days: dates.map((date, index) =>
+          index === 1 || index === 2
+            ? cell(date, 0, 'LEAVE')
+            : cell(date, working(index), null, index === 0 ? [MECHANIC_ORDER] : []),
+        ),
+      },
+      { id: 'mech-demo-2', name: 'Florian Brandl', days: dates.map((date) => cell(date, 0, 'LEAVE')) },
+    ],
+    unassignedMechanic: dates.map((date, index) => ({
+      date,
+      capacityHours: 0,
+      bookedHours: index === 2 ? UNASSIGNED_ORDER.hours : 0,
+      freeHours: 0,
+      isOverbooked: false,
+      orders:
+        index === 2
+          ? [
+              {
+                ...MECHANIC_ORDER,
+                orderId: UNASSIGNED_ORDER.id,
+                orderNumber: UNASSIGNED_ORDER.number,
+                plate: UNASSIGNED_ORDER.plate,
+                plannedLaborHours: UNASSIGNED_ORDER.hours,
+                status: UNASSIGNED_ORDER.status,
+              },
+            ]
+          : [],
     })),
   }
 }
@@ -799,6 +861,114 @@ test.describe('Workshop capacity week board', () => {
 
     await testInfo.attach('workshop-capacity-multiday-chip-de', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
+test.describe('AUT-1904 capacity by mechanic', () => {
+  const M = C.cell
+  const errorsOf = (page: Page) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        errors.push(message.text())
+      }
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/workshop')) {
+        errors.push(`${response.request().method()} ${new URL(response.url()).pathname} ${response.status()}`)
+      }
+    })
+    return errors
+  }
+
+  for (const width of [1280, 375]) {
+    test(`WHEN the view is switched to mechanics THEN booked/available hours, leave and the row without mechanic show at ${width}px`, async ({ page }, testInfo) => {
+      const errors = errorsOf(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupCapacityRoutes(page, [])
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+      // Below 1024px the bay view is the day view; the grid only exists from there up.
+      await expect(page.getByTestId(width === 375 ? 'capacity-day-view' : 'capacity-unassigned-row')).toBeVisible()
+
+      const toggle = page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byMechanic })
+      expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(width === 375 ? 44 : 30)
+      await toggle.click()
+
+      await expect(page).toHaveURL(/[?&]view=mechanic/)
+      await expect(page.getByRole('rowheader')).toHaveText(['Lukas Hofer', 'Florian Brandl', C.weekGrid.unassignedMechanic])
+      await expect(page.getByText('6 h / 8 h', { exact: true })).toBeVisible()
+      await expect(page.getByText(M.free.replace('{{hours}}', '2 h'), { exact: true }).first()).toBeVisible()
+      // Lukas Tue + Wed, Florian the whole week.
+      await expect(page.locator('[data-absence="LEAVE"]')).toHaveCount(9)
+      await expect(page.locator('[data-absence="LEAVE"]').first()).toContainText(M.absence.LEAVE)
+      await expect(
+        page.getByTestId('capacity-no-mechanic-row').getByRole('link', { name: /WO-DEMO-901/ }),
+      ).toBeVisible()
+      await expectNoPageScroll(page)
+      expect(errors).toEqual([])
+
+      await testInfo.attach(`capacity-mechanic-view-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN the URL carries view=mechanic THEN the mechanic view opens directly and back to bays clears it', async ({ page }, testInfo) => {
+    await setupCapacityRoutes(page, [])
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
+
+    await expect(page.getByTestId('capacity-mechanic-grid')).toBeVisible()
+    // Only the two views this page has: bay first, then mechanic.
+    await expect(page.getByRole('radio')).toHaveText([
+      DE_WORKSHOP.board.viewMode.byBay,
+      DE_WORKSHOP.board.viewMode.byMechanic,
+    ])
+    await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
+    await expect(page).not.toHaveURL(/view=/)
+    await expect(page.getByRole('rowheader')).toHaveText([C.weekGrid.unassigned, 'Bay 1', 'Bay 2', 'Bay 3', C.weekGrid.total])
+
+    await testInfo.attach('capacity-bay-view-restored-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the week has no mechanics and no orders without mechanic THEN an empty state is shown', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
+      const week = buildWeek('2026-10-12', false)
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...week,
+          mechanics: [],
+          unassignedMechanic: week.unassignedMechanic.map((cell) => ({ ...cell, orders: [], bookedHours: 0 })),
+        }),
+      })
+    })
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
+
+    await expect(page.getByTestId('capacity-no-mechanics')).toContainText(C.page.noMechanics)
+    await testInfo.attach('capacity-mechanic-view-empty-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN the capacity request fails THEN the error state with retry replaces the grid', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }),
+    )
+    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity?view=mechanic')
+
+    await expect(page.getByRole('alert').filter({ hasText: C.page.loadError })).toBeVisible()
+    await expect(page.getByTestId('capacity-mechanic-grid')).toHaveCount(0)
+    await testInfo.attach('capacity-mechanic-view-error-de-1280', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })

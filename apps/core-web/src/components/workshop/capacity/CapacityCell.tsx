@@ -11,8 +11,8 @@ import {
   type CapacityMoveRequest,
   type CapacitySpaceHint,
 } from '@/features/workshop/capacity/capacity-move'
-import { CapacityOrderChip } from './CapacityOrderChip'
 import { CapacityMoveMenu } from './CapacityMoveMenu'
+import { CapacityOrderList } from './CapacityOrderList'
 
 type CapacityCellProps = {
   cell: WorkshopCapacityCell
@@ -108,32 +108,20 @@ function CapacityCellHeader({
   return <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
 }
 
-type CapacityCellOrdersProps = Pick<CapacityCellProps, 'cell' | 'timezone' | 'moveOptionsFor' | 'movingId' | 'onMove'>
-
-function CapacityCellOrders({ cell, timezone, moveOptionsFor, movingId, onMove }: CapacityCellOrdersProps) {
-  if (cell.orders.length === 0) return null
+function CapacityMoveAction({ order, props }: { order: WorkshopCapacityOrder; props: CapacityCellProps }) {
+  const { cell, timezone, moveOptionsFor, movingId, onMove } = props
+  if (!onMove || !moveOptionsFor || order.status !== 'SCHEDULED') return null
   return (
-    <ul className="flex flex-col gap-1.5">
-      {cell.orders.map((order) => (
-        <li key={order.orderId} className="flex items-start gap-1">
-          <div className="min-w-0 flex-1">
-            <CapacityOrderChip order={order} timezone={timezone} />
-          </div>
-          {onMove && moveOptionsFor && order.status === 'SCHEDULED' ? (
-            <CapacityMoveMenu
-              orderId={order.orderId}
-              orderNumber={order.orderNumber}
-              date={cell.date}
-              timezone={timezone}
-              options={moveOptionsFor(order)}
-              carriedOver={!!order.carriedOverFrom}
-              disabled={movingId === order.orderId}
-              onMove={onMove}
-            />
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <CapacityMoveMenu
+      orderId={order.orderId}
+      orderNumber={order.orderNumber}
+      date={cell.date}
+      timezone={timezone}
+      options={moveOptionsFor(order)}
+      carriedOver={!!order.carriedOverFrom}
+      disabled={movingId === order.orderId}
+      onMove={onMove}
+    />
   )
 }
 
@@ -161,7 +149,7 @@ function CapacitySpaceHintLine({ space }: { space: CapacitySpaceHint[] }) {
 }
 
 export function CapacityCell(props: CapacityCellProps) {
-  const { cell, bayName, timezone, bayId, space, moveOptionsFor, movingId, onMove } = props
+  const { cell, bayName, timezone, bayId, space } = props
   const inactive = !!props.inactive
   const isPast = !!props.isPast
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
@@ -182,7 +170,11 @@ export function CapacityCell(props: CapacityCellProps) {
     >
       <CapacityCellHeader cell={cell} bayName={bayName} inactive={inactive} isPast={isPast} isAlert={isAlert} />
       {cell.isOverbooked && !isPast ? <CapacitySpaceHintLine space={space ?? []} /> : null}
-      <CapacityCellOrders cell={cell} timezone={timezone} moveOptionsFor={moveOptionsFor} movingId={movingId} onMove={onMove} />
+      <CapacityOrderList
+        orders={cell.orders}
+        timezone={timezone}
+        renderAction={(order) => <CapacityMoveAction order={order} props={props} />}
+      />
       {canPlan && bayId ? <CapacityCellPlanLink cell={cell} bayId={bayId} bayName={bayName} timezone={timezone} /> : null}
     </div>
   )

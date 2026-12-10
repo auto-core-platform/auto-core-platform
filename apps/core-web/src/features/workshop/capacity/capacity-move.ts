@@ -154,3 +154,18 @@ export function clampStartToNow(startIso: string, endIso: string, nowMs: number)
   const newStartMs = Math.ceil(nowMs / SLOT_MS) * SLOT_MS
   return { startIso: new Date(newStartMs).toISOString(), endIso: new Date(newStartMs + durationMs).toISOString() }
 }
+
+/**
+ * The schedule sent for a move: shifted to `targetDate` (if any), and a start that changed and lands on today is
+ * clamped to the next quarter hour from now. An unchanged start stays as it is, even in the past.
+ */
+export function planMoveSchedule(
+  current: { startIso: string; endIso: string },
+  move: { targetDate?: string; timezone: string; today: string; nowMs: number },
+): { startIso: string; endIso: string } {
+  const dayDelta = move.targetDate ? dayDeltaToDate(current.startIso, move.targetDate, move.timezone) : 0
+  const shifted = shiftSchedule(current.startIso, current.endIso, dayDelta, move.timezone)
+  const startChanged = shifted.startIso !== new Date(current.startIso).toISOString()
+  const landsOnToday = startChanged && formatLocalDate(new Date(shifted.startIso), move.timezone) === move.today
+  return landsOnToday ? clampStartToNow(shifted.startIso, shifted.endIso, move.nowMs) : shifted
+}
