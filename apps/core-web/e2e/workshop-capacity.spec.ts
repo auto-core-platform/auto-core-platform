@@ -70,8 +70,9 @@ const DEMO_ORDERS: Record<string, Record<string, DemoOrder[]>> = {
   },
 }
 
-function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number]) {
-  const orders = DEMO_ORDERS[bayName]?.[day.date] ?? []
+/** `orderDate` looks up the demo orders by weekday position, so shifted weeks show the same orders on their own dates. */
+function buildCell(bayName: string, day: (typeof WEEK_DAYS)[number], orderDate = day.date) {
+  const orders = DEMO_ORDERS[bayName]?.[orderDate] ?? []
   const booked = orders.reduce((sum, order) => sum + order.hours, 0)
   return {
     date: day.date,
@@ -161,7 +162,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
       id: `bay-demo-${index + 1}`,
       name,
       sortOrder: index + 1,
-      days: WEEK_DAYS.map((day, dayIndex) => buildCell(name, { ...day, date: days[dayIndex].date })),
+      days: WEEK_DAYS.map((day, dayIndex) => buildCell(name, { ...day, date: days[dayIndex].date }, day.date)),
     })),
   }
 }
@@ -230,6 +231,22 @@ function buildMechanicRows(dates: string[]) {
 function addDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
+}
+
+function collectFlowErrors(page: Page) {
+  const consoleErrors: string[] = []
+  const failedResponses: string[] = []
+  page.on('pageerror', (error) => consoleErrors.push(error.message))
+  page.on('console', (msg) => {
+    // Resource-load errors of unmocked endpoints are not part of this flow.
+    if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
+  })
+  page.on('response', (res) => {
+    if (res.url().includes('/api/workshop/capacity') && res.status() >= 400) {
+      failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+    }
+  })
+  return { consoleErrors, failedResponses }
 }
 
 const NATIONAL_DAY = {
@@ -526,6 +543,60 @@ test.describe('Workshop capacity week board', () => {
     await page.getByRole('button', { name: C.page.nextWeek }).click()
 
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
+  })
+
+  test('AUT-1908: WHEN next week is opened, an order chip visited and back/reload used THEN the week stays in the URL', async ({ page }, testInfo) => {
+    const { consoleErrors, failedResponses } = collectFlowErrors(page)
+    await setupCapacityRoutes(page, [])
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    await page.getByRole('button', { name: C.page.nextWeek }).click()
+    await expect(page).toHaveURL(/\/workshop\/capacity\?week=2026-10-19$/)
+    await expect(page.getByText(/19\.\s+Okt\.?\s+2026\s+–/)).toBeVisible()
+
+    await page.getByRole('link', { name: /WO-DEMO-101/ }).first().click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/demo-101/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\?week=2026-10-19$/)
+    await expect(page.getByText(/19\.\s+Okt\.?\s+2026\s+–/)).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByText(/19\.\s+Okt\.?\s+2026\s+–/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: C.page.title, exact: true })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: /Mo\.?,?\s+19\.\s+Okt/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: /WO-DEMO-101/ })).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+
+    await testInfo.attach('capacity-week-kept-after-back-reload-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-1908: WHEN a date is typed in the jump field THEN the week of that date is shown (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { consoleErrors, failedResponses } = collectFlowErrors(page)
+    const requested: string[] = []
+    await setupCapacityRoutes(page, requested)
+    const corePage = new AutoCorePage(page, C.page.title)
+    await corePage.navigate('/workshop/capacity')
+
+    const jump = page.getByTestId('capacity-jump-date')
+    await jump.fill('02.12.2026')
+    await expect(page).toHaveURL(/\?week=2026-11-30$/)
+    await expect(page.getByText(/30\.\s+Nov\.?\s+2026\s+–/)).toBeVisible()
+    await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-11-30'))).toBe(true)
+    expect((await jump.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expectNoPageScroll(page)
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+
+    await testInfo.attach('capacity-jump-to-date-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {

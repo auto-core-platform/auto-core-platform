@@ -172,15 +172,15 @@ function createQueryClient() {
 
 function LocationProbe() {
   const location = useLocation()
-  return <p data-testid="location-search">{location.search}</p>
+  return <output data-testid="location-search">{location.search}</output>
 }
 
 function renderPage(initialEntry = '/workshop/capacity') {
   return render(
     <QueryClientProvider client={createQueryClient()}>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <WorkshopCapacityPage />
         <LocationProbe />
+        <WorkshopCapacityPage />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -227,6 +227,37 @@ describe('WorkshopCapacityPage', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it.each([
+    ['2026-12-07', '2026-12-07'],
+    ['2026-12-10', '2026-12-07'],
+    ['nonsense', undefined],
+    ['2026-13-45', undefined],
+  ])('AUT-1908: WHEN ?week=%s is in the URL THEN the week %s is requested', (param, expected) => {
+    renderPage(`/workshop/capacity?week=${param}`)
+
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(expected)
+  })
+
+  it('AUT-1908: WHEN the next week is clicked THEN ?week= is written and "this week" clears it', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19')
+
+    fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
+    expect(screen.getByTestId('location-search')).toBeEmptyDOMElement()
+  })
+
+  it('AUT-1908: WHEN a date is typed in the jump field THEN the page jumps to that date\'s week', () => {
+    renderPage()
+
+    const input = screen.getByLabelText(cap.page.jumpToDate)
+    fireEvent.change(input, { target: { value: '10.12.2026' } })
+
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-12-07')
   })
 
   it('renders bays as rows and all seven days as columns', () => {
