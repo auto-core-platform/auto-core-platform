@@ -207,7 +207,6 @@ describe('loaner registry actions', () => {
         true,
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
-          ENTITY_ACTION_IDS.loanerVehicleBook,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRetire,
@@ -224,7 +223,6 @@ describe('loaner registry actions', () => {
         false,
         [
           ENTITY_ACTION_IDS.loanerVehicleAdd,
-          ENTITY_ACTION_IDS.loanerVehicleBook,
           ENTITY_ACTION_IDS.loanerVehicleEdit,
           ENTITY_ACTION_IDS.loanerVehicleAvailable,
           ENTITY_ACTION_IDS.loanerVehicleRemove,

@@ -302,7 +302,12 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       label: t('registryActions.loanerBook'),
       icon: CalendarPlus,
       isAllowed: canOpenBackOfficeDetail,
-      isEnabled: (record) => record.vehicle !== null,
+      // Maintenance, retired and inactive vehicles are not bookable (the API answers LOANER_FLEET_NOT_BOOKABLE).
+      isEnabled: (record) =>
+        record.vehicle !== null &&
+        record.vehicle.active !== false &&
+        record.vehicle.status !== 'MAINTENANCE' &&
+        record.vehicle.status !== 'RETIRED',
       run: (record, context) => {
         if (context.page?.book) {
           context.page.book()

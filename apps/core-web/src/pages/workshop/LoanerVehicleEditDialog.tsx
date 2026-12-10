@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateLoanerVehicle, type LoanerVehicle } from '@/api/loaner-vehicles'
@@ -19,12 +19,16 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   const [rate, setRate] = useState('')
   const [insurance, setInsurance] = useState('')
 
-  useEffect(() => {
-    if (!vehicle) return
-    setName(vehicle.displayName)
-    setRate(vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents))
-    setInsurance(vehicle.insuranceNote ?? '')
-  }, [vehicle])
+  // Fill the fields once per opened vehicle; a background refetch of the same vehicle must not overwrite typing.
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  if ((vehicle?.id ?? null) !== loadedId) {
+    setLoadedId(vehicle?.id ?? null)
+    if (vehicle) {
+      setName(vehicle.displayName)
+      setRate(vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents))
+      setInsurance(vehicle.insuranceNote ?? '')
+    }
+  }
 
   async function save() {
     if (!vehicle) return

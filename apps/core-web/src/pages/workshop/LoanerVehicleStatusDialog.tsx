@@ -78,7 +78,9 @@ export function LoanerVehicleStatusDialog({ vehicle, mode, bookings, onClose }: 
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
         </DialogHeader>
-        <p className='text-sm text-muted-foreground'>{blockedRemove ? t('loaner.manage.removeHasHistory') : copy.hint}</p>
+        {mode === 'remove' && !blockedRemove ? null : (
+          <p className='text-sm text-muted-foreground'>{blockedRemove ? t('loaner.manage.removeHasHistory') : copy.hint}</p>
+        )}
         {mode !== 'remove' ? (
           <div className='space-y-2'>
             <h3 className='text-sm font-medium'>{t('loaner.manage.affectedTitle')}</h3>
