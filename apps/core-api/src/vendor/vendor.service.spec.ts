@@ -16,8 +16,9 @@ describe('VendorService', () => {
     vendor: {
       create: jest.fn(),
       findUnique: jest.fn(),
-      findFirst: jest.fn(),
       findMany: jest.fn(),
+      count: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
       deleteMany: jest.fn(),
@@ -490,6 +491,53 @@ describe('VendorService', () => {
         skonto_days: null,
         skonto_percent: null,
       });
+    });
+  });
+
+  describe('active status (AUT-1835)', () => {
+    it('lists only active vendors unless includeInactive is set', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+
+      await service.findAll();
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toEqual({
+        is_active: true,
+        tenant_id: 'tenant-1',
+      });
+
+      await service.findAll(undefined, true);
+      expect(mockPrisma.vendor.findMany.mock.calls[1][0].where).toEqual({
+        tenant_id: 'tenant-1',
+      });
+    });
+
+    it('applies the active filter to paged lists and their count', async () => {
+      mockPrisma.vendor.findMany.mockResolvedValue([]);
+      mockPrisma.vendor.count.mockResolvedValue(0);
+
+      await service.findAll({ where: { name: 'x' }, skip: 0, take: 10 });
+
+      const where = { name: 'x', is_active: true, tenant_id: 'tenant-1' };
+      expect(mockPrisma.vendor.findMany.mock.calls[0][0].where).toEqual(where);
+      expect(mockPrisma.vendor.count).toHaveBeenCalledWith({ where });
+    });
+
+    it('deactivates and reactivates through update', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { isActive: false });
+      expect(mockPrisma.vendor.update.mock.calls[0][0].data.is_active).toBe(
+        false,
+      );
+      await service.update('v-1', { isActive: true });
+      expect(mockPrisma.vendor.update.mock.calls[1][0].data.is_active).toBe(
+        true,
+      );
     });
   });
 

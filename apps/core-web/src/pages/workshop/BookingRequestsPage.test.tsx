@@ -3,10 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { formatDateTime } from '@/lib/format'
 
 import * as onlineBookingApi from '@/api/online-booking'
 import * as freeSlotsApi from '@/api/workshop-free-slots'
-import type { BookingRequestItem, BookingRequestMatch } from '@/api/online-booking'
+import type { BookingRequestHistoryItem, BookingRequestItem, BookingRequestMatch } from '@/api/online-booking'
 import { deWorkshop } from '@/test/de-workshop'
 import BookingRequestsPage from './BookingRequestsPage'
 
@@ -32,6 +33,7 @@ vi.mock('@/api/online-booking', async (importOriginal) => ({
   useBookingRequestMatch: vi.fn(),
   useAcceptBookingRequest: vi.fn(),
   useRejectBookingRequest: vi.fn(),
+  useBookingRequestHistory: vi.fn(),
 }))
 
 const request: BookingRequestItem = {
@@ -91,7 +93,7 @@ function mockList(state: { data?: BookingRequestItem[]; isError?: boolean }) {
   } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequests>)
 }
 
-function mockMutations(accept = vi.fn().mockResolvedValue({}), reject = vi.fn().mockResolvedValue({})) {
+function mockMutations(accept = vi.fn().mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }), reject = vi.fn().mockResolvedValue({})) {
   vi.mocked(onlineBookingApi.useAcceptBookingRequest).mockReturnValue({
     mutateAsync: accept,
     isPending: false,
@@ -101,6 +103,10 @@ function mockMutations(accept = vi.fn().mockResolvedValue({}), reject = vi.fn().
     isPending: false,
   } as unknown as ReturnType<typeof onlineBookingApi.useRejectBookingRequest>)
   return { accept, reject }
+}
+
+function acceptedText(number: string) {
+  return copy.acceptedAt.replace('{{number}}', number).replace('{{when}}', formatDateTime(request.slotStartAt))
 }
 
 function renderPage(initialEntry = '/workshop/booking-requests') {
@@ -189,7 +195,22 @@ describe('BookingRequestsPage', () => {
     expect(within(dialog).getByRole('link', { name: `${copy.open}: W 123 AB` }).getAttribute('href')).toBe('/vehicles/v-1')
     fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { customerId: 'c-1', vehicleId: 'v-1' } }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(copy.accepted))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        acceptedText('WO-2026-0010'),
+        { action: { label: copy.openOrder, onClick: expect.any(Function) } },
+      ),
+    )
+  })
+
+  it('offers no order action when the answer carries no orderId', async () => {
+    mockMutations(vi.fn().mockResolvedValue({ orderId: null, orderNumber: null }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(acceptedText(copy.order), undefined),
+    )
   })
 
   it('creates a new customer and vehicle only through the explicit choice', async () => {
@@ -312,5 +333,100 @@ describe('BookingRequestsPage', () => {
     expect(screen.getByText('Erika Muster').textContent).toBe('Erika Muster')
     expect(screen.queryByRole('button', { name: copy.accept })).toBeNull()
     expect(screen.queryByRole('button', { name: copy.reject })).toBeNull()
+  })
+})
+
+describe('BookingRequestsPage done tab (AUT-1891)', () => {
+  const done = (patch: Partial<BookingRequestHistoryItem>): BookingRequestHistoryItem => ({
+    id: 'h-1',
+    customerName: 'Lena Huber-Schmid',
+    email: 'lena@example.com',
+    plate: 'W 777 LH',
+    vehicleLabel: null,
+    appointmentTypeName: 'Service',
+    slotStartAt: '2026-12-11T09:00:00.000Z',
+    status: 'REJECTED',
+    reason: 'NO_CAPACITY',
+    decidedAt: '2026-12-09T08:00:00.000Z',
+    orderId: null,
+    orderNumber: null,
+    ...patch,
+  })
+
+  function mockHistory(state: {
+    items?: BookingRequestHistoryItem[]
+    isError?: boolean
+    hasNextPage?: boolean
+    expiredThisWeek?: number
+  }) {
+    const fetchNextPage = vi.fn()
+    vi.mocked(onlineBookingApi.useBookingRequestHistory).mockReturnValue({
+      data: state.isError
+        ? undefined
+        : { pages: [{ items: state.items ?? [], nextCursor: null, expiredThisWeek: state.expiredThisWeek ?? 0 }] },
+      isError: state.isError ?? false,
+      hasNextPage: state.hasNextPage ?? false,
+      isFetchingNextPage: false,
+      fetchNextPage,
+    } as unknown as ReturnType<typeof onlineBookingApi.useBookingRequestHistory>)
+    return fetchNextPage
+  }
+
+  beforeEach(() => {
+    accessRole.current = 'OWNER'
+    mockList({ data: [] })
+    mockMutations()
+  })
+  afterEach(cleanup)
+
+  it('shows status, reason, decision date and the order link of done requests', () => {
+    mockHistory({
+      items: [
+        done({}),
+        done({ id: 'h-2', status: 'ACCEPTED', reason: null, orderId: 'order-9', orderNumber: 'WO-9' }),
+        done({ id: 'h-3', status: 'EXPIRED', reason: 'EXPIRED' }),
+      ],
+      expiredThisWeek: 1,
+    })
+    renderPage('/workshop/booking-requests?tab=done')
+    const cards = screen.getAllByTestId('booking-request-history-card')
+    expect(cards).toHaveLength(3)
+    expect(cards[0]?.textContent).toContain('Lena Huber-Schmid')
+    expect(cards[0]?.textContent).toContain(copy.reasons.NO_CAPACITY)
+    const link = within(cards[1] as HTMLElement).getByRole('link')
+    expect(link.getAttribute('href')).toBe('/workshop/orders/order-9')
+    expect(cards[2]?.textContent).toContain(copy.reasons.EXPIRED)
+    expect(screen.getByTestId('booking-requests-expired-week').textContent).toContain('1')
+  })
+
+  it('hides the expired counter when nothing expired this week', () => {
+    mockHistory({ items: [done({})], expiredThisWeek: 0 })
+    renderPage('/workshop/booking-requests?tab=done')
+    expect(screen.getAllByTestId('booking-request-history-card')).toHaveLength(1)
+    expect(screen.queryByTestId('booking-requests-expired-week')).toBeNull()
+  })
+
+  it('passes the search from the URL to the history query', () => {
+    mockHistory({ items: [] })
+    renderPage('/workshop/booking-requests?tab=done&q=W777')
+    expect(onlineBookingApi.useBookingRequestHistory).toHaveBeenCalledWith('W777')
+    expect(screen.getByText(copy.historyNoMatch).textContent).toBe(copy.historyNoMatch)
+  })
+
+  it('shows the empty state, the error state and loads more pages', () => {
+    mockHistory({ items: [] })
+    const first = renderPage('/workshop/booking-requests?tab=done')
+    expect(screen.getByText(copy.historyEmpty).textContent).toBe(copy.historyEmpty)
+    first.unmount()
+
+    mockHistory({ isError: true })
+    const second = renderPage('/workshop/booking-requests?tab=done')
+    expect(screen.getByRole('alert').textContent).toContain(copy.loadFailed)
+    second.unmount()
+
+    const fetchNextPage = mockHistory({ items: [done({})], hasNextPage: true })
+    renderPage('/workshop/booking-requests?tab=done')
+    fireEvent.click(screen.getByRole('button', { name: 'Weitere laden' }))
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 })

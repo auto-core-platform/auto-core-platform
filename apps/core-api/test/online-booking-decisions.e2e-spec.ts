@@ -289,6 +289,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const order = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId, tenant_id: tenantId },
     });
+    expect(res.body).toMatchObject({ orderNumber: order.order_number });
     expect(order).toMatchObject({
       status: 'SCHEDULED',
       bay_id: bayId,
@@ -1238,5 +1239,103 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         /nodemailer|smtp|sendgrid|postmark|resend|sendMail/i,
       );
     }
+  });
+
+  it('AUT-1891: WHEN requests were rejected, expired or accepted THEN the history lists them with status, reason, date and order, filtered by search and cursor', async () => {
+    const tag = randomUUID().slice(0, 8).toUpperCase();
+    const decidedAt = new Date();
+    const rejected = await heldRequest();
+    const lapsed = await heldRequest({ holdExpiresInMs: -HOUR_MS });
+    const expired = await heldRequest();
+    const open = await heldRequest();
+    const accepted = await heldRequest();
+    await prisma.workshopBookingRequest.updateMany({
+      where: { id: { in: [rejected.id, lapsed.id, expired.id, accepted.id] } },
+      data: { customer_name: `Huber ${tag}`, plate_normalized: `Z${tag}` },
+    });
+    await post(salesToken, `${rejected.id}/reject`, {
+      reason: 'NO_CAPACITY',
+    }).expect(200);
+    await prisma.workshopBookingRequest.update({
+      where: { id: expired.id },
+      data: {
+        status: 'EXPIRED',
+        reason: 'EXPIRED',
+        decided_at: decidedAt,
+      },
+    });
+    const acceptedResponse = await post(
+      salesToken,
+      `${accepted.id}/accept`,
+    ).expect(200);
+    const orderId = (acceptedResponse.body as { orderId: string }).orderId;
+    const history = (query: string, token = salesToken) =>
+      request(app.getHttpServer())
+        .get(`/api/online-booking/requests/history${query}`)
+        .set(headers(token));
+    type Row = {
+      id: string;
+      status: string;
+      reason: string | null;
+      decidedAt: string;
+      orderId: string | null;
+      orderNumber: string | null;
+    };
+
+    const all = await history(`?q=${tag}`).expect(200);
+    const body = all.body as {
+      items: Row[];
+      nextCursor: string | null;
+      expiredThisWeek: number;
+    };
+    const byId = new Map(body.items.map((row) => [row.id, row]));
+    expect([...byId.keys()].sort()).toEqual(
+      [rejected.id, lapsed.id, expired.id, accepted.id].sort(),
+    );
+    expect(byId.has(open.id)).toBe(false);
+    expect(byId.get(rejected.id)).toMatchObject({
+      status: 'REJECTED',
+      reason: 'NO_CAPACITY',
+      orderId: null,
+    });
+    expect(byId.get(lapsed.id)).toMatchObject({
+      status: 'EXPIRED',
+      reason: 'EXPIRED',
+    });
+    expect(byId.get(expired.id)?.decidedAt).toBe(decidedAt.toISOString());
+    expect(byId.get(accepted.id)).toMatchObject({
+      status: 'ACCEPTED',
+      orderId,
+    });
+    expect(byId.get(accepted.id)?.orderNumber).toEqual(expect.any(String));
+    expect(body.expiredThisWeek).toBeGreaterThanOrEqual(2);
+
+    const byPlate = await history(`?q=z${tag.toLowerCase()}`).expect(200);
+    expect((byPlate.body as { items: Row[] }).items).toHaveLength(4);
+    const byMail = await history(
+      `?q=${encodeURIComponent(`hold-${rejected.id}@example.com`)}`,
+    ).expect(200);
+    expect((byMail.body as { items: Row[] }).items.map((r) => r.id)).toEqual([
+      rejected.id,
+    ]);
+
+    const first = await history(`?q=${tag}&limit=3`).expect(200);
+    const firstBody = first.body as { items: Row[]; nextCursor: string };
+    expect(firstBody.items).toHaveLength(3);
+    expect(firstBody.nextCursor).toEqual(expect.any(String));
+    const second = await history(
+      `?q=${tag}&limit=3&cursor=${encodeURIComponent(firstBody.nextCursor)}`,
+    ).expect(200);
+    const secondBody = second.body as {
+      items: Row[];
+      nextCursor: string | null;
+    };
+    expect(secondBody.items).toHaveLength(1);
+    expect(secondBody.nextCursor).toBeNull();
+    expect(
+      [...firstBody.items, ...secondBody.items].map((r) => r.id).sort(),
+    ).toEqual([rejected.id, lapsed.id, expired.id, accepted.id].sort());
+
+    await history('', techToken).expect(403);
   });
 });
