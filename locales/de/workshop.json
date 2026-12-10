@@ -1026,7 +1026,10 @@
       "today": "Heute",
       "unassigned": "Ohne Hebebühne",
       "dayBooked": "{{hours}} gebucht",
-      "inactiveBay": "inaktiv"
+      "inactiveBay": "inaktiv",
+      "mechanic": "Mechaniker",
+      "unassignedMechanic": "Ohne Mechaniker",
+      "captionMechanic": "Gebuchte und verfügbare Stunden pro Mechaniker und Tag in der gewählten Woche"
     },
     "cell": {
       "closed": "Geschlossen",
@@ -1037,7 +1040,13 @@
       "free": "{{hours}} frei",
       "meterLabel": "{{bay}} gebuchte Stunden",
       "unassignedHours": "{{hours}} offen",
-      "meterValue": "{{booked}} von {{capacity}}"
+      "meterValue": "{{booked}} von {{capacity}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Arbeitsfrei",
+      "absence": {
+        "LEAVE": "Urlaub"
+      },
+      "absenceWithOrders": "Urlaub, Aufträge geplant"
     },
     "chip": {
       "day": "Tag {{index}}/{{count}}",
@@ -1059,7 +1068,9 @@
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
-      "openBaySettings": "Hebebühnen-Einstellungen öffnen"
+      "openBaySettings": "Hebebühnen-Einstellungen öffnen",
+      "viewMode": "Ansicht",
+      "noMechanics": "Keine Mechaniker oder Aufträge in dieser Woche."
     },
     "slots": {
       "title": "Freien Termin suchen",

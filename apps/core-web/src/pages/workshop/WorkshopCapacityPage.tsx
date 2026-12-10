@@ -1,14 +1,13 @@
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { useMySites, useSetActiveSite } from '@/api/sites'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
-import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import {
   Select,
   SelectContent,
@@ -17,8 +16,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { CapacityWeekGrid } from '@/components/workshop/capacity/CapacityWeekGrid'
-import { FreeSlotSearch } from '@/components/workshop/capacity/FreeSlotSearch'
+import { BoardViewToggle, type BoardViewMode } from '@/components/workshop/BoardViewToggle'
+import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeekContent'
 import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/planner-time'
 
 function CapacityOverbookedInfoPopover() {
@@ -30,8 +29,26 @@ function CapacityOverbookedInfoPopover() {
   )
 }
 
+/** `?view=mechanic` selects the mechanic grid; the bay grid is the default and keeps the URL clean. */
+function useCapacityView(): [BoardViewMode, (view: BoardViewMode) => void] {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const view: BoardViewMode = searchParams.get('view') === 'mechanic' ? 'mechanic' : 'bay'
+  const setView = (next: BoardViewMode) =>
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous)
+        if (next === 'mechanic') params.set('view', 'mechanic')
+        else params.delete('view')
+        return params
+      },
+      { replace: true },
+    )
+  return [view, setView]
+}
+
 export default function WorkshopCapacityPage() {
   const { t } = useTranslation('workshop')
+  const [view, setView] = useCapacityView()
   const [anchorWeek, setAnchorWeek] = React.useState<string | undefined>(undefined)
   const capacity = useWorkshopCapacityWeek(anchorWeek)
   const session = useAuthSession()
@@ -107,7 +124,10 @@ export default function WorkshopCapacityPage() {
             </p>
           ) : null}
         </div>
-        <CapacityOverbookedInfoPopover />
+        <div className="flex flex-wrap items-center gap-2">
+          <BoardViewToggle value={view} onChange={setView} />
+          <CapacityOverbookedInfoPopover />
+        </div>
       </div>
 
       {capacity.isError && !week ? (
@@ -119,27 +139,8 @@ export default function WorkshopCapacityPage() {
         </div>
       ) : !week ? (
         <Skeleton className="h-96 w-full rounded-xl" />
-      ) : week.bays.length === 0 ? (
-        <Empty className="rounded-xl border">
-          <EmptyDescription>{t('capacity.page.noBays')}</EmptyDescription>
-          <EmptyContent>
-            <Button variant="outline" size="sm" className="max-md:min-h-11" asChild>
-              <Link to="/settings/bays">
-                {t('capacity.page.openBaySettings')}
-              </Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
       ) : (
-        <>
-        <FreeSlotSearch bays={week.bays} />
-        <div
-          aria-busy={capacity.isPlaceholderData}
-          className={capacity.isPlaceholderData ? 'opacity-50 transition-opacity' : undefined}
-        >
-          <CapacityWeekGrid week={week} />
-        </div>
-        </>
+        <CapacityWeekContent week={week} view={view} isBusy={capacity.isPlaceholderData} />
       )}
     </div>
   )

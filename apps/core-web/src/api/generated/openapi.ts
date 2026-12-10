@@ -12346,6 +12346,29 @@ export interface components {
             isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
         };
+        WorkshopCapacityMechanicCellDto: {
+            /** Format: date */
+            date: string;
+            /** @example 9.5 */
+            capacityHours: number;
+            /** @example 6.5 */
+            bookedHours: number;
+            /** @example 3 */
+            freeHours: number;
+            /** @description True when booked hours exceed capacity. */
+            isOverbooked: boolean;
+            orders: components["schemas"]["WorkshopCapacityOrderDto"][];
+            /**
+             * @description Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away.
+             * @enum {string|null}
+             */
+            absence: "LEAVE" | null;
+        };
+        WorkshopCapacityMechanicDto: {
+            id: string;
+            name: string;
+            days: components["schemas"]["WorkshopCapacityMechanicCellDto"][];
+        };
         WorkshopCapacityWeekDto: {
             timezone: string;
             /** Format: date */
@@ -12359,6 +12382,10 @@ export interface components {
             bays: components["schemas"]["WorkshopCapacityBayDto"][];
             /** @description Active orders without a bay, one cell per day (no capacity of their own). */
             unassigned: components["schemas"]["WorkshopCapacityCellDto"][];
+            /** @description One row per mechanic of the site: hours from the work schedule, leave as absence. */
+            mechanics: components["schemas"]["WorkshopCapacityMechanicDto"][];
+            /** @description Active orders without a mechanic, one cell per day (no capacity of their own). */
+            unassignedMechanic: components["schemas"]["WorkshopCapacityCellDto"][];
         };
         RegisterIntakeDto: {
             vin: string;

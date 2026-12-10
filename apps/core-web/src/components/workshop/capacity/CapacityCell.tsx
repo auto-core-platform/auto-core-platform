@@ -2,7 +2,7 @@ import type { WorkshopCapacityCell } from '@/api/workshop'
 import { cn } from '@/lib/utils'
 import { i18n } from '@/lib/i18n'
 import { describeCellHours, formatHours } from '@/features/workshop/capacity/capacity-format'
-import { CapacityOrderChip } from './CapacityOrderChip'
+import { CapacityOrderList } from './CapacityOrderList'
 
 type CapacityCellProps = {
   cell: WorkshopCapacityCell
@@ -77,15 +77,7 @@ export function CapacityCell({ cell, bayName, timezone, inactive = false }: Capa
       )}
     >
       {inactive ? null : <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />}
-      {cell.orders.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">
-          {cell.orders.map((order) => (
-            <li key={order.orderId}>
-              <CapacityOrderChip order={order} timezone={timezone} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <CapacityOrderList orders={cell.orders} timezone={timezone} />
     </div>
   )
 }

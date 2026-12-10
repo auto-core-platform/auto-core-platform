@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formattedHours } from '@/test/format-assertions'
 import WorkshopCapacityPage from './WorkshopCapacityPage'
@@ -54,6 +54,8 @@ function buildWeek(bays: WorkshopCapacityBay[] = buildBays()): WorkshopCapacityW
     })),
     bays,
     unassigned: dayDefinitions.map((day) => emptyCell(day.date, 0)),
+    mechanics: [],
+    unassignedMechanic: dayDefinitions.map((day) => emptyCell(day.date, 0)),
   }
 }
 
@@ -163,11 +165,17 @@ function createQueryClient() {
   })
 }
 
-function renderPage() {
+function LocationProbe() {
+  const location = useLocation()
+  return <p data-testid="location-search">{location.search}</p>
+}
+
+function renderPage(initialEntry = '/workshop/capacity') {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <WorkshopCapacityPage />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -455,5 +463,122 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.queryByText(cap.page.overbookedHint)).not.toBeInTheDocument()
     fireEvent.click(screen.getByTestId('capacity-overbooked-info'))
     expect(screen.getByText(cap.page.overbookedHint)).toBeInTheDocument()
+  })
+
+  describe('mechanic view', () => {
+    function mechanicOrder(orderId: string, orderNumber: string, hours: number) {
+      return {
+        orderId,
+        orderNumber,
+        status: 'SCHEDULED' as const,
+        occupancyKind: 'BOOKING' as const,
+        plate: 'W-MECH',
+        plannedLaborHours: hours,
+        dayIndex: 1,
+        dayCount: 1,
+        scheduledStartAt: '2026-10-12T06:00:00.000Z',
+        carriedOverFrom: null,
+      }
+    }
+
+    function mechanicWeek() {
+      const week = buildWeek()
+      week.mechanics = [
+        {
+          id: 'mech-1',
+          name: 'Lukas Hofer',
+          days: dayDefinitions.map((day) =>
+            day.date === '2026-10-12'
+              ? {
+                  ...emptyCell(day.date, 8),
+                  bookedHours: 6,
+                  freeHours: 2,
+                  absence: null,
+                  orders: [mechanicOrder('order-m1', 'WO-MECH-1', 6)],
+                }
+              : day.date === '2026-10-13'
+                ? { ...emptyCell(day.date, 0), absence: 'LEAVE' as const }
+                : { ...emptyCell(day.date, 8), absence: null },
+          ),
+        },
+        {
+          id: 'mech-2',
+          name: 'Florian Brandl',
+          days: dayDefinitions.map((day) => ({ ...emptyCell(day.date, 0), absence: 'LEAVE' as const })),
+        },
+      ]
+      week.unassignedMechanic = week.unassignedMechanic.map((cell) =>
+        cell.date === '2026-10-14'
+          ? { ...cell, bookedHours: 2, orders: [mechanicOrder('order-m2', 'WO-NOMECH', 2)] }
+          : cell,
+      )
+      return week
+    }
+
+    it('keeps the bay view without a view parameter and writes view=mechanic when switched', () => {
+      mockCapacity({ data: mechanicWeek() })
+      renderPage()
+
+      expect(screen.getByTestId('location-search')).toHaveTextContent('')
+      expect(screen.queryByTestId('capacity-mechanic-grid')).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byMechanic }))
+      expect(screen.getByTestId('location-search')).toHaveTextContent('?view=mechanic')
+      expect(screen.getByTestId('capacity-mechanic-grid')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('radio', { name: deWorkshop.board.viewMode.byBay }))
+      expect(screen.getByTestId('location-search')).toHaveTextContent('')
+      expect(screen.queryByTestId('capacity-mechanic-grid')).not.toBeInTheDocument()
+    })
+
+    it('opens the mechanic view from the URL with one row per mechanic and the row without mechanic last', () => {
+      mockCapacity({ data: mechanicWeek() })
+      renderPage('/workshop/capacity?view=mechanic')
+
+      expect(screen.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
+        'Lukas Hofer',
+        'Florian Brandl',
+        cap.weekGrid.unassignedMechanic,
+      ])
+      expect(screen.getByRole('link', { name: /WO-NOMECH/ })).toHaveAttribute('href', '/workshop/orders/order-m2')
+    })
+
+    it('shows booked and available hours and marks leave as grey cell with its reason', () => {
+      mockCapacity({ data: mechanicWeek() })
+      renderPage('/workshop/capacity?view=mechanic')
+
+      expect(screen.getByText(`${formattedHours(6)} / ${formattedHours(8)}`)).toBeInTheDocument()
+      expect(
+        screen.getByText(i18n.t('capacity.cell.free', { ns: 'workshop', hours: formattedHours(2) })),
+      ).toBeInTheDocument()
+      const absent = document.querySelectorAll('[data-absence="LEAVE"]')
+      // Lukas on Tuesday plus Florian on all seven days.
+      expect(absent).toHaveLength(8)
+      expect(absent[0]).toHaveTextContent(cap.cell.absence.LEAVE)
+    })
+
+    it('flags orders planned on a day the mechanic is on leave', () => {
+      const week = mechanicWeek()
+      week.mechanics[1].days[0] = {
+        ...week.mechanics[1].days[0],
+        bookedHours: 3,
+        isOverbooked: true,
+        orders: [mechanicOrder('order-m3', 'WO-LEAVE', 3)],
+      }
+      mockCapacity({ data: week })
+      renderPage('/workshop/capacity?view=mechanic')
+
+      const cell = screen.getByText(cap.cell.absenceWithOrders).closest('[data-absence]')
+      expect(cell).toHaveAttribute('data-overbooked', 'true')
+      expect(screen.getByRole('link', { name: /WO-LEAVE/ })).toBeInTheDocument()
+    })
+
+    it('shows an empty state when the week has no mechanics and no orders without mechanic', () => {
+      mockCapacity({ data: { ...buildWeek(), bays: [] } })
+      renderPage('/workshop/capacity?view=mechanic')
+
+      expect(screen.getByTestId('capacity-no-mechanics')).toHaveTextContent(cap.page.noMechanics)
+      expect(screen.queryByText(cap.page.noBays)).not.toBeInTheDocument()
+    })
   })
 })

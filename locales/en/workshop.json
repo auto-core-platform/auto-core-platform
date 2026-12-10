@@ -1026,7 +1026,10 @@
       "today": "Today",
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
-      "inactiveBay": "inactive"
+      "inactiveBay": "inactive",
+      "mechanic": "Mechanic",
+      "unassignedMechanic": "No mechanic",
+      "captionMechanic": "Booked and available hours per mechanic and day for the selected week"
     },
     "cell": {
       "closed": "Closed",
@@ -1037,7 +1040,13 @@
       "free": "{{hours}} free",
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
-      "meterValue": "{{booked}} of {{capacity}}"
+      "meterValue": "{{booked}} of {{capacity}}",
+      "bookedOfAvailable": "{{booked}} / {{available}}",
+      "notWorking": "Day off",
+      "absence": {
+        "LEAVE": "Leave"
+      },
+      "absenceWithOrders": "Leave, orders planned"
     },
     "chip": {
       "day": "Day {{index}}/{{count}}",
@@ -1059,7 +1068,9 @@
       "loadError": "Could not load the capacity week.",
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
-      "openBaySettings": "Open bay settings"
+      "openBaySettings": "Open bay settings",
+      "viewMode": "View",
+      "noMechanics": "No mechanics or orders this week."
     },
     "slots": {
       "title": "Find free slot",

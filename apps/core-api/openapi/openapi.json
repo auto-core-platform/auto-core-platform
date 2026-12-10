@@ -40615,6 +40615,76 @@
           "days"
         ]
       },
+      "WorkshopCapacityMechanicCellDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "capacityHours": {
+            "type": "number",
+            "example": 9.5
+          },
+          "bookedHours": {
+            "type": "number",
+            "example": 6.5
+          },
+          "freeHours": {
+            "type": "number",
+            "example": 3
+          },
+          "isOverbooked": {
+            "type": "boolean",
+            "description": "True when booked hours exceed capacity."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityOrderDto"
+            }
+          },
+          "absence": {
+            "type": "string",
+            "enum": [
+              "LEAVE"
+            ],
+            "nullable": true,
+            "description": "Why the mechanic is away that day (booked leave); null when present. capacityHours is 0 while away."
+          }
+        },
+        "required": [
+          "date",
+          "capacityHours",
+          "bookedHours",
+          "freeHours",
+          "isOverbooked",
+          "orders",
+          "absence"
+        ]
+      },
+      "WorkshopCapacityMechanicDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityMechanicCellDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "days"
+        ]
+      },
       "WorkshopCapacityWeekDto": {
         "type": "object",
         "properties": {
@@ -40648,6 +40718,20 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityCellDto"
             }
+          },
+          "mechanics": {
+            "description": "One row per mechanic of the site: hours from the work schedule, leave as absence.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityMechanicDto"
+            }
+          },
+          "unassignedMechanic": {
+            "description": "Active orders without a mechanic, one cell per day (no capacity of their own).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCapacityCellDto"
+            }
           }
         },
         "required": [
@@ -40656,7 +40740,9 @@
           "weekStart",
           "days",
           "bays",
-          "unassigned"
+          "unassigned",
+          "mechanics",
+          "unassignedMechanic"
         ]
       },
       "RegisterIntakeDto": {
