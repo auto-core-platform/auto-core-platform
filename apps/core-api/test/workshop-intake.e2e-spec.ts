@@ -543,7 +543,13 @@ describe('Workshop Intake Module (e2e)', () => {
       .expect(400);
 
     expect(res.body.code).toBe('WORKSHOP_REGISTER_VALIDATION_FAILED');
-    expect(res.body.field_issues).toHaveLength(6);
+    const issues = res.body.field_issues as { field: string; code: string }[];
+    expect(issues.map((i) => i.field).sort()).toEqual(
+      ['firstName', 'lastName', 'make', 'model', 'plate', 'vin'].sort(),
+    );
+    expect(issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK')).toBe(
+      true,
+    );
     const created = await prisma.customer.count({
       where: { email: 'blank-aut1946@test.com' },
     });

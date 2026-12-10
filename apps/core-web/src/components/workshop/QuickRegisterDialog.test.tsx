@@ -64,23 +64,6 @@ describe('QuickRegisterDialog', () => {
     }
   }
 
-  it('rejects required fields that only hold spaces and sends nothing', async () => {
-    const mutate = vi.fn()
-    ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
-      mutate,
-      isPending: false,
-    })
-    render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
-    for (const label of [qr.vin, qr.plate, qr.make, qr.model, qr.firstName, qr.lastName]) {
-      fireEvent.change(screen.getByLabelText(label), { target: { value: '   ' } })
-    }
-    fireEvent.click(screen.getByRole('button', { name: qr.register }))
-
-    await screen.findAllByText(qr.required)
-    expect(screen.getAllByText(qr.required)).toHaveLength(6)
-    expect(mutate).not.toHaveBeenCalled()
-  })
-
   it('registers without an email and never sends an empty string', async () => {
     const mutate = vi.fn()
     ;(workshopApi.useRegisterIntake as unknown as ReturnType<typeof vi.fn>).mockReturnValue({

@@ -1,6 +1,5 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { BadRequestException } from '@nestjs/common';
 import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
 import { RegisterIntakeDto } from './register-intake.dto.js';
 
@@ -69,30 +68,6 @@ describe('RegisterIntakeDto required text (AUT-1946)', () => {
       firstName: 'Erika',
       lastName: 'Neukundin',
     });
-  });
-
-  it('rejects whitespace-only required fields with a field-level code', async () => {
-    const blank = {
-      ...base,
-      vin: '   ',
-      plate: ' ',
-      make: ' ',
-      model: ' ',
-      firstName: ' ',
-      lastName: ' ',
-    };
-    const response = await run(blank).then(
-      () => {
-        throw new Error('expected a 400');
-      },
-      (error: BadRequestException) => error.getResponse() as Record<string, unknown>,
-    );
-    expect(response.code).toBe('WORKSHOP_REGISTER_VALIDATION_FAILED');
-    const issues = response.field_issues as { field: string; code: string }[];
-    expect(issues.map((i) => i.field).sort()).toEqual(
-      ['firstName', 'lastName', 'make', 'model', 'plate', 'vin'].sort(),
-    );
-    expect(issues.every((i) => i.code === 'WORKSHOP_REGISTER_FIELD_BLANK')).toBe(true);
   });
 
   it('does not require names when an existing customer is chosen', async () => {
