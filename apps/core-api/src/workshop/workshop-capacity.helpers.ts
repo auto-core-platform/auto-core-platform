@@ -294,7 +294,7 @@ function spreadAcrossDays(
   }));
 }
 
-export function sumPlannedLaborHours(
+function sumPlannedLaborHours(
   tasks: CapacitySourceOrder['tasks'],
 ): Prisma.Decimal {
   return tasks.reduce(
@@ -304,6 +304,49 @@ export function sumPlannedLaborHours(
         total,
       ),
     ZERO,
+  );
+}
+
+/**
+ * LABOR hours of an order that fall on `week.today`, by the capacity grid's own day rule
+ * (`toCapacityOrderRows`): future orders count 0, multi-day orders their share, overdue active
+ * orders are carried over to today. Like the grid, a SCHEDULED order without a start counts nothing.
+ */
+export function plannedLaborHoursToday(
+  order: {
+    id: string;
+    order_number: string;
+    status: string;
+    bay_id: string | null;
+    scheduled_start_at: Date | null;
+    scheduled_end_at: Date | null;
+    vehicle: { plate?: string | null };
+    tasks: {
+      line_items: {
+        type: string;
+        quantity: Prisma.Decimal | number | string;
+      }[];
+    }[];
+  },
+  week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
+): number {
+  if (order.scheduled_start_at === null && order.status === 'SCHEDULED') {
+    return 0;
+  }
+  const rows = toCapacityOrderRows(
+    {
+      ...order,
+      vehicle: { plate: order.vehicle.plate ?? null },
+      tasks: order.tasks.map((task) => ({
+        line_items: task.line_items
+          .filter((item) => item.type === 'LABOR')
+          .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
+      })),
+    },
+    { ...week, dates: [week.today] },
+  );
+  return roundHours(
+    rows.reduce((sum, row) => sum.plus(row.plannedLaborHours), ZERO),
   );
 }
 

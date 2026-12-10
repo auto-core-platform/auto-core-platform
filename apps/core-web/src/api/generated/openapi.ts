@@ -12666,6 +12666,11 @@ export interface components {
              * @example 2.5
              */
             plannedLaborHours?: number;
+            /**
+             * @description Share of the LABOR hours that falls on today, by the capacity grid's day rule (future orders 0, multi-day orders their share, overdue orders carried over).
+             * @example 1.5
+             */
+            plannedLaborHoursToday?: number;
             tasks: components["schemas"]["BoardTaskDto"][];
             /** Format: date-time */
             scheduledStartAt?: string | null;

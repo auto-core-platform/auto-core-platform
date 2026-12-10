@@ -41796,6 +41796,11 @@
             "example": 2.5,
             "description": "Sum of the LABOR hours of all tasks, counted like the capacity grid."
           },
+          "plannedLaborHoursToday": {
+            "type": "number",
+            "example": 1.5,
+            "description": "Share of the LABOR hours that falls on today, by the capacity grid's day rule (future orders 0, multi-day orders their share, overdue orders carried over)."
+          },
           "tasks": {
             "type": "array",
             "items": {

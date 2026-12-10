@@ -194,6 +194,14 @@ export class BoardOrderDto {
   })
   plannedLaborHours?: number;
 
+  @ApiProperty({
+    required: false,
+    example: 1.5,
+    description:
+      "Share of the LABOR hours that falls on today, by the capacity grid's day rule (future orders 0, multi-day orders their share, overdue orders carried over).",
+  })
+  plannedLaborHoursToday?: number;
+
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];
 

@@ -19,9 +19,11 @@ test.describe('AUT-1867: Workshop board workload per mechanic', () => {
     updatedAt: new Date().toISOString(),
   }
   const orders = [
-    { ...baseOrder, id: 'o1', orderNumber: 'WO-1', mechanicId: 'emp-lukas', plannedLaborHours: 3 },
-    { ...baseOrder, id: 'o2', orderNumber: 'WO-2', mechanicId: 'emp-lukas', plannedLaborHours: 2.5 },
-    { ...baseOrder, id: 'o3', orderNumber: 'WO-3', mechanicId: 'emp-anna', plannedLaborHours: 9 },
+    { ...baseOrder, id: 'o1', orderNumber: 'WO-1', mechanicId: 'emp-lukas', plannedLaborHours: 3, plannedLaborHoursToday: 3 },
+    { ...baseOrder, id: 'o2', orderNumber: 'WO-2', mechanicId: 'emp-lukas', plannedLaborHours: 2.5, plannedLaborHoursToday: 2.5 },
+    // Planned for a later day: shows on the card, but does not load today's column.
+    { ...baseOrder, id: 'o4', orderNumber: 'WO-4', mechanicId: 'emp-lukas', plannedLaborHours: 8, plannedLaborHoursToday: 0 },
+    { ...baseOrder, id: 'o3', orderNumber: 'WO-3', mechanicId: 'emp-anna', plannedLaborHours: 9, plannedLaborHoursToday: 9 },
   ]
   const mechanic = (id: string, name: string, sortOrder: number, targetHoursToday: number | null) => ({
     ...createMockEmployee({ id, name, role: 'MECHANIC', isActive: true, sortOrder }),
@@ -55,6 +57,7 @@ test.describe('AUT-1867: Workshop board workload per mechanic', () => {
     await expect(page.getByTestId('workload-meter-emp-lukas')).toContainText('5,5 / 7,7 h')
     await expect(page.getByTestId('workload-meter-emp-florian')).toContainText('0 / 7,7 h')
     await expect(page.getByTestId('order-card-labor-hours-o1')).toContainText('3 h Vorgabe')
+    await expect(page.getByTestId('order-card-labor-hours-o4')).toContainText('8 h Vorgabe')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1867-board-load-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

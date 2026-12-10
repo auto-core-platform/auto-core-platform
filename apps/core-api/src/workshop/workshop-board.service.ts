@@ -17,7 +17,13 @@ import {
   targetHoursForDay,
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
-import { plannedLaborHoursOf } from './workshop-capacity.helpers.js';
+import {
+  plannedLaborHoursOf,
+  plannedLaborHoursToday,
+} from './workshop-capacity.helpers.js';
+import { effectiveHours } from './workshop-planner.hours.js';
+import { formatLocalDate } from './workshop-planner.time.js';
+import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -39,6 +45,8 @@ export class WorkshopBoardService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(WorkshopSettingsService)
+    private readonly settingsService: WorkshopSettingsService,
   ) {}
 
   async getBoardResources() {
@@ -179,6 +187,20 @@ export class WorkshopBoardService {
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
 
+    // Same day rule and opening hours as the capacity grid (tenant- and site-scoped).
+    const [settings, holidays] = await Promise.all([
+      this.settingsService.getSettingsForSite(tenantId, siteId),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+    ]);
+    const week = {
+      timezone: settings.timezone,
+      today: formatLocalDate(new Date(), settings.timezone),
+      hoursFor: (date: string) =>
+        effectiveHours(date, holidays, settings.openingHours),
+    };
+
     // Compute partsStatus in-memory
     const data = orders.map((order) => {
       const partLineItems = order.tasks.flatMap((t) =>
@@ -226,6 +248,7 @@ export class WorkshopBoardService {
         stagingLocationId: order.staging_location_id,
         partsStatus,
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
+        plannedLaborHoursToday: plannedLaborHoursToday(order, week),
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,

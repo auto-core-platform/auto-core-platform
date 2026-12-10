@@ -12,7 +12,7 @@ export function WorkshopBoardLoadMeter({
   targetHours,
   columnId,
 }: {
-  orders: Pick<BoardOrder, 'plannedLaborHours'>[]
+  orders: Pick<BoardOrder, 'plannedLaborHoursToday'>[]
   /** Undefined: this column has no workload (unassigned, bays). Null: target hours unknown. */
   targetHours: number | null | undefined
   columnId: string
