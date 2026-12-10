@@ -1214,6 +1214,17 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       )
     }
 
+    function mockFleetCreate(page: Page, onPost: (body: Record<string, unknown>) => void) {
+      return page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
+        if (route.request().method() !== 'POST') {
+          await route.fallback()
+          return
+        }
+        onPost(route.request().postDataJSON())
+        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockFleet[0], id: 'loaner-new' }) })
+      })
+    }
+
     async function openAddDialog(page: Page) {
       await page.goto('/workshop/loaner-vehicles')
       await page.getByRole('button', { name: 'Ersatzfahrzeug', exact: true }).first().click()
@@ -1245,13 +1256,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       let posted: Record<string, unknown> | null = null
       await setupLoanerRoutes(page)
       await mockSearch(page, [customerGolf, houseIbiza])
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
-        if (route.request().method() !== 'POST') {
-          await route.fallback()
-          return
-        }
-        posted = route.request().postDataJSON()
-        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockFleet[0], id: 'loaner-new' }) })
+      await mockFleetCreate(page, (body) => {
+        posted = body
       })
       const dialog = await openAddDialog(page)
 
@@ -1285,13 +1291,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         createdVehicle = route.request().postDataJSON()
         await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'veh-new', make: 'Skoda', model: 'Fabia', year: 2024 }) })
       })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), async (route) => {
-        if (route.request().method() !== 'POST') {
-          await route.fallback()
-          return
-        }
-        posted = route.request().postDataJSON()
-        await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockFleet[0], id: 'loaner-new' }) })
+      await mockFleetCreate(page, (body) => {
+        posted = body
       })
       const dialog = await openAddDialog(page)
 

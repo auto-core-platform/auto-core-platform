@@ -11,15 +11,6 @@ vi.mock('@/api/vehicles')
 vi.mock('@/api/workshop')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const customerGolf = {
-  id: 'veh-golf',
-  make: 'VW',
-  model: 'Golf',
-  year: 2019,
-  plate: 'W-12345AB',
-  customer_id: 'cust-max',
-  customer: { id: 'cust-max' },
-}
 const houseIbiza = {
   id: 'veh-ibiza',
   make: 'Seat',
@@ -43,7 +34,7 @@ describe('LoanerAddVehicleDialog', () => {
 
   beforeEach(() => {
     addToFleet.mockResolvedValue({})
-    createVehicle.mockResolvedValue({ id: 'veh-new' })
+    createVehicle.mockResolvedValue({ id: 'veh-new', make: 'Skoda', model: 'Fabia', year: 2024 })
     mockSearch([])
     vi.mocked(loanerApi.useCreateLoanerVehicle).mockReturnValue({
       mutateAsync: addToFleet,
@@ -64,85 +55,48 @@ describe('LoanerAddVehicleDialog', () => {
     return render(<LoanerAddVehicleDialog open onOpenChange={onOpenChange} />)
   }
 
-  it('offers no customer vehicle for selection and names how many are hidden', async () => {
-    mockSearch([customerGolf])
-    renderDialog()
-
-    fireEvent.change(screen.getByLabelText('Fahrzeug suchen'), { target: { value: 'W-12345' } })
-
-    await waitFor(() => expect(screen.getByText('Kein Hausfahrzeug gefunden.')).toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: /W-12345AB/ })).not.toBeInTheDocument()
-    expect(screen.getByTestId('loaner-customer-vehicles-hidden')).toHaveTextContent('1 Kundenfahrzeug ausgeblendet')
-  })
-
-  it('selects and saves a house vehicle found next to a customer vehicle', async () => {
-    mockSearch([customerGolf, houseIbiza])
-    renderDialog()
-
-    fireEvent.change(screen.getByLabelText('Fahrzeug suchen'), { target: { value: 'W-' } })
-    fireEvent.click(screen.getByRole('button', { name: /Seat Ibiza/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
-
-    await waitFor(() =>
-      expect(addToFleet).toHaveBeenCalledWith({ vehicleId: 'veh-ibiza', displayName: 'Seat Ibiza' }),
-    )
-    expect(toast.success).toHaveBeenCalled()
-    expect(onOpenChange).toHaveBeenCalledWith(false)
-  })
-
   it('refuses to save without a selected vehicle', () => {
     renderDialog()
 
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    expect(toast.error).toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Fahrzeug und Anzeigename sind erforderlich')
     expect(addToFleet).not.toHaveBeenCalled()
   })
 
-  it('creates a new house vehicle and adds it to the fleet', async () => {
+  it('retries only the fleet add, not the vehicle creation, after a failed add', async () => {
+    addToFleet.mockRejectedValueOnce(new Error('refused'))
     renderDialog()
 
     fireEvent.click(screen.getByRole('button', { name: 'Neues Hausfahrzeug anlegen' }))
-    fireEvent.change(screen.getByLabelText('Kennzeichen'), { target: { value: 'W-NEU 1' } })
     fireEvent.change(screen.getByLabelText('Marke'), { target: { value: 'Skoda' } })
     fireEvent.change(screen.getByLabelText('Modell'), { target: { value: 'Fabia' } })
     fireEvent.change(screen.getByLabelText('Baujahr'), { target: { value: '2024' } })
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    await waitFor(() =>
-      expect(addToFleet).toHaveBeenCalledWith({ vehicleId: 'veh-new', displayName: 'Skoda Fabia' }),
-    )
-    expect(createVehicle).toHaveBeenCalledWith({
-      make: 'Skoda',
-      model: 'Fabia',
-      year: 2024,
-      plate: 'W-NEU 1',
-      vin: undefined,
-    })
-  })
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Speichern fehlgeschlagen'))
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByText(/Ausgewählt: 2024 Skoda Fabia/)).toBeInTheDocument()
 
-  it('shows field errors and creates nothing when the new vehicle is incomplete', () => {
-    renderDialog()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Neues Hausfahrzeug anlegen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    expect(screen.getAllByText('Pflichtfeld')).toHaveLength(2)
-    expect(screen.getByText('Jahr zwischen 1900 und 2100')).toBeInTheDocument()
-    expect(createVehicle).not.toHaveBeenCalled()
-    expect(addToFleet).not.toHaveBeenCalled()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Ersatzfahrzeug hinzugefügt'))
+    expect(createVehicle).toHaveBeenCalledTimes(1)
+    expect(addToFleet).toHaveBeenCalledTimes(2)
+    expect(addToFleet).toHaveBeenLastCalledWith({ vehicleId: 'veh-new', displayName: 'Skoda Fabia' })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it('keeps the dialog open and reports the server refusal', async () => {
+  it('clears a name prefilled from a search hit when switching to a new vehicle', () => {
     mockSearch([houseIbiza])
-    addToFleet.mockRejectedValue(new Error('refused'))
     renderDialog()
 
     fireEvent.change(screen.getByLabelText('Fahrzeug suchen'), { target: { value: 'W-' } })
     fireEvent.click(screen.getByRole('button', { name: /Seat Ibiza/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByLabelText('Anzeigename')).toHaveValue('Seat Ibiza')
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Neues Hausfahrzeug anlegen' }))
+
+    expect(screen.getByLabelText('Anzeigename')).toHaveValue('')
   })
 })

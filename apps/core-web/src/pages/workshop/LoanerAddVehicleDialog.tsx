@@ -56,7 +56,7 @@ function VehiclePicker({
     return () => clearTimeout(timer)
   }, [search])
 
-  const { data } = useWorkshopSearch(debouncedSearch)
+  const { data, isFetching } = useWorkshopSearch(debouncedSearch)
   const found = data?.data?.vehicles?.filter((vehicle) => vehicle.id) ?? []
   const selectable = found.filter((vehicle) => !hasCustomerHolder(vehicle))
   const hiddenCount = found.length - selectable.length
@@ -90,7 +90,7 @@ function VehiclePicker({
           {t('loaner.customerVehiclesHidden', { count: hiddenCount })}
         </p>
       ) : null}
-      {debouncedSearch.trim() && selectable.length === 0 ? (
+      {debouncedSearch.trim().length >= 2 && data && !isFetching && selectable.length === 0 ? (
         <p className='text-sm text-muted-foreground'>{t('loaner.noHouseVehicleFound')}</p>
       ) : null}
       {selected ? (
@@ -189,22 +189,22 @@ function useAddLoanerVehicle(onDone: () => void) {
     }
   }
 
-  async function addNewHouseVehicle(house: NewHouseVehicle, displayName: string) {
+  async function createHouseVehicle(house: NewHouseVehicle): Promise<Vehicle | null> {
     try {
-      const created = await createVehicle.mutateAsync({
+      return (await createVehicle.mutateAsync({
         make: house.make.trim(),
         model: house.model.trim(),
         year: parseYear(house.year) ?? 0,
         plate: house.plate.trim() || undefined,
         vin: house.vin.trim() || undefined,
-      })
-      await addToFleet(created.id, displayName || `${house.make} ${house.model}`.trim())
+      })) as Vehicle
     } catch (error) {
       toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+      return null
     }
   }
 
-  return { addToFleet, addNewHouseVehicle, pending: createLoanerVehicle.isPending || createVehicle.isPending }
+  return { addToFleet, createHouseVehicle, pending: createLoanerVehicle.isPending || createVehicle.isPending }
 }
 
 type LoanerAddVehicleDialogProps = {
@@ -229,20 +229,40 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
     onOpenChange(false)
   }
 
-  const { addToFleet, addNewHouseVehicle, pending } = useAddLoanerVehicle(close)
+  const { addToFleet, createHouseVehicle, pending } = useAddLoanerVehicle(close)
 
   function select(vehicle: Vehicle) {
     setSelected(vehicle)
     setDisplayName(displayName.trim() || `${vehicle.make} ${vehicle.model}`.trim())
   }
 
+  function toggleMode() {
+    const autoName = selected ? `${selected.make} ${selected.model}`.trim() : ''
+    if (!creatingNew && displayName.trim() === autoName) setDisplayName('')
+    if (!creatingNew) setSelected(null)
+    setCreatingNew(!creatingNew)
+  }
+
+  async function saveNewHouseVehicle() {
+    if (!isHouseVehicleComplete(house)) {
+      setShowErrors(true)
+      return
+    }
+    const created = await createHouseVehicle(house)
+    if (!created) return
+    // Keep the created vehicle selected so a failed fleet add is retried without creating it twice.
+    const name = displayName.trim() || `${created.make} ${created.model}`.trim()
+    setSelected(created)
+    setDisplayName(name)
+    setCreatingNew(false)
+    setHouse(EMPTY_HOUSE_VEHICLE)
+    setShowErrors(false)
+    await addToFleet(created.id, name)
+  }
+
   function save() {
     if (creatingNew) {
-      if (!isHouseVehicleComplete(house)) {
-        setShowErrors(true)
-        return
-      }
-      void addNewHouseVehicle(house, displayName.trim())
+      void saveNewHouseVehicle()
       return
     }
     if (!selected?.id || !displayName.trim()) {
@@ -276,7 +296,7 @@ export function LoanerAddVehicleDialog({ open, onOpenChange }: LoanerAddVehicleD
           <button
             type='button'
             className='min-h-11 text-sm font-medium text-primary underline-offset-4 hover:underline'
-            onClick={() => setCreatingNew(!creatingNew)}
+            onClick={toggleMode}
           >
             {creatingNew ? t('loaner.newVehicle.backToSearch') : t('loaner.newVehicle.open')}
           </button>

@@ -1421,7 +1421,9 @@ export class LoanerVehiclesService {
     if (vehicle.customer) {
       const { company_name, first_name, last_name } = vehicle.customer;
       throw loanerVehicleCustomerOwnedException(
-        company_name || [first_name, last_name].filter(Boolean).join(' '),
+        company_name ||
+          [first_name, last_name].filter(Boolean).join(' ') ||
+          '–',
       );
     }
   }
