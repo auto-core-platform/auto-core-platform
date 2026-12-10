@@ -8,6 +8,8 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 
+import { BoardPresenceStatus } from '../workshop-board-presence.helpers.js';
+
 // ─── Resources Endpoint DTOs ─────────────────────────────────────────────────
 
 export class WorkshopMechanicDto {
@@ -25,6 +27,15 @@ export class WorkshopMechanicDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  @ApiProperty({ enum: BoardPresenceStatus, enumName: 'BoardPresenceStatus' })
+  presenceStatus!: BoardPresenceStatus;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  presentSince!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: 'YYYY-MM-DD' })
+  leaveUntil!: string | null;
 }
 
 export class WorkshopBayDto {

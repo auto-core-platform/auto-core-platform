@@ -87,6 +87,8 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
           findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
         bay: { findMany: jest.fn().mockResolvedValue([]) },
+        attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+        leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
         prisma as never,
@@ -132,6 +134,8 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       },
       bay: { findMany: jest.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
       prisma as never,

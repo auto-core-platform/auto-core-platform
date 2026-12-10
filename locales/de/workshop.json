@@ -173,6 +173,14 @@
       "byBay": "Nach Hebebühne"
     },
     "unassigned": "Nicht zugewiesen",
+    "presence": {
+      "present": "da seit {{time}}",
+      "paused": "Pause",
+      "atDoctor": "Beim Arzt",
+      "onLeave": "Urlaub bis {{date}}",
+      "notPresent": "noch nicht da",
+      "absentAssigned": "{{name}} ist abwesend ({{status}}). Zugewiesen."
+    },
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },

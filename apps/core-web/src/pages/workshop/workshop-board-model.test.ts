@@ -24,7 +24,7 @@ const order: BoardOrder = {
 describe('workshop-board-model', () => {
   it('builds mechanic and bay assign targets', () => {
     const targets = buildQuickAssignTargets({
-      mechanics: [{ id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC' }],
+      mechanics: [{ id: 'm1', name: 'Alex', isActive: true, sortOrder: 1, role: 'MECHANIC', presenceStatus: 'NOT_PRESENT', presentSince: null, leaveUntil: null }],
       bays: [{ id: 'b1', name: 'Bay 1', isActive: true, sortOrder: 1 }],
     })
     expect(targets).toHaveLength(2)

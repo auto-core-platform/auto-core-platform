@@ -17,6 +17,10 @@ import {
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
 import {
+  loadBoardPresence,
+  type BoardPresence,
+} from './workshop-board-presence.helpers.js';
+import {
   applyBoardHandover,
   assertHandoverConfirmed,
   findRunningBoardWork,
@@ -74,6 +78,13 @@ export class WorkshopBoardService {
       worksAtSite(m.workSchedules, siteId),
     );
 
+    const presence = await loadBoardPresence(
+      this.prisma,
+      tenantId,
+      mechanics.map((m) => m.id),
+      today,
+    );
+
     return {
       mechanics: mechanics.map((m) => ({
         id: m.id,
@@ -81,6 +92,7 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
+        ...(presence.get(m.id) as BoardPresence),
       })),
       bays: bays.map((b) => ({
         id: b.id,

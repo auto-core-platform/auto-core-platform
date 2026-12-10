@@ -12559,6 +12559,8 @@ export interface components {
             data: components["schemas"]["WorkshopSearchDataDto"];
             meta: components["schemas"]["WorkshopSearchMetaDto"];
         };
+        /** @enum {string} */
+        BoardPresenceStatus: "PRESENT" | "PAUSED" | "AT_DOCTOR" | "ON_LEAVE" | "NOT_PRESENT";
         WorkshopMechanicDto: {
             id: string;
             name: string;
@@ -12566,6 +12568,11 @@ export interface components {
             role: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
             isActive: boolean;
             sortOrder: number;
+            presenceStatus: components["schemas"]["BoardPresenceStatus"];
+            /** Format: date-time */
+            presentSince: string | null;
+            /** @description YYYY-MM-DD */
+            leaveUntil: string | null;
         };
         WorkshopBayDto: {
             id: string;

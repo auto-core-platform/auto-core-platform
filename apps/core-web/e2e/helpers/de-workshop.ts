@@ -7,6 +7,7 @@ export const DE_WORKSHOP = {
     viewMode: deWorkshop.board.viewMode,
     unassigned: deWorkshop.board.unassigned,
     reassign: deWorkshop.board.reassign,
+    presence: deWorkshop.board.presence,
     emptyColumn: deWorkshop.board.emptyColumn,
     emptyResources: deWorkshop.board.emptyResources,
     loadError: deWorkshop.board.loadError,

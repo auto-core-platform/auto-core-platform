@@ -1,5 +1,6 @@
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget, BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
+import type { BoardPresence } from './workshop-board-presence'
 import { sortOrdersByScheduledStart } from './workshop-board-schedule'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -10,6 +11,8 @@ export type WorkshopBoardColumnModel = {
   id: string
   label: string
   orders: BoardOrder[]
+  /** Mechanic view only: today's presence of the column's mechanic. */
+  presence?: BoardPresence
 }
 
 export function buildQuickAssignTargets(
@@ -35,7 +38,7 @@ export function buildQuickAssignTargets(
  */
 export function buildWorkshopBoardColumns(
   viewMode: BoardViewMode,
-  resourceList: Array<{ id: string; name: string }>,
+  resourceList: Array<{ id: string; name: string } & Partial<BoardPresence>>,
   orders: BoardOrder[],
   unassignedLabel: string,
   reassignLabel: string,
@@ -48,6 +51,13 @@ export function buildWorkshopBoardColumns(
     id: resource.id,
     label: resource.name,
     orders: sortOrdersByScheduledStart(orders.filter((order) => resourceIdOf(order) === resource.id)),
+    presence: resource.presenceStatus
+      ? {
+          presenceStatus: resource.presenceStatus,
+          presentSince: resource.presentSince ?? null,
+          leaveUntil: resource.leaveUntil ?? null,
+        }
+      : undefined,
   }))
   const unassignedOrders = sortOrdersByScheduledStart(orders.filter((order) => !resourceIdOf(order)))
   const reassignOrders = sortOrdersByScheduledStart(

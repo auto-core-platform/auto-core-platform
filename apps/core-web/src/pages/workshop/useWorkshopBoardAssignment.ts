@@ -9,6 +9,7 @@ import {
   useAssignBoard,
 } from '@/api/workshop'
 import { getErrorCode, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { boardPresenceText, isBoardPresenceAbsent, type BoardPresence } from './workshop-board-presence'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 import type { BoardHandoverRequest } from './BoardHandoverDialog'
 import {
@@ -24,6 +25,8 @@ export type PendingBoardMoves = ReadonlyMap<string, string>
 export interface BoardHandoverContext {
   orders: readonly BoardOrder[]
   mechanicNameById: ReadonlyMap<string, string>
+  /** Today's presence per mechanic id (AUT-1868): assigning to an absent one shows a hint. */
+  presenceByMechanicId?: ReadonlyMap<string, BoardPresence>
 }
 
 interface PendingHandover {
@@ -62,7 +65,7 @@ export function useWorkshopBoardAssignment(
   const [pendingMoves, setPendingMoves] = React.useState<PendingBoardMoves>(new Map())
   const [pendingHandover, setPendingHandover] = React.useState<PendingHandover | null>(null)
   const inFlight = React.useRef(new Set<string>())
-  const { orders, mechanicNameById } = context
+  const { orders, mechanicNameById, presenceByMechanicId } = context
 
   const buildHandoverRequest = React.useCallback(
     (orderId: string, target: BoardAssignmentTarget | null, taskTitles: string[]): BoardHandoverRequest => {
@@ -79,6 +82,7 @@ export function useWorkshopBoardAssignment(
       // One move per card at a time: the second drop would be validated against a board the first has not changed yet.
       if (inFlight.current.has(orderId)) return
       const successMessage = t(getBoardAssignSuccessKey(target, viewMode))
+      const presence = target?.kind === 'mechanic' ? presenceByMechanicId?.get(target.id) : undefined
 
       inFlight.current.add(orderId)
       setPendingMoves((previous) =>
@@ -86,6 +90,15 @@ export function useWorkshopBoardAssignment(
       )
       mutateAsync(payload)
         .then(() => {
+          if (presence && isBoardPresenceAbsent(presence)) {
+            toast.warning(
+              t('board.presence.absentAssigned', {
+                name: target?.label ?? '',
+                status: boardPresenceText(t, presence),
+              }),
+            )
+            return
+          }
           toast.success(successMessage)
         })
         .catch((error: unknown) => {
@@ -110,7 +123,7 @@ export function useWorkshopBoardAssignment(
           })
         })
     },
-    [buildHandoverRequest, mutateAsync, t, viewMode],
+    [buildHandoverRequest, mutateAsync, presenceByMechanicId, t, viewMode],
   )
 
   const assign = React.useCallback(

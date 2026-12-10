@@ -10,7 +10,9 @@ import {
 } from './workshop-board-announcements'
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
-import { workshopBoardColumnClassName } from './workshop-board-column-styles'
+import type { BoardPresence } from './workshop-board-presence'
+import { WorkshopBoardPresenceLine } from './WorkshopBoardPresenceLine'
+import { boardColumnStateClassName } from './workshop-board-column-styles'
 
 function boardColumnTestId(id: string) {
   if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
@@ -21,6 +23,7 @@ function boardColumnTestId(id: string) {
 export function WorkshopBoardColumn({
   id,
   label,
+  presence,
   orders,
   activeId,
   quickAssignTargets,
@@ -31,6 +34,7 @@ export function WorkshopBoardColumn({
 }: {
   id: string
   label: string
+  presence?: BoardPresence
   orders: BoardOrder[]
   activeId: string | null
   quickAssignTargets: BoardAssignmentTarget[]
@@ -47,22 +51,20 @@ export function WorkshopBoardColumn({
 
   const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
+  const onLeave = presence?.presenceStatus === 'ON_LEAVE'
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
     <div
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={`${workshopBoardColumnClassName} ${
-        isReassign
-          ? 'border-2 border-foreground/40'
-          : isOver
-            ? 'border-muted-foreground/60 bg-muted'
-            : 'border-border'
-      }`}
+      className={boardColumnStateClassName({ isReassign, isOver, onLeave })}
     >
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
-        <span className="text-sm font-semibold text-foreground">{label}</span>
+        <div className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-foreground">{label}</span>
+          {presence && <WorkshopBoardPresenceLine presence={presence} />}
+        </div>
         {isReassign && (
           <InfoHint label={t('board.reassign.hintAria')} side="bottom">
             {t('board.reassign.info')}

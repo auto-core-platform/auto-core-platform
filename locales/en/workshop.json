@@ -173,6 +173,14 @@
       "byBay": "By Bay"
     },
     "unassigned": "Unassigned",
+    "presence": {
+      "present": "in since {{time}}",
+      "paused": "On break",
+      "atDoctor": "At doctor",
+      "onLeave": "On leave until {{date}}",
+      "notPresent": "not in yet",
+      "absentAssigned": "{{name}} is absent ({{status}}). Assigned."
+    },
     "loadError": {
       "title": "Could not load board"
     },
