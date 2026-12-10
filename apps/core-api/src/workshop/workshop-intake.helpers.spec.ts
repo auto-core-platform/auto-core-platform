@@ -172,8 +172,31 @@ describe('workshop-intake.helpers', () => {
           { last_name: { contains: 'Doe', mode: 'insensitive' } },
           { company_name: { contains: 'Doe', mode: 'insensitive' } },
           { phone: { contains: 'Doe', mode: 'insensitive' } },
+          { email: { contains: 'Doe', mode: 'insensitive' } },
         ],
       });
+    });
+
+    it.each(['0664 1234567', '06641234567', '+43 664 1234567', '664 1234567'])(
+      'matches phone_digits for %s',
+      (query) => {
+        const where = buildCustomerSearchWhere('tenant-1', query);
+        const digits = query.startsWith('664') ? '6641234567' : '06641234567';
+        expect(where.tenant_id).toBe('tenant-1');
+        expect(where.OR).toEqual(
+          expect.arrayContaining([{ phone_digits: { contains: digits } }]),
+        );
+      },
+    );
+
+    it('searches the email, also partially', () => {
+      const where = buildCustomerSearchWhere('tenant-1', 'max@ex');
+      expect(where.OR).toEqual(
+        expect.arrayContaining([
+          { email: { contains: 'max@ex', mode: 'insensitive' } },
+        ]),
+      );
+      expect(where.tenant_id).toBe('tenant-1');
     });
 
     it('includes id match if query is a uuid', () => {

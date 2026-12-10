@@ -13,6 +13,7 @@ import {
 } from './workshop-order.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
+import { phoneWhere } from '../customer/customer-search-where.js';
 import {
   customerNameTermWhere,
   splitSearchTerms,
@@ -311,6 +312,7 @@ export function buildCustomerSearchWhere(
       query,
     );
   const terms = splitSearchTerms(query);
+  const digitsPhone = phoneWhere(query.trim());
 
   return {
     tenant_id: tenantId,
@@ -320,6 +322,9 @@ export function buildCustomerSearchWhere(
       { last_name: { contains: query, mode: 'insensitive' } },
       { company_name: { contains: query, mode: 'insensitive' } },
       { phone: { contains: query, mode: 'insensitive' } },
+      { email: { contains: query, mode: 'insensitive' } },
+      // AUT-1958: `0664 …`, `06641234567` and `+43 664 …` share the `phone_digits` key.
+      ...(digitsPhone ? [digitsPhone] : []),
       // Multi-word queries: every word must match a name column, in any order.
       ...(terms.length > 1 ? [{ AND: terms.map(customerNameTermWhere) }] : []),
     ],
