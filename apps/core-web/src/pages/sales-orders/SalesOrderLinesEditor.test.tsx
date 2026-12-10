@@ -76,7 +76,7 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
 
   it('is editable only while no invoice exists', () => {
     expect(isSalesOrderEditable({ status: 'DRAFT', invoice: null })).toBe(true)
-    expect(isSalesOrderEditable({ status: 'CONFIRMED', invoice: { id: 'i', invoice_number: 'R1' } })).toBe(false)
+    expect(isSalesOrderEditable({ status: 'CONFIRMED', invoice: { id: 'i', invoice_number: 'R1', status: 'ISSUED' } })).toBe(false)
     expect(isSalesOrderEditable({ status: 'INVOICED', invoice: null })).toBe(false)
   })
 
@@ -84,6 +84,7 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
     expect(
       toItemsPayload({
         customer_id: 'cust-1',
+        vehicle_id: '',
         notes: 'stale',
         items: [{ order_item_id: 'l1', description: 'Öl', quantity: 3, unit_price: 9.5 }],
       }),
