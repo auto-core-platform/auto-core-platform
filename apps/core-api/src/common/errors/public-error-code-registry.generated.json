@@ -3482,6 +3482,13 @@
       "public": true,
       "params": []
     },
+    "VENDOR_ACCOUNT_NUMBER_TAKEN": {
+      "public": true,
+      "params": [
+        "existingVendorId",
+        "existingVendorName"
+      ]
+    },
     "VENDOR_BIC_INVALID": {
       "public": true,
       "params": []

@@ -3962,6 +3962,56 @@
         ]
       }
     },
+    "/api/vendors/duplicates": {
+      "get": {
+        "operationId": "VendorController_findDuplicates",
+        "parameters": [
+          {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VendorDuplicateCandidateDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
     "/api/vendors/{id}": {
       "get": {
         "operationId": "VendorController_findOne",
@@ -32986,6 +33036,36 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "VendorDuplicateCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "matchedOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "name",
+                "email"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accountNumber",
+          "matchedOn"
         ]
       },
       "UpdateVendorDto": {

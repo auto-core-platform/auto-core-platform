@@ -1181,6 +1181,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vendors of the tenant with the same name or email (AUT-1833) */
+        get: operations["VendorController_findDuplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendors/{id}": {
         parameters: {
             query?: never;
@@ -10100,6 +10117,12 @@ export interface components {
         VendorCursorPageResponseDto: {
             data: components["schemas"]["VendorResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        VendorDuplicateCandidateDto: {
+            id: string;
+            name: string;
+            accountNumber: string;
+            matchedOn: ("name" | "email")[];
         };
         UpdateVendorDto: Record<string, never>;
         VendorArticleCatalogItemDto: {
@@ -22199,6 +22222,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    VendorController_findDuplicates: {
+        parameters: {
+            query?: {
+                email?: string;
+                excludeId?: string;
+                name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDuplicateCandidateDto"][];
                 };
             };
         };
