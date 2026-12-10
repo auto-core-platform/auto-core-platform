@@ -108,6 +108,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
   })
 
   test('WHEN a valid reservation is shown THEN no expired badge appears', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     await mockCommon(page)
     await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, reservedVehicle(isoDay(3))))
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/${VEHICLE_ID}`)
@@ -117,6 +118,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     await page.getByTestId('stock-reservation-summary').scrollIntoViewIfNeeded()
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'reservation-valid-detail-de-375')
+    expect(errors).toEqual([])
   })
 
   test('WHEN a reservation is changed THEN it asks first and then saves the new customer', async ({ page }, testInfo) => {
@@ -134,6 +136,8 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
           reserved_for_customer_id: otherCustomer.id,
           reserved_for_customer: { id: otherCustomer.id, first_name: 'Max', last_name: 'Muster', company_name: null },
           reserved_until: body.reserved_until,
+          reservation_note: body.reservation_note,
+          reservation_deposit: body.reservation_deposit === null ? null : Number(body.reservation_deposit).toFixed(2),
           reservation_history: [
             {
               id: 'h-2', occurred_at: new Date().toISOString(), event: 'RESERVATION_CHANGED', actor_email: 'anna@example.com',
@@ -155,6 +159,8 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
 
     await confirm.getByRole('button', { name: t.confirm.change.action }).click()
     const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel(t.note)).toHaveValue('Finanzierung in Prüfung')
+    await expect(dialog.getByLabel(t.deposit)).toHaveValue('500')
     await dialog.getByRole('combobox').click()
     await page.getByText('Max Muster', { exact: true }).click()
     await dialog.getByRole('button', { name: t.save }).click()
@@ -162,9 +168,15 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     const summary = page.getByTestId('stock-reservation-summary')
     await expect(summary).toContainText('Max Muster bis')
     await expect(summary).not.toContainText('Susi Sorglos')
+    await expect(summary).toContainText('Finanzierung in Prüfung')
+    await expect(summary).toContainText('500,00')
     await expect(page.getByTestId('stock-reservation-history')).toContainText('Umreserviert von Susi Sorglos auf Max Muster')
     expect(patches).toHaveLength(1)
-    expect(patches[0]).toMatchObject({ reserved_for_customer_id: otherCustomer.id })
+    expect(patches[0]).toMatchObject({
+      reserved_for_customer_id: otherCustomer.id,
+      reservation_note: 'Finanzierung in Prüfung',
+      reservation_deposit: 500,
+    })
     await summary.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'reservation-changed-de-375')
     expect(errors).toEqual([])

@@ -41,6 +41,7 @@ import {
   defaultReservationUntil,
   formatReservationDay,
   isReservationExpired,
+  reservationDay,
   reservedByName,
   reservedCustomerName,
 } from './stock-reservation'
@@ -48,22 +49,30 @@ import { toReservedCustomer } from './reserved-customer'
 
 type Confirm = 'change' | 'release' | null
 
+function depositText(deposit: VehicleStockDetail['reservation_deposit']): string {
+  if (deposit == null || Number(deposit) === 0) return ''
+  return String(Number(deposit)).replace('.', ',')
+}
+
 function ReservationDialog({
   open,
   onOpenChange,
   pending,
   onSubmit,
+  initial,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   pending: boolean
   onSubmit: (patch: PatchVehicleStockInput) => Promise<boolean>
+  /** The current reservation when re-reserving, so only what changes has to be edited. */
+  initial: VehicleStockDetail | null
 }) {
   const { t } = useTranslation('vehicleStock')
-  const [customer, setCustomer] = useState<Customer | null>(null)
-  const [until, setUntil] = useState(() => defaultReservationUntil(new Date()))
-  const [note, setNote] = useState('')
-  const [deposit, setDeposit] = useState('')
+  const [customer, setCustomer] = useState<Customer | null>(() => (initial ? toReservedCustomer(initial) : null))
+  const [until, setUntil] = useState(() => reservationDay(initial?.reserved_until) ?? defaultReservationUntil(new Date()))
+  const [note, setNote] = useState(initial?.reservation_note ?? '')
+  const [deposit, setDeposit] = useState(() => depositText(initial?.reservation_deposit))
   const depositValue = deposit.trim() === '' ? null : Number(deposit.replace(',', '.'))
   const depositInvalid = depositValue !== null && (!Number.isFinite(depositValue) || depositValue < 0)
 
@@ -304,7 +313,14 @@ export function StockReservation({
       </div>
       <ReservationHistory entries={vehicle.reservation_history ?? []} />
       <ReservationConfirm kind={confirm} onCancel={() => setConfirm(null)} onConfirm={confirmed} />
-      <ReservationDialog key={formKey} open={formOpen} onOpenChange={setFormOpen} pending={reserving} onSubmit={reserve} />
+      <ReservationDialog
+        key={formKey}
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        pending={reserving}
+        onSubmit={reserve}
+        initial={reserved ? vehicle : null}
+      />
     </div>
   )
 }
