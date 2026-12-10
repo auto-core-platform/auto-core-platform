@@ -133,7 +133,11 @@ test.describe('Page content on a phone (AUT-752)', () => {
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
       await expect(page.getByText('BRK-0001')).toBeVisible()
 
-      for (const table of await page.locator('main table').all()) {
+      // AUT-1977: the labor table gives way to mechanic cards on narrow screens, so only visible tables are checked.
+      await expect(page.getByTestId('kpi-mechanic-cards')).toBeVisible()
+      const tables = await page.locator('main table:visible').all()
+      expect(tables.length, 'the parts table stays visible').toBeGreaterThan(0)
+      for (const table of tables) {
         // ui/table wraps every table in its own focusable scroll region.
         const scroller = table.locator('xpath=ancestor::*[@role="region"][1]')
         const box = await scroller.evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))
