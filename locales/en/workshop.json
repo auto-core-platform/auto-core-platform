@@ -2175,7 +2175,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created. If the vehicle already has an open order, “Add to order” appends the request as a note, closes it and releases the hold.",
     "type": "Type",
     "slot": "Slot",
     "holdUntil": "Held until",
@@ -2202,7 +2202,14 @@
     "empty": "No open requests",
     "loadFailed": "Could not load requests",
     "acceptFailed": "Accept failed",
-    "rejectFailed": "Reject failed"
+    "rejectFailed": "Reject failed",
+    "openOrder": "Open order {{orderNumber}}",
+    "openOrderOn": "Open order {{orderNumber}} on {{date}}",
+    "attach": "Add to order",
+    "attachTitle": "Add to order?",
+    "attachConfirm": "Add",
+    "attached": "Added to order {{orderNumber}}",
+    "openOrderAction": "Open order"
   },
   "estimateGate": {
     "title": "Estimate {{number}} not approved",

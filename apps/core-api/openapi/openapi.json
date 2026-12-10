@@ -61900,6 +61900,26 @@
           }
         }
       },
+      "BookingRequestOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "scheduledStartAt"
+        ]
+      },
       "BookingRequestListItemDto": {
         "type": "object",
         "properties": {
@@ -61942,6 +61962,16 @@
           },
           "holdExpiresAt": {
             "type": "string"
+          },
+          "openOrder": {
+            "nullable": true,
+            "description": "Live workshop order of the requested plate at this site, if any.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BookingRequestOpenOrderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -61956,7 +61986,8 @@
           "bayName",
           "slotStartAt",
           "slotEndAt",
-          "holdExpiresAt"
+          "holdExpiresAt",
+          "openOrder"
         ]
       },
       "BookingRequestListResponseDto": {
@@ -61983,6 +62014,10 @@
           "vehicleId": {
             "type": "string",
             "description": "Existing vehicle; matched by plate or created when omitted."
+          },
+          "attachToOrderId": {
+            "type": "string",
+            "description": "Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released."
           }
         }
       },

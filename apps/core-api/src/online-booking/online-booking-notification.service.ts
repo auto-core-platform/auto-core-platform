@@ -105,19 +105,27 @@ export class OnlineBookingNotificationService {
   /** The request is `ACCEPTED` and was verified by OTP; its time is the one staff finally confirmed. */
   async enqueueAcceptedInTx(
     tx: Prisma.TransactionClient,
-    input: { tenantId: string; siteId: string; requestId: string },
+    input: {
+      tenantId: string;
+      siteId: string;
+      requestId: string;
+      /** Attached to an existing order: its appointment replaces the requested slot in the mail. */
+      startAt?: Date | null;
+    },
   ): Promise<OnlineBookingEmailResult> {
     return this.enqueueInTx(tx, input, {
       eventType: NotificationEventType.ONLINE_BOOKING_ACCEPTED,
       statuses: [WorkshopBookingRequestStatus.ACCEPTED],
       render: (row, locale, recipient) => {
-        if (!row.scheduled_start_at) return null;
+        const startAt =
+          input.startAt === undefined ? row.scheduled_start_at : input.startAt;
+        if (!startAt) return null;
         return renderOnlineBookingAcceptedEmail({
           recipientEmail: recipient,
           locale,
           workshop: workshopFacts(row),
           appointmentTypeName: row.appointment_type.name,
-          startAt: row.scheduled_start_at,
+          startAt,
           timeZone: row.site.timezone,
         });
       },

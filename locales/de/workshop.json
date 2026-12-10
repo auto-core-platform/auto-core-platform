@@ -2175,7 +2175,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt. Hat das Fahrzeug schon einen offenen Auftrag, hängt „Zum Auftrag hinzufügen“ den Wunsch als Notiz an, schließt die Anfrage und gibt die Reservierung frei.",
     "type": "Terminart",
     "slot": "Termin",
     "holdUntil": "Reserviert bis",
@@ -2202,7 +2202,14 @@
     "empty": "Keine offenen Anfragen",
     "loadFailed": "Anfragen konnten nicht geladen werden",
     "acceptFailed": "Annehmen fehlgeschlagen",
-    "rejectFailed": "Ablehnen fehlgeschlagen"
+    "rejectFailed": "Ablehnen fehlgeschlagen",
+    "openOrder": "Offener Auftrag {{orderNumber}}",
+    "openOrderOn": "Offener Auftrag {{orderNumber}} am {{date}}",
+    "attach": "Zum Auftrag hinzufügen",
+    "attachTitle": "Zum Auftrag hinzufügen?",
+    "attachConfirm": "Hinzufügen",
+    "attached": "Zu Auftrag {{orderNumber}} hinzugefügt",
+    "openOrderAction": "Auftrag öffnen"
   },
   "estimateGate": {
     "title": "KVA {{number}} nicht freigegeben",

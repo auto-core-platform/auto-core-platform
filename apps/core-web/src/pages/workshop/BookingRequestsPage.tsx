@@ -41,7 +41,8 @@ import {
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
-import { getErrorMessage } from '@/lib/error-utils'
+import { OpenOrderNotice, orderHref } from '@/components/workshop/BookingRequestOpenOrder'
+import { getErrorBody, getErrorCode, getErrorMessage, VEHICLE_HAS_ACTIVE_ORDER_CODE } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
 export function bookingRequestLabel(request: Pick<BookingRequestItem, 'customerName' | 'plate' | 'slotStartAt'>): string {
@@ -91,13 +92,14 @@ function RequestCard({
           </div>
           {request.message ? <dd className="break-words">{request.message}</dd> : null}
         </dl>
+        {request.openOrder ? <OpenOrderNotice order={request.openOrder} /> : null}
         <div className="flex flex-wrap gap-2">
           <RegistryActionByIdButton
             {...shared}
             actionId={bookingRequestActionId(ENTITY_ACTION_IDS.bookingRequestAccept, request.id)}
             variant="default"
             className="max-md:min-h-11"
-            label={t('bookingRequests.accept')}
+            label={request.openOrder ? t('bookingRequests.attach') : t('bookingRequests.accept')}
           />
           <RegistryActionByIdButton
             {...shared}
@@ -110,6 +112,13 @@ function RequestCard({
       </CardContent>
     </Card>
   )
+}
+
+/** A 409 for a vehicle with a live order keeps the order one click away. */
+function activeOrderToastOptions(error: unknown, label: string, navigate: (to: string) => void) {
+  const orderId = getErrorBody(error)?.orderId
+  if (getErrorCode(error) !== VEHICLE_HAS_ACTIVE_ORDER_CODE || !orderId) return undefined
+  return { action: { label, onClick: () => navigate(orderHref(orderId)) } }
 }
 
 type RequestItem = NonNullable<ReturnType<typeof useBookingRequests>['data']>[number]
@@ -221,16 +230,18 @@ function AcceptDialog({
   onConfirm: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const openOrder = target?.openOrder ?? null
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
+          <DialogTitle>{openOrder ? t('bookingRequests.attachTitle') : t('bookingRequests.acceptTitle')}</DialogTitle>
           <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
           <p aria-hidden="true" className="text-sm font-medium">
             {target ? bookingRequestLabel(target) : ''}
           </p>
         </DialogHeader>
+        {openOrder ? <OpenOrderNotice order={openOrder} /> : null}
         {candidates.length > 0 ? (
           <CandidatePicker candidates={candidates} selectedId={selectedId} onSelect={onSelect} />
         ) : null}
@@ -243,7 +254,11 @@ function AcceptDialog({
             disabled={pending || (candidates.length > 0 && selectedId === null)}
             onClick={onConfirm}
           >
-            {candidates.length > 0 ? t('bookingRequests.candidateConfirm') : t('bookingRequests.acceptConfirm')}
+            {candidates.length > 0
+              ? t('bookingRequests.candidateConfirm')
+              : openOrder
+                ? t('bookingRequests.attachConfirm')
+                : t('bookingRequests.acceptConfirm')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -354,10 +369,17 @@ export default function BookingRequestsPage() {
   const confirmAccept = async () => {
     if (!acceptTarget) return
     try {
+      const attachTo = acceptTarget.openOrder
       await accept.mutateAsync(
-        customerId ? { id: acceptTarget.id, data: { customerId } } : { id: acceptTarget.id },
+        customerId
+          ? { id: acceptTarget.id, data: { customerId } }
+          : attachTo
+            ? { id: acceptTarget.id, data: { attachToOrderId: attachTo.id } }
+            : { id: acceptTarget.id },
       )
-      toast.success(t('bookingRequests.accepted'))
+      toast.success(
+        attachTo ? t('bookingRequests.attached', { orderNumber: attachTo.orderNumber }) : t('bookingRequests.accepted'),
+      )
       closeAccept()
     } catch (error: unknown) {
       const found = getCustomerCandidates(error)
@@ -366,7 +388,7 @@ export default function BookingRequestsPage() {
         setCustomerId(null)
         return
       }
-      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')))
+      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')), activeOrderToastOptions(error, t('bookingRequests.openOrderAction'), navigate))
       closeAccept()
     }
   }
