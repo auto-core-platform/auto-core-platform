@@ -90,6 +90,12 @@ async function openOrder(
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return-cost-preview`), (route) =>
     route.fulfill(json(costPreview)),
   )
+  for (const action of ['no-show', 'cancel']) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/${action}`), (route) => {
+      state.returned = true
+      return route.fulfill(json({ id: BOOKING_ID, status: action === 'cancel' ? 'CANCELLED' : 'NO_SHOW' }, 201))
+    })
+  }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return`), (route) => {
     if (options.returnStatus && options.returnStatus >= 400) return route.fulfill(json({ message: 'Rückgabe fehlgeschlagen' }, options.returnStatus))
     state.returned = true
@@ -139,6 +145,26 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
     await expect(notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('order-open-loaner-reserved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test.describe('reserved loaner actions', () => {
+    const cases = [
+      { action: 'no-show', open: DE_WORKSHOP.orderHeader.loanerOpenNoShow, confirm: 'Nicht erschienen' },
+      { action: 'cancel', open: DE_WORKSHOP.orderHeader.loanerOpenCancel, confirm: 'Buchung stornieren' },
+    ]
+    for (const { action, open, confirm } of cases) {
+      test(`${action} from the notice removes the notice`, async ({ page }, testInfo) => {
+        const errors = collectBrowserErrors(page)
+        await page.setViewportSize({ width: 375, height: 800 })
+        await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
+        const notice = page.getByTestId('order-open-loaner-notice')
+        await notice.getByRole('button', { name: open }).click()
+        await page.getByRole('alertdialog').getByRole('button', { name: confirm }).click()
+        await expect(notice).toHaveCount(0)
+        expect(errors).toEqual([])
+        await testInfo.attach(`order-open-loaner-${action}-done-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
   })
 
   test('a failed return keeps the dialog and the notice', async ({ page }, testInfo) => {

@@ -367,7 +367,7 @@ describe('GlobalSearch context actions', () => {
       },
       isLoading: false,
     } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
-    const onReturnRequest = vi.fn()
+    const onReturnRequest = vi.fn(() => true)
     const unsubscribe = onLoanerReturnRequest(onReturnRequest)
     mockNavigate.mockClear()
 

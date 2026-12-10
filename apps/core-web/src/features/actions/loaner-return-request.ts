@@ -1,4 +1,5 @@
-type Listener = (bookingId: string) => void
+/** Returns true when this order shows the booking and took the request. */
+type Listener = (bookingId: string) => boolean
 
 const listeners = new Set<Listener>()
 
@@ -8,9 +9,7 @@ export function onLoanerReturnRequest(listener: Listener): () => void {
   return () => listeners.delete(listener)
 }
 
-/** Asks the open work order to show its return dialog; false when no order is open, so the caller can navigate. */
+/** Asks the open work order to show its return dialog; false when no open order handles it, so the caller navigates. */
 export function requestLoanerReturn(bookingId: string): boolean {
-  if (listeners.size === 0) return false
-  listeners.forEach((listener) => listener(bookingId))
-  return true
+  return [...listeners].map((listener) => listener(bookingId)).some(Boolean)
 }
