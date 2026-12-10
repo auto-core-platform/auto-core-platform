@@ -513,6 +513,16 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {{page}} of {{pageCount}}",
+    "openOrder": "Open order {{number}} ({{status}})",
+    "addToOrder": "Add to order",
+    "addSelected": "Add selected ({{count}})",
+    "selectRow": "Select {{title}}",
+    "selectAll": "Select all eligible",
+    "added": "Added to order.",
+    "addedCount_one": "{{count}} task added.",
+    "addedCount_other": "{{count}} tasks added.",
+    "addFailed": "Task could not be added.",
+    "addFailedCount": "{{count}} not added.",
     "summaryTitle": "By campaign",
     "total": "Results: {{count}}",
     "noRef": "No code",
@@ -543,6 +553,49 @@
       "today": "Due today",
       "in_one": "In {{count}} day",
       "in_other": "In {{count}} days"
+    }
+  },
+  "followUp": {
+    "title": "Follow up",
+    "action": "Follow up",
+    "outcome": "Result",
+    "outcomePlaceholder": "Select result",
+    "note": "Note",
+    "followUpOn": "Resubmit on",
+    "followUpOnPast": "The day must not be in the past.",
+    "saveSuccess": "Follow-up saved.",
+    "saveError": "Could not save the follow-up.",
+    "resubmission": "Resubmit {{date}}",
+    "workOrder": "Order {{number}}",
+    "workOrderDated": "Order {{number}} · appointment {{date}}",
+    "filterLabel": "Status",
+    "filterAria": "Filter by status",
+    "columns": {
+      "stand": "Status"
+    },
+    "stand": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done"
+    },
+    "filter": {
+      "ACTIVE": "Open and in progress",
+      "OPEN": "Open",
+      "IN_PROGRESS": "In progress",
+      "DONE": "Done",
+      "ALL": "All"
+    },
+    "outcomes": {
+      "REACHED": "Reached",
+      "NO_ANSWER": "Not reached",
+      "APPOINTMENT_BOOKED": "Appointment booked",
+      "DECLINED": "Not interested"
+    },
+    "history": {
+      "title": "History",
+      "loading": "Loading history.",
+      "error": "Could not load history.",
+      "empty": "No entry yet."
     }
   },
   "customerContact": {

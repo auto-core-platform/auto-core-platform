@@ -556,6 +556,35 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
     });
 
+    it("AUT-1884: WHEN the order came from an online request THEN the header shows origin, date, type, message and vehicle details", () => {
+      setupDefaultMocks({
+        ...baseOrder,
+        onlineBookingRequest: {
+          receivedAt: "2026-12-05T09:30:00.000Z",
+          appointmentTypeName: "§57a-Begutachtung",
+          message: "Bitte bis Freitag",
+          vehicleLabel: "Skoda Octavia 2019",
+        },
+      });
+      renderComponent();
+
+      const badge = within(screen.getByRole("banner")).getByTestId(
+        "order-online-request",
+      );
+      expect(badge).toHaveTextContent(/Online-Anfrage vom/);
+      expect(badge).toHaveTextContent("Terminart: §57a-Begutachtung");
+      expect(badge).toHaveTextContent("Kundennachricht: Bitte bis Freitag");
+      expect(badge).toHaveTextContent(
+        "Kundenangabe Fahrzeug: Skoda Octavia 2019",
+      );
+    });
+
+    it("AUT-1884: WHEN the order has no online request THEN no origin badge is shown", () => {
+      renderComponent();
+
+      expect(screen.queryByTestId("order-online-request")).not.toBeInTheDocument();
+    });
+
     it("puts Jobkarte drucken in the header and keeps invoice actions out of it", () => {
       renderComponent();
 

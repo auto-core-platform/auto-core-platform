@@ -167,6 +167,11 @@
     "title": "Workshop Board",
     "description": "Drag & drop orders to assign mechanics and bays.",
     "loading": "Loading board…",
+    "day": {
+      "previous": "Previous day",
+      "today": "Today",
+      "next": "Next day"
+    },
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
@@ -800,6 +805,10 @@
     "notSet": "Not set",
     "unassigned": "Unassigned",
     "loanerUntil": "Loaner: {{label}} until {{date}}",
+    "onlineRequest": "Online request from {{date}}",
+    "onlineRequestType": "Appointment type: {{type}}",
+    "onlineRequestMessage": "Customer message: {{message}}",
+    "onlineRequestVehicle": "Customer's vehicle details: {{vehicle}}",
     "printJobCard": "Print job card",
     "startCheckIn": "Vehicle check-in",
     "orderInfo": "Order info",
@@ -1029,6 +1038,9 @@
       "unassigned": "No bay",
       "dayBooked": "{{hours}} booked",
       "inactiveBay": "inactive"
+    },
+    "dayView": {
+      "days": "Days of the week"
     },
     "cell": {
       "closed": "Closed",

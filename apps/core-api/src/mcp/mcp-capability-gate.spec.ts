@@ -41,7 +41,7 @@ describe('MCP capability gate (AUT-913)', () => {
         expect(JSON.stringify(result.content)).toContain(
           'CAPABILITY_UNAVAILABLE',
         );
-        expect(harness.vehicles.getPickerlDueData).not.toHaveBeenCalled();
+        expect(harness.vehicles.getPickerlDuePage).not.toHaveBeenCalled();
         expect(harness.nova.calculate).not.toHaveBeenCalled();
       },
     );
