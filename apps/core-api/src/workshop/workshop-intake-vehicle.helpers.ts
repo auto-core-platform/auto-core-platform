@@ -237,6 +237,31 @@ function matchConflict(customer: EmailMatchCandidate): ConflictException {
   });
 }
 
+/** An email owner with the same name is reused; another name needs an explicit choice (AUT-1943). */
+async function resolveEmailOwner(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  dto: RegisterIntakeDto,
+): Promise<{ existingId?: string; email: string | undefined }> {
+  if (!dto.email) {
+    return { email: dto.email };
+  }
+  const owner = await prisma.customer.findFirst({
+    where: { tenant_id: tenantId, email: dto.email },
+  });
+  if (!owner) {
+    return { email: dto.email };
+  }
+  if (dto.createNewCustomer) {
+    // The email is unique per tenant: the new customer is created without it.
+    return { email: undefined };
+  }
+  if (isSameCustomerName(owner, dto)) {
+    return { existingId: owner.id, email: dto.email };
+  }
+  throw matchConflict(owner);
+}
+
 export async function computeCustomerId(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
@@ -252,22 +277,11 @@ export async function computeCustomerId(
     return dto.customerId;
   }
 
-  let email = dto.email;
-  if (dto.email) {
-    const existingCustomer = await prisma.customer.findFirst({
-      where: { tenant_id: tenantId, email: dto.email },
-    });
-    if (existingCustomer) {
-      if (dto.createNewCustomer) {
-        // The email is unique per tenant: the new customer is created without it.
-        email = undefined;
-      } else if (isSameCustomerName(existingCustomer, dto)) {
-        return existingCustomer.id;
-      } else {
-        throw matchConflict(existingCustomer);
-      }
-    }
+  const emailStep = await resolveEmailOwner(prisma, tenantId, dto);
+  if (emailStep.existingId) {
+    return emailStep.existingId;
   }
+  const email = emailStep.email;
 
   if (!dto.createNewCustomer) {
     const match = await findIntakeCustomerMatch(prisma, tenantId, dto);

@@ -24,6 +24,13 @@ describe('Workshop Intake Module (e2e)', () => {
   let techAuthToken: string;
   let basePrisma: PrismaService;
   let prisma: PrismaService;
+
+  const registerPoster =
+    (body: Record<string, unknown>) => (extra: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/workshop/register')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...body, ...extra });
   let customerId: string;
   let vehicleId: string;
   let tenantId: string;
@@ -668,11 +675,7 @@ describe('Workshop Intake Module (e2e)', () => {
       email: 'aut1943-max@example.at',
       phone: '0699 1111111',
     };
-    const post = (extra: Record<string, unknown>) =>
-      request(app.getHttpServer())
-        .post('/api/workshop/register')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ ...body, ...extra });
+    const post = registerPoster(body);
 
     const conflict = await post({}).expect(409);
     expect(conflict.body).toMatchObject({
@@ -710,11 +713,7 @@ describe('Workshop Intake Module (e2e)', () => {
       email: 'aut1945-erwin-2@example.at',
       phone: '0664 7654321',
     };
-    const post = (extra: Record<string, unknown>) =>
-      request(app.getHttpServer())
-        .post('/api/workshop/register')
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ ...body, ...extra });
+    const post = registerPoster(body);
 
     const conflict = await post({}).expect(409);
     expect(conflict.body).toMatchObject({
