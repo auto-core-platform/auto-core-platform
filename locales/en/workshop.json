@@ -911,18 +911,17 @@
     }
   },
   "estimateSend": {
-    "title": "Send version {{version}} to customer?",
+    "title": "Hand over version {{version}}?",
     "description": "Sending freezes the job as a snapshot. Later job changes apply only after a new version.",
     "recipient": "Recipient:",
     "validity": "Validity:",
     "validityValue": "valid 14 days from send",
-    "notifyEmail": "Send by email to customer",
     "emailMissing": "Customer email is missing for email send.",
-    "recordOnly": "Send is recorded on the job only. No email is sent.",
     "emailConfirmed": "The customer provided this email for job communication.",
     "cancel": "Cancel",
+    "sendEmail": "Send by email",
+    "printHandOver": "Print and hand over",
     "sending": "Sending…",
-    "send": "Send",
     "genericError": "Could not send estimate.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
@@ -1602,6 +1601,11 @@
     "reviseAndSend": "Send revised estimate",
     "versionDraftSubline": "Draft · not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
+    "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
+    "sentChannel": {
+      "EMAIL": "by email",
+      "IN_PERSON": "in person"
+    },
     "gross": "Gross {{amount}}",
     "preview": "(preview)",
     "sendDisabledTitle": "Customer send is not available right now",
@@ -1633,7 +1637,7 @@
       "decisionRecorded": "Confirmation recorded for version {{version}}",
       "noticeRecorded": "Customer notice recorded",
       "sentWithEmail": "Version {{version}} sent; customer email is being sent",
-      "sent": "Version {{version}} sent",
+      "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed"
     },
