@@ -6,6 +6,7 @@ import type { components } from './generated/openapi'
 export type VehicleNotice = components['schemas']['VehicleNoticeResponseDto']
 export type VehicleNoticesResponse = components['schemas']['VehicleNoticesResponseDto']
 export type OpenVehicleNoticesResponse = components['schemas']['OpenVehicleNoticesResponseDto']
+export type OpenNoticeMakeOption = components['schemas']['OpenVehicleNoticeMakeDto']
 type CreateVehicleNoticeDto = components['schemas']['CreateVehicleNoticeDto']
 type UpdateVehicleNoticeDto = components['schemas']['UpdateVehicleNoticeDto']
 export type ResolveVehicleNoticeDto = components['schemas']['ResolveVehicleNoticeDto']
@@ -29,6 +30,7 @@ export const vehicleNoticeKeys = {
   forVehicle: (vehicleId: string) => [...vehicleNoticeKeys.all, 'vehicle', vehicleId] as const,
   list: (vehicleId: string, status?: 'OPEN') => [...vehicleNoticeKeys.forVehicle(vehicleId), status ?? 'all'] as const,
   open: (filters: OpenNoticeFilters) => [...vehicleNoticeKeys.all, 'open', filters] as const,
+  openMakes: () => [...vehicleNoticeKeys.all, 'open-makes'] as const,
 }
 
 const requestNotice = requestVehicleJson
@@ -65,6 +67,20 @@ export function useOpenVehicleNotices(filters: OpenNoticeFilters) {
       )
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+export function useOpenNoticeMakes() {
+  return useQuery<OpenNoticeMakeOption[]>({
+    queryKey: vehicleNoticeKeys.openMakes(),
+    queryFn: async () =>
+      (
+        await requestNotice<{ data: OpenNoticeMakeOption[] }>(
+          '/api/vehicle-notices/open/makes',
+          {},
+          'Failed to fetch open campaign makes',
+        )
+      ).data,
   })
 }
 

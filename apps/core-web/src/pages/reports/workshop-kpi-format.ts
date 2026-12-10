@@ -1,4 +1,8 @@
+import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
+
+/** Row key the API gives to invoiced work without a mechanic. */
+export const KPI_UNASSIGNED_ROW_KEY = 'unassigned'
 
 export function number(value: string | null | undefined, suffix = '', missing = '—'): string {
   return value == null
@@ -24,4 +28,18 @@ export function dateDaysAgo(days: number): string {
   const date = new Date()
   date.setDate(date.getDate() - days)
   return localIsoDate(date)
+}
+
+/**
+ * Splits a report into body rows and the period sum. With week/month grouping the period itself labels each row.
+ * With exactly one period the sum is not repeated; the single row shows the sum's figures (the backend counts
+ * distinct orders there, a period row counts one order per invoice) under the period's label.
+ */
+export function splitKpiRows(report: WorkshopKpiReport): { rows: WorkshopKpiReport['data']; totals: WorkshopKpiReport['totals'] | null; periodGrouped: boolean } {
+  const periodGrouped = report.meta.groupBy !== 'mechanic'
+  if (periodGrouped && report.data.length === 1) {
+    const [only] = report.data
+    return { rows: [{ ...report.totals, key: only.key, period: only.period }], totals: null, periodGrouped }
+  }
+  return { rows: report.data, totals: report.totals, periodGrouped }
 }

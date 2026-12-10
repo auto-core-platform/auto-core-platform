@@ -6,6 +6,9 @@ import type { RegisterIntakePayload } from '../../api/types'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+/** A required text field counts as filled only with non-blank content. */
+const isFilled = (value: string | undefined) => Boolean(value?.trim())
+
 function EmailField({ invalid, registration }: { invalid: boolean; registration: UseFormRegisterReturn }) {
     const { t } = useTranslation('workshop')
     return (
@@ -37,7 +40,7 @@ function NameField({ name, register, errors, required }: {
                 id={name}
                 aria-invalid={Boolean(errors[name])}
                 aria-describedby={errors[name] ? `${name}-error` : undefined}
-                {...register(name, { required })}
+                {...register(name, { validate: required ? isFilled : undefined })}
             />
             {errors[name] && <span id={`${name}-error`} className="text-destructive text-xs">{t('quickRegister.required')}</span>}
         </div>

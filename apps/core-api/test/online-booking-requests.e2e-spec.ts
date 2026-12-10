@@ -8,6 +8,7 @@ import {
   type OnlineBookingOtpMessage,
 } from '../src/online-booking/online-booking-otp.js';
 import { AuthService } from '../src/auth/auth.service.js';
+import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
 import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
@@ -236,9 +237,26 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     expect(code).toMatch(/^\d{6}$/);
     expect(await holdCount()).toBe(0);
 
-    const res = await verify(requestId, slot, 'key-scenario-one', code).expect(
-      200,
+    const emit = jest.spyOn(
+      app.get(DashboardRealtimeService),
+      'emitEntityUpdated',
     );
+    let res: request.Response;
+    try {
+      res = await verify(requestId, slot, 'key-scenario-one', code).expect(200);
+      // AUT-1885: a new hold reaches open lists without a reload.
+      expect(emit).toHaveBeenCalledWith(
+        tenantId,
+        expect.objectContaining({
+          type: 'WORKSHOP_BOOKING_REQUEST',
+          action: 'CREATED',
+          entityId: requestId,
+          status: 'HELD',
+        }),
+      );
+    } finally {
+      emit.mockRestore();
+    }
     expect(res.body).toMatchObject({
       requestId,
       status: 'HELD',

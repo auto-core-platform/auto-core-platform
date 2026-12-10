@@ -10,6 +10,7 @@ import {
   draftVersionRow,
   HARNESS_ESTIMATE_ID,
   HARNESS_ORDER_ID,
+  HARNESS_TENANT_ID,
   HARNESS_VERSION_ID,
   laborLineOrder,
   readyAtLegalEntity,
@@ -185,6 +186,11 @@ describe('WorkshopEstimateService characterization', () => {
 
       expect(result.status).toBe(WorkshopEstimateStatus.SENT);
       expect(harness.tx.workshopEstimateVersion.updateMany).toHaveBeenCalled();
+      expect(harness.tx.workshopEstimateVersion.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sent_by_user_id: 'user-1' }),
+        }),
+      );
       expect(harness.pdf.requestGeneration).toHaveBeenCalledTimes(1);
       expect(harness.wakeUps.enqueueWakeUp).not.toHaveBeenCalled();
     });
@@ -254,7 +260,7 @@ describe('WorkshopEstimateService characterization', () => {
       const { service, tx } = buildWorkshopEstimateServiceHarness();
       tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
       tx.workshopEstimateVersion.findMany.mockResolvedValue([
-        { id: HARNESS_VERSION_ID, version: 1 },
+        { id: HARNESS_VERSION_ID, version: 1, sent_at: null, sent_channel: null, sent_by_user: null },
       ]);
       tx.notificationOutbox.findMany.mockResolvedValue([]);
 
@@ -262,6 +268,37 @@ describe('WorkshopEstimateService characterization', () => {
 
       expect(result).toEqual({ data: [] });
       expect(tx.workshopEstimateVersion.findMany).toHaveBeenCalled();
+    });
+
+    it('records a version sent without email, with its sender, scoped to the tenant', async () => {
+      const { service, tx } = buildWorkshopEstimateServiceHarness();
+      tx.workshopOrder.findFirst.mockResolvedValue(laborLineOrder());
+      tx.workshopEstimateVersion.findMany.mockResolvedValue([
+        {
+          id: HARNESS_VERSION_ID,
+          version: 2,
+          sent_at: new Date('2026-12-06T07:16:00.000Z'),
+          sent_channel: 'IN_PERSON',
+          sent_by_user: { firstName: 'Anna', lastName: 'Berger' },
+        },
+      ]);
+      tx.notificationOutbox.findMany.mockResolvedValue([]);
+
+      const result = await service.listCommunicationsForOrder(HARNESS_ORDER_ID);
+
+      expect(result.data).toEqual([
+        expect.objectContaining({
+          kind: 'ESTIMATE_HANDOVER',
+          version: 2,
+          occurred_at: '2026-12-06T07:16:00.000Z',
+          actor_name: 'Anna Berger',
+        }),
+      ]);
+      expect(tx.workshopEstimateVersion.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: HARNESS_TENANT_ID }),
+        }),
+      );
     });
   });
 });

@@ -90,9 +90,13 @@ export function IntakeDashboard() {
       <QuickRegisterDialog
         open={isRegisterOpen}
         onOpenChange={setIsRegisterOpen}
-        defaultVin={search.length === 17 ? search : undefined}
         customer={registerCustomer}
+        searchTerm={search}
         onUseExistingVehicle={setSelectedVehicle}
+        onRegistered={({ plate, ...vehicle }) => {
+          if (plate) setSearch(plate)
+          setSelectedVehicle(vehicle)
+        }}
       />
 
       {selectedVehicle && (
