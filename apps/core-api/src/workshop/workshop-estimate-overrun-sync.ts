@@ -99,17 +99,15 @@ async function detectOverrunForOrder(
   );
 }
 
-/**
- * Compares the order with the approved baseline: records the first detection and keeps the stored state in step
- * with the live warning.
- */
-export async function applyOverrunState(
-  prisma: PrismaService,
-  tenantId: string,
-  baseline: { id: string; snapshot: Prisma.JsonValue },
+/** The live overrun warning of an order against its approved baseline, and the gross total of the order now. */
+export function evaluateOverrun(
+  baseline: { snapshot: Prisma.JsonValue },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
-): Promise<void> {
+): {
+  warning: WorkshopEstimateOverrunWarning | null;
+  currentGross: Prisma.Decimal;
+} {
   const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
   const currentLines = buildWorkshopEstimateLines(
     collectEstimateSourceLines(order.tasks),
@@ -122,6 +120,25 @@ export async function applyOverrunState(
     currentLines,
     thresholdPct,
   });
+  return { warning, currentGross: sumGross(currentLines) };
+}
+
+/**
+ * Compares the order with the approved baseline: records the first detection and keeps the stored state in step
+ * with the live warning.
+ */
+export async function applyOverrunState(
+  prisma: PrismaService,
+  tenantId: string,
+  baseline: { id: string; snapshot: Prisma.JsonValue },
+  order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
+  thresholdPct: string,
+): Promise<void> {
+  const { warning, currentGross } = evaluateOverrun(
+    baseline,
+    order,
+    thresholdPct,
+  );
   if (warning) {
     await recordFirstDetection(prisma, tenantId, baseline.id, warning);
   }
@@ -130,7 +147,7 @@ export async function applyOverrunState(
     tenantId,
     baseline.id,
     warning,
-    sumGross(currentLines),
+    currentGross,
   );
 }
 

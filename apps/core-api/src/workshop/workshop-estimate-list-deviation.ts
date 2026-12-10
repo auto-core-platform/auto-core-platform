@@ -1,4 +1,8 @@
-import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import {
+  Prisma,
+  WorkshopEstimateStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildWorkshopEstimateLines,
@@ -38,7 +42,10 @@ export async function findDeviatingVersionIds(
       tenant_id: scope.tenantId,
       version: {
         status: WorkshopEstimateStatus.APPROVED,
-        estimate: { site_id: scope.siteId },
+        estimate: {
+          site_id: scope.siteId,
+          workshop_order: { status: { not: WorkshopOrderStatus.INVOICED } },
+        },
       },
       total_over_threshold: true,
       OR: [
@@ -121,12 +128,18 @@ export async function loadEstimateDeviations(
       site_id: scope.siteId,
       id: { in: approved.map((row) => row.estimate.workshop_order_id) },
     },
-    select: { id: true, ...ORDER_LINES_SELECT },
+    select: { id: true, status: true, ...ORDER_LINES_SELECT },
   });
   const byId = new Map(orderRows.map((order) => [order.id, order]));
   for (const row of approved) {
     const order = byId.get(row.estimate.workshop_order_id);
-    if (!order || !row.total_gross) continue;
+    // An invoiced order is no longer open: neither the filter nor the chip report it.
+    if (
+      !order ||
+      !row.total_gross ||
+      order.status === WorkshopOrderStatus.INVOICED
+    )
+      continue;
     const currentGross = buildWorkshopEstimateLines(
       collectEstimateSourceLines(order.tasks),
     ).reduce(

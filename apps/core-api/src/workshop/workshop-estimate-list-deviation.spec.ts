@@ -2,6 +2,7 @@ import {
   Prisma,
   WorkshopEstimateStatus,
   WorkshopLineItemType,
+  WorkshopOrderStatus,
 } from '@prisma/client';
 import {
   computeEstimateDeviation,
@@ -181,7 +182,10 @@ describe('findDeviatingVersionIds', () => {
           tenant_id: 'tenant-1',
           version: {
             status: WorkshopEstimateStatus.APPROVED,
-            estimate: { site_id: 'site-1' },
+            estimate: {
+              site_id: 'site-1',
+              workshop_order: { status: { not: WorkshopOrderStatus.INVOICED } },
+            },
           },
           total_over_threshold: true,
           OR: [

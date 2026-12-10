@@ -24,7 +24,7 @@ export function EstimateDeviationCell({ row }: { row: Pick<EstimateListRow, 'cur
     <span className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1" data-testid="estimate-deviation-cell">
       <span className={cn(row.deviates && 'font-medium text-destructive')}>
         {formatEstimateMoney(row.current_total_gross)}
-        {row.deviation_pct == null ? null : <span className="ml-1 text-muted-foreground">{formatEstimateDeviation(row.deviation_pct)}</span>}
+        {row.deviation_pct == null ? null : <span className="ml-1 whitespace-nowrap text-muted-foreground">{formatEstimateDeviation(row.deviation_pct)}</span>}
       </span>
       {row.deviates ? <StatusBadge status="OVERDUE" label={t('estimateList.filters.deviating')} /> : null}
     </span>
