@@ -32,9 +32,9 @@ export class WorkshopMechanicDto {
     required: false,
     example: 7.7,
     description:
-      "Net working hours of today from the mechanic's schedule; 0 on a day off, null without a usable schedule.",
+      "Net working hours of the board day (default today) from the mechanic's schedule; 0 on a day off, null without a usable schedule.",
   })
-  targetHoursToday?: number | null;
+  targetHoursOnDay?: number | null;
 }
 
 export class WorkshopBayDto {
@@ -198,9 +198,9 @@ export class BoardOrderDto {
     required: false,
     example: 1.5,
     description:
-      "Share of the LABOR hours that falls on today, by the capacity grid's day rule (future orders 0, multi-day orders their share, overdue orders carried over).",
+      "Share of the LABOR hours that falls on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).",
   })
-  plannedLaborHoursToday?: number;
+  plannedLaborHoursOnDay?: number;
 
   @ApiProperty({ type: [BoardTaskDto] })
   tasks!: BoardTaskDto[];

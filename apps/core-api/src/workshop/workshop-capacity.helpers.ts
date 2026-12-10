@@ -308,11 +308,11 @@ function sumPlannedLaborHours(
 }
 
 /**
- * LABOR hours of an order that fall on `week.today`, by the capacity grid's own day rule
- * (`toCapacityOrderRows`): future orders count 0, multi-day orders their share, overdue active
- * orders are carried over to today. Like the grid, a SCHEDULED order without a start counts nothing.
+ * LABOR hours of an order that fall on `day`, by the capacity grid's own day rule
+ * (`toCapacityOrderRows`): later orders count 0, multi-day orders their share, overdue active
+ * orders are carried over to today (only when `day` is today). Like the grid, a SCHEDULED order without a start counts nothing.
  */
-export function plannedLaborHoursToday(
+export function plannedLaborHoursOnDay(
   order: {
     id: string;
     order_number: string;
@@ -329,6 +329,7 @@ export function plannedLaborHoursToday(
     }[];
   },
   week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
+  day: string,
 ): number {
   if (order.scheduled_start_at === null && order.status === 'SCHEDULED') {
     return 0;
@@ -343,7 +344,7 @@ export function plannedLaborHoursToday(
           .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) })),
       })),
     },
-    { ...week, dates: [week.today] },
+    { ...week, dates: [day] },
   );
   return roundHours(
     rows.reduce((sum, row) => sum.plus(row.plannedLaborHours), ZERO),

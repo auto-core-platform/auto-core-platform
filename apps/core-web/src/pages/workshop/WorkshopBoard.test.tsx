@@ -567,7 +567,7 @@ describe('WorkshopBoard', () => {
     expect(document.querySelector('[data-dnd-grip-handle]')).not.toBeNull()
   })
   describe('column workload (AUT-1867)', () => {
-    const loadOrder = (id: string, mechanicId: string | null, plannedLaborHoursToday: number) => ({
+    const loadOrder = (id: string, mechanicId: string | null, plannedLaborHoursOnDay: number) => ({
       id,
       orderNumber: `WO-${id}`,
       status: 'INTAKE',
@@ -577,8 +577,8 @@ describe('WorkshopBoard', () => {
       bayId: null,
       stagingLocationId: null,
       partsStatus: 'NO_PARTS',
-      plannedLaborHours: plannedLaborHoursToday,
-      plannedLaborHoursToday,
+      plannedLaborHours: plannedLaborHoursOnDay,
+      plannedLaborHoursOnDay,
       tasks: [],
       createdAt: '2026-04-27T00:00:00.000Z',
       updatedAt: '2026-04-27T00:00:00.000Z',
@@ -591,9 +591,9 @@ describe('WorkshopBoard', () => {
       ['empty column shows 0 of the target', 7.7, [], 'm1', fill(loadText.ratio, { planned: '0', target: '7,7' }), false],
       ['unknown target shows only the planned hours', null, [4], 'm1', fill(loadText.plannedOnly, { planned: '4' }), false],
       ['work on a day off is overload', 0, [1], 'm1', fill(loadText.ratio, { planned: '1', target: '0' }), true],
-    ])('%s', (_name, targetHoursToday, hours, columnId, text, overloaded) => {
+    ])('%s', (_name, targetHoursOnDay, hours, columnId, text, overloaded) => {
       ;(workshopApi.useWorkshopResources as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
-        data: { mechanics: [{ id: 'm1', name: 'Lukas', targetHoursToday }], bays: [] },
+        data: { mechanics: [{ id: 'm1', name: 'Lukas', targetHoursOnDay }], bays: [] },
         isLoading: false,
       })
       ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({

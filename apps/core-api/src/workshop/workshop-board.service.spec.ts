@@ -40,7 +40,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
     order_number: 'WO-2026-0003',
     status: 'INTAKE',
     customer: null,
-    vehicle: { id: 'v1', make: 'Skoda', model: 'Octavia', year: 2020, plate: null },
+    vehicle: {
+      id: 'v1',
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2020,
+      plate: null,
+    },
     mechanic_id: null,
     bay_id: null,
     staging_location_id: null,
@@ -51,9 +57,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns the scheduled window and keeps the tenant/site scope', async () => {
     const { service, findMany } = build(
-      jest.fn().mockResolvedValue([
-        { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
-      ]),
+      jest
+        .fn()
+        .mockResolvedValue([
+          { ...baseOrder, scheduled_start_at: start, scheduled_end_at: end },
+        ]),
     );
 
     const result = await service.getBoardActive();
@@ -70,9 +78,11 @@ describe('WorkshopBoardService.getBoardActive', () => {
 
   it('returns null for unplanned orders', async () => {
     const { service } = build(
-      jest.fn().mockResolvedValue([
-        { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
-      ]),
+      jest
+        .fn()
+        .mockResolvedValue([
+          { ...baseOrder, scheduled_start_at: null, scheduled_end_at: null },
+        ]),
     );
 
     const result = await service.getBoardActive();
@@ -82,10 +92,64 @@ describe('WorkshopBoardService.getBoardActive', () => {
       scheduledEndAt: null,
     });
   });
+
+  describe('day filter (Europe/Vienna)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('keeps on-floor, unplanned and overdue orders but drops appointments after the day', async () => {
+      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      await service.getBoardActive('2026-12-06');
+
+      const where = findMany.mock.calls[0][0].where;
+      expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+      // 2026-12-07 00:00 Vienna (CET) is 2026-12-06T23:00:00Z.
+      expect(where.OR).toEqual([
+        { status: { not: 'SCHEDULED' } },
+        { scheduled_start_at: null },
+        { scheduled_start_at: { lt: new Date('2026-12-06T23:00:00.000Z') } },
+      ]);
+    });
+
+    it('uses the summer-time offset for the day boundary', async () => {
+      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      await service.getBoardActive('2026-07-10');
+
+      const where = findMany.mock.calls[0][0].where;
+      expect(where.OR[2]).toEqual({
+        scheduled_start_at: { lt: new Date('2026-07-10T22:00:00.000Z') },
+      });
+    });
+
+    it('defaults to today in Vienna, not in UTC', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T23:30:00.000Z') });
+      const { service, findMany } = build(jest.fn().mockResolvedValue([]));
+      await service.getBoardActive();
+
+      // 23:30Z on the 6th is already the 7th in Vienna, so the cut-off is the start of the 8th.
+      expect(findMany.mock.calls[0][0].where.OR[2]).toEqual({
+        scheduled_start_at: { lt: new Date('2026-12-07T23:00:00.000Z') },
+      });
+    });
+
+    it('rejects a calendar-impossible date', async () => {
+      const { service, findMany } = build(jest.fn());
+      await expect(service.getBoardActive('2026-02-31')).rejects.toThrow(
+        'valid YYYY-MM-DD',
+      );
+      expect(findMany).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
-  it.each(['WORKSHOP_MANAGER', 'SALES', 'ACCOUNTING', 'APPRENTICE', 'DETAILER', 'OTHER'])(
+  it.each([
+    'WORKSHOP_MANAGER',
+    'SALES',
+    'ACCOUNTING',
+    'APPRENTICE',
+    'DETAILER',
+    'OTHER',
+  ])(
     'lists only active MECHANIC rows of the tenant, never %s staff',
     async () => {
       const findMany = jest.fn().mockResolvedValue([
@@ -261,7 +325,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
 
     const result = await service(prisma).getBoardResources();
 
-    expect(result.mechanics.map((m) => [m.id, m.targetHoursToday])).toEqual([
+    expect(result.mechanics.map((m) => [m.id, m.targetHoursOnDay])).toEqual([
       ['works', 7.7],
       ['off', 0],
       ['none', null],
@@ -282,7 +346,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
   });
 });
 
-describe('WorkshopBoardService plannedLaborHoursToday (AUT-1867, capacity day rule)', () => {
+describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day rule)', () => {
   // Wed 2026-12-09 10:00 Vienna; only the clock is faked, promises keep working.
   const NOW = new Date('2026-12-09T09:00:00.000Z');
   beforeEach(() => {
@@ -345,13 +409,15 @@ describe('WorkshopBoardService plannedLaborHoursToday (AUT-1867, capacity day ru
   });
 
   it.each([
-    ['planned for a future day counts 0 today', { start: '2026-12-11T07:00:00.000Z', end: '2026-12-11T11:00:00.000Z', hours: 8, status: 'SCHEDULED' }, 0, 8],
-    ['single-day order today counts fully', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-09T11:00:00.000Z', hours: 4 }, 4, 4],
-    ['multi-day order counts only its share of today', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-11T15:00:00.000Z', hours: 15 }, 5, 15],
-    ['overdue active order is carried over to today', { start: '2026-12-07T07:00:00.000Z', end: '2026-12-07T11:00:00.000Z', hours: 3 }, 3, 3],
-    ['SCHEDULED order without a start counts nothing', { start: null, hours: 6, status: 'SCHEDULED' }, 0, 6],
-    ['order on the floor without a start counts today', { start: null, hours: 2, status: 'INTAKE' }, 2, 2],
-  ])('%s', async (_name, over, today, total) => {
+    ['planned for a future day counts 0 today', { start: '2026-12-11T07:00:00.000Z', end: '2026-12-11T11:00:00.000Z', hours: 8, status: 'SCHEDULED' }, 0, 8, undefined],
+    ['single-day order today counts fully', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-09T11:00:00.000Z', hours: 4 }, 4, 4, undefined],
+    ['multi-day order counts only its share of today', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-11T15:00:00.000Z', hours: 15 }, 5, 15, undefined],
+    ['overdue active order is carried over to today', { start: '2026-12-07T07:00:00.000Z', end: '2026-12-07T11:00:00.000Z', hours: 3 }, 3, 3, undefined],
+    ['SCHEDULED order without a start counts nothing', { start: null, hours: 6, status: 'SCHEDULED' }, 0, 6, undefined],
+    ['order on the floor without a start counts today', { start: null, hours: 2, status: 'INTAKE' }, 2, 2, undefined],
+    ['a later board day gets only its share of a multi-day order', { start: '2026-12-09T07:00:00.000Z', end: '2026-12-11T15:00:00.000Z', hours: 15 }, 5, 15, '2026-12-11'],
+    ['an overdue order is not carried over to a later board day', { start: '2026-12-07T07:00:00.000Z', end: '2026-12-07T11:00:00.000Z', hours: 3 }, 0, 3, '2026-12-11'],
+  ])('%s', async (_name, over, today, total, date) => {
     const prisma = {
       workshopOrder: { findMany: jest.fn().mockResolvedValue([order('o1', over)]) },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
@@ -365,14 +431,46 @@ describe('WorkshopBoardService plannedLaborHoursToday (AUT-1867, capacity day ru
       SETTINGS as never,
     );
 
-    const result = await service.getBoardActive();
+    const result = await service.getBoardActive(date);
 
     expect(result.data[0]).toMatchObject({
-      plannedLaborHoursToday: today,
+      plannedLaborHoursOnDay: today,
       plannedLaborHours: total,
     });
     expect(prisma.workshopHoliday.findMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', site_id: 'site-1' },
     });
+  });
+});
+
+describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
+  it('takes the target hours from the weekday of the requested board day', async () => {
+    // 2026-12-12 is a Saturday (ISO weekday 6), 2026-12-11 a Friday (5).
+    const days = [
+      { weekday: 5, is_working: true, start_time: '07:00', end_time: '15:00', break_minutes: 30 },
+      { weekday: 6, is_working: false, start_time: null, end_time: null, break_minutes: 0 },
+    ];
+    const prisma = {
+      employee: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'm1', name: 'm1', role: 'MECHANIC', is_active: true, sort_order: 0, workSchedules: [{ site_id: null, days }] },
+        ]),
+      },
+      site: { findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }) },
+      bay: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new WorkshopBoardService(
+      prisma as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      SETTINGS as never,
+    );
+
+    const friday = await service.getBoardResources('2026-12-11');
+    const saturday = await service.getBoardResources('2026-12-12');
+
+    expect(friday.mechanics[0].targetHoursOnDay).toBe(7.5);
+    expect(saturday.mechanics[0].targetHoursOnDay).toBe(0);
+    await expect(service.getBoardResources('2026-13-40')).rejects.toThrow('date must be a valid');
   });
 });

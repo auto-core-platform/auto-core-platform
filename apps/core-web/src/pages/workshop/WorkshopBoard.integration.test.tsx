@@ -46,7 +46,7 @@ describe('WorkshopBoard integration', () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString()
 
-      if (url === '/api/workshop/resources') {
+      if (url.startsWith('/api/workshop/resources')) {
         return jsonResponse({
           mechanics: [
             { id: 'mech-1', name: 'EmployeeMech', role: 'MECHANIC', isActive: true, sortOrder: 1 },
@@ -56,7 +56,7 @@ describe('WorkshopBoard integration', () => {
         })
       }
 
-      if (url === '/api/workshop/board/active') {
+      if (url.startsWith('/api/workshop/board/active')) {
         if (boardGate) return boardGate
         return jsonResponse({
           data: [

@@ -1,5 +1,6 @@
 import {
   Inject,
+  BadRequestException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -19,10 +20,16 @@ import {
 } from './workshop-board-assign.helpers.js';
 import {
   plannedLaborHoursOf,
-  plannedLaborHoursToday,
+  plannedLaborHoursOnDay,
 } from './workshop-capacity.helpers.js';
 import { effectiveHours } from './workshop-planner.hours.js';
-import { formatLocalDate } from './workshop-planner.time.js';
+import {
+  addIsoDays,
+  formatLocalDate,
+  isValidIsoDate,
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from './workshop-planner.time.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
   applyBoardHandover,
@@ -37,6 +44,14 @@ const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.IN_PROGRESS,
 ];
 
+const BOARD_TIME_ZONE = 'Europe/Vienna';
+
+/** UTC instant at which the day after `isoDate` starts in the board time zone. */
+function endOfBoardDayUtc(isoDate: string): Date {
+  const { year, month, day } = parseLocalDate(addIsoDays(isoDate, 1));
+  return zonedWallClockToUtc(BOARD_TIME_ZONE, year, month, day, 0, 0);
+}
+
 @Injectable()
 export class WorkshopBoardService {
   constructor(
@@ -49,13 +64,19 @@ export class WorkshopBoardService {
     private readonly settingsService: WorkshopSettingsService,
   ) {}
 
-  async getBoardResources() {
+  async getBoardResources(date?: string) {
+    if (date !== undefined && !isValidIsoDate(date)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
-    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    // Schedule version and weekday of the viewed board day (default today).
+    const today = date
+      ? new Date(`${date}T00:00:00.000Z`)
+      : await resolveSiteToday(this.prisma, tenantId, siteId);
     const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -91,7 +112,7 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
-        targetHoursToday: targetHoursForDay(m.workSchedules, today),
+        targetHoursOnDay: targetHoursForDay(m.workSchedules, today),
       })),
       bays: bays.map((b) => ({
         id: b.id,
@@ -102,7 +123,16 @@ export class WorkshopBoardService {
     };
   }
 
-  async getBoardActive() {
+  /**
+   * Orders for one board day: appointments up to the end of that day (today and overdue), everything already on the
+   * floor and unplanned orders. Later appointments are left out.
+   */
+  async getBoardActive(date?: string) {
+    const day = date ?? formatLocalDate(new Date(), BOARD_TIME_ZONE);
+    if (!isValidIsoDate(day)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
+    const dayEnd = endOfBoardDayUtc(day);
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
@@ -114,6 +144,11 @@ export class WorkshopBoardService {
         tenant_id: tenantId,
         site_id: siteId,
         status: { in: ACTIVE_ORDER_STATUSES },
+        OR: [
+          { status: { not: WorkshopOrderStatus.SCHEDULED } },
+          { scheduled_start_at: null },
+          { scheduled_start_at: { lt: dayEnd } },
+        ],
       },
       include: {
         customer: true,
@@ -248,7 +283,7 @@ export class WorkshopBoardService {
         stagingLocationId: order.staging_location_id,
         partsStatus,
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
-        plannedLaborHoursToday: plannedLaborHoursToday(order, week),
+        plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,

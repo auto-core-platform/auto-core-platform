@@ -12,10 +12,10 @@ export type WorkshopBoardLoad = {
 
 /** Today's planned LABOR hours (backend share of today, same day rule as the capacity grid) against the mechanic's target hours today. */
 export function computeBoardLoad(
-  orders: Pick<BoardOrder, 'plannedLaborHoursToday'>[],
+  orders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[],
   targetHours: number | null | undefined,
 ): WorkshopBoardLoad {
-  const plannedHours = orders.reduce((sum, order) => sum + (order.plannedLaborHoursToday ?? 0), 0)
+  const plannedHours = orders.reduce((sum, order) => sum + (order.plannedLaborHoursOnDay ?? 0), 0)
   const target = targetHours ?? null
   const overloadHours = target === null ? 0 : Math.max(0, Math.round((plannedHours - target) * 100) / 100)
   const isOverloaded = overloadHours > 0

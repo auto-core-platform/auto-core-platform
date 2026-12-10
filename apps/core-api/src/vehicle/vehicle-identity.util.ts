@@ -53,15 +53,28 @@ export function stripVehicleIdentityResolutionState<
   T extends {
     identity_resolution_generation?: string | null;
     identity_resolution_token?: string | null;
+    pickerl_record_month_idx?: number | null;
+    pickerl_forced_unknown?: boolean;
+    pickerl_due_idx_legacy?: number | null;
+    pickerl_due_idx_kfg42?: number | null;
   },
 >(vehicle: T) {
   const {
     identity_resolution_generation: identityResolutionGeneration,
     identity_resolution_token: identityResolutionToken,
+    // AUT-1820: internal Pickerl due state, never part of a vehicle response.
+    pickerl_record_month_idx: pickerlRecordMonthIdx,
+    pickerl_forced_unknown: pickerlForcedUnknown,
+    pickerl_due_idx_legacy: pickerlDueIdxLegacy,
+    pickerl_due_idx_kfg42: pickerlDueIdxKfg42,
     ...publicVehicle
   } = vehicle;
   void identityResolutionGeneration;
   void identityResolutionToken;
+  void pickerlRecordMonthIdx;
+  void pickerlForcedUnknown;
+  void pickerlDueIdxLegacy;
+  void pickerlDueIdxKfg42;
   return publicVehicle;
 }
 
