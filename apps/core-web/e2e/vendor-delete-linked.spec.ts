@@ -14,6 +14,9 @@ async function mockVendors(page: Page, deleteStatus: number) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+    route.fulfill(json(createMockListResponse([]))),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/capped-count'), (route) =>
     route.fulfill(json({ count: 2, capped: false })),
   )
