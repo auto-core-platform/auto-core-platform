@@ -1,6 +1,6 @@
 import type { RegisterIntakePayload } from '../../api/types'
 
-const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/i
+const VIN_PATTERN = /^(?=.*\d)[A-HJ-NPR-Z0-9]{17}$/i
 const PLATE_PATTERN = /^(?=.*\d)[A-ZÄÖÜ]{1,3}[ -]?\d{1,5}[ -]?[A-ZÄÖÜ]{0,3}$/i
 const NAME_PATTERN = /^[\p{L}][\p{L} '-]*$/u
 

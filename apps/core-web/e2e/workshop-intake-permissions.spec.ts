@@ -82,4 +82,26 @@ test.describe('AUT-1959: Annahme ohne Schreibrecht', () => {
       await testInfo.attach(`aut-1949-quick-register-prefill-${label}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('AUT-1949: WHEN reopened after another search THEN the new term shows and old input is gone', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await open(page, ['customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create'])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { vehicles: [], customers: [] } }) }),
+    )
+    const search = page.getByPlaceholder('FIN, Kennzeichen, Kunde')
+    await search.fill('WVWZZZ1KZAW000777')
+    await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
+    await expect(page.locator('#vin')).toHaveValue('WVWZZZ1KZAW000777')
+    await page.locator('#make').fill('Opel')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#vin')).toBeHidden()
+    await search.fill('W-777NEU')
+    await page.getByRole('button', { name: 'Neues Fahrzeug anlegen' }).click()
+    await expect(page.locator('#plate')).toHaveValue('W-777NEU')
+    await expect(page.locator('#vin')).toHaveValue('')
+    await expect(page.locator('#make')).toHaveValue('')
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-1949-quick-register-reopen-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
