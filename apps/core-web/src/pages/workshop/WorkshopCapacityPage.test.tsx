@@ -20,7 +20,7 @@ vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
+vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 
 const dayDefinitions = [
   { date: '2026-10-12', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
@@ -217,10 +217,6 @@ describe('WorkshopCapacityPage', () => {
       ],
       isLoading: false,
     } as unknown as ReturnType<typeof sitesApi.useMySites>)
-    vi.mocked(sitesApi.useSetActiveSite).mockReturnValue({
-      mutate: vi.fn(),
-      isPending: false,
-    } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
     mockCapacity({})
     session.role = 'ADMIN'
     mockHolidays(1)
@@ -239,7 +235,7 @@ describe('WorkshopCapacityPage', () => {
   ])('AUT-1908: WHEN ?week=%s is in the URL THEN the week %s is requested', (param, expected) => {
     renderPage(`/workshop/capacity?week=${param}`)
 
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(expected)
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(expected, undefined)
   })
 
   it('AUT-1908: WHEN the next week is clicked THEN ?week= is written and "this week" clears it', () => {
@@ -247,7 +243,7 @@ describe('WorkshopCapacityPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
     expect(screen.getByTestId('location-search')).toHaveTextContent('?week=2026-10-19')
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
     expect(screen.getByTestId('location-search')).toBeEmptyDOMElement()
@@ -469,13 +465,13 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.previousWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-12')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-12', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined)
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined, undefined)
   })
 
   it('marks carried-over orders on today: overdue when scheduled, occupied when on the floor', () => {
@@ -544,6 +540,46 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getByRole('combobox', { name: cap.page.switchSite })).toBeInTheDocument()
   })
 
+  it('AUT-1910: WHEN another site is viewed THEN it is requested for that site, the week is kept and the active site is not changed', () => {
+    renderPage('/?siteId=site-second')
+    fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
+
+    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)).toEqual(['2026-10-19', 'site-second'])
+    expect(screen.getByTestId('capacity-view-site-note')).toHaveTextContent('Second site')
+  })
+
+  it('AUT-1910: WHEN another site is viewed THEN order chips are not links and the free-slot search is hidden', () => {
+    renderPage('/?siteId=site-second')
+
+    expect(screen.getByText('WO-CAP-1')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /WO-CAP-1/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: cap.slots.title })).not.toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN the active site is shown THEN order chips link to the order and the free-slot search is offered', () => {
+    renderPage()
+
+    expect(screen.getByRole('link', { name: /WO-CAP-1/ })).toHaveAttribute('href', '/workshop/orders/order-1')
+    expect(screen.getByRole('heading', { name: cap.slots.title })).toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN another site without bays is viewed THEN no bay settings link is offered', () => {
+    mockCapacity({ data: buildWeek([]) })
+    renderPage('/?siteId=site-second')
+
+    expect(screen.getByText(cap.page.noBays)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: cap.page.openBaySettings })).not.toBeInTheDocument()
+  })
+
+  it.each(['/?siteId=site-main', '/?siteId=foreign'])(
+    'AUT-1910: WHEN the url is %s THEN the active site is shown without a note',
+    (entry) => {
+      renderPage(entry)
+      expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
+      expect(screen.queryByTestId('capacity-view-site-note')).not.toBeInTheDocument()
+    },
+  )
+
   it('explains when the active site has no bays yet', () => {
     mockCapacity({ data: buildWeek([]) })
     renderPage()
@@ -585,6 +621,13 @@ describe('WorkshopCapacityPage', () => {
 
     expect(screen.getByTestId('holidays-missing')).toHaveTextContent('Für 2026 sind keine Feiertage hinterlegt')
     expect(screen.getByRole('link', { name: deHr.leave.bookingSheet.holidaysSetup })).toHaveAttribute('href', '/settings/hours')
+  })
+
+  it('AUT-1910: WHEN another site is viewed THEN the active-site holidays hint is not shown', () => {
+    mockHolidays(0)
+    renderPage('/workshop/capacity?siteId=site-second')
+
+    expect(screen.queryByTestId('holidays-missing')).not.toBeInTheDocument()
   })
 
   it('AUT-1913: WHEN holidays exist THEN no hint shows', () => {
