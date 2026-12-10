@@ -291,6 +291,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'STOCK_LOCATION_NOT_STOCKABLE',
   // AUT-1486: part request quantity cap. The request dialog shows the message at the quantity field.
   'PART_REQUEST_QTY_TOO_LARGE',
+  'PICKERL_FOLLOW_UP_IN_PAST',
   // AUT-1543: purchase invoice caps. The bill form shows the message at the line.
   'PURCHASE_INVOICE_QTY_TOO_LARGE',
   'PURCHASE_INVOICE_UNIT_PRICE_TOO_LARGE',
@@ -365,6 +366,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy.
   'ESTIMATE_APPROVAL_NOT_FOUND',
   'ESTIMATE_APPROVAL_UNAVAILABLE',
+  'ESTIMATE_APPROVAL_EXPIRED',
+  'ESTIMATE_APPROVAL_SUPERSEDED',
   'ESTIMATE_NOT_DECIDABLE',
   'ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE',
   'ESTIMATE_APPROVAL_RATE_LIMITED',

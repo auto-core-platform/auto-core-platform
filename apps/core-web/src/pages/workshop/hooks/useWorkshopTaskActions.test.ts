@@ -5,6 +5,7 @@ import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 
+vi.mock('./useFocusTaskPositionSearch', () => ({ useFocusTaskPositionSearch: vi.fn() }))
 vi.mock('@/api/workshop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop')>()
   return {

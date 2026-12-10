@@ -152,6 +152,27 @@ describe('work order estimate registry actions', () => {
     ])
   })
 
+  it('drops the revise-and-send and notice actions once a sent version covers the current total', () => {
+    const coveredRecord = makeRecord({
+      estimate: makeEstimate(
+        [makeVersion({ status: 'APPROVED' }), makeVersion({ id: 'v2', version: 2, status: 'SENT', total_gross: '260.00' })],
+        { overrun_warning: makeOverrun() },
+      ),
+    })
+    const ids = visibleIds('ADMIN', coveredRecord)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun)
+  })
+
+  it.each([
+    ['SCHEDULED', true],
+    ['COMPLETED', false],
+  ])('offers estimate creation on a %s order: %s', (orderStatus, offered) => {
+    const ids = visibleIds('OWNER', makeRecord({ orderStatus }))
+    expect(ids.includes(ENTITY_ACTION_IDS.workOrderCreateEstimate)).toBe(offered)
+  })
+
   it('keeps only PDF download on a locked or invoiced order', () => {
     const lockedRecord = makeRecord({
       orderStatus: 'INVOICED',

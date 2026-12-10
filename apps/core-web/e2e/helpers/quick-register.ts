@@ -6,6 +6,7 @@ type QuickRegisterLabels = {
   plate: string
   make: string
   model: string
+  year: string
   firstName: string
   lastName: string
   email: string
@@ -58,6 +59,7 @@ export function shopFormValues(labels: QuickRegisterLabels, withEmail: boolean) 
     [labels.plate]: 'W-NEU2',
     [labels.make]: 'Fiat',
     [labels.model]: 'Punto',
+    [labels.year]: '2012',
     [labels.firstName]: 'Susanne',
     [labels.lastName]: 'Andere',
     ...(withEmail ? { [labels.email]: 'max@example.at' } : {}),

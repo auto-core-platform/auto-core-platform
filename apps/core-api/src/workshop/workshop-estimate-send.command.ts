@@ -11,7 +11,10 @@ import type { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service
 import { queueEstimatePdfAfterSend } from './workshop-estimate-after-send.js';
 import { readWorkshopEstimateVersion } from './workshop-estimate-read.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
-import { assertEstimateRole } from './workshop-estimate-scope.js';
+import {
+  assertEstimateRole,
+  findActorUserId,
+} from './workshop-estimate-scope.js';
 import type { EstimateSendOptions } from './workshop-estimate-send.options.js';
 import { commitSendVersionInTx } from './workshop-estimate-send.transaction.js';
 import { mapEstimateWriteError } from './workshop-estimate-write-errors.js';
@@ -49,6 +52,11 @@ export async function sendWorkshopEstimateVersion(
     });
   }
 
+  const sentByUserId = await findActorUserId({
+    prisma: deps.prisma,
+    tenantContext: deps.tenantContext,
+    tenantId: deps.scope.tenantId,
+  });
   const queuedOutboxId = await deps.prisma
     .$transaction((tx) =>
       commitSendVersionInTx(tx, {
@@ -56,6 +64,7 @@ export async function sendWorkshopEstimateVersion(
         versionId,
         options,
         approvalBaseUrl,
+        sentByUserId,
         outbox: deps.outbox,
       }),
     )
