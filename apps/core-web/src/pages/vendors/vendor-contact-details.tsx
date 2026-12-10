@@ -7,8 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Vendor } from '@/api/types'
-import { getErrorStatus } from '@/lib/error-utils'
-import { vendorEmailSchema } from './vendor-email-field'
+import { isVendorEmailRefused, vendorEmailSchema } from './vendor-email-field'
 
 type VendorContact = NonNullable<Vendor['contacts']>[number]
 
@@ -88,6 +87,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
   const [rows, setRows] = useState<VendorContact[]>(vendor.contacts ?? [])
   const [saving, setSaving] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
+  const [rowEmailErrors, setRowEmailErrors] = useState<Record<number, string>>({})
 
   const setRow = (index: number, patch: Partial<VendorContact>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
@@ -95,18 +95,21 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
   const invalid = t('vendors.detail.emailInvalid')
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (email.trim() === '' || !vendorEmailSchema(invalid).safeParse(email).success) {
-      setEmailError(invalid)
-      return
-    }
-    setEmailError(null)
+    const emailOk = email.trim() !== '' && vendorEmailSchema(invalid).safeParse(email).success
+    const rowErrors: Record<number, string> = {}
+    rows.forEach((row, index) => {
+      if (!vendorEmailSchema(invalid).safeParse(row.email ?? '').success) rowErrors[index] = invalid
+    })
+    setEmailError(emailOk ? null : invalid)
+    setRowEmailErrors(rowErrors)
+    if (!emailOk || Object.keys(rowErrors).length > 0) return
     setSaving(true)
     try {
       await onSave(buildContactsPayload(email, phone, rows))
       onOpenChange(false)
     } catch (error: unknown) {
-      // The caller shows the error toast; the dialog stays open with the entries. A 400 is named at the e-mail field.
-      if (getErrorStatus(error) === 400) setEmailError(invalid)
+      // The caller shows the error toast; the dialog stays open with the entries. A 400 for the vendor e-mail is named at the e-mail field.
+      if (isVendorEmailRefused(error)) setEmailError(invalid)
     } finally {
       setSaving(false)
     }
@@ -131,8 +134,9 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave }: DialogProps 
             <Input aria-label={t('vendors.detail.contacts.name')} placeholder={t('vendors.detail.contacts.name')} maxLength={120} required value={row.name} onChange={(e) => setRow(index, { name: e.target.value })} />
             <Input aria-label={t('vendors.detail.contacts.role')} placeholder={t('vendors.detail.contacts.rolePlaceholder')} maxLength={120} value={row.role ?? ''} onChange={(e) => setRow(index, { role: e.target.value })} />
             <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personPhone')}`} placeholder={t('vendors.detail.contacts.personPhone')} type='tel' maxLength={40} value={row.phone ?? ''} onChange={(e) => setRow(index, { phone: e.target.value })} />
-            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
-            <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
+            <Input aria-label={`${t('vendors.detail.contacts.personN', { n: index + 1 })}: ${t('vendors.detail.contacts.personEmail')}`} placeholder={t('vendors.detail.contacts.personEmail')} type='email' aria-invalid={rowEmailErrors[index] ? true : undefined} aria-describedby={rowEmailErrors[index] ? `vendor-contact-email-error-${index}` : undefined} value={row.email ?? ''} onChange={(e) => setRow(index, { email: e.target.value })} />
+            {rowEmailErrors[index] && <p id={`vendor-contact-email-error-${index}`} role='alert' className='text-xs text-destructive'>{rowEmailErrors[index]}</p>}
+            <button type='button' className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'justify-self-start')} onClick={() => { setRows((current) => current.filter((_, i) => i !== index)); setRowEmailErrors({}) }}>
               <Trash2 className='mr-1 h-4 w-4' aria-hidden='true' />
               {t('vendors.detail.contacts.remove')}
             </button>

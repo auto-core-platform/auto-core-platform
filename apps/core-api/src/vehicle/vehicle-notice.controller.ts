@@ -49,8 +49,9 @@ export class VehicleNoticeController {
     summary: 'List open campaigns and recalls across vehicles for planning',
   })
   @ApiOkResponse({ type: OpenVehicleNoticesResponseDto })
-  listOpen(@Query() query: ListOpenVehicleNoticesQueryDto) {
-    return this.notices.listOpen(query);
+  async listOpen(@Query() query: ListOpenVehicleNoticesQueryDto) {
+    const activeSiteId = await this.siteContext.resolveSiteId();
+    return this.notices.listOpen(query, activeSiteId);
   }
 
   @Get('vehicles/:vehicleId/notices')

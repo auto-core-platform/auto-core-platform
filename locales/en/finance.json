@@ -676,9 +676,6 @@
       "vendorNamePlaceholder": "Vendor name",
       "addVendorName": "Add vendor name",
       "vendorNameAria": "Vendor name",
-      "emailPlaceholder": "vendor@example.com",
-      "addEmail": "Add email",
-      "vendorEmailAria": "Vendor email",
       "emailInvalid": "Not a valid email address",
       "accountNumberLabel": "Account #:",
       "accountNumberPlaceholder": "Account number",
@@ -784,7 +781,11 @@
       "saveVendor": "Save vendor",
       "created": "Vendor created",
       "createFailed": "Failed to create vendor",
-      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again."
+      "createUnconfirmed": "Vendor not confirmed. Check the vendor list before creating it again.",
+      "duplicateHint": "Vendor “{{name}}” already exists (account number {{accountNumber}}):",
+      "duplicateMatchName": "same name",
+      "duplicateMatchEmail": "same email",
+      "openExisting": "Open"
     }
   },
   "purchaseInvoices": {

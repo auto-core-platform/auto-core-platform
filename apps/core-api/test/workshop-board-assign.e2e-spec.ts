@@ -252,7 +252,38 @@ describe('Workshop Board Assign (e2e)', () => {
       })
       .expect(422);
 
-    expect(String(res.body.message)).toContain('is not a MECHANIC');
+    expect(res.body.code).toBe('WORKSHOP_BOARD_MECHANIC_WRONG_ROLE');
+  });
+
+  it('rejects an unknown order with 404 and a code (AUT-1871)', async () => {
+    const res = await request(app.getHttpServer())
+      .patch('/api/workshop/board/assign')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ orderId: '00000000-0000-4000-8000-000000000000', mechanicId })
+      .expect(404);
+
+    expect(res.body.code).toBe('WORKSHOP_BOARD_ORDER_NOT_FOUND');
+  });
+
+  it('rejects a completed order with 422 and a code (AUT-1871)', async () => {
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'COMPLETED' },
+    });
+    try {
+      const res = await request(app.getHttpServer())
+        .patch('/api/workshop/board/assign')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ orderId, mechanicId })
+        .expect(422);
+
+      expect(res.body.code).toBe('WORKSHOP_BOARD_ORDER_NOT_ACTIVE');
+    } finally {
+      await prisma.workshopOrder.update({
+        where: { id: orderId },
+        data: { status: 'INTAKE' },
+      });
+    }
   });
 
   describe('order with started work', () => {
