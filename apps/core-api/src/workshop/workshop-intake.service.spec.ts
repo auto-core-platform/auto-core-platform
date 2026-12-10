@@ -740,6 +740,8 @@ describe('WorkshopIntakeService', () => {
   it('picks the scheduled order closest to now when several exist', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
+    // Fixed clock at midday UTC so +30 min never crosses the site's local midnight.
+    jest.useFakeTimers({ now: new Date('2030-06-15T10:00:00Z') });
     const now = Date.now();
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       {
@@ -761,12 +763,16 @@ describe('WorkshopIntakeService', () => {
       tasks: [],
     });
 
-    await service.create({
-      customerId: 'c-1',
-      vehicleId: 'v-1',
-      odometer: 10000,
-      fuelLevel: 50,
-    });
+    try {
+      await service.create({
+        customerId: 'c-1',
+        vehicleId: 'v-1',
+        odometer: 10000,
+        fuelLevel: 50,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
 
     expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
