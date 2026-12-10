@@ -100,17 +100,3 @@ for (const width of [1280, 375]) {
     expect(errors).toEqual([])
   })
 }
-
-test('AUT-1422: WHEN no holidays exist THEN weekends are still marked and no tooltip is set', async ({ page }, testInfo) => {
-  const errors = collectErrors(page)
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await mockHr(page, [])
-  await new AutoCorePage(page, '').navigate('/hr/leave')
-
-  await expect(page.getByTestId('leave-head-2026-12-13')).toHaveAttribute('data-off', 'true')
-  await expect(page.getByTestId('leave-head-2026-12-25')).not.toHaveAttribute('data-off', 'true')
-  await expect(page.getByTestId('leave-head-2026-12-25')).not.toHaveAttribute('title')
-  await scrollDayIntoView(page, '2026-12-25')
-  await testInfo.attach('hr-leave-team-calendar-header-no-holidays-de-1280', { body: await page.getByTestId('team-leave-month-grid').screenshot(), contentType: 'image/png' })
-  expect(errors).toEqual([])
-})

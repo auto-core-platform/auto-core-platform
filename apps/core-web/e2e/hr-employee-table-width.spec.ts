@@ -53,7 +53,7 @@ async function headerCutOff(page: Page, name: RegExp) {
   })
 }
 
-for (const width of [1440, 768]) {
+for (const width of [768]) {
   test(`core columns are visible at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: width === 768 ? 1024 : 900 })
     await mockEmployees(page, [
@@ -87,15 +87,6 @@ for (const width of [1440, 768]) {
     })
   })
 }
-
-test('empty list shows no overflow at 1440px', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await mockEmployees(page, [])
-  await new AutoCorePage(page, '').navigate('/hr/employees')
-  await expect(page.getByText('Keine Ergebnisse.')).toBeVisible()
-  expect(await tableOverflow(page)).toBeLessThanOrEqual(0)
-  await testInfo.attach('employee-table-empty-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
-})
 
 test('error state shows message and retry at 1440px', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })

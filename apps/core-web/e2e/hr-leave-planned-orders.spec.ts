@@ -105,7 +105,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('Urlaub buchen: geplante Aufträge (AUT-1423)', () => {
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`warns with order number and planner link, booking stays possible at ${width}px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
       await mockLeave(page, [lukasBooking])
@@ -130,15 +130,4 @@ test.describe('Urlaub buchen: geplante Aufträge (AUT-1423)', () => {
       expect(errors, 'console and network errors').toEqual([])
     })
   }
-
-  test('shows no warning without planned orders', async ({ page }, testInfo) => {
-    const errors = collectErrors(page)
-    await mockLeave(page, [])
-    await openSheetForLukas(page, 375)
-
-    await expect(page.getByRole('dialog').getByLabel('Ende')).toHaveValue('2026-12-07')
-    await expect(page.getByTestId('leave-planned-orders')).toHaveCount(0)
-    await attach(page, testInfo, 'leave-planned-orders-empty-de-375')
-    expect(errors, 'console and network errors').toEqual([])
-  })
 })

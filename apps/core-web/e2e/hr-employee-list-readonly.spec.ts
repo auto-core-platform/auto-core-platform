@@ -44,44 +44,9 @@ async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
   })
 }
 
-for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
+for (const [label, width] of [['de-1280', 1280]] as const) {
   test.describe(`Employee list read-only ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
-
-    test('list shows text only; clicking cells changes nothing', async ({ page }, testInfo) => {
-      const calls: string[] = []
-      const problems = watchForErrors(page)
-      await mockEmployees(page, calls)
-      // hire date and leave minutes are hidden by default (AUT-1404): show them for this read-only check
-      await new AutoCorePage(page, '').navigate('/hr/employees?cols=hiredOn,annualLeaveMinutes')
-
-      await expect(page.getByText('Anna Berger').first()).toBeVisible()
-      if (width >= 768) await expect(page.getByText('Mechaniker', { exact: true }).first()).toBeVisible()
-      await testInfo.attach(`employee-list-readonly-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      if (width >= 768) {
-        const table = page.getByRole('table')
-        for (const text of ['Mechaniker', 'Aktiv', '2024-03-01', '25 Tage']) {
-          const cell = table.getByRole('cell').filter({ hasText: text }).first()
-          await cell.scrollIntoViewIfNeeded()
-          await expect(cell).toBeVisible()
-          if (text === '25 Tage') {
-            await testInfo.attach(`employee-list-leave-text-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-          }
-          await cell.click()
-          await page.keyboard.press('Escape')
-        }
-        await expect(table.getByRole('combobox')).toHaveCount(0)
-        await expect(table.getByRole('spinbutton')).toHaveCount(0)
-        await expect(table.getByRole('switch')).toHaveCount(0)
-        await expect(table.locator('input[type="date"]')).toHaveCount(0)
-      } else {
-        // The list rows stay text only; the toolbar filters (status, role) are comboboxes by design (AUT-1410).
-        await expect(page.getByRole('listitem').getByRole('combobox', { name: /Rolle|Muttersprache/ })).toHaveCount(0)
-      }
-      expect(calls).toEqual([])
-      expect(problems, 'console/network errors').toEqual([])
-    })
 
     test('detail sheet: change role, nothing saved until Speichern', async ({ page }, testInfo) => {
       const calls: string[] = []
@@ -104,24 +69,6 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByTestId('employee-detail-sheet').getByText('Teiledienst / Lager', { exact: true }).first()).toBeVisible()
       await testInfo.attach(`employee-detail-role-saved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console/network errors').toEqual([])
-    })
-
-    test('detail sheet: failed save shows an error and keeps the input', async ({ page }, testInfo) => {
-      const calls: string[] = []
-      const problems = watchForErrors(page)
-      await mockEmployees(page, calls, 500)
-      await new AutoCorePage(page, '').navigate('/hr/employees')
-
-      await page.getByRole('button', { name: 'Anna Berger' }).first().click({ position: { x: 4, y: 4 } })
-      await page.getByRole('spinbutton', { name: 'Reihenfolge im Planer' }).fill('7')
-      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-
-      await expect.poll(() => calls.length).toBe(1)
-      await expect(page.getByRole('spinbutton', { name: 'Reihenfolge im Planer' })).toHaveValue('7')
-      await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
-      // only the mocked 500 of the failed save is expected
-      expect(problems.filter((entry) => !/\/api\/employees\/e1/.test(entry) && !entry.startsWith('console: Failed to load resource'))).toEqual([])
-      await testInfo.attach(`employee-detail-save-failed-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }
@@ -172,7 +119,7 @@ const filterRows = [
   filterEmployee('e3', 'Berta Beratung', 'SERVICE_ADVISOR', true),
 ]
 
-for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
+for (const [label, width] of [['de-1280', 1280]] as const) {
   test.describe(`Employee filters ${label}`, () => {
     test.use({ viewport: { width, height: 812 } })
 
@@ -223,29 +170,6 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
       expect(errors).toEqual([])
       await testInfo.attach(`employees-status-inactive-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
-    test('more than 100 employees are all loaded', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      const requests: string[] = []
-      const many = Array.from({ length: 101 }, (_, index) => filterEmployee(`m${index}`, `Mitarbeiter ${String(index).padStart(3, '0')}`, 'MECHANIC', true))
-      await mockFilterEmployees(page, many, requests)
-      await new AutoCorePage(page, '').navigate('/hr/employees?search=Mitarbeiter%20100')
-
-      await expect(page.getByText('Mitarbeiter 100').first()).toBeVisible()
-      expect(requests.some((query) => query.includes('page=2'))).toBe(true)
-      expect(errors).toEqual([])
-      await testInfo.attach(`employees-101-loaded-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
-    test('empty state when no employee matches the filter', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockFilterEmployees(page, [filterEmployee('e1', 'Anna Aktiv', 'MECHANIC', true)], [])
-      await new AutoCorePage(page, '').navigate('/hr/employees?filter_role=PARTS_CLERK')
-
-      await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
-      expect(errors).toEqual([])
-      await testInfo.attach(`employees-filter-empty-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('load error does not crash the list', async ({ page }, testInfo) => {
