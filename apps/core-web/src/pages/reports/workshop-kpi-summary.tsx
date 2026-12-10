@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import { KpiDelta, deltaValue, previousRowFor, type KpiDeltaMetric } from './workshop-kpi-compare'
 import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 export type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
@@ -46,7 +47,7 @@ export function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
 
 type Totals = WorkshopKpiReport['totals']
 
-function Tile({ label, value, failed, testId }: { label: string; value: string; failed: boolean; testId: string }) {
+function Tile({ label, value, failed, testId, delta }: { label: string; value: string; failed: boolean; testId: string; delta?: ReactNode }) {
   const { t } = useTranslation('reports')
   return (
     <div className="min-w-0 rounded-xl border bg-card p-4" data-testid={testId}>
@@ -54,6 +55,7 @@ function Tile({ label, value, failed, testId }: { label: string; value: string; 
       <p className={failed ? 'mt-1 text-lg font-semibold text-destructive' : 'mt-1 break-words text-xl font-semibold tabular-nums sm:text-2xl'}>
         {failed ? t('workshopKpi.tiles.error') : value}
       </p>
+      {!failed && delta}
     </div>
   )
 }
@@ -61,11 +63,13 @@ function Tile({ label, value, failed, testId }: { label: string; value: string; 
 /** Core figures from the API total row, shown above the table; a load error is shown as such, never as 0 or a dash. */
 export function KpiTiles({
   totals,
+  previousTotals,
   isLoading,
   isError,
   missing,
 }: {
   totals: Totals | undefined
+  previousTotals: Totals | undefined
   isLoading: boolean
   isError: boolean
   missing: string
@@ -90,23 +94,30 @@ export function KpiTiles({
   return (
     <section aria-label={t('workshopKpi.tiles.title')} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {items.map(([key, label, value]) => (
-        <Tile key={key} testId={`kpi-tile-${key}`} label={label} value={value} failed={isError} />
+        <Tile
+          key={key}
+          testId={`kpi-tile-${key}`}
+          label={label}
+          value={value}
+          failed={isError}
+          delta={totals && key !== 'orders' ? <KpiDelta metric={key} diff={deltaValue(key, totals, previousTotals)} /> : null}
+        />
       ))}
     </section>
   )
 }
 
-function CardValue({ label, value }: { label: string; value: string }) {
+function CardValue({ label, value, delta }: { label: string; value: string; delta?: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-words text-base font-semibold tabular-nums">{value}</dd>
+      <dd className="break-words text-base font-semibold tabular-nums">{value}{delta}</dd>
     </div>
   )
 }
 
 /** Narrow screens: one card per row with the core values, no sideways scrolling; also carries the loading and empty state the hidden table would show. */
-export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
+export function LaborCards({ report, previousReport, isLoading, missing }: { report: WorkshopKpiReport | undefined; previousReport: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
   const { t } = useTranslation('reports')
   if (isLoading) {
     return (
@@ -139,6 +150,8 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
       {rows.map((row) => {
         const period = formatKpiPeriod(row.period)
         const unassigned = row.key === KPI_UNASSIGNED_ROW_KEY
+        const previous = previousRowFor(row, previousReport, report.meta.groupBy)
+        const delta = (metric: KpiDeltaMetric) => <KpiDelta metric={metric} diff={deltaValue(metric, row, previous)} />
         const title = periodGrouped ? period : (row.mechanic_name ?? t('workshopKpi.totalPeriod'))
         return (
           <li key={row.key} className="rounded-lg border p-3" data-testid="kpi-mechanic-card">
@@ -148,10 +161,10 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
             </div>
             {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-              <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} />
-              <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} />
-              <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} />
-              <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} />
+              <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={delta('utilisation')} />
+              <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} delta={delta('productivity')} />
+              <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} delta={delta('sold')} />
+              <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
               <CardValue label={label.partsNet} value={money(row.parts_net_revenue, missing)} />
               <CardValue label={label.feesNet} value={money(row.fees_net_revenue, missing)} />
               <CardValue label={label.orders} value={String(row.closed_orders)} />

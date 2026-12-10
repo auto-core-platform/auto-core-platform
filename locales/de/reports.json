@@ -93,6 +93,16 @@
         "reportInfo": "Berichtsinfo"
       }
     },
+    "compare": {
+      "label": "Vergleich",
+      "previous": "Vorperiode",
+      "year": "Vorjahr",
+      "off": "Aus",
+      "ppUnit": "Pp",
+      "hoursUnit": "h",
+      "range": "Vergleich: {{range}}",
+      "failed": "Vergleich konnte nicht geladen werden"
+    },
     "tiles": {
       "title": "Kennzahlen Gesamt",
       "utilisation": "Auslastung",
