@@ -17,7 +17,7 @@ const VERSION_DETAIL = /\/api\/workshop\/estimates\/([^/?]+)(\?.*)?$/
 type MockVersion = {
   id: string
   version: number
-  status: 'SENT' | 'APPROVED'
+  status: 'SENT' | 'APPROVED' | 'DECLINED'
   approval: null | {
     id: string
     channel: 'PHONE' | 'IN_PERSON' | 'EMAIL' | 'LINK'
@@ -76,9 +76,9 @@ function estimateResponse(state: MockState) {
 }
 
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
-  test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }) => {
+  test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
-    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS' })
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'IN_PROGRESS', vehicle_id: 'veh-est-1' })
     const customer = createMockCustomer()
     const state: MockState = {
       versions: [{ id: 'v1', version: 1, status: 'SENT', approval: null }],
@@ -176,6 +176,38 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
     await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Freigabe telefonisch')
     await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
+
+    const planLink = page.getByTestId('estimate-next-steps').getByRole('link', { name: 'Termin planen' })
+    await expect(planLink).toHaveAttribute('href', '/workshop/planner?action=create&vehicleId=veh-est-1')
+    await planLink.scrollIntoViewIfNeeded()
+    await testInfo.attach('estimate-approved-plan-appointment-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('after a decline the card offers to close the order', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0779', status: 'IN_PROGRESS', vehicle_id: 'veh-est-1' })
+    const state: MockState = {
+      versions: [{ id: 'v1', version: 1, status: 'DECLINED', approval: null }],
+      communications: [],
+      overrunNotice: null,
+      overrunWarning: null,
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimateResponse(state)] }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(COMMUNICATIONS), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+    })
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+
+    const closeButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Auftrag abschließen' })
+    await expect(closeButton).toBeVisible()
+    await closeButton.scrollIntoViewIfNeeded()
+    await testInfo.attach('estimate-declined-close-order-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }) => {

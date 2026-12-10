@@ -170,6 +170,7 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       isLocked={isLocked}
       orderRevision={orderRevision}
       customer={orderCustomer}
+      vehicleId='veh-1'
     />
   )
 }
@@ -749,4 +750,33 @@ it('leaves the resume-waiting-tasks link for the panel to handle', () => {
   render(withClient(<>{card()}<CurrentSearch /></>))
 
   expect(screen.getByRole('status')).toHaveTextContent('?action=workOrder.resumeWaitingTasks')
+})
+
+describe('next steps after the customer decided (AUT-1926)', () => {
+  it('offers "Termin planen" with the order vehicle prefilled once the estimate is approved', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
+    renderCard()
+
+    const link = within(screen.getByTestId('estimate-next-steps')).getByRole('link', { name: 'Termin planen' })
+    expect(link).toHaveAttribute('href', '/workshop/planner?action=create&vehicleId=veh-1')
+  })
+
+  it('offers "Auftrag abschließen" instead after a decline', () => {
+    store.versions = [{ ...sentVersion('v1', 1), status: 'DECLINED' }]
+    renderCard()
+
+    const next = screen.getByTestId('estimate-next-steps')
+    expect(within(next).getByRole('button', { name: 'Auftrag abschließen' })).toBeInTheDocument()
+    expect(within(next).queryByRole('link', { name: 'Termin planen' })).toBeNull()
+  })
+
+  it('shows no next step while the customer has not decided, or on a locked order', () => {
+    store.versions = [sentVersion('v1', 1)]
+    const view = renderCard()
+    expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
+
+    store.versions = [{ ...sentVersion('v1', 1), status: 'APPROVED' }]
+    rerenderCard(view, 'INVOICED', true)
+    expect(screen.queryByTestId('estimate-next-steps')).toBeNull()
+  })
 })

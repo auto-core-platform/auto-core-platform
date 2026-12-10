@@ -1628,6 +1628,11 @@
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "nextSteps": {
+      "label": "Next steps",
+      "planAppointment": "Plan appointment",
+      "closeOrder": "Close order"
+    },
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"

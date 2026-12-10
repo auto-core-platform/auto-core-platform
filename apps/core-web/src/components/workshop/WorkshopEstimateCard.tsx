@@ -12,6 +12,7 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
@@ -126,6 +127,8 @@ export interface WorkshopEstimateCardProps {
   orderRevision?: string
   /** The order's customer. The send dialog shows its email and checks the contact confirmation. */
   customer?: EstimateSendCustomer | null
+  /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
+  vehicleId?: string | null
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
@@ -951,6 +954,7 @@ export function WorkshopEstimateCard({
   isLocked,
   orderRevision,
   customer = null,
+  vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
@@ -1079,6 +1083,7 @@ export function WorkshopEstimateCard({
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
+        <EstimateNextSteps status={latest?.status} vehicleId={vehicleId} canEdit={canEdit} />
       </CardContent>
 
       <RecordEstimateDecisionDialog
