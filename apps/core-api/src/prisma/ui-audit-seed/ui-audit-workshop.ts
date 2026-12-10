@@ -67,6 +67,12 @@ type OrderSpec = {
   estimate?: EstimateOutcome;
   /** Advisor reason to finish the work without an approved estimate (AUT-2023 gate, AUT-2273). */
   estimateOverrideReason?: string;
+  /**
+   * Intake for a vehicle that also has a scheduled seed order: create a separate order and leave the
+   * appointment untouched. Without it the intake takes the appointment over, or answers 409
+   * SCHEDULED_ORDER_DECISION_REQUIRED when it is on another day (AUT-1955).
+   */
+  createSeparate?: true;
   /** Issue the workshop invoice; `PAID` orders are paid by the bank statement step. */
   invoice?: 'ISSUED' | 'PAID';
 };
@@ -306,6 +312,7 @@ const ORDERS: OrderSpec[] = [
     site: 'main',
     vehicle: 'golf',
     status: 'INTAKE',
+    createSeparate: true,
     slot: { day: 0, hour: 15 },
     bay: 1,
     odometer: 48300,
@@ -323,6 +330,7 @@ const ORDERS: OrderSpec[] = [
     site: 'main',
     vehicle: 'octavia',
     status: 'INTAKE',
+    createSeparate: true,
     slot: { day: 0, hour: 16 },
     bay: 2,
     odometer: 112500,
@@ -403,6 +411,7 @@ export async function createOrder(
       vehicleId: vehicle.id,
       customerId: vehicle.customerId,
       status: WorkshopOrderStatus[spec.status],
+      createSeparate: spec.createSeparate,
       bayId: spec.bay === undefined ? undefined : bays[spec.bay],
       mechanicId:
         spec.mechanicId ??

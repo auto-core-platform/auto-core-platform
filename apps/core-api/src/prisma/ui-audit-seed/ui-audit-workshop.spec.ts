@@ -6,7 +6,12 @@ import type {
 } from './ui-audit-master-data.js';
 import { seedUiAuditWorkshop } from './ui-audit-workshop.js';
 
-const VEHICLE_KEYS: UiAuditVehicleKey[] = ['transporter', 'passat', 'yaris'];
+const VEHICLE_KEYS: UiAuditVehicleKey[] = [
+  'transporter',
+  'passat',
+  'yaris',
+  'golf',
+];
 
 function buildMaster(): UiAuditMasterData {
   const vehicles = Object.fromEntries(
@@ -68,13 +73,15 @@ function buildContext() {
     app,
     prisma: {
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      // No catalog article: the pickable part line is skipped.
+      catalogItem: { findFirst: jest.fn().mockResolvedValue(null) },
     },
     tenantId: 'tenant-1',
     sites: { main: 'site-main', graz: 'site-graz' },
     admin: { firebaseUid: 'admin', email: 'admin@x', role: 'ADMIN' },
     log: jest.fn(),
   } as unknown as UiAuditSeedContext;
-  return { ctx, tasks, approval };
+  return { ctx, intake, tasks, approval };
 }
 
 describe('seedUiAuditWorkshop: finishing tasks (AUT-2273)', () => {
@@ -128,4 +135,23 @@ describe('seedUiAuditWorkshop: finishing tasks (AUT-2273)', () => {
       ),
     ).toBe(true);
   });
+});
+
+describe('seedUiAuditWorkshop: intake next to a scheduled order (AUT-1955)', () => {
+  it.each([
+    { key: 'UIA-WO-10', createSeparate: true },
+    { key: 'UIA-WO-05', createSeparate: undefined },
+  ])(
+    '$key sends createSeparate=$createSeparate',
+    async ({ key, createSeparate }) => {
+      const { ctx, intake } = buildContext();
+
+      await seedUiAuditWorkshop(ctx, buildMaster(), [key]);
+
+      expect(intake.create).toHaveBeenCalledTimes(1);
+      expect(intake.create.mock.calls[0][0]).toEqual(
+        expect.objectContaining({ createSeparate }),
+      );
+    },
+  );
 });
