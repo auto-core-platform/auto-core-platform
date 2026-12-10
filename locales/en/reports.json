@@ -16,6 +16,11 @@
     },
     "total": "Total",
     "inactive": "inactive",
+    "unassignedRow": {
+      "label": "No mechanic",
+      "assign_one": "{{count}} order without mechanic – assign",
+      "assign_other": "{{count}} orders without mechanic – assign"
+    },
     "never": "Never",
     "laborPerformance": {
       "title": "Labor performance",

@@ -41,7 +41,7 @@ const report = {
     }),
   ],
   totals: kpiRow('total', null, { available_hours: '170.00', clocked_hours: '122.00', utilisation_percent: '71.76' }),
-  meta: { from: '2026-11-07', to: '2026-12-06', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, groupBy: 'mechanic' },
+  meta: { from: '2026-11-07', to: '2026-12-06', timezone: 'Europe/Vienna', unassigned_mechanic_count: 0, unassigned_orders: [], groupBy: 'mechanic' },
   parts_turnover: {
     issued_cost: '0.00',
     average_stock_value: '0.00',

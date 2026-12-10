@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { DateField } from '@/components/ui/date-field'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,7 +10,7 @@ import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatNumber } from '@/lib/format'
-import { formatKpiPeriod, money, number } from './workshop-kpi-format'
+import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number } from './workshop-kpi-format'
 
 export type KpiGroupBy = 'mechanic' | 'week' | 'month'
 
@@ -89,17 +90,56 @@ export function KpiFilters({
 }
 
 type LaborRow = WorkshopKpiReport['data'][number]
+type UnassignedOrders = WorkshopKpiReport['meta']['unassigned_orders']
 
-function LaborRowCells({ row, missing }: { row: LaborRow; missing: string }) {
+const MAX_UNASSIGNED_ORDER_LINKS = 5
+
+function UnassignedRowName({ orders }: { orders: UnassignedOrders }) {
   const { t } = useTranslation(['reports', 'common'])
 
   return (
+    <div data-testid="kpi-unassigned-row-name">
+      <span>{t('workshopKpi.unassignedRow.label')}</span>
+      {orders.length > 0 && (
+        <div className="flex flex-wrap gap-x-3 text-xs">
+          <span className="self-center">{t('workshopKpi.unassignedRow.assign', { count: orders.length })}:</span>
+          {orders.slice(0, MAX_UNASSIGNED_ORDER_LINKS).map((order) => (
+            <Link
+              key={order.id}
+              to={`/workshop/orders/${order.id}`}
+              className="inline-flex min-h-11 items-center text-primary underline"
+            >
+              {order.order_number}
+            </Link>
+          ))}
+          {orders.length > MAX_UNASSIGNED_ORDER_LINKS && (
+            <span className="self-center">+{orders.length - MAX_UNASSIGNED_ORDER_LINKS}</span>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LaborRowName({ row, unassignedOrders }: { row: LaborRow; unassignedOrders: UnassignedOrders }) {
+  const { t } = useTranslation(['reports', 'common'])
+
+  if (row.key === KPI_UNASSIGNED_ROW_KEY) return <UnassignedRowName orders={unassignedOrders} />
+  return (
+    <>
+      {row.mechanic_name ?? t('workshopKpi.total')}
+      {row.mechanic_inactive && (
+        <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
+      )}
+    </>
+  )
+}
+
+function LaborRowCells({ row, missing, unassignedOrders }: { row: LaborRow; missing: string; unassignedOrders: UnassignedOrders }) {
+  return (
     <>
       <TableCell>
-        {row.mechanic_name ?? t('workshopKpi.total')}
-        {row.mechanic_inactive && (
-          <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>
-        )}
+        <LaborRowName row={row} unassignedOrders={unassignedOrders} />
       </TableCell>
       <TableCell>{formatKpiPeriod(row.period)}</TableCell>
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
@@ -125,7 +165,7 @@ function LaborBody({ report, isLoading, missing }: { report: WorkshopKpiReport |
 
   return rows.map((row) => (
     <TableRow key={row.key}>
-      <LaborRowCells row={row} missing={missing} />
+      <LaborRowCells row={row} missing={missing} unassignedOrders={report.meta.unassigned_orders} />
     </TableRow>
   ))
 }

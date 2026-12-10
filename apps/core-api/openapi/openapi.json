@@ -43985,6 +43985,21 @@
           "open_labor_entry_count"
         ]
       },
+      "WorkshopKpiUnassignedOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
+        ]
+      },
       "WorkshopKpiReportMetaDto": {
         "type": "object",
         "properties": {
@@ -44014,6 +44029,13 @@
           },
           "unassigned_mechanic_count": {
             "type": "number"
+          },
+          "unassigned_orders": {
+            "description": "Invoiced orders without a mechanic (mechanic grouping): shown as the \"unassigned\" row.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiUnassignedOrderDto"
+            }
           }
         },
         "required": [
@@ -44022,7 +44044,8 @@
           "effective_to",
           "timezone",
           "groupBy",
-          "unassigned_mechanic_count"
+          "unassigned_mechanic_count",
+          "unassigned_orders"
         ]
       },
       "WorkshopKpiSlowMoverDto": {
