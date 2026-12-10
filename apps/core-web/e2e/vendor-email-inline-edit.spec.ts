@@ -95,7 +95,7 @@ for (const viewport of viewports) {
       expect(errors).toEqual([]);
     });
 
-    test(`WHEN the server refuses a contact person's e-mail THEN the vendor e-mail field is not flagged (${viewport.name})`, async ({ page }) => {
+    test(`WHEN the server refuses a contact person's e-mail THEN the vendor e-mail field is not flagged (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page, { status: 400, urlSuffix: `/api/vendors/${VENDOR_ID}` });
       const puts = await mockVendor(page, 400, "contacts.0.email must be an email");
       await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
@@ -110,6 +110,7 @@ for (const viewport of viewports) {
       await expect(page.getByText(detail.contacts.saveFailed)).toBeVisible();
       await expect(dialog.getByLabel(detail.contacts.email, { exact: true })).not.toHaveAttribute("aria-invalid", "true");
       await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await testInfo.attach(`vendor-contact-person-email-server-refused-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
       expect(errors).toEqual([]);
     });
   });
