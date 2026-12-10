@@ -37,8 +37,13 @@ async function openDraft(page: Page, answer: PatchAnswer) {
   await page.getByLabel(DE_FINANCE.purchaseBills.form.vendorBillNumber).fill('RE-1544-neu')
 }
 
-async function shot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+/** Captures once the toast text sits fully inside the viewport (animation finished), so the THEN text is legible. */
+async function shot(page: Page, testInfo: TestInfo, name: string, toastText: string) {
+  const text = page.getByText(toastText)
+  await expect(text).toBeVisible()
+  await expect(text).toBeInViewport({ ratio: 1 })
+  await expect(text.locator('xpath=ancestor::li[1]')).toHaveCSS('opacity', '1')
+  await testInfo.attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 }
 
 test.describe('Purchase bill autosave errors (AUT-1544)', () => {
@@ -58,18 +63,18 @@ test.describe('Purchase bill autosave errors (AUT-1544)', () => {
     })
     await expect(page.getByText('Eingabe ungültig: items.0.taxRate')).toBeVisible()
     await expect(page.getByText(deCommon.documentSave.checkConnection)).toHaveCount(0)
-    await shot(page, testInfo, 'purchase-bill-autosave-400-fields-de-1280')
+    await shot(page, testInfo, 'purchase-bill-autosave-400-fields-de-1280', 'Eingabe ungültig: items.0.taxRate')
   })
 
   test('409 asks to reload', async ({ page }, testInfo) => {
     await openDraft(page, { status: 409, body: { statusCode: 409, code: 'HTTP_409' } })
     await expect(page.getByText(deCommon.documentSave.conflict)).toBeVisible()
-    await shot(page, testInfo, 'purchase-bill-autosave-409-de-1280')
+    await shot(page, testInfo, 'purchase-bill-autosave-409-de-1280', deCommon.documentSave.conflict)
   })
 
   test('lost connection keeps the connection hint', async ({ page }, testInfo) => {
     await openDraft(page, 'abort')
     await expect(page.getByText(deCommon.documentSave.checkConnection)).toBeVisible()
-    await shot(page, testInfo, 'purchase-bill-autosave-offline-de-1280')
+    await shot(page, testInfo, 'purchase-bill-autosave-offline-de-1280', deCommon.documentSave.checkConnection)
   })
 })
