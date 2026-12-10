@@ -42751,10 +42751,12 @@
             "type": "string"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reported_issue": {
             "type": "string",
@@ -45054,10 +45056,12 @@
             }
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuel_level": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "inspection_id": {
             "type": "string",
@@ -48912,7 +48916,8 @@
             "nullable": true
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicTaskVehicleDto"
@@ -64698,10 +64703,12 @@
             "format": "uuid"
           },
           "odometer": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "fuelLevel": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "reportedIssue": {
             "type": "string",

@@ -12903,8 +12903,8 @@ export interface components {
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             reported_issue?: string | null;
             reportedIssue?: string | null;
             notes?: string | null;
@@ -13556,8 +13556,8 @@ export interface components {
             items_left: string;
             key_count: number;
             warning_lights: string[];
-            odometer: number;
-            fuel_level: number;
+            odometer: number | null;
+            fuel_level: number | null;
             /** Format: uuid */
             inspection_id?: string | null;
             content_sha256?: string | null;
@@ -14619,7 +14619,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             reportedComplaint?: string | null;
-            odometer: number;
+            odometer: number | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             sequence: number;
@@ -19579,8 +19579,8 @@ export interface components {
             customerId?: string | null;
             /** Format: uuid */
             vehicleId: string;
-            odometer: number;
-            fuelLevel: number;
+            odometer: number | null;
+            fuelLevel: number | null;
             reportedIssue?: string | null;
             /** Format: date-time */
             scheduledStartAt?: string | null;
