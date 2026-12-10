@@ -158,7 +158,16 @@ test.describe('Booking requests (AUT-1153)', () => {
     await mockGet('/api/workshop/orders/order-1', order)
     await mockGet('/api/workshop/orders/order-1/estimates', { data: [] })
     await mockGet('/api/workshop/orders/order-1/communications', { data: [] })
+    await mockGet('/api/workshop/orders/order-1/mechanic-findings', [])
+    await mockGet('/api/workshop-orders/order-1/tyre-measurements', { data: [] })
+    await mockGet('/api/workshop-orders/order-1/tyre-measurements/media', { data: [] })
+    await mockGet('/api/workshop-orders/order-1/measurements', {
+      data: [],
+      meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 },
+    })
+    await mockGet('/api/workshop-orders/inspection-device-sources', { data: [] })
     await mockGet('/api/workshop/resources', { mechanics: [], bays: [] })
+    await mockGet('/api/me/sites', [])
     await page.goto('/workshop/booking-requests')
     await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
     await page.getByRole('dialog').getByRole('button', { name: de.acceptConfirm }).click()
@@ -166,7 +175,10 @@ test.describe('Booking requests (AUT-1153)', () => {
     await attach(page, testInfo, 'booking-requests-accepted-toast-action-de-1280')
     await page.getByRole('button', { name: de.openOrder }).click()
     await expect(page).toHaveURL(/\/workshop\/orders\/order-1$/)
-    await expect(page.getByText(ORDER_NUMBER).first()).toBeVisible()
+    // Content only the loaded order page renders (the toast is gone after the action and sits outside main).
+    await expect(page).toHaveTitle(new RegExp(ORDER_NUMBER))
+    await expect(page.getByRole('main').getByText(ORDER_NUMBER).first()).toBeVisible()
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     await attach(page, testInfo, 'booking-requests-toast-action-order-de-1280')
   })
 
