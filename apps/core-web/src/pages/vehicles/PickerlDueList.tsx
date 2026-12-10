@@ -1,3 +1,4 @@
+import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
@@ -143,6 +144,31 @@ function PickerlDueDialogs({
   )
 }
 
+type UrlColumnFiltersSetter = React.Dispatch<React.SetStateAction<ColumnFiltersState>>
+
+/**
+ * The 30-day default applies only while the URL carries no filter. Edits start from that effective state, so a
+ * second filter does not silently drop the visible window. Also loads the count for the "no Pickerl data" hint.
+ */
+function usePickerlDueDefaults(
+  tableQueryParams: Parameters<typeof buildPickerlDueQueryParams>[0],
+  columnFilters: ColumnFiltersState,
+  setUrlColumnFilters: UrlColumnFiltersSetter,
+) {
+  const effectiveFilters = columnFilters.length === 0 ? PICKERL_DEFAULT_FILTERS : columnFilters
+  const setColumnFilters: UrlColumnFiltersSetter = (updater) => {
+    setUrlColumnFilters((current) => {
+      const base = current.length === 0 ? PICKERL_DEFAULT_FILTERS : current
+      return typeof updater === 'function' ? updater(base) : updater
+    })
+  }
+  const queryParams = buildPickerlDueQueryParams(tableQueryParams, effectiveFilters)
+  const pickerlQuery = usePickerlDueList(queryParams)
+  const unknownQuery = usePickerlDueList({ status: 'UNKNOWN', page: 1, pageSize: 1 })
+  const unknownCount = queryParams.status === 'UNKNOWN' ? 0 : (unknownQuery.data?.meta.total ?? 0)
+  return { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount }
+}
+
 export default function PickerlDueList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -172,21 +198,12 @@ export default function PickerlDueList() {
     setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }))
   }
 
-  // The 30-day default applies only while the URL carries no filter. Edits start from that effective state, so a
-  // second filter does not silently drop the visible window.
-  const effectiveFilters = columnFilters.length === 0 ? PICKERL_DEFAULT_FILTERS : columnFilters
-  const setColumnFilters: typeof setUrlColumnFilters = (updater) => {
-    setUrlColumnFilters((current) => {
-      const base = current.length === 0 ? PICKERL_DEFAULT_FILTERS : current
-      return typeof updater === 'function' ? updater(base) : updater
-    })
-  }
-
-  const queryParams = buildPickerlDueQueryParams(tableQueryParams, effectiveFilters)
-  const pickerlQuery = usePickerlDueList(queryParams)
+  const { effectiveFilters, setColumnFilters, queryParams, pickerlQuery, unknownCount } = usePickerlDueDefaults(
+    tableQueryParams,
+    columnFilters,
+    setUrlColumnFilters,
+  )
   const { data: responseData, isLoading } = pickerlQuery
-  const unknownQuery = usePickerlDueList({ status: 'UNKNOWN', page: 1, pageSize: 1 })
-  const unknownCount = queryParams.status === 'UNKNOWN' ? 0 : (unknownQuery.data?.meta.total ?? 0)
 
   const [recordPickerlVehicleId, setRecordPickerlVehicleId] = useState<string | null>(null)
   const [intakeVehicleId, setIntakeVehicleId] = useState<string | null>(null)
