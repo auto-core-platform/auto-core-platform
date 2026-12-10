@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { IntakeWriteGate } from './IntakeWriteGate'
@@ -47,7 +48,7 @@ export function IntakeDashboard() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('intakeDashboard.title')}</h1>
         </div>
         <IntakeWriteGate allowed={canRegister}>
-          <Button onClick={() => openRegister()}>
+          <Button data-action-id={ENTITY_ACTION_IDS.vehicleCreate} onClick={() => openRegister()}>
             <Plus className="mr-2 h-4 w-4" /> {t('intakeDashboard.quickRegister')}
           </Button>
         </IntakeWriteGate>

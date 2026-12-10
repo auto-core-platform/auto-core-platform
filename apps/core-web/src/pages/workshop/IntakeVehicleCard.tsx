@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Wrench } from 'lucide-react'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { Card, CardContent } from '@/components/ui/card'
@@ -35,6 +36,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, onService }: Intake
         <IntakeWriteGate allowed={canCreateOrder}>
           <Button
             size="sm"
+            data-action-id={ENTITY_ACTION_IDS.vehicleStartService}
             onClick={() => owner && onService({ id: vehicle.id, description: formatVehicleLabel(vehicle), customerId: owner.id })}
             disabled={!owner}
           >

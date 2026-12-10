@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import type { WorkshopSearchResponse } from '@/api/types'
@@ -30,6 +31,7 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
             <Button
               size="sm"
               variant="outline"
+              data-action-id={ENTITY_ACTION_IDS.customerAddVehicle}
               className="max-md:min-h-11"
               onClick={() => onAddVehicle({ id: customer.id, name: `${customer.first_name} ${customer.last_name}` })}
             >
@@ -47,6 +49,7 @@ export function IntakeCustomerCard({ customer, canRegister, canCreateOrder, onAd
                   <Button
                     size="sm"
                     variant="outline"
+                    data-action-id={ENTITY_ACTION_IDS.customerStartService}
                     className="h-7"
                     onClick={() => onService({ id: v.id, description: `${v.make} ${v.model}`, customerId: customer.id })}
                   >

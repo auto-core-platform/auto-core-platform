@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import { IntakeWriteGate } from './IntakeWriteGate'
@@ -12,7 +13,7 @@ export function IntakeNoResults({ visible, canRegister, onRegister }: { visible:
       <EmptyDescription>{t('intakeDashboard.noResults')}</EmptyDescription>
       <IntakeWriteGate allowed={canRegister}>
         <EmptyContent>
-          <Button variant="outline" className="max-md:min-h-11" onClick={onRegister}>{t('intakeDashboard.registerNew')}</Button>
+          <Button variant="outline" data-action-id={ENTITY_ACTION_IDS.vehicleCreate} className="max-md:min-h-11" onClick={onRegister}>{t('intakeDashboard.registerNew')}</Button>
         </EmptyContent>
       </IntakeWriteGate>
     </Empty>
