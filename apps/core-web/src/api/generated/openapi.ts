@@ -9398,6 +9398,8 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            /** @description false = deactivated (AUT-1835) */
+            is_active: boolean;
             address_street?: string | null;
             address_zip?: string | null;
             address_city?: string | null;
@@ -22174,6 +22176,8 @@ export interface operations {
                 brandIds?: string;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
+                /** @description true also lists deactivated suppliers (default: active only). */
+                includeInactive?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
                 page?: number;
@@ -22231,6 +22235,7 @@ export interface operations {
             query: {
                 /** @description Comma-separated brand ids; suppliers carrying any of them. */
                 brandIds?: string;
+                includeInactive?: boolean;
                 page: string;
                 pageSize: string;
                 search?: string;

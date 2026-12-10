@@ -3796,6 +3796,15 @@
             }
           },
           {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "true also lists deactivated suppliers (default: active only).",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -3909,6 +3918,14 @@
             "description": "Comma-separated brand ids; suppliers carrying any of them.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -30681,6 +30698,10 @@
             "nullable": true,
             "description": "Decimal string"
           },
+          "is_active": {
+            "type": "boolean",
+            "description": "false = deactivated (AUT-1835)"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -30721,6 +30742,7 @@
           "name",
           "email",
           "account_number",
+          "is_active",
           "createdAt",
           "updatedAt"
         ]
