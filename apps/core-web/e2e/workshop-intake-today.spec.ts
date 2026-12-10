@@ -140,6 +140,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1001/notices'), (route) => route.fulfill({ json: { data: [] } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
       created = route.request().postDataJSON() as Record<string, unknown>
       return route.fulfill({ status: 201, json: createMockWorkshopOrder({ id: '1001', status: 'INTAKE' }) })
     })
