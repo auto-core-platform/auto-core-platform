@@ -18833,6 +18833,10 @@ export interface components {
             slotStartAt: string;
             slotEndAt: string;
             holdExpiresAt: string;
+            /** @enum {string} */
+            customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
+            /** @enum {string} */
+            vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
         };
         BookingRequestListResponseDto: {
             items: components["schemas"]["BookingRequestListItemDto"][];

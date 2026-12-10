@@ -40,6 +40,7 @@ import {
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
 import {
+  batchMatchStatuses,
   findCustomerMatch,
   findVehicleByPlate,
   splitName,
@@ -153,8 +154,12 @@ export class OnlineBookingDecisionService {
         bay: { select: { name: true } },
       },
     });
+    const held = rows.filter(isHeld);
+    const statuses = await batchMatchStatuses(this.prisma, tenantId, held);
     return {
-      items: rows.filter(isHeld).map((row) => ({
+      items: held.map((row, index) => ({
+        customerStatus: statuses[index].customerStatus,
+        vehicleStatus: statuses[index].vehicleStatus,
         id: row.id,
         customerName: row.customer_name,
         email: row.email,
@@ -204,6 +209,7 @@ export class OnlineBookingDecisionService {
       this.prisma,
       tenantId,
       request.plate_normalized,
+      exact?.id ?? null,
     );
     return toMatchResponse(exact, candidates, vehicle);
   }

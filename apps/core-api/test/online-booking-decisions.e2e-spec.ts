@@ -663,6 +663,84 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     );
   });
 
+  it('AUT-1881: WHEN no e-mail matches and the plate belongs to another customer THEN match and list flag OTHER_OWNER, never KNOWN', async () => {
+    const { id, makeVehicle, makeCustomer } = await plateScenario();
+    const owner = await makeCustomer(null, 'Mustermann');
+    const vehicle = await makeVehicle(owner.id);
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.customerStatus).toBe('NEW');
+    expect(res.body.vehicleStatus).toBe('OTHER_OWNER');
+    expect(res.body.vehicle).toEqual(
+      expect.objectContaining({ id: vehicle.id, customerId: owner.id }),
+    );
+    const list = await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(salesToken))
+      .expect(200);
+    const item = (
+      list.body.items as Array<{
+        id: string;
+        customerStatus: string;
+        vehicleStatus: string;
+      }>
+    ).find((entry) => entry.id === id);
+    expect(item).toEqual(
+      expect.objectContaining({
+        customerStatus: 'NEW',
+        vehicleStatus: 'OTHER_OWNER',
+      }),
+    );
+  });
+
+  it('AUT-1881: WHEN the requester has an own vehicle next to an older foreign one THEN match offers the own vehicle like accept does', async () => {
+    const { id, makeVehicle, makeCustomer } = await plateScenario();
+    const requester = await makeCustomer(`hold-${id}@example.com`, 'Beispiel');
+    const other = await makeCustomer(null, 'Mustermann');
+    await makeVehicle(other.id);
+    const own = await makeVehicle(requester.id);
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.vehicleStatus).toBe('KNOWN');
+    expect(res.body.vehicle.id).toBe(own.id);
+  });
+
+  it('AUT-1881: WHEN the list is requested THEN each item carries the same statuses as its match preview', async () => {
+    const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
+    const candidate = await heldRequest({ phone });
+    const fresh = await heldRequest();
+    await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `other-${candidate.id}@example.com`,
+        phone,
+      }),
+    });
+    const list = await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(salesToken))
+      .expect(200);
+    const items = list.body.items as Array<{
+      id: string;
+      customerStatus: string;
+      vehicleStatus: string;
+    }>;
+    for (const { id } of [candidate, fresh]) {
+      const match = await getMatch(salesToken, id).expect(200);
+      expect(items.find((entry) => entry.id === id)).toEqual(
+        expect.objectContaining({
+          customerStatus: match.body.customerStatus,
+          vehicleStatus: match.body.vehicleStatus,
+        }),
+      );
+    }
+    expect(items.find((entry) => entry.id === candidate.id)?.customerStatus).toBe(
+      'CANDIDATES',
+    );
+  });
+
   it('AUT-1881: WHEN the request is decided, unknown or the caller is a mechanic THEN match answers 404 or 403', async () => {
     const { id } = await heldRequest();
     await getMatch(techToken, id).expect(403);

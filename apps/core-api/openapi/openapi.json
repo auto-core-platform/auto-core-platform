@@ -62134,6 +62134,22 @@
           },
           "holdExpiresAt": {
             "type": "string"
+          },
+          "customerStatus": {
+            "type": "string",
+            "enum": [
+              "MATCHED",
+              "CANDIDATES",
+              "NEW"
+            ]
+          },
+          "vehicleStatus": {
+            "type": "string",
+            "enum": [
+              "KNOWN",
+              "OTHER_OWNER",
+              "NEW"
+            ]
           }
         },
         "required": [
@@ -62148,7 +62164,9 @@
           "bayName",
           "slotStartAt",
           "slotEndAt",
-          "holdExpiresAt"
+          "holdExpiresAt",
+          "customerStatus",
+          "vehicleStatus"
         ]
       },
       "BookingRequestListResponseDto": {

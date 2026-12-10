@@ -46,6 +46,12 @@ export class BookingRequestListItemDto {
 
   @ApiProperty()
   holdExpiresAt!: string;
+
+  @ApiProperty({ enum: ['MATCHED', 'CANDIDATES', 'NEW'] })
+  customerStatus!: 'MATCHED' | 'CANDIDATES' | 'NEW';
+
+  @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
+  vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
 }
 
 export class BookingRequestListResponseDto {

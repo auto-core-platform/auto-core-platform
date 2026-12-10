@@ -20,6 +20,11 @@ describe('accept options (AUT-1881)', () => {
     expect(options[0]).toMatchObject({ note: 'Gesperrt', href: '/customers/c-2' })
   })
 
+  it('does not offer a new customer next to an exact match', () => {
+    const matched: BookingRequestMatch = { ...base, customerStatus: 'MATCHED', customer: susi, candidates: [] }
+    expect(customerOptions(matched, { customer: null, vehicle: null }, copy).map((o) => o.key)).toEqual(['c-2'])
+  })
+
   it('adds a searched customer once and keeps it selectable', () => {
     const options = customerOptions(
       base,

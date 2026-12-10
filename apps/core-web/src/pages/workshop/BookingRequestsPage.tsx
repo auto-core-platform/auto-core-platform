@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import {
   BOOKING_REQUEST_REJECT_REASONS,
   useAcceptBookingRequest,
-  useBookingRequestMatch,
   useBookingRequests,
   useRejectBookingRequest,
   type AcceptBookingRequestPayload,
@@ -67,7 +66,6 @@ function RequestCard({
 }) {
   const { t } = useTranslation('workshop')
   const shared = buttonProps
-  const match = useBookingRequestMatch(request.id)
   return (
     <Card data-testid="booking-request-card">
       <CardContent className="space-y-3 pt-6">
@@ -77,7 +75,7 @@ function RequestCard({
             {[request.plate, request.vehicleLabel].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <BookingMatchBadges match={match.data} />
+        <BookingMatchBadges customerStatus={request.customerStatus} vehicleStatus={request.vehicleStatus} />
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-muted-foreground">{t('bookingRequests.type')}</dt>

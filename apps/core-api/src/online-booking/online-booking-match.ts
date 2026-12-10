@@ -78,23 +78,47 @@ export async function findCustomerMatch(
   return { exact: null, candidates };
 }
 
-/** The oldest vehicle with this plate in the tenant, with its owner and a make/model label. */
+const VEHICLE_SELECT = {
+  id: true,
+  plate: true,
+  make: true,
+  model: true,
+  customer_id: true,
+} as const;
+
+type VehicleRow = {
+  id: string;
+  plate: string | null;
+  make: string;
+  model: string;
+  customer_id: string | null;
+};
+
+/** Same pick as accept: the requester's own (or ownerless) vehicle first, else the oldest with this plate. */
+export function pickVehicle<T extends { customer_id: string | null }>(
+  oldestFirst: T[],
+  exactCustomerId: string | null,
+): T | null {
+  const own = oldestFirst.find(
+    (v) =>
+      v.customer_id === null ||
+      (exactCustomerId !== null && v.customer_id === exactCustomerId),
+  );
+  return own ?? oldestFirst[0] ?? null;
+}
+
 export async function findVehicleByPlate(
   client: Client,
   tenantId: string,
   plateNormalized: string,
-) {
-  return client.vehicle.findFirst({
+  exactCustomerId: string | null,
+): Promise<VehicleRow | null> {
+  const rows = await client.vehicle.findMany({
     where: { tenant_id: tenantId, plate_normalized: plateNormalized },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    select: {
-      id: true,
-      plate: true,
-      make: true,
-      model: true,
-      customer_id: true,
-    },
+    select: VEHICLE_SELECT,
   });
+  return pickVehicle(rows, exactCustomerId);
 }
 
 function toCustomerDto(c: CustomerMatchRow) {
@@ -108,23 +132,20 @@ function toCustomerDto(c: CustomerMatchRow) {
   };
 }
 
-type VehicleMatchRow = NonNullable<
-  Awaited<ReturnType<typeof findVehicleByPlate>>
->;
+type VehicleMatchRow = VehicleRow;
 
-function toVehicleStatus(
-  vehicle: VehicleMatchRow | null,
-  exact: CustomerMatchRow | null,
+/** A vehicle owned by anyone but the exact customer (or by anyone when no customer matched) needs a decision. */
+export function toVehicleStatus(
+  vehicle: { customer_id: string | null } | null,
+  exactCustomerId: string | null,
 ): BookingRequestMatchResponseDto['vehicleStatus'] {
   if (!vehicle) return 'NEW';
   const foreignOwner =
-    exact !== null &&
-    vehicle.customer_id !== null &&
-    vehicle.customer_id !== exact.id;
+    vehicle.customer_id !== null && vehicle.customer_id !== exactCustomerId;
   return foreignOwner ? 'OTHER_OWNER' : 'KNOWN';
 }
 
-function toCustomerStatus(
+export function toCustomerStatus(
   exact: CustomerMatchRow | null,
   candidates: CustomerMatchRow[],
 ): BookingRequestMatchResponseDto['customerStatus'] {
@@ -142,7 +163,7 @@ export function toMatchResponse(
     customerStatus: toCustomerStatus(exact, candidates),
     customer: exact ? toCustomerDto(exact) : null,
     candidates: candidates.map(toCustomerDto),
-    vehicleStatus: toVehicleStatus(vehicle, exact),
+    vehicleStatus: toVehicleStatus(vehicle, exact?.id ?? null),
     vehicle: vehicle
       ? {
           id: vehicle.id,
@@ -153,4 +174,89 @@ export function toMatchResponse(
         }
       : null,
   };
+}
+
+type BatchRequest = MatchRequestFields;
+
+/**
+ * Customer and vehicle status of many requests with two queries (list view, no N+1). Mirrors
+ * `findCustomerMatch` / `findVehicleByPlate`, using the same status helpers.
+ */
+export async function batchMatchStatuses(
+  client: Client,
+  tenantId: string,
+  requests: BatchRequest[],
+): Promise<
+  Array<{
+    customerStatus: BookingRequestMatchResponseDto['customerStatus'];
+    vehicleStatus: BookingRequestMatchResponseDto['vehicleStatus'];
+  }>
+> {
+  if (requests.length === 0) return [];
+  const emails = [...new Set(requests.map((r) => r.email_normalized))];
+  const plates = [...new Set(requests.map((r) => r.plate_normalized))];
+  const phones = [
+    ...new Set(
+      requests
+        .map((r) => normalizePhone(r.phone))
+        .filter((p): p is string => !!p),
+    ),
+  ];
+  const [customers, vehicles] = await Promise.all([
+    client.customer.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          { email: { in: emails, mode: 'insensitive' } },
+          ...(phones.length ? [{ phone_digits: { in: phones } }] : []),
+          {
+            vehicles: {
+              some: { tenant_id: tenantId, plate_normalized: { in: plates } },
+            },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        phone_digits: true,
+        vehicles: {
+          where: { tenant_id: tenantId, plate_normalized: { in: plates } },
+          select: { plate_normalized: true },
+        },
+      },
+    }),
+    client.vehicle.findMany({
+      where: { tenant_id: tenantId, plate_normalized: { in: plates } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { customer_id: true, plate_normalized: true },
+    }),
+  ]);
+  return requests.map((request) => {
+    const email = request.email_normalized.toLowerCase();
+    const exact = customers.find((c) => c.email?.toLowerCase() === email);
+    const phone = normalizePhone(request.phone);
+    const { first, last } = splitName(request.customer_name);
+    const hasCandidate = customers.some(
+      (c) =>
+        (phone !== null && phone !== '' && c.phone_digits === phone) ||
+        (c.first_name.toLowerCase() === first.toLowerCase() &&
+          c.last_name.toLowerCase() === last.toLowerCase() &&
+          c.vehicles.some(
+            (v) => v.plate_normalized === request.plate_normalized,
+          )),
+    );
+    const plateVehicles = vehicles.filter(
+      (v) => v.plate_normalized === request.plate_normalized,
+    );
+    return {
+      customerStatus: exact ? 'MATCHED' : hasCandidate ? 'CANDIDATES' : 'NEW',
+      vehicleStatus: toVehicleStatus(
+        pickVehicle(plateVehicles, exact?.id ?? null),
+        exact?.id ?? null,
+      ),
+    };
+  });
 }

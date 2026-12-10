@@ -18,6 +18,8 @@ type MockRequest = {
   slotStartAt: string
   slotEndAt: string
   holdExpiresAt: string
+  customerStatus?: MockMatch['customerStatus']
+  vehicleStatus?: MockMatch['vehicleStatus']
 }
 
 const REQUEST: MockRequest = {
@@ -88,7 +90,14 @@ type MockOptions = {
 }
 
 async function mockRequests(page: Page, options: MockOptions = {}) {
-  let items = [...(options.items ?? [REQUEST])]
+  // The list carries the same statuses as the match preview (one batch query on the server).
+  const withStatus = (list: MockRequest[]) =>
+    list.map((item) => ({
+      customerStatus: (options.match ?? EXACT_MATCH).customerStatus,
+      vehicleStatus: (options.match ?? EXACT_MATCH).vehicleStatus,
+      ...item,
+    }))
+  let items = withStatus(options.items ?? [REQUEST])
   const decisions: Array<{ url: string; body: unknown }> = []
   let listCalls = 0
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
@@ -120,7 +129,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
   return Object.assign(decisions, {
     listCalls: () => listCalls,
     reset: () => {
-      items = [...(options.items ?? [REQUEST])]
+      items = withStatus(options.items ?? [REQUEST])
     },
   })
 }

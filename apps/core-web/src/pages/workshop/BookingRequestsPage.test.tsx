@@ -45,6 +45,8 @@ const request: BookingRequestItem = {
   slotStartAt: '2026-12-10T09:00:00.000Z',
   slotEndAt: '2026-12-10T10:00:00.000Z',
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
+  customerStatus: 'MATCHED',
+  vehicleStatus: 'KNOWN',
 }
 
 const exactMatch: BookingRequestMatch = {
@@ -153,8 +155,7 @@ describe('BookingRequestsPage', () => {
   })
 
   it('shows new-customer and new-vehicle badges when nothing matches', () => {
-    mockMatch(newMatch)
-    mockList({ data: [request] })
+    mockList({ data: [{ ...request, customerStatus: 'NEW', vehicleStatus: 'NEW' }] })
     mockMutations()
     renderPage()
     const badges = screen.getByTestId('booking-request-match-badges')
@@ -234,6 +235,27 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
     expect(String(vi.mocked(toast.error).mock.calls[0]?.[0])).not.toBe('')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('does not carry the chosen customer of a gone request over to the next accept', async () => {
+    const other = { ...request, id: 'req-2', customerName: 'Max Muster' }
+    mockMatch(candidateMatch)
+    mockList({ data: [request, other] })
+    const view = renderPage()
+    fireEvent.click(screen.getAllByRole('button', { name: copy.accept })[0])
+    fireEvent.click(within(screen.getByTestId('booking-request-candidates')).getByRole('radio', { name: /Susi Sorglos/ }))
+    mockList({ data: [other] })
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/workshop/booking-requests']}>
+          <BookingRequestsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const radios = within(screen.getByTestId('booking-request-candidates')).getAllByRole('radio') as HTMLInputElement[]
+    expect(radios.some((radio) => radio.checked)).toBe(false)
   })
 
   it('rejects with the preselected reason', async () => {

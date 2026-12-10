@@ -31,7 +31,8 @@ export function customerOptions(match: BookingRequestMatch, selection: AcceptSel
   return [
     ...known,
     ...(searched ? [{ key: picked.id, label: picked.name, href: `/customers/${picked.id}` }] : []),
-    { key: NEW_KEY, label: copy.createNew },
+    // An exact e-mail match is never silently replaced: a new customer is offered only without one.
+    ...(match.customerStatus === 'MATCHED' ? [] : [{ key: NEW_KEY, label: copy.createNew }]),
   ]
 }
 
