@@ -33,6 +33,10 @@ describe('WorkshopIntakeService', () => {
   let service: WorkshopIntakeService;
   const rescheduleOrder = jest.fn();
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -738,6 +742,20 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('picks the scheduled order closest to now when several exist', async () => {
+    // Fixed midday: "now + 30 min" must stay on the same local day whenever CI runs.
+    jest.useFakeTimers({
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'setTimeout',
+        'setInterval',
+        'clearTimeout',
+        'clearInterval',
+        'clearImmediate',
+        'queueMicrotask',
+      ],
+      now: new Date('2026-12-10T10:00:00.000Z'),
+    });
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'v-1' });
     const now = Date.now();
