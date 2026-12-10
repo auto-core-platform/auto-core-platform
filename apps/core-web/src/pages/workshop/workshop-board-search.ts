@@ -45,7 +45,7 @@ export function findMatchingBoardOrderIds(
     orders
       .filter((order) => matchesQuery(order, filters.query))
       .filter((order) => !filters.partsWaiting || order.partsStatus === 'WAITING')
-      .filter((order) => !filters.overdue || getBoardScheduleDelay(order, nowMs) !== null)
+      .filter((order) => !filters.overdue || getBoardScheduleDelay(order, nowMs)?.kind === 'overdue')
       .map((order) => order.id),
   )
 }

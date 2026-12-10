@@ -58,6 +58,18 @@ describe('workshop board search', () => {
     expect(findMatchingBoardOrderIds(orders, { query: 'zzzz', ...none }, NOW)).toEqual(new Set())
   })
 
+  it('overdue does not match a card that only missed its start', () => {
+    const missedStart = order({
+      id: 'missed',
+      status: 'SCHEDULED',
+      scheduledStartAt: '2026-06-10T10:00:00.000Z',
+      scheduledEndAt: '2026-06-10T15:00:00.000Z',
+    })
+    expect(findMatchingBoardOrderIds([missedStart], { query: '', partsWaiting: false, overdue: true }, NOW)).toEqual(
+      new Set(),
+    )
+  })
+
   it('filters parts waiting and overdue, combined with the query', () => {
     expect(findMatchingBoardOrderIds(orders, { query: '', partsWaiting: true, overdue: false }, NOW)).toEqual(
       new Set(['clio']),

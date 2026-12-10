@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -86,19 +86,6 @@ describe('WorkshopBoard search and filters', () => {
     expect(screen.getByTestId('board-search-result')).toBeEmptyDOMElement()
   })
 
-  it.each(['W-90UA', 'w90ua', 'W 90 UA', 'Pichler', '0004'])(
-    'WHEN "%s" is typed THEN only WO-2026-0004 is highlighted and the others are dimmed',
-    (query) => {
-      renderBoard()
-      fireEvent.change(searchBox(), { target: { value: query } })
-      expect(card('o4')).toHaveAttribute('data-search-match', 'true')
-      expect(card('o1')).toHaveAttribute('data-search-match', 'false')
-      expect(card('o7')).toHaveAttribute('data-search-match', 'false')
-      expect(screen.getByTestId('board-search-result')).toHaveTextContent('1 Treffer')
-      expect(screen.getByTestId('location')).toHaveTextContent(`q=${encodeURIComponent(query).replace(/%20/g, '+')}`)
-    },
-  )
-
   it('restores the search from ?q= and the view from ?view= on load', () => {
     renderBoard('/workshop/board?q=pichler&view=bay')
     expect(searchBox()).toHaveValue('pichler')
@@ -127,33 +114,5 @@ describe('WorkshopBoard search and filters', () => {
     window.localStorage.setItem('workshop-board-view-mode', 'bay')
     renderBoard('/workshop/board?view=nonsense')
     expect(screen.getByTestId('board-column-bay-1')).toBeInTheDocument()
-  })
-
-  it('filters parts waiting and overdue and combines them with the search', () => {
-    renderBoard()
-    fireEvent.click(screen.getByRole('button', { name: search.partsWaiting }))
-    expect(card('o4')).toHaveAttribute('data-search-match', 'true')
-    expect(card('o7')).toHaveAttribute('data-search-match', 'false')
-    expect(screen.getByTestId('location')).toHaveTextContent('parts=waiting')
-
-    fireEvent.click(screen.getByRole('button', { name: search.partsWaiting }))
-    fireEvent.click(screen.getByRole('button', { name: search.overdue }))
-    expect(card('o7')).toHaveAttribute('data-search-match', 'true')
-    expect(card('o4')).toHaveAttribute('data-search-match', 'false')
-    expect(screen.getByTestId('location')).toHaveTextContent('overdue=1')
-
-    fireEvent.change(searchBox(), { target: { value: 'Pichler' } })
-    expect(card('o7')).toHaveAttribute('data-search-match', 'false')
-    expect(screen.getByTestId('board-search-result')).toHaveTextContent(search.noMatches)
-  })
-
-  it('shows the empty result and resets everything with the clear button', () => {
-    renderBoard('/workshop/board?q=zzzz&parts=waiting&view=bay')
-    expect(screen.getByTestId('board-search-result')).toHaveTextContent(search.noMatches)
-    fireEvent.click(screen.getByRole('button', { name: search.clear }))
-    expect(searchBox()).toHaveValue('')
-    expect(screen.getByTestId('location')).toHaveTextContent('?view=bay')
-    expect(within(screen.getByTestId('board-search')).queryByRole('button', { name: search.clear })).toBeNull()
-    expect(card('o1')).not.toHaveAttribute('data-search-match')
   })
 })

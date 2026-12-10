@@ -61,24 +61,33 @@ async function openBoard(page: Page, path = '/workshop/board') {
 const card = (page: Page, id: string) => page.getByTestId(`board-card-match-${id}`)
 
 test.describe('Workshop board search', () => {
-  for (const query of ['W-90UA', 'w90ua', 'W 90 UA', 'Pichler', '0004']) {
-    test(`WHEN "${query}" is typed THEN only WO-2026-0004 is highlighted`, async ({ page }, testInfo) => {
+  async function expectOnlyClioHighlighted(page: Page) {
+    await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'true')
+    await expect(card(page, 'o1')).toHaveAttribute('data-search-match', 'false')
+    await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'false')
+    await expect(page).toHaveURL(/[?&]q=/)
+  }
+
+  for (const query of ['W-90UA', 'W 90 UA', 'Pichler', '0004']) {
+    test(`WHEN "${query}" is typed THEN only WO-2026-0004 is highlighted`, async ({ page }) => {
       const errors = await openBoard(page)
       await page.getByRole('searchbox', { name: search.label }).fill(query)
-
-      await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'true')
-      await expect(card(page, 'o1')).toHaveAttribute('data-search-match', 'false')
-      await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'false')
-      await expect(page).toHaveURL(/[?&]q=/)
-      if (query === 'w90ua') {
-        await testInfo.attach('board-search-w90ua-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-      }
+      await expectOnlyClioHighlighted(page)
       expect(errors).toEqual([])
     })
   }
 
+  test('WHEN "w90ua" is typed THEN only WO-2026-0004 is highlighted', async ({ page }, testInfo) => {
+    const errors = await openBoard(page)
+    await page.getByRole('searchbox', { name: search.label }).fill('w90ua')
+    await expectOnlyClioHighlighted(page)
+    await expect(page.getByTestId('board-search-result')).toHaveText('1 Treffer')
+    expect(errors).toEqual([])
+    await testInfo.attach('board-search-w90ua-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN the page is reloaded or navigated back THEN search and view are kept', async ({ page }, testInfo) => {
-    await openBoard(page)
+    const errors = await openBoard(page)
     await page.getByRole('searchbox', { name: search.label }).fill('Pichler')
     await page.getByRole('radio', { name: DE_WORKSHOP.board.viewMode.byBay }).click()
     await expect(page).toHaveURL(/view=bay/)
@@ -92,11 +101,13 @@ test.describe('Workshop board search', () => {
 
     await page.goBack()
     await expect(page).toHaveURL(/view=mechanic/)
+    await expect(page.getByRole('searchbox', { name: search.label })).toHaveValue('Pichler')
     await expect(page.getByTestId('board-column-mech-1')).toBeVisible()
+    expect(errors).toEqual([])
   })
 
   test('WHEN parts waiting or overdue is pressed THEN only matching cards stay highlighted', async ({ page }, testInfo) => {
-    await openBoard(page)
+    const errors = await openBoard(page)
     await page.getByRole('button', { name: search.partsWaiting }).click()
     await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'true')
     await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'false')
@@ -105,11 +116,12 @@ test.describe('Workshop board search', () => {
     await expect(card(page, 'o7')).toHaveAttribute('data-search-match', 'true')
     await expect(card(page, 'o4')).toHaveAttribute('data-search-match', 'false')
     await testInfo.attach('board-filter-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   test('WHEN nothing matches THEN "Keine Treffer" shows and Zurücksetzen resets (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await openBoard(page)
+    const errors = await openBoard(page)
     await page.getByRole('searchbox', { name: search.label }).fill('zzzz')
     await expect(page.getByTestId('board-search-result')).toHaveText(search.noMatches)
     await expectNoPageScroll(page)
@@ -120,5 +132,6 @@ test.describe('Workshop board search', () => {
     await clear.click()
     await expect(page.getByRole('searchbox', { name: search.label })).toHaveValue('')
     await expect(card(page, 'o1')).not.toHaveAttribute('data-search-match')
+    expect(errors).toEqual([])
   })
 })

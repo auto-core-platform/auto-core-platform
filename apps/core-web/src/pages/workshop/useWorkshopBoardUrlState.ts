@@ -16,7 +16,6 @@ function parseView(value: string | null): BoardViewMode | null {
 export function useWorkshopBoardUrlState() {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlView = parseView(searchParams.get('view'))
-  const [storedView] = React.useState<BoardViewMode>(readWorkshopBoardViewMode)
 
   const update = React.useCallback(
     (key: string, value: string | null, replace: boolean) => {
@@ -33,12 +32,13 @@ export function useWorkshopBoardUrlState() {
     [setSearchParams],
   )
 
-  const viewMode = urlView ?? storedView
+  const viewMode = urlView ?? readWorkshopBoardViewMode()
 
   // A link without ?view= gets the resolved view written in place, so back/forward entries all carry it.
   React.useEffect(() => {
-    if (urlView === null) update('view', storedView, true)
-  }, [urlView, storedView, update])
+    // Read at write time: a same-route link (no remount) must not bring back an older view.
+    if (urlView === null) update('view', readWorkshopBoardViewMode(), true)
+  }, [urlView, update])
 
   return {
     viewMode,
