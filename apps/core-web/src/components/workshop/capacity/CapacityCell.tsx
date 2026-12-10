@@ -10,6 +10,8 @@ type CapacityCellProps = {
   timezone: string
   /** Deactivated bay: orders only, no capacity or free-hours status. */
   inactive?: boolean
+  /** Day before today: muted, no free-hours status (booked hours only). */
+  isPast?: boolean
 }
 
 function CapacityCellStatus({
@@ -58,16 +60,28 @@ function CapacityCellStatus({
   )
 }
 
-export function CapacityCell({ cell, bayName, timezone, inactive = false }: CapacityCellProps) {
+function CapacityPastStatus({ cell }: { cell: WorkshopCapacityCell }) {
+  return (
+    <p className="text-xs font-medium text-muted-foreground">
+      {cell.bookedHours > 0
+        ? i18n.t('capacity.weekGrid.dayBooked', { ns: 'workshop', hours: formatHours(cell.bookedHours) })
+        : i18n.t('capacity.cell.past', { ns: 'workshop' })}
+    </p>
+  )
+}
+
+export function CapacityCell({ cell, bayName, timezone, inactive = false, isPast = false }: CapacityCellProps) {
   const isClosed = cell.capacityHours === 0 && cell.orders.length === 0
-  const isClosedConflict = !inactive && cell.capacityHours === 0 && cell.orders.length > 0
-  const isAlert = cell.isOverbooked || isClosedConflict
+  const isClosedConflict = !isPast && !inactive && cell.capacityHours === 0 && cell.orders.length > 0
+  const isAlert = !isPast && (cell.isOverbooked || isClosedConflict)
 
   return (
     <div
       data-overbooked={cell.isOverbooked ? 'true' : 'false'}
       data-closed-conflict={isClosedConflict ? 'true' : 'false'}
+      data-past={isPast ? 'true' : 'false'}
       className={cn(
+        isPast && 'opacity-60',
         'flex h-full min-h-28 flex-col gap-2 rounded-md border p-1.5',
         isAlert
           ? 'border-destructive/40 bg-destructive/10'
@@ -76,7 +90,11 @@ export function CapacityCell({ cell, bayName, timezone, inactive = false }: Capa
             : 'border-border bg-card',
       )}
     >
-      {inactive ? null : <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />}
+      {inactive ? null : isPast ? (
+        <CapacityPastStatus cell={cell} />
+      ) : (
+        <CapacityCellStatus cell={cell} bayName={bayName} isAlert={isAlert} />
+      )}
       {cell.orders.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {cell.orders.map((order) => (

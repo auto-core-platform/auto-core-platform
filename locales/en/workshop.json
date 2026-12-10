@@ -1035,6 +1035,7 @@
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
       "free": "{{hours}} free",
+      "past": "Past",
       "meterLabel": "{{bay}} booked hours",
       "unassignedHours": "{{hours}} open",
       "meterValue": "{{booked}} of {{capacity}}"

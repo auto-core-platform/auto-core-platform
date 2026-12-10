@@ -114,7 +114,7 @@ function dayBookedHours(weekDate: string): number {
   )
 }
 
-function buildWeek(weekStart: string, withUnassigned = true) {
+function buildWeek(weekStart: string, withUnassigned = true, today = '2026-10-12') {
   const days = WEEK_DAYS.map((day, index) => ({
     ...day,
     date: addDays(weekStart, index),
@@ -123,7 +123,7 @@ function buildWeek(weekStart: string, withUnassigned = true) {
   }))
   return {
     timezone: 'Europe/Vienna',
-    today: '2026-10-14',
+    today,
     weekStart,
     days: days.map(({ date, isClosed, openTime, closeTime, capacityHours, holidayName }, dayIndex) => ({
       date,
@@ -170,7 +170,7 @@ function addDays(isoDate: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
-async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true) {
+async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnassigned = true, today?: string) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/capacity'), async (route) => {
     const url = new URL(route.request().url())
     requestedUrls.push(url.search)
@@ -178,7 +178,7 @@ async function setupCapacityRoutes(page: Page, requestedUrls: string[], withUnas
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(buildWeek(weekStart, withUnassigned)),
+      body: JSON.stringify(buildWeek(weekStart, withUnassigned, today)),
     })
   })
 }
@@ -307,7 +307,7 @@ test.describe('Workshop capacity week board', () => {
 
   test('shows carried-over orders on today with an overdue or occupied marker', async ({ page }, testInfo) => {
     const requested: string[] = []
-    await setupCapacityRoutes(page, requested)
+    await setupCapacityRoutes(page, requested, true, '2026-10-14')
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
@@ -325,7 +325,7 @@ test.describe('Workshop capacity week board', () => {
 
   test('shows carried-over orders at 375px width', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await setupCapacityRoutes(page, [])
+    await setupCapacityRoutes(page, [], true, '2026-10-14')
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
@@ -351,6 +351,29 @@ test.describe('Workshop capacity week board', () => {
 
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
   })
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1909: WHEN days are before today THEN they are muted without free hours and today is highlighted at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await setupCapacityRoutes(page, [], true, '2026-10-14')
+      const corePage = new AutoCorePage(page, C.page.title)
+      await corePage.navigate('/workshop/capacity')
+
+      // mock today is Wed 14.10.: Mon and Tue are past
+      const pastCells = page.locator('[data-past="true"]')
+      await expect(pastCells).toHaveCount(6)
+      for (const text of await pastCells.allTextContents()) {
+        expect(text).not.toContain(' frei')
+      }
+      await expect(page.getByText(C.cell.past, { exact: true }).first()).toBeVisible()
+      await expect(page.getByText(C.weekGrid.today, { exact: true })).toHaveCount(1)
+
+      await testInfo.attach(`workshop-capacity-past-days-muted-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
 
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {
     const consoleErrors: string[] = []
