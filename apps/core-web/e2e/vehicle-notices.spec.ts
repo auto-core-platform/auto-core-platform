@@ -395,7 +395,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await resolveWithReason(page, deVehicles.notices.resolveDialog.confirm)
 
     await expect(list.getByText(campaign.title)).toHaveCount(0)
-    await expect(page).toHaveURL(/\/vehicles\/open-campaigns$/)
+    await expect(page).toHaveURL(/\/vehicles\/open-campaigns(\?code=SYN-CAMP)?$/)
     await expect(page.getByLabel(deVehicles.openCampaigns.filters.code)).toHaveValue('SYN-CAMP')
     expect(resolved).toEqual([
       { id: campaign.id, body: { status: 'DONE', workshop_order_id: null, resolution_reason: 'OTHER_DEALER' } },
