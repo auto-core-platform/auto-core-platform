@@ -30,17 +30,32 @@ function useMissingHolidayYear(startOn: string, endOn: string, enabled: boolean)
   return null
 }
 
-/** Warns that holidays count as leave while the booking year has none; the setup link is for holiday managers only. */
-export function LeaveMissingHolidaysHint({ startOn, endOn }: { startOn: string; endOn: string }) {
+/**
+ * Warns that no holidays exist for the shown year(s): they count as leave (variant 'leave') or as open days
+ * (variant 'openDays'). The setup link is for holiday managers only.
+ */
+export function MissingHolidaysHint({
+  startOn,
+  endOn,
+  variant = 'leave',
+}: {
+  startOn: string
+  endOn: string
+  variant?: 'leave' | 'openDays'
+}) {
   const { t } = useTranslation('hr')
   const access = useAccess()
   const missingYear = useMissingHolidayYear(startOn, endOn, can(access, 'workshop.holiday.read'))
   if (missingYear === null) return null
 
   return (
-    <Alert data-testid='leave-holidays-missing'>
+    <Alert data-testid={variant === 'leave' ? 'leave-holidays-missing' : 'holidays-missing'}>
       <AlertDescription className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-        <span>{t('leave.bookingSheet.holidaysMissing', { year: missingYear })}</span>
+        <span>
+          {variant === 'leave'
+            ? t('leave.bookingSheet.holidaysMissing', { year: missingYear })
+            : t('leave.holidaysMissingOpenDays', { year: missingYear })}
+        </span>
         {can(access, 'workshop.holiday.manage') ? (
           <Link to='/settings/hours' className='inline-flex min-h-11 items-center font-medium underline'>
             {t('leave.bookingSheet.holidaysSetup')}

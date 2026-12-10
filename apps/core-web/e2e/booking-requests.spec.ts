@@ -121,6 +121,26 @@ function collectErrors(page: Page) {
 const de = deWorkshop.bookingRequests
 const en = enWorkshop.bookingRequests
 
+const FREE_SLOT = {
+  bayId: 'bay-2',
+  bayName: 'Bühne 2',
+  startAt: '2026-12-11T09:00:00.000Z',
+  endAt: '2026-12-11T10:00:00.000Z',
+}
+
+async function mockFreeSlots(page: Page, slots: Array<typeof FREE_SLOT>) {
+  const queries: string[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/slots'), async (route) => {
+    queries.push(new URL(route.request().url()).search)
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ timezone: 'Europe/Vienna', durationMinutes: 60, slots }),
+    })
+  })
+  return queries
+}
+
 test.describe('Booking requests (AUT-1153)', () => {
   test('WHEN an advisor accepts a held request THEN it is confirmed and leaves the list', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
@@ -308,6 +328,105 @@ test.describe('Booking requests (AUT-1153)', () => {
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-slot-taken-en-${width}`)
     }
+  })
+
+  test('AUT-1887: WHEN the advisor picks another free slot and bay THEN accept sends that window and the request leaves the list', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page)
+    const queries = await mockFreeSlots(page, [FREE_SLOT])
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      decisions.reset()
+      await page.goto('/workshop/booking-requests')
+      const card = page.getByTestId('booking-request-card')
+      if (width === 375) await expectTapTarget(card.getByRole('button', { name: de.reschedule }))
+      await card.getByRole('button', { name: de.reschedule }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('heading', { name: de.rescheduleTitle })).toBeVisible()
+      const confirm = dialog.getByRole('button', { name: de.rescheduleConfirm })
+      await expect(confirm).toBeDisabled()
+      const slot = dialog.getByTestId('booking-request-slots').getByRole('radio')
+      await expect(dialog.getByTestId('booking-request-slots')).toContainText('Bühne 2')
+      await expectNoOverflow(page)
+      if (width === 375) expect((await slot.locator('xpath=ancestor::label').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+      await attach(page, testInfo, `booking-requests-reschedule-slots-de-${width}`)
+
+      await slot.check()
+      await expect(confirm).toBeEnabled()
+      await expect(slot).toBeChecked()
+      await attach(page, testInfo, `booking-requests-reschedule-selected-de-${width}`)
+      await confirm.click()
+      await expect(page.getByText(de.empty)).toBeVisible()
+      await attach(page, testInfo, `booking-requests-rescheduled-de-${width}`)
+    }
+    expect(decisions[0]?.body).toEqual({
+      bayId: FREE_SLOT.bayId,
+      scheduledStartAt: FREE_SLOT.startAt,
+      scheduledEndAt: FREE_SLOT.endAt,
+    })
+    // The search starts with the reserved length (1 h = 60 min).
+    expect(queries[0]).toContain('durationMinutes=60')
+  })
+
+  test('AUT-1887: WHEN the chosen slot was taken meanwhile (409) THEN the translated error shows in EN and the request stays', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
+    await mockFreeSlots(page, [FREE_SLOT])
+    const mock = await mockRequests(page, {
+      decision: { status: 409, body: { statusCode: 409, code: 'ONLINE_BOOKING_SLOT_TAKEN', message: 'Slot taken' } },
+    })
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: en.reschedule }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByTestId('booking-request-slots').getByRole('radio').check()
+      await dialog.getByRole('button', { name: en.rescheduleConfirm }).click()
+      const toast = page.locator('[data-sonner-toast]').first()
+      await expect(toast).toContainText(enErrors.codes.ONLINE_BOOKING_SLOT_TAKEN)
+      await expect(toast).toHaveCSS('opacity', '1')
+      await expect.poll(() => mock.listCalls()).toBeGreaterThanOrEqual(2)
+      await expect(page.getByTestId('booking-request-card')).toBeVisible()
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-reschedule-slot-taken-en-${width}`)
+    }
+  })
+
+  test('AUT-1887: WHEN no slot is free THEN the empty state shows and accept stays disabled', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    await mockFreeSlots(page, [])
+
+    for (const { width, height } of SIZES) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/workshop/booking-requests')
+      await page.getByRole('button', { name: de.reschedule }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText(de.slotsEmpty)).toBeVisible()
+      await expect(dialog.getByRole('button', { name: de.rescheduleConfirm })).toBeDisabled()
+      await expectNoOverflow(page)
+      await attach(page, testInfo, `booking-requests-reschedule-empty-de-${width}`)
+    }
+  })
+
+  test('AUT-1887: WHEN a mechanic opens the page THEN no reschedule button is offered', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'TECH' })
+    await mockRequests(page)
+    await page.goto('/workshop/booking-requests')
+    await expect(page.getByRole('heading', { name: deWorkshop.mechanic.accessDenied.title })).toBeVisible()
+    await expect(page.getByRole('button', { name: de.reschedule })).toHaveCount(0)
+    await attach(page, testInfo, 'booking-requests-reschedule-mechanic-de-1280')
+  })
+
+  test('AUT-1887: WHEN Cmd+K opens the reschedule link THEN the reschedule dialog opens', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockRequests(page)
+    await mockFreeSlots(page, [FREE_SLOT])
+    await page.goto('/workshop/booking-requests?action=bookingRequest.reschedule.req1')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: de.rescheduleTitle })).toBeVisible()
+    await attach(page, testInfo, 'booking-requests-reschedule-cmdk-de-1280')
   })
 
   test('WHEN a mechanic opens the page THEN the office-access notice shows and no decision buttons are offered', async ({ page }, testInfo) => {

@@ -21,6 +21,12 @@ type Props = {
   onPatchCondition: (patch: Partial<CheckInDraftSnapshot['condition']>) => void
 }
 
+/** Empty input stays "not captured" (null); it never turns into 0. */
+function parseOptionalInt(raw: string): number | null {
+  const value = Number.parseInt(raw, 10)
+  return Number.isNaN(value) ? null : value
+}
+
 export function CheckInVehicleStep({
   orderId,
   draft,
@@ -61,10 +67,8 @@ export function CheckInVehicleStep({
               min={0}
               className="min-h-11"
               disabled={readOnly}
-              value={draft.odometer}
-              onChange={(event) =>
-                onPatch({ odometer: Number.parseInt(event.target.value, 10) || 0 })
-              }
+              value={draft.odometer ?? ''}
+              onChange={(event) => onPatch({ odometer: parseOptionalInt(event.target.value) })}
             />
           </div>
           <div className="space-y-2">
@@ -77,15 +81,11 @@ export function CheckInVehicleStep({
               max={100}
               className="min-h-11"
               disabled={readOnly}
-              value={draft.fuel_level}
-              onChange={(event) =>
-                onPatch({
-                  fuel_level: Math.min(
-                    100,
-                    Math.max(0, Number.parseInt(event.target.value, 10) || 0),
-                  ),
-                })
-              }
+              value={draft.fuel_level ?? ''}
+              onChange={(event) => {
+                const value = parseOptionalInt(event.target.value)
+                onPatch({ fuel_level: value === null ? null : Math.min(100, Math.max(0, value)) })
+              }}
             />
           </div>
         </div>

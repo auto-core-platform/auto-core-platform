@@ -235,11 +235,11 @@ export class WorkshopCheckInResponseDto {
   @ApiProperty({ type: [String] })
   warning_lights!: string[];
 
-  @ApiProperty()
-  odometer!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  odometer!: number | null;
 
-  @ApiProperty()
-  fuel_level!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  fuel_level!: number | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
   inspection_id!: string | null;
