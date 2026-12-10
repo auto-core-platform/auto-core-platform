@@ -19,7 +19,6 @@ export const DE_VEHICLES = {
     yearRequired: vehiclesDe.dialog.yearRequired,
     moreDetails: vehiclesDe.dialog.moreDetails,
     co2OutOfRange: vehiclesDe.dialog.co2OutOfRange,
-    yearInvalid: vehiclesDe.dialog.yearInvalid,
     vin: vehiclesDe.dialog.vin,
     vinInvalid: vehiclesDe.dialog.vinInvalid,
     create: vehiclesDe.dialog.create,

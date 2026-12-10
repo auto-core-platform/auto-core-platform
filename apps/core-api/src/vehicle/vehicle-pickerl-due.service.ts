@@ -17,6 +17,10 @@ import type {
   PickerlContactLogResponseDto,
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
+import type {
+  HidePickerlVehicleDto,
+  PickerlHiddenDto,
+} from './dto/pickerl-hide.dto.js';
 import type { PickerlDueListQueryDto } from './dto/pickerl-due-list.dto.js';
 import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
 import { selectPickerlComputationRecords } from './pickerl/apply-pickerl-record-selection.js';
@@ -25,6 +29,10 @@ import {
   assertPickerlContactTimestamp,
   resolvePreviousPickerlDueMonth,
 } from './pickerl/validate-pickerl-contact.js';
+import {
+  indexEffectiveHides,
+  toPickerlHiddenDto,
+} from './pickerl/pickerl-hidden.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { VehiclePersistenceService } from './vehicle-persistence.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
@@ -99,8 +107,10 @@ export class VehiclePickerlDueService {
         ),
       );
 
-    const vehicleIds = withinWindow.map((vehicle) => vehicle.id);
-    const customerIds = withinWindow
+    const listed = await this.splitHidden(withinWindow, query, scope.tenantId);
+
+    const vehicleIds = listed.map((vehicle) => vehicle.id);
+    const customerIds = listed
       .map((vehicle) => vehicle.customer_id)
       .filter((id): id is string => Boolean(id));
 
@@ -112,7 +122,7 @@ export class VehiclePickerlDueService {
       ),
     ]);
 
-    return withinWindow
+    return listed
       .map((vehicle) => {
         const dueMonth = vehicle.pickerl_due.due_month ?? null;
         const latestContact = contactLogs.find(
@@ -144,6 +154,36 @@ export class VehiclePickerlDueService {
       .sort((left, right) =>
         VehiclePickerlQueryBuilder.compareRows(left, right),
       );
+  }
+
+  /** Hidden vehicles are left out of the list and export; `hidden=only` lists just those (AUT-1810). */
+  private async splitHidden<
+    TRow extends {
+      id: string;
+      customer_id?: string | null;
+      pickerl_due: { due_month?: string | null };
+    },
+  >(rows: TRow[], query: VehiclePickerlQuery, tenantId: string) {
+    const hiddenRows = await this.persistence.findPickerlHiddenVehicles(
+      tenantId,
+      rows.map((row) => row.id),
+    );
+    const effective = indexEffectiveHides(rows, hiddenRows);
+    const onlyHidden = 'hidden' in query && query.hidden === 'only';
+    return rows
+      .filter((row) => effective.has(row.id) === onlyHidden)
+      .map((row) => {
+        const hidden = effective.get(row.id);
+        return {
+          ...row,
+          pickerl_hidden: hidden
+            ? toPickerlHiddenDto(
+                hidden,
+                formatActorName(hidden.hidden_by_member?.user),
+              )
+            : null,
+        };
+      });
   }
 
   async findDuePage<TRow extends { id: string }>(
@@ -250,6 +290,76 @@ export class VehiclePickerlDueService {
       actor_name: formatActorName(actorMember?.user),
       phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
     };
+  }
+
+  async hideVehicle(
+    vehicleId: string,
+    dto: HidePickerlVehicleDto,
+    scope: VehiclePickerlContactScope,
+  ): Promise<PickerlHiddenDto> {
+    const vehicle = await this.findVehicleForContact(vehicleId, scope.tenantId);
+    const dueMonth =
+      attachPickerlDue(vehicle, new Date()).pickerl_due.due_month ?? null;
+    const actorMember = await this.resolveActorMember(
+      scope.tenantId,
+      scope.userId,
+    );
+    const data = {
+      reason: dto.reason,
+      note: dto.note ?? null,
+      due_month: dueMonth,
+      customer_id: vehicle.customer_id ?? null,
+      hidden_at: new Date(),
+      hidden_by_member_id: actorMember?.id ?? null,
+    };
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.pickerlHiddenVehicle.upsert({
+        where: {
+          tenant_id_vehicle_id: {
+            tenant_id: scope.tenantId,
+            vehicle_id: vehicleId,
+          },
+        },
+        create: {
+          id: randomUUID(),
+          tenant_id: scope.tenantId,
+          vehicle_id: vehicleId,
+          ...data,
+        },
+        update: data,
+      });
+      await this.auditService.recordTenantMutation(
+        {
+          entityType: 'PickerlHiddenVehicle',
+          entityId: saved.id,
+          action: AuditLogAction.CREATE,
+          actorUserId: scope.userId ?? null,
+          source: 'PICKERL_HIDE',
+          after: { vehicle_id: vehicleId, ...data },
+        },
+        tx,
+      );
+      return saved;
+    });
+
+    return toPickerlHiddenDto(row, formatActorName(actorMember?.user));
+  }
+
+  async unhideVehicle(
+    vehicleId: string,
+    scope: VehiclePickerlContactScope,
+  ): Promise<void> {
+    const existing = await this.prisma.pickerlHiddenVehicle.findFirst({
+      where: { tenant_id: scope.tenantId, vehicle_id: vehicleId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw new NotFoundException('Vehicle is not hidden.');
+    }
+    await this.prisma.pickerlHiddenVehicle.deleteMany({
+      where: { tenant_id: scope.tenantId, id: existing.id },
+    });
   }
 
   private async persistContact(

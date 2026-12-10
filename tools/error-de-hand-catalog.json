@@ -769,6 +769,7 @@
   "VEHICLE_NOTICE_WRITE_FORBIDDEN": "Ihre Rolle darf Hinweise dieses Fahrzeugs nicht ändern.",
   "VEHICLE_NOT_FOUND": "Zu diesem Fahrzeug wurde kein Eintrag gefunden.",
   "VEHICLE_NO_CHANGES": "Es wurden keine Änderungen an den Fahrzeugdaten übermittelt.",
+  "VEHICLE_YEAR_OUT_OF_RANGE": "Baujahr muss zwischen 1900 und dem nächsten Jahr liegen.",
   "VEHICLE_NOVA_CLASS_INVALID": "Ungültige NoVA-Klasse des Fahrzeugs.",
   "VEHICLE_PARTY_ALREADY_ENDED": "Diese Zuordnung ist bereits beendet.",
   "VEHICLE_PARTY_FUTURE_START_UNSUPPORTED": "Halter, Rechnungsempfänger und Leasing können noch nicht in der Zukunft beginnen.",

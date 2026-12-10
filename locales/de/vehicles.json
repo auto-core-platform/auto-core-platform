@@ -175,7 +175,8 @@
       "lastInspection": "Letzte Überprüfung",
       "lastContact": "Kontaktiert am / über",
       "phone": "Telefon",
-      "email": "E-Mail"
+      "email": "E-Mail",
+      "hidden": "Ausgeblendet"
     },
     "contactDialog": {
       "title": "Kontakt erfassen",
@@ -210,7 +211,32 @@
         "ACTIVE_ORDER": "Laufender Auftrag",
         "MARKETING_CALL_WITHOUT_CONSENT": "Werbeanruf ohne Einwilligung"
       }
-    }
+    },
+    "hideAction": "Nicht mehr erinnern",
+    "unhideAction": "Wieder einblenden",
+    "viewAria": "Ansicht",
+    "viewActive": "Aktiv",
+    "viewHidden": "Ausgeblendet",
+    "hideDialog": {
+      "title": "Nicht mehr erinnern",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund auswählen",
+      "reasonHint": "Das Fahrzeug erscheint wieder bei neuer Plakette oder Halterwechsel.",
+      "reasonHintAria": "Hinweis zum Grund",
+      "reasons": {
+        "DEREGISTERED": "Abgemeldet",
+        "SOLD_OR_OTHER_KEEPER": "Verkauft / anderer Halter",
+        "OTHER_WORKSHOP": "Pickerl bei anderer Werkstatt",
+        "CUSTOMER_DECLINED": "Kunde lehnt ab"
+      },
+      "note": "Notiz (optional)",
+      "submit": "Ausblenden",
+      "saveSuccess": "Fahrzeug ausgeblendet.",
+      "saveError": "Das Fahrzeug konnte nicht ausgeblendet werden. Bitte versuchen Sie es erneut."
+    },
+    "unhideSuccess": "Fahrzeug wieder eingeblendet.",
+    "unhideError": "Das Fahrzeug konnte nicht eingeblendet werden. Bitte versuchen Sie es erneut.",
+    "hiddenMeta": "{{by}} · {{date}}"
   },
   "gewaehrleistungDue": {
     "title": "Gewährleistung fällig",
@@ -221,7 +247,7 @@
     "windowExpired": "Abgelaufen (30 Tage)",
     "empty": "Keine fälligen Fahrzeuge im gewählten Zeitraum.",
     "emptyExpired": "Keine abgelaufenen Fristen in den letzten 30 Tagen.",
-    "searchPlaceholder": "Fahrzeug, Verkauf, Kunde, Frist",
+    "searchPlaceholder": "Fahrzeug, FIN, Kunde, Telefon",
     "columns": {
       "vehicle": "Fahrzeug",
       "customer": "Kunde",
@@ -282,6 +308,8 @@
     "engineCode": "Motorcode",
     "makeRequired": "Marke angeben",
     "modelRequired": "Modell angeben",
+    "yearRange": "Baujahr zwischen {{min}} und {{max}} angeben",
+    "yearHint": "Pflicht. Kommt aus der Erstzulassung, falls eingetragen.",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Kunde",
@@ -295,7 +323,6 @@
     "moreDetails": "Weitere Angaben",
     "requiredNote": "* Pflichtfeld",
     "yearRequired": "Baujahr angeben",
-    "yearInvalid": "Baujahr als ganze Zahl von 1900 bis 2100 angeben",
     "co2OutOfRange": "CO₂ als ganze Zahl von 0 bis 600 angeben"
   },
   "pickerlSection": {
