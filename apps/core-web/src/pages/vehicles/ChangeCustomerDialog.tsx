@@ -51,6 +51,65 @@ function HandOverSummary({
   )
 }
 
+function ValidFromField({
+  value,
+  onChange,
+  error,
+  min,
+  max,
+}: {
+  value: string
+  onChange: (value: string) => void
+  error: string | null
+  min: string | null
+  max: string
+}) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <div className='space-y-2'>
+      <Label htmlFor='owner-valid-from'>{t('detail.changeCustomerDialog.validFrom')}</Label>
+      <Input
+        id='owner-valid-from'
+        type='date'
+        className='min-h-11'
+        value={value}
+        max={max}
+        min={min ?? undefined}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? 'owner-valid-from-error' : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error ? (
+        <p id='owner-valid-from-error' role='alert' className='text-sm text-destructive'>
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function OpenOrdersNotice({ orders, holderName }: { orders: ActiveOrderRow[]; holderName: string }) {
+  const { t } = useTranslation('vehicles')
+  if (orders.length === 0) return null
+  return (
+    <div role='status' className='rounded-md border border-border bg-muted p-3 text-sm'>
+      <p className='font-medium'>{t('detail.changeCustomerDialog.openOrders', { count: orders.length, name: holderName })}</p>
+      <ul className='mt-1'>
+        {orders.map((order) => (
+          <li key={`${order.type}-${order.id}`}>
+            <Link
+              className='inline-flex min-h-11 items-center underline'
+              to={order.type === 'Service' ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
+            >
+              {order.number}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export function ChangeCustomerDialog({
   open,
   onOpenChange,
@@ -68,7 +127,6 @@ export function ChangeCustomerDialog({
   currentHolderName = '',
 }: ChangeCustomerDialogProps) {
   const { t } = useTranslation('vehicles')
-  const showOpenOrders = openOrders.length > 0
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -78,45 +136,9 @@ export function ChangeCustomerDialog({
         </DialogHeader>
         <div className='space-y-4'>
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} />
-          <div className='space-y-2'>
-            <Label htmlFor='owner-valid-from'>{t('detail.changeCustomerDialog.validFrom')}</Label>
-            <Input
-              id='owner-valid-from'
-              type='date'
-              className='min-h-11'
-              value={validFrom}
-              max={maxDate}
-              min={minDate ?? undefined}
-              aria-invalid={dateError ? true : undefined}
-              aria-describedby={dateError ? 'owner-valid-from-error' : undefined}
-              onChange={(event) => onValidFromChange(event.target.value)}
-            />
-            {dateError ? (
-              <p id='owner-valid-from-error' role='alert' className='text-sm text-destructive'>
-                {dateError}
-              </p>
-            ) : null}
-          </div>
+          <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
           <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} />
-          {showOpenOrders && (
-            <div role='status' className='rounded-md border border-border bg-muted p-3 text-sm'>
-              <p className='font-medium'>
-                {t('detail.changeCustomerDialog.openOrders', { count: openOrders.length, name: currentHolderName })}
-              </p>
-              <ul className='mt-1'>
-                {openOrders.map((order) => (
-                  <li key={`${order.type}-${order.id}`}>
-                    <Link
-                      className='inline-flex min-h-11 items-center underline'
-                      to={order.type === 'Service' ? `/workshop/orders/${order.id}` : `/sales-orders/${order.id}`}
-                    >
-                      {order.number}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>
               {t('detail.changeCustomerDialog.unassign')}

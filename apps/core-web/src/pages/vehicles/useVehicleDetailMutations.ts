@@ -86,31 +86,31 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     setDateError(null)
   }
 
-  const save = async () => {
-    if ((selected?.id ?? null) === (vehicle.customer?.id ?? null)) {
-      setOpen(false)
-      return
-    }
-    const error = validateHandOverDay(validFrom, todayIsoDay(), ownerStart)
-    if (error) {
-      setDateError(handOverDayErrorText(t, error))
-      return
-    }
+  const unchanged = (selected?.id ?? null) === (vehicle.customer?.id ?? null)
 
+  const rejectSave = (error: unknown) => {
+    const dayError = handOverDayErrorKey(error)
+    if (dayError) setDateError(handOverDayErrorText(t, dayError))
+    else toast.error(getErrorMessage(error, t('detail.customerUpdateFailed')))
+  }
+
+  const save = async () => {
+    const invalid = unchanged ? null : validateHandOverDay(validFrom, todayIsoDay(), ownerStart)
+    if (invalid) {
+      setDateError(handOverDayErrorText(t, invalid))
+      return
+    }
     try {
-      await updateVehicle.mutateAsync({
-        id: vehicle.id,
-        data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom },
-      })
-      toast.success(t('detail.customerUpdated'))
+      if (!unchanged) {
+        await updateVehicle.mutateAsync({
+          id: vehicle.id,
+          data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom },
+        })
+        toast.success(t('detail.customerUpdated'))
+      }
       setOpen(false)
     } catch (error: unknown) {
-      const dayError = handOverDayErrorKey(error)
-      if (dayError) {
-        setDateError(handOverDayErrorText(t, dayError))
-        return
-      }
-      toast.error(getErrorMessage(error, t('detail.customerUpdateFailed')))
+      rejectSave(error)
     }
   }
 
@@ -130,7 +130,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: updateVehicle.isPending,
       // Only a real holder change leaves open orders with the previous holder.
-      openOrders: (selected?.id ?? null) === (vehicle.customer?.id ?? null) ? [] : getOpenOrdersForHolderChange(vehicle),
+      openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
       currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
     },
   }
