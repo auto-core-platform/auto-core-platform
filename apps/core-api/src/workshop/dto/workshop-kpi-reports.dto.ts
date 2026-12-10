@@ -62,6 +62,7 @@ export class WorkshopKpiSlowMoverDto {
   @ApiProperty({ type: String, nullable: true }) stock_value!: string | null;
   @ApiProperty({ type: Number, nullable: true }) days_since_last_issue!:
     number | null;
+  @ApiProperty() last_receipt_date!: string;
 }
 
 export class WorkshopKpiPartsTurnoverDto {

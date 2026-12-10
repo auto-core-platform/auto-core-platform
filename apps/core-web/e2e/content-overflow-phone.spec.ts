@@ -35,8 +35,8 @@ const kpiReport = {
     turnover: '0.30',
     unvalued_stock_item_count: 0,
     slow_movers: [
-      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212 },
-      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null },
+      { catalog_item_id: 'c1', sku: 'BRK-0001', name: 'Bremsscheibe vorne Octavia III 288 mm belüftet', quantity_on_hand: '12.000', stock_value: '540.00', days_since_last_issue: 212, last_receipt_date: '2026-01-15' },
+      { catalog_item_id: 'c2', sku: 'FLT-0042', name: 'Innenraumfilter mit Aktivkohle', quantity_on_hand: '40.000', stock_value: '320.00', days_since_last_issue: null, last_receipt_date: '2026-01-15' },
     ],
   },
 }
@@ -127,11 +127,22 @@ test.describe('Page content on a phone (AUT-752)', () => {
   }
 
   for (const width of PHONE_WIDTHS) {
-    test(`Werkstatt-KPIs tables scroll inside their card at ${width}px`, async ({ page }) => {
+    test(`Werkstatt-KPIs tables scroll inside their card at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
       await expect(page.getByText('BRK-0001')).toBeVisible()
+      await expect(page.getByRole('columnheader', { name: 'Am Lager seit' })).toBeVisible()
+      await expect(page.getByRole('row', { name: /BRK-0001/ })).toContainText('15.01.2026')
+      const slowMoverRow = page.getByRole('row', { name: /BRK-0001/ })
+      const receiptCell = slowMoverRow.getByRole('cell', { name: '15.01.2026' })
+      await receiptCell.scrollIntoViewIfNeeded()
+      await expect(receiptCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-stocked-since-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      const issueCell = slowMoverRow.getByRole('cell', { name: '212' })
+      await issueCell.scrollIntoViewIfNeeded()
+      await expect(issueCell).toBeInViewport()
+      await testInfo.attach(`workshop-kpi-slow-movers-last-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       for (const table of await page.locator('main table').all()) {
         // ui/table wraps every table in its own focusable scroll region.
