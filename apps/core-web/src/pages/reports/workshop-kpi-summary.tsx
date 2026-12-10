@@ -1,17 +1,18 @@
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { formatKpiPeriod, money, number } from './workshop-kpi-format'
+import { formatKpiPeriod, KPI_UNASSIGNED_ROW_KEY, money, number, splitKpiRows } from './workshop-kpi-format'
 
 type Totals = WorkshopKpiReport['totals']
 
 function Tile({ label, value, failed, testId }: { label: string; value: string; failed: boolean; testId: string }) {
   const { t } = useTranslation('reports')
   return (
-    <div className="rounded-xl border bg-card p-4" data-testid={testId}>
+    <div className="min-w-0 rounded-xl border bg-card p-4" data-testid={testId}>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className={failed ? 'mt-1 text-lg font-semibold text-destructive' : 'mt-1 text-2xl font-semibold tabular-nums'}>
+      <p className={failed ? 'mt-1 text-lg font-semibold text-destructive' : 'mt-1 break-words text-xl font-semibold tabular-nums sm:text-2xl'}>
         {failed ? t('workshopKpi.tiles.error') : value}
       </p>
     </div>
@@ -60,15 +61,31 @@ function CardValue({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-base font-semibold tabular-nums">{value}</dd>
+      <dd className="break-words text-base font-semibold tabular-nums">{value}</dd>
     </div>
   )
 }
 
-/** Narrow screens: one card per row with the core values, no sideways scrolling. */
+/** Narrow screens: one card per row with the core values, no sideways scrolling; also carries the loading and empty state the hidden table would show. */
 export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpiReport | undefined; isLoading: boolean; missing: string }) {
   const { t } = useTranslation('reports')
-  if (isLoading || !report?.data.length) return null
+  if (isLoading) {
+    return (
+      <div className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards-loading">
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 rounded-lg" />)}
+      </div>
+    )
+  }
+  if (!report?.data.length) {
+    return (
+      <div className="xl:hidden" data-testid="kpi-mechanic-cards-empty">
+        <Empty className="p-4 md:p-4">
+          <EmptyDescription>{t('workshopKpi.laborPerformance.empty')}</EmptyDescription>
+        </Empty>
+      </div>
+    )
+  }
+  const { rows, periodGrouped } = splitKpiRows(report)
   const label = {
     utilisation: t('workshopKpi.laborPerformance.columns.utilisation'),
     productivity: t('workshopKpi.laborPerformance.columns.productivity'),
@@ -78,22 +95,26 @@ export function LaborCards({ report, isLoading, missing }: { report: WorkshopKpi
   }
   return (
     <ul className="space-y-3 xl:hidden" data-testid="kpi-mechanic-cards">
-      {report.data.map((row) => (
-        <li key={row.key} className="rounded-lg border p-3" data-testid="kpi-mechanic-card">
-          <p className="font-medium">
-            {row.mechanic_name ?? t('workshopKpi.total')}
-            {row.mechanic_inactive && <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>}
-          </p>
-          <p className="text-xs text-muted-foreground">{formatKpiPeriod(row.period)}</p>
-          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
-            <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} />
-            <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} />
-            <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} />
-            <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} />
-            <CardValue label={label.orders} value={String(row.closed_orders)} />
-          </dl>
-        </li>
-      ))}
+      {rows.map((row) => {
+        const period = formatKpiPeriod(row.period)
+        const title = periodGrouped ? period : row.key === KPI_UNASSIGNED_ROW_KEY ? t('workshopKpi.unassignedRow.label') : (row.mechanic_name ?? t('workshopKpi.totalPeriod'))
+        return (
+          <li key={row.key} className="rounded-lg border p-3" data-testid="kpi-mechanic-card">
+            <p className="font-medium">
+              {title}
+              {row.mechanic_inactive && <Badge variant="secondary" className="ml-2">{t('workshopKpi.inactive')}</Badge>}
+            </p>
+            {!periodGrouped && <p className="text-xs text-muted-foreground">{period}</p>}
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+              <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} />
+              <CardValue label={label.productivity} value={number(row.productivity_percent, ' %', missing)} />
+              <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} />
+              <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} />
+              <CardValue label={label.orders} value={String(row.closed_orders)} />
+            </dl>
+          </li>
+        )
+      })}
     </ul>
   )
 }

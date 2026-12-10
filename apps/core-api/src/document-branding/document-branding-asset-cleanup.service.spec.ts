@@ -103,6 +103,30 @@ describe('DocumentBrandingAssetCleanupService', () => {
     expect(prisma.documentBrandAsset.updateMany).not.toHaveBeenCalled();
   });
 
+  it('filters referenced assets out of the batch but keeps DELETING ones', async () => {
+    await service.purgeExpired(now);
+
+    expect(prisma.documentBrandAsset.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          expires_at: { lte: now },
+          workshopEstimateReferences: { none: {} },
+          OR: [
+            { state: 'DELETING' },
+            {
+              state: { in: ['READY', 'QUARANTINED', 'REJECTED'] },
+              activeForProfiles: { none: {} },
+              draftForProfiles: { none: {} },
+              draftSourceForProfiles: { none: {} },
+              invoiceReferences: { none: {} },
+            },
+          ],
+        },
+      }),
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('drops the quarantine copy of a published asset and clears its locator', async () => {
     prisma.documentBrandAsset.findMany.mockResolvedValueOnce([
       {

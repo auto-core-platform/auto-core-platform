@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Mail, Tags } from 'lucide-react'
+import { Tags } from 'lucide-react'
 import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
+import { VendorContactDetails, type VendorContactsSave } from './vendor-contact-details'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTableRowDetailLink } from '@/components/data-table/data-table-row-link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,7 +11,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
-import { describeVendorEmailError, vendorEmailSchema } from './vendor-email-field'
 import type { PurchaseInvoiceStatus, PurchaseOrderStatus, Vendor } from '@/api/types'
 import type { useVendorArticles } from '@/api/vendors'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
@@ -72,11 +71,12 @@ function EmptyRow({ colSpan, children }: { colSpan: number; children: string }) 
   )
 }
 
-type VendorField = 'name' | 'email' | 'account_number'
+type VendorField = 'name' | 'account_number'
 
 export function VendorContactCard({
   vendor,
   onSaveField,
+  onSaveContacts,
   failures,
   onRetryField,
   onDismissField,
@@ -85,6 +85,7 @@ export function VendorContactCard({
   vendor: Vendor
   canEdit: boolean
   onSaveField: (field: VendorField, value: string) => Promise<void> | void
+  onSaveContacts: (payload: VendorContactsSave) => Promise<void>
   failures: Array<{ field: VendorField; value: string }>
   onRetryField: (failure: { field: VendorField; value: string }) => void
   onDismissField: (field: VendorField) => void
@@ -98,9 +99,6 @@ export function VendorContactCard({
     required: t('vendors.dialog.errors.accountNumberRequired', { ns: 'finance' }),
     tooLong: t('vendors.dialog.errors.accountNumberTooLong', { ns: 'finance', max: VENDOR_ACCOUNT_NUMBER_MAX_LENGTH }),
   })
-  const emailInvalid = t('vendors.detail.emailInvalid', { ns: 'finance' })
-  const emailSchema = useMemo(() => vendorEmailSchema(emailInvalid), [emailInvalid])
-  const describeEmailError = useMemo(() => describeVendorEmailError(emailInvalid), [emailInvalid])
 
   return (
     <Card className='lg:col-span-1'>
@@ -133,19 +131,7 @@ export function VendorContactCard({
             readOnly={!canEdit}
           />
         </div>
-        <div className='flex items-center gap-2'>
-          <Mail className='h-4 w-4 text-muted-foreground' />
-          <InlineEdit
-            value={vendor.email}
-            onSave={(nextValue) => onSaveField('email', nextValue)}
-            schema={emailSchema}
-            describeSaveError={describeEmailError}
-            placeholder={t('vendors.detail.emailPlaceholder', { ns: 'finance' })}
-            emptyText={t('vendors.detail.addEmail', { ns: 'finance' })}
-            ariaLabel={t('vendors.detail.vendorEmailAria', { ns: 'finance' })}
-            readOnly={!canEdit}
-          />
-        </div>
+        <VendorContactDetails vendor={vendor} canEdit={canEdit} onSave={onSaveContacts} />
         <div className='pt-2 border-t'>
           <span className='text-sm font-medium'>{t('vendors.detail.accountNumberLabel', { ns: 'finance' })}</span>
           <div className='mt-1'>
