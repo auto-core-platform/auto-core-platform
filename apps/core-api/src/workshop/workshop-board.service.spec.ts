@@ -80,6 +80,53 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('adds the KVA state of the newest estimate version in the same query', async () => {
+    const { service, findMany } = build(
+      jest
+        .fn()
+        .mockResolvedValueOnce([
+          {
+            ...baseOrder,
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+            estimates: [
+              {
+                versions: [
+                  {
+                    status: 'APPROVED',
+                    valid_until: null,
+                    overruns: [{ is_open: false }],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            ...baseOrder,
+            id: 'o2',
+            scheduled_start_at: null,
+            scheduled_end_at: null,
+          },
+        ])
+        .mockResolvedValue([]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data.map((order) => order.estimateState)).toEqual([
+      'APPROVED',
+      null,
+    ]);
+    // The completed-orders query is a second, separate read; the estimate state adds none.
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(
+      findMany.mock.calls[0][0].include.estimates.select.versions,
+    ).toMatchObject({
+      take: 1,
+      orderBy: { version: 'desc' },
+    });
+  });
+
   it('returns completed, uninvoiced orders separately with tenant/site scope (AUT-1861)', async () => {
     const done = new Date('2026-12-07T14:30:00.000Z');
     const findMany = jest
@@ -91,7 +138,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
           order_number: 'WO-2026-0005',
           updatedAt: done,
           customer: null,
-          vehicle: { id: 'v9', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+          vehicle: {
+            id: 'v9',
+            make: 'Skoda',
+            model: 'Fabia',
+            year: 2019,
+            plate: 'MD-818UA',
+          },
         },
       ]);
     const { service } = build(findMany);
@@ -104,7 +157,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
         id: 'o9',
         orderNumber: 'WO-2026-0005',
         customer: null,
-        vehicle: { id: 'v9', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+        vehicle: {
+          id: 'v9',
+          make: 'Skoda',
+          model: 'Fabia',
+          year: 2019,
+          plate: 'MD-818UA',
+        },
         completedAt: done,
       },
     ]);
@@ -197,7 +256,13 @@ describe('WorkshopBoardService.getBoardActive', () => {
             scheduled_start_at: null,
             scheduled_end_at: null,
             tasks: [
-              { id: 't1', title: 't1', status, mechanic_id: null, line_items: [] },
+              {
+                id: 't1',
+                title: 't1',
+                status,
+                mechanic_id: null,
+                line_items: [],
+              },
             ],
           },
         ]),
@@ -411,7 +476,8 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
       'all-sites',
       'no-schedule',
     ]);
-    const select = prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
+    const select =
+      prisma.employee.findMany.mock.calls[0][0].select.workSchedules;
     expect(select.take).toBe(1);
     expect(select.orderBy).toEqual({ effective_from: 'desc' });
   });

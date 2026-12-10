@@ -137,6 +137,7 @@ export class WorkshopIntakeService {
     statuses?: string;
     scheduledFrom?: string;
     scheduledBefore?: string;
+    estimateStates?: string;
   }) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();

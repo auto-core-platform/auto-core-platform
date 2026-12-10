@@ -9660,6 +9660,15 @@
             }
           },
           {
+            "name": "estimateStates",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -9826,6 +9835,15 @@
             "required": false,
             "in": "query",
             "description": "Same customer restriction as the list (open workshop statuses only).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "estimateStates",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated KVA states (DRAFT, PENDING, APPROVED, DECLINED, EXPIRED, DEVIATES): only orders whose newest estimate version is in one of them.",
             "schema": {
               "type": "string"
             }
@@ -42908,6 +42926,19 @@
               "NO_PARTS"
             ]
           },
+          "estimateState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "EXPIRED",
+              "DEVIATES"
+            ],
+            "nullable": true,
+            "description": "KVA state of the newest estimate version (AUT-1927)."
+          },
           "plannedLaborHours": {
             "type": "number",
             "example": 2.5,
@@ -43700,6 +43731,19 @@
               "CUSTOMER_REPAIR",
               "STOCK_PREP"
             ]
+          },
+          "estimateState": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PENDING",
+              "APPROVED",
+              "DECLINED",
+              "EXPIRED",
+              "DEVIATES"
+            ],
+            "nullable": true,
+            "description": "KVA state of the newest estimate version; only set on list rows (AUT-1927)."
           },
           "customer_id": {
             "type": "string",
@@ -54163,6 +54207,11 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "owner_valid_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
           },
           "custom_fields": {
             "type": "object",

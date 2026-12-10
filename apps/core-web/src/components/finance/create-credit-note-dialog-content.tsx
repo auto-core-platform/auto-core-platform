@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { isBeforeDateInput, isFutureDateInput, todayInputValue } from '@/lib/date-utils'
+import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { sumGross, sumPartialPreview } from '@/lib/credit-note-amounts'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
@@ -157,7 +157,10 @@ export function CreateCreditNoteDialog({
 
   const invoiceDate = invoice.date.slice(0, 10)
   const dateBeforeInvoice = isBeforeDateInput(date, invoiceDate)
-  const dateInvalid = isFutureDateInput(date) || dateBeforeInvoice
+  // The invoice date was set in the site time zone, so it is never in the future for the API even when the
+  // browser-local today is still the day before.
+  const latestDate = latestNotFutureDateInput(invoiceDate)
+  const dateInvalid = isAfterDateInput(date, latestDate) || dateBeforeInvoice
 
   const handleCreate = async () => {
     if (dateInvalid) return
@@ -221,7 +224,7 @@ export function CreateCreditNoteDialog({
               id="credit-date"
               type="date"
               min={invoiceDate}
-              max={todayInputValue()}
+              max={latestDate}
               value={date}
               aria-invalid={dateInvalid}
               aria-describedby={dateInvalid ? 'credit-date-hint' : undefined}
