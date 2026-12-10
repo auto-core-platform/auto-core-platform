@@ -135,6 +135,8 @@ export function useBookingRequestSummary(options?: { enabled?: boolean }) {
   return useQuery<BookingRequestSummary>({
     queryKey: bookingRequestKeys.summary(),
     enabled: options?.enabled ?? true,
+    // The "expires soon" colour is derived from the clock, so re-read once a minute even without realtime events.
+    refetchInterval: 60_000,
     queryFn: ({ signal }) =>
       fetchJsonWithAuth<BookingRequestSummary>(
         '/api/online-booking/requests/summary',

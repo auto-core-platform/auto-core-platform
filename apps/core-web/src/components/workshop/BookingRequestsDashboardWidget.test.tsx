@@ -31,7 +31,7 @@ describe('BookingRequestsDashboardWidget', () => {
     set({ data: { count: 5, nextExpiresAt: inHours(10) } })
     renderWidget()
     expect((await screen.findByTestId('booking-requests-dashboard-count')).textContent).toBe('5')
-    expect(screen.getByText(/Läuft ab:/)).toBeTruthy()
+    expect(screen.getByText(/Läuft ab: \d{2}\.\d{2}\.\d{4}/).textContent).toContain('Läuft ab:')
     expect(screen.getByRole('link', { name: 'Online-Anfragen' }).getAttribute('href')).toBe('/workshop/booking-requests')
   })
 
@@ -41,10 +41,12 @@ describe('BookingRequestsDashboardWidget', () => {
     expect((await screen.findByText(/Läuft ab:/)).className).toContain('text-destructive')
   })
 
-  it('WHEN nothing is open THEN the empty state is shown', async () => {
+  it('WHEN nothing is open THEN only the zero count is shown, without extra text', async () => {
     set({ data: { count: 0, nextExpiresAt: null } })
     renderWidget()
-    expect((await screen.findByText('Keine offenen Anfragen')).textContent).toBe('Keine offenen Anfragen')
+    expect((await screen.findByTestId('booking-requests-dashboard-count')).textContent).toBe('0')
+    expect(screen.queryByText(/Läuft ab:/)).toBeNull()
+    expect(screen.queryByText('Keine offenen Anfragen')).toBeNull()
   })
 
   it('WHEN the summary fails THEN the card shows a retry instead of a count', async () => {
@@ -52,7 +54,7 @@ describe('BookingRequestsDashboardWidget', () => {
     renderWidget()
     await screen.findByRole('link', { name: 'Online-Anfragen' })
     expect(screen.queryByTestId('booking-requests-dashboard-count')).toBeNull()
-    expect(screen.getByRole('button')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /erneut|retry|Wiederholen/i }).tagName).toBe('BUTTON')
   })
 
   it.each([

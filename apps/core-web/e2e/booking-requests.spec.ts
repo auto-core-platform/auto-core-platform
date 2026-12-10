@@ -325,8 +325,20 @@ test.describe('Booking requests (AUT-1153)', () => {
         const badge = page.getByTestId('booking-requests-open-count')
         await expect(badge).toHaveText('2')
         await expect(badge).toHaveAttribute('data-expiring', 'false')
+      } else {
+        await expectTapTarget(card)
+        await card.scrollIntoViewIfNeeded()
       }
       await attach(page, testInfo, `booking-requests-counter-dashboard-de-${width}`)
+      if (width === 375) {
+        await page.getByRole('navigation', { name: deNav.phoneNav.aria }).getByRole('button', { name: deNav.phoneNav.more }).click()
+        const menu = page.getByRole('dialog')
+        const entry = menu.getByRole('link', { name: deNav.modules.workshopBookingRequests })
+        await expect(entry).toBeVisible()
+        await expectTapTarget(entry)
+        await expect(menu.getByTestId('booking-requests-open-count')).toHaveText('2')
+        await attach(page, testInfo, 'booking-requests-counter-menu-de-375')
+      }
     }
   })
 
@@ -356,7 +368,8 @@ test.describe('Booking requests (AUT-1153)', () => {
     await expect(badge).toHaveCount(0)
     await attach(page, testInfo, 'booking-requests-counter-cleared-de-1280')
     await page.goto('/dashboard')
-    await expect(page.getByText(de.dashboardNone)).toBeVisible()
+    await expect(page.getByTestId('booking-requests-dashboard-count')).toHaveText('0')
+    await expect(page.getByText(/Läuft ab/)).toHaveCount(0)
     await attach(page, testInfo, 'booking-requests-dashboard-empty-de-1280')
   })
 

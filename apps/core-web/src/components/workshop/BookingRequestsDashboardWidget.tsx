@@ -26,11 +26,11 @@ function BookingRequestsDashboardWidgetContent() {
       ) : (
         <div className="space-y-1">
           <div className="text-3xl font-bold" data-testid="booking-requests-dashboard-count">{data?.count ?? 0}</div>
-          <p className={cn('text-sm', expiring ? 'font-medium text-destructive' : 'text-muted-foreground')}>
-            {data?.nextExpiresAt
-              ? t('bookingRequests.dashboardNextExpiry', { time: formatDateTime(data.nextExpiresAt) })
-              : t('bookingRequests.dashboardNone')}
-          </p>
+          {data?.nextExpiresAt && (
+            <p className={cn('text-sm', expiring ? 'font-medium text-destructive' : 'text-muted-foreground')}>
+              {t('bookingRequests.dashboardNextExpiry', { time: formatDateTime(data.nextExpiresAt) })}
+            </p>
+          )}
         </div>
       )}
     </DashboardLinkCard>
