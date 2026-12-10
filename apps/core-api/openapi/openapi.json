@@ -41087,6 +41087,15 @@
             "example": 2.5,
             "description": "This day's share of the order's LABOR hours."
           },
+          "plannedHoursSource": {
+            "type": "string",
+            "enum": [
+              "POSITIONS",
+              "APPOINTMENT"
+            ],
+            "example": "POSITIONS",
+            "description": "POSITIONS: hours from LABOR line items. APPOINTMENT: order has no positions, the appointment window counts."
+          },
           "dayIndex": {
             "type": "number",
             "example": 2,
@@ -41115,6 +41124,7 @@
           "status",
           "occupancyKind",
           "plannedLaborHours",
+          "plannedHoursSource",
           "dayIndex",
           "dayCount",
           "carriedOverFrom"
