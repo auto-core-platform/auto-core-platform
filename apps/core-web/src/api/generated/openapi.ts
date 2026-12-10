@@ -14120,6 +14120,11 @@ export interface components {
             displayName: string;
             siteId: string;
         };
+        LoanerBookingWorkshopOrderSummaryDto: {
+            id: string;
+            /** @description Human-readable order number, e.g. WO-2026-0006. */
+            orderNumber: string;
+        };
         LoanerBookingResponseDto: {
             id: string;
             loanerVehicleId: string;
@@ -14155,6 +14160,7 @@ export interface components {
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
             customer?: components["schemas"]["LoanerBookingCustomerSummaryDto"];
             loanerVehicle?: components["schemas"]["LoanerBookingVehicleSummaryDto"];
+            workshopOrder?: components["schemas"]["LoanerBookingWorkshopOrderSummaryDto"];
         };
         LoanerBookingListResponseDto: {
             data: components["schemas"]["LoanerBookingResponseDto"][];

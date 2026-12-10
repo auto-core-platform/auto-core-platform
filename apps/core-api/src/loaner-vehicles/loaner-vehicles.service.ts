@@ -82,6 +82,10 @@ const LOANER_BOOKING_INCLUDE = {
   loaner_vehicle: {
     select: { id: true, display_name: true, site_id: true },
   },
+  // Relation is keyed on (tenant_id, workshop_order_id), so it stays tenant-scoped.
+  workshop_order: {
+    select: { id: true, order_number: true },
+  },
 } as const;
 
 @Injectable()

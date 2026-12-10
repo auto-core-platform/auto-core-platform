@@ -74,12 +74,13 @@ test.describe('Per-route document title (AUT-473)', () => {
           createdAt: '2026-10-09T10:00:00.000Z',
           updatedAt: '2026-10-09T10:00:00.000Z',
           customer: { id: 'cust-1', firstName: 'Test', lastName: 'Customer', companyName: null },
+          loanerVehicle: { id: 'loaner-1', displayName: 'Golf Ersatz', siteId: 'site-1' },
         }),
       ),
     );
     await new AutoCorePage(page, 'Loaner Booking').navigate('/workshop/loaner-bookings/booking-1/print');
 
-    await expect(page).toHaveTitle('booking-1 - Ersatzwagen Protokoll - Auto Core');
+    await expect(page).toHaveTitle('Golf Ersatz · Test Customer - Ersatzwagen Protokoll - Auto Core');
     await expectNoAxeViolationsForRules(page, ['document-title']);
   });
 
