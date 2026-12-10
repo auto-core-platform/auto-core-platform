@@ -500,31 +500,41 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
   });
 
-  it('blocks SALES and MECHANIC from adding a fleet vehicle (AUT-2007)', async () => {
-    const houseVehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        make: 'Seat',
-        model: 'Arona',
-        year: 2023,
-        plate: 'W-HAUS 2',
-      },
-    });
+  it.each([
+    ['advisor', 201],
+    ['sales', 201],
+    ['mechanic', 403],
+  ] as const)(
+    'adds a house vehicle to the fleet as %s with status %i (AUT-2007)',
+    async (who, status) => {
+      const houseVehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Seat',
+          model: 'Arona',
+          year: 2023,
+          plate: `W-HAUS-${who}`,
+        },
+      });
+      const token = {
+        advisor: advisorToken,
+        sales: salesToken,
+        mechanic: mechanicToken,
+      }[who];
 
-    for (const token of [salesToken, mechanicToken]) {
       await request(app.getHttpServer())
         .post('/api/workshop/loaner-vehicles')
         .set('Authorization', `Bearer ${token}`)
         .send({ vehicleId: houseVehicle.id, displayName: 'Haus Arona' })
-        .expect(403);
-    }
+        .expect(status);
 
-    await expect(
-      prisma.loanerVehicle.count({
-        where: { tenant_id: tenant.tenantId, vehicle_id: houseVehicle.id },
-      }),
-    ).resolves.toBe(0);
-  });
+      await expect(
+        prisma.loanerVehicle.count({
+          where: { tenant_id: tenant.tenantId, vehicle_id: houseVehicle.id },
+        }),
+      ).resolves.toBe(status === 201 ? 1 : 0);
+    },
+  );
 
   it('rejects return before handover', async () => {
     const created = await createReservedBooking();
