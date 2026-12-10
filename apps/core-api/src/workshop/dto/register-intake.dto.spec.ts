@@ -73,3 +73,16 @@ describe('RegisterIntakeDto vehicle identity (AUT-1948)', () => {
     expect(errors.map((e) => e.property).sort()).toEqual(['plate', 'vin']);
   });
 });
+
+describe('RegisterIntakeDto non-string identity (AUT-1948)', () => {
+  const { vin: _vin, plate: _plate, ...rest } = base;
+
+  it.each([
+    ['non-string vin', { vin: 123, plate: 'W-1' }, 'vin'],
+    ['non-string plate', { vin: base.vin, plate: 123 }, 'plate'],
+  ])('rejects %s', async (_label, extra, property) => {
+    const dto = plainToInstance(RegisterIntakeDto, { ...rest, ...extra });
+    const errors = await validate(dto);
+    expect(errors.map((e) => e.property)).toEqual([property]);
+  });
+});

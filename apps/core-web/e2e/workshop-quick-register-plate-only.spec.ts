@@ -44,13 +44,13 @@ test.describe("AUT-1948: Schnellanlage ohne FIN", () => {
     const toast = page.getByText(qr.success);
     await expect(toast).toBeVisible();
     await expect(toast).toHaveCSS("opacity", "1");
-    expect(body).toMatchObject({ plate: "W-778NEU" });
-    expect(body).not.toHaveProperty("vin");
-    expect(problems, "console, page and network errors").toEqual([]);
     await testInfo.attach("quick-register-plate-only-success-de-375", {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+    expect(body).toMatchObject({ plate: "W-778NEU" });
+    expect(body).not.toHaveProperty("vin");
+    expect(problems, "console, page and network errors").toEqual([]);
   });
 
   test("without plate and VIN shows the field error", async ({

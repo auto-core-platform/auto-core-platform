@@ -21,10 +21,13 @@ const isBlank = (value: unknown): boolean =>
   typeof value !== 'string' || value.trim() === '';
 
 // A walk-in without registration papers gives the plate only: plate OR VIN is enough (AUT-1948).
+// A present non-string (e.g. a number) must still reach @IsString.
+const isPresent = (value: unknown): boolean =>
+  value !== undefined && value !== null && value !== '';
 const vinNeedsCheck = (o: RegisterIntakeContext) =>
-  isBlank(o.plate) || !isBlank(o.vin);
+  isPresent(o.vin) || isBlank(o.plate);
 const plateNeedsCheck = (o: RegisterIntakeContext) =>
-  isBlank(o.vin) || !isBlank(o.plate);
+  isPresent(o.plate) || isBlank(o.vin);
 
 export class RegisterIntakeDto {
   @ApiPropertyOptional({ description: 'Required when plate is missing' })

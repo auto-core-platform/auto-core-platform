@@ -188,6 +188,7 @@ async function findExistingIntakeVehicle<S extends Prisma.VehicleSelect>(
   }
   return prisma.vehicle.findFirst({
     where: { tenant_id: tenantId, plate_normalized: plateNormalized },
+    orderBy: { updatedAt: 'desc' },
     select,
   });
 }
@@ -320,7 +321,7 @@ function ownerDisplayName(
 }
 
 /**
- * An existing vehicle with this VIN is never handed to another customer or re-plated silently:
+ * An existing vehicle with this VIN (or, without a VIN, this plate) is never handed to another customer or re-plated silently:
  * without `confirmOwnerChange` the caller gets a 409 that names the vehicle and its owner.
  */
 export async function assertIntakeVinFreeOrConfirmed(
@@ -349,17 +350,18 @@ export async function assertIntakeVinFreeOrConfirmed(
   if (!existing) {
     return;
   }
-  // Same owner and same plate: nothing would change, so there is nothing to confirm.
+  // Same owner and same (or no) plate: nothing would change, so there is nothing to confirm.
   if (
     dto.customerId !== undefined &&
     dto.customerId === existing.customer_id &&
-    normalizePlate(existing.plate) === normalizePlate(dto.plate)
+    (normalizePlate(dto.plate) === null ||
+      normalizePlate(existing.plate) === normalizePlate(dto.plate))
   ) {
     return;
   }
   throw new ConflictException({
     code: 'VEHICLE_ALREADY_EXISTS',
-    message: 'A vehicle with this VIN already exists.',
+    message: 'A vehicle with this VIN or plate already exists.',
     vehicleId: existing.id,
     plate: existing.plate ?? '',
     make: existing.make,

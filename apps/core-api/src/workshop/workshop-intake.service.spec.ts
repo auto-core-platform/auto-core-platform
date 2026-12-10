@@ -473,7 +473,7 @@ describe('WorkshopIntakeService', () => {
     );
   });
 
-  it('creates a new vehicle instead of reusing an existing VIN-less vehicle', async () => {
+  it('creates a new VIN-less vehicle when no plate matches', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
     mockPrisma.vehicle.findFirst
       .mockResolvedValueOnce(null)
@@ -572,6 +572,37 @@ describe('WorkshopIntakeService', () => {
       }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(mockPrisma.vehicle.create).not.toHaveBeenCalled();
+  });
+
+  it('lets the owner register a VIN-only intake of their own vehicle without a 409', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.vehicle.findFirst
+      .mockResolvedValueOnce({
+        id: 'v-1',
+        plate: 'OLD-1',
+        customer_id: 'c-1',
+        customer: null,
+      })
+      .mockResolvedValueOnce({
+        id: 'v-1',
+        vin: 'VIN-1',
+        plate: 'OLD-1',
+        identity_resolution_generation: null,
+        identity_resolution_token: null,
+      })
+      .mockResolvedValue({ id: 'v-1', vin: 'VIN-1', plate: 'OLD-1' });
+    mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
+
+    const result = await service.register({
+      customerId: 'c-1',
+      vin: 'VIN-1',
+      make: 'Opel',
+      model: 'Astra',
+      year: 2015,
+    });
+
+    expect(result.id).toBe('v-1');
+    expect(mockPrisma.vehicle.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the stored plate when a VIN-only intake matches a known vehicle', async () => {
