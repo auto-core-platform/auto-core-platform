@@ -16,6 +16,7 @@ const cap = deWorkshop.capacity
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn(), useSetActiveSite: vi.fn() }))
+const mockSetActiveSite = vi.fn()
 
 const dayDefinitions = [
   { date: '2026-10-12', capacityHours: 9.5, openTime: '07:30', closeTime: '17:00' },
@@ -163,10 +164,10 @@ function createQueryClient() {
   })
 }
 
-function renderPage() {
+function renderPage(initialEntry = '/') {
   return render(
     <QueryClientProvider client={createQueryClient()}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <WorkshopCapacityPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -196,7 +197,7 @@ describe('WorkshopCapacityPage', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof sitesApi.useMySites>)
     vi.mocked(sitesApi.useSetActiveSite).mockReturnValue({
-      mutate: vi.fn(),
+      mutate: mockSetActiveSite,
       isPending: false,
     } as unknown as ReturnType<typeof sitesApi.useSetActiveSite>)
     mockCapacity({})
@@ -347,13 +348,13 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-19', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.previousWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-12')
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith('2026-10-12', undefined)
 
     fireEvent.click(screen.getByRole('button', { name: cap.page.thisWeek }))
-    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined)
+    expect(workshopApi.useWorkshopCapacityWeek).toHaveBeenLastCalledWith(undefined, undefined)
   })
 
   it('marks carried-over orders on today: overdue when scheduled, occupied when on the floor', () => {
@@ -420,6 +421,24 @@ describe('WorkshopCapacityPage', () => {
     renderPage()
 
     expect(screen.getByRole('combobox', { name: cap.page.switchSite })).toBeInTheDocument()
+  })
+
+  it('AUT-1910: WHEN another site is viewed THEN it is requested for that site, the week is kept and the active site is not changed', () => {
+    renderPage('/?siteId=site-second')
+    fireEvent.click(screen.getByRole('button', { name: cap.page.nextWeek }))
+
+    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)).toEqual(['2026-10-19', 'site-second'])
+    expect(mockSetActiveSite).not.toHaveBeenCalled()
+    expect(screen.getByTestId('capacity-view-site-note')).toHaveTextContent('Second site')
+  })
+
+  it('AUT-1910: WHEN the url names the active site or an unknown site THEN the active site is shown', () => {
+    renderPage('/?siteId=site-main')
+    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
+    cleanup()
+    renderPage('/?siteId=foreign')
+    expect(vi.mocked(workshopApi.useWorkshopCapacityWeek).mock.calls.at(-1)?.[1]).toBeUndefined()
+    expect(screen.queryByTestId('capacity-view-site-note')).not.toBeInTheDocument()
   })
 
   it('explains when the active site has no bays yet', () => {

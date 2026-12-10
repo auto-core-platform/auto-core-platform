@@ -1050,7 +1050,8 @@
     "page": {
       "title": "Werkstattkapazität",
       "description": "Geplante Arbeitszeit pro Hebebühne und Tag sowie freie Stunden pro Arbeitstag.",
-      "switchSite": "Standort wechseln",
+      "switchSite": "Standort anzeigen",
+      "viewingOtherSite": "Ansicht {{site}} · aktiv bleibt {{active}}",
       "selectSite": "Standort wählen",
       "previousWeek": "Vorherige Woche",
       "nextWeek": "Nächste Woche",

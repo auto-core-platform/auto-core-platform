@@ -1050,7 +1050,8 @@
     "page": {
       "title": "Workshop Capacity",
       "description": "Planned labour per bay and day, and the free hours left in each working day.",
-      "switchSite": "Switch site",
+      "switchSite": "View site",
+      "viewingOtherSite": "Viewing {{site}} · active stays {{active}}",
       "selectSite": "Select site",
       "previousWeek": "Previous week",
       "nextWeek": "Next week",

@@ -352,6 +352,66 @@ test.describe('Workshop capacity week board', () => {
     await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
   })
 
+  for (const width of [1280, 375]) {
+    test(`AUT-1910: WHEN another site is chosen THEN only the view changes: week kept, active site untouched at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-site-id', 'site-wien'))
+      const patches: string[] = []
+      const errors: string[] = []
+      page.on('console', (message) => {
+        // Resource-load errors of unmocked endpoints are not part of this flow.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+          errors.push(message.text())
+        }
+      })
+      page.on('response', (res) => {
+        const url = res.url()
+        if ((url.includes('/api/workshop/capacity') || url.includes('/api/me/')) && res.status() >= 400) {
+          errors.push(`${res.request().method()} ${url} ${res.status()}`)
+        }
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            { id: 'site-wien', code: 'WIEN', name: 'Wien Workshop' },
+            { id: 'site-graz', code: 'GRZ', name: 'Graz Workshop' },
+          ]),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/active-site'), async (route) => {
+        patches.push(route.request().method())
+        await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+      })
+      const requested: string[] = []
+      await setupCapacityRoutes(page, requested)
+      await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
+
+      await page.getByRole('button', { name: C.page.nextWeek }).click()
+      await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-10-19'))).toBe(true)
+
+      await page.getByRole('combobox', { name: C.page.switchSite }).click()
+      await page.getByRole('option', { name: 'Graz Workshop' }).click()
+
+      await expect
+        .poll(() =>
+          requested.some((search) => search.includes('siteId=site-graz') && search.includes('weekStart=2026-10-19')),
+        )
+        .toBe(true)
+      await expect(page).toHaveURL(/siteId=site-graz/)
+      await expect(page.getByTestId('capacity-view-site-note')).toHaveText(
+        C.page.viewingOtherSite.replace('{{site}}', 'Graz Workshop').replace('{{active}}', 'Wien Workshop'),
+      )
+      expect(patches).toEqual([])
+      expect(errors).toEqual([])
+      await testInfo.attach(`capacity-view-site-graz-week-kept-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  }
+
   test('shows a multi-day order with its day marker', async ({ page }, testInfo) => {
     const consoleErrors: string[] = []
     const failedResponses: string[] = []

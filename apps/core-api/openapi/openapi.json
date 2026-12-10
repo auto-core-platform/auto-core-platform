@@ -9305,6 +9305,16 @@
         "operationId": "WorkshopController_getCapacityWeek",
         "parameters": [
           {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "description": "View filter: show this site instead of the active site. The caller needs an active membership of the site (403 otherwise). The stored active site is never changed.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "weekStart",
             "required": false,
             "in": "query",

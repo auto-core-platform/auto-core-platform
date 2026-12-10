@@ -1,11 +1,11 @@
 import * as React from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
-import { useMySites, useSetActiveSite } from '@/api/sites'
+import { useMySites } from '@/api/sites'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
@@ -33,16 +33,34 @@ function CapacityOverbookedInfoPopover() {
 export default function WorkshopCapacityPage() {
   const { t } = useTranslation('workshop')
   const [anchorWeek, setAnchorWeek] = React.useState<string | undefined>(undefined)
-  const capacity = useWorkshopCapacityWeek(anchorWeek)
+  const [searchParams, setSearchParams] = useSearchParams()
   const session = useAuthSession()
   const sites = useMySites()
-  const switchSite = useSetActiveSite()
 
-  const week = capacity.data
-  const shownWeekStart = anchorWeek ?? week?.weekStart
   const siteList = sites.data ?? []
   const activeSiteId = session.data?.activeSiteId ?? null
   const activeSite = siteList.find((site) => site.id === activeSiteId)
+  // View filter only: the stored active site is never changed from this page.
+  const requestedSiteId = searchParams.get('siteId')
+  const viewSite =
+    requestedSiteId && requestedSiteId !== activeSiteId
+      ? siteList.find((site) => site.id === requestedSiteId)
+      : undefined
+  const capacity = useWorkshopCapacityWeek(anchorWeek, viewSite?.id)
+  const week = capacity.data
+  const shownWeekStart = anchorWeek ?? week?.weekStart
+
+  const selectViewSite = (siteId: string) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (siteId === activeSiteId) next.delete('siteId')
+        else next.set('siteId', siteId)
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   const shiftWeek = (days: number) => {
     if (shownWeekStart) setAnchorWeek(addLocalDays(shownWeekStart, days))
@@ -55,11 +73,7 @@ export default function WorkshopCapacityPage() {
         title={t('capacity.page.title')}
         actions={
           siteList.length > 1 ? (
-            <Select
-              value={activeSiteId ?? undefined}
-              onValueChange={(siteId) => switchSite.mutate(siteId)}
-              disabled={switchSite.isPending}
-            >
+            <Select value={viewSite?.id ?? activeSiteId ?? undefined} onValueChange={selectViewSite}>
               <SelectTrigger aria-label={t('capacity.page.switchSite')} className="w-56 max-md:min-h-11">
                 <SelectValue placeholder={t('capacity.page.selectSite')} />
               </SelectTrigger>
@@ -76,6 +90,12 @@ export default function WorkshopCapacityPage() {
           ) : null
         }
       />
+
+      {viewSite && activeSite ? (
+        <p data-testid="capacity-view-site-note" className="text-sm text-muted-foreground">
+          {t('capacity.page.viewingOtherSite', { site: viewSite.name, active: activeSite.name })}
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
