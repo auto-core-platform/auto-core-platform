@@ -11,6 +11,7 @@ const COST = {
 function buildHarness(costs: Map<string, typeof COST>) {
   const calls: string[] = [];
   const ledgerRows: unknown[][] = [];
+  const countArgs: unknown[] = [];
   const record =
     (name: string, result: unknown = []) =>
     () => {
@@ -56,6 +57,21 @@ function buildHarness(costs: Map<string, typeof COST>) {
   };
   const service = new InventoryCountPostingService(
     {
+      ...tx,
+      inventoryCount: {
+        ...tx.inventoryCount,
+        findFirst: record('preview-count', {
+          status: 'COMPLETED',
+          effective_date: new Date('2026-12-31T00:00:00.000Z'),
+        }),
+      },
+      inventoryTransaction: {
+        ...tx.inventoryTransaction,
+        count: (args: unknown) => {
+          countArgs.push(args);
+          return Promise.resolve(3);
+        },
+      },
       $transaction: (fn: (client: unknown) => Promise<void>) => fn(tx),
     } as never,
     {
@@ -69,7 +85,7 @@ function buildHarness(costs: Map<string, typeof COST>) {
     { lockForCostDecision: record('valuation-lock') } as never,
     { resolve: record('cost', costs) } as never,
   );
-  return { service, calls, ledgerRows };
+  return { service, calls, ledgerRows, countArgs };
 }
 
 describe('InventoryCountPostingService', () => {
@@ -114,5 +130,24 @@ describe('InventoryCountPostingService', () => {
       }),
     });
     expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-2126: preview names the Stichtag and counts the site movements after that day', async () => {
+    const { service, countArgs } = buildHarness(new Map([['item-1', COST]]));
+
+    const preview = await service.preview(
+      { tenantId: 't-1', siteId: 'site-1' },
+      'count-1',
+    );
+
+    expect(preview.effectiveDate).toBe('2026-12-31');
+    expect(preview.movementsSinceEffectiveDate).toBe(3);
+    expect(countArgs[0]).toEqual({
+      where: {
+        tenant_id: 't-1',
+        site_id: 'site-1',
+        createdAt: { gte: new Date('2027-01-01T00:00:00.000Z') },
+      },
+    });
   });
 });

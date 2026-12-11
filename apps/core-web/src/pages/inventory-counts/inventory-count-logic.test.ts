@@ -3,6 +3,7 @@ import type { InventoryCount, InventoryCountLine } from '@/api/inventory-counts'
 import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { toAccess } from '@/access/access'
 import {
+  overdueDays,
   canEnterCounts,
   counterProgress,
   defaultLineFilter,
@@ -174,5 +175,18 @@ describe('filterLines and pageOfLines', () => {
     expect(pageOfLines(many, 2).rows).toHaveLength(20)
     expect(pageOfLines(many, 9).page).toBe(2)
     expect(pageOfLines([], 0)).toEqual({ rows: [], pageCount: 1, page: 0 })
+  })
+})
+
+describe('overdueDays (AUT-2126)', () => {
+  it('counts the days an unposted count is past its Stichtag', () => {
+    expect(overdueDays({ status: 'COMPLETED', effectiveDate: '2026-12-31' }, '2027-01-08')).toBe(8)
+  })
+
+  it('is null on the Stichtag, before it, and for posted or cancelled counts', () => {
+    expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-31')).toBeNull()
+    expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-01')).toBeNull()
+    expect(overdueDays({ status: 'POSTED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
+    expect(overdueDays({ status: 'CANCELLED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
   })
 })

@@ -48,7 +48,7 @@ type Mock = {
   completeBodies: unknown[]
   blockPost: boolean
   forceUncounted: boolean
-  preview: { positionCount: number; totalValue: string } | 'fail'
+  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number } | 'fail'
   recounts: string[][]
 }
 
@@ -83,7 +83,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     completeBodies: [],
     blockPost: options.blockPost ?? false,
     forceUncounted: false,
-    preview: options.preview ?? { positionCount: 2, totalValue: '122' },
+    preview: options.preview ?? { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
     recounts: [],
   }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
@@ -239,7 +239,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
   test('AUT-2113: line and dialog show the same booked value with its source', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const errors = trackErrors(page)
-    await mockCounts(page, countIn('COMPLETED'), { preview: { positionCount: 1, totalValue: '-5' } })
+    await mockCounts(page, countIn('COMPLETED'), { preview: { positionCount: 1, totalValue: '-5', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 } })
     await page.goto(`/inventory-counts/${COUNT_ID}`)
 
     const value = await page.getByTestId('inventory-count-value').first().innerText()
@@ -274,7 +274,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.setViewportSize({ width: 1280, height: 800 })
     const moved = createMockInventoryCountLine({ expectedQtySnapshot: '10', onHandAtCount: '12', bookingDifference: '0', countedQty: '12', entries: ENTRIES })
     const mock = await mockCounts(page, countIn('COMPLETED', { lines: [moved], lineCount: 1, countedLineCount: 1 }), {
-      preview: { positionCount: 1, totalValue: '16' },
+      preview: { positionCount: 1, totalValue: '16', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
     })
     await page.goto(`/inventory-counts/${COUNT_ID}`)
 
@@ -613,5 +613,61 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('option', { name: T.detail.filters.recount, exact: true }).click()
     await expect(page.getByText(T.detail.noMatches)).toBeVisible()
     await attach(page, testInfo, 'inventory-count-recount-filter-empty-de-1280')
+  })
+  test('AUT-2126 scenario 1: posting after the Stichtag names today as booking date and warns with the movement count', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.clock.setFixedTime(new Date('2027-01-08T10:00:00.000Z'))
+    const errors = collectFlowErrors(page)
+    await mockCounts(page, countIn('COMPLETED', { effectiveDate: '2026-12-31' }), {
+      preview: { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-31', movementsSinceEffectiveDate: 4 },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByTestId('inventory-count-post-booking-date')).toHaveText('Buchung mit heutigem Datum 08.01.2027.')
+    await expect(page.getByTestId('inventory-count-post-stichtag-warning')).toHaveText('Stichtag 31.12.2026: seitdem 4 Lagerbewegungen.')
+    await attach(page, testInfo, 'inventory-count-post-stichtag-warning-de-1280')
+    expect(errors.errors).toEqual([])
+  })
+
+  test('AUT-2126 scenario 2: no movement since the Stichtag says so; at 375 px nothing overflows and targets are 44 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.clock.setFixedTime(new Date('2027-01-08T10:00:00.000Z'))
+    await mockCounts(page, countIn('COMPLETED', { effectiveDate: '2026-12-31' }), {
+      preview: { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-31', movementsSinceEffectiveDate: 0 },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByTestId('inventory-count-post-stichtag-warning')).toHaveText('Stichtag 31.12.2026 weicht von heute ab. Keine Lagerbewegung seitdem.')
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.getByRole('dialog'))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-post-stichtag-no-movements-de-375')
+  })
+
+  test('AUT-2126 anti-criterion: on the Stichtag itself the dialog shows the booking date and no warning', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.clock.setFixedTime(new Date('2026-12-31T10:00:00.000Z'))
+    await mockCounts(page, countIn('COMPLETED', { effectiveDate: '2026-12-31' }), {
+      preview: { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-31', movementsSinceEffectiveDate: 0 },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect(page.getByTestId('inventory-count-post-booking-date')).toHaveText('Buchung mit heutigem Datum 31.12.2026.')
+    await expect(page.getByTestId('inventory-count-post-stichtag-warning')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-post-stichtag-today-no-warning-de-1280')
+  })
+
+  test('AUT-2126 scenario 3: the list marks an unposted count past its Stichtag and not a posted one', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.clock.setFixedTime(new Date('2027-01-08T10:00:00.000Z'))
+    await mockCounts(page, countIn('COMPLETED', { effectiveDate: '2026-12-31' }))
+    await page.goto('/inventory-counts')
+    await expect(page.getByTestId('inventory-count-overdue')).toHaveText('seit 8 Tagen ungebucht')
+    await attach(page, testInfo, 'inventory-counts-list-overdue-de-1280')
+
+    await mockCounts(page, countIn('POSTED', { effectiveDate: '2026-12-31' }))
+    await page.goto('/inventory-counts')
+    await expect(page.getByText('IV-2026-0001').first()).toBeVisible()
+    await expect(page.getByTestId('inventory-count-overdue')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-counts-list-posted-not-overdue-de-1280')
   })
 })

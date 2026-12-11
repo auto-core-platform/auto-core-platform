@@ -501,6 +501,8 @@ export class InventoryCountService {
     return {
       positionCount: preview.positionCount,
       totalValue: preview.totalValue.toString(),
+      effectiveDate: preview.effectiveDate,
+      movementsSinceEffectiveDate: preview.movementsSinceEffectiveDate,
     };
   }
 
