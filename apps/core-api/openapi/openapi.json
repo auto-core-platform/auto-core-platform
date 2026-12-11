@@ -45705,6 +45705,10 @@
             "type": "string",
             "maxLength": 500,
             "description": "AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer."
+          },
+          "notifyCustomer": {
+            "type": "boolean",
+            "description": "AUT-2026: false skips the automatic ready email when this update completes the order. Default true."
           }
         }
       },

@@ -960,7 +960,11 @@
       "noTime": "Keine Arbeitszeit gestempelt (Ist 0,00 h).",
       "openHeading": "Offene Punkte",
       "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
-      "noOpen": "Keine offenen Punkte.",
+      "openEstimate": "KVA {{number}} nicht freigegeben.",
+      "openParts_one": "{{count}} Teil noch nicht entnommen.",
+      "openParts_other": "{{count}} Teile noch nicht entnommen.",
+      "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
+      "notifyLabel": "Kunde benachrichtigen",
       "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
       "confirm": "Fertigmelden"
     },

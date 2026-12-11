@@ -19,6 +19,7 @@ import type { FixtureRole } from "@/access/role-permissions";
 import { accessForRole } from "@/access/test-access";
 import * as authSessionApi from "@/api/auth-session";
 import * as estimateApi from "@/api/workshop-estimates";
+import { EntityActionConfirmHost } from "@/features/actions/action-confirm-host";
 import * as vehiclesApi from "@/api/vehicles";
 import * as catalogSettingsApi from "@/api/useCatalogProviderSettings";
 import { getCatalogSourceBannerCopy } from "@/features/workshop/catalog-source-copy";
@@ -390,9 +391,11 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
   });
 
-  const renderComponent = () =>
-    render(
+  const renderComponent = () => {
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(null);
+    return render(
       <QueryClientProvider client={queryClient}>
+        <EntityActionConfirmHost />
         <MemoryRouter initialEntries={["/workshop/orders/order-1"]}>
           <Routes>
             <Route
@@ -403,6 +406,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
+  };
 
   // =====================================================================
   // P0: Loading & Not-Found States
@@ -1516,7 +1520,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
       expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.timeHeading)).toBeInTheDocument();
       expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.openHeading)).toBeInTheDocument();
-      expect(within(dialog).getByText(deWorkshop.orderDetail.finishOrder.notify)).toBeInTheDocument();
+      expect(within(dialog).getByRole("checkbox", { name: deWorkshop.orderDetail.finishOrder.notifyLabel })).toBeChecked();
       expect(mockMutateAsync).not.toHaveBeenCalled();
 
       fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.orderDetail.cancel }));
@@ -3126,6 +3130,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         });
         view.rerender(
           <QueryClientProvider client={queryClient}>
+            <EntityActionConfirmHost />
             <MemoryRouter initialEntries={["/workshop/orders/order-1"]}>
               <Routes>
                 <Route path="/workshop/orders/:id" element={<WorkshopOrderDetails />} />

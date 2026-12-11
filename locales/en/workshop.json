@@ -960,7 +960,11 @@
       "noTime": "No labor time clocked (actual 0.00 h).",
       "openHeading": "Open items",
       "openLoaner": "Loaner car not returned yet.",
-      "noOpen": "No open items.",
+      "openEstimate": "Estimate {{number}} not approved.",
+      "openParts_one": "{{count}} part not picked yet.",
+      "openParts_other": "{{count}} parts not picked yet.",
+      "notifyHintLabel": "Customer notification hint",
+      "notifyLabel": "Notify customer",
       "notify": "The customer is notified by email if a confirmed address exists.",
       "confirm": "Mark finished"
     },

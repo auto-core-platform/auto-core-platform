@@ -11,6 +11,7 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
+import { askFinishOrder, completesOrder } from '@/features/workshop/finish-order-gate'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 
@@ -23,11 +24,6 @@ interface UseWorkshopTaskActionsOptions {
   onExpandedTaskIdChange: (taskId: string | null) => void
   clearTaskLineItemOverrides: (taskId: string) => void
   pickerl: { canManagePickerl: boolean; offerRecording: () => void }
-}
-
-/** Setting this task to DONE leaves no other task open, which completes the order. */
-function completesOrder(tasks: WorkshopTask[], taskId: string, status: WorkshopTaskStatus): boolean {
-  return status === 'DONE' && tasks.every((task) => task.id === taskId || task.status === 'DONE')
 }
 
 /** True when the question about the unapproved estimate is shown instead of sending the update. */
@@ -64,7 +60,6 @@ export function useWorkshopTaskActions({
   const updateTask = useUpdateWorkshopTask()
   const [newTaskTitle, setNewTaskTitle] = useState('')
   const [taskPendingDelete, setTaskPendingDelete] = useState<WorkshopTask | null>(null)
-  const [pendingFinish, setPendingFinish] = useState<{ taskId: string; status: WorkshopTaskStatus } | null>(null)
   const [isAddingTask, setIsAddingTask] = useState(false)
   const isAddingRef = useRef(false)
 
@@ -93,10 +88,15 @@ export function useWorkshopTaskActions({
     }
   }
 
-  const sendTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
+  const sendTaskStatus = async (
+    taskId: string,
+    status: WorkshopTaskStatus,
+    reason?: string,
+    notifyCustomer?: false,
+  ) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
-    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '')
+    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '', notifyCustomer)
     // Ask before sending, so the refusal of the server stays a backstop.
     if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks, taskId, status, reason, resume })) return
     const saved = await runUpdateWorkshopOrderTaskStatus(
@@ -110,6 +110,7 @@ export function useWorkshopTaskActions({
         reason: reason || undefined,
         onNotApproved: (estimateNumber) => void estimateGate.request({ orderId: order.id, estimateNumber, resume }),
       },
+      notifyCustomer,
     )
     if (!saved) return
     if (status === 'DONE' && task?.title === PICKERL_TASK_TITLE && pickerl.canManagePickerl) {
@@ -119,18 +120,12 @@ export function useWorkshopTaskActions({
 
   /** Checking off the last open task finishes the order: announce that first, nothing is sent until it is confirmed. */
   const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
-    if (!isLocked && reason === undefined && completesOrder(tasks, taskId, status)) {
-      setPendingFinish({ taskId, status })
+    if (isLocked || reason !== undefined || !completesOrder(tasks, taskId, status)) {
+      await sendTaskStatus(taskId, status, reason)
       return
     }
-    await sendTaskStatus(taskId, status, reason)
-  }
-
-  const confirmFinishOrder = async () => {
-    if (!pendingFinish) return
-    const { taskId, status } = pendingFinish
-    setPendingFinish(null)
-    await sendTaskStatus(taskId, status)
+    const decision = await askFinishOrder({ ...order, tasks }, taskId)
+    if (decision) await sendTaskStatus(taskId, status, undefined, decision.notifyCustomer ? undefined : false)
   }
 
   const toggleTask = async (taskId: string, checked: boolean) => {
@@ -183,9 +178,6 @@ export function useWorkshopTaskActions({
     isDeletingTask: deleteTask.isPending,
     isAddingTask,
     taskPendingDelete,
-    taskPendingFinish: pendingFinish ? (tasks.find((task) => task.id === pendingFinish.taskId) ?? null) : null,
-    cancelFinishOrder: () => setPendingFinish(null),
-    confirmFinishOrder: () => void confirmFinishOrder(),
     cancelDeleteTask: () => setTaskPendingDelete(null),
     addTask,
     toggleTask,

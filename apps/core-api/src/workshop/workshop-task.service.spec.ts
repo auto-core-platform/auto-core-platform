@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { NotificationCloudTasksService } from '../notifications/notification-clo
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import {
+  mockTenantContext,
   mockPrisma,
   resetWorkshopMocks,
   workshopPrismaProvider,
@@ -34,11 +36,12 @@ import {
 describe('WorkshopTaskService', () => {
   const mockAtp = { reserveOnHand: jest.fn(), releaseOnHand: jest.fn() };
   const mockPartsRequisition = { releaseReservation: jest.fn() };
+  let module: TestingModule;
   let service: WorkshopTaskService;
   let orders: WorkshopIntakeService;
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         WorkshopTaskService,
         { provide: AtpService, useValue: mockAtp },
@@ -112,6 +115,68 @@ describe('WorkshopTaskService', () => {
       },
       data: { status: WorkshopOrderStatus.COMPLETED },
     });
+  });
+
+  describe('ready email opt-out (AUT-2026)', () => {
+    beforeEach(() => {
+      mockPrisma.workshopTask.findFirst.mockResolvedValue({
+        id: 't-1',
+        status: WorkshopTaskStatus.IN_PROGRESS,
+        workshop_order_id: 'wo-1',
+        workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+      });
+      mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopTask.findMany.mockResolvedValue([
+        { status: WorkshopTaskStatus.DONE },
+      ]);
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        status: WorkshopOrderStatus.IN_PROGRESS,
+      });
+      mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopEstimate.findFirst.mockResolvedValue(null);
+      jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+    });
+
+    it('queues the ready email when the order completes by default', async () => {
+      const readyEmail = module.get(WorkshopOrderReadyEmailService);
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+      });
+      expect(readyEmail.onOrderCompletedInTx).toHaveBeenCalledTimes(1);
+    });
+
+    it('completes the order without queuing the ready email when notifyCustomer is false', async () => {
+      const readyEmail = module.get(WorkshopOrderReadyEmailService);
+      await service.updateTask('wo-1', 't-1', {
+        status: WorkshopTaskStatus.DONE,
+        notifyCustomer: false,
+      });
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { status: WorkshopOrderStatus.COMPLETED },
+        }),
+      );
+      expect(readyEmail.onOrderCompletedInTx).not.toHaveBeenCalled();
+    });
+
+    it.each(['TECHNICIAN', 'VIEWER', 'MECHANIC'])(
+      'refuses the opt-out for role %s',
+      async (role) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+          userId: 'u-2',
+          email: 'x@example.com',
+          tenantId: '00000000-0000-0000-0000-000000000001',
+          role,
+        });
+        await expect(
+          service.updateTask('wo-1', 't-1', {
+            status: WorkshopTaskStatus.DONE,
+            notifyCustomer: false,
+          }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('estimate approval gate (AUT-2023)', () => {

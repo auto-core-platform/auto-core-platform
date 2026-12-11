@@ -837,6 +837,8 @@ type UpdateWorkshopTaskVariables = {
   costBearer?: CostBearer
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
   estimateOverrideReason?: string
+  /** AUT-2026: false skips the ready email when this update completes the order. */
+  notifyCustomer?: boolean
 }
 
 function patchWorkshopOrderTask(

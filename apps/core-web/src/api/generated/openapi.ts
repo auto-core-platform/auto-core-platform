@@ -13815,6 +13815,8 @@ export interface components {
             warrantyClaimId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-2026: false skips the automatic ready email when this update completes the order. Default true. */
+            notifyCustomer?: boolean;
         };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
