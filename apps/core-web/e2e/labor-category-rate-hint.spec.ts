@@ -25,10 +25,12 @@ test.describe('AUT-2145: category default hourly rate hint', () => {
     await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
 
     const rate = page.locator('#add-category-rate');
-    await rate.scrollIntoViewIfNeeded();
+    await rate.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expect(rate).toHaveAttribute('placeholder', t.defaultRatePlaceholder);
-    const hint = page.getByRole('button', { name: t.defaultRateInfoAria });
-    await hint.click();
+    await expect(rate).toBeInViewport({ ratio: 1 });
+    await testInfo.attach('aut-2145-category-rate-placeholder-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.getByRole('button', { name: t.defaultRateInfoAria }).click();
     await expect(page.getByText(t.defaultRateInfo)).toBeVisible();
     await testInfo.attach('aut-2145-category-rate-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });

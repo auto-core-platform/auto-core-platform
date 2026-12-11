@@ -868,9 +868,9 @@ export function LaborCategoriesTab() {
 
             <div className="space-y-2">
               <div className="flex items-center gap-1">
-                  <label htmlFor="edit-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
-                  <InfoHint label={t("labor.categories.addDialog.defaultRateInfoAria")}>{t("labor.categories.addDialog.defaultRateInfo")}</InfoHint>
-                </div>
+                <label htmlFor="edit-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
+                <InfoHint label={t("labor.categories.addDialog.defaultRateInfoAria")}>{t("labor.categories.addDialog.defaultRateInfo")}</InfoHint>
+              </div>
               <Input
                 id="edit-category-rate"
                 value={editForm.default_hourly_rate}
