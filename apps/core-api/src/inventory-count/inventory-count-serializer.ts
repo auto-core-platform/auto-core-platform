@@ -10,7 +10,21 @@ import type {
 } from './dto/inventory-count-response.dto.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
 
+const ACTOR_SELECT = {
+  select: { firstName: true, lastName: true, email: true },
+} as const;
+
+/** AUT-2122: who created, opened, completed, posted and cancelled a count. */
+export const INVENTORY_COUNT_ACTOR_INCLUDE = {
+  created_by: ACTOR_SELECT,
+  opened_by: ACTOR_SELECT,
+  completed_by: ACTOR_SELECT,
+  posted_by: ACTOR_SELECT,
+  cancelled_by: ACTOR_SELECT,
+} satisfies Prisma.InventoryCountInclude;
+
 export const INVENTORY_COUNT_INCLUDE = {
+  ...INVENTORY_COUNT_ACTOR_INCLUDE,
   lines: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     include: {
@@ -60,6 +74,12 @@ function userLabel(user: {
 }): string {
   const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
   return name || user.email;
+}
+
+function actorLabel(
+  user: Parameters<typeof userLabel>[0] | null,
+): string | null {
+  return user ? userLabel(user) : null;
 }
 
 function serializeEntry(
@@ -134,6 +154,11 @@ export function serializeInventoryCount(
     completedAt: count.completed_at?.toISOString() ?? null,
     postedAt: count.posted_at?.toISOString() ?? null,
     cancelledAt: count.cancelled_at?.toISOString() ?? null,
+    createdByName: actorLabel(count.created_by),
+    openedByName: actorLabel(count.opened_by),
+    completedByName: actorLabel(count.completed_by),
+    postedByName: actorLabel(count.posted_by),
+    cancelledByName: actorLabel(count.cancelled_by),
     createdAt: count.createdAt.toISOString(),
     lineCount: progress?.lineCount ?? count.lines.length,
     countedLineCount:

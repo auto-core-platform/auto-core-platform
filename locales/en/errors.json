@@ -385,6 +385,7 @@
     "INVALID_INSPECTION_PAYLOAD": "Invalid inspection payload.",
     "INVALID_MEASUREMENT_PAYLOAD": "Invalid measurement payload.",
     "INVALID_PAGINATION": "Invalid pagination.",
+    "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Cannot post: a second person must post a count completed by you.",
     "INVENTORY_COUNT_INVALID_STATE": "The current stocktake status does not allow this action.",
     "INVENTORY_COUNT_OVERLAP": "{{countNumber}} already counts these bins. Post or cancel {{countNumber}} first.",
     "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Cannot post: {{sku}} in {{locationCode}} was already booked by another stocktake after it was counted.",

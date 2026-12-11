@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -122,6 +123,41 @@ async function lockStockRowsInOrder(
   );
 }
 
+/** AUT-2122: with the tenant's four-eyes rule on, the user who completed a count may not post it. */
+async function assertFourEyes(
+  tx: Prisma.TransactionClient,
+  access: CountAccess,
+  countId: string,
+  userId: string | null,
+): Promise<void> {
+  if (!userId) {
+    return;
+  }
+  const count = await tx.inventoryCount.findFirst({
+    where: {
+      id: countId,
+      tenant_id: access.tenantId,
+      site_id: access.siteId,
+      status: InventoryCountStatus.COMPLETED,
+      completed_by_user_id: userId,
+    },
+    select: { id: true },
+  });
+  if (!count) {
+    return;
+  }
+  const settings = await tx.financeSettings.findFirst({
+    where: { tenant_id: access.tenantId },
+    select: { inventory_count_four_eyes: true },
+  });
+  if (settings?.inventory_count_four_eyes) {
+    throw new ConflictException({
+      code: 'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
+      message: 'A second person must post this inventory count.',
+    });
+  }
+}
+
 const INVENTORY_COUNT_REASON = StockAdjustmentReason.INVENTORY_COUNT;
 
 @Injectable()
@@ -147,13 +183,14 @@ export class InventoryCountPostingService {
   ): Promise<void> {
     const { tenantId } = access;
     await this.prisma.$transaction(async (tx) => {
+      await assertFourEyes(tx, access, countId, userId);
       await transitionInventoryCount(
         tx,
         access,
         countId,
         [InventoryCountStatus.COMPLETED],
         InventoryCountStatus.POSTED,
-        { posted_at: new Date() },
+        { posted_at: new Date(), posted_by_user_id: userId },
       );
       const count = await tx.inventoryCount.findFirstOrThrow({
         where: { id: countId, tenant_id: tenantId, site_id: access.siteId },

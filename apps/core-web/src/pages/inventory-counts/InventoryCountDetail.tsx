@@ -27,6 +27,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
 import { canEnterCounts, defaultLineFilter, uncountedLineCount, type LineFilter } from './inventory-count-logic'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
+import { InventoryCountHistory } from './InventoryCountHistory'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
@@ -152,6 +153,7 @@ export default function InventoryCountDetail() {
   return (
     <div className="space-y-6">
       <CountHeader count={count} context={context} />
+      <InventoryCountHistory count={count} />
       <InventoryCountProgress count={count} />
       <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
       <InventoryCountCompleteDialog

@@ -8,7 +8,16 @@ const COST = {
   valueSource: 'AVG',
 } as const;
 
-function buildHarness(costs: Map<string, typeof COST>) {
+interface FourEyesState {
+  /** Completer of the count; null when the caller did not complete it. */
+  completedByCaller?: boolean;
+  fourEyes?: boolean;
+}
+
+function buildHarness(
+  costs: Map<string, typeof COST>,
+  state: FourEyesState = {},
+) {
   const calls: string[] = [];
   const ledgerRows: unknown[][] = [];
   const record =
@@ -26,7 +35,16 @@ function buildHarness(costs: Map<string, typeof COST>) {
     entries: [{ quantity: new Decimal(8), ledger_seq_at_count: 5n }],
   };
   const tx = {
+    financeSettings: {
+      findFirst: record('settings', {
+        inventory_count_four_eyes: state.fourEyes ?? false,
+      }),
+    },
     inventoryCount: {
+      findFirst: record(
+        'completer',
+        state.completedByCaller ? { id: 'c' } : null,
+      ),
       updateMany: record('transition', { count: 1 }),
       findFirstOrThrow: record('count', {
         count_number: 'IV-1',
@@ -114,5 +132,44 @@ describe('InventoryCountPostingService', () => {
       }),
     });
     expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-2122: refuses with INVENTORY_COUNT_FOUR_EYES_REQUIRED when the completer posts under the four-eyes rule', async () => {
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
+      completedByCaller: true,
+      fourEyes: true,
+    });
+
+    await expect(
+      service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1'),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
+      }),
+    });
+    expect(calls).not.toContain('transition');
+    expect(calls).not.toContain('ledger');
+  });
+
+  it('AUT-2122: lets the completer post while the four-eyes rule is off', async () => {
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
+      completedByCaller: true,
+      fourEyes: false,
+    });
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(calls).toContain('ledger');
+  });
+
+  it('AUT-2122: lets a second person post under the four-eyes rule', async () => {
+    const { service, calls } = buildHarness(new Map([['item-1', COST]]), {
+      completedByCaller: false,
+      fourEyes: true,
+    });
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-2');
+
+    expect(calls).toContain('ledger');
   });
 });

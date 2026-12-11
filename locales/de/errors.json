@@ -385,6 +385,7 @@
     "INVALID_INSPECTION_PAYLOAD": "Ungültige Inspektionsdaten.",
     "INVALID_MEASUREMENT_PAYLOAD": "Ungültige Messdaten.",
     "INVALID_PAGINATION": "Ungültige Paginierung.",
+    "INVENTORY_COUNT_FOUR_EYES_REQUIRED": "Buchen nicht möglich: Eine von Ihnen abgeschlossene Inventur muss eine zweite Person buchen.",
     "INVENTORY_COUNT_INVALID_STATE": "Der aktuelle Status der Inventur erlaubt diese Aktion nicht.",
     "INVENTORY_COUNT_OVERLAP": "{{countNumber}} zählt diese Lagerplätze bereits. Bitte zuerst {{countNumber}} buchen oder abbrechen.",
     "INVENTORY_COUNT_POSTING_ALREADY_BOOKED": "Buchen nicht möglich: {{sku}} in {{locationCode}} wurde nach der Zählung bereits durch eine andere Inventur gebucht.",

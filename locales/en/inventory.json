@@ -427,6 +427,16 @@
         "AVG": "Avg cost",
         "LAST_EK": "Last cost",
         "MANUAL": "Manual"
+      },
+      "history": {
+        "title": "History",
+        "created": "Created",
+        "opened": "Opened",
+        "completed": "Completed",
+        "posted": "Posted",
+        "cancelled": "Cancelled",
+        "by": "by {{name}}",
+        "at": "on {{date}}"
       }
     },
     "post": {

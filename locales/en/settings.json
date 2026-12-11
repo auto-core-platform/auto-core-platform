@@ -175,6 +175,12 @@
         "removed": "Payer removed",
         "removeFailed": "Could not remove payer"
       }
+    },
+    "inventoryFourEyes": {
+      "title": "Post stocktake",
+      "toggle": "Four-eyes principle",
+      "toggleHint": "Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.",
+      "ownerOnly": "Owner only"
     }
   },
   "revenueGroups": {

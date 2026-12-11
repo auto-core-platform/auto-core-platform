@@ -391,6 +391,10 @@ model User {
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
   transfersReceived                 StockTransfer[]              @relation("StockTransferReceivedBy")
   inventoryCountsCreated            InventoryCount[]             @relation("InventoryCountCreatedBy")
+  inventoryCountsOpened             InventoryCount[]             @relation("InventoryCountOpenedBy")
+  inventoryCountsCompleted          InventoryCount[]             @relation("InventoryCountCompletedBy")
+  inventoryCountsPosted             InventoryCount[]             @relation("InventoryCountPostedBy")
+  inventoryCountsCancelled          InventoryCount[]             @relation("InventoryCountCancelledBy")
   inventoryCountEntries             InventoryCountEntry[]        @relation("InventoryCountEntryCountedBy")
   confirmedDocumentBrandProfiles    DocumentBrandProfile[]       @relation("DocumentBrandConfirmedBy")
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
@@ -1245,6 +1249,8 @@ model FinanceSettings {
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
   split_invoicing_enabled        Boolean   @default(false)
   dunning_enabled                Boolean   @default(false)
+  /// AUT-2122: a stocktake may not be posted by the user who completed it.
+  inventory_count_four_eyes      Boolean   @default(false)
   // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
   dunning_b2b_flat_fee_enabled   Boolean   @default(true)
 
@@ -3251,29 +3257,29 @@ model VehiclePurchase {
 }
 
 model VehicleSale {
-  id                                   String               @id @default(uuid())
+  id                                   String                @id @default(uuid())
   tenant_id                            String
-  tenant                               Tenant               @relation(fields: [tenant_id], references: [id])
+  tenant                               Tenant                @relation(fields: [tenant_id], references: [id])
   site_id                              String?
-  site                                 Site?                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                                 Site?                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   sale_number                          String
-  status                               VehicleSaleStatus    @default(DRAFT)
+  status                               VehicleSaleStatus     @default(DRAFT)
   vehicle_id                           String
-  vehicle                              Vehicle              @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
+  vehicle                              Vehicle               @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   customer_id                          String
-  customer                             Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
-  sale_price                           Decimal              @db.Decimal(12, 2)
-  cost_basis_snapshot                  Decimal?             @db.Decimal(12, 2)
-  margin_vat_snapshot                  Decimal?             @db.Decimal(12, 2)
+  customer                             Customer              @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  sale_price                           Decimal               @db.Decimal(12, 2)
+  cost_basis_snapshot                  Decimal?              @db.Decimal(12, 2)
+  margin_vat_snapshot                  Decimal?              @db.Decimal(12, 2)
   days_to_sell_snapshot                Int?
   inventory_role_snapshot              VehicleInventoryRole?
-  contract_concluded_at                DateTime?            @db.Date
-  handed_over_at                       DateTime?            @db.Date
+  contract_concluded_at                DateTime?             @db.Date
+  handed_over_at                       DateTime?             @db.Date
   buyer_is_consumer                    Boolean?
   gewaehrleistung_shortened_negotiated Boolean?
   gewaehrleistung_note                 String?
-  gewaehrleistung_ends_on              DateTime?            @db.Date
-  presumption_ends_on                  DateTime?            @db.Date
+  gewaehrleistung_ends_on              DateTime?             @db.Date
+  presumption_ends_on                  DateTime?             @db.Date
   gewaehrleistung_rule_version         String?
   garantie_months                      Int?
   garantie_terms                       String?
@@ -3286,11 +3292,11 @@ model VehicleSale {
   kaufvertrag_generated_at             DateTime?
   kaufvertrag_generation_error         String?
   trade_in_purchase_id                 String?
-  trade_in_purchase                    VehiclePurchase?     @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  trade_in_purchase                    VehiclePurchase?      @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
-  createdAt                            DateTime             @default(now())
-  updatedAt                            DateTime             @updatedAt
+  createdAt                            DateTime              @default(now())
+  updatedAt                            DateTime              @updatedAt
 
   follow_up_entries FollowUpEntry[]
 
@@ -5513,22 +5519,22 @@ enum LoanerBookingStatus {
 }
 
 model LoanerVehicle {
-  id               String              @id @default(uuid())
+  id               String                @id @default(uuid())
   tenant_id        String
-  tenant           Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant           Tenant                @relation(fields: [tenant_id], references: [id])
   site_id          String
-  site             Site                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site             Site                  @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   vehicle_id       String
-  vehicle          Vehicle             @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
+  vehicle          Vehicle               @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   display_name     String
-  status           LoanerVehicleStatus @default(AVAILABLE)
+  status           LoanerVehicleStatus   @default(AVAILABLE)
   daily_rate_cents Int?
   insurance_note   String?
-  active           Boolean             @default(true)
+  active           Boolean               @default(true)
   bookings         LoanerBooking[]
   damages          LoanerVehicleDamage[]
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, vehicle_id])
@@ -5538,18 +5544,18 @@ model LoanerVehicle {
 }
 
 model LoanerBooking {
-  id                     String              @id @default(uuid())
+  id                     String                @id @default(uuid())
   tenant_id              String
-  tenant                 Tenant              @relation(fields: [tenant_id], references: [id])
+  tenant                 Tenant                @relation(fields: [tenant_id], references: [id])
   loaner_vehicle_id      String
-  loaner_vehicle         LoanerVehicle       @relation(fields: [tenant_id, loaner_vehicle_id], references: [tenant_id, id])
+  loaner_vehicle         LoanerVehicle         @relation(fields: [tenant_id, loaner_vehicle_id], references: [tenant_id, id])
   workshop_order_id      String?
-  workshop_order         WorkshopOrder?      @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  workshop_order         WorkshopOrder?        @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   customer_id            String
-  customer               Customer            @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  customer               Customer              @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
   planned_from           DateTime
   planned_to             DateTime
-  status                 LoanerBookingStatus @default(RESERVED)
+  status                 LoanerBookingStatus   @default(RESERVED)
   handed_over_at         DateTime?
   returned_at            DateTime?
   odometer_out           Int?
@@ -5558,14 +5564,14 @@ model LoanerBooking {
   fuel_in                Int?
   damage_notes_out       String?
   damage_notes_in        String?
-  driver_licence_checked Boolean             @default(false)
+  driver_licence_checked Boolean               @default(false)
   licence_checked_by_id  String?
-  licence_checked_by     Employee?           @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
+  licence_checked_by     Employee?             @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
-  createdAt              DateTime            @default(now())
-  updatedAt              DateTime            @updatedAt
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -7490,9 +7496,18 @@ model InventoryCount {
   created_by_user_id   String?
   created_by           User?                @relation("InventoryCountCreatedBy", fields: [created_by_user_id], references: [id])
   opened_at            DateTime?
+  /// AUT-2122: who moved the count through each step (null for counts that predate the columns).
+  opened_by_user_id    String?
+  opened_by            User?                @relation("InventoryCountOpenedBy", fields: [opened_by_user_id], references: [id])
   completed_at         DateTime?
+  completed_by_user_id String?
+  completed_by         User?                @relation("InventoryCountCompletedBy", fields: [completed_by_user_id], references: [id])
   posted_at            DateTime?
+  posted_by_user_id    String?
+  posted_by            User?                @relation("InventoryCountPostedBy", fields: [posted_by_user_id], references: [id])
   cancelled_at         DateTime?
+  cancelled_by_user_id String?
+  cancelled_by         User?                @relation("InventoryCountCancelledBy", fields: [cancelled_by_user_id], references: [id])
   lines                InventoryCountLine[]
   finished_counter_ids String[]
 

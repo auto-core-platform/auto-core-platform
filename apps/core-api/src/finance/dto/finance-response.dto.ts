@@ -48,6 +48,9 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty()
   dunning_enabled!: boolean;
+
+  @ApiProperty()
+  inventory_count_four_eyes!: boolean;
 }
 
 export class RevenueGroupResponseDto {

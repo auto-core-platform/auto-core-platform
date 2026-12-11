@@ -141,6 +141,78 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
   return mock
 }
 
+const HISTORY = T.detail.history
+
+test.describe('Inventory counts: who did each step (AUT-2122)', () => {
+  const POSTED_BY_TWO = {
+    openedAt: '2026-12-05T09:00:00.000Z',
+    openedByName: 'Ana Admin',
+    completedAt: '2026-12-06T09:30:00.000Z',
+    completedByName: 'Ben Berger',
+    postedAt: '2026-12-07T10:15:00.000Z',
+    postedByName: 'Cora Chefin',
+  }
+
+  for (const width of [1280, 375]) {
+    test(`${width}px: the detail names who created, opened, completed and posted and when`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 })
+      const errors = collectFlowErrors(page)
+      await mockCounts(page, countIn('POSTED', POSTED_BY_TWO))
+      await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+      const history = page.getByTestId('inventory-count-history')
+      await expect(history.getByTestId('inventory-count-history-created')).toContainText('von Ana Admin am 05.12.2026')
+      await expect(history.getByTestId('inventory-count-history-opened')).toContainText('von Ana Admin')
+      await expect(history.getByTestId('inventory-count-history-completed')).toContainText('von Ben Berger am 06.12.2026')
+      await expect(history.getByTestId('inventory-count-history-posted')).toContainText('von Cora Chefin am 07.12.2026')
+      await expect(history.getByTestId('inventory-count-history-created').locator('dt')).toHaveText(HISTORY.created)
+      await expect(history.getByTestId('inventory-count-history-posted').locator('dt')).toHaveText(HISTORY.posted)
+      await expect(history.getByTestId('inventory-count-history-cancelled')).toHaveCount(0)
+      if (width < 600) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `inventory-count-history-posted-de-${width}`)
+      expect(errors.errors).toEqual([])
+    })
+  }
+
+  test('a cancelled count names who cancelled it and shows no posting', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('CANCELLED', { cancelledAt: '2026-12-06T09:30:00.000Z', cancelledByName: 'Dora Disponent' }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByTestId('inventory-count-history-cancelled')).toContainText('von Dora Disponent am 06.12.2026')
+    await expect(page.getByTestId('inventory-count-history-posted')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-history-cancelled-de-1280')
+  })
+
+  test('a count from before the history existed shows the date without a name', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('POSTED', { createdByName: null, postedAt: '2026-12-07T10:15:00.000Z', postedByName: null }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const posted = page.getByTestId('inventory-count-history-posted')
+    await expect(posted).toContainText('am 07.12.2026')
+    await expect(posted).not.toContainText('von')
+    await attach(page, testInfo, 'inventory-count-history-no-names-de-1280')
+  })
+
+  test('four-eyes: posting the count you completed is refused with the localized message and stays COMPLETED', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = collectFlowErrors(page)
+    const mock = await mockCounts(page, countIn('COMPLETED', { completedAt: '2026-12-06T09:30:00.000Z', completedByName: 'Ana Admin' }))
+    await page.route(`**/api/inventory-counts/${COUNT_ID}/post`, (route) =>
+      route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'INVENTORY_COUNT_FOUR_EYES_REQUIRED' }) }),
+    )
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    await expect(page.getByText(/muss eine zweite Person buchen/)).toBeVisible()
+    expect(mock.count.status).toBe('COMPLETED')
+    await attach(page, testInfo, 'inventory-count-four-eyes-refused-de-1280')
+    expect(errors.errors.filter((e) => !e.startsWith('409'))).toEqual([])
+  })
+})
+
 test.describe('Inventory counts (AUT-1197): create, open, count, review, complete, post, cancel', () => {
   test('Scenario 1: an admin creates and opens a count for one warehouse and lines appear with expected quantities', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })

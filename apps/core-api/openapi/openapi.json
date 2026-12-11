@@ -38871,6 +38871,9 @@
           },
           "dunning_enabled": {
             "type": "boolean"
+          },
+          "inventory_count_four_eyes": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -38888,7 +38891,8 @@
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
-          "dunning_enabled"
+          "dunning_enabled",
+          "inventory_count_four_eyes"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -38916,6 +38920,10 @@
           },
           "dunning_enabled": {
             "type": "boolean"
+          },
+          "inventory_count_four_eyes": {
+            "type": "boolean",
+            "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
           }
         }
       },
@@ -60760,6 +60768,26 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
           },
           "lineCount": {
             "type": "number"
