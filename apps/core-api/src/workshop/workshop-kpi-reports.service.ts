@@ -21,11 +21,14 @@ import {
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
+  enumerateDates,
   localDateStartUtc,
   localDateForInstant,
+  toIsoDate,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
 import {
   collectInternalTransferKeys,
@@ -93,27 +96,9 @@ type InventoryBalance = {
   unvaluedQuantity: Prisma.Decimal;
 };
 
-function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /** Availability never counts days after today (site time zone). */
 function effectiveEndDate(to: string, today: string): string {
   return to > today ? today : to;
-}
-
-function enumerateDates(from: string, to: string): string[] {
-  const dates: string[] = [];
-  const start = new Date(`${from}T00:00:00.000Z`);
-  const end = new Date(`${to}T00:00:00.000Z`);
-  for (
-    let current = start;
-    current <= end;
-    current.setUTCDate(current.getUTCDate() + 1)
-  ) {
-    dates.push(toIsoDate(current));
-  }
-  return dates;
 }
 
 function dateOnly(isoDate: string): Date {
@@ -1109,6 +1094,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
+      throughput: await loadThroughput(this.prisma, tenantId, query, site),
       unbilled_work: await unbilled,
       open_labor_entries: openLaborEntries,
     };

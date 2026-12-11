@@ -225,3 +225,21 @@ export function calculatePartsTurnover(
   }
   return issuedCost.dividedBy(averageStockValue);
 }
+
+export function toIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function enumerateDates(from: string, to: string): string[] {
+  const dates: string[] = [];
+  const start = new Date(`${from}T00:00:00.000Z`);
+  const end = new Date(`${to}T00:00:00.000Z`);
+  for (
+    let current = start;
+    current <= end;
+    current.setUTCDate(current.getUTCDate() + 1)
+  ) {
+    dates.push(toIsoDate(current));
+  }
+  return dates;
+}

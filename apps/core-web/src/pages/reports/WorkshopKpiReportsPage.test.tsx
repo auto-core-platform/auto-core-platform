@@ -27,6 +27,7 @@ const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
@@ -199,7 +200,7 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     mockReport({ isLoading: true, isError: false, data: undefined })
     const { container } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect((await screen.findAllByRole('status')).length).toBeGreaterThan(0)
     expect(container.querySelectorAll('tbody .animate-pulse').length).toBeGreaterThan(0)
   })
 
@@ -220,13 +221,13 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
 
     const regions = screen.getAllByRole('region', { name: 'Scrollbare Tabelle' })
     const tables = [...container.querySelectorAll('table')]
-    expect(tables).toHaveLength(2)
+    expect(tables).toHaveLength(4)
     for (const table of tables) expect(table.closest('[role="region"]')).not.toBeNull()
     expect(within(regions[0]).getByText('Müller')).toBeInTheDocument()
-    expect(within(regions[1]).getByText(/FILTER-1/)).toBeInTheDocument()
-    expect(within(regions[1]).getByText('Am Lager seit')).toBeInTheDocument()
-    expect(within(regions[1]).getByText('15.01.2026')).toBeInTheDocument()
-    expect(within(regions[1]).getByText('120')).toBeInTheDocument()
+    expect(within(regions[3]).getByText(/FILTER-1/)).toBeInTheDocument()
+    expect(within(regions[3]).getByText('Am Lager seit')).toBeInTheDocument()
+    expect(within(regions[3]).getByText('15.01.2026')).toBeInTheDocument()
+    expect(within(regions[3]).getByText('120')).toBeInTheDocument()
   })
 
   it('WHEN a row belongs to an inactive mechanic THEN the inaktiv badge is shown only on that row', () => {
@@ -399,6 +400,52 @@ describe('KPI period grouping (AUT-1971)', () => {
     expect(csv).not.toContain('Summe Zeitraum')
     expect(csv).toContain('2026-11;')
     expect(csv).toContain('251.00')
+  })
+})
+
+describe('ThroughputCard (AUT-1982)', () => {
+  it('shows the lead time rows and links the longest runs to the order', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        ...reportData,
+        throughput: {
+          periods: [{ period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null }],
+          totals: { period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null },
+          longest_orders: [{ workshop_order_id: 'o1', order_number: 'WO-1', vehicle_label: 'W-1 · VW Golf', intake_at: '2026-11-30T07:30:00.000Z', completed_at: '2026-12-02T07:30:00.000Z', lead_time_hours: '48.00' }],
+        },
+      },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const card = screen.getByTestId('kpi-throughput-card')
+    expect(within(card).getAllByText('36,50 h').length).toBeGreaterThan(0)
+    expect(within(card).getByRole('link', { name: 'WO-1' })).toHaveAttribute('href', '/workshop/orders/o1')
+  })
+
+  it('shows the empty state without completed orders', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        ...reportData,
+        throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
+      },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByText(deReports.workshopKpi.throughput.empty)).toBeInTheDocument()
+  })
+
+  it('shows the empty state instead of skeletons when the report failed to load', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: true, error: new Error('x'), data: undefined } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const card = screen.getByTestId('kpi-throughput-card')
+    expect(card.querySelector('.animate-pulse')).toBeNull()
+    expect(within(card).getAllByText(deReports.workshopKpi.throughput.empty)).toHaveLength(2)
   })
 })
 
