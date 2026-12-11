@@ -210,6 +210,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
     taskId: string
     status: WorkshopTaskStatus
     estimateOverrideReason?: string
+    notifyCustomer?: false
   }) => Promise<unknown>,
   t: TFunction<'workshop'>,
   previousStatus?: WorkshopTaskStatus,
@@ -218,9 +219,11 @@ export async function runUpdateWorkshopOrderTaskStatus(
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
   },
+  /** False when the advisor chose not to send the ready email of the completion (AUT-2026). */
+  notifyCustomer?: false,
 ) {
   try {
-    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason })
+    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason, notifyCustomer })
     if (previousStatus && previousStatus !== status) {
       toastSuccessWithUndo(
         t('orderDetail.toast.taskStatusUpdated'),

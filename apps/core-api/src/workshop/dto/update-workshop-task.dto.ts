@@ -1,6 +1,7 @@
 import { CostBearer, WorkshopTaskStatus } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsEnum,
   IsOptional,
   IsString,
@@ -49,4 +50,12 @@ export class UpdateWorkshopTaskDto {
   @MaxLength(500)
   @IsOptional()
   estimateOverrideReason?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-2026: false skips the automatic ready email when this update completes the order. Default true.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  notifyCustomer?: boolean;
 }

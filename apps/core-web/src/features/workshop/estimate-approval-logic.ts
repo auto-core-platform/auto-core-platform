@@ -13,7 +13,7 @@ import {
 const acknowledgedOrders = new Set<string>();
 
 /** The estimate that stands in the way: one that exists and has no approved version. */
-function unapprovedEstimate(
+export function unapprovedEstimate(
   estimate: WorkshopEstimate | null,
 ): WorkshopEstimate | null {
   const versions = estimate?.versions ?? [];

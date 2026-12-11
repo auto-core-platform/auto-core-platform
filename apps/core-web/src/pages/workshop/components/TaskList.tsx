@@ -644,7 +644,7 @@ function TaskAccordionRow({
     >
       <div className='flex items-start gap-3 px-3 py-2.5'>
         {/* The 16px box stays, the label gives it the 44px touch area of the list rows (AUT-1064 convention). */}
-        <Label className='flex max-sm:size-11 shrink-0 cursor-pointer items-center justify-center'>
+        <Label className='flex max-sm:size-11 pointer-coarse:size-11 shrink-0 cursor-pointer items-center justify-center'>
           <Checkbox
             checked={task.done}
             onCheckedChange={(checked) => onToggleTask(task.id, checked === true)}
