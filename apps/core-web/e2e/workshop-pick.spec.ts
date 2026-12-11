@@ -5,7 +5,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop';
 import { deErrorCode } from './helpers/de-errors';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
-import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors';
+import { trackFlowErrors } from './helpers/flow-errors';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -310,7 +310,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   });
 
   test('counts only open lines in the queue row at desktop width', async ({ page }, testInfo) => {
-    const flowErrors = collectFlowErrors(page);
+    const flowErrors = trackFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     await mockMixedQueue(page);
 
@@ -329,12 +329,13 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    expect(flowErrors).toEqual([]);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 
   // AUT-2049: urgency order, plate, start and mechanic visible.
   test('sorts by urgency and shows plate, start and mechanic at desktop width', async ({ page }, testInfo) => {
-    const flowErrors = collectFlowErrors(page);
+    const flowErrors = trackFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     const open = (id: string) => pickTask([pickPart(`l-${id}`, `OPEN-${id}`, 'PENDING_PICK')]);
     await mockQueueOrders(page, [
@@ -374,11 +375,12 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    expect(flowErrors).toEqual([]);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 
   test('shows plate, start and mechanic on the card at 375px', async ({ page }, testInfo) => {
-    const flowErrors = collectFlowErrors(page);
+    const flowErrors = trackFlowErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
     await mockQueueOrders(page, [
       createMockWorkshopOrder({
@@ -398,7 +400,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    expect(flowErrors).toEqual([]);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 
   test('shows an empty queue when every order is fully picked at 375px', async ({
