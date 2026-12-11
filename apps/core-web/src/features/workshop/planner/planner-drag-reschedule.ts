@@ -2,12 +2,10 @@ import type { PlannerBooking } from '@/api/workshop'
 import { getEffectiveHours } from './planner-hours'
 import { isPastPlannerDate, isStartInPast } from './planner-past'
 import { localWallClockOnDate } from './planner-time'
-import { checkPlannerMoveMechanic, type PlannerMoveMechanicConflict } from './planner-mechanic-check'
 import type { components } from '@/api/generated/openapi'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
-type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
 
 export type PlannerRescheduleRequest = {
   orderId: string
@@ -19,6 +17,14 @@ export type PlannerRescheduleRequest = {
 export function plannerBookingDurationMs(booking: PlannerBooking): number {
   return (
     new Date(booking.scheduledEndAt).getTime() - new Date(booking.scheduledStartAt).getTime()
+  )
+}
+
+/** Dropping back on the booking's current bay and start (e.g. Space twice with the keyboard) is not a move. */
+export function isPlannerRescheduleNoOp(booking: PlannerBooking, request: PlannerRescheduleRequest): boolean {
+  return (
+    request.bayId === booking.bayId &&
+    new Date(request.startIso).getTime() === new Date(booking.scheduledStartAt).getTime()
   )
 }
 
@@ -112,31 +118,4 @@ export function buildWeekSlotReschedule(
     startIso: resolveWeekSlotStartIso(booking, weekDate, timezone),
     durationMs: plannerBookingDurationMs(booking),
   }
-}
-
-export type PlannerDropOutcome =
-  | { kind: 'closed'; date: string }
-  | { kind: 'conflict'; conflict: PlannerMoveMechanicConflict }
-  | { kind: 'move'; request: PlannerRescheduleRequest }
-
-/** What a drop does: closed-day warning, a question about the booking's mechanic, a move, or nothing (null). */
-export function resolvePlannerDrop(
-  booking: PlannerBooking | undefined,
-  overId: string,
-  ctx: {
-    bookings: PlannerBooking[]
-    openings: WorkshopOpeningHour[]
-    holidays: PlannerHoliday[]
-    employeesAway: PlannerEmployeeAway[]
-    timezone: string
-    now?: Date
-  },
-): PlannerDropOutcome | null {
-  if (!booking) return null
-  const closedDate = plannerClosedWeekDropDate(overId, ctx.openings, ctx.holidays)
-  if (closedDate) return { kind: 'closed', date: closedDate }
-  const request = resolvePlannerDragReschedule(booking, overId, ctx.openings, ctx.holidays, ctx.timezone, ctx.now)
-  if (!request) return null
-  const conflict = checkPlannerMoveMechanic(booking, request, ctx.bookings, ctx.employeesAway, ctx.timezone)
-  return conflict ? { kind: 'conflict', conflict } : { kind: 'move', request }
 }

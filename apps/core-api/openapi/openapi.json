@@ -24941,8 +24941,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
@@ -25117,8 +25118,9 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Tyre set number, e.g. TS-000042.",
+            "description": "Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name.",
             "schema": {
+              "maxLength": 100,
               "type": "string"
             }
           },
