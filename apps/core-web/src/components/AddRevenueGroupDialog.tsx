@@ -1,5 +1,6 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { useNavigate } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { toast } from "sonner"
 
@@ -24,7 +25,8 @@ const OTHER_RATE = 'other'
 /**
  * Dialog for creating a finance revenue group from settings.
  */
-export function AddRevenueGroupDialog() {
+export function AddRevenueGroupDialog({ assignPath }: { assignPath?: string | null }) {
+    const navigate = useNavigate()
     const { t } = useTranslation(['settings', 'common'])
     const [open, setOpen] = React.useState(false)
     const createMutation = useCreateRevenueGroup()
@@ -62,7 +64,15 @@ export function AddRevenueGroupDialog() {
                 is_default: formData.get("is_default") === "on",
             })
 
-            toast.success(t('revenueGroups.toast.created'))
+            toast.success(
+                t('revenueGroups.toast.created'),
+                assignPath
+                    ? {
+                          description: t('revenueGroups.toast.createdHint'),
+                          action: { label: t('revenueGroups.toast.assign'), onClick: () => navigate(assignPath) },
+                      }
+                    : undefined,
+            )
             handleOpenChange(false)
         } catch (error) {
             toast.error(t('revenueGroups.toast.createFailed'))

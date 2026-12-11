@@ -11,9 +11,43 @@ import { Badge } from "@/components/ui/badge"
 import type { RevenueGroup } from "@/api/types"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { isInvalidTaxRate } from "@/components/revenue-group-tax-rate"
+import { Link } from "react-router-dom"
+import { Check } from "lucide-react"
+import {
+    accountingProfilePath,
+    type RevenueGroupAssignment,
+} from "@/components/settings/revenue-group-assignment"
 
 interface RevenueGroupTableProps {
     groups: RevenueGroup[]
+    /** Per-group assignment state; omitted when the user cannot read accounting profiles. */
+    assignments?: ReadonlyMap<RevenueGroup['id'], RevenueGroupAssignment> | null
+}
+
+function AssignmentCell({ assignment }: { assignment: RevenueGroupAssignment | undefined }) {
+    const { t } = useTranslation('settings')
+    if (!assignment) return null
+    if (assignment.missing.length === 0) {
+        return (
+            <span className="inline-flex items-center gap-1 text-sm text-success">
+                <Check className="h-4 w-4" aria-hidden="true" /> {t('revenueGroups.table.assigned')}
+            </span>
+        )
+    }
+    return (
+        <ul className="space-y-1 text-sm">
+            {assignment.missing.map((entity) => (
+                <li key={entity.id}>
+                    <Link
+                        to={accountingProfilePath(entity.id)}
+                        className="inline-flex min-h-11 items-center text-destructive underline-offset-4 hover:underline sm:min-h-0"
+                    >
+                        {t('revenueGroups.table.missingAt', { entity: entity.name })}
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    )
 }
 
 function TaxRate({ rate }: { rate: number | string }) {
@@ -26,7 +60,7 @@ function TaxRate({ rate }: { rate: number | string }) {
     )
 }
 
-export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
+export function RevenueGroupTable({ groups, assignments }: RevenueGroupTableProps) {
     const { t } = useTranslation('settings')
     const isMobile = useIsMobile()
 
@@ -45,6 +79,7 @@ export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
                                 {t('revenueGroups.table.accountNumber')}:{' '}
                                 <code className="rounded bg-muted px-1 py-0.5 text-xs">{group.account_number}</code>
                             </p>
+                            {assignments ? <AssignmentCell assignment={assignments.get(group.id)} /> : null}
                         </div>
                         {group.is_default ? (
                             <Badge variant="secondary" className="shrink-0 bg-success/15 text-success hover:bg-success/15">
@@ -65,6 +100,7 @@ export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
                         <TableHead>{t('revenueGroups.table.name')}</TableHead>
                         <TableHead>{t('revenueGroups.table.taxRate')}</TableHead>
                         <TableHead>{t('revenueGroups.table.accountNumber')}</TableHead>
+                        {assignments ? <TableHead>{t('revenueGroups.table.assignment')}</TableHead> : null}
                         <TableHead className="text-right">{t('revenueGroups.table.default')}</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -78,6 +114,9 @@ export function RevenueGroupTable({ groups }: RevenueGroupTableProps) {
                                     {group.account_number}
                                 </code>
                             </TableCell>
+                            {assignments ? (
+                                <TableCell><AssignmentCell assignment={assignments.get(group.id)} /></TableCell>
+                            ) : null}
                             <TableCell className="text-right">
                                 {group.is_default ? (
                                     <Badge variant="secondary" className="bg-success/15 text-success hover:bg-success/15">

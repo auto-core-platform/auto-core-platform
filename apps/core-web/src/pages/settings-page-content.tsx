@@ -14,6 +14,7 @@ import { useLocationTree, useDeleteLocation, type StorageLocation } from "@/api/
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { useRevenueGroupAssignments } from "@/components/settings/use-revenue-group-assignments"
 import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
@@ -192,21 +193,22 @@ function StorageLocationsTab() {
 }
 
 // ─── Revenue Groups Section ────────────────────────────────────────────────
-function RevenueGroupsSection() {
+function RevenueGroupsSection({ canSeeProfiles }: { canSeeProfiles: boolean }) {
+    const { t } = useTranslation('settings')
     const { data: groups, isLoading } = useRevenueGroups()
     const access = useAccess()
+    const { assignments, assignPath } = useRevenueGroupAssignments(groups, canSeeProfiles)
 
     return (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
-            {can(access, 'finance.revenue_group.create') ? (
-                <div className="flex justify-end mb-6 max-sm:flex-wrap max-sm:gap-3">
-                    <AddRevenueGroupDialog />
-                </div>
-            ) : null}
+            <div className="mb-6 flex items-start justify-between gap-3 max-sm:flex-wrap">
+                <p className="max-w-prose text-sm text-muted-foreground">{t('revenueGroups.intro')}</p>
+                {can(access, 'finance.revenue_group.create') ? <AddRevenueGroupDialog assignPath={assignPath} /> : null}
+            </div>
             {isLoading ? (
                 <SettingsTabLoadingState className="py-12" />
             ) : (
-                <RevenueGroupTable groups={groups || []} />
+                <RevenueGroupTable groups={groups || []} assignments={assignments} />
             )}
         </div>
     )
@@ -259,7 +261,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
         <FinanceSection canManageTeam={canManageTeam} openExportProfile={openExportProfile} />
     ),
     "voice-translation": () => <VoiceTranslationSettingsTab />,
-    "revenue-groups": () => <RevenueGroupsSection />,
+    "revenue-groups": ({ canManageTeam }) => <RevenueGroupsSection canSeeProfiles={canManageTeam} />,
     "brands": () => <BrandsSection />,
     "legal-entities": ({ entityId }) => <LegalEntitiesSettingsTab initialEntityId={entityId} />,
     "sites": () => <SitesSettingsTab />,
