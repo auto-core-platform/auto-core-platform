@@ -70,6 +70,8 @@ export const CANONICAL_EN_MESSAGES = {
   LOANER_FLEET_NOT_BOOKABLE: "Vehicle is inactive, in maintenance or retired.",
   LOANER_NOT_PERMITTED: "Your role does not have permission to reserve a loaner vehicle.",
   LOANER_VEHICLE_OVERDUE: "This loaner vehicle is overdue and not yet returned. It cannot be reserved until it is back.",
+  LOANER_ORDER_CUSTOMER_MISMATCH: "This workshop order belongs to a different customer.",
+  LOANER_ORDER_NOT_OPEN: "This workshop order is already completed, invoiced or cancelled.",
   PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN: "Your own tenant cannot be deactivated. You would lock yourself out.",
   PLATFORM_TENANT_SLUG_INVALID: "The slug may only contain lowercase letters, digits and hyphens, e.g. autohaus-gruber.",
   PLATFORM_TENANT_SLUG_TAKEN: "This short name is already taken (tenant \"{{existingTenantName}}\").",

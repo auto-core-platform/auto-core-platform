@@ -50,6 +50,8 @@ import {
   loanerInvalidHandoverStateException,
   loanerOdometerInInvalidException,
   type LoanerOverlapPeriod,
+  loanerOrderCustomerMismatchException,
+  loanerOrderNotOpenException,
   loanerOverlapException,
   loanerReturnBeforeHandoverException,
   loanerVehicleCustomerOwnedException,
@@ -414,6 +416,7 @@ export class LoanerVehiclesService {
         tenantId,
         siteId,
         dto.workshopOrderId,
+        dto.customerId,
       );
     }
 
@@ -502,13 +505,14 @@ export class LoanerVehiclesService {
         id: input.workshopOrderId,
         site_id: input.siteId,
       },
-      select: { id: true },
+      select: { id: true, customer_id: true, status: true },
     });
     if (!order) {
       throw new NotFoundException(
         `Workshop order ${input.workshopOrderId} not found`,
       );
     }
+    this.assertOrderMatchesBooking(order, input.customerId);
 
     const authUser = this.tenantContext.getAuthenticatedUser();
     const createdByUserId = authUser?.userId
@@ -616,13 +620,7 @@ export class LoanerVehiclesService {
     if (dto.customerId) {
       await this.assertCustomerInTenant(tenantId, dto.customerId);
     }
-    if (dto.workshopOrderId) {
-      await this.assertWorkshopOrderInSite(
-        tenantId,
-        siteId,
-        dto.workshopOrderId,
-      );
-    }
+    await this.assertUpdatedOrderLink(tenantId, siteId, existing, dto);
 
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
@@ -1562,10 +1560,33 @@ export class LoanerVehiclesService {
     }
   }
 
+  /** A new order link or a customer change must keep order and customer consistent. */
+  private async assertUpdatedOrderLink(
+    tenantId: string,
+    siteId: string,
+    existing: { customer_id: string; workshop_order_id: string | null },
+    dto: UpdateLoanerBookingDto,
+  ) {
+    // `null` removes the link, so there is nothing left to protect.
+    if (dto.workshopOrderId === null) return;
+    const orderId = dto.workshopOrderId ?? existing.workshop_order_id;
+    if (!orderId || (!dto.workshopOrderId && !dto.customerId)) return;
+    await this.assertWorkshopOrderInSite(
+      tenantId,
+      siteId,
+      orderId,
+      dto.customerId ?? existing.customer_id,
+      // An already linked order stays valid for notes/date edits; only new links must be open.
+      orderId === existing.workshop_order_id,
+    );
+  }
+
   private async assertWorkshopOrderInSite(
     tenantId: string,
     siteId: string,
     workshopOrderId: string,
+    customerId: string,
+    skipOpenCheck = false,
   ) {
     const order = await this.prisma.workshopOrder.findFirst({
       where: {
@@ -1573,12 +1594,32 @@ export class LoanerVehiclesService {
         id: workshopOrderId,
         site_id: siteId,
       },
-      select: { id: true },
+      select: { id: true, customer_id: true, status: true },
     });
     if (!order) {
       throw new NotFoundException(
         `Workshop order ${workshopOrderId} not found`,
       );
+    }
+    this.assertOrderMatchesBooking(order, customerId, skipOpenCheck);
+  }
+
+  /** The order must belong to the booking's customer and still be open (not completed/invoiced). */
+  private assertOrderMatchesBooking(
+    order: { customer_id: string | null; status: WorkshopOrderStatus },
+    customerId: string,
+    skipOpenCheck = false,
+  ) {
+    if (order.customer_id !== customerId) {
+      throw loanerOrderCustomerMismatchException();
+    }
+    if (
+      !skipOpenCheck &&
+      (order.status === WorkshopOrderStatus.COMPLETED ||
+        order.status === WorkshopOrderStatus.INVOICED ||
+        order.status === WorkshopOrderStatus.CANCELLED)
+    ) {
+      throw loanerOrderNotOpenException();
     }
   }
 
