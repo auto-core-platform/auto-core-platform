@@ -450,6 +450,46 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
   });
 
+  it('carries the return reading to the vehicle record and checks the next handover against it', async () => {
+    const first = await createReservedBooking();
+    const handOver = (id: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ fuelOut: 80, driverLicenceChecked: true, ...body });
+    await handOver(first.id, { odometerOut: 18000 }).expect(201);
+    await request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${first.id}/return`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ odometerIn: 18712, fuelIn: 70 })
+      .expect(201);
+
+    const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+      where: { id: loanerVehicleId },
+      select: { vehicle: { select: { mileage: true } } },
+    });
+    expect(fleet.vehicle.mileage).toBe(18712);
+
+    const last = await request(app.getHttpServer())
+      .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/last-odometer`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(last.body.odometer).toBe(18712);
+
+    const second = await createReservedBooking({
+      plannedFrom: '2026-10-25T08:00:00.000Z',
+      plannedTo: '2026-10-26T08:00:00.000Z',
+    });
+    const below = await handOver(second.id, { odometerOut: 1871 }).expect(400);
+    expect(below.body.code).toBe('LOANER_ODOMETER_OUT_BELOW_LAST');
+    const jump = await handOver(second.id, { odometerOut: 20000 }).expect(409);
+    expect(jump.body.code).toBe('LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED');
+    await handOver(second.id, {
+      odometerOut: 20000,
+      confirmOdometerJump: true,
+    }).expect(201);
+  });
+
   it('allows SALES write with and without an advisor employee and blocks MECHANIC', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
