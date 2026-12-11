@@ -2394,5 +2394,32 @@
         "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
     }
+  },
+  "scopeNote": {
+    "site": "Gilt für Standort:",
+    "tenant": "Gilt für alle Standorte",
+    "switchAria": "Standort wechseln",
+    "switchFailed": "Standort konnte nicht gewechselt werden"
+  },
+  "copyFromSite": {
+    "button": "Von Standort übernehmen",
+    "sourceLabel": "Quell-Standort",
+    "sourcePlaceholder": "Standort wählen",
+    "cancel": "Abbrechen",
+    "confirm": "Übernehmen",
+    "hours": {
+      "title": "Öffnungszeiten übernehmen",
+      "effect": "Slot-Größe und Wochenzeiten des gewählten Standorts ersetzen die Werte dieses Standorts."
+    },
+    "holidays": {
+      "title": "Feiertage übernehmen",
+      "effect": "Feiertage des gewählten Standorts werden ergänzt. Vorhandene Tage bleiben unverändert."
+    },
+    "toast": {
+      "hoursCopied": "Öffnungszeiten von {{site}} übernommen",
+      "holidaysCopied": "{{copied}} Feiertage von {{site}} übernommen ({{skipped}} übersprungen)",
+      "failed": "Übernahme fehlgeschlagen"
+    },
+    "hintLabel": "Hinweis zur Übernahme"
   }
 }

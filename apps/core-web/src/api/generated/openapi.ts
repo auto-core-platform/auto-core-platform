@@ -2865,6 +2865,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyHolidaysFromSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/{id}": {
         parameters: {
             query?: never;
@@ -2891,6 +2907,22 @@ export interface paths {
         get: operations["WorkshopController_getSettings"];
         put: operations["WorkshopController_updateSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/settings/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyOpeningHoursFromSite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12869,6 +12901,14 @@ export interface components {
             skipped: number;
             yearFrom: number;
             yearTo: number;
+        };
+        CopyFromSiteDto: {
+            /** Format: uuid */
+            sourceSiteId: string;
+        };
+        CopyHolidaysFromSiteResponseDto: {
+            copied: number;
+            skipped: number;
         };
         UpdateWorkshopHolidayDto: {
             name?: string;
@@ -26724,6 +26764,29 @@ export interface operations {
             };
         };
     };
+    WorkshopController_copyHolidaysFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyHolidaysFromSiteResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_deleteHoliday: {
         parameters: {
             query?: never;
@@ -26797,6 +26860,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateWorkshopSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_copyOpeningHoursFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
             };
         };
         responses: {

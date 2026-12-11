@@ -79,6 +79,7 @@ export const mockPrisma = {
     updateMany: jest.fn(),
   },
   workshopHoliday: {
+    createMany: jest.fn(),
     findMany: jest.fn(),
     findFirst: jest.fn(),
     create: jest.fn(),
