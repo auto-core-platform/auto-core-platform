@@ -168,38 +168,36 @@ test.describe('Leave booking not in the past (AUT-1424)', () => {
     text: 'Beginn frühestens heute.',
   }
 
-  test('WHEN a non-admin opens the dialog THEN the start date has today as minimum at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await asRole(page, 'SALES')
-    const problems = watchForErrors(page)
-    const dialog = await openBookingDialog(page, startInPast)
-
-    const start = dialog.getByLabel('Beginn')
-    await expect(start).toHaveAttribute('min', TODAY)
-    await expect(start).toHaveValue(TODAY)
-    await testInfo.attach('hr-leave-self-min-today-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-
   test('WHEN the server refuses a past start THEN the dialog shows the cause at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await asRole(page, 'SALES')
     const problems = watchForErrors(page)
     const dialog = await openBookingDialog(page, startInPast)
-    await page.route(SELF_LEAVE_URL, (route) =>
-      route.request().method() === 'POST'
-        ? route.fulfill({
-            status: 400,
-            contentType: 'application/json',
-            body: JSON.stringify({ statusCode: 400, message: 'refused', code: 'LEAVE_START_IN_PAST' }),
-          })
-        : route.fallback(),
-    )
 
-    await dialog.getByRole('button', { name: '+ Urlaub' }).click()
-    await expect(dialog.getByRole('alert')).toHaveText(startInPast.text)
-    await testInfo.attach('hr-leave-self-past-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
+    await test.step('start date has today as minimum', async () => {
+      const start = dialog.getByLabel('Beginn')
+      await expect(start).toHaveAttribute('min', TODAY)
+      await expect(start).toHaveValue(TODAY)
+      await testInfo.attach('hr-leave-self-min-today-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
+
+    await test.step('server refuses a past start', async () => {
+      await page.route(SELF_LEAVE_URL, (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 400,
+              contentType: 'application/json',
+              body: JSON.stringify({ statusCode: 400, message: 'refused', code: 'LEAVE_START_IN_PAST' }),
+            })
+          : route.fallback(),
+      )
+
+      await dialog.getByRole('button', { name: '+ Urlaub' }).click()
+      await expect(dialog.getByRole('alert')).toHaveText(startInPast.text)
+      await testInfo.attach('hr-leave-self-past-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(problems).toEqual([])
+    })
   })
 
   test('WHEN an admin opens the dialog THEN back-dating stays possible at 1280px', async ({ page }, testInfo) => {
