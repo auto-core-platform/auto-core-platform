@@ -60,6 +60,7 @@ export type RawQueueTaskRecord = {
     scheduled_start_at?: Date | null;
     scheduled_end_at?: Date | null;
     bay?: { id: string; name: string } | null;
+    stagingLocation?: { code: string } | null;
     vehicle: {
       id: string;
       make: string;
@@ -96,6 +97,7 @@ export type RawTaskDetailRecord = {
     mechanic_id: string | null;
     bay_id: string | null;
     bay?: { id: string; name: string } | null;
+    stagingLocation?: { code: string } | null;
     vehicle: {
       id: string;
       make: string;
@@ -143,6 +145,7 @@ export function mapToMechanicQueueItem(
       plate: vehicle.plate ?? null,
     },
     bay: bay ? { id: bay.id, name: bay.name } : null,
+    stagingToteCode: order.stagingLocation?.code ?? null,
     sequence: task.sequence,
     scheduledDate: task.scheduled_date
       ? task.scheduled_date.toISOString().split('T')[0]
@@ -239,6 +242,7 @@ export function mapToMechanicTaskDetail(
       plate: vehicle.plate ?? null,
     },
     bay: bay ? { id: bay.id, name: bay.name } : null,
+    stagingToteCode: order.stagingLocation?.code ?? null,
     sequence: task.sequence,
     scheduledDate: task.scheduled_date
       ? task.scheduled_date.toISOString().split('T')[0]

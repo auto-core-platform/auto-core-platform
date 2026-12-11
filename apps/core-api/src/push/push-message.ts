@@ -50,6 +50,7 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     waitingCustomer: { title: 'Wartet auf den Kunden', body: '{order}' },
     orderReady: { title: 'Auftrag fertig', body: '{order}' },
     partRequested: { title: 'Teil angefordert', body: '{order}' },
+    partsReady: { title: 'Teile bereit', body: '{order}' },
     test: {
       title: 'Testbenachrichtigung',
       body: 'Push ist auf diesem Gerät aktiv.',
@@ -62,6 +63,7 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     waitingCustomer: { title: 'Waiting for the customer', body: '{order}' },
     orderReady: { title: 'Order ready', body: '{order}' },
     partRequested: { title: 'Part requested', body: '{order}' },
+    partsReady: { title: 'Parts ready', body: '{order}' },
     test: {
       title: 'Test notification',
       body: 'Push is active on this device.',
@@ -86,6 +88,8 @@ function textKey(input: PushMessageInput): string | null {
       return 'orderReady';
     case NotificationEventType.WORKSHOP_PART_REQUESTED:
       return 'partRequested';
+    case NotificationEventType.WORKSHOP_PARTS_READY:
+      return 'partsReady';
     case NotificationEventType.PUSH_TEST:
       return 'test';
     default:

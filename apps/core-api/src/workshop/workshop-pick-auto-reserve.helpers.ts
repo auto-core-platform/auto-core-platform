@@ -292,10 +292,23 @@ export async function reserveMissingPickQuantities(
   }
 }
 
+export type PickAvailabilityLocation = {
+  id: string;
+  code: string;
+  name: string;
+  parentName: string | null;
+};
+
 export type PickAvailabilityLine = {
   workshopTaskLineItemId: string;
   remaining: string;
   shortage: string;
+  /** Open reservation quantity not yet staged. */
+  reserved: string;
+  /** Free stock of the article at the active site's bins. */
+  available: string;
+  /** Source bin: the open reservation's bin, else the best bin with free stock. */
+  location: PickAvailabilityLocation | null;
 };
 
 /**
@@ -335,13 +348,21 @@ export async function calculatePickAvailability(
             in: [PartsReservationStatus.OPEN, PartsReservationStatus.STAGED],
           },
         },
-        select: { quantity: true, quantity_received: true, status: true },
+        select: {
+          quantity: true,
+          quantity_received: true,
+          status: true,
+          location_id: true,
+        },
       },
     },
     orderBy: { id: 'asc' },
   });
   const freeByItem = new Map<string, Decimal>();
+  const totalByItem = new Map<string, Decimal>();
+  const firstBinByItem = new Map<string, string | null>();
   const result: PickAvailabilityLine[] = [];
+  const locationIdByLine = new Map<string, string | null>();
   for (const line of lines) {
     const catalogItemId = line.catalog_item_id as string;
     if (!freeByItem.has(catalogItemId)) {
@@ -351,10 +372,13 @@ export async function calculatePickAvailability(
         siteId,
         catalogItemId,
       );
-      freeByItem.set(
-        catalogItemId,
-        stocks.reduce((sum, stock) => sum.add(stock.available), new Decimal(0)),
+      const total = stocks.reduce(
+        (sum, stock) => sum.add(stock.available),
+        new Decimal(0),
       );
+      freeByItem.set(catalogItemId, total);
+      totalByItem.set(catalogItemId, total);
+      firstBinByItem.set(catalogItemId, stocks[0]?.location_id ?? null);
     }
     const received = line.parts_reservations.reduce(
       (sum, reservation) => sum.add(reservation.quantity_received),
@@ -367,11 +391,63 @@ export async function calculatePickAvailability(
     const fromStock = Decimal.min(Decimal.max(remaining.sub(covered), 0), free);
     freeByItem.set(catalogItemId, free.sub(fromStock));
     const shortage = Decimal.max(remaining.sub(covered).sub(fromStock), 0);
+    locationIdByLine.set(
+      line.id,
+      line.parts_reservations.find(
+        (reservation) =>
+          reservation.location_id &&
+          reservation.status === PartsReservationStatus.OPEN,
+      )?.location_id ??
+        firstBinByItem.get(catalogItemId) ??
+        null,
+    );
     result.push({
       workshopTaskLineItemId: line.id,
       remaining: remaining.toString(),
       shortage: shortage.toString(),
+      reserved: covered.toString(),
+      available: (totalByItem.get(catalogItemId) as Decimal).toString(),
+      location: null,
     });
   }
+  const locations = await loadAvailabilityLocations(tx, tenantId, siteId, [
+    ...locationIdByLine.values(),
+  ]);
+  for (const entry of result) {
+    const locationId = locationIdByLine.get(entry.workshopTaskLineItemId);
+    entry.location = (locationId && locations.get(locationId)) || null;
+  }
   return result;
+}
+
+async function loadAvailabilityLocations(
+  tx: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  siteId: string,
+  ids: ReadonlyArray<string | null>,
+): Promise<Map<string, PickAvailabilityLocation>> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  if (unique.length === 0) {
+    return new Map();
+  }
+  const rows = await tx.storageLocation.findMany({
+    where: { id: { in: unique }, tenant_id: tenantId, site_id: siteId },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      parent: { select: { name: true } },
+    },
+  });
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        parentName: row.parent?.name ?? null,
+      },
+    ]),
+  );
 }

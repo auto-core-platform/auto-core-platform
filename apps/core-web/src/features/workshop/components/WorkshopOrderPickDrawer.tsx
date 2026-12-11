@@ -2,7 +2,7 @@ import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
+import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
+import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
@@ -49,6 +51,8 @@ import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
+import { usePickScanMode } from '@/features/workshop/pick-scan'
+import type { PickScanFeedback } from '@/features/workshop/pick-scan'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -107,14 +111,12 @@ function PickDrawerTotalQtyBadge({
   )
 }
 
-/** Shortage (Fehlmenge) per line id; only lines with a shortage are present. */
-function usePickShortages(orderId: string | null, open: boolean): Map<string, string> {
+/** Stock facts (bin, reserved, available, Fehlmenge) per line id. */
+function usePickAvailability(orderId: string | null, open: boolean): Map<string, WorkshopPickAvailabilityLine> {
   const { data } = useWorkshopPickAvailability(orderId, open)
   return useMemo(() => {
-    const map = new Map<string, string>()
-    for (const entry of data?.lines ?? []) {
-      if (Number(entry.shortage) > 0) map.set(entry.workshopTaskLineItemId, entry.shortage)
-    }
+    const map = new Map<string, WorkshopPickAvailabilityLine>()
+    for (const entry of data?.lines ?? []) map.set(entry.workshopTaskLineItemId, entry)
     return map
   }, [data])
 }
@@ -134,16 +136,6 @@ function useToteOccupancy(orderId: string | null, open: boolean) {
 function getOccupyingOrder(error: unknown): string {
   const orderNumber = getErrorBody(error)?.orderNumber
   return typeof orderNumber === 'string' ? orderNumber : ''
-}
-
-function PickLineShortage({ qty }: { qty: string | undefined }) {
-  const { t } = useTranslation('workshop')
-  if (!qty) return null
-  return (
-    <Badge variant='outline' className='mt-1 border-warning/40 bg-warning/10 text-warning' data-testid='pick-line-shortage'>
-      {t('pick.drawer.shortage', { qty })}
-    </Badge>
-  )
 }
 
 function PickDrawerNotEligibleNotice({
@@ -188,6 +180,63 @@ function PickLineErrorNotice({
         >
           {t('pick.drawer.useAvailable', { available })}
         </button>
+      ) : null}
+    </div>
+  )
+}
+
+function PickScanField({
+  inputRef,
+  feedback,
+  isPickEligible,
+  isPending,
+  hasLines,
+  onScan,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>
+  feedback: PickScanFeedback
+  isPickEligible: boolean
+  isPending: boolean
+  hasLines: boolean
+  onScan: (code: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='space-y-2'>
+      <div className='relative'>
+        <ScanLine className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+        <Input
+          ref={inputRef}
+          type='text'
+          autoComplete='off'
+          inputMode='none'
+          className='h-11 pl-9 sm:h-9'
+          placeholder={t('pick.drawer.scanPlaceholder')}
+          aria-label={t('pick.drawer.scanLabel')}
+          disabled={!isPickEligible || isPending || !hasLines}
+          data-testid='pick-scan-input'
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            const input = event.currentTarget
+            if (input.value.trim()) onScan(input.value)
+            input.value = ''
+          }}
+        />
+      </div>
+      {feedback ? (
+        <div
+          role={feedback.ok ? 'status' : 'alert'}
+          data-testid='pick-scan-feedback'
+          className={cn(
+            'rounded-md border px-3 py-2 text-sm',
+            feedback.ok
+              ? 'border-success/40 bg-success/10 text-success'
+              : 'border-destructive/40 bg-destructive/10 text-destructive',
+          )}
+        >
+          {feedback.text}
+        </div>
       ) : null}
     </div>
   )
@@ -385,12 +434,14 @@ function WorkshopOrderPickDrawerBody({
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
-  const shortageByLineId = usePickShortages(orderId, open)
+  const availabilityByLineId = usePickAvailability(orderId, open)
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const scanInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
+  const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
@@ -438,15 +489,23 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
+  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, quantitiesByLineId, (quantities) => {
+    setQuantitiesByLineId(quantities)
+    setFormError(null)
+    setLineError(null)
+  })
+
   useEffect(() => {
     if (!open) return
 
     const focusTimer = window.setTimeout(() => {
-      toteTriggerRef.current?.focus()
+      // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
+      const target = selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current
+      target?.focus()
     }, 20)
 
     return () => window.clearTimeout(focusTimer)
-  }, [open])
+  }, [open, selectedStagingLocationId])
 
   const handlePickAll = () => {
     setQuantitiesByLineId(defaultQuantitiesByLineId)
@@ -640,18 +699,29 @@ function WorkshopOrderPickDrawerBody({
           onSelect={(id) => {
             setSelectedStagingLocationId(id)
             setFormError(null)
+            window.setTimeout(() => scanInputRef.current?.focus(), 50)
           }}
+        />
+
+        <PickScanField
+          inputRef={scanInputRef}
+          feedback={scanFeedback}
+          isPickEligible={isPickEligible}
+          isPending={pickPartsMutation.isPending}
+          hasLines={requiredPartLines.length > 0}
+          onScan={handleScan}
         />
 
         <Separator />
 
         <div className='flex flex-wrap items-center justify-between gap-2 sm:gap-3'>
           <div className='text-sm font-medium'>{t('pick.drawer.requiredParts')}</div>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <PickDrawerTotalQtyBadge
               isOrderLoading={isOrderLoading}
               totalOpenQuantity={totalOpenQuantity}
             />
+            <PickSortToggle active={sortByLocation} onToggle={toggleSort} />
             <Button
               type='button'
               variant='ghost'
@@ -689,7 +759,7 @@ function WorkshopOrderPickDrawerBody({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {requiredPartLines.map((line) => (
+                {displayedLines.map((line) => (
                   <TableRow
                     key={line.workshopTaskLineItemId}
                     className={line.openQuantity <= 0 ? 'bg-muted/40 text-muted-foreground' : undefined}
@@ -698,7 +768,7 @@ function WorkshopOrderPickDrawerBody({
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
-                      <PickLineShortage qty={shortageByLineId.get(line.workshopTaskLineItemId)} />
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {formatQuantity(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {formatQuantity(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {formatQuantity(line.openQuantity)}
                       </div>

@@ -111,6 +111,8 @@ test.describe('Heading order on detail pages', () => {
     await page.waitForLoadState('networkidle')
 
     await expect(page.getByRole('heading', { level: 1, name: order.order_number })).toBeVisible()
+    // The empty measurement sections are collapsed into one row (AUT-2036); expand it to check its headings.
+    await page.getByTestId('order-measurements-group').getByRole('button', { name: /Messungen/ }).click()
     // Tyre storage is a top-level section under the page h1, so it is h2 on this page.
     await expect(
       page.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title, exact: true }),

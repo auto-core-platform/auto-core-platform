@@ -18,6 +18,7 @@ import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
 
 export const mockPrisma = {
+  notificationOutbox: { createMany: jest.fn() },
   vehicleNotice: {
     findMany: jest.fn(),
     updateMany: jest.fn(),

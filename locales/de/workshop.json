@@ -312,6 +312,7 @@
       "parts": {
         "none": "Keine Teile",
         "ready": "Teile bereit",
+        "readyIn": "Bereit in {{code}}",
         "open_one": "{{count}} Teil offen",
         "open_other": "{{count}} Teile offen"
       }
@@ -385,6 +386,7 @@
         "blockedHintLabel": "Hinweis zu offenen Teilen",
         "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
         "stagedHint": "Bereitgelegte Teile mit „Teile erhalten“ bestätigen, dann ist Abschließen möglich.",
+        "tote": "Behälter {{code}}",
         "receive": "Teile erhalten",
         "receiveAria": "Teile erhalten: {{description}}",
         "receiveToast": {
@@ -705,6 +707,7 @@
   "pick": {
     "dealerStock": "Händlerbestand",
     "queue": {
+      "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
       "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
       "workshopOrders": "Werkstattaufträge",
@@ -715,9 +718,10 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
-        "partLines": "Teilepositionen",
-        "totalQty": "Gesamtmenge",
-        "opened": "Eröffnet",
+        "plate": "Kennzeichen",
+        "neededFrom": "Benötigt ab",
+        "mechanic": "Mechaniker",
+        "progress": "Offen / Positionen",
         "status": "Status"
       }
     },
@@ -744,6 +748,11 @@
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
       "shortage": "Fehlmenge {{qty}}",
+      "scanLabel": "Scannen",
+      "scanPlaceholder": "Teilenummer scannen",
+      "scanCounted": "{{itemNo}}: {{count}} von {{open}}",
+      "scanComplete": "{{itemNo}}: bereits komplett",
+      "scanUnknown": "{{code}}: nicht benötigt, nichts gebucht",
       "pickAll": "Alles kommissionieren",
       "colPart": "Teil",
       "colTask": "Aufgabe",
@@ -763,7 +772,15 @@
       "success": "Teile kommissioniert und bereitgestellt.",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
-      "failed": "Kommissionierung fehlgeschlagen"
+      "failed": "Kommissionierung fehlgeschlagen",
+      "locationNone": "Kein Lagerplatz",
+      "reserved": "Reserviert",
+      "available": "Verfügbar",
+      "sortByLocation": "Nach Lagerplatz",
+      "reason": {
+        "noStock": "kein Bestand",
+        "partialStock": "Bestand reicht nicht"
+      }
     },
     "requests": {
       "title": "Offene Anforderungen",
@@ -1608,7 +1625,6 @@
     "overdueCall": "Anrufen: {{phone}}",
     "overdueDue": "Fällig war: {{date}}",
     "overdueNoPhone": "Keine Telefonnummer",
-    "overdueNote": "Notiz: {{note}}",
     "overdueOrderLink": "Auftrag öffnen",
     "notPickedUpTitle": "Nicht abgeholt",
     "notPickedUpSince": "{{customer}} · seit {{date}}",
@@ -1641,6 +1657,20 @@
     "noOpenOrders": "Keine offenen Werkstattaufträge für diesen Kunden.",
     "plannedFrom": "Geplant von",
     "plannedTo": "Geplant bis",
+    "edit": "Bearbeiten",
+    "editBookingTitle": "Buchung bearbeiten",
+    "note": {
+      "label": "Notiz",
+      "field": "Notiz (optional)",
+      "placeholder": "z. B. Kindersitz gewünscht",
+      "more": "mehr",
+      "less": "weniger"
+    },
+    "bookingForm": {
+      "invalidRange": "Ende muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
+      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht"
+    },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
       "quick": "Schnellwahl",
@@ -1670,6 +1700,7 @@
       "saveFailed": "Speichern fehlgeschlagen",
       "selectVehicleFirst": "Bitte zuerst ein Ersatzfahrzeug auswählen",
       "customerRequired": "Kunde ist erforderlich",
+      "bookingUpdated": "Buchung geändert",
       "bookingCreated": "Buchung angelegt",
       "bookingFailed": "Buchung fehlgeschlagen",
       "handOverSuccess": "Übergabe protokolliert",
@@ -1718,8 +1749,7 @@
       "newReturn": "Neues Rückgabedatum",
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
-      "invalidDate": "Rückgabe muss nach dem Start liegen",
-      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
+      "invalidDate": "Rückgabe muss nach dem Start liegen"
     },
     "handoverSummary": {
       "title": "Bei Ausgabe",
@@ -2109,6 +2139,10 @@
     "abort": "Abbrechen",
     "delete": "Löschen"
   },
+  "orderMeasurements": {
+    "title": "Messungen",
+    "emptyHint": "Reifen erfassen · Bremsen importieren"
+  },
   "measurementsSection": {
     "title": "Geräteergebnis Bremsen",
     "description": "Externe Bremsmessung prüfen und als Nachweis übernehmen.",
@@ -2484,6 +2518,7 @@
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
+    "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen"
   },

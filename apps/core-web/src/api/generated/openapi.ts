@@ -10595,7 +10595,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
         PushPreferencesDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -13553,6 +13553,8 @@ export interface components {
             qty: number;
             /** @description Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty. */
             pickedQty?: number;
+            /** @description EAN of the linked catalog item (order detail only); used to match scanner input. */
+            ean?: string | null;
             unitPrice: number;
             grossUnitPrice?: number | null;
             catalogItemId?: string | null;
@@ -13673,6 +13675,10 @@ export interface components {
             reportedIssue?: string | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            mechanic_id?: string | null;
+            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            mechanic_name?: string | null;
+            scheduled_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
             staging_location_id?: string | null;
@@ -13801,6 +13807,16 @@ export interface components {
             /** Format: uuid */
             catalogItemId: string;
         };
+        WorkshopPickAvailabilityLocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example A-01 */
+            code: string;
+            /** @example Regal A, Fach 01 */
+            name: string;
+            /** @description Name of the parent location (warehouse or shelf). */
+            parentName: string | null;
+        };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -13814,6 +13830,18 @@ export interface components {
              * @example 1
              */
             shortage: string;
+            /**
+             * @description Quantity an open reservation already holds for the line.
+             * @example 2
+             */
+            reserved: string;
+            /**
+             * @description Free stock of the article at the active site.
+             * @example 5
+             */
+            available: string;
+            /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
+            location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
@@ -15471,6 +15499,8 @@ export interface components {
             reportedComplaint?: string | null;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
+            /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
+            stagingToteCode?: string | null;
             sequence: number;
             scheduledDate?: string | null;
             /** @description Order appointment start (ISO instant). No customer data. */
@@ -15550,6 +15580,8 @@ export interface components {
             odometer: number | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
+            /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
+            stagingToteCode?: string | null;
             sequence: number;
             scheduledDate?: string | null;
             /** @description True while open part lines or reservations block completing the task (same gate as the complete endpoint). */

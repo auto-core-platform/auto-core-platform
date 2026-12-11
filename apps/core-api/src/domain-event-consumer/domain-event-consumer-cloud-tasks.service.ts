@@ -95,8 +95,7 @@ export class DomainEventConsumerCloudTasksService {
     if (this.cachedProjectId) {
       return this.cachedProjectId;
     }
-    const [projectId] = await this.client.getProjectId();
-    this.cachedProjectId = projectId;
-    return projectId;
+    this.cachedProjectId = String(await this.client.getProjectId());
+    return this.cachedProjectId;
   }
 }
