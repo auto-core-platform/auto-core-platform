@@ -1,0 +1,145 @@
+import { readFile } from 'node:fs/promises'
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import seeded from './fixtures/workshop-kpi-ui-audit-seed.json' with { type: 'json' }
+import { AutoCorePage } from './pom/AutoCorePage'
+import { mockScopeContextHandshake } from './utils/cursor-list-mock'
+
+/** AUT-1981: mechanic x week/month matrix for one metric, with row/column sums and cell details. */
+
+const SITE = { id: 'site-main', code: 'MAIN', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Default Workshop' }
+const WEEKS = ['2026-W44', '2026-W45', '2026-W46']
+const base = seeded.report.totals
+
+function cell(mechanic: string, id: string | null, period: string, available: number, clocked: number, sold: number) {
+  return {
+    ...base,
+    key: `${id ?? 'unassigned'}:${period}`,
+    period,
+    mechanic_id: id,
+    mechanic_name: mechanic || null,
+    available_hours: available.toFixed(2),
+    clocked_hours: clocked.toFixed(2),
+    sold_hours: sold.toFixed(2),
+    utilisation_percent: ((clocked / available) * 100).toFixed(2),
+    productivity_percent: clocked ? ((sold / clocked) * 100).toFixed(2) : null,
+  }
+}
+
+const MATRIX_ROWS = [
+  ...WEEKS.map((week, index) => cell('Grok Bot', 'm-grok', week, 40, 30 + index, 28 + index)),
+  ...WEEKS.map((week, index) => cell('Anna Test', 'm-anna', week, 40, 36, 30 - index)),
+]
+
+function matrixReport() {
+  const sums = MATRIX_ROWS.reduce(
+    (total, row) => ({ available: total.available + Number(row.available_hours), clocked: total.clocked + Number(row.clocked_hours), sold: total.sold + Number(row.sold_hours) }),
+    { available: 0, clocked: 0, sold: 0 },
+  )
+  return {
+    ...seeded.report,
+    meta: { ...seeded.report.meta, from: '2026-10-26', to: '2026-11-15', groupBy: 'mechanic', period: 'week' },
+    data: MATRIX_ROWS,
+    totals: {
+      ...base,
+      key: 'total',
+      available_hours: sums.available.toFixed(2),
+      clocked_hours: sums.clocked.toFixed(2),
+      sold_hours: sums.sold.toFixed(2),
+      utilisation_percent: ((sums.clocked / sums.available) * 100).toFixed(2),
+    },
+  }
+}
+
+function collectFlowErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
+async function mockApi(page: Page, report: unknown = matrixReport()) {
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: [] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [SITE] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/reports/workshop-kpis'), (route) => {
+    const period = new URL(route.request().url()).searchParams.get('period')
+    return route.fulfill({ json: period === 'week' || period === 'month' ? report : seeded.report })
+  })
+}
+
+async function choose(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label }).click()
+  await page.getByRole('option', { name: option }).click()
+}
+
+async function attach(locator: ReturnType<Page['locator']>, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await locator.screenshot(), contentType: 'image/png' })
+}
+
+test.describe('AUT-1981: Mechaniker × Woche matrix', () => {
+  for (const width of [1280, 375]) {
+    test(`WHEN rows are mechanics and periods are weeks THEN the matrix shows one metric with sums (${width})`, async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      await mockApi(page)
+      await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+      await choose(page, 'Perioden', 'Woche')
+
+      const matrix = page.getByTestId('kpi-matrix')
+      await expect(matrix).toBeVisible()
+      await expect(matrix.getByRole('columnheader', { name: '2026-W44' })).toBeVisible()
+      await expect(matrix.locator('tbody tr')).toHaveCount(2)
+      await expect(matrix.getByTestId('kpi-matrix-column-sum')).toHaveCount(3)
+      // Grok Bot: clocked 93 of 120 available hours; Auslastung is recomputed from the summed hours.
+      await expect(matrix.locator('tbody tr').first().getByTestId('kpi-matrix-row-sum')).toHaveText('77,50 %')
+      await expect(matrix.getByTestId('kpi-matrix-grand-sum')).toHaveText('83,75 %')
+      await choose(page, 'Kennzahl', 'Fakturierte Std.')
+      await expect(matrix.getByTestId('kpi-matrix-grand-sum')).toHaveText('174,00')
+      const box = await matrix.locator('tbody button').first().boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await page.waitForLoadState('networkidle')
+      expect(errors, 'no console, page or API errors').toEqual([])
+      await attach(page.getByTestId('kpi-matrix'), testInfo, `aut1981-kpi-matrix-week-sold-de-${width}`)
+    })
+  }
+
+  test('WHEN a cell is clicked THEN its details open', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockApi(page)
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+    await choose(page, 'Perioden', 'Woche')
+    await page.getByRole('button', { name: 'Details Grok Bot 2026-W44' }).click()
+    const dialog = page.getByTestId('kpi-matrix-details')
+    await expect(dialog).toContainText('Grok Bot · 2026-W44')
+    await expect(dialog).toContainText('Fakturiert')
+    await attach(dialog, testInfo, 'aut1981-kpi-matrix-cell-details-de-1280')
+  })
+
+  test('WHEN the period has no data THEN the empty state is shown', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockApi(page, { ...matrixReport(), data: [] })
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+    await choose(page, 'Perioden', 'Woche')
+    await expect(page.getByText('Keine Daten für den ausgewählten Zeitraum.').first()).toBeVisible()
+    await attach(page.getByRole('heading', { name: 'Mechaniker × Periode' }).locator('..'), testInfo, 'aut1981-kpi-matrix-empty-de-1280')
+  })
+
+  test('WHEN the matrix is exported THEN the CSV has one column per week and the sums', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await mockApi(page)
+    await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
+    await choose(page, 'Perioden', 'Woche')
+    await expect(page.getByTestId('kpi-matrix')).toBeVisible()
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV exportieren' }).click()])
+    const content = await readFile((await download.path()) as string, 'utf8')
+    const lines = content.split('\r\n')
+    expect(lines[0]).toContain('Mechaniker;2026-W44;2026-W45;2026-W46;Summe')
+    expect(lines[1].startsWith('Grok Bot;')).toBe(true)
+    expect(lines[3].startsWith('Summe;')).toBe(true)
+  })
+})

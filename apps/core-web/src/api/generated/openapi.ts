@@ -13926,6 +13926,8 @@ export interface components {
             timezone: string;
             /** @enum {string} */
             groupBy: "mechanic" | "week" | "month";
+            /** @enum {string} */
+            period?: "range" | "week" | "month";
             unassigned_mechanic_count: number;
             /** @description Invoiced orders without a mechanic (mechanic grouping): shown as the "unassigned" row. */
             unassigned_orders: components["schemas"]["WorkshopKpiUnassignedOrderDto"][];
@@ -27255,6 +27257,8 @@ export interface operations {
             query: {
                 from: string;
                 groupBy?: "mechanic" | "week" | "month";
+                /** @description With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping. */
+                period?: "range" | "week" | "month";
                 siteId: string;
                 to: string;
             };
