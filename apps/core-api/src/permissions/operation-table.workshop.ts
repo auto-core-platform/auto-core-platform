@@ -687,6 +687,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'TyreStorageController.previewSwapReminders': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'TyreStorageController.sendSwapReminders': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.prepareList': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.tickPreparation': op(
     'tyre.set.inspect',
@@ -697,6 +708,28 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'tyre.set.inspect',
     BACK_OFFICE_TECH,
     'site',
+  ),
+  'TyreOutboundAssignmentController.listPickable': op(
+    'tyre.set.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'TyreOutboundAssignmentController.getForOrder': op(
+    'tyre.set.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'TyreOutboundAssignmentController.assign': op(
+    'tyre.set.check_out',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'TyreOutboundAssignmentController.release': op(
+    'tyre.set.check_out',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
   ),
   'TyreStorageController.byCustomer': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.byVehicle': op('tyre.set.read', BACK_OFFICE, 'site'),

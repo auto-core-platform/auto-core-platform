@@ -196,6 +196,7 @@
       "defaultCheckbox": "Als Standard für neue Artikel setzen",
       "creating": "Wird angelegt…",
       "create": "Gruppe anlegen",
+      "accountInUse": "Wird auch von „{{name}}“ verwendet",
       "taxRateOther": "Anderer Satz …",
       "taxRateCustom": "Eigener Satz (%)",
       "taxRateConfirm": "Abweichenden Satz bestätigen",
@@ -301,7 +302,9 @@
       "created": "Lagerort angelegt",
       "createFailed": "Lagerort konnte nicht angelegt werden",
       "deleted": "Lagerort gelöscht",
-      "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+      "deleteFailed": "Lagerort konnte nicht gelöscht werden",
+      "updated": "Lagerort gespeichert",
+      "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
       "toggle": "Als Serie anlegen",
@@ -315,7 +318,19 @@
         "tooMany": "Maximal {{max}} pro Serie",
         "missingPrefix": "Name und Code angeben"
       }
-    }
+    },
+    "edit": {
+      "title": "Lagerort bearbeiten",
+      "save": "Speichern",
+      "active": "Aktiv",
+      "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
+      "activeHintAria": "Hinweis zu Aktiv"
+    },
+    "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
+    "inactive": "Inaktiv",
+    "deleteTitle": "Lagerort löschen?",
+    "deleteAction": "Löschen",
+    "cancel": "Abbrechen"
   },
   "marginRules": {
     "createButton": "Margenregel",
@@ -349,8 +364,8 @@
     "costRange": {
       "all": "Alle",
       "from": "ab {{amount}}",
-      "to": "bis {{amount}}",
-      "between": "{{min}} – {{max}}"
+      "to": "unter {{amount}}",
+      "between": "{{min}} bis unter {{max}}"
     },
     "yes": "Ja",
     "no": "Nein",
@@ -376,13 +391,14 @@
       "allBrands": "Alle Marken",
       "revenueGroup": "Erlösgruppe (optional)",
       "allRevenueGroups": "Alle Erlösgruppen",
-      "costMin": "Min. Einkaufspreis (€)",
-      "costMax": "Max. Einkaufspreis (€)",
+      "costMin": "Von (€)",
+      "costMax": "Bis unter (€)",
       "rounding": "Rundungsstrategie",
       "useSupplierRrp": "UVP des Lieferanten bevorzugen (falls vorhanden)",
       "active": "Margenregel aktiv",
       "saveChanges": "Änderungen speichern",
-      "create": "Regel erstellen"
+      "create": "Regel erstellen",
+      "priorityTaken": "Priorität {{priority}} ist schon vergeben. Bitte eine freie Priorität wählen."
     },
     "rounding": {
       "NONE": "Keine Rundung",
@@ -402,7 +418,7 @@
     },
     "toast": {
       "nameRequired": "Bitte geben Sie eine Bezeichnung ein",
-      "costRangeInvalid": "Mindest-Einkaufspreis darf nicht größer als Höchst-Einkaufspreis sein",
+      "costRangeInvalid": "Der Mindest-Einkaufspreis muss kleiner sein als „Bis unter“",
       "markupNegative": "Aufschlag darf nicht negativ sein",
       "updated": "Margenregel aktualisiert",
       "created": "Margenregel angelegt",
@@ -414,6 +430,10 @@
       "title": "Margenregel wirklich löschen?",
       "description": "Möchten Sie die Margenregel \"{{name}}\" wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
       "confirm": "Löschen bestätigen"
+    },
+    "conflict": {
+      "shadowed": "Überdeckt von „{{name}}“",
+      "sharedPriority": "Gleiche Prio: Reihenfolge offen"
     }
   },
   "apiKeys": {
@@ -1180,7 +1200,8 @@
     "columns": {
       "name": "Name",
       "active": "Aktiv",
-      "sortOrder": "Sortierreihenfolge"
+      "sortOrder": "Sortierreihenfolge",
+      "kind": "Art"
     },
     "active": "Aktiv",
     "inactive": "Inaktiv",
@@ -1190,9 +1211,9 @@
       "description": "Einen physischen Werkstatt-Arbeitsplatz hinzufügen.",
       "name": "Name",
       "namePlaceholder": "Name des Arbeitsplatzes",
-      "sortOrder": "Sortierreihenfolge",
       "saving": "Wird gespeichert…",
-      "create": "Anlegen"
+      "create": "Anlegen",
+      "kind": "Art"
     },
     "search": {
       "active": "aktiv",
@@ -1212,7 +1233,9 @@
       "updateStatusFailed": "Status des Arbeitsplatzes konnte nicht aktualisiert werden",
       "sortOrderUpdated": "Sortierreihenfolge des Arbeitsplatzes aktualisiert",
       "updateSortOrderFailed": "Sortierreihenfolge des Arbeitsplatzes konnte nicht aktualisiert werden",
-      "impactFailed": "Termine konnten nicht geprüft werden"
+      "impactFailed": "Termine konnten nicht geprüft werden",
+      "kindUpdated": "Arbeitsplatzart aktualisiert",
+      "updateKindFailed": "Arbeitsplatzart konnte nicht aktualisiert werden"
     },
     "deactivate": {
       "title": "Arbeitsplatz deaktivieren?",
@@ -1225,6 +1248,12 @@
       "title": "Arbeitsplatz löschen?",
       "question": "„{{name}}“ wird endgültig gelöscht.",
       "confirm": "Löschen"
+    },
+    "kinds": {
+      "LIFT": "Hebebühne",
+      "ALIGNMENT": "Achsmessstand",
+      "WASH": "Waschplatz",
+      "OTHER": "Sonstiges"
     }
   },
   "team": {
@@ -2234,7 +2263,27 @@
       "deactivate": "Deaktivieren",
       "createTitle": "Neue Terminart",
       "editTitle": "Terminart bearbeiten",
-      "saved": "Terminart gespeichert"
+      "saved": "Terminart gespeichert",
+      "requiredBay": "Benötigter Arbeitsplatz",
+      "anyBay": "Beliebiger Arbeitsplatz",
+      "bayKinds": {
+        "LIFT": "Hebebühne",
+        "ALIGNMENT": "Achsmessstand",
+        "WASH": "Waschplatz",
+        "OTHER": "Sonstiges"
+      }
+    },
+    "rules": {
+      "title": "Regeln",
+      "info": "Gelten sofort für Terminliste und Buchung. Bei Limit bitten wir Kunden, die Werkstatt anzurufen.",
+      "minLeadHours": "Vorlauf (Std.)",
+      "maxDaysAhead": "Horizont (Tage)",
+      "dailyOnlineCap": "Max. Online-Termine/Tag",
+      "onlineSharePercent": "Kapazitätsanteil (%)",
+      "holdTtlHours": "Reservierung (Std.)",
+      "range": "{{min}}–{{max}}",
+      "save": "Regeln speichern",
+      "saved": "Regeln gespeichert"
     },
     "disableTitle": "Online-Buchung ausschalten?",
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",

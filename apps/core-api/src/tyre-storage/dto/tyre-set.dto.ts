@@ -412,6 +412,14 @@ export class TyreSetResponseDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   plannedSwapOn!: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When the season-swap reminder was last mailed (AUT-2100).',
+  })
+  swapRemindedAt?: string | null;
+
   @ApiPropertyOptional({ nullable: true, type: String })
   binLabel!: string | null;
 

@@ -829,6 +829,27 @@
       "serverConfirmedReason": "Updating tyre settings enforces the tyre.settings.update permission and validates ranges (lead time 1-10, swap dates, due window) on the server."
     },
     {
+      "operationId": "tyreOutbound.change",
+      "owningHook": "useTyreOutboundChange",
+      "sourceFile": "api/tyre-outbound.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
+    },
+    {
+      "operationId": "tyreStorage.previewSwapReminders",
+      "owningHook": "usePreviewTyreSwapReminders",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The preview is a read-only POST: the server decides per set whether e-mail address and consent allow the reminder."
+    },
+    {
+      "operationId": "tyreStorage.sendSwapReminders",
+      "owningHook": "useSendTyreSwapReminders",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending enforces the tyre.set.update permission and the consent check per customer on the server and queues the mail in the outbox."
+    },
+    {
       "operationId": "bankReconciliation.importStatement",
       "owningHook": "useImportBankStatement",
       "sourceFile": "api/useBankReconciliation.ts",
@@ -967,6 +988,13 @@
       "sourceFile": "api/workshop-reschedule-notice.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
+    },
+    {
+      "operationId": "inventory.location.update",
+      "owningHook": "useUpdateLocation",
+      "sourceFile": "api/locations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Renaming, moving or deactivating a location is validated server-side (unique code, parent type, active parent); the tree refetches the confirmed state."
     },
     {
       "operationId": "workshop-site-copy.opening-hours",

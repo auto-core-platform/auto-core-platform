@@ -42,6 +42,9 @@ export class LocationResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   parent_id?: string | null;
 
+  @ApiProperty()
+  is_active!: boolean;
+
   @ApiProperty({ required: false, type: () => LocationParentResponseDto })
   parent?: LocationParentResponseDto;
 

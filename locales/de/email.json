@@ -21,6 +21,13 @@
       "body": "die Arbeiten an Ihrem Fahrzeug {{vehicleLabel}} sind abgeschlossen. Sie können Ihr Fahrzeug bei uns abholen.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
     },
+    "tyreSwapReminder": {
+      "subject": "Erinnerung: Reifenwechsel für {{setLabel}}",
+      "body": "Ihr bei uns eingelagerter Reifensatz {{setLabel}} (Kennzeichen {{plate}}) ist demnächst für den saisonalen Wechsel fällig.",
+      "bodyNoPlate": "Ihr bei uns eingelagerter Reifensatz {{setLabel}} ist demnächst für den saisonalen Wechsel fällig.",
+      "booking": "Buchen Sie Ihren Termin für den Reifenwechsel online: {{bookingUrl}}",
+      "call": "Gerne vereinbaren wir Ihren Termin für den Reifenwechsel auch telefonisch. {{contactSentence}}"
+    },
     "appointmentRescheduled": {
       "subject": "Terminverschiebung zu Auftrag {{orderNumber}}",
       "body": "Ihr Werkstatttermin für das Fahrzeug {{vehicleLabel}} wurde verschoben. Der bisherige Termin war am {{previousStart}} Uhr, der neue Termin ist am {{newStart}} Uhr.",

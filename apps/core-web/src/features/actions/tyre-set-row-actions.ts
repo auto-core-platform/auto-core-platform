@@ -180,6 +180,24 @@ export function createTyreStorageListActions(
   ]
 }
 
+export type TyreReminderActionRecord = { selectedCount: number; maxCount: number }
+
+/** "Erinnerung senden" of the due view. It acts on the ticked sets, so it is not offered in Cmd+K. */
+export function createTyreSendReminderAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreReminderActionRecord, { openReminder: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetSendReminder,
+    kind: 'dialog',
+    label: t('tyreStorage.list.due.reminder.send'),
+    isAllowed: canWriteTyreSet,
+    isEnabled: (record) => record.selectedCount > 0 && record.selectedCount <= record.maxCount,
+    run: (_record, context) => {
+      context.openReminder()
+    },
+  }
+}
+
 export type TyreSwapActionRecord = { orderId: string; hasStoredSet: boolean }
 export type TyreSwapActionContext = {
   navigate: NavigateFunction
@@ -208,4 +226,38 @@ export function createTyreSwapAction(
       else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), ENTITY_ACTION_IDS.tyreSetSwap))
     },
   }
+}
+
+export type TyreOutboundActionRecord = { orderId: string; bookable: boolean }
+export type TyreOutboundActionContext = {
+  navigate: NavigateFunction
+  /** The open order page runs the handler; without it (palette) the action opens the order with `?action=<id>`. */
+  page?: { run?: () => void }
+}
+
+function createTyreOutboundAction(
+  id: typeof ENTITY_ACTION_IDS.tyreSetOutboundAssign | typeof ENTITY_ACTION_IDS.tyreSetOutboundRemove,
+  label: string,
+): EntityActionDefinition<TyreOutboundActionRecord, TyreOutboundActionContext> {
+  return {
+    id,
+    kind: 'run',
+    label,
+    isAllowed: (access) => can(access, 'tyre.set.check_out'),
+    isEnabled: (record) => record.bookable,
+    run: (record, context) => {
+      if (context.page?.run) context.page.run()
+      else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), id))
+    },
+  }
+}
+
+/** Choose the outgoing set of a booked order (AUT-2440); same gate as the check-out itself. */
+export function createTyreOutboundAssignAction(label: string) {
+  return createTyreOutboundAction(ENTITY_ACTION_IDS.tyreSetOutboundAssign, label)
+}
+
+/** Removes the outgoing set assignment of a booked order (AUT-2440). */
+export function createTyreOutboundRemoveAction(label: string) {
+  return createTyreOutboundAction(ENTITY_ACTION_IDS.tyreSetOutboundRemove, label)
 }

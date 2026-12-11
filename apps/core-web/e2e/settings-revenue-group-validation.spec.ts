@@ -1,0 +1,74 @@
+import { expect, test } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockRevenueGroup } from './utils/mock-factories'
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+
+/** AUT-2167: blank values and duplicate names show field errors in the dialog; a used account number shows a hint. */
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+const dlg = deSettings.revenueGroups.addDialog
+
+for (const width of [375, 1280] as const) {
+  test.describe(`Revenue group validation at ${width}px (AUT-2167)`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    async function open(page: import('@playwright/test').Page, onPost: (body: unknown) => ReturnType<typeof json>) {
+      const posted: unknown[] = []
+      const errors: string[] = []
+      page.on('console', (message) => {
+        // Browser "Failed to load resource" lines have no URL; failed flow requests are covered by the response check below.
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`)
+      })
+      page.on('response', (response) => {
+        if (response.url().includes('/api/finance/revenue-groups') && response.status() >= 400) {
+          errors.push(`${response.request().method()} ${response.status()}`)
+        }
+      })
+      page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+      const groups = [createMockRevenueGroup({ id: 1, name: 'Teile', account_number: '4000' })]
+      await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), async (route) => {
+        if (route.request().method() === 'POST') {
+          const body = route.request().postDataJSON()
+          posted.push(body)
+          return route.fulfill(onPost(body))
+        }
+        return route.fulfill(json(groups))
+      })
+      await new AutoCorePage(page, '').navigate('/settings/revenue-groups')
+      await page.getByRole('button', { name: dlg.trigger, exact: true }).click()
+      return { posted, errors }
+    }
+
+    test('whitespace-only name and account number show field errors and send nothing', async ({ page }, testInfo) => {
+      const { posted, errors } = await open(page, () => json(createMockRevenueGroup({ id: 2 }), 201))
+      await page.getByLabel(dlg.name).fill('   ')
+      await page.getByLabel(dlg.accountNumber).fill('   ')
+      await page.getByRole('button', { name: dlg.create, exact: true }).click()
+      await expect(page.getByRole('alert').filter({ hasText: deErrors.codes.REVENUE_GROUP_FIELD_BLANK })).toHaveCount(2)
+      expect(posted).toHaveLength(0)
+      expect(errors).toEqual([])
+      await testInfo.attach(`revenue-group-blank-fields-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('duplicate name shows the field error and keeps the inputs', async ({ page }, testInfo) => {
+      const { errors } = await open(page, () => json({ statusCode: 409, code: 'REVENUE_GROUP_NAME_TAKEN' }, 409))
+      await page.getByLabel(dlg.name).fill('Teile')
+      await page.getByLabel(dlg.accountNumber).fill('4100')
+      await page.getByRole('button', { name: dlg.create, exact: true }).click()
+      await expect(page.getByRole('alert')).toHaveText(deErrors.codes.REVENUE_GROUP_NAME_TAKEN)
+      await expect(page.getByLabel(dlg.name)).toHaveValue('Teile')
+      await expect(page.getByLabel(dlg.accountNumber)).toHaveValue('4100')
+      // The expected 409 on the create call is the only failed request; no page errors or console errors.
+      expect(errors).toEqual(['POST 409'])
+      await testInfo.attach(`revenue-group-duplicate-name-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('account number used by another group shows a hint with its name', async ({ page }, testInfo) => {
+      const { errors } = await open(page, () => json(createMockRevenueGroup({ id: 2 }), 201))
+      await page.getByLabel(dlg.accountNumber).fill('4000')
+      await expect(page.getByRole('status')).toHaveText(dlg.accountInUse.replace('{{name}}', 'Teile'))
+      expect(errors).toEqual([])
+      await testInfo.attach(`revenue-group-account-in-use-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  })
+}

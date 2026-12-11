@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -9,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BayKind } from '@prisma/client';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -27,12 +29,12 @@ function parseOptionalNumber(value: unknown): unknown {
   return Number(value);
 }
 
-export class CreateBayDto {
-  @ApiProperty()
-  @Transform(({ value }) => trimIfString(value as unknown))
-  @IsString()
-  @IsNotEmpty()
-  name!: string;
+/** Optional fields shared by create and update. */
+class BayOptionsDto {
+  @ApiPropertyOptional({ enum: BayKind })
+  @IsOptional()
+  @IsEnum(BayKind)
+  kind?: BayKind;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -46,24 +48,21 @@ export class CreateBayDto {
   sortOrder?: number;
 }
 
-export class UpdateBayDto {
+export class CreateBayDto extends BayOptionsDto {
+  @ApiProperty()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @IsNotEmpty()
+  name!: string;
+}
+
+export class UpdateBayDto extends BayOptionsDto {
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   @IsNotEmpty()
   name?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  @ApiPropertyOptional({ minimum: 0 })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  sortOrder?: number;
 }
 
 export class ListBaysQueryDto {
@@ -101,6 +100,9 @@ export class BayResponseDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ enum: BayKind })
+  kind!: BayKind;
 
   @ApiProperty()
   isActive!: boolean;

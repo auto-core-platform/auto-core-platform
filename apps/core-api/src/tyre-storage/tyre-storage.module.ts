@@ -11,12 +11,16 @@ import { TyreReceiptService } from './receipt/tyre-receipt.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { TyreOutboundAssignmentController } from './tyre-outbound-assignment.controller.js';
+import { TyreOutboundAssignmentService } from './tyre-outbound-assignment.service.js';
 import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { TyreScannerReadingService } from './tyre-scanner-reading.service.js';
+import { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 @Module({
@@ -27,11 +31,18 @@ import { TyreStorageService } from './tyre-storage.service.js';
     ScopeContextModule,
     DocumentBrandingModule,
     DashboardRealtimeModule,
+    NotificationsModule,
   ],
-  controllers: [TyreStorageController, TyreReceiptController],
+  controllers: [
+    TyreStorageController,
+    TyreReceiptController,
+    TyreOutboundAssignmentController,
+  ],
   providers: [
     TyreStorageService,
+    TyreSwapReminderService,
     TyrePrepareService,
+    TyreOutboundAssignmentService,
     TyreSetResolveService,
     TyreSetResolveThrottlerGuard,
     TyreSetListReadService,

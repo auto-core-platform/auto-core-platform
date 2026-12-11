@@ -235,6 +235,91 @@ describe('Public online booking slots (AUT-1150 e2e)', () => {
     }
   });
 
+  it('AUT-2153: WHEN a type requires an alignment rig THEN a window with only the lift free is not offered, and is once the rig is free', async () => {
+    const c = await seedTenant(
+      'aut2153c',
+      `slots-c-${Date.now().toString(36)}`,
+    );
+    try {
+      const db = createTenantAwarePrisma(basePrisma, c.tenantId);
+      const lift = await db.bay.findFirstOrThrow({
+        where: { tenant_id: c.tenantId, site_id: c.siteId },
+      });
+      await db.bay.update({ where: { id: lift.id }, data: { kind: 'LIFT' } });
+      const rig = await db.bay.create({
+        data: {
+          tenant_id: c.tenantId,
+          site_id: c.siteId,
+          name: 'aut2153c Rig',
+          kind: 'ALIGNMENT',
+          sort_order: 1,
+        },
+      });
+      const rigType = await db.workshopAppointmentType.create({
+        data: {
+          tenant_id: c.tenantId,
+          name: 'aut2153c Alignment',
+          default_duration_minutes: 60,
+          is_online_bookable: true,
+          required_bay_kind: 'ALIGNMENT',
+        },
+      });
+      const first = (await getSlots(c.slug, c.typeId).expect(200)).body
+        .slots[0] as { startAt: string; endAt: string };
+      const startsOf = async (typeId: string) =>
+        (
+          (await getSlots(c.slug, typeId).expect(200)).body.slots as {
+            startAt: string;
+          }[]
+        ).map((slot) => slot.startAt);
+
+      const customer = await db.customer.create({
+        data: {
+          tenant_id: c.tenantId,
+          first_name: 'Kind',
+          last_name: 'Filter',
+          email: `kind-${Date.now()}@test.com`,
+          type: 'PRIVATE',
+        },
+      });
+      const vehicle = await db.vehicle.create({
+        data: {
+          tenant_id: c.tenantId,
+          customer_id: customer.id,
+          make: 'Skoda',
+          model: 'Fabia',
+          year: 2020,
+          plate: 'W-2153-1',
+          vin: `VIN-2153-${Date.now()}`,
+        },
+      });
+      const rigOrder = await db.workshopOrder.create({
+        data: {
+          tenant_id: c.tenantId,
+          site_id: c.siteId,
+          order_number: `WO-2153-${Date.now()}`,
+          customer_id: customer.id,
+          vehicle_id: vehicle.id,
+          bay_id: rig.id,
+          status: 'SCHEDULED',
+          odometer: 1000,
+          fuel_level: 50,
+          scheduled_start_at: new Date(first.startAt),
+          scheduled_end_at: new Date(first.endAt),
+        },
+      });
+
+      // The lift is free, the rig is booked: the unrestricted type still has the window, the rig type does not.
+      expect(await startsOf(c.typeId)).toContain(first.startAt);
+      expect(await startsOf(rigType.id)).not.toContain(first.startAt);
+
+      await db.workshopOrder.delete({ where: { id: rigOrder.id } });
+      expect(await startsOf(rigType.id)).toContain(first.startAt);
+    } finally {
+      await cleanupTestTenantGraph(basePrisma, c.tenantId);
+    }
+  });
+
   it('AUT-1154: WHEN the public profile is read THEN it lists the workshop and bookable types only, and unknown slug and flag off are the same 404', async () => {
     const profileUrl = (slug: string) => `/api/public/online-booking/${slug}`;
     const res = await request(app.getHttpServer())

@@ -147,6 +147,7 @@ function buildBays(): WorkshopCapacityBay[] {
     {
       id: 'bay-1',
       name: 'Bay 1',
+      kind: 'OTHER' as const,
       sortOrder: 1,
       isActive: true,
       days: dayDefinitions.map((day) =>
@@ -156,6 +157,7 @@ function buildBays(): WorkshopCapacityBay[] {
     {
       id: 'bay-2',
       name: 'Bay 2',
+      kind: 'OTHER' as const,
       sortOrder: 2,
       isActive: true,
       days: dayDefinitions.map((day) =>
@@ -489,6 +491,7 @@ describe('WorkshopCapacityPage', () => {
         {
           id: 'bay-1',
           name: 'Bay 1',
+          kind: 'OTHER' as const,
           sortOrder: 1,
           isActive: true,
           days: dayDefinitions.map((day) =>

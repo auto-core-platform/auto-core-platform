@@ -34,6 +34,7 @@ describe('PublicOnlineBookingService', () => {
       id: TYPE_ID,
       name: 'Inspection',
       default_duration_minutes: 45,
+      required_bay_kind: null,
     });
     settings.getSettingsForSite.mockResolvedValue({ slot_minutes: 30 });
     planner.listAvailableSlots.mockResolvedValue({
@@ -65,6 +66,21 @@ describe('PublicOnlineBookingService', () => {
     );
   });
 
+  it('limits slots to the bay kind the appointment type requires', async () => {
+    prisma.workshopAppointmentType.findFirst.mockResolvedValue({
+      id: TYPE_ID,
+      name: 'Tyre change',
+      default_duration_minutes: 30,
+      required_bay_kind: 'LIFT',
+    });
+
+    await service.listSlots('my-shop', QUERY);
+
+    expect(planner.listAvailableSlots).toHaveBeenCalledWith(
+      expect.objectContaining({ bayKind: 'LIFT' }),
+    );
+  });
+
   it('passes the resolved tenant and site explicitly and returns deduplicated times only', async () => {
     const result = await service.listSlots('my-shop', QUERY);
 
@@ -74,6 +90,7 @@ describe('PublicOnlineBookingService', () => {
       from: QUERY.from,
       to: QUERY.to,
       durationMinutes: 60,
+      bayKind: null,
     });
     expect(tenantContext.setPublicOnlineBookingTenant).toHaveBeenCalledWith(
       TENANT_ID,

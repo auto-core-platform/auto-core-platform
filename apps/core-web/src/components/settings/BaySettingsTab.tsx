@@ -22,20 +22,53 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { BayDeactivationDialog } from './BayDeactivationDialog'
 import { BayDeleteDialog, type BayDeleteRequest } from './BayDeleteDialog'
 import { useBayDeactivation } from './useBayDeactivation'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 
+type BayKind = Bay['kind']
+
 type BayFormState = {
   name: string
-  sortOrder: string
+  kind: BayKind
 }
+
+const BAY_KINDS: BayKind[] = ['LIFT', 'ALIGNMENT', 'WASH', 'OTHER']
 
 const defaultFormState: BayFormState = {
   name: '',
-  sortOrder: '0',
+  kind: 'OTHER',
+}
+
+function BayKindSelect({
+  id,
+  value,
+  onChange,
+  label,
+}: {
+  id?: string
+  value: BayKind
+  onChange: (kind: BayKind) => void
+  label: string
+}) {
+  const { t } = useTranslation('settings')
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as BayKind)}>
+      <SelectTrigger id={id} aria-label={label} className='h-9 w-44 max-sm:w-full'>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {BAY_KINDS.map((kind) => (
+          <SelectItem key={kind} value={kind}>
+            {t(`bays.kinds.${kind}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
 }
 
 function normalizeSearch(value: string) {
@@ -47,6 +80,7 @@ function matchesBaySearch(bay: Bay, term: string, t: TFunction<'settings'>) {
 
   const haystack = [
     bay.name,
+    t(`bays.kinds.${bay.kind}`),
     bay.isActive ? t('bays.search.active') : t('bays.search.inactive'),
     String(bay.sortOrder),
   ]
@@ -66,6 +100,10 @@ function sortBays(
   return [...bays].sort((left, right) => {
     if (sortField === 'name') {
       return direction * left.name.localeCompare(right.name)
+    }
+
+    if (sortField === 'kind') {
+      return direction * left.kind.localeCompare(right.kind)
     }
 
     if (sortField === 'isActive') {
@@ -131,6 +169,7 @@ export function BaySettingsTab() {
       id: string,
       data: {
         name?: string
+        kind?: BayKind
         isActive?: boolean
         sortOrder?: number
       },
@@ -159,16 +198,10 @@ export function BaySettingsTab() {
       return
     }
 
-    const parsedSortOrder = Number(formState.sortOrder)
-    if (!Number.isInteger(parsedSortOrder) || parsedSortOrder < 0) {
-      toast.error(t('bays.toast.sortOrderInvalid'))
-      return
-    }
-
     try {
       await createMutation.mutateAsync({
         name: normalizedName,
-        sortOrder: parsedSortOrder,
+        kind: formState.kind,
         isActive: true,
       })
 
@@ -211,6 +244,19 @@ export function BaySettingsTab() {
                 t('bays.toast.updated'),
                 t('bays.toast.updateNameFailed'),
               )
+            }}
+          />
+        ),
+      },
+      {
+        accessorKey: 'kind',
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('bays.columns.kind')} />,
+        cell: ({ row }) => (
+          <BayKindSelect
+            value={row.original.kind}
+            label={t('bays.columns.kind')}
+            onChange={(kind) => {
+              void runUpdate(row.original.id, { kind }, t('bays.toast.kindUpdated'), t('bays.toast.updateKindFailed'))
             }}
           />
         ),
@@ -332,16 +378,12 @@ export function BaySettingsTab() {
             </div>
 
             <div className='space-y-2'>
-              <Label htmlFor='bay-sort-order'>{t('bays.dialog.sortOrder')}</Label>
-              <Input
-                id='bay-sort-order'
-                type='number'
-                min={0}
-                step={1}
-                value={formState.sortOrder}
-                onChange={(event) => {
-                  setFormState((previous) => ({ ...previous, sortOrder: event.target.value }))
-                }}
+              <Label htmlFor='bay-kind'>{t('bays.dialog.kind')}</Label>
+              <BayKindSelect
+                id='bay-kind'
+                value={formState.kind}
+                label={t('bays.dialog.kind')}
+                onChange={(kind) => setFormState((previous) => ({ ...previous, kind }))}
               />
             </div>
 

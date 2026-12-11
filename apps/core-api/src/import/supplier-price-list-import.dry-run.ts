@@ -54,7 +54,7 @@ async function loadSupplierDryRunData(
   return Promise.all([
     prisma.marginRule.findMany({
       where: { tenant_id: tenantId, is_active: true },
-      orderBy: { priority: 'asc' },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     }),
     prisma.brand.findMany({
       where: { tenant_id: tenantId },

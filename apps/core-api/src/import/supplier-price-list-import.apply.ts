@@ -1,4 +1,5 @@
 import { ImportRowAction, type Prisma } from '@prisma/client';
+import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { createApplyTotals, tallyWrittenRow } from './import-totals.util.js';
@@ -203,8 +204,14 @@ async function createSupplierArticle(
     articleNo,
   );
 
+  const revenueGroupId = await resolveRevenueGroupId(
+    tx,
+    ctx.tenantId,
+    undefined,
+  );
   const createdItem = await tx.catalogItem.create({
     data: {
+      revenue_group_id: revenueGroupId,
       tenant_id: ctx.tenantId,
       sku: articleNo,
       name: description,
@@ -418,8 +425,14 @@ async function createSupplierChunkItems(
   if (creates.length === 0) {
     return new Map();
   }
+  const revenueGroupId = await resolveRevenueGroupId(
+    tx,
+    ctx.tenantId,
+    undefined,
+  );
   const createdItems = await tx.catalogItem.createManyAndReturn({
     data: creates.map((entry) => ({
+      revenue_group_id: revenueGroupId,
       tenant_id: ctx.tenantId,
       sku: entry.articleNo,
       name: entry.description,
