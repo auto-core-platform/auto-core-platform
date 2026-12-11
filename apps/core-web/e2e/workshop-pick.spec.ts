@@ -112,6 +112,7 @@ const pickTask = (lineItems: unknown[]) => [
 
 /** AUT-2051: the API already filters to open pick quantity; the queue reads one page from `/pick-list`. */
 async function mockQueueOrders(page: Page, orders: unknown[]) {
+  await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => route.fulfill({ json: { shortageOrderIds: [] } }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) });
   });

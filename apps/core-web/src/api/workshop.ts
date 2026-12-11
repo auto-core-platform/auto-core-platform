@@ -25,7 +25,6 @@ import type { ApiErrorBody } from './api-error'
 import { buildDataTableUrl } from './data-table-query'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { readOffsetPage } from './cursor-recovery'
-import { PICK_PROGRESS_FILTER_FIELD } from '@/features/workshop/pick-progress'
 import { laborKeys } from './labor'
 import { DETAIL_PREFETCH_GC_MS } from '@/lib/intent-prefetch'
 import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interaction/workshop-task-update-eligibility'
@@ -447,7 +446,7 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
       const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
         // Pick progress facet (open, partial): the API filters it.
-        exactFilterMap: { [PICK_PROGRESS_FILTER_FIELD]: 'pickState' },
+        exactFilterMap: { pickState: 'pickState' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop pick list')
