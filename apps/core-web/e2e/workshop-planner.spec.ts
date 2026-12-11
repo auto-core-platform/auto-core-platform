@@ -660,6 +660,53 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2061-week-drop-closed-sunday-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('AUT-2065: WHEN a card is dragged onto an occupied bay window THEN the drag names the blocker and the rejected move names order and window', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const orderPath = '/api/workshop/orders/0065'
+    const consoleErrors = collectBrowserErrors(page)
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      await route.fulfill({
+        status: 409,
+        json: {
+          statusCode: 409,
+          message: 'Bay is already occupied by WO-2026-0001',
+          code: 'WORKSHOP_BAY_OCCUPIED',
+          orderNumber: 'WO-2026-0001',
+          startAt: `${monday}T06:00:00.000Z`,
+          endAt: `${monday}T08:00:00.000Z`,
+        },
+      })
+    })
+    await openLayout(page, 'week', [
+      { ...layoutBooking('0001', monday, '06:00', '08:00'), orderNumber: 'WO-2026-0001' },
+      layoutBooking('0065', tuesday, '06:00', '10:00'),
+    ])
+    const card = page.getByTestId('planner-booking-0065')
+    const target = page.getByTestId(`planner-week-slot-${secondBay.id}__${monday}`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    const blocked = page.getByTestId('planner-drag-blocked')
+    await expect(blocked).toHaveText('Belegt durch WO-2026-0001')
+    await expect(blocked).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-2065-drag-occupied-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.mouse.up()
+
+    const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'WO-2026-0001' })
+    await expect(toast).toContainText('08:00–10:00')
+    await expect(toast).toBeInViewport({ ratio: 1 })
+    await expect(toast).toHaveCSS('opacity', '1')
+    // The drag overlay copy of the card is gone once the drop animation ends.
+    await expect(page.getByTestId('planner-booking-0065')).toHaveCount(1)
+    await expect(toast).not.toContainText('already occupied')
+    await expect(toast).not.toContainText(P.page.rescheduleFailed)
+    // Only the intentionally mocked 409 may fail.
+    expect(consoleErrors.filter((error) => !error.startsWith('409 '))).toEqual([])
+    await testInfo.attach('aut-2065-reschedule-occupied-toast-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const width of [1280, 375]) {
     test(`AUT-2062: WHEN a booking is dragged onto a past week day THEN the cell is greyed, takes no drop and sends no PATCH at ${width}px`, async ({ page }, testInfo) => {
       await page.clock.setFixedTime(new Date('2026-12-06T09:00:00.000Z'))

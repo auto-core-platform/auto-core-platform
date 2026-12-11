@@ -646,6 +646,8 @@
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
       "closedDayDrop": "Workshop closed on {{date}}",
+      "bayOccupied": "Bay occupied by {{orderNumber}} on {{date}}, {{range}}",
+      "dragOccupied": "Occupied by {{orderNumber}}",
       "rescheduled": "{{orderNumber}} moved: {{target}}",
       "rescheduledNoNumber": "Moved: {{target}}",
       "undo": "Undo",
