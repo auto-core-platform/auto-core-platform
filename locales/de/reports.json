@@ -39,7 +39,7 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "available": "Verfügbar",
-        "clocked": "Gebucht",
+        "clocked": "Gestempelt (Aufträge)",
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
@@ -51,6 +51,20 @@
         "effectiveHourlyRate": "Ø Stundensatz",
         "revenuePerClockedHour": "Erlös/Std. gestempelt",
         "openTimes": "Offene Zeiten"
+      },
+      "hintLabel": "Erklärung: {{column}}",
+      "cardsFormulas": "Formeln",
+      "cardsHintLabel": "Erklärung: Kennzahlen",
+      "hints": {
+        "available": "Soll-Zeit laut Arbeitszeitmodell minus Urlaub, Feiertage und Schließtage.",
+        "clocked": "Auf Aufträge gestempelte Zeit (Stempeluhr), nicht Termin- oder Buchhaltungsbuchung.",
+        "sold": "Auf Rechnungen fakturierte Arbeitsstunden (Verkaufszeit).",
+        "utilisation": "Auslastung = gestempelte Zeit ÷ verfügbare Zeit.",
+        "productivity": "Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit.",
+        "laborNet": "Netto-Arbeitserlös aus Rechnungen im Zeitraum.",
+        "orders": "Anzahl fakturierter oder abgeschlossener Aufträge im Zeitraum.",
+        "avgNetPerOrder": "Nettoerlös (Arbeit + Teile + Gebühren) ÷ abgeschlossene Aufträge.",
+        "openTimes": "Zeiteinträge ohne Stempel-Ende; sie zählen noch nicht zur gestempelten Zeit."
       }
     },
     "unbilledWork": {
@@ -74,6 +88,8 @@
         "stockedSince": "Am Lager seit",
         "daysSinceIssue": "Tage seit Abgang"
       },
+      "formula": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
+      "hintLabel": "Erklärung: Lagerumschlag",
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
     "csv": {
@@ -82,7 +98,7 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "availableHours": "Verfügbare Stunden",
-        "clockedHours": "Gebuchte Stunden",
+        "clockedHours": "Gestempelte Stunden (Aufträge)",
         "soldHours": "Fakturierte Stunden",
         "laborNetRevenueEur": "Nettoerlös Arbeit (EUR)",
         "partsNetRevenueEur": "Nettoerlös Teile (EUR)",

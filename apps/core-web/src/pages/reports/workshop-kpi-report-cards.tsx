@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { DateField } from '@/components/ui/date-field'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -184,6 +184,32 @@ function LaborBody({
   ))
 }
 
+type ReportsT = TFunction<['reports', 'common']>
+
+function laborColumn(t: ReportsT, key: string, label: string, hint?: string) {
+  return { key, label, hint: hint ?? null, hintLabel: t('workshopKpi.laborPerformance.hintLabel', { column: label }) }
+}
+
+function laborHeadings(t: ReportsT, periodGrouped: boolean) {
+  return [
+    ...(periodGrouped ? [] : [laborColumn(t, 'mechanic', t('workshopKpi.laborPerformance.columns.mechanic'))]),
+    laborColumn(t, 'period', t('workshopKpi.laborPerformance.columns.period')),
+    laborColumn(t, 'utilisation', t('workshopKpi.laborPerformance.columns.utilisation'), t('workshopKpi.laborPerformance.hints.utilisation')),
+    laborColumn(t, 'productivity', t('workshopKpi.laborPerformance.columns.productivity'), t('workshopKpi.laborPerformance.hints.productivity')),
+    laborColumn(t, 'sold', t('workshopKpi.laborPerformance.columns.sold'), t('workshopKpi.laborPerformance.hints.sold')),
+    laborColumn(t, 'laborNet', t('workshopKpi.laborPerformance.columns.laborNet')),
+    laborColumn(t, 'partsNet', t('workshopKpi.laborPerformance.columns.partsNet')),
+    laborColumn(t, 'feesNet', t('workshopKpi.laborPerformance.columns.feesNet')),
+    laborColumn(t, 'orders', t('workshopKpi.laborPerformance.columns.orders')),
+    laborColumn(t, 'avgNetPerOrder', t('workshopKpi.laborPerformance.columns.avgNetPerOrder'), t('workshopKpi.laborPerformance.hints.avgNetPerOrder')),
+    laborColumn(t, 'effectiveHourlyRate', t('workshopKpi.laborPerformance.columns.effectiveHourlyRate')),
+    laborColumn(t, 'revenuePerClockedHour', t('workshopKpi.laborPerformance.columns.revenuePerClockedHour')),
+    laborColumn(t, 'available', t('workshopKpi.laborPerformance.columns.available'), t('workshopKpi.laborPerformance.hints.available')),
+    laborColumn(t, 'clocked', t('workshopKpi.laborPerformance.columns.clocked'), t('workshopKpi.laborPerformance.hints.clocked')),
+    laborColumn(t, 'openTimes', t('workshopKpi.laborPerformance.columns.openTimes'), t('workshopKpi.laborPerformance.hints.openTimes')),
+  ]
+}
+
 export function LaborPerformanceCard({
   report,
   previousReport,
@@ -197,27 +223,7 @@ export function LaborPerformanceCard({
 }) {
   const { t } = useTranslation(['reports', 'common'])
   const periodGrouped = Boolean(report && report.meta.groupBy !== 'mechanic')
-  const headings = useMemo(
-    () => [
-      ...(periodGrouped
-        ? [t('workshopKpi.laborPerformance.columns.period')]
-        : [t('workshopKpi.laborPerformance.columns.mechanic'), t('workshopKpi.laborPerformance.columns.period')]),
-      t('workshopKpi.laborPerformance.columns.utilisation'),
-      t('workshopKpi.laborPerformance.columns.productivity'),
-      t('workshopKpi.laborPerformance.columns.sold'),
-      t('workshopKpi.laborPerformance.columns.laborNet'),
-      t('workshopKpi.laborPerformance.columns.partsNet'),
-      t('workshopKpi.laborPerformance.columns.feesNet'),
-      t('workshopKpi.laborPerformance.columns.orders'),
-      t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
-      t('workshopKpi.laborPerformance.columns.effectiveHourlyRate'),
-      t('workshopKpi.laborPerformance.columns.revenuePerClockedHour'),
-      t('workshopKpi.laborPerformance.columns.available'),
-      t('workshopKpi.laborPerformance.columns.clocked'),
-      t('workshopKpi.laborPerformance.columns.openTimes'),
-    ],
-    [t, periodGrouped],
-  )
+  const headings = laborHeadings(t, periodGrouped)
   const totals = report && report.data.length > 0 ? splitKpiRows(report).totals : null
 
   return (
@@ -237,7 +243,16 @@ export function LaborPerformanceCard({
           <TableHeader>
             <TableRow>
               {headings.map((heading) => (
-                <TableHead key={heading}>{heading}</TableHead>
+                <TableHead key={heading.key}>
+                  <span className="inline-flex items-center gap-1">
+                    {heading.label}
+                    {heading.hint && (
+                      <InfoHint label={heading.hintLabel} data-testid={`kpi-hint-${heading.key}`}>
+                        {heading.hint}
+                      </InfoHint>
+                    )}
+                  </span>
+                </TableHead>
               ))}
             </TableRow>
           </TableHeader>
@@ -292,7 +307,12 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('workshopKpi.partsTurnover.title')}</CardTitle>
+        <div className="flex items-center gap-1">
+          <CardTitle>{t('workshopKpi.partsTurnover.title')}</CardTitle>
+          <InfoHint label={t('workshopKpi.partsTurnover.hintLabel')} data-testid="kpi-hint-turnover">
+            {t('workshopKpi.partsTurnover.formula')}
+          </InfoHint>
+        </div>
       </CardHeader>
       <CardContent>
         <p>

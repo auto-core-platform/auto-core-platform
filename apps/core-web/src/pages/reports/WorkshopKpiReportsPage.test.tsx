@@ -47,6 +47,29 @@ describe('WorkshopKpiReportsPage', () => {
     expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
   })
 
+  it('shows the page description, renamed column and a hint per KPI column', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Gestempelt \(Aufträge\)/ })).toBeInTheDocument()
+    expect(screen.queryByText('Gebucht')).not.toBeInTheDocument()
+    for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover']) {
+      expect(screen.getByTestId(`kpi-hint-${key}`)).toBeInTheDocument()
+    }
+    for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
+      expect(screen.getByTestId(`kpi-tile-${key}-hint`)).toBeInTheDocument()
+    }
+    expect(screen.getByTestId('kpi-cards-hint')).toBeInTheDocument()
+  })
+
+  it('exports the renamed clocked-hours CSV header', () => {
+    const csv = serializeWorkshopKpiCsv(reportData, reportsT)
+    expect(csv).toContain('Gestempelte Stunden (Aufträge)')
+    expect(csv).not.toContain('Gebuchte Stunden')
+  })
+
   it('formats displayed percentages in German and exports matching decimal-point values', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
@@ -330,13 +353,13 @@ describe('KPI period on screen', () => {
     expect(deReports.workshopKpi.pageTitle).toBe('Werkstatt-KPIs')
   })
 
-  it('WHEN WorkshopKpiReportsPage renders THEN no subtitle sits under the page title and KPI footnote is compact', () => {
+  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and KPI footnote is compact', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    expect(screen.queryByText(deReports.workshopKpi.pageDescription)).not.toBeInTheDocument()
+    expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
     expect(screen.getByText('Zeitzone: Europe/Vienna · 0 ohne Standort')).toBeInTheDocument()
   })
 })
