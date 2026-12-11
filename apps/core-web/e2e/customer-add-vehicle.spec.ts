@@ -4,6 +4,7 @@ import { createMockCustomerDetailResponse, createMockVehicle, createMockWorkshop
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_VEHICLES } from './helpers/de-vehicles';
 import { mockScopeContextHandshake } from './utils/scope-context-handshake';
+import { mockEmptyLastOdometer } from './utils/start-service-mocks';
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const CUSTOMER_ID = 'cust-add-vehicle-001';
@@ -96,6 +97,7 @@ test.describe('Customer without a vehicle (AUT-1237)', () => {
       if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
     });
     const order = createMockWorkshopOrder({ id: 'order-1937', order_number: 'WO-2026-1937' });
+    await mockEmptyLastOdometer(page);
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
       if (route.request().method() === 'GET') {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } }) });

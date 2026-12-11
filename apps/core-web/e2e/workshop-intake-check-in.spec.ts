@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import DE_WORKSHOP from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 
 /** AUT-1952: the intake leads into the vehicle check-in; km/fuel are entered once. */
 const ORDER_ID = 'order-aut1952'
@@ -47,6 +48,7 @@ async function mockWorkshop(page: Page, checkInStatus: 'DRAFT' | 'COMPLETED' = '
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) => route.fulfill({ json: {} }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill(json(SEARCH_RESULT)))
+  await mockEmptyLastOdometer(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.request().method() === 'POST'
       ? route.fulfill(json(order, 201))

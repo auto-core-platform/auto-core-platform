@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
+import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 
 /** AUT-1953: the intake dialog books a free loaner for the new order without leaving the module. */
 const SEARCH_RESULT = {
@@ -62,6 +63,7 @@ test.describe('AUT-1953: Ersatzwagen bei der Annahme', () => {
       booking = route.request().postDataJSON() as Record<string, unknown>
       return route.fulfill({ status: 201, json: { id: 'booking-1' } })
     })
+    await mockEmptyLastOdometer(page)
     await openDialog(page, OPERATOR)
     await page.getByLabel('Ersatzwagen benötigt').click()
     await expect(page.getByText('Heute', { exact: true })).toBeVisible()

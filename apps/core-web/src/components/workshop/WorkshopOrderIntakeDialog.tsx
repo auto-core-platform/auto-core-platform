@@ -51,6 +51,8 @@ import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
 import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-choice'
+import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
+import { IntakeOdometerField } from './IntakeOdometerField'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
@@ -63,6 +65,11 @@ import {
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
+
+function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean) {
+  if (pickerlMode) return 'orderIntake.createPickerl'
+  return needsOdometerConfirmation ? 'orderIntake.confirmSubmit' : 'orderIntake.createOrder'
+}
 
 interface WorkshopOrderIntakeDialogProps {
   open: boolean
@@ -129,7 +136,9 @@ export function WorkshopOrderIntakeDialog({
     (activeTab === 'existing' ? selectedVehicle?.customer?.id : customerMode === 'existing' ? selectedCustomer?.id : undefined) ?? ''
   const commitments = useIntakeCommitments(commitmentCustomerId)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
-  const decision = useScheduledOrderDecision(activeTab === 'existing' ? (selectedVehicle?.id ?? '') : '')
+  const existingVehicleId = activeTab === 'existing' ? (selectedVehicle?.id ?? '') : ''
+  const decision = useScheduledOrderDecision(existingVehicleId)
+  const odometerConfirm = useOdometerConfirm(odometer, open && !pickerlMode ? existingVehicleId : '')
   const blockOverride = useIntakeOrderBlockOverride({
     activeTab,
     customerMode,
@@ -192,6 +201,7 @@ export function WorkshopOrderIntakeDialog({
     setNewVehicle(emptyVehicleForm())
     setNewCustomer(emptyCustomerForm())
     setOdometer('')
+    odometerConfirm.reset()
     setFuelLevel('50')
     setNotes('')
     setInternalNote('')
@@ -266,6 +276,7 @@ export function WorkshopOrderIntakeDialog({
     if (!scheduledDecision) return
     const commitment = pickerlMode ? {} : commitments.build()
     if (!commitment) return
+    if (odometerConfirm.confirmIfNeeded()) return
     attemptRef.current += 1
     const attempt = attemptRef.current
     await submitWorkshopIntakeOrder({
@@ -333,6 +344,8 @@ export function WorkshopOrderIntakeDialog({
     fuelLevel,
     pickerlMode,
   })
+  const pending = createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending
+  const submitDisabled = !canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'
 
   return (
     <Dialog open={open} onOpenChange={handleDialogOpenChange}>
@@ -412,12 +425,19 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeOrderFields
             t={t}
-            odometer={odometer}
+            odometerField={
+              <IntakeOdometerField
+                value={odometer}
+                onChange={setOdometer}
+                last={odometerConfirm.last}
+                warning={odometerConfirm.warning}
+                confirmed={odometerConfirm.confirmed}
+              />
+            }
             fuelLevel={fuelLevel}
             notes={notes}
             internalNote={internalNote}
             onInternalNoteChange={setInternalNote}
-            onOdometerChange={setOdometer}
             onFuelLevelChange={setFuelLevel}
             onNotesChange={setNotes}
             showIntakeValues={!pickerlMode}
@@ -442,7 +462,7 @@ export function WorkshopOrderIntakeDialog({
 
           <QuickRegisterCustomerMatch
             candidate={customerMatch}
-            disabled={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
+            disabled={pending}
             onChoose={handleCreateOrder}
           />
 
@@ -464,7 +484,7 @@ export function WorkshopOrderIntakeDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document' || createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
+              disabled={submitDisabled || pending}
               onClick={() => handleCreateOrder(undefined, false, true)}
             >
               {t('orderIntake.checkInLater')}
@@ -472,9 +492,9 @@ export function WorkshopOrderIntakeDialog({
           ) : null}
           <SubmitButtonPending
             type="button"
-            pending={createOrder.isPending || registerIntake.isPending || noticeTasks.attaching || loaner.pending}
-            label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
-            disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
+            pending={pending}
+            label={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm))}
+            disabled={submitDisabled}
             onClick={() => handleCreateOrder(undefined, false, false)}
           />
         </DialogFooter>

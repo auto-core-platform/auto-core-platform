@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { TFunction } from 'i18next'
+import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
@@ -284,23 +285,21 @@ function IntakeNewCustomerFields({
 
 export function IntakeOrderFields({
   t,
-  odometer,
+  odometerField,
   fuelLevel,
   notes,
   internalNote,
   onInternalNoteChange,
-  onOdometerChange,
   onFuelLevelChange,
   onNotesChange,
   showIntakeValues = true,
 }: {
   t: TFunction<'workshop'>
-  odometer: string
+  odometerField: ReactNode
   fuelLevel: string
   notes: string
   internalNote: string
   onInternalNoteChange: (value: string) => void
-  onOdometerChange: (value: string) => void
   onFuelLevelChange: (value: string) => void
   onNotesChange: (value: string) => void
   /** False for a §57a create from the list: km and fuel are recorded at the real intake. */
@@ -310,10 +309,7 @@ export function IntakeOrderFields({
     <div className="border rounded-lg p-3 space-y-3">
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="order-intake-odometer">{t('orderIntake.odometerPlaceholder')}</Label>
-          <Input id="order-intake-odometer" placeholder={t('orderIntake.odometerPlaceholder')} type="number" value={odometer} onChange={(event) => onOdometerChange(event.target.value)} />
-        </div>
+        {odometerField}
         <div className="space-y-1.5">
           <Label htmlFor="order-intake-fuel">{t('orderIntake.fuelPlaceholder')}</Label>
           <Input id="order-intake-fuel" placeholder={t('orderIntake.fuelPlaceholder')} type="number" value={fuelLevel} onChange={(event) => onFuelLevelChange(event.target.value)} />
