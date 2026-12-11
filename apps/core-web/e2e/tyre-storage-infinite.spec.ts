@@ -109,25 +109,83 @@ test.describe('Reifenlager infinite list (AUT-962)', () => {
     await attach(testInfo, 'tyre-storage-offset-sort-unchanged-de-1280', page)
   })
 
-  // AUT-2092
-  test('a column header click sends the sort to the API', async ({ page }, testInfo) => {
+  // AUT-2092: the mock sorts like the server (sortField/sortDirection), so the rendered order proves the param reaches the list.
+  test('column sorts reorder the visible rows without console or network errors', async ({ page }, testInfo) => {
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+    })
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+    page.on('response', (response) => {
+      if (response.url().includes('/api/') && response.status() >= 400) problems.push(`${response.status()} ${response.url()}`)
+    })
+    page.on('requestfailed', (request) => {
+      if (request.url().includes('/api/')) problems.push(`failed ${request.url()}`)
+    })
+
+    const dueDates = ['2026-09-01', '2026-03-15', '2026-11-20', '2026-01-10', '2026-06-05']
+    const racks = [
+      ['RACK-B', 'A2'],
+      ['RACK-A', 'B1'],
+      ['RACK-B', 'A1'],
+      ['RACK-A', 'A3'],
+      ['RACK-C', 'A1'],
+    ]
+    const rows = dueDates.map((plannedSwapOn, index) => ({
+      ...tyreSetRows()[index],
+      id: `tyre-set-sort-${index + 1}`,
+      number: `TS-00000${index + 1}`,
+      label: `Winter S${index + 1}`,
+      plannedSwapOn,
+      locationCode: racks[index][0],
+      binLabel: racks[index][1],
+    }))
+    const key = (row: (typeof rows)[number], field: string) =>
+      field === 'binLabel' ? `${row.locationCode} ${row.binLabel}` : String((row as Record<string, unknown>)[field] ?? '')
     await mockSupportRoutes(page)
-    const requests = await mockCursorList(page, { path: '/api/tyre-sets', rows: tyreSetRows() })
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await new AutoCorePage(page, TITLE).navigate(`${PATH}?sortField=plannedSwapOn&sortDirection=asc`)
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows,
+      filterRows: (all, params) => {
+        const field = params.get('sortField')
+        if (!field) return all
+        const direction = params.get('sortDirection') === 'desc' ? -1 : 1
+        return [...all].sort((a, b) => key(a, field).localeCompare(key(b, field)) * direction)
+      },
+    })
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await new AutoCorePage(page, TITLE).navigate(PATH)
+    await expect(rowLocator(page, 1600).first()).toBeVisible()
 
-    await expect(rowLocator(page, 1280).first()).toBeVisible()
-    expect(requests.list.some((url) => url.searchParams.get('sortField') === 'plannedSwapOn')).toBe(true)
-    expect(requests.list.at(-1)?.searchParams.get('sortDirection')).toBe('asc')
+    const header = (name: string) => page.getByRole('columnheader', { name: new RegExp(name) })
+    const sortButton = (name: string) => header(name).getByRole('button', { name, exact: true })
+    const labels = async () =>
+      (await page.locator('tr[data-table-row="true"]').allTextContents()).map((text) => /Winter S\d/.exec(text)?.[0])
 
-    await page.getByRole('columnheader', { name: /Nummer/ }).getByRole('button', { name: 'Nummer', exact: true }).click()
+    await sortButton('Wechsel fällig').click()
     await expect(async () => {
       const last = requests.list.at(-1)
-      expect(last?.searchParams.get('sortField')).toBe('number')
+      expect(last?.searchParams.get('sortField')).toBe('plannedSwapOn')
       expect(last?.searchParams.get('sortDirection')).toBe('asc')
+      expect(await labels()).toEqual(['Winter S4', 'Winter S2', 'Winter S5', 'Winter S1', 'Winter S3'])
+    }).toPass()
+    await expect(header('Wechsel fällig')).toBeVisible()
+    await attach(testInfo, 'tyre-storage-column-sort-due-de-1600', page)
+
+    await sortButton('Regal / Platz').click()
+    await expect(async () => {
+      expect(requests.list.at(-1)?.searchParams.get('sortField')).toBe('binLabel')
+      expect(await labels()).toEqual(['Winter S4', 'Winter S2', 'Winter S3', 'Winter S1', 'Winter S5'])
+    }).toPass()
+    await attach(testInfo, 'tyre-storage-column-sort-rack-de-1600', page)
+
+    await sortButton('Nummer').click()
+    await expect(async () => {
+      expect(requests.list.at(-1)?.searchParams.get('sortField')).toBe('number')
     }).toPass()
     // Label has no sort arrow: not sortable.
-    await expect(page.getByRole('columnheader', { name: /Bezeichnung/ }).getByRole('button', { name: 'Bezeichnung', exact: true })).toHaveCount(0)
-    await attach(testInfo, 'tyre-storage-column-sort-number-de-1280', page)
+    await expect(header('Bezeichnung').getByRole('button', { name: 'Bezeichnung', exact: true })).toHaveCount(0)
+    await attach(testInfo, 'tyre-storage-column-sort-number-de-1600', page)
+    expect(problems).toEqual([])
   })
 })
