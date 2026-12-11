@@ -216,6 +216,162 @@ function ToteEmptyState() {
   )
 }
 
+type PickTote = { id: string; code: string; name: string }
+
+interface PickToteFieldProps {
+  assignedId: string | null
+  selectedId: string | null
+  stagingTotes: PickTote[]
+  occupiedByTote: Map<string, string>
+  isLoading: boolean
+  isPending: boolean
+  isOpen: boolean
+  onOpenChange: (open: boolean) => void
+  triggerRef: React.Ref<HTMLButtonElement>
+  onSelect: (id: string) => void
+}
+
+function getAssignedToteId(order: WorkshopOrderPickDrawerBodyProps['order']): string | null {
+  return order?.stagingLocationId ?? order?.staging_location_id ?? null
+}
+
+function pickToteId(assigned: string | null, chosen: string | null): string | null {
+  return assigned ?? chosen
+}
+
+function toteLabel(tote: PickTote | undefined): string {
+  return tote ? `${tote.code} - ${tote.name}` : ''
+}
+
+function AssignedToteBox({ tote }: { tote: PickTote | undefined }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div
+      className='flex min-h-11 items-center rounded-md border bg-muted/40 px-3 text-sm'
+      data-testid='pick-tote-assigned'
+    >
+      <span className='truncate'>{t('pick.drawer.assignedTote', { tote: toteLabel(tote) })}</span>
+    </div>
+  )
+}
+
+function ToteOption({
+  tote,
+  isSelected,
+  occupiedBy,
+  onSelect,
+}: {
+  tote: PickTote
+  isSelected: boolean
+  occupiedBy: string | undefined
+  onSelect: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <CommandItem
+      value={`${tote.code} ${tote.name}`}
+      disabled={Boolean(occupiedBy)}
+      className='max-md:min-h-11'
+      onSelect={onSelect}
+    >
+      <Check className={cn('h-4 w-4', isSelected ? 'opacity-100' : 'opacity-0')} />
+      <span className='truncate'>{toteLabel(tote)}</span>
+      {occupiedBy ? (
+        <Badge variant='outline' className='ml-auto shrink-0' data-testid='pick-tote-occupied'>
+          {t('pick.drawer.toteOccupied', { order: occupiedBy })}
+        </Badge>
+      ) : null}
+    </CommandItem>
+  )
+}
+
+function PickTotePicker({
+  selectedId,
+  stagingTotes,
+  occupiedByTote,
+  isPending,
+  isOpen,
+  onOpenChange,
+  triggerRef,
+  onSelect,
+}: Omit<PickToteFieldProps, 'assignedId' | 'isLoading'>) {
+  const { t } = useTranslation('workshop')
+  const selectedTote = stagingTotes.find((tote) => tote.id === selectedId)
+  return (
+    <Popover open={isOpen} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button
+          ref={triggerRef}
+          type='button'
+          variant='outline'
+          role='combobox'
+          aria-expanded={isOpen}
+          className='w-full justify-between max-md:min-h-11'
+          disabled={isPending}
+        >
+          <span className='truncate'>{toteLabel(selectedTote) || t('pick.drawer.selectTote')}</span>
+          <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className='w-[var(--radix-popover-trigger-width)] p-0' align='start'>
+        <Command>
+          <CommandInput
+            placeholder={t('pick.drawer.searchTote')}
+            aria-label={t('pick.drawer.searchToteAria')}
+          />
+          <CommandList>
+            <CommandEmpty>
+              <ToteEmptyState />
+            </CommandEmpty>
+            <CommandGroup>
+              {stagingTotes.map((tote) => (
+                <ToteOption
+                  key={tote.id}
+                  tote={tote}
+                  isSelected={selectedId === tote.id}
+                  occupiedBy={occupiedByTote.get(tote.id)}
+                  onSelect={() => {
+                    onSelect(tote.id)
+                    onOpenChange(false)
+                  }}
+                />
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Destination tote: fixed once the order is linked to one, otherwise a searchable picker. */
+function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps) {
+  const { t } = useTranslation('workshop')
+  const { stagingTotes, selectedId } = picker
+  const selectedTote = stagingTotes.find((tote) => tote.id === selectedId)
+  const isInitialLoad = isLoading && stagingTotes.length === 0
+  return (
+    <div className='space-y-2'>
+      <div className='text-sm font-medium text-foreground'>
+        {t('pick.drawer.destinationTote')}
+      </div>
+      {isInitialLoad ? (
+        <div className='space-y-2'>
+          <Skeleton className='h-9 w-full rounded-md' />
+          <Skeleton className='h-4 w-64 rounded' />
+        </div>
+      ) : null}
+      {!isInitialLoad && assignedId ? <AssignedToteBox tote={selectedTote} /> : null}
+      {!isInitialLoad && !assignedId ? <PickTotePicker {...picker} /> : null}
+      {selectedTote && !assignedId ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('pick.drawer.selectedTote', { code: selectedTote.code })}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 function WorkshopOrderPickDrawerBody({
   orderId,
   open,
@@ -249,9 +405,12 @@ function WorkshopOrderPickDrawerBody({
     return defaults
   }, [requiredPartLines])
 
-  const [selectedStagingLocationId, setSelectedStagingLocationId] = useState<string | null>(
-    () => order?.stagingLocationId ?? order?.staging_location_id ?? null,
+  const assignedStagingLocationId = getAssignedToteId(order)
+  const [chosenStagingLocationId, setSelectedStagingLocationId] = useState<string | null>(
+    () => assignedStagingLocationId,
   )
+  // An order already linked to a tote keeps it: the backend rejects any other one.
+  const selectedStagingLocationId = pickToteId(assignedStagingLocationId, chosenStagingLocationId)
   const [quantitiesByLineId, setQuantitiesByLineId] = useState<Record<string, string>>(
     () => defaultQuantitiesByLineId,
   )
@@ -268,8 +427,6 @@ function WorkshopOrderPickDrawerBody({
     () => (locations ?? []).filter((location) => location.type === 'staging_tote'),
     [locations],
   )
-
-  const selectedTote = stagingTotes.find((location) => location.id === selectedStagingLocationId)
 
   const hasPositiveQuantity = useMemo(
     () =>
@@ -470,84 +627,21 @@ function WorkshopOrderPickDrawerBody({
       </SheetHeader>
 
       <div className='px-4 sm:px-6 py-4 flex-1 min-h-0 flex flex-col gap-4'>
-        <div className='space-y-2'>
-          <div className='text-sm font-medium text-foreground'>
-            {t('pick.drawer.destinationTote')}
-          </div>
-          {areLocationsLoading && stagingTotes.length === 0 ? (
-            <div className='space-y-2'>
-              <Skeleton className='h-9 w-full rounded-md' />
-              <Skeleton className='h-4 w-64 rounded' />
-            </div>
-          ) : (
-            <Popover open={isTotePopoverOpen} onOpenChange={setIsTotePopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  ref={toteTriggerRef}
-                  type='button'
-                  variant='outline'
-                  role='combobox'
-                  aria-expanded={isTotePopoverOpen}
-                  className='w-full justify-between max-md:min-h-11'
-                  disabled={pickPartsMutation.isPending}
-                >
-                  <span className='truncate'>
-                    {selectedTote
-                      ? `${selectedTote.code} - ${selectedTote.name}`
-                      : t('pick.drawer.selectTote')}
-                  </span>
-                  <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className='w-[var(--radix-popover-trigger-width)] p-0' align='start'>
-                <Command>
-                  <CommandInput
-                    placeholder={t('pick.drawer.searchTote')}
-                    aria-label={t('pick.drawer.searchToteAria')}
-                  />
-                  <CommandList>
-                    <CommandEmpty>
-                      <ToteEmptyState />
-                    </CommandEmpty>
-                    <CommandGroup>
-                      {stagingTotes.map((location) => (
-                        <CommandItem
-                          key={location.id}
-                          value={`${location.code} ${location.name}`}
-                          disabled={occupiedByTote.has(location.id)}
-                          className='max-md:min-h-11'
-                          onSelect={() => {
-                            setSelectedStagingLocationId(location.id)
-                            setIsTotePopoverOpen(false)
-                            setFormError(null)
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              'h-4 w-4',
-                              selectedStagingLocationId === location.id ? 'opacity-100' : 'opacity-0',
-                            )}
-                          />
-                          <span className='truncate'>{location.code} - {location.name}</span>
-                          {occupiedByTote.has(location.id) ? (
-                            <Badge variant='outline' className='ml-auto shrink-0' data-testid='pick-tote-occupied'>
-                              {t('pick.drawer.toteOccupied', { order: occupiedByTote.get(location.id) })}
-                            </Badge>
-                          ) : null}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          )}
-          {selectedTote ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('pick.drawer.selectedTote', { code: selectedTote.code })}
-            </p>
-          ) : null}
-        </div>
+        <PickToteField
+          assignedId={assignedStagingLocationId}
+          selectedId={selectedStagingLocationId}
+          stagingTotes={stagingTotes}
+          occupiedByTote={occupiedByTote}
+          isLoading={areLocationsLoading}
+          isPending={pickPartsMutation.isPending}
+          isOpen={isTotePopoverOpen}
+          onOpenChange={setIsTotePopoverOpen}
+          triggerRef={toteTriggerRef}
+          onSelect={(id) => {
+            setSelectedStagingLocationId(id)
+            setFormError(null)
+          }}
+        />
 
         <Separator />
 
