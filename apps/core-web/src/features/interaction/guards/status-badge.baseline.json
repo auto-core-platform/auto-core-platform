@@ -44,7 +44,6 @@
     "pages/vehicle-stock/VehicleListingEditorPage.tsx::tinted-tone",
     "pages/workshop/WorkshopCapacityPage.tsx::tinted-tone",
     "pages/workshop/components/DeleteTaskDialog.tsx::tinted-tone",
-    "pages/workshop/components/OrderHeader.tsx::tinted-tone",
     "pages/workshop/components/TaskList.tsx::tinted-tone"
   ]
 }

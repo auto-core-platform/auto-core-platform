@@ -938,7 +938,11 @@
       "edit": "Change time",
       "invalid": "End must be after start",
       "endOnly": "Running order: only the end can be extended"
-    }
+    },
+    "loanerBook": "Book loaner",
+    "loanerHandOver": "Hand over",
+    "loanerExtend": "Extend",
+    "loanerReturn": "Return"
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",
@@ -2378,7 +2382,8 @@
     "bookingRequestReschedule": "Accept booking request with another time",
     "bookingRequestReject": "Reject booking request",
     "bookingRequestOption": "{{request}}",
-    "loanerExtend": "Extend loaner vehicle loan"
+    "loanerExtend": "Extend loaner vehicle loan",
+    "orderLoanerBook": "Book loaner"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -2636,5 +2641,12 @@
     "created": "Estimate created",
     "reused": "Opened existing order",
     "failed": "Could not create the estimate."
+  },
+  "orderLoaner": {
+    "title": "Book loaner",
+    "summary": "{{customer}} · Order {{order}}",
+    "freeVehicles": "Free cars",
+    "noneFree": "No car free in this period.",
+    "book": "Book"
   }
 }

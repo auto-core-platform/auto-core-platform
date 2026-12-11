@@ -6,8 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { formatCurrency, formatDateShort, formatDateTime, formatOdometerKm } from '@/lib/format'
+import { formatCurrency, formatDateTime, formatOdometerKm } from '@/lib/format'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
@@ -26,6 +25,7 @@ import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIn
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderCheckInOpenBadge } from './OrderCheckInOpenBadge'
+import { OrderLoanerActions } from './OrderLoanerActions'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
 
 type WorkshopMechanicOption = {
@@ -47,27 +47,6 @@ function getCustomerName(order: WorkshopOrder, dealerStockLabel: string) {
 
 function getVehicleLabel(order: WorkshopOrder) {
   return formatVehicleLabel(order.vehicle)
-}
-
-function OrderTopBarLoanerBadge({ order }: { order: WorkshopOrder }) {
-  const { t } = useTranslation('workshop')
-  const loaner = order.loanerBooking
-  if (!loaner) return null
-
-  return (
-    <Link
-      to={`${APP_ROUTE_PATHS.workshopLoanerVehicles}?vehicle=${loaner.loanerVehicleId}`}
-      className='inline-flex items-center gap-2 rounded-md border border-info/30 bg-info/10 px-2.5 py-1 text-xs font-medium text-info hover:bg-info/15'
-    >
-      <span>
-        {t('orderHeader.loanerUntil', {
-          label: loaner.vehiclePlate ?? loaner.displayName,
-          date: formatDateShort(loaner.plannedTo),
-        })}
-      </span>
-      <StatusBadge status={loaner.status} />
-    </Link>
-  )
 }
 
 function OrderTopBarCatalogBanners({
@@ -183,7 +162,7 @@ export function OrderTopBar({
               ) : null}
               <OrderOnlineRequestBadge order={order} />
               <OrderCheckInOpenBadge orderId={order.id} enabled={Boolean(checkInHref)} />
-              <OrderTopBarLoanerBadge order={order} />
+              <OrderLoanerActions order={order} customerName={customerName} />
               <OrderTopBarCatalogBanners
                 catalogSearchSession={catalogSearchSession}
                 oemConcernCode={oemConcernCode}
