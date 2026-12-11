@@ -46196,6 +46196,27 @@
           "order_number"
         ]
       },
+      "WorkshopKpiUnbilledWorkDto": {
+        "type": "object",
+        "properties": {
+          "order_count": {
+            "type": "number"
+          },
+          "labor_hours": {
+            "type": "string",
+            "description": "Labor hours on the orders, 2 decimals."
+          },
+          "estimated_net": {
+            "type": "string",
+            "description": "Estimated net value of all order lines."
+          }
+        },
+        "required": [
+          "order_count",
+          "labor_hours",
+          "estimated_net"
+        ]
+      },
       "WorkshopKpiReportResponseDto": {
         "type": "object",
         "properties": {
@@ -46220,6 +46241,14 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopKpiOpenLaborEntryDto"
             }
+          },
+          "unbilled_work": {
+            "description": "Completed, not yet invoiced orders of the site up to the end of the range.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopKpiUnbilledWorkDto"
+              }
+            ]
           }
         },
         "required": [
@@ -46227,7 +46256,8 @@
           "meta",
           "totals",
           "parts_turnover",
-          "open_labor_entries"
+          "open_labor_entries",
+          "unbilled_work"
         ]
       },
       "WorkshopMechanicFindingMediaDto": {

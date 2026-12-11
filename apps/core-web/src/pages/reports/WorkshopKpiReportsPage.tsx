@@ -13,7 +13,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { KPI_UNASSIGNED_ROW_KEY, splitKpiRows } from './workshop-kpi-format'
 import { useWorkshopKpiUrlState } from './workshop-kpi-url'
-import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard } from './workshop-kpi-report-cards'
+import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, UnbilledWorkCard } from './workshop-kpi-report-cards'
 import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
 import { KpiTiles } from './workshop-kpi-summary'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -169,6 +169,7 @@ export default function WorkshopKpiReportsPage() {
       <PageHeader
         className="mb-0"
         title={t('workshopKpi.pageTitle')}
+        description={t('workshopKpi.pageDescription')}
         actions={
           <Button onClick={exportCsv} disabled={!report.data}>
             <Download className="mr-2 h-4 w-4" />
@@ -198,6 +199,7 @@ export default function WorkshopKpiReportsPage() {
       <UntilTodayNote meta={report.data?.meta} />
       <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
       <LaborPerformanceCard report={report.data} previousReport={previousReport} isLoading={report.isLoading} missing={missingValue} />
+      <UnbilledWorkCard report={report.data} missing={missingValue} showLink={selectedSiteId === session.data?.activeSiteId} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )
