@@ -29,6 +29,11 @@ async function mockJson(page: Page, path: string | RegExp, body: unknown) {
 }
 
 async function openOrder(page: Page, code: string) {
+  // Everything the order view loads besides the mocked order data: empty lists, so no request reaches a missing backend.
+  await page.route(AutoCorePage.apiRouteMatcher(/^https?:\/\/[^/]+\/api\//), (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+  })
   const order = {
     ...createMockWorkshopOrder({
       id: ORDER_ID,
