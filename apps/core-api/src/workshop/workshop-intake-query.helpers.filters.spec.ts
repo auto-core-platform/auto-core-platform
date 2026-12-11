@@ -121,6 +121,36 @@ describe('KVA state filter (AUT-1927)', () => {
       workshopOrderListFilterContext({ estimateStates: 'PENDING' }),
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
+
+  it('keeps orders with a task waiting for parts or the customer inside the tenant scope (AUT-2034)', () => {
+    const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+      statuses: 'SCHEDULED,INTAKE,IN_PROGRESS',
+      waitingTasks: 'true',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+      tasks: {
+        some: {
+          tenant_id: 'tenant-1',
+          status: { in: ['WAITING_PARTS', 'WAITING_CUSTOMER'] },
+        },
+      },
+    });
+  });
+
+  it('sets no task restriction without the waiting filter', () => {
+    expect(buildWorkshopOrderListWhere('t', 's', {})).not.toHaveProperty(
+      'tasks',
+    );
+  });
+
+  it('resets the cursor chain when the waiting filter changes', () => {
+    expect(
+      workshopOrderListFilterContext({ waitingTasks: 'true' }),
+    ).not.toEqual(workshopOrderListFilterContext({}));
+  });
 });
 
 describe('workshop order search: plate and part lines (AUT-2050)', () => {

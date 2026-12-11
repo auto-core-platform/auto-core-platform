@@ -912,5 +912,6 @@
   "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": "Diese E-Mail gehört bereits einem Kunden mit anderem Namen.",
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": "Diese Bühne ist durch eine Online-Anfrage von {{customerName}} reserviert.",
   "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS": "Diese Bühne ist durch eine Online-Anfrage reserviert.",
+  "WORKSHOP_BAY_OCCUPIED": "Diese Bühne ist durch {{orderNumber}} belegt.",
   "MISSING_CREDITOR_ACCOUNT": "Beim Lieferanten fehlt das Kreditorenkonto."
 }

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList } from './cursor-list'
-import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from './workshop-order-filters'
+import { resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter, WORKSHOP_ORDER_EXACT_FILTER_MAP } from './workshop-order-filters'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { resolveListSearch } from './data-table-query'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -37,21 +37,13 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     estimateStates: queryParams.filters.find((filter) => filter.field === 'estimate_state')?.value,
     scheduledFrom: queryParams.filters.find((filter) => filter.field === 'scheduled_from')?.value,
     scheduledBefore: queryParams.filters.find((filter) => filter.field === 'scheduled_before')?.value,
+    waitingTasks: queryParams.filters.find((filter) => filter.field === 'waiting_tasks')?.value,
   }
 }
 
 function workshopOrderEpisodeKey(queryParams: DataTableQueryParams) {
-  const filters = workshopOrderListFilters(queryParams)
-  return JSON.stringify({
-    search: filters.search ?? '',
-    customerId: filters.customerId ?? '',
-    statuses: filters.statuses ?? '',
-    estimateStates: filters.estimateStates ?? '',
-    scheduledFrom: filters.scheduledFrom ?? '',
-    scheduledBefore: filters.scheduledBefore ?? '',
-    sortField: queryParams.sortField ?? '',
-    sortDirection: queryParams.sortDirection ?? '',
-  })
+  const filters = Object.fromEntries(Object.entries(workshopOrderListFilters(queryParams)).map(([key, value]) => [key, value ?? '']))
+  return JSON.stringify({ ...filters, sortField: queryParams.sortField ?? '', sortDirection: queryParams.sortDirection ?? '' })
 }
 
 function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: boolean) {
@@ -79,7 +71,10 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
  * has loaded.
  */
 export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) {
-  const queryParams = useMemo(() => resolveWorkshopOrderDays(rawQueryParams), [rawQueryParams])
+  const queryParams = useMemo(
+    () => resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(rawQueryParams)),
+    [rawQueryParams],
+  )
   const sortEligible = isWorkshopOrderCursorSort(queryParams.sortField)
   const cursorList = useWorkshopOrderCursorList(queryParams, sortEligible)
   const offsetLatched = cursorList.tableProps.scopeOffsetLatch === true

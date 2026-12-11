@@ -28,6 +28,7 @@ export type WorkshopOrderCursorQuery = {
   scheduledFrom?: string;
   scheduledBefore?: string;
   estimateStates?: string;
+  waitingTasks?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -84,5 +85,6 @@ export function workshopOrderListFilterContext(
     scheduledFrom: query.scheduledFrom ?? '',
     scheduledBefore: query.scheduledBefore ?? '',
     estimateStates: query.estimateStates ?? '',
+    waitingTasks: query.waitingTasks ?? '',
   };
 }

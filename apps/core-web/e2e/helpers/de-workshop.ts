@@ -64,6 +64,7 @@ export const DE_WORKSHOP = {
   planner: {
     page: deWorkshop.planner.page,
     createSheet: deWorkshop.planner.createSheet,
+    quickRegister: deWorkshop.planner.quickRegister,
     onlineRequest: deWorkshop.planner.onlineRequest,
     viewMode: deWorkshop.planner.viewMode,
     grid: deWorkshop.planner.grid,
