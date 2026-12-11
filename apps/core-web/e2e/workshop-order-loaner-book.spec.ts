@@ -119,6 +119,21 @@ async function openOrder(page: Page, options: Options = {}) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-vehicles/${polo.id}/last-odometer`), (route) =>
     route.fulfill(json({ odometer: null, recordedAt: null })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return-cost-preview`), (route) =>
+    route.fulfill(
+      json({
+        dailyRateCents: null,
+        plannedDays: 1,
+        actualDays: 1,
+        lateDays: 0,
+        suggestedCents: 0,
+        fuelOut: 80,
+        workshopOrderId: ORDER_ID,
+        orderInvoiced: false,
+        splitInvoicingEnabled: false,
+      }),
+    ),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(json({ data: [] }))
     state.createBody = route.request().postDataJSON() as Record<string, unknown>
@@ -239,5 +254,12 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     await actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerExtend }).click()
     await expect(page.getByRole('dialog')).toContainText(DE_WORKSHOP.loaner.extendDialog.title)
     await attach(page, testInfo, 'order-loaner-extend-dialog-de-375')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    await actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerReturn }).click()
+    await expect(page.getByRole('dialog')).toContainText(DE_WORKSHOP.loaner.returnTitle)
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    await attach(page, testInfo, 'order-loaner-return-dialog-de-375')
   })
 })

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { toast } from 'sonner'
+
 import { OrderLoanerBookDialog, type OrderLoanerBookTarget } from './OrderLoanerBookDialog'
 
 const mutateAsync = vi.fn()
@@ -29,6 +31,7 @@ const free = (id: string, name: string) => ({ vehicle: vehicle(id, name), availa
 
 describe('OrderLoanerBookDialog', () => {
   beforeEach(() => {
+    vi.mocked(toast.error).mockClear()
     mutateAsync.mockReset()
     refetch.mockReset()
     availability = { isError: false, isLoading: false, data: { data: [free('v1', 'Polo'), { vehicle: vehicle('v2', 'Golf'), available: false }] } }
@@ -45,7 +48,7 @@ describe('OrderLoanerBookDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
     fireEvent.click(screen.getByRole('button', { name: 'orderLoaner.book' }))
 
-    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     expect(mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({
         loanerVehicleId: 'v1',
@@ -59,12 +62,13 @@ describe('OrderLoanerBookDialog', () => {
 
   it('keeps the dialog open and reloads the free cars when the booking is refused', async () => {
     const onClose = vi.fn()
-    mutateAsync.mockRejectedValue(new Error('conflict'))
+    mutateAsync.mockRejectedValue(new Error('Wagen im Zeitraum nicht frei'))
     render(<OrderLoanerBookDialog target={target} onClose={onClose} />)
     fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
     fireEvent.click(screen.getByRole('button', { name: 'orderLoaner.book' }))
 
-    await waitFor(() => expect(refetch).toHaveBeenCalled())
+    await waitFor(() => expect(refetch).toHaveBeenCalledOnce())
+    expect(toast.error).toHaveBeenCalledWith('loaner.toast.bookingFailed')
     expect(onClose).not.toHaveBeenCalled()
   })
 
