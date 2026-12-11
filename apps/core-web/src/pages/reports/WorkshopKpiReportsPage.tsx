@@ -12,7 +12,9 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { dateDaysAgo, KPI_UNASSIGNED_ROW_KEY, localIsoDate, splitKpiRows } from './workshop-kpi-format'
-import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { KpiLaborSection } from './workshop-kpi-matrix-card'
+import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
 import { KpiTiles } from './workshop-kpi-summary'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -141,33 +143,74 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
   return serializeCsv([headers, ...workRows, turnoverRow, ...slowMoverRows, reportInfoRow])
 }
 
-export default function WorkshopKpiReportsPage() {
-  const { t } = useTranslation(['reports', 'common'])
-  useEffect(() => {
-    void ensureNamespaceLoaded('reports')
-  }, [])
+/** CSV of the matrix: one line per mechanic, one column per period plus the sums, for the chosen metric. */
+export function serializeWorkshopKpiMatrixCsv(report: WorkshopKpiReport, metric: KpiMatrixMetric, t: ReportsTranslate): string {
+  const matrix = buildKpiMatrix(report)
+  const total = t('workshopKpi.matrix.total')
+  const value = (sums: Parameters<typeof matrixMetricValue>[0]) => matrixMetricValue(sums, metric) ?? ''
+  return serializeCsv([
+    [t('workshopKpi.laborPerformance.columns.mechanic'), ...matrix.periods, total],
+    ...matrix.lines.map((line) => [
+      line.unassigned ? t('workshopKpi.unassignedRow.label') : (line.name ?? ''),
+      ...matrix.periods.map((period) => {
+        const cell = line.cells.get(period)
+        return cell ? value(matrixRowSums(cell)) : ''
+      }),
+      value(line.sums),
+    ]),
+    [total, ...matrix.periods.map((period) => value(matrix.columnSums.get(period) ?? { available: 0, clocked: 0, sold: 0 })), value(matrix.grand)],
+  ])
+}
 
+function kpiFilters(siteId: string, from: string, to: string, groupBy: KpiGroupBy, period: KpiPeriodMode) {
+  return { siteId, from, to, groupBy, ...(groupBy === 'mechanic' && period !== 'range' ? { period } : {}) }
+}
+
+function serializeKpiExport(report: WorkshopKpiReport, metric: KpiMatrixMetric, t: ReportsTranslate): string {
+  return isMatrixReport(report) ? serializeWorkshopKpiMatrixCsv(report, metric, t) : serializeWorkshopKpiCsv(report, t)
+}
+
+function useKpiFilterState() {
   const session = useAuthSession()
   const sites = useMySites()
   const [siteId, setSiteId] = useState('')
   const [from, setFrom] = useState(() => dateDaysAgo(29))
   const [to, setTo] = useState(() => localIsoDate(new Date()))
   const [groupBy, setGroupBy] = useState<KpiGroupBy>('mechanic')
+  const [period, setPeriod] = useState<KpiPeriodMode>('range')
+  const [matrixMetric, setMatrixMetric] = useState<KpiMatrixMetric>('utilisation')
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
-  const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
+  return { sites: sites.data ?? [], siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
+}
+
+function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatrixMetric) {
+  const { t } = useTranslation(['reports', 'common'])
+  return useCallback(() => {
+    if (!report) return
+    downloadCsv(serializeKpiExport(report, metric, t), 'workshop-kpis.csv')
+  }, [report, metric, t])
+}
+
+export default function WorkshopKpiReportsPage() {
+  const { t } = useTranslation(['reports', 'common'])
+  useEffect(() => {
+    void ensureNamespaceLoaded('reports')
+  }, [])
+
+  const state = useKpiFilterState()
+  const { siteId: selectedSiteId, from, to, groupBy, period, matrixMetric } = state
+  const sites = state.sites
+  const report = useWorkshopKpiReport(kpiFilters(selectedSiteId, from, to, groupBy, period))
   const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
-
-  const exportCsv = useCallback(() => {
-    if (!report.data) return
-    downloadCsv(serializeWorkshopKpiCsv(report.data, t), 'workshop-kpis.csv')
-  }, [report.data, t])
+  const exportCsv = useKpiCsvExport(report.data, matrixMetric)
 
   return (
     <div className={cn('space-y-6', PHONE_TOUCH_CONTROLS)}>
       <PageHeader
         className="mb-0"
         title={t('workshopKpi.pageTitle')}
+        description={t('workshopKpi.pageDescription')}
         actions={
           <Button onClick={exportCsv} disabled={!report.data}>
             <Download className="mr-2 h-4 w-4" />
@@ -176,16 +219,18 @@ export default function WorkshopKpiReportsPage() {
         }
       />
       <KpiFilters
-        sites={sites.data ?? []}
+        sites={sites}
         siteId={selectedSiteId}
         from={from}
         to={to}
         groupBy={groupBy}
+        period={period}
         compare={compare}
-        onSiteChange={setSiteId}
-        onFromChange={setFrom}
-        onToChange={setTo}
-        onGroupByChange={setGroupBy}
+        onSiteChange={state.setSiteId}
+        onFromChange={state.setFrom}
+        onToChange={state.setTo}
+        onGroupByChange={state.setGroupBy}
+        onPeriodChange={state.setPeriod}
         onCompareChange={setCompare}
       />
       {report.isError && (
@@ -196,7 +241,17 @@ export default function WorkshopKpiReportsPage() {
       <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
       <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
-      <LaborPerformanceCard report={report.data} previousReport={previousReport} isLoading={report.isLoading} missing={missingValue} />
+      <KpiLaborSection
+        groupBy={groupBy}
+        period={period}
+        report={report.data}
+        previousReport={previousReport}
+        isLoading={report.isLoading}
+        missing={missingValue}
+        metric={matrixMetric}
+        onMetricChange={state.setMatrixMetric}
+      />
+      <UnbilledWorkCard report={report.data} missing={missingValue} showLink={state.isActiveSite} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )

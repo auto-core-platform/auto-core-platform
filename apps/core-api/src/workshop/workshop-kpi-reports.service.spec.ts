@@ -50,6 +50,7 @@ function serviceForEmployeeSchedules(
     creditNote: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const service = new WorkshopKpiReportsService(
     prisma as never,
@@ -269,6 +270,7 @@ describe('WorkshopKpiReportsService', () => {
         },
       ]) },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -360,6 +362,67 @@ describe('WorkshopKpiReportsService', () => {
       sold_hours: '4.00',
       productivity_percent: '66.67',
     });
+  });
+
+  it('WHEN groupBy=mechanic and period=week THEN rows are mechanic x week and their sums match the total', async () => {
+    const invoiceFor = (id: string, date: string, mechanicId: string | null) => {
+      const labor = line('LABOR', id, '2.00');
+      return {
+        id,
+        date: new Date(date),
+        total_net: new Prisma.Decimal('40.00'),
+        workshop_order: {
+          id: `order-${id}`,
+          order_number: `A-${id}`,
+          mechanic_id: mechanicId,
+          tasks: [{ mechanic_id: null, line_items: [labor] }],
+        },
+        items: [invoiceItem('2.00', '20.00', '40.00', labor.id)],
+      };
+    };
+    const { prisma, service } = reportService({
+      employees: [{ id: 'employee-1', name: 'Alex Mechanic', is_active: true }],
+      schedules: [{
+        employee_id: 'employee-1',
+        site_id: 'site-1',
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+        days: fullWorkWeek,
+      }],
+      closedEntries: [
+        { employee_id: 'employee-1', started_at: new Date('2026-01-03T08:00:00.000Z'), ended_at: new Date('2026-01-03T12:00:00.000Z') },
+        { employee_id: 'employee-1', started_at: new Date('2026-01-13T08:00:00.000Z'), ended_at: new Date('2026-01-13T10:00:00.000Z') },
+      ],
+      invoices: [
+        invoiceFor('1', '2026-01-03T10:00:00.000Z', 'employee-1'),
+        invoiceFor('2', '2026-01-13T10:00:00.000Z', 'employee-1'),
+        invoiceFor('3', '2026-01-13T11:00:00.000Z', null),
+      ],
+    });
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-01-01', to: '2026-01-14', groupBy: 'mechanic', period: 'week',
+    });
+    const mechanicRows = report.data.filter((row) => row.mechanic_id === 'employee-1');
+    const unassignedRows = report.data.filter((row) => row.mechanic_id === null);
+
+    expect(report.meta).toMatchObject({ groupBy: 'mechanic', period: 'week' });
+    expect(mechanicRows.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(mechanicRows.map((row) => row.period)).size).toBe(mechanicRows.length);
+    expect(mechanicRows.every((row) => row.key === `employee-1:${row.period}`)).toBe(true);
+    expect(mechanicRows.filter((row) => row.sold_hours === '2.00')).toHaveLength(2);
+    expect(mechanicRows.filter((row) => row.clocked_hours === '4.00')).toHaveLength(1);
+    expect(unassignedRows).toHaveLength(1);
+    expect(unassignedRows[0]).toMatchObject({ key: expect.stringMatching(/^unassigned:/), sold_hours: '2.00' });
+    const sum = (field: 'sold_hours' | 'clocked_hours' | 'available_hours') =>
+      report.data.reduce((total, row) => total + Number(row[field]), 0).toFixed(2);
+    expect(sum('sold_hours')).toBe(report.totals.sold_hours);
+    expect(sum('clocked_hours')).toBe(report.totals.clocked_hours);
+    expect(sum('available_hours')).toBe(report.totals.available_hours);
+    expect(prisma.invoice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ workshop_order: { is: { tenant_id: 'tenant-1', site_id: 'site-1' } } }),
+      }),
+    );
   });
 
   it('forbids TECH before reading the requested site', async () => {
@@ -489,6 +552,7 @@ type ReportFixture = {
   openEntries?: unknown[];
   invoices?: unknown[];
   creditNotes?: unknown[];
+  unbilledOrders?: unknown[];
 };
 
 function openEntry(employeeId: string, startedAt: string) {
@@ -539,6 +603,9 @@ function reportService(fixture: ReportFixture) {
     },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+    workshopOrder: {
+      findMany: jest.fn().mockResolvedValue(fixture.unbilledOrders ?? []),
+    },
   };
   const service = new WorkshopKpiReportsService(
     prisma as never,
@@ -593,6 +660,12 @@ function invoiceItem(
   };
 }
 
+const emptyUnbilledWork = {
+  order_count: 0,
+  labor_hours: '0.00',
+  estimated_net: '0.00',
+};
+
 const emptyPartsTurnover = {
   issued_cost: '0.00',
   workshop_issued_cost: '0.00',
@@ -631,6 +704,58 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     site_id: siteId,
     effective_from: new Date('2026-01-01T00:00:00.000Z'),
     days: fullWorkWeek,
+  });
+
+  it('reports completed, not yet invoiced orders with labor hours and net estimate (AUT-1983)', async () => {
+    const line = (type: string, quantity: string, unit_price: string) => ({
+      type,
+      quantity: new Prisma.Decimal(quantity),
+      unit_price: new Prisma.Decimal(unit_price),
+    });
+    const { prisma, service } = reportService({
+      unbilledOrders: [
+        {
+          tasks: [
+            { line_items: [line('LABOR', '0.70', '100.00'), line('PART', '2.000', '12.50')] },
+            { line_items: [line('LABOR', '0.20', '100.00')] },
+          ],
+        },
+      ],
+    });
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-01-01', to: '2026-01-31', groupBy: 'mechanic',
+    });
+
+    expect(report.unbilled_work).toEqual({ order_count: 1, labor_hours: '0.90', estimated_net: '115.00' });
+    const orderQuery = prisma.workshopOrder.findMany.mock.calls[0][0] as {
+      select: { tasks: { select: { line_items: { where: unknown } } } };
+    };
+    expect(orderQuery.select.tasks.select.line_items.where).toEqual({
+      tenant_id: 'tenant-1',
+      OR: [{ part_execution_status: null }, { part_execution_status: { not: 'CANCELLED' } }],
+    });
+    expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          status: 'COMPLETED',
+          invoices: { none: { tenant_id: 'tenant-1' } },
+          updatedAt: { lt: new Date('2026-02-01T00:00:00.000Z') },
+        }),
+      }),
+    );
+  });
+
+  it('reports zero unbilled work when nothing is waiting for an invoice (AUT-1983)', async () => {
+    const { service } = reportService({});
+
+    const report = await service.getReport({
+      siteId: 'site-1', from: '2026-01-01', to: '2026-01-31', groupBy: 'mechanic',
+    });
+
+    expect(report.unbilled_work).toEqual({ order_count: 0, labor_hours: '0.00', estimated_net: '0.00' });
   });
 
   it('forbids a request without an authenticated role', async () => {
@@ -794,6 +919,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         closed_orders: 1, average_net_revenue_per_order: '170.00', effective_hourly_rate: '56.00', revenue_per_clocked_hour: '25.45', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      unbilled_work: emptyUnbilledWork,
       open_labor_entries: [
         {
           id: 'open-m1', period: '2026-W06', mechanic_id: 'm1', mechanic_name: 'Mechanic One', started_at: '2026-02-02T23:30:00.000Z',
@@ -1133,6 +1259,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         closed_orders: 2, average_net_revenue_per_order: '172.50', effective_hourly_rate: '27.00', revenue_per_clocked_hour: '54.00', open_labor_entry_count: 1,
       },
       parts_turnover: emptyPartsTurnover,
+      unbilled_work: emptyUnbilledWork,
       open_labor_entries: [
         {
           id: 'open-m2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', started_at: '2026-03-02T09:00:00.000Z',

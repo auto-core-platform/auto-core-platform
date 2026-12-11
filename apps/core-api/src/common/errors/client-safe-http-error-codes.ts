@@ -102,6 +102,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_BOOKING_OVERLAP',
   'LOANER_RETURN_BEFORE_HANDOVER',
   'LOANER_ODOMETER_IN_INVALID',
+  'LOANER_ODOMETER_OUT_BELOW_LAST',
+  'LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED',
   'LOANER_FEE_REASON_REQUIRED',
   'LOANER_ALREADY_RETURNED',
   'LOANER_INVALID_HANDOVER_STATE',
@@ -111,6 +113,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'LOANER_FLEET_NOT_BOOKABLE',
   'LOANER_VEHICLE_CUSTOMER_OWNED',
   'LOANER_VEHICLE_OVERDUE',
+  'LOANER_ORDER_CUSTOMER_MISMATCH',
+  'LOANER_ORDER_NOT_OPEN',
   'PLATFORM_TENANT_SELF_DEACTIVATION_FORBIDDEN',
   'PLATFORM_TENANT_SLUG_TAKEN',
   // AUT-1505: the login screen explains a deactivated tenant.
@@ -962,6 +966,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   // Names the booked period (dd.MM.yyyy HH:mm) and the lowest valid return odometer.
   LOANER_BOOKING_OVERLAP: ['bookedFrom', 'bookedTo'],
   LOANER_ODOMETER_IN_INVALID: ['minOdometer'],
+  LOANER_ODOMETER_OUT_BELOW_LAST: ['minOdometer'],
+  LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED: ['lastOdometer'],
   // Names the customer holding the vehicle that cannot join the loaner fleet.
   LOANER_VEHICLE_CUSTOMER_OWNED: ['ownerName'],
   LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],

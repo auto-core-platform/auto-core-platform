@@ -14,6 +14,7 @@ function bookingRow(orderId: string | null) {
   return {
     id: 'b-1',
     loaner_vehicle_id: 'lv-1',
+    loaner_vehicle: { vehicle_id: 'v-1' },
     workshop_order_id: orderId,
     customer_id: 'c-1',
     planned_from: new Date('2026-10-10T08:00:00.000Z'),
@@ -43,7 +44,9 @@ function setup(options: {
 }) {
   const lineCreate = jest.fn().mockResolvedValue({});
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+  const vehicleUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
+    vehicle: { updateMany: vehicleUpdateMany },
     loanerBooking: {
       updateMany,
       findFirstOrThrow: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
@@ -84,7 +87,7 @@ function setup(options: {
     { getSiteId: jest.fn().mockResolvedValue('s-1') } as never,
     { assertWriteAccess: options.assertWriteAccess ?? jest.fn() } as never,
   );
-  return { service, lineCreate, updateMany, prisma };
+  return { service, lineCreate, updateMany, vehicleUpdateMany, prisma };
 }
 
 describe('LoanerVehiclesService.returnBooking fee', () => {
@@ -107,6 +110,15 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     });
     expect(Number(data.quantity)).toBe(3);
     expect(Number(data.unit_price)).toBe(39);
+  });
+
+  it('advances the vehicle mileage to the return reading in the same transaction', async () => {
+    const { service, vehicleUpdateMany } = setup({ orderId: null });
+    await service.returnBooking('b-1', dto);
+    expect(vehicleUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'v-1', tenant_id: 't-1' },
+      data: { mileage: 200 },
+    });
   });
 
   it('books an adjusted amount as one line with the reason', async () => {

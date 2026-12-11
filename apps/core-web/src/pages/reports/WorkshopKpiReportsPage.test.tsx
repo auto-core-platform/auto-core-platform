@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { useMySites } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
 import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
-import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv } from './WorkshopKpiReportsPage'
+import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
+import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -31,6 +32,7 @@ const reportData: WorkshopKpiReport = {
     unvalued_stock_item_count: 0,
     slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
   },
+  unbilled_work: { order_count: 1, labor_hours: '0.90', estimated_net: '115.00' },
   open_labor_entries: [],
 }
 
@@ -43,6 +45,29 @@ describe('WorkshopKpiReportsPage', () => {
     expect(screen.getAllByText(deReports.workshopKpi.laborPerformance.empty)).not.toHaveLength(0)
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
     expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+  })
+
+  it('shows the page description, renamed column and a hint per KPI column', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /Gestempelt \(Aufträge\)/ })).toBeInTheDocument()
+    expect(screen.queryByText('Gebucht')).not.toBeInTheDocument()
+    for (const key of ['available', 'clocked', 'sold', 'utilisation', 'productivity', 'avgNetPerOrder', 'openTimes', 'turnover']) {
+      expect(screen.getByTestId(`kpi-hint-${key}`)).toBeInTheDocument()
+    }
+    for (const key of ['utilisation', 'productivity', 'sold', 'laborNet', 'orders']) {
+      expect(screen.getByTestId(`kpi-tile-${key}-hint`)).toBeInTheDocument()
+    }
+    expect(screen.getByTestId('kpi-cards-hint')).toBeInTheDocument()
+  })
+
+  it('exports the renamed clocked-hours CSV header', () => {
+    const csv = serializeWorkshopKpiCsv(reportData, reportsT)
+    expect(csv).toContain('Gestempelte Stunden (Aufträge)')
+    expect(csv).not.toContain('Gebuchte Stunden')
   })
 
   it('formats displayed percentages in German and exports matching decimal-point values', () => {
@@ -215,6 +240,40 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
   })
 })
 
+describe('WorkshopKpiReportsPage unbilled work (AUT-1983)', () => {
+  function mockReport(data: WorkshopKpiReport | undefined) {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+  }
+
+  it('WHEN one completed order is not invoiced THEN count, hours and net estimate show with a link to the invoice backlog', () => {
+    mockReport(reportData)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-unbilled-work')
+    expect(within(card).getByText(deReports.workshopKpi.unbilledWork.title)).toBeInTheDocument()
+    expect(within(card).getByTestId('kpi-unbilled-work-summary').textContent).toMatch(/^1 Auftrag · 0,90 h · ca\. .*115,00 netto$/)
+    expect(within(card).getByRole('link', { name: deReports.workshopKpi.unbilledWork.link })).toHaveAttribute('href', '/sales/invoices')
+  })
+
+  it('WHEN the report site differs from the active site THEN the card has no link', () => {
+    render(<MemoryRouter><UnbilledWorkCard report={reportData} missing="—" showLink={false} /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-unbilled-work-summary')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('WHEN nothing is waiting for an invoice THEN the empty text shows and there is no link', () => {
+    mockReport({ ...reportData, unbilled_work: { order_count: 0, labor_hours: '0.00', estimated_net: '0.00' } })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-unbilled-work')
+    expect(within(card).getByText(deReports.workshopKpi.unbilledWork.empty)).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
+  })
+})
+
 describe('WorkshopKpiReportsPage tiles and cards (AUT-1977)', () => {
   it('WHEN the report is loaded THEN the five core tiles show the totals', () => {
     mockReport({ isLoading: false, isError: false, data: reportData })
@@ -294,13 +353,13 @@ describe('KPI period on screen', () => {
     expect(deReports.workshopKpi.pageTitle).toBe('Werkstatt-KPIs')
   })
 
-  it('WHEN WorkshopKpiReportsPage renders THEN no subtitle sits under the page title and KPI footnote is compact', () => {
+  it('WHEN WorkshopKpiReportsPage renders THEN the page description sits under the title and KPI footnote is compact', () => {
     vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
     vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
     vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: reportData } as never)
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    expect(screen.queryByText(deReports.workshopKpi.pageDescription)).not.toBeInTheDocument()
+    expect(screen.getByText(deReports.workshopKpi.pageDescription)).toBeInTheDocument()
     expect(screen.getByText('Zeitzone: Europe/Vienna · 0 ohne Standort')).toBeInTheDocument()
   })
 })
@@ -340,5 +399,43 @@ describe('KPI period grouping (AUT-1971)', () => {
     expect(csv).not.toContain('Summe Zeitraum')
     expect(csv).toContain('2026-11;')
     expect(csv).toContain('251.00')
+  })
+})
+
+describe('KPI mechanic x period matrix (AUT-1981)', () => {
+  const cell = (id: string | null, name: string | null, period: string, available: string, clocked: string, sold: string): WorkshopKpiReportRow => ({
+    ...row, key: `${id ?? 'unassigned'}:${period}`, period, mechanic_id: id, mechanic_name: name,
+    available_hours: available, clocked_hours: clocked, sold_hours: sold,
+    utilisation_percent: (Number(clocked) / Number(available) * 100).toFixed(2), productivity_percent: '80.00',
+  })
+  const matrixData: WorkshopKpiReport = {
+    ...reportData,
+    meta: { ...reportData.meta, period: 'week' },
+    data: [
+      cell('m1', 'Müller', '2026-W01', '40.00', '30.00', '24.00'),
+      cell('m1', 'Müller', '2026-W02', '40.00', '20.00', '16.00'),
+      cell('m2', 'Weber', '2026-W01', '40.00', '40.00', '40.00'),
+    ],
+    totals: { ...reportData.totals, available_hours: '120.00', clocked_hours: '90.00', sold_hours: '80.00' },
+  }
+
+  it('WHEN rows are split per week THEN the matrix shows one metric with row, column and grand sums', () => {
+    mockReport({ isLoading: false, isError: false, data: matrixData })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    // The mock returns the matrix report; the page switches on the chosen period.
+    fireEvent.click(screen.getByRole('combobox', { name: deReports.workshopKpi.matrix.period }))
+    fireEvent.click(screen.getByRole('option', { name: deReports.workshopKpi.matrix.periodOptions.week }))
+    expect(screen.getByTestId('kpi-matrix')).toBeInTheDocument()
+    expect(screen.getAllByTestId('kpi-matrix-row-sum').map((node) => node.textContent)).toEqual(['62,50 %', '100,00 %'])
+    expect(screen.getAllByTestId('kpi-matrix-column-sum').map((node) => node.textContent)).toEqual(['87,50 %', '50,00 %'])
+    expect(screen.getByTestId('kpi-matrix-grand-sum')).toHaveTextContent('75,00 %')
+  })
+
+  it('WHEN the matrix is exported THEN the CSV has a column per period and the sums for the metric', () => {
+    const csv = serializeWorkshopKpiMatrixCsv(matrixData, 'sold', reportsT).split('\r\n')
+    expect(csv[0]).toBe('Mechaniker;2026-W01;2026-W02;Summe')
+    expect(csv[1]).toBe('Müller;24.00;16.00;40.00')
+    expect(csv[2]).toBe('Weber;40.00;;40.00')
+    expect(csv[3]).toBe('Summe;64.00;16.00;80.00')
   })
 })

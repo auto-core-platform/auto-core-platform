@@ -31,6 +31,16 @@ export class WorkshopKpiReportQueryDto {
   @IsOptional()
   @IsIn(['mechanic', 'week', 'month'])
   groupBy: 'mechanic' | 'week' | 'month' = 'mechanic';
+
+  @ApiPropertyOptional({
+    enum: ['range', 'week', 'month'],
+    default: 'range',
+    description:
+      'With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.',
+  })
+  @IsOptional()
+  @IsIn(['range', 'week', 'month'])
+  period?: 'range' | 'week' | 'month';
 }
 
 export class WorkshopKpiReportRowDto {
@@ -90,6 +100,14 @@ export class WorkshopKpiPartsTurnoverDto {
   slow_movers!: WorkshopKpiSlowMoverDto[];
 }
 
+export class WorkshopKpiUnbilledWorkDto {
+  @ApiProperty() order_count!: number;
+  @ApiProperty({ description: 'Labor hours on the orders, 2 decimals.' })
+  labor_hours!: string;
+  @ApiProperty({ description: 'Estimated net value of all order lines.' })
+  estimated_net!: string;
+}
+
 export class WorkshopKpiUnassignedOrderDto {
   @ApiProperty() id!: string;
   @ApiProperty() order_number!: string;
@@ -106,6 +124,7 @@ export class WorkshopKpiReportMetaDto {
   effective_to!: string;
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
+  @ApiPropertyOptional({ enum: ['range', 'week', 'month'] }) period?: string;
   @ApiProperty() unassigned_mechanic_count!: number;
   @ApiProperty({
     type: [WorkshopKpiUnassignedOrderDto],
@@ -141,4 +160,10 @@ export class WorkshopKpiReportResponseDto {
       'Labor entries without end that started before the range end, including entries started before `from`.',
   })
   open_labor_entries!: WorkshopKpiOpenLaborEntryDto[];
+  @ApiProperty({
+    type: WorkshopKpiUnbilledWorkDto,
+    description:
+      'Completed, not yet invoiced orders of the site up to the end of the range.',
+  })
+  unbilled_work!: WorkshopKpiUnbilledWorkDto;
 }

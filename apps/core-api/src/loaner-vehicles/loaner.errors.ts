@@ -12,6 +12,10 @@ import {
   LOANER_FORBIDDEN_WRITE,
   LOANER_INVALID_HANDOVER_STATE,
   LOANER_ODOMETER_IN_INVALID,
+  LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
+  LOANER_ODOMETER_OUT_BELOW_LAST,
+  LOANER_ORDER_CUSTOMER_MISMATCH,
+  LOANER_ORDER_NOT_OPEN,
   LOANER_RETURN_BEFORE_HANDOVER,
   LOANER_VEHICLE_CUSTOMER_OWNED,
   LOANER_VEHICLE_ON_LOAN,
@@ -102,6 +106,28 @@ export function loanerOdometerInInvalidException(
   });
 }
 
+export function loanerOdometerOutBelowLastException(
+  lastOdometer: number,
+): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ODOMETER_OUT_BELOW_LAST,
+    message:
+      'Handover odometer must not be below the last known odometer of the vehicle.',
+    minOdometer: String(lastOdometer),
+  });
+}
+
+export function loanerOdometerJumpConfirmRequiredException(
+  lastOdometer: number,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
+    message:
+      'Handover odometer is far above the last known odometer; confirm to proceed.',
+    lastOdometer: String(lastOdometer),
+  });
+}
+
 export function loanerAlreadyReturnedException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_ALREADY_RETURNED,
@@ -166,5 +192,19 @@ export function loanerFeeReasonRequiredException(): BadRequestException {
     code: LOANER_FEE_REASON_REQUIRED,
     message:
       'A reason is required when the proposed loaner cost is changed or not charged to the customer.',
+  });
+}
+
+export function loanerOrderCustomerMismatchException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ORDER_CUSTOMER_MISMATCH,
+    message: 'This workshop order belongs to a different customer.',
+  });
+}
+
+export function loanerOrderNotOpenException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ORDER_NOT_OPEN,
+    message: 'This workshop order is already completed, invoiced or cancelled.',
   });
 }

@@ -11295,6 +11295,21 @@
             }
           },
           {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
             "name": "siteId",
             "required": true,
             "in": "query",
@@ -12937,6 +12952,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/last-odometer": {
+      "get": {
+        "operationId": "LoanerVehiclesController_lastOdometer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerLastOdometerResponseDto"
                 }
               }
             }
@@ -46061,6 +46106,14 @@
               "month"
             ]
           },
+          "period": {
+            "type": "string",
+            "enum": [
+              "range",
+              "week",
+              "month"
+            ]
+          },
           "unassigned_mechanic_count": {
             "type": "number"
           },
@@ -46200,6 +46253,27 @@
           "order_number"
         ]
       },
+      "WorkshopKpiUnbilledWorkDto": {
+        "type": "object",
+        "properties": {
+          "order_count": {
+            "type": "number"
+          },
+          "labor_hours": {
+            "type": "string",
+            "description": "Labor hours on the orders, 2 decimals."
+          },
+          "estimated_net": {
+            "type": "string",
+            "description": "Estimated net value of all order lines."
+          }
+        },
+        "required": [
+          "order_count",
+          "labor_hours",
+          "estimated_net"
+        ]
+      },
       "WorkshopKpiReportResponseDto": {
         "type": "object",
         "properties": {
@@ -46224,6 +46298,14 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopKpiOpenLaborEntryDto"
             }
+          },
+          "unbilled_work": {
+            "description": "Completed, not yet invoiced orders of the site up to the end of the range.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopKpiUnbilledWorkDto"
+              }
+            ]
           }
         },
         "required": [
@@ -46231,7 +46313,8 @@
           "meta",
           "totals",
           "parts_turnover",
-          "open_labor_entries"
+          "open_labor_entries",
+          "unbilled_work"
         ]
       },
       "WorkshopMechanicFindingMediaDto": {
@@ -48740,6 +48823,24 @@
           "to"
         ]
       },
+      "LoanerLastOdometerResponseDto": {
+        "type": "object",
+        "properties": {
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "recordedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "When the last return recorded this reading; null if it comes from the vehicle record only."
+          }
+        },
+        "required": [
+          "odometer",
+          "recordedAt"
+        ]
+      },
       "CreateLoanerVehicleDto": {
         "type": "object",
         "properties": {
@@ -49197,6 +49298,10 @@
         "properties": {
           "odometerOut": {
             "type": "number"
+          },
+          "confirmOdometerJump": {
+            "type": "boolean",
+            "description": "Confirms a reading far above the last known odometer of the vehicle."
           },
           "fuelOut": {
             "type": "number",
