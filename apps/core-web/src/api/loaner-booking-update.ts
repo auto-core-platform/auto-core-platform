@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
-import { LOANER_BOOKINGS_API, loanerKeys, type LoanerBooking } from './loaner-vehicles'
+import { invalidateLoanerBooking, LOANER_BOOKINGS_API, type LoanerBooking } from './loaner-vehicles'
 import { workshopKeys } from './workshop'
 
 export type UpdateLoanerBookingPayload = {
@@ -26,8 +26,7 @@ export function useUpdateLoanerBooking() {
       })
     },
     onSuccess: (booking) => {
-      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
-      queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
+      invalidateLoanerBooking(queryClient, booking)
       queryClient.invalidateQueries({ queryKey: workshopKeys.all })
     },
   })

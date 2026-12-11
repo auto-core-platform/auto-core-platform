@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { toLocalDateTimeInput } from './loaner-datetime'
-import { readOverlapConflict, type OverlapConflict } from './loaner-overlap-conflict'
+import { LoanerOverlapAlert, readOverlapConflict, type OverlapConflict } from './loaner-overlap-conflict'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -93,15 +93,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
               </Button>
             ) : null}
           </DialogFooter>
-          {conflict ? (
-            <p role='alert' className='text-base md:text-sm text-destructive'>
-              {t('loaner.extendDialog.conflict', {
-                customer: conflict.customerLabel,
-                from: formatDateTime(conflict.plannedFrom),
-                to: formatDateTime(conflict.plannedTo),
-              })}
-            </p>
-          ) : null}
+          {conflict ? <LoanerOverlapAlert conflict={conflict} /> : null}
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>

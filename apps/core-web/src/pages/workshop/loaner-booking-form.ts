@@ -20,3 +20,20 @@ export function previewBookingNote(note: string): string | null {
   const lastSpace = cut.lastIndexOf(' ')
   return `${(lastSpace > BOOKING_NOTE_PREVIEW_LENGTH / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
 }
+
+export type BookingFormInput = {
+  creatingWithoutVehicle: boolean
+  customerId: string | undefined
+  plannedFrom: string
+  plannedTo: string
+}
+
+export type BookingFormProblem = 'noVehicle' | 'noCustomer' | 'badRange'
+
+/** The first problem that blocks saving, or null when the form can be sent. */
+export function bookingFormError(input: BookingFormInput): BookingFormProblem | null {
+  if (input.creatingWithoutVehicle) return 'noVehicle'
+  if (!input.customerId) return 'noCustomer'
+  if (!isValidBookingRange(input.plannedFrom, input.plannedTo)) return 'badRange'
+  return null
+}
