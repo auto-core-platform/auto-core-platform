@@ -63,8 +63,9 @@ Release consistency rule:
 ### ElevenLabs demo agent
 
 Store the ElevenLabs API key as a version of `acp-core-api-elevenlabs-api-key`
-in the `auto-core-platform` project. Local users who pull it need Secret Manager
-Secret Accessor on that secret. Keep the key in the backend environment.
+in `auto-core-platform-vande`, the project that hosts the QA/demo API.
+Local users who pull it need Secret Manager Secret Accessor on that secret.
+Keep the key in the backend environment.
 
 To include the key in a local pull, add this entry to `secrets` in the `core-api`
 target of your ignored `secrets/gsm-mapping.json`.
@@ -72,7 +73,7 @@ target of your ignored `secrets/gsm-mapping.json`.
 ```json
 "ELEVENLABS_API_KEY": {
   "name": "acp-core-api-elevenlabs-api-key",
-  "projectId": "auto-core-platform"
+  "projectId": "auto-core-platform-vande"
 }
 ```
 
