@@ -50,6 +50,7 @@ type Mock = {
   forceUncounted: boolean
   preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number } | 'fail'
   recounts: string[][]
+  cancelBodies: unknown[]
 }
 
 async function setRole(page: Page, role: string) {
@@ -70,6 +71,14 @@ function collectFlowErrors(page: Page) {
   return { errors }
 }
 
+/** Opens the cancel dialog from the page button and confirms with a reason. */
+async function cancelWithReason(page: Page, reason: string) {
+  await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(T.cancelConfirm.reasonLabel).fill(reason)
+  await dialog.getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+}
+
 async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
@@ -85,6 +94,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
     forceUncounted: false,
     preview: options.preview ?? { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
     recounts: [],
+    cancelBodies: [],
   }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await ensureDefaultScopeContextHandshake(page)
@@ -130,7 +140,11 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { bloc
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines: BLOCKED_LINES }, 422))
       }
       mock.count = countIn('POSTED')
-    } else if (key === `POST /${COUNT_ID}/cancel`) mock.count = countIn('CANCELLED')
+    } else if (key === `POST /${COUNT_ID}/cancel`) {
+      const body = request.postDataJSON() as { reason?: string } | null
+      mock.cancelBodies.push(body)
+      mock.count = countIn('CANCELLED', { cancelReason: body?.reason ?? null })
+    }
     else if (key.startsWith(`POST /${COUNT_ID}/lines/`)) {
       const quantity = String((request.postDataJSON() as { quantity: number }).quantity)
       const lines = mock.count.lines.map((l) =>
@@ -404,13 +418,50 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
   test('Scenario 4: a back-office user without stock.adjust does not see Buchen', async ({ page }, testInfo) => {
     await setRole(page, 'SALES')
     await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
     await mockCounts(page, countIn('COMPLETED'))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
 
     await expect(page.getByRole('heading', { name: 'IV-2026-0001' })).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: T.actions.cancel, exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: T.actions.cancel, exact: true })).toHaveCount(0)
+    expect(flow.errors).toEqual([])
     await attach(page, testInfo, 'inventory-count-no-post-without-adjust-de-1280')
+  })
+
+  test('AUT-2121: a completed count is cancelled by stock.adjust only, with its reason shown', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const mock = await mockCounts(page, countIn('COMPLETED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await cancelWithReason(page, 'Falscher Standort gezählt')
+
+    await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
+    await expect(page.getByTestId('inventory-count-cancel-reason')).toHaveText(`${T.detail.cancelReason}: Falscher Standort gezählt`)
+    expect(mock.cancelBodies).toEqual([{ reason: 'Falscher Standort gezählt' }])
+    expect(flow.errors).toEqual([])
+    await attach(page, testInfo, 'inventory-count-completed-cancelled-by-admin-de-1280')
+  })
+
+  test('AUT-2121: a counter cancels before review; the reason is mandatory', async ({ page }, testInfo) => {
+    await setRole(page, 'SALES')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const flow = collectFlowErrors(page)
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
+    await attach(page, testInfo, 'inventory-count-counting-cancel-visible-for-counter-de-1280')
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+    await expect(dialog.getByRole('alert')).toHaveText(T.cancelConfirm.reasonRequired)
+    expect(mock.cancelBodies).toEqual([])
+    await attach(page, testInfo, 'inventory-count-cancel-reason-required-de-1280')
+
+    await dialog.getByLabel(T.cancelConfirm.reasonLabel).fill('Zählung doppelt angelegt')
+    await dialog.getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+    await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
+    expect(mock.cancelBodies).toEqual([{ reason: 'Zählung doppelt angelegt' }])
+    expect(flow.errors).toEqual([])
   })
 
   test('anti-criterion: completing a count does not post it', async ({ page }, testInfo) => {
@@ -598,8 +649,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.setViewportSize({ width: 1280, height: 800 })
     const mock = await mockCounts(page, countIn('COUNTING'))
     await page.goto(`/inventory-counts/${COUNT_ID}`)
-    await page.getByRole('button', { name: T.actions.cancel, exact: true }).click()
-    await page.getByRole('alertdialog').getByRole('button', { name: T.cancelConfirm.confirm, exact: true }).click()
+    await cancelWithReason(page, 'Zählung verworfen')
 
     await expect(page.getByText(DE_STATUS.CANCELLED, { exact: true })).toBeVisible()
     expect(mock.calls).toContain(`POST /${COUNT_ID}/cancel`)

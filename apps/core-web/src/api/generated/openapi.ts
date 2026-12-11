@@ -18289,6 +18289,7 @@ export interface components {
             completedAt?: string | null;
             postedAt?: string | null;
             cancelledAt?: string | null;
+            cancelReason?: string | null;
             createdAt: string;
             lineCount: number;
             countedLineCount: number;
@@ -18345,6 +18346,10 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+        };
+        CancelInventoryCountDto: {
+            /** @description Why the count is cancelled; kept on the count and in the audit trail. */
+            reason: string;
         };
         PlatformTenantOnboardingStepsDto: {
             adminInvited: boolean;
@@ -34617,7 +34622,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

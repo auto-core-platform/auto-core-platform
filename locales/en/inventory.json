@@ -433,7 +433,8 @@
         "AVG": "Avg cost",
         "LAST_EK": "Last cost",
         "MANUAL": "Manual"
-      }
+      },
+      "cancelReason": "Cancellation reason"
     },
     "post": {
       "title": "Post differences",
@@ -475,8 +476,12 @@
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",
-      "description": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake"
+      "discardInfo": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "back": "Back",
+      "hintLabel": "Cancel hint"
     }
   },
   "stockTransfers": {

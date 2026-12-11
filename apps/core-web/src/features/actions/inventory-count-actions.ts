@@ -30,12 +30,22 @@ export type InventoryCountDetailContext = {
   run: (action: InventoryCountAction) => void
   openComplete: () => void
   openPost: () => void
+  openCancel: () => void
   print: () => void
 }
 
-const CANCELLABLE: readonly InventoryCountStatus[] = ['DRAFT', 'OPEN', 'COUNTING', 'COMPLETED']
+/** Before review: a counter (`stock.count`) may cancel. A completed count waits for `stock.adjust` (server checks again). */
+/** Shared by both cancel actions; the dialog asks for the mandatory reason. */
+const CANCEL_ACTION = {
+  kind: 'dialog',
+  icon: Ban,
+  destructive: false,
+  run: (_count: InventoryCount, context: InventoryCountDetailContext) => context.openCancel(),
+} as const
 
-/** Status moves of a count. Open and cancel need `stock.count`; complete and post need `stock.adjust` (the server checks again). */
+const CANCELLABLE: readonly InventoryCountStatus[] = ['DRAFT', 'OPEN', 'COUNTING']
+
+/** Status moves of a count. Open and cancel (before review) need `stock.count`; complete, post and cancelling a completed count need `stock.adjust` (the server checks again). */
 export function createInventoryCountDetailActions(
   t: TFunction<'inventory'>,
 ): EntityActionDefinition<InventoryCount, InventoryCountDetailContext>[] {
@@ -77,19 +87,18 @@ export function createInventoryCountDetailActions(
       run: (_count, context) => context.print(),
     },
     {
+      ...CANCEL_ACTION,
       id: ENTITY_ACTION_IDS.inventoryCountCancel,
-      kind: 'run',
       label: t('inventoryCounts.actions.cancel'),
-      icon: Ban,
-      destructive: true,
-      confirm: {
-        title: t('inventoryCounts.cancelConfirm.title'),
-        description: t('inventoryCounts.cancelConfirm.description'),
-        confirmLabel: t('inventoryCounts.cancelConfirm.confirm'),
-      },
       isAllowed: (access) => can(access, 'stock.count'),
       isEnabled: (count) => CANCELLABLE.includes(count.status),
-      run: (_count, context) => context.run('cancel'),
+    },
+    {
+      ...CANCEL_ACTION,
+      id: ENTITY_ACTION_IDS.inventoryCountCancelCompleted,
+      label: t('inventoryCounts.actions.cancel'),
+      isAllowed: (access) => can(access, 'stock.adjust'),
+      isEnabled: (count) => count.status === 'COMPLETED',
     },
   ]
 }

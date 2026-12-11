@@ -83,6 +83,7 @@ describe('Inventory count (e2e)', () => {
     const res = await http()
       .post(`/api/inventory-counts/${id}/${action}`)
       .set('Authorization', authorization)
+      .send(action === 'cancel' ? { reason: 'Test cancel' } : undefined)
       .expect(expected);
     return res.body as CountBody;
   }
@@ -466,6 +467,103 @@ describe('Inventory count (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect((detail.body as CountBody).status).toBe('COMPLETED');
+  });
+
+  it('AUT-2121: SALES cannot cancel a COMPLETED count, can cancel before review; stock.adjust can cancel it', async () => {
+    const completed = await countedAndCompleted(8);
+    const sales = await memberBearer(TenantMemberRole.SALES);
+    const refused = await http()
+      .post(`/api/inventory-counts/${completed.id}/cancel`)
+      .set('Authorization', sales)
+      .send({ reason: 'Zählung verworfen' })
+      .expect(403);
+    expect((refused.body as { message: string }).message).toBe(
+      'Only users who may post stock adjustments can cancel a completed stocktake.',
+    );
+    const stillCompleted = await http()
+      .get(`/api/inventory-counts/${completed.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((stillCompleted.body as CountBody).status).toBe('COMPLETED');
+    const cancelled = await http()
+      .post(`/api/inventory-counts/${completed.id}/cancel`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ reason: '  Falscher Standort gezählt  ' })
+      .expect(200);
+    const cancelledBody = cancelled.body as CountBody & {
+      cancelReason: string | null;
+    };
+    expect(cancelledBody.status).toBe('CANCELLED');
+    expect(cancelledBody.cancelReason).toBe('Falscher Standort gezählt');
+    const audit = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).auditLog.findFirst({
+      where: {
+        entity_type: 'INVENTORY_COUNT',
+        entity_id: completed.id,
+        source: 'inventory_count.cancel',
+      },
+    });
+    expect(audit?.after).toMatchObject({ reason: 'Falscher Standort gezählt' });
+
+    const draft = await createCount({}, sales);
+    expect((await act(draft.id, 'cancel', 200, sales)).status).toBe(
+      'CANCELLED',
+    );
+  });
+
+  it('AUT-2121: cancel needs a non-blank reason and changes nothing without it', async () => {
+    const created = await createCount();
+    for (const body of [{}, { reason: '   ' }, { reason: 'x'.repeat(501) }]) {
+      await http()
+        .post(`/api/inventory-counts/${created.id}/cancel`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body)
+        .expect(400);
+    }
+    const detail = await http()
+      .get(`/api/inventory-counts/${created.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect((detail.body as CountBody).status).toBe('DRAFT');
+  });
+
+  it('AUT-2121: a stock.adjust user cannot cancel a COMPLETED count of another site', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const mainSite = await tenantPrisma.site.findFirstOrThrow({
+      where: { id: siteId },
+    });
+    const otherSite = await tenantPrisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'OTHER-2121',
+        name: 'Other site',
+        timezone: mainSite.timezone,
+        holiday_country_iso: mainSite.holiday_country_iso,
+        is_active: true,
+      },
+    });
+    const foreign = await tenantPrisma.inventoryCount.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: otherSite.id,
+        count_number: 'IV-OTHER-2121',
+        scope: 'SITE',
+        effective_date: new Date(isoDaysFromNow(0)),
+        status: 'COMPLETED',
+      },
+    });
+    await act(foreign.id, 'cancel', 404);
+    const after = await tenantPrisma.inventoryCount.findFirstOrThrow({
+      where: { id: foreign.id },
+    });
+    expect([after.status, after.version, after.cancel_reason]).toEqual([
+      'COMPLETED',
+      1,
+      null,
+    ]);
   });
 
   it('scenario 5: only stock.adjust roles complete and post; SALES counts, TECH cannot', async () => {

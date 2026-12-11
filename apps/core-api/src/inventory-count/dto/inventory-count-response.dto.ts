@@ -97,6 +97,8 @@ export class InventoryCountResponseDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) cancelledAt!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) cancelReason!:
+    string | null;
   @ApiProperty() createdAt!: string;
   @ApiProperty() lineCount!: number;
   @ApiProperty() countedLineCount!: number;

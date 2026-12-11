@@ -136,6 +136,7 @@ export function serializeInventoryCount(
     completedAt: count.completed_at?.toISOString() ?? null,
     postedAt: count.posted_at?.toISOString() ?? null,
     cancelledAt: count.cancelled_at?.toISOString() ?? null,
+    cancelReason: count.cancel_reason,
     createdAt: count.createdAt.toISOString(),
     lineCount: progress?.lineCount ?? count.lines.length,
     countedLineCount:

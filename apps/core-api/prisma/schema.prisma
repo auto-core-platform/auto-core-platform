@@ -7524,6 +7524,8 @@ model InventoryCount {
   completed_at         DateTime?
   posted_at            DateTime?
   cancelled_at         DateTime?
+  /// Why the count was cancelled (mandatory on cancel).
+  cancel_reason        String?
   lines                InventoryCountLine[]
   finished_counter_ids String[]
 
