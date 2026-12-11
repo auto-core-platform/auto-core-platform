@@ -540,6 +540,31 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-2080: WHEN the planner pages to another week and switches the view THEN the URL, Back and reload keep both', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [layoutBooking('0003', '2026-08-25', '05:30', '08:30')])
+
+    await page.getByRole('radio', { name: P.viewMode.week }).click()
+    await expect(page).toHaveURL(/view=week/)
+    await page.getByRole('button', { name: P.page.next }).click()
+    await expect(page).toHaveURL(/date=2026-08-24/)
+    await expect(page).toHaveURL(/view=week/)
+
+    await page.reload()
+    await expect(page).toHaveURL(/date=2026-08-24/)
+    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeChecked()
+    await testInfo.attach('aut-2080-week-paged-after-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    expect(errors).toEqual([])
+
+    await page.getByTestId('planner-booking-0003').click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/0003/)
+    await page.goBack()
+    await expect(page).toHaveURL(/date=2026-08-24/)
+    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeChecked()
+    await testInfo.attach('aut-2080-week-paged-after-back-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   for (const mode of ['day', 'week'] as const) {
     test(`AUT-1117: dragging the second ${mode} card reschedules to the target slot`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 812 })
