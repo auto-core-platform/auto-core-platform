@@ -196,6 +196,10 @@ describe('LoanerVehiclesPage', () => {
       mutate: vi.fn(),
     } as unknown as ReturnType<typeof loanerApi.useCancelLoanerBooking>)
 
+    vi.mocked(loanerApi.useLoanerLastOdometer).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerLastOdometer>)
+
     vi.mocked(loanerApi.useHandOverLoanerBooking).mockReturnValue({
       mutateAsync: handOverMutate,
       isPending: false,
@@ -328,6 +332,64 @@ describe('LoanerVehiclesPage', () => {
           driverLicenceChecked: true,
         }),
       })
+    })
+  })
+
+  describe('hand-over odometer plausibility (AUT-2012)', () => {
+    function mockLastOdometer(odometer: number | null, recordedAt: string | null = '2026-12-06T10:00:00.000Z') {
+      vi.mocked(loanerApi.useLoanerLastOdometer).mockReturnValue({
+        data: { odometer, recordedAt },
+      } as unknown as ReturnType<typeof loanerApi.useLoanerLastOdometer>)
+    }
+
+    function openHandOver() {
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '75' } })
+      fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    }
+
+    it('WHEN the hand-over opens THEN the last reading is shown and prefilled', () => {
+      mockLastOdometer(18712)
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      expect(screen.getByTestId('handover-odometer-last')).toHaveTextContent(/Zuletzt 18\.712 km am/)
+      expect(screen.getByLabelText('Kilometerstand')).toHaveValue(18712)
+    })
+
+    it('WHEN the reading is below the last one THEN it is rejected and nothing is sent', () => {
+      mockLastOdometer(18712)
+      openHandOver()
+      fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1871' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      expect(screen.getByText('Kleiner als der letzte Stand')).toBeInTheDocument()
+      expect(handOverMutate).not.toHaveBeenCalled()
+    })
+
+    it('WHEN the reading jumps over 1000 km THEN it needs a confirmation that is sent along', async () => {
+      mockLastOdometer(18712)
+      openHandOver()
+      fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '19713' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      expect(screen.getByText('Sprung über 1.000 km: bitte bestätigen')).toBeInTheDocument()
+      expect(handOverMutate).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByLabelText(/Über 1\.000 km mehr als zuletzt/))
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
+      await waitFor(() => {
+        expect(handOverMutate).toHaveBeenCalledWith({
+          id: 'booking-reserved',
+          data: expect.objectContaining({ odometerOut: 19713, confirmOdometerJump: true }),
+        })
+      })
+    })
+
+    it('WHEN the vehicle has no known reading THEN the field starts empty without hint', () => {
+      mockLastOdometer(null, null)
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      expect(screen.getByLabelText('Kilometerstand')).toHaveValue(null)
+      expect(screen.queryByTestId('handover-odometer-last')).not.toBeInTheDocument()
     })
   })
 
