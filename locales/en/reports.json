@@ -92,6 +92,24 @@
       "hintLabel": "Explanation: parts turnover",
       "slowMoversEmpty": "No matching parts in stock."
     },
+    "throughput": {
+      "title": "Lead time",
+      "info": "Ready = last finished time entry of the order. Intake = completed check-in, otherwise order creation. Invoice = date of the first finalised invoice; ready → invoice in calendar days.",
+      "columns": {
+        "period": "Period",
+        "completed": "Completed",
+        "leadTime": "Avg. intake → ready",
+        "readyToInvoice": "Avg. ready → invoice",
+        "order": "Order",
+        "vehicle": "Vehicle",
+        "intake": "Intake",
+        "ready": "Ready",
+        "duration": "Lead time"
+      },
+      "longestTitle": "Longest lead times",
+      "empty": "No completed orders in this period.",
+      "daysSuffix": " days"
+    },
     "csv": {
       "headers": {
         "dataType": "Data type",

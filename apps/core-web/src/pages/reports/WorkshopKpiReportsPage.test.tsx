@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useMySites } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
@@ -8,6 +9,7 @@ import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
+import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
@@ -27,6 +29,7 @@ const reportData: WorkshopKpiReport = {
   data: [row],
   totals: { ...row, key: 'total', mechanic_id: null, mechanic_name: null, mechanic_inactive: false },
   meta: { from: '2026-01-01', to: '2026-01-31', effective_to: '2026-01-31', timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
@@ -199,7 +202,7 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     mockReport({ isLoading: true, isError: false, data: undefined })
     const { container } = render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
 
-    expect(await screen.findByRole('status')).toBeInTheDocument()
+    expect((await screen.findAllByRole('status')).length).toBeGreaterThan(0)
     expect(container.querySelectorAll('tbody .animate-pulse').length).toBeGreaterThan(0)
   })
 
@@ -220,13 +223,13 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
 
     const regions = screen.getAllByRole('region', { name: 'Scrollbare Tabelle' })
     const tables = [...container.querySelectorAll('table')]
-    expect(tables).toHaveLength(2)
+    expect(tables).toHaveLength(4)
     for (const table of tables) expect(table.closest('[role="region"]')).not.toBeNull()
     expect(within(regions[0]).getByText('Müller')).toBeInTheDocument()
-    expect(within(regions[1]).getByText(/FILTER-1/)).toBeInTheDocument()
-    expect(within(regions[1]).getByText('Am Lager seit')).toBeInTheDocument()
-    expect(within(regions[1]).getByText('15.01.2026')).toBeInTheDocument()
-    expect(within(regions[1]).getByText('120')).toBeInTheDocument()
+    expect(within(regions[3]).getByText(/FILTER-1/)).toBeInTheDocument()
+    expect(within(regions[3]).getByText('Am Lager seit')).toBeInTheDocument()
+    expect(within(regions[3]).getByText('15.01.2026')).toBeInTheDocument()
+    expect(within(regions[3]).getByText('120')).toBeInTheDocument()
   })
 
   it('WHEN a row belongs to an inactive mechanic THEN the inaktiv badge is shown only on that row', () => {
@@ -399,6 +402,110 @@ describe('KPI period grouping (AUT-1971)', () => {
     expect(csv).not.toContain('Summe Zeitraum')
     expect(csv).toContain('2026-11;')
     expect(csv).toContain('251.00')
+  })
+})
+
+function setupAt(url: string) {
+  vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }, { id: 'site-2', name: 'Graz' }] } as never)
+  vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+  vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
+  render(<MemoryRouter initialEntries={[url]}><WorkshopKpiReportsPage /><SearchProbe /></MemoryRouter>)
+}
+
+function SearchProbe() {
+  return <span data-testid="search">{useLocation().search}</span>
+}
+
+describe('WorkshopKpiReportsPage URL state', () => {
+  it('loads range, site and grouping from the URL', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=site-2&groupBy=week')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' })
+  })
+
+  it('ignores invalid parameters and falls back to the defaults', () => {
+    setupAt('/workshop/reports/kpis?from=bad&groupBy=year')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(vi.mocked(useWorkshopKpiReport).mock.calls.at(-1)?.[0].from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('falls back to the active site when the URL site is not accessible', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=gone')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }))
+  })
+
+  it('keeps the previous date when a date field is cleared', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06')
+    fireEvent.change(document.getElementById('workshop-report-to') as HTMLInputElement, { target: { value: '' } })
+    expect(screen.getByTestId('search').textContent).toBe('?from=2026-12-01&to=2026-12-06')
+  })
+
+  it('writes a changed date into the URL', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06')
+    fireEvent.change(document.getElementById('workshop-report-to') as HTMLInputElement, { target: { value: '2026-12-10' } })
+    expect(screen.getByTestId('search').textContent).toContain('to=2026-12-10')
+  })
+})
+
+describe('useWorkshopKpiUrlState writes', () => {
+  it.each([
+    ['from', '2026-11-15'],
+    ['to', '2026-12-02'],
+    ['siteId', 'site-2'],
+    ['groupBy', 'month'],
+  ] as const)('writes %s into the URL and reads it back', (key, value) => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/workshop/reports/kpis?from=2026-12-01&to=2026-12-06']}>{children}</MemoryRouter>
+    )
+    const { result } = renderHook(() => ({ state: useWorkshopKpiUrlState(), search: useLocation().search }), { wrapper })
+    act(() => result.current.state.update(key, value))
+    expect(new URLSearchParams(result.current.search).get(key)).toBe(value)
+    expect(result.current.state[key]).toBe(value)
+  })
+})
+
+describe('ThroughputCard (AUT-1982)', () => {
+  it('shows the lead time rows and links the longest runs to the order', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        ...reportData,
+        throughput: {
+          periods: [{ period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null }],
+          totals: { period: '2026-W48', completed_orders: 3, avg_lead_time_hours: '36.50', avg_ready_to_invoice_days: null },
+          longest_orders: [{ workshop_order_id: 'o1', order_number: 'WO-1', vehicle_label: 'W-1 · VW Golf', intake_at: '2026-11-30T07:30:00.000Z', completed_at: '2026-12-02T07:30:00.000Z', lead_time_hours: '48.00' }],
+        },
+      },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const card = screen.getByTestId('kpi-throughput-card')
+    expect(within(card).getAllByText('36,50 h').length).toBeGreaterThan(0)
+    expect(within(card).getByRole('link', { name: 'WO-1' })).toHaveAttribute('href', '/workshop/orders/o1')
+  })
+
+  it('shows the empty state without completed orders', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({
+      isLoading: false, isError: false,
+      data: {
+        ...reportData,
+        throughput: { periods: [], totals: { period: 'x', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_days: null }, longest_orders: [] },
+      },
+    } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    expect(screen.getByText(deReports.workshopKpi.throughput.empty)).toBeInTheDocument()
+  })
+
+  it('shows the empty state instead of skeletons when the report failed to load', () => {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: true, error: new Error('x'), data: undefined } as never)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+    const card = screen.getByTestId('kpi-throughput-card')
+    expect(card.querySelector('.animate-pulse')).toBeNull()
+    expect(within(card).getAllByText(deReports.workshopKpi.throughput.empty)).toHaveLength(2)
   })
 })
 
