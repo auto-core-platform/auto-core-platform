@@ -39,7 +39,7 @@ test.describe('Workshop order task quick-add layout (AUT-842)', () => {
     })
   })
 
-  test('at 375px phone width, quick-add input wraps to full-width row below title', async ({ page }, testInfo) => {
+  test('quick-add input wraps below the title at 375px and stays on the title row at 1400px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const corePage = new AutoCorePage(page, 'Order')
     await corePage.navigate(`/workshop/orders/${order.id}`)
@@ -91,29 +91,29 @@ test.describe('Workshop order task quick-add layout (AUT-842)', () => {
     } else {
       await page.screenshot({ path: screenshotPath })
     }
-  })
 
-  test('at 1400px desktop width, layout remains unchanged on a single row', async ({ page }) => {
-    await page.setViewportSize({ width: 1400, height: 900 })
-    const corePage = new AutoCorePage(page, 'Order')
-    await corePage.navigate(`/workshop/orders/${order.id}`)
+    await test.step('at 1400px desktop width, title and quick-add stay on one row', async () => {
+      await page.setViewportSize({ width: 1400, height: 900 })
+      const corePage = new AutoCorePage(page, 'Order')
+      await corePage.navigate(`/workshop/orders/${order.id}`)
 
-    const title = page.getByRole('heading', { name: deWorkshop.taskList.repairTasks, exact: true })
-    await expect(title).toBeVisible()
+      const title = page.getByRole('heading', { name: deWorkshop.taskList.repairTasks, exact: true })
+      await expect(title).toBeVisible()
 
-    const input = page.getByPlaceholder(deWorkshop.taskList.newTaskPlaceholder)
-    await expect(input).toBeVisible()
+      const input = page.getByPlaceholder(deWorkshop.taskList.newTaskPlaceholder)
+      await expect(input).toBeVisible()
 
-    const { title: titleBox, input: inputBox } = await settledBoxes(page, { title, input })
+      const { title: titleBox, input: inputBox } = await settledBoxes(page, { title, input })
 
-    expect(titleBox.height).toBeGreaterThan(0)
-    expect(inputBox.height).toBeGreaterThan(0)
+      expect(titleBox.height).toBeGreaterThan(0)
+      expect(inputBox.height).toBeGreaterThan(0)
 
-    // On desktop, title and quick-add sit on the same horizontal row
-    expect(Math.abs(titleBox.y - inputBox.y)).toBeLessThan(15)
+      // On desktop, title and quick-add sit on the same horizontal row
+      expect(Math.abs(titleBox.y - inputBox.y)).toBeLessThan(15)
 
-    // Input has full desktop width
-    expect(inputBox.width).toBeGreaterThan(250)
+      // Input has full desktop width
+      expect(inputBox.width).toBeGreaterThan(250)
+    })
   })
 })
 

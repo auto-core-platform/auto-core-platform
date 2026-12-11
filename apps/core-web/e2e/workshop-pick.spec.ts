@@ -749,88 +749,81 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(requestCount).toBe(1);
   });
 
-  test('renders localized status label in the pick drawer header without overflow at 375px', async ({
+  // AUT-1023: pick-line table must fit within 375px and 390px drawers with Komm.-Menge visible and >=44px tap target, without regressing desktop.
+  test('keeps pick-line table and quantity input visible without horizontal overflow at 375px and 390px', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    for (const viewportWidth of [375, 390] as const) {
+      await test.step(`pick-line table and quantity input fit the drawer at ${viewportWidth}px`, async () => {
+        await page.setViewportSize({ width: viewportWidth, height: 812 });
 
-    await page.goto('/workshop/pick-list');
-    await page.waitForLoadState('networkidle');
+        await page.goto('/workshop/pick-list');
+        await page.waitForLoadState('networkidle');
 
-    await page.getByText(mockedOrder.order_number).first().click();
+        await page.getByText(mockedOrder.order_number).first().click();
 
-    const header = page.locator('[data-pick-drawer-header="true"]');
-    await expect(header).toBeVisible();
+        const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+        await expect(dialog).toBeVisible();
 
-    const statusBadge = header.getByText('Annahme', { exact: true });
-    await expect(statusBadge).toBeVisible();
-    await expect(header.getByText('INTAKE', { exact: true })).toHaveCount(0);
+        const dialogBox = await dialog.boundingBox();
+        expect(dialogBox).not.toBeNull();
+        expect(Math.round(dialogBox!.width)).toBe(viewportWidth);
 
-    expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    expect(await statusBadge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        const pickQtyHeader = dialog.getByRole('columnheader', { name: PICK.drawer.colPickQty, exact: true });
+        await expect(pickQtyHeader).toBeVisible();
 
-    const headerBox = await header.boundingBox();
-    const badgeBox = await statusBadge.boundingBox();
-    expect(headerBox).not.toBeNull();
-    expect(badgeBox).not.toBeNull();
-    expect(badgeBox!.x).toBeGreaterThanOrEqual(headerBox!.x - 1);
-    expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1);
+        const quantityInput = dialog.getByLabel(
+          PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+        );
+        await expect(quantityInput).toBeVisible();
 
-    for (const buttonName of [PICK.drawer.cancel, PICK.drawer.confirm]) {
-      const button = header.getByRole('button', { name: buttonName, exact: true });
-      const buttonBox = await button.boundingBox();
-      expect(buttonBox).not.toBeNull();
-      expect(buttonBox!.x).toBeGreaterThanOrEqual(headerBox!.x - 1);
-      expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1);
-      expect(buttonBox!.height).toBeGreaterThanOrEqual(44);
+        const inputBox = await quantityInput.boundingBox();
+        expect(inputBox).not.toBeNull();
+        expect(inputBox!.x).toBeGreaterThanOrEqual(dialogBox!.x);
+        expect(inputBox!.x + inputBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
+        expect(inputBox!.height).toBeGreaterThanOrEqual(44);
+
+        const hasHorizontalOverflow = await dialog.evaluate((el) => {
+          const scrollRegions = Array.from(el.querySelectorAll('[role="region"], table'));
+          return (
+            el.scrollWidth > el.clientWidth + 1 ||
+            scrollRegions.some((node) => node.scrollWidth > node.clientWidth + 1)
+          );
+        });
+        expect(hasHorizontalOverflow).toBe(false);
+      });
+      if (viewportWidth === 375) {
+        await test.step('drawer header shows the localized status label without overflow at 375px', async () => {
+          const header = page.locator('[data-pick-drawer-header="true"]');
+          await expect(header).toBeVisible();
+
+          const statusBadge = header.getByText('Annahme', { exact: true });
+          await expect(statusBadge).toBeVisible();
+          await expect(header.getByText('INTAKE', { exact: true })).toHaveCount(0);
+
+          expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+          expect(await statusBadge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+          const headerBox = await header.boundingBox();
+          const badgeBox = await statusBadge.boundingBox();
+          expect(headerBox).not.toBeNull();
+          expect(badgeBox).not.toBeNull();
+          expect(badgeBox!.x).toBeGreaterThanOrEqual(headerBox!.x - 1);
+          expect(badgeBox!.x + badgeBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1);
+
+          for (const buttonName of [PICK.drawer.cancel, PICK.drawer.confirm]) {
+            const button = header.getByRole('button', { name: buttonName, exact: true });
+            const buttonBox = await button.boundingBox();
+            expect(buttonBox).not.toBeNull();
+            expect(buttonBox!.x).toBeGreaterThanOrEqual(headerBox!.x - 1);
+            expect(buttonBox!.x + buttonBox!.width).toBeLessThanOrEqual(headerBox!.x + headerBox!.width + 1);
+            expect(buttonBox!.height).toBeGreaterThanOrEqual(44);
+          }
+        });
+      }
     }
   });
-
-  // AUT-1023: pick-line table must fit within 375px and 390px drawers with Komm.-Menge visible and >=44px tap target, without regressing desktop.
-  for (const viewportWidth of [375, 390] as const) {
-    test(`keeps pick-line table and quantity input visible without horizontal overflow at ${viewportWidth}px`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: viewportWidth, height: 812 });
-      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
-
-      await page.goto('/workshop/pick-list');
-      await page.waitForLoadState('networkidle');
-
-      await page.getByText(mockedOrder.order_number).first().click();
-
-      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
-      await expect(dialog).toBeVisible();
-
-      const dialogBox = await dialog.boundingBox();
-      expect(dialogBox).not.toBeNull();
-      expect(Math.round(dialogBox!.width)).toBe(viewportWidth);
-
-      const pickQtyHeader = dialog.getByRole('columnheader', { name: PICK.drawer.colPickQty, exact: true });
-      await expect(pickQtyHeader).toBeVisible();
-
-      const quantityInput = dialog.getByLabel(
-        PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
-      );
-      await expect(quantityInput).toBeVisible();
-
-      const inputBox = await quantityInput.boundingBox();
-      expect(inputBox).not.toBeNull();
-      expect(inputBox!.x).toBeGreaterThanOrEqual(dialogBox!.x);
-      expect(inputBox!.x + inputBox!.width).toBeLessThanOrEqual(dialogBox!.x + dialogBox!.width + 1);
-      expect(inputBox!.height).toBeGreaterThanOrEqual(44);
-
-      const hasHorizontalOverflow = await dialog.evaluate((el) => {
-        const scrollRegions = Array.from(el.querySelectorAll('[role="region"], table'));
-        return (
-          el.scrollWidth > el.clientWidth + 1 ||
-          scrollRegions.some((node) => node.scrollWidth > node.clientWidth + 1)
-        );
-      });
-      expect(hasHorizontalOverflow).toBe(false);
-    });
-  }
 
   test('keeps all four pick-line columns visible at desktop width', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });

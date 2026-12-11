@@ -179,32 +179,36 @@ test.describe('Blueprint: Workshop Planner', () => {
     )
   }
 
-  for (const width of [1280, 375, 390]) {
-    test(`AUT-1117: overlapping day bookings stay readable at ${width}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 812 })
-      await openLayout(page, 'day', overlapping)
+  for (const widths of [[1280], [375, 390]] as const) {
+    test(`AUT-1117: overlapping day bookings stay readable at ${widths.join(' and ')}px`, async ({ page }, testInfo) => {
+      for (const width of widths) {
+        await test.step(`AUT-1117 day overlap readable at ${width}px`, async () => {
+          await page.setViewportSize({ width, height: 812 })
+          await openLayout(page, 'day', overlapping)
 
-      const [first, second] = await Promise.all([
-        visibleBox(page.getByTestId('planner-booking-0003')),
-        visibleBox(page.getByTestId('planner-booking-0011')),
-      ])
-      expect(first.y + first.height).toBeLessThanOrEqual(second.y)
+          const [first, second] = await Promise.all([
+            visibleBox(page.getByTestId('planner-booking-0003')),
+            visibleBox(page.getByTestId('planner-booking-0011')),
+          ])
+          expect(first.y + first.height).toBeLessThanOrEqual(second.y)
 
-      const plainSlot = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
-      const overlappingSlot = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T05:30:00.000Z`)
-      expect((await visibleBox(overlappingSlot)).height).toBe(2 * (await visibleBox(plainSlot)).height)
+          const plainSlot = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
+          const overlappingSlot = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T05:30:00.000Z`)
+          expect((await visibleBox(overlappingSlot)).height).toBe(2 * (await visibleBox(plainSlot)).height)
 
-      for (const booking of overlapping) {
-        const card = page.getByTestId(`planner-booking-${booking.orderId}`)
-        const number = card.getByText(booking.orderNumber, { exact: true })
-        const plate = card.getByText(booking.vehicle.plate!, { exact: true })
-        const [numberBox, plateBox] = await Promise.all([visibleBox(number), visibleBox(plate)])
-        expect(numberBox.y + numberBox.height).toBeLessThanOrEqual(plateBox.y)
-        expect(await number.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-        expect(await plate.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          for (const booking of overlapping) {
+            const card = page.getByTestId(`planner-booking-${booking.orderId}`)
+            const number = card.getByText(booking.orderNumber, { exact: true })
+            const plate = card.getByText(booking.vehicle.plate!, { exact: true })
+            const [numberBox, plateBox] = await Promise.all([visibleBox(number), visibleBox(plate)])
+            expect(numberBox.y + numberBox.height).toBeLessThanOrEqual(plateBox.y)
+            expect(await number.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+            expect(await plate.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          }
+          await expectNoPageOverflow(page)
+          await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        })
       }
-      await expectNoPageOverflow(page)
-      await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -245,22 +249,19 @@ test.describe('Blueprint: Workshop Planner', () => {
         await expectNoPageOverflow(page)
         await testInfo.attach(`aut-2068-${mode}-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(problems).toEqual([])
+        if (mode === 'week' && width === 1280) {
+          await test.step('AUT-2068 jump opens the day of the first overlap', async () => {
+            await jump.click()
+
+            await expect(page.getByTestId('planner-overlap-0012')).toBeVisible()
+            await expect(page).toHaveURL(new RegExp(`date=${monday}`))
+            await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
+            expect(problems).toEqual([])
+          })
+        }
       })
     }
   }
-
-  test('AUT-2068: the jump opens the day of the first overlap from the week view', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
-    await mockShellRoutes(page)
-    await openLayout(page, 'week', doubleBooked)
-
-    await page.getByTestId('planner-overlap-notice').getByRole('button', { name: P.overlap.show }).click()
-
-    await expect(page.getByTestId('planner-overlap-0012')).toBeVisible()
-    await expect(page).toHaveURL(new RegExp(`date=${monday}`))
-    await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
 
   for (const width of [1280, 375]) {
     test(`AUT-1405: WHEN the resources hold only mechanics THEN the planner mechanic list shows only them (${width}px)`, async ({ page }, testInfo) => {
@@ -354,30 +355,34 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   for (const mode of ['day', 'week'] as const) {
-    for (const width of [1280, 390, 375]) {
-      test(`AUT-1124: ${mode} block shows the stored set shelf and Dringend at ${width}px`, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width, height: 812 })
-        await openLayout(page, mode, [
-          { ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet] },
-          layoutBooking('0076', tuesday, '05:30', '07:00'),
-        ])
+    for (const widths of [[1280], [375, 390]] as const) {
+      test(`AUT-1124: ${mode} block shows the stored set shelf and Dringend at ${widths.join(' and ')}px`, async ({ page }, testInfo) => {
+        for (const width of widths) {
+          await test.step(`AUT-1124 ${mode} tyre chip shelf and Dringend at ${width}px`, async () => {
+            await page.setViewportSize({ width, height: 812 })
+            await openLayout(page, mode, [
+              { ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet] },
+              layoutBooking('0076', tuesday, '05:30', '07:00'),
+            ])
 
-        const chip = page.getByTestId('planner-tyre-chip-0075')
-        await chip.scrollIntoViewIfNeeded()
-        await expect(chip).toContainText('QA1130R-R02 · QA1130R-R02-B1')
-        await expect(chip).toContainText('Dringend')
-        const shelf = chip.getByText('QA1130R-R02 · QA1130R-R02-B1', { exact: true })
-        await expect(shelf).toBeInViewport()
-        expect(await shelf.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-        const [chipBox, cardBox] = await Promise.all([
-          visibleBox(chip),
-          visibleBox(page.getByTestId('planner-booking-0075')),
-        ])
-        expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
-        expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
-        await expect(page.getByTestId('planner-tyre-chip-0076')).toHaveCount(0)
-        await expectNoPageOverflow(page)
-        await testInfo.attach(`aut-1124-${mode}-tyre-chip-urgent-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+            const chip = page.getByTestId('planner-tyre-chip-0075')
+            await chip.scrollIntoViewIfNeeded()
+            await expect(chip).toContainText('QA1130R-R02 · QA1130R-R02-B1')
+            await expect(chip).toContainText('Dringend')
+            const shelf = chip.getByText('QA1130R-R02 · QA1130R-R02-B1', { exact: true })
+            await expect(shelf).toBeInViewport()
+            expect(await shelf.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+            const [chipBox, cardBox] = await Promise.all([
+              visibleBox(chip),
+              visibleBox(page.getByTestId('planner-booking-0075')),
+            ])
+            expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
+            expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
+            await expect(page.getByTestId('planner-tyre-chip-0076')).toHaveCount(0)
+            await expectNoPageOverflow(page)
+            await testInfo.attach(`aut-1124-${mode}-tyre-chip-urgent-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+          })
+        }
       })
     }
   }
