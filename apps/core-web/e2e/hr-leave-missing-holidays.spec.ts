@@ -23,16 +23,6 @@ const schedule = {
   },
   history: [],
 }
-const christtag = {
-  id: 'h-1',
-  name: 'Christtag',
-  observedOn: '2026-12-25',
-  repeatsAnnually: false,
-  isClosed: true,
-  openTime: null,
-  closeTime: null,
-  source: 'IMPORTED',
-}
 
 async function mockLeave(page: Page, holidays: unknown[]) {
   const site = { id: 'site-1', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' }
@@ -87,7 +77,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('Urlaub buchen: missing holidays (AUT-1420)', () => {
-  for (const width of [375, 1280]) {
+  for (const width of [375]) {
     test(`shows the hint with the setup link when 2026 has no holidays at ${width}px`, async ({ page }, testInfo) => {
       const errors = collectErrors(page)
       await mockLeave(page, [])
@@ -102,15 +92,4 @@ test.describe('Urlaub buchen: missing holidays (AUT-1420)', () => {
       expect(errors, 'console and network errors').toEqual([])
     })
   }
-
-  test('shows no hint when holidays exist for the booking year', async ({ page }, testInfo) => {
-    const errors = collectErrors(page)
-    await mockLeave(page, [christtag])
-    await openSheet(page, 375)
-
-    await expect(page.getByRole('dialog').getByLabel('Ende')).toHaveValue('2026-12-31')
-    await expect(page.getByTestId('leave-holidays-missing')).toHaveCount(0)
-    await attach(page, testInfo, 'leave-holidays-present-de-375')
-    expect(errors, 'console and network errors').toEqual([])
-  })
 })

@@ -73,9 +73,12 @@ export async function updateExistingIntakeVehicle(
   params: UpdateExistingIntakeVehicleParams,
 ) {
   const { tx, tenantId, existingVehicle, dto, customerId, vin } = params;
+  // A blank plate never wipes the stored one (VIN-only intake of a known vehicle).
+  const newPlate = dto.plate?.trim() ? dto.plate : undefined;
   const identityChanged =
+    newPlate !== undefined &&
     normalizeVehicleIdentityValue(existingVehicle.plate) !==
-    normalizeVehicleIdentityValue(dto.plate);
+      normalizeVehicleIdentityValue(newPlate);
   const updated = await tx.vehicle.updateMany({
     where: {
       id: existingVehicle.id,
@@ -88,7 +91,7 @@ export async function updateExistingIntakeVehicle(
         existingVehicle.identity_resolution_token ?? null,
     },
     data: withPlateNormalized({
-      plate: dto.plate,
+      plate: newPlate,
       ...(identityChanged
         ? { ...VEHICLE_IDENTITY_RESET, identity_resolution_token: null }
         : {}),
@@ -128,7 +131,7 @@ export async function createNewIntakeVehicle(
       data: withPlateNormalized({
         tenant_id: tenantId,
         vin,
-        plate: dto.plate,
+        plate: dto.plate?.trim() ? dto.plate : null,
         make: dto.make,
         model: dto.model,
         year: dto.year,
@@ -163,25 +166,47 @@ export async function createNewIntakeVehicle(
   return stripVehicleIdentityResolutionState(vehicle);
 }
 
+/**
+ * The vehicle an intake refers to: matched by VIN when given; without a VIN by the normalized plate
+ * (a walk-in without registration papers), tenant-scoped.
+ */
+async function findExistingIntakeVehicle<S extends Prisma.VehicleSelect>(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  dto: RegisterIntakeDto,
+  select: S,
+) {
+  const vin = normalizeVehicleIdentityValueOrNull(dto.vin);
+  if (vin !== null) {
+    return prisma.vehicle.findFirst({
+      where: { tenant_id: tenantId, vin },
+      select,
+    });
+  }
+  const plateNormalized = normalizePlate(dto.plate);
+  if (plateNormalized === null) {
+    return null;
+  }
+  return prisma.vehicle.findFirst({
+    where: { tenant_id: tenantId, plate_normalized: plateNormalized },
+    orderBy: { updatedAt: 'desc' },
+    select,
+  });
+}
+
 export async function resolveIntakeVehicle(
   tx: Prisma.TransactionClient,
   tenantId: string,
   dto: RegisterIntakeDto,
   customerId: string,
 ) {
-  const vin = normalizeVehicleIdentityValueOrNull(dto.vin);
-  const existingVehicle =
-    vin === null
-      ? null
-      : await tx.vehicle.findFirst({
-          where: { tenant_id: tenantId, vin },
-          select: {
-            id: true,
-            plate: true,
-            identity_resolution_generation: true,
-            identity_resolution_token: true,
-          },
-        });
+  const existingVehicle = await findExistingIntakeVehicle(tx, tenantId, dto, {
+    id: true,
+    vin: true,
+    plate: true,
+    identity_resolution_generation: true,
+    identity_resolution_token: true,
+  });
 
   if (existingVehicle) {
     return updateExistingIntakeVehicle({
@@ -190,7 +215,7 @@ export async function resolveIntakeVehicle(
       existingVehicle,
       dto,
       customerId,
-      vin,
+      vin: existingVehicle.vin,
     });
   }
 
@@ -199,7 +224,7 @@ export async function resolveIntakeVehicle(
     tenantId,
     dto,
     customerId,
-    vin,
+    vin: normalizeVehicleIdentityValueOrNull(dto.vin),
   });
 }
 
@@ -317,8 +342,20 @@ function ownerDisplayName(
   return person || customer.company_name || '';
 }
 
+/** Same owner and same (or no) plate: nothing would change, so there is nothing to confirm. */
+function intakeChangesNothing(
+  existing: { customer_id: string | null; plate: string | null },
+  dto: RegisterIntakeDto,
+): boolean {
+  if (dto.customerId === undefined || dto.customerId !== existing.customer_id) {
+    return false;
+  }
+  const plate = normalizePlate(dto.plate);
+  return plate === null || plate === normalizePlate(existing.plate);
+}
+
 /**
- * An existing vehicle with this VIN is never handed to another customer or re-plated silently:
+ * An existing vehicle with this VIN (or, without a VIN, this plate) is never handed to another customer or re-plated silently:
  * without `confirmOwnerChange` the caller gets a 409 that names the vehicle and its owner.
  */
 export async function assertIntakeVinFreeOrConfirmed(
@@ -326,42 +363,33 @@ export async function assertIntakeVinFreeOrConfirmed(
   tenantId: string,
   dto: RegisterIntakeDto,
 ): Promise<void> {
-  const vin = normalizeVehicleIdentityValueOrNull(dto.vin);
-  if (vin === null || dto.confirmOwnerChange === true) {
+  if (dto.confirmOwnerChange === true) {
     return;
   }
-  const existing = await prisma.vehicle.findFirst({
-    where: { tenant_id: tenantId, vin },
-    select: {
-      id: true,
-      plate: true,
-      make: true,
-      model: true,
-      customer_id: true,
-      customer: {
-        select: {
-          id: true,
-          company_name: true,
-          first_name: true,
-          last_name: true,
-        },
+  const existing = await findExistingIntakeVehicle(prisma, tenantId, dto, {
+    id: true,
+    plate: true,
+    make: true,
+    model: true,
+    customer_id: true,
+    customer: {
+      select: {
+        id: true,
+        company_name: true,
+        first_name: true,
+        last_name: true,
       },
     },
   });
   if (!existing) {
     return;
   }
-  // Same owner and same plate: nothing would change, so there is nothing to confirm.
-  if (
-    dto.customerId !== undefined &&
-    dto.customerId === existing.customer_id &&
-    normalizePlate(existing.plate) === normalizePlate(dto.plate)
-  ) {
+  if (intakeChangesNothing(existing, dto)) {
     return;
   }
   throw new ConflictException({
     code: 'VEHICLE_ALREADY_EXISTS',
-    message: 'A vehicle with this VIN already exists.',
+    message: 'A vehicle with this VIN or plate already exists.',
     vehicleId: existing.id,
     plate: existing.plate ?? '',
     make: existing.make,

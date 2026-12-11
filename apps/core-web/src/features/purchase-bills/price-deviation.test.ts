@@ -10,6 +10,7 @@ const line = (unitCost: number, orderUnitCost: number | undefined, quantity = 1)
   unitCost,
   orderUnitCost,
   taxRate: 20,
+  taxCode: 'DOMESTIC',
 })
 
 describe('getPriceDeviation', () => {

@@ -12,6 +12,7 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
@@ -472,6 +473,39 @@ function SendVersionButton({
   )
 }
 
+function PreviewVersionButton({
+  isDraft,
+  isLatest,
+  busy,
+  actions,
+  actionRecord,
+  runContext,
+  access,
+}: {
+  isDraft: boolean
+  isLatest: boolean
+  busy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  access: Access
+}) {
+  if (!isDraft || !isLatest) return null
+  return (
+    <RegistryActionByIdButton
+      definitions={actions}
+      actionId={ENTITY_ACTION_IDS.workOrderPreviewEstimate}
+      record={actionRecord}
+      runContext={runContext}
+      access={access}
+      size='sm'
+      variant='outline'
+      disabled={busy}
+      className={estimatePhoneButton}
+    />
+  )
+}
+
 function DownloadVersionButton({
   isDownloading,
   isDownloadBusy,
@@ -616,6 +650,15 @@ function VersionRow({
           runContext={runContext}
           access={access}
           onSend={onSend}
+        />
+        <PreviewVersionButton
+          isDraft={isDraft}
+          isLatest={isLatest}
+          busy={busy}
+          actions={actions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
         />
         {isLatest && (
           <RegistryActionByIdButton
@@ -786,6 +829,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend,
   onOpenSend,
   onOpenDecision,
+  onPreview,
   onDownload,
 }: {
   orderId: string
@@ -802,6 +846,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend: () => void
   onOpenSend: (version: WorkshopEstimateVersionSummary) => void
   onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
+  onPreview: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }) {
   const access = useAccess()
@@ -828,13 +873,16 @@ function useEstimateCardActionBinding({
         recordEstimateDecision: () => {
           if (latest?.status === 'SENT') onOpenDecision(latest)
         },
+        previewEstimate: () => {
+          if (latest?.status === 'DRAFT') onPreview(latest)
+        },
         downloadEstimatePdf: () => {
           const downloadable = latestDownloadableEstimateVersion(estimate)
           if (downloadable) onDownload(downloadable)
         },
       },
     }),
-    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onRevise, onReviseAndSend],
+    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
   useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
@@ -942,6 +990,7 @@ function useEstimateCardHandlers({
   const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
   const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [previewTarget, setPreviewTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const recordDecision = useRecordWorkshopEstimateDecision()
   const recordNotice = useRecordWorkshopOverrunNotice()
@@ -992,6 +1041,8 @@ function useEstimateCardHandlers({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    previewTarget,
+    setPreviewTarget,
     noticeOpen,
     setNoticeOpen,
     isSending: sendVersion.isPending,
@@ -1054,6 +1105,8 @@ export function WorkshopEstimateCard({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    previewTarget,
+    setPreviewTarget,
     noticeOpen,
     setNoticeOpen,
     isSending,
@@ -1086,6 +1139,7 @@ export function WorkshopEstimateCard({
     onReviseAndSend: onReviseAndSendSync,
     onOpenSend: setSendTarget,
     onOpenDecision: setDecisionTarget,
+    onPreview: setPreviewTarget,
     onDownload: onDownloadSync,
   })
 
@@ -1168,6 +1222,8 @@ export function WorkshopEstimateCard({
         onSubmit={handleRecordDecision}
         onClose={() => setDecisionTarget(null)}
       />
+
+      <EstimatePreviewDialog version={previewTarget} onClose={() => setPreviewTarget(null)} />
 
       <RecordOverrunNoticeDialog
         warning={noticeOpen ? overrun : null}

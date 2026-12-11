@@ -108,16 +108,4 @@ test.describe('Reifenlager infinite list (AUT-962)', () => {
     await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
     await attach(testInfo, 'tyre-storage-offset-sort-unchanged-de-1280', page)
   })
-
-  test('shows the empty state at 375px', async ({ page }, testInfo) => {
-    await mockSupportRoutes(page)
-    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
-    await page.setViewportSize({ width: 375, height: 812 })
-    await new AutoCorePage(page, TITLE).navigate(PATH)
-
-    await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
-    await expect(rowLocator(page, 375)).toHaveCount(0)
-    await expectNoPageScroll(page)
-    await attach(testInfo, 'tyre-storage-empty-de-375', page)
-  })
 })

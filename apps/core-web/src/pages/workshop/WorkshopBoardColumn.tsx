@@ -4,6 +4,7 @@ import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
+import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -11,6 +12,8 @@ import {
 import type { PendingBoardMoves } from './useWorkshopBoardAssignment'
 import { findForeignTaskMechanicNames } from './workshop-board-handover'
 import { boardSearchMatchOf } from './workshop-board-search'
+import type { BoardPresence } from './workshop-board-presence'
+import { WorkshopBoardPresenceLine } from './WorkshopBoardPresenceLine'
 import {
   workshopBoardColumnClassName,
   workshopBoardCountBadgeClassName,
@@ -23,6 +26,23 @@ function boardColumnTestId(id: string) {
   if (id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID) return 'unassigned'
   if (id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return 'reassign'
   return id
+}
+
+function columnBorderClassName(isReassign: boolean, isOver: boolean) {
+  if (isReassign) return 'border-2 border-foreground/40'
+  return isOver ? 'border-muted-foreground/60 bg-muted' : 'border-border'
+}
+
+/** Lane classes: pinned unassigned lane, border by drag state, dimmed while the mechanic is on leave (AUT-1868). */
+function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolean; isOver: boolean; onLeave: boolean }) {
+  return [
+    workshopBoardColumnClassName,
+    state.isUnassigned && workshopBoardUnassignedColumnClassName,
+    columnBorderClassName(state.isReassign, state.isOver),
+    state.onLeave && 'opacity-70',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 function ColumnOrderCards({
@@ -69,6 +89,7 @@ function ColumnOrderCards({
 
 function WorkshopBoardColumnHeader({
   label,
+  presence,
   count,
   isReassign,
   isUnassigned,
@@ -76,6 +97,7 @@ function WorkshopBoardColumnHeader({
   isMoveTarget,
 }: {
   label: string
+  presence?: BoardPresence
   count: number
   isReassign: boolean
   isUnassigned: boolean
@@ -85,7 +107,10 @@ function WorkshopBoardColumnHeader({
   const { t } = useTranslation('workshop')
   return (
     <div className="flex items-center justify-between px-3 py-2.5 border-b border-border">
-      <span className="text-sm font-semibold text-foreground">{label}</span>
+      <div className="min-w-0">
+        <span className="block truncate text-sm font-semibold text-foreground">{label}</span>
+        {presence && <WorkshopBoardPresenceLine presence={presence} />}
+      </div>
       {isReassign && (
         <InfoHint label={t('board.reassign.hintAria')} side="bottom">
           {t('board.reassign.info')}
@@ -110,6 +135,7 @@ function WorkshopBoardColumnHeader({
 export function WorkshopBoardColumn({
   id,
   label,
+  presence,
   orders,
   activeId,
   matchingIds,
@@ -119,9 +145,11 @@ export function WorkshopBoardColumn({
   onQuickAssign,
   onQuickUnassign,
   canAssign,
+  targetHours,
 }: {
   id: string
   label: string
+  presence?: BoardPresence
   orders: BoardOrder[]
   activeId: string | null
   /** Ids of cards that match the board search/filters; `null` = no filter, nothing is dimmed. */
@@ -132,6 +160,8 @@ export function WorkshopBoardColumn({
   onQuickAssign: (orderId: string, target: BoardAssignmentTarget) => void
   onQuickUnassign: (orderId: string, kind: BoardAssignmentTarget['kind']) => void
   canAssign: boolean
+  /** Mechanic columns only (undefined = no meter): target hours today, null when unknown. */
+  targetHours?: number | null
 }) {
   const { t } = useTranslation('workshop')
   const { isOver, setNodeRef } = useDroppable({
@@ -142,30 +172,25 @@ export function WorkshopBoardColumn({
   const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
   const isUnassigned = id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
+  const onLeave = presence?.presenceStatus === 'ON_LEAVE'
   const isMoveTarget = [...pendingMoves.values()].includes(id)
   return (
     <div
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={`${workshopBoardColumnClassName} ${
-        isUnassigned ? `${workshopBoardUnassignedColumnClassName} ` : ''
-      }${
-        isReassign
-          ? 'border-2 border-foreground/40'
-          : isOver
-            ? 'border-muted-foreground/60 bg-muted'
-            : 'border-border'
-      }`}
+      className={boardColumnClassName({ isUnassigned, isReassign, isOver, onLeave })}
     >
       <WorkshopBoardColumnHeader
         label={label}
+        presence={presence}
         count={orders.length}
         isReassign={isReassign}
         isUnassigned={isUnassigned}
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
+      <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={orders} targetHours={targetHours} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
         <ColumnOrderCards

@@ -13,7 +13,8 @@ import * as workshopApi from '@/api/workshop'
 vi.mock('@/api/loaner-vehicles')
 vi.mock('@/api/loaner-booking-extend')
 vi.mock('@/api/workshop')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
+const accessRole = vi.hoisted(() => ({ current: 'SALES' as 'SALES' | 'TECH' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRole.current) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: ({
     onChange,
@@ -124,6 +125,7 @@ describe('LoanerVehiclesPage', () => {
   const noShowMutate = vi.fn()
 
   beforeEach(() => {
+    accessRole.current = 'SALES'
     noShowMutate.mockResolvedValue({})
     createBookingMutate.mockResolvedValue({})
     handOverMutate.mockResolvedValue({})
@@ -472,6 +474,32 @@ describe('LoanerVehiclesPage', () => {
     expect(returnMutate.mock.calls[0][0].data.feeCents).toBeUndefined()
   })
 
+  it('WHEN the return dialog opens THEN hand-over values and live differences show before saving', () => {
+    openReturnDialog()
+
+    const summary = screen.getByTestId('loaner-handover-summary')
+    expect(summary).toHaveTextContent('1.000 km · 80 % · keine Schäden')
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1262' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('Schäden / Notizen (Rückgabe)'), { target: { value: 'Kratzer' } })
+
+    expect(screen.getByTestId('loaner-return-diff')).toHaveTextContent('Gefahren: 262 km')
+    expect(screen.getByTestId('loaner-return-diff')).toHaveTextContent('Verspätung: 1 Tag(e)')
+    expect(screen.getByText('Tank 60 % weniger')).toBeInTheDocument()
+    expect(screen.getByText('Neuer Schaden: Text weicht von der Ausgabe ab')).toBeInTheDocument()
+  })
+
+  it('WHEN km is below the hand-over value THEN the field rejects it without a request', () => {
+    openReturnDialog()
+
+    fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '900' } })
+    fireEvent.change(screen.getByLabelText('Tankfüllung (%)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+
+    expect(screen.getByText('Kleiner als der Stand bei Ausgabe')).toBeInTheDocument()
+    expect(returnMutate).not.toHaveBeenCalled()
+  })
+
   it('WHEN the cost is set to 0 THEN a reason is required before saving', async () => {
     const { toast } = await import('sonner')
     openReturnDialog()
@@ -534,6 +562,20 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(updateVehicleMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { dailyRateCents: 4500 } })
     })
+  })
+
+  it('WHEN the role has no loaner write permission THEN booking, add vehicle and daily rate are not offered', () => {
+    accessRole.current = 'TECH'
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents: 3900 }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+
+    expect(screen.queryByLabelText('Tagessatz')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Buchung' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ersatzfahrzeug' })).not.toBeInTheDocument()
   })
 
   it('rejects a return date before the start and offers order end as quick pick', async () => {

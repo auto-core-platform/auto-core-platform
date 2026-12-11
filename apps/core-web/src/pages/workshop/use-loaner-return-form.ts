@@ -1,0 +1,44 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
+import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
+import { checkLoanerReturnCost, initialReturnCostForm, type LoanerReturnCostForm } from './loaner-return-cost'
+import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
+
+/** Form state, live hand-over diff and validation of the return dialog. */
+export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
+  const { t } = useTranslation('workshop')
+  const [odometer, setOdometer] = useState('')
+  const [fuel, setFuel] = useState('')
+  const [damageNotes, setDamageNotes] = useState('')
+  const [errors, setErrors] = useState<LoanerProtocolErrors>({})
+  const [costForm, setCostForm] = useState<LoanerReturnCostForm | null>(null)
+
+  useEffect(() => {
+    setCostForm(preview ? initialReturnCostForm(preview) : null)
+  }, [preview])
+
+  const diff = computeLoanerReturnDiff({
+    odometerOut: booking?.odometerOut ?? null,
+    fuelOut: booking?.fuelOut ?? null,
+    damageNotesOut: booking?.damageNotesOut ?? null,
+    odometer,
+    fuel,
+    damageNotes,
+  })
+
+  function validate() {
+    const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking?.odometerOut })
+    setErrors(fieldErrors)
+    if (hasLoanerProtocolErrors(fieldErrors)) return false
+    const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
+    if (check !== 'ok') {
+      toast.error(t(`loaner.toast.cost.${check}`))
+      return false
+    }
+    return true
+  }
+
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, errors, costForm, setCostForm, diff, validate }
+}

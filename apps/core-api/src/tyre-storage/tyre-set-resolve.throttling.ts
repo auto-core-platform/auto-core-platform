@@ -9,6 +9,12 @@ type AuthedRequest = Request & {
   tyreSetResolveThrottle?: true;
 };
 
+/** Throttle key of the signed-in user: tenant and user id, so one user cannot spend another user's budget. */
+export function perUserThrottleKey(req: Record<string, unknown>): string {
+  const user = (req as { user?: { tenantId?: string; userId?: string } }).user;
+  return `${user?.tenantId ?? ''}:${user?.userId ?? ''}`;
+}
+
 function isResolveRequest(request: Request): boolean {
   const path = (request.originalUrl ?? request.url ?? '').split(/[?#]/, 1)[0];
   return /\/tyre-sets\/resolve\/?$/i.test(path);
@@ -40,7 +46,6 @@ export class TyreSetResolveThrottlerGuard extends ThrottlerGuard {
   }
 
   protected override getTracker(req: Record<string, unknown>): Promise<string> {
-    const user = (req as unknown as AuthedRequest).user;
-    return Promise.resolve(`${user?.tenantId ?? ''}:${user?.userId ?? ''}`);
+    return Promise.resolve(perUserThrottleKey(req));
   }
 }

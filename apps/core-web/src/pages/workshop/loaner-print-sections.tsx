@@ -1,0 +1,124 @@
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { formatCurrency, formatOdometerKm, formatPercent } from '@/lib/format'
+import type { LoanerBooking } from '@/api/loaner-vehicles'
+
+type Booking = LoanerBooking
+
+export function joinParts(parts: Array<string | null | undefined>, separator = ', '): string {
+  return parts.filter((part): part is string => Boolean(part && part.trim())).join(separator)
+}
+
+export function formatFuelPercent(value: number | null | undefined): string | null {
+  return value == null ? null : formatPercent(value, { maximumFractionDigits: 0 })
+}
+
+export function formatOdometer(value: number | null | undefined): string | null {
+  return value == null ? null : formatOdometerKm(value)
+}
+
+export function PrintRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className='flex justify-between gap-4'>
+      <dt className='text-muted-foreground'>{label}</dt>
+      <dd className='text-right'>{children}</dd>
+    </div>
+  )
+}
+
+/** Operator header: legal entity name and address of the site that owns the loaner. */
+export function LoanerPrintLetterhead({ booking }: { booking: Booking }) {
+  const entity = booking.loanerVehicle?.legalEntity
+  if (!entity) return null
+  const cityLine = joinParts([entity.addressZip, entity.addressCity], ' ')
+  const contact = joinParts([entity.phone, entity.email], ' · ')
+  return (
+    <div data-testid='loaner-print-letterhead' className='space-y-0.5 text-sm'>
+      <p className='text-lg font-semibold'>{entity.name}</p>
+      {joinParts([entity.addressStreet, entity.addressLine2]) ? (
+        <p>{joinParts([entity.addressStreet, entity.addressLine2])}</p>
+      ) : null}
+      {cityLine ? <p>{cityLine}</p> : null}
+      {contact ? <p className='text-muted-foreground'>{contact}</p> : null}
+    </div>
+  )
+}
+
+export function LoanerPrintVehicle({ booking }: { booking: Booking }) {
+  const { t } = useTranslation('workshop')
+  const loaner = booking.loanerVehicle
+  const vehicle = loaner?.vehicle
+  const emDash = t('loanerPrint.emDash')
+  return (
+    <section className='space-y-2'>
+      <h2 className='text-lg font-medium'>{t('loanerPrint.loanerSection')}</h2>
+      <p className='font-medium'>
+        {joinParts([vehicle?.make, vehicle?.model], ' ') || loaner?.displayName || booking.loanerVehicleId}
+      </p>
+      <dl className='space-y-1 text-sm'>
+        <PrintRow label={t('loanerPrint.plate')}>{vehicle?.plate || emDash}</PrintRow>
+        <PrintRow label={t('loanerPrint.vin')}>{vehicle?.vin || emDash}</PrintRow>
+      </dl>
+    </section>
+  )
+}
+
+export function LoanerPrintCustomer({ booking, name }: { booking: Booking; name: string }) {
+  const { t } = useTranslation('workshop')
+  const customer = booking.customer
+  const emDash = t('loanerPrint.emDash')
+  const address = joinParts([
+    customer?.addressStreet,
+    joinParts([customer?.addressZip, customer?.addressCity], ' '),
+  ])
+  return (
+    <section className='space-y-2'>
+      <h2 className='text-lg font-medium'>{t('loanerPrint.customerSection')}</h2>
+      <p className='font-medium'>{name}</p>
+      <dl className='space-y-1 text-sm'>
+        <PrintRow label={t('loanerPrint.address')}>{address || emDash}</PrintRow>
+        <PrintRow label={t('loanerPrint.phone')}>{customer?.phone || emDash}</PrintRow>
+      </dl>
+    </section>
+  )
+}
+
+/** Rate and conditions: tenant-specific insurance note plus the standard fuel rule. */
+export function LoanerPrintTerms({ booking }: { booking: Booking }) {
+  const { t } = useTranslation('workshop')
+  const loaner = booking.loanerVehicle
+  const rate = loaner?.dailyRateCents
+  return (
+    <section className='space-y-2' data-testid='loaner-print-terms'>
+      <h2 className='text-lg font-medium'>{t('loanerPrint.termsSection')}</h2>
+      <dl className='space-y-1 text-sm'>
+        <PrintRow label={t('loanerPrint.dailyRate')}>
+          {rate == null ? t('loanerPrint.emDash') : formatCurrency(rate / 100)}
+        </PrintRow>
+      </dl>
+      <ul className='list-disc space-y-1 pl-5 text-sm'>
+        <li>{t('loanerPrint.termsFuel')}</li>
+        <li>{t('loanerPrint.termsDamage')}</li>
+        {loaner?.insuranceNote ? <li>{loaner.insuranceNote}</li> : null}
+      </ul>
+    </section>
+  )
+}
+
+export function LoanerPrintSignature({ label }: { label: string }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='mt-8 border-t border-dashed border-border pt-4'>
+      <p className='text-sm text-muted-foreground'>{label}</p>
+      <div className='mt-10 h-10 border-b border-muted-foreground/60' />
+      <p className='mt-1 text-xs text-muted-foreground'>{t('loanerPrint.signatureDatePlace')}</p>
+    </div>
+  )
+}
+
+export function LoanerLicenceText({ booking }: { booking: Booking }) {
+  const { t } = useTranslation('workshop')
+  if (!booking.driverLicenceChecked) return <>{t('loanerPrint.no')}</>
+  if (!booking.licenceCheckedByName) return <>{t('loanerPrint.yes')}</>
+  return <>{t('loanerPrint.licenceCheckedBy', { name: booking.licenceCheckedByName })}</>
+}

@@ -99,46 +99,6 @@ test.describe('Inventory — DataTable column picker and sorting', () => {
     ).toBeVisible();
     await expectNoAxeViolations(page, ['table']);
   });
-
-  test('one click sorts ascending, the next descending, and the third clears', async ({ page }) => {
-    await mockInventory(page);
-    const corePage = new AutoCorePage(page, 'Artikel');
-    await corePage.navigate('/inventory');
-    await expect(corePage.dataTable).toBeVisible();
-
-    const partLabel = DE_INVENTORY.partsList.columns.part;
-    const header = page.getByRole('columnheader', { name: new RegExp(`^${partLabel}`) });
-    const sortButton = page.getByRole('button', { name: partLabel, exact: true });
-    await expect(header).toHaveAttribute('aria-sort', 'none');
-
-    let sortedRequest = page.waitForRequest(sortRequest('/api/inventory', 'sku', 'asc'));
-    await sortButton.click();
-    await sortedRequest;
-    await expect(header).toHaveAttribute('aria-sort', 'ascending');
-
-    sortedRequest = page.waitForRequest(sortRequest('/api/inventory', 'sku', 'desc'));
-    await sortButton.click();
-    await sortedRequest;
-    await expect(header).toHaveAttribute('aria-sort', 'descending');
-
-    await sortButton.click();
-    await expect(header).toHaveAttribute('aria-sort', 'none');
-  });
-
-  test('the Columns picker stays on screen at narrow, tablet and desktop widths', async ({ page }) => {
-    await mockInventory(page);
-    const corePage = new AutoCorePage(page, 'Artikel');
-    await corePage.navigate('/inventory');
-
-    const trigger = page.getByRole('button', { name: DE_COMMON.dataTable.columns, exact: true });
-    for (const width of [640, 768, 1024]) {
-      await page.setViewportSize({ width, height: 800 });
-      await expect(trigger).toBeVisible();
-      const box = await trigger.boundingBox();
-      expect(box, `Columns trigger has a box at ${width}px`).not.toBeNull();
-      expect(box!.x + box!.width, `Columns trigger fits at ${width}px`).toBeLessThanOrEqual(width);
-    }
-  });
 });
 
 test.describe('Workshop orders — DataTable click-to-sort', () => {

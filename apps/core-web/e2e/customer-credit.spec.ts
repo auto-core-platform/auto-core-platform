@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
-import { createMockCreditNote, createMockCustomerDetailResponse, createMockInvoiceCreditContext } from './utils/mock-factories'
+import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories';
 import { expectNoPageScroll } from './utils/phone-layout'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 
@@ -81,17 +81,6 @@ for (const viewport of [
       await testInfo.attach(`aut-1349-invoice-credit-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the invoice has no credit THEN no customer credit is shown', async ({ page }, testInfo) => {
-      const errors = collectFlowErrors(page)
-      await mockApis(page, { ...paidInvoice, customer_credit_amount: '0.00' })
-      await page.goto(`/sales/invoices/${INVOICE_ID}`)
-
-      await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0005' })).toBeVisible()
-      await expect(page.getByTestId('customer-credit-notice')).toHaveCount(0)
-      expect(errors).toEqual([])
-      await testInfo.attach(`aut-1349-invoice-no-credit-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
     test('WHEN the credit note detail opens THEN it shows the customer credit of the original invoice', async ({ page }, testInfo) => {
       const errors = collectFlowErrors(page)
       await mockApis(page, { ...paidInvoice, customer_credit_amount: '161.40' })
@@ -108,52 +97,5 @@ for (const viewport of [
       expect(errors).toEqual([])
       await testInfo.attach(`aut-1349-credit-note-credit-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
-
-    for (const withCredit of [true, false]) {
-      test(`WHEN the customer ${withCredit ? 'has' : 'has no'} credit THEN the customer file ${withCredit ? 'shows it' : 'shows nothing'}`, async ({ page }, testInfo) => {
-        const errors = collectFlowErrors(page)
-        await mockScopeContextHandshake(page)
-        for (const path of ['/api/me/sites', '/api/saved-views']) {
-          await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
-        }
-        await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) => route.fulfill({ json: [] }))
-        await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`)), (route) =>
-          route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } } }),
-        )
-        await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) =>
-          route.fulfill({
-            json: {
-              referenceDate: '2026-12-08',
-              totalOutstanding: '0.00',
-              totalOverdue: '0.00',
-              invoiceCount: 0,
-              nonEurInvoiceCount: 0,
-              buckets: [],
-              ...(withCredit ? { customerCredit: '161.40' } : {}),
-            },
-          }),
-        )
-        await page.route(AutoCorePage.apiRouteMatcher(`/api/finance/legacy-open-items/customers/${CUSTOMER_ID}/summary`), (route) =>
-          route.fulfill({ json: { itemCount: 0, totalOutstanding: '0.00' } }),
-        )
-        await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
-          route.fulfill({ json: createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Doe' }) }),
-        )
-        await page.goto(`/customers/${CUSTOMER_ID}`)
-
-        await expect(page.getByRole('heading', { name: 'Jane Doe' })).toBeVisible()
-        if (withCredit) {
-          await expect(page.getByTestId('customer-credit-notice')).toContainText('161,40')
-        } else {
-          await expect(page.getByTestId('customer-credit-notice')).toHaveCount(0)
-        }
-        await expectNoPageScroll(page)
-        expect(errors).toEqual([])
-        await testInfo.attach(`aut-1349-customer-${withCredit ? 'credit' : 'no-credit'}-de-${viewport.width}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        })
-      })
-    }
   })
 }

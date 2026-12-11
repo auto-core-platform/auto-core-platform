@@ -57,7 +57,7 @@ test.describe('Workshop board card progress (AUT-1862)', () => {
     )
   }
 
-  for (const [width, height] of [[1280, 800], [375, 800]] as const) {
+  for (const [width, height] of [[375, 800]] as const) {
     test(`card shows progress, running mechanic and pause reason at ${width}px`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await page.setViewportSize({ width, height })

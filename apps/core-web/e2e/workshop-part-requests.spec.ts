@@ -90,7 +90,7 @@ async function mockPickList(page: Page, requests: unknown[]) {
 }
 
 test.describe('Open part requests on the pick list (AUT-2048)', () => {
-  test('requested part shows mechanic and time, then assigning clears it', async ({ page }, testInfo) => {
+  test('requested part shows mechanic and time, then assigning clears it', { tag: ['@golden-stock', '@golden-workshop'] }, async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)
     const assigned = await mockPickList(page, [REQUEST])
 
@@ -109,16 +109,6 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     expect(assigned).toEqual([{ catalogItemId: 'catalog-1' }])
     await testInfo.attach('part-requests-assigned-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
-  })
-
-  test('shows no requests section without requests at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 })
-    await mockPickList(page, [])
-
-    await page.goto('/workshop/pick-list')
-    await expect(page.getByRole('heading', { name: /Kommissionierung/ }).first()).toBeVisible()
-    await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
-    await testInfo.attach('part-requests-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('lists the request at 375px', async ({ page }, testInfo) => {

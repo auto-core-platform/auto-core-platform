@@ -1,3 +1,4 @@
+import { WorkshopEstimatePreviewThrottlerGuard } from './workshop-estimate-preview.throttling.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import './workshop-estimate-send-propose.preview-install.js';
 import { Module, forwardRef } from '@nestjs/common';
@@ -130,6 +131,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     PublicEstimateApprovalLookup,
     PublicEstimateApprovalRateLimiter,
     WorkshopEstimateService,
+    WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateQuoteService,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
@@ -194,6 +196,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     McpWorkshopOrderDetailReadService,
     WorkshopEstimateService,
+    WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
     WorkshopCheckInService,

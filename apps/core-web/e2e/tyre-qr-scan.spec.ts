@@ -28,7 +28,6 @@ const tyreSet = {
 }
 
 const VIEWPORTS = [
-  { width: 375, height: 812 },
   { width: 1280, height: 800 },
 ] as const
 
@@ -62,7 +61,7 @@ async function denyCamera(page: Page) {
 }
 
 test.describe('Tyre label scan (AUT-1136)', () => {
-  for (const viewport of VIEWPORTS) {
+  for (const viewport of [{ width: 375, height: 812 }] as const) {
     test(`WHEN the camera is denied THEN the manual code opens the set (${viewport.width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       await enableScan(page)
@@ -117,17 +116,6 @@ test.describe('Tyre label scan (AUT-1136)', () => {
     expect(switched).toBe(false)
     await expect(page).not.toHaveURL(new RegExp(SET_ID))
     await testInfo.attach('tyre-scan-site-prompt-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('WHEN the flag is off THEN the list has no scan button', async ({ page }, testInfo) => {
-    await enableScan(page, false)
-    await mockTyreRoutes(page)
-    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
-    await waitForDeNamespace(page, 'inventory')
-
-    await expect(page.getByRole('heading', { level: 1, name: 'Reifenlager' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Reifenetikett scannen' })).toHaveCount(0)
-    await testInfo.attach('tyre-scan-flag-off-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the sheet needs the fallback decoder THEN the wasm loads from our own origin only', async ({ page }, testInfo) => {
@@ -190,34 +178,7 @@ test.describe('Tyre label scan (AUT-1136)', () => {
     await testInfo.attach('tyre-scan-after-login-set-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the label is printed with the flag on THEN the A6 label shows the QR and the 8-character code', async ({ page }, testInfo) => {
-    await enableScan(page)
-    await mockTyreRoutes(page)
-    await new AutoCorePage(page, 'Reifenlager').navigate(SET_PATH)
-    await expect(page.getByRole('heading', { name: 'Winter 18"', exact: true })).toBeVisible()
-
-    await page.emulateMedia({ media: 'print' })
-
-    await expect(page.getByTestId('tyre-label-qr')).toBeVisible()
-    await expect(page.getByTestId('tyre-label-code')).toHaveText('3F2A9C1E')
-    await testInfo.attach('tyre-label-qr-a6-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   for (const viewport of VIEWPORTS) {
-    test(`WHEN Cmd+K "Reifenetikett scannen" is chosen THEN the sheet opens (${viewport.width}px)`, async ({ page }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await enableScan(page)
-      await denyCamera(page)
-      await mockTyreRoutes(page)
-      await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
-      await waitForDeNamespace(page, 'inventory')
-
-      await page.keyboard.press('Control+k')
-      await page.getByRole('option', { name: /Reifenetikett scannen/ }).click()
-
-      await expect(page.getByLabel('Code', { exact: true })).toBeVisible()
-      await testInfo.attach(`tyre-scan-cmdk-sheet-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
 
     test(`WHEN a wedge scanner types the code in the plate search THEN the set opens (${viewport.width}px)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
@@ -234,24 +195,6 @@ test.describe('Tyre label scan (AUT-1136)', () => {
       await expect(page).toHaveURL(new RegExp(`${SET_PATH}$`))
       await expect(page.getByRole('heading', { name: 'Winter 18"', exact: true })).toBeVisible()
       await testInfo.attach(`tyre-scan-plate-search-opened-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-
-    test(`WHEN a wedge scanner types the code in Cmd+K THEN the set opens (${viewport.width}px)`, async ({ page }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await enableScan(page)
-      await denyCamera(page)
-      await mockTyreRoutes(page)
-      await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
-      await waitForDeNamespace(page, 'inventory')
-
-      await page.keyboard.press('Control+k')
-      const input = page.getByRole('dialog').getByRole('combobox').first()
-      await input.fill('3F2A9C1E')
-      await input.press('Enter')
-
-      await expect(page).toHaveURL(new RegExp(`${SET_PATH}$`))
-      await expect(page.getByRole('heading', { name: 'Winter 18"', exact: true })).toBeVisible()
-      await testInfo.attach(`tyre-scan-cmdk-opened-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })

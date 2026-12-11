@@ -12,6 +12,7 @@
     "build:pwa": "cross-env VITE_APP_VERSION=v1.0.0-pwa vite build --mode production --outDir dist-pwa --emptyOutDir",
     "test:e2e": "npm run build:e2e && npm run build:pwa && playwright test --project=chromium --project=chromium-mobile --project=chromium-dev-server --project=chromium-pwa",
     "test:e2e:shard": "node scripts/run-e2e-sharded.mjs",
+    "test:e2e:shard-weights": "node scripts/update-e2e-shard-weights.mjs",
     "test:e2e:last-failed": "playwright test --last-failed --project=chromium --project=chromium-mobile --project=chromium-dev-server --project=chromium-pwa",
     "test:visual": "npm run build:e2e && npm run build:pwa && playwright test --project=visual",
     "test:visual:update": "npm run build:e2e && npm run build:pwa && playwright test --project=visual --update-snapshots",

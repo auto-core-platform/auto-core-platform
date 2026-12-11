@@ -33,12 +33,55 @@ the sign-in form, so it runs in the `chromium-dev-server` project against the Vi
 
 ---
 
+## Pull requests vs. full regression
+
+Pull requests do not run the whole UI suite. The `Frontend UI Smoke` job in `.github/workflows/build.yaml` has two modes:
+
+| Trigger | Mode | Tests | Shards |
+|---|---|---|---|
+| `pull_request` | `pr` | tests tagged `@golden-*` or `@smoke`, plus every UI spec the PR adds or changes (whole file) | 2, plus 1 per 600 s of changed spec weight (max. 6) |
+| merge queue, push to `main`, `workflow_dispatch` | `full` | every UI spec | 6 |
+| nightly, `workflow_dispatch`, PR label `run-full-e2e` (`.github/workflows/ui-e2e-full.yaml`) | `full` | every UI spec | 6 |
+
+The merge queue is the required full gate: nothing reaches `main` without the whole suite. Add the label
+`run-full-e2e` to a PR to get the full suite before it enters the queue (for example after a change in
+`e2e/utils`, a POM, or `playwright.config.ts`, which the tagged tests may not cover).
+
+**Golden-path tags.** Each tag names one business path that must not break on any PR:
+
+| Tag | Path |
+|---|---|
+| `@golden-auth` | login boot, roles and permissions, no-access states, team, sites and tenant administration |
+| `@golden-workshop` | intake, check-in, order, board and planner, mechanic flow, part requests, pickup |
+| `@golden-invoice` | invoice from an order, draft validation, finalize and issue, payments, credit notes |
+| `@golden-stock` | receive, purchase-order receipt, moves, counts, transfers, picks |
+| `@golden-vehicle` | vehicle purchase, stock cost and prep, reservation, sale, margin-scheme invoice, reports |
+| `@smoke` | a11y route scan, sidebar, startup bundle budget, palette, and one test per Playwright project |
+
+Tag with Playwright's tag option, never in the title: `test('title', { tag: ['@golden-stock'] }, async ...)` or
+`test.describe('title', { tag: ['@smoke'] }, ...)`. `npm run golden-tags:check` (root, also in CI) fails when a
+path drops below its minimum in `tools/golden-tags-baseline.json`, when a tag is misspelled, or when a Playwright
+project has no tagged test. When you replace a golden test, tag the replacement in the same PR.
+
+```bash
+# From apps/core-web: what a PR runs (shard 1 of 2), and the full run (shard 1 of 6), without running anything
+UI_SMOKE_MODE=pr UI_SMOKE_CHANGED_SPECS="e2e/my-feature.spec.ts" node scripts/run-e2e-sharded.mjs 1 2 --list
+UI_SMOKE_MODE=full node scripts/run-e2e-sharded.mjs 1 6 --list
+```
+
+**Shard weights.** `scripts/e2e-shard-weights.json` holds the measured test time per spec. Every full run in
+`ui-e2e-full.yaml` publishes fresh weights as the `e2e-shard-weights` artifact (`npm run test:e2e:shard-weights`
+builds them from Playwright JSON reports). Copy it into a PR when the shards drift apart. New specs use a
+default weight until then.
+
+---
+
 ## Visual regression (AUT-657, advisory)
 
 `e2e/visual/*.visual.spec.ts` compare the core pages (login, dashboard, customer list and detail, workshop order,
 vehicle, inventory, settings) and the sidebar (expanded, collapsed, mobile sheet) with committed screenshots in
 `e2e/visual/__screenshots__/`. They run in their own Playwright project, `visual`: `npm run test:e2e` selects only the
-three smoke projects, so the smoke shards never see them.
+four smoke projects, so the smoke shards never see them.
 
 ```bash
 npm run test:visual          # compare with the baselines
@@ -68,7 +111,6 @@ npm run test:visual:update   # rewrite the baselines (only on purpose, see below
 | `core-workflows.spec.ts` | Blueprint | Golden Rules validation for every list page (mocked) |
 | `inventory.spec.ts` | Smoke + Blueprint | Seed-based smoke tests + mocked boundary tests |
 | `auto-save.spec.ts` | Blueprint | Debounced auto-save cycle verification (mocked) |
-| `catalog-workflow.spec.ts` | Blueprint | Workshop catalog fitment filtering (mocked) |
 
 ### Two Test Lanes
 

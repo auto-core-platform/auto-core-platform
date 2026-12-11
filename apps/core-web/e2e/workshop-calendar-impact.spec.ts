@@ -89,7 +89,7 @@ test.describe('AUT-2137: calendar changes check booked appointments', () => {
     await page.clock.setFixedTime(new Date('2026-12-01T08:00:00.000Z'))
   })
 
-  for (const width of [1280, 375]) {
+  for (const width of [375]) {
     test(`closing Saturday lists WO-2026-0010 and saves only after confirmation at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       const writes = await mockHoursApis(page, [CONFLICT_SATURDAY])

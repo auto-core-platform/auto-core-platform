@@ -82,7 +82,7 @@ for (const { width, height } of VIEWPORTS) {
       await testInfo.attach(`po-receive-no-quantity-disabled-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     });
 
-    test("WHEN Alles erhalten is clicked THEN every open remainder is filled and receipt posts them", async ({ page }, testInfo) => {
+    test("WHEN Alles erhalten is clicked THEN every open remainder is filled and receipt posts them", { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
       const bodies: Array<{ items: Array<{ itemId: string; quantity: number }> }> = [];
       const dialog = await openDialog(page, bodies);
       await dialog.getByRole("button", { name: D.receiveAll }).click();

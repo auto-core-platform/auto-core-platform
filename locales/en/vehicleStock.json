@@ -319,7 +319,8 @@
     "roles": {
       "USED": "Used",
       "NEW": "New",
-      "DEMO": "Demo"
+      "DEMO": "Demo",
+      "UNKNOWN": "Unknown"
     },
     "taxMode": {
       "margin": "Margin",
@@ -341,6 +342,10 @@
     "inventoryRolePlaceholder": "Inventory role",
     "stockStatusPlaceholder": "Stock status",
     "ageFilterAria": "Stock age filters",
+    "loadError": {
+      "title": "Report could not be loaded",
+      "retry": "Try again"
+    },
     "empty": "No vehicles for this selection.",
     "paginationPrev": "Previous",
     "paginationNext": "Next",

@@ -59,6 +59,9 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     valid_until: '2026-10-15T08:00:00.000Z',
     decided_at: null,
     total_gross: '1234.50',
+    current_total_gross: null,
+    deviation_pct: null,
+    deviates: false,
     customer_phone: null,
     phone_consent_allowed: false,
     follow_up: null,
@@ -233,6 +236,52 @@ describe('WorkshopEstimateList', () => {
       }),
     )
     expect(screen.getByTestId('estimate-status-chip-ALL')).toBeDisabled()
+  })
+
+  it('shows the current total, the deviation and the badge of an approved estimate over the threshold', () => {
+    mockList([
+      row({
+        status: 'APPROVED',
+        total_gross: '331.20',
+        current_total_gross: '456.00',
+        deviation_pct: '37.7',
+        deviates: true,
+      }),
+    ])
+    renderList('/workshop/estimates?status=APPROVED')
+
+    const cell = screen.getByTestId('estimate-deviation-cell')
+    expect(cell).toHaveTextContent('456,00')
+    expect(cell).toHaveTextContent('+37,7 %')
+    expect(within(cell).getByText(text.filters.deviating)).toBeInTheDocument()
+  })
+
+  it('shows the deviation without the badge once the customer was informed, and a dash for other estimates', () => {
+    mockList([
+      row({ version_id: 'ver-1', status: 'APPROVED', current_total_gross: '456.00', deviation_pct: '37.7' }),
+      row({ version_id: 'ver-2', estimate_number: 'KV-2026-0002' }),
+    ])
+    renderList('/workshop/estimates?status=ALL')
+
+    const cells = screen.getAllByTestId('estimate-deviation-cell')
+    expect(cells).toHaveLength(1)
+    expect(within(cells[0]!).queryByText(text.filters.deviating)).toBeNull()
+  })
+
+  it('asks the server for the deviating estimates when the chip is pressed', () => {
+    mockList([row({})])
+    renderList()
+
+    fireEvent.click(screen.getByTestId('estimate-deviating-chip'))
+    expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ deviating: 'true', pagination: 'cursor' }),
+      }),
+    )
+    expect(screen.getByTestId('estimate-deviating-chip')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByTestId('estimate-status-chip-SENT'))
+    expect(screen.getByTestId('estimate-deviating-chip')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('shows the empty state', () => {

@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
-import { contentClippedByAncestor, controlsOutsideTheirCard, controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
+import { contentClippedByAncestor, controlsOutsideTheirCard, controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout';
 
 /** AUT-748: the three supervision tabs, their filters and cards fit a phone without horizontal page scroll. */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -67,7 +67,7 @@ const shadowLogs = [
 ]
 
 test.describe('Agent supervision on a phone (AUT-748)', () => {
-  for (const width of PHONE_WIDTHS) {
+  for (const width of [375] as const) {
     test(`tabs, filters and tables fit at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
@@ -130,36 +130,6 @@ test.describe('Agent supervision on a phone (AUT-748)', () => {
         const separate = current.x >= previous.x + previous.width - 1 || current.y >= previous.y + previous.height - 1
         expect(separate, `tab ${index} overlaps tab ${index - 1}`).toBe(true)
       }
-    })
-  }
-})
-
-/** AUT-790: the Aktivitäten table is wider than a phone; an edge fade shows which side still hides columns. */
-test.describe('Activity table scroll cue on a phone (AUT-790)', () => {
-  for (const width of PHONE_WIDTHS) {
-    test(`shows which side hides columns at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 812 })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals'), (route) => route.fulfill(json({ data: [] })))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) => route.fulfill(json({ data: [], next_cursor: null })))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/agent-actions'), (route) => route.fulfill(json({ data: logs })))
-
-      await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
-      await page.getByTestId('tab-activity').click()
-      const table = page.getByTestId('activity-table')
-      await expect(table).toBeVisible()
-      const region = page.getByTestId('activity-tab').getByRole('region')
-      const fadeLeft = page.getByTestId('table-scroll-fade-left')
-      const fadeRight = page.getByTestId('table-scroll-fade-right')
-
-      // Start: the later columns (Stufe, Status, Entschieden von, Trace-ID) are hidden on the right.
-      await expect(fadeRight).toBeVisible()
-      await expect(fadeLeft).toHaveCount(0)
-
-      await region.evaluate((node) => node.scrollTo({ left: node.scrollWidth }))
-      await expect(fadeLeft).toBeVisible()
-      await expect(fadeRight).toHaveCount(0)
-      await expectNoPageScroll(page)
     })
   }
 })

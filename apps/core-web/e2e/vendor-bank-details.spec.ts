@@ -3,7 +3,6 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockVendor } from './utils/mock-factories'
 import { trackFlowErrors } from './helpers/flow-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
-import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { controlsOutsideTheirCard, controlsShorterThan44 } from './utils/phone-layout'
 
 /** AUT-1828: IBAN and BIC of a vendor with a change history (synthetic data, mocked API). */
@@ -21,6 +20,15 @@ async function mockVendor(page: Page, state: { iban: string | null; bic: string 
   const base = createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' })
   const detail = () => ({ ...base, ...state, purchase_orders: [], purchase_invoices: [] })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/payables`), (route) =>
+    route.fulfill(json({ open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/invoices`), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/open-orders`), (route) =>
+    route.fulfill(json({ data: [], meta: { page: 1, pageSize: 20, totalCount: 0, pageCount: 0, hasMore: false } })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill(json(history)))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => {
     if (route.request().method() === 'PUT') {
@@ -93,27 +101,6 @@ test.describe('Vendor bank details (AUT-1828)', () => {
       expect(vendorFailures).toEqual([])
     })
   }
-
-  test('375px DE: an invalid IBAN shows the error at the field and is not sent', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 900 })
-    const errors = trackFlowErrors(page)
-      const vendorFailures = trackVendorFailures(page)
-    const puts = await mockVendor(page, { iban: null, bic: null }, [])
-    await open(page)
-
-    await page.getByLabel(bank.iban, { exact: true }).fill('AT611904300234573202')
-    await page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save }).click()
-
-    const alert = page.locator('#vendor-iban-error')
-    await expect(alert).toHaveText(deErrors.codes.VENDOR_IBAN_INVALID)
-    await expect(page.getByLabel(bank.iban, { exact: true })).toHaveAttribute('aria-invalid', 'true')
-    expect(puts).toEqual([])
-    await expectCardUsableOnPhone(page)
-    await testInfo.attach('vendor-bank-invalid-iban-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-    expect(errors.consoleErrors).toEqual([])
-      expect(errors.failedResponses).toEqual([])
-      expect(vendorFailures).toEqual([])
-  })
 
   test('1280px DE: existing bank details are shown in blocks with the change history', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })

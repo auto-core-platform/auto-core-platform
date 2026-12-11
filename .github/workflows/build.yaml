@@ -49,6 +49,10 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       infra: ${{ steps.filter.outputs.infra }}
       api_contract_code: ${{ steps.filter.outputs.api_contract_code }}
+      # Playwright UI smoke plan: `pr` (golden-path tests plus changed specs, 2-6 shards by weight) or `full` (6 shards).
+      ui_smoke_mode: ${{ steps.filter.outputs.ui_smoke_mode }}
+      ui_smoke_shards: ${{ steps.filter.outputs.ui_smoke_shards }}
+      ui_smoke_changed_specs: ${{ steps.filter.outputs.ui_smoke_changed_specs }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -59,6 +63,13 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
+
+      - name: Verify Node runtime matches .nvmrc
+        run: |
+          expected="v$(tr -d '[:space:]' < .nvmrc)"
+          actual="$(node --version)"
+          echo "Expected Node ${expected}, got ${actual}"
+          test "$actual" = "$expected"
 
       - name: Classify changed files
         id: filter
@@ -602,6 +613,89 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  backend-ui-audit-seed:
+    # AUT-2273: runs the UI audit demo seed against a freshly migrated empty database. Product
+    # changes (AUT-2023 estimate gate, AUT-2062 past-start check) broke the seed unnoticed before.
+    # The seed goes through the real services and exits non-zero when any step throws.
+    name: UI Audit Seed (empty DB)
+    needs: [changes]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: acp_ui_audit
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/acp_ui_audit
+      DATABASE_URL_POOLED: postgresql://postgres:postgres@localhost:5432/acp_ui_audit
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
+
+      - name: Install workspace dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Restore Prisma Client
+        id: prisma-client
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.prisma
+          key: prisma-client-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/core-api/prisma/schema.prisma', 'package-lock.json', '.nvmrc') }}
+
+      - name: Generate Prisma Client
+        if: steps.prisma-client.outputs.cache-hit != 'true'
+        run: npm exec --workspace=core-api -- prisma generate
+
+      - name: Generate throwaway seed secrets
+        # Same keys as tools/ui-audit/ui-audit-up.mjs loadSecrets(); random per run, never stored.
+        run: |
+          {
+            echo "SECRET_ENCRYPTION_KEY=$(openssl rand -base64 32)"
+            echo "CATALOG_HIT_HMAC_SECRET=$(openssl rand -hex 32)"
+            echo "BANK_RECONCILIATION_IBAN_HMAC_SECRET=$(openssl rand -hex 32)"
+            echo "SCOPE_CONTEXT_HMAC_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
+
+      - name: Migrate empty database
+        run: npm exec --workspace=core-api -- prisma migrate deploy
+
+      - name: Base seed (prisma db seed)
+        run: npm exec --workspace=core-api -- prisma db seed
+
+      - name: UI audit seed
+        run: |
+          set -o pipefail
+          npm run db:seed:ui-audit --workspace=core-api 2>&1 | tee "$RUNNER_TEMP/ui-audit-seed.log"
+          grep -q 'UI audit seed completed.' "$RUNNER_TEMP/ui-audit-seed.log"
+
   pdf-worker-image:
     # Builds the production pdf-worker target (not host npm test only).
     name: PDF Worker Image (Node pin + Playwright smoke)
@@ -655,13 +749,17 @@ jobs:
             --cache-to type=gha,mode=max,scope=core-api-api \
             .
 
-      - name: Verify Node 26 in api image
-        run: docker run --rm acp-api:ci node -e "const v = process.versions.node; console.log('api node -v:', v); if (!v.startsWith('26.')) process.exit(1);"
+      - name: Verify Node runtime in api image matches .nvmrc
+        run: |
+          expected="v$(tr -d '[:space:]' < .nvmrc)"
+          actual="$(docker run --rm acp-api:ci node --version)"
+          echo "Expected Node ${expected}, got ${actual}"
+          test "$actual" = "$expected"
 
   backend-gate:
     # Aggregator: keeps the original required-check name and passes only when every required backend job passed.
     name: Backend Build and Test
-    needs: [changes, backend, backend-unit, backend-e2e, pdf-worker-image]
+    needs: [changes, backend, backend-unit, backend-e2e, backend-ui-audit-seed, pdf-worker-image]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -673,17 +771,19 @@ jobs:
           LINT_BUILD: ${{ needs.backend.result }}
           UNIT: ${{ needs.backend-unit.result }}
           E2E: ${{ needs.backend-e2e.result }}
+          UI_AUDIT_SEED: ${{ needs.backend-ui-audit-seed.result }}
           PDF_WORKER_IMAGE: ${{ needs.pdf-worker-image.result }}
         run: |
           echo "changes: $CHANGES_RESULT (need_backend=$NEED_BACKEND, need_docker=$NEED_DOCKER)"
           echo "backend (lint, typecheck, build): $LINT_BUILD"
           echo "backend-unit: $UNIT"
           echo "backend-e2e: $E2E"
+          echo "backend-ui-audit-seed: $UI_AUDIT_SEED"
           echo "pdf-worker-image: $PDF_WORKER_IMAGE"
           test "$CHANGES_RESULT" = success
           case "$NEED_BACKEND" in
-            true) test "$LINT_BUILD" = success && test "$UNIT" = success && test "$E2E" = success ;;
-            false) test "$LINT_BUILD" = skipped && test "$UNIT" = skipped && test "$E2E" = skipped ;;
+            true) test "$LINT_BUILD" = success && test "$UNIT" = success && test "$E2E" = success && test "$UI_AUDIT_SEED" = success ;;
+            false) test "$LINT_BUILD" = skipped && test "$UNIT" = skipped && test "$E2E" = skipped && test "$UI_AUDIT_SEED" = skipped ;;
             *) echo "Unexpected need_backend value: '$NEED_BACKEND'"; exit 1 ;;
           esac
           case "$NEED_DOCKER" in
@@ -760,6 +860,15 @@ jobs:
       - name: Verify public error code check script (unit tests)
         if: matrix.shard == 1
         run: npm run error-codes:check:test
+
+      - name: Verify golden-path Playwright tags
+        # Pull requests run only @golden-*/@smoke UI tests (plus changed specs); this keeps that selection from shrinking.
+        if: matrix.shard == 1
+        run: npm run golden-tags:check
+
+      - name: Verify golden-path tag check script (unit tests)
+        if: matrix.shard == 1
+        run: npm run golden-tags:check:test
 
       - name: Build frontend
         if: matrix.shard == 1
@@ -848,7 +957,11 @@ jobs:
         run: npm test --workspace=core-web -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   frontend-e2e:
-    # Playwright UI smoke, split into 4 LPT-balanced shards that run in parallel on separate runners.
+    # Playwright UI smoke in LPT-balanced shards that run in parallel on separate runners.
+    # - Pull requests (`pr` mode): the @golden-* and @smoke tests plus every UI spec the PR adds or changes, on 2 shards
+    #   plus one per 600 s of changed spec weight (at most 6).
+    # - Merge queue, push to main, workflow_dispatch (`full` mode, 6 shards): the whole UI suite. The merge queue
+    #   is the required full gate before main; ui-e2e-full.yaml adds a nightly run and the `run-full-e2e` PR label.
     # The suite runs against a production bundle built with the E2E flags baked in: `run-ui-smoke.sh`
     # builds it, serves it with `vite preview`, and merges `--last-failed` retries via blob-report.
     name: Frontend UI Smoke (shard ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -868,7 +981,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.changes.outputs.ui_smoke_shards) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -920,6 +1033,9 @@ jobs:
           # On main the bundle defines the baseline (published below); PRs check for growth against main's artifact.
           STARTUP_BASELINE_MODE: ${{ github.ref == 'refs/heads/main' && 'publish' || 'check' }}
           STARTUP_BASELINE_FILE: ${{ github.workspace }}/.startup-baseline/pwa/startup-metrics.json
+          # Read by apps/core-web/scripts/run-e2e-sharded.mjs (pr: tagged tests plus changed specs; full: every spec).
+          UI_SMOKE_MODE: ${{ needs.changes.outputs.ui_smoke_mode }}
+          UI_SMOKE_CHANGED_SPECS: ${{ needs.changes.outputs.ui_smoke_changed_specs }}
         run: bash .github/scripts/run-ui-smoke.sh "${{ matrix.shard }}" "${{ strategy.job-total }}"
 
       - name: Measure main startup baseline (pwa)

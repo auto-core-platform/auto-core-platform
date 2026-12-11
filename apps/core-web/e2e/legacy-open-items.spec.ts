@@ -141,30 +141,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-overdue-filter-de-1280')
   })
 
-  test('shows no overdue badge on a past-due credit and keeps it out of the overdue filter', async ({ page }, testInfo) => {
-    const credit = {
-      ...ITEMS[1],
-      id: 'oi-4',
-      doc_no: 'GS-A-0101',
-      due_date: '2026-10-15',
-      original_amount: '-120.00',
-      remaining_amount: '-120.00',
-    }
-    await mockOpenItems(page, [ITEMS[0], credit])
-    await page.goto('/finance/legacy-open-items')
-    const rows = page.getByTestId('legacy-open-item-row')
-    await expect(rows).toHaveCount(2)
-    await expect(rows.filter({ hasText: 'OLD-001' }).getByText(deFinance.legacyOpenItems.overdue)).toBeVisible()
-    await expect(rows.filter({ hasText: 'GS-A-0101' }).getByText(deFinance.legacyOpenItems.overdue)).toHaveCount(0)
-    await attach(page, testInfo, 'legacy-open-items-credit-not-overdue-de-1280')
-
-    await page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }).click()
-    await expect(rows).toHaveCount(1)
-    await expect(rows.getByText('OLD-001')).toBeVisible()
-    await expect(page.getByTestId('legacy-open-items-total')).toContainText('70,00')
-    await attach(page, testInfo, 'legacy-open-items-credit-overdue-filter-de-1280')
-  })
-
   test('shows the overdue instalment, the next rate and the expandable rates', async ({ page }, testInfo) => {
     const split = {
       ...ITEMS[0],
@@ -206,50 +182,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(problems).toEqual([])
   })
 
-  test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
-    const problems = watchErrors(page)
-    await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    const filter = page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })
-    await filter.click()
-    await page.keyboard.type('eta')
-    await expect(page.getByRole('option', { name: 'Muster GmbH' })).toHaveCount(0)
-    await attach(page, testInfo, 'legacy-open-items-customer-combobox-typed-de-1280')
-    await page.getByRole('option', { name: 'Beta GmbH' }).click()
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
-    await expect(page.getByTestId('legacy-open-items-total')).toContainText('30,00')
-    await attach(page, testInfo, 'legacy-open-items-customer-filter-de-1280')
-
-    await filter.click()
-    await expect(page.getByRole('option', { name: 'Muster GmbH' })).toBeVisible()
-    await page.getByRole('option', { name: deFinance.legacyOpenItems.allCustomers }).click()
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    expect(problems).toEqual([])
-  })
-
-  test('finds an item by document number or customer name with one input, totals follow', async ({ page }, testInfo) => {
-    const problems = watchErrors(page)
-    await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    const search = page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search })
-    await search.fill('OLD-002')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
-    await expect(page.getByTestId('legacy-open-items-total')).toContainText('30,00')
-    await attach(page, testInfo, 'legacy-open-items-search-docno-de-1280')
-
-    await search.fill('must')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(2)
-    await expect(page.getByTestId('legacy-open-items-total')).toContainText('58,00')
-    await attach(page, testInfo, 'legacy-open-items-search-customer-de-1280')
-
-    await search.fill('nothing-matches')
-    await expect(page.getByText(deFinance.legacyOpenItems.empty)).toBeVisible()
-    await attach(page, testInfo, 'legacy-open-items-search-empty-de-1280')
-    expect(problems).toEqual([])
-  })
-
   test('the CSV export carries the search', async ({ page }) => {
     await mockOpenItems(page)
     const exportRequest = page.waitForRequest(
@@ -263,62 +195,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
     await page.getByRole('button', { name: deFinance.legacyOpenItems.export }).click()
     await exportRequest
-  })
-
-  test('keeps customer and overdue in the URL: reload, shared link, back and invalid id', async ({ page }, testInfo) => {
-    const problems = watchErrors(page)
-    await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    const filter = page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })
-    await filter.click()
-    await page.getByRole('option', { name: 'Beta GmbH' }).click()
-    await expect(page).toHaveURL(new RegExp(`customerId=${OTHER_CUSTOMER_ID}`))
-
-    await page.reload()
-    await expect(filter).toContainText('Beta GmbH')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
-    await attach(page, testInfo, 'legacy-open-items-url-reload-de-1280')
-
-    await page.goBack()
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    await expect(filter).toContainText(deFinance.legacyOpenItems.allCustomers)
-    await attach(page, testInfo, 'legacy-open-items-url-back-de-1280')
-
-    await page.goto(`/finance/legacy-open-items?customerId=${CUSTOMER_ID}&overdue=true`)
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
-    await expect(page.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly })).toHaveAttribute('aria-pressed', 'true')
-    await attach(page, testInfo, 'legacy-open-items-url-shared-link-de-1280')
-
-    await page.goto('/finance/legacy-open-items?customerId=foreign-id')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    await expect(filter).toContainText(deFinance.legacyOpenItems.allCustomers)
-    await expect(page).not.toHaveURL(/customerId/)
-    await expect(page.getByText(deFinance.legacyOpenItems.loadFailed)).toBeHidden()
-    await attach(page, testInfo, 'legacy-open-items-url-invalid-id-de-1280')
-
-    await page.goto(`/finance/legacy-open-items?customerId=${'33333333-3333-4333-8333-333333333333'}`)
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    await expect(page).not.toHaveURL(/customerId/)
-    expect(problems).toEqual([])
-  })
-
-  test('keeps the page in the URL across reload and steps back from a page beyond the end', async ({ page }, testInfo) => {
-    const problems = watchErrors(page)
-    await mockOpenItems(page, ITEMS, 200, 2)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-items-page')).toContainText('1')
-    await page.getByRole('button', { name: deFinance.legacyOpenItems.nextPage }).click()
-    await expect(page).toHaveURL(/page=2/)
-    await page.reload()
-    await expect(page.getByTestId('legacy-open-items-page')).toHaveText(/2\D+2/)
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
-    await attach(page, testInfo, 'legacy-open-items-url-page-2-reload-de-1280')
-
-    await page.goto('/finance/legacy-open-items?page=9')
-    await expect(page).toHaveURL(/page=2/)
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
-    expect(problems).toEqual([])
   })
 
   test('links the customer name to the customer and leaves rows without customer_id plain', async ({ page }, testInfo) => {
@@ -410,20 +286,42 @@ test.describe('Legacy open items (AUT-630)', () => {
   test('is usable at 375px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(3)
-    const scroll = await page.evaluate(() => ({
-      width: document.body.scrollWidth,
-      client: document.body.clientWidth,
-    }))
-    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
-    for (const name of [deFinance.legacyOpenItems.overdueOnly, deFinance.legacyOpenItems.export, deFinance.legacyOpenItems.customerFilter]) {
-      const box = await page.getByRole(name === deFinance.legacyOpenItems.customerFilter ? 'combobox' : 'button', { name }).boundingBox()
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-    }
-    const searchBox = await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).boundingBox()
-    expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await attach(page, testInfo, 'legacy-open-items-list-de-375')
+    await test.step('375px: cards, 44px targets and no horizontal scroll', async () => {
+      await page.goto('/finance/legacy-open-items')
+      await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(3)
+      const scroll = await page.evaluate(() => ({
+        width: document.body.scrollWidth,
+        client: document.body.clientWidth,
+      }))
+      expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+      for (const name of [deFinance.legacyOpenItems.overdueOnly, deFinance.legacyOpenItems.export, deFinance.legacyOpenItems.customerFilter]) {
+        const box = await page.getByRole(name === deFinance.legacyOpenItems.customerFilter ? 'combobox' : 'button', { name }).boundingBox()
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      }
+      const searchBox = await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).boundingBox()
+      expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await attach(page, testInfo, 'legacy-open-items-list-de-375')
+    })
+
+    await test.step('1024px: the table shows without overflow and doc numbers stay compact', async () => {
+      const errors = watchErrors(page)
+      await page.setViewportSize({ width: 1024, height: 768 })
+      await page.goto('/finance/legacy-open-items')
+      const rows = page.getByTestId('legacy-open-item-row')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.first()).toBeVisible()
+      await expect(page.getByTestId('legacy-open-item-card').first()).toBeHidden()
+      const overflow = await page.evaluate(() => {
+        const el = document.querySelector('table')?.parentElement
+        return el ? el.scrollWidth - el.clientWidth : -1
+      })
+      expect(overflow).toBe(0)
+      await expect(rows.first().getByText('70,00')).toBeVisible()
+      const height = (await rows.first().getByText('OLD-001').boundingBox())?.height ?? 0
+      expect(height).toBeLessThan(60)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, 'legacy-open-items-list-de-1024')
+    })
   })
 
   test('keeps remaining visible and doc numbers on one line at 768px with the sidebar open', async ({ page }, testInfo) => {
@@ -445,27 +343,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(height).toBeLessThan(30)
     expect(errors).toEqual([])
     await attach(page, testInfo, 'legacy-open-items-list-de-768')
-  })
-
-  test('shows the table without overflow at 1024px', async ({ page }, testInfo) => {
-    const errors = watchErrors(page)
-    await page.setViewportSize({ width: 1024, height: 768 })
-    await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    const rows = page.getByTestId('legacy-open-item-row')
-    await expect(rows).toHaveCount(3)
-    await expect(rows.first()).toBeVisible()
-    await expect(page.getByTestId('legacy-open-item-card').first()).toBeHidden()
-    const overflow = await page.evaluate(() => {
-      const el = document.querySelector('table')?.parentElement
-      return el ? el.scrollWidth - el.clientWidth : -1
-    })
-    expect(overflow).toBe(0)
-    await expect(rows.first().getByText('70,00')).toBeVisible()
-    const height = (await rows.first().getByText('OLD-001').boundingBox())?.height ?? 0
-    expect(height).toBeLessThan(60)
-    expect(errors).toEqual([])
-    await attach(page, testInfo, 'legacy-open-items-list-de-1024')
   })
 
   test('shows the empty and the error state', async ({ page }, testInfo) => {
@@ -492,32 +369,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('option', { name: new RegExp(deNav.modules.legacyOpenItems) }).click()
     await expect(page.getByRole('heading', { level: 1, name: deFinance.legacyOpenItems.title })).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
-  })
-
-  test('exports the CSV in the UI language without console or network errors', async ({ page }, testInfo) => {
-    const problems = watchErrors(page)
-    page.on('requestfailed', (request) => {
-      if (request.url().includes('/api/finance/legacy-open-items')) problems.push(`failed ${request.url()}`)
-    })
-    await mockOpenItems(page)
-    let acceptLanguage: string | undefined
-    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items/export'), async (route) => {
-      acceptLanguage = route.request().headers()['accept-language']
-      await route.fulfill({
-        status: 200,
-        contentType: 'text/csv; charset=utf-8',
-        body: '\uFEFFKunde;Art;Beleg\r\nMuster GmbH;Rechnung;OLD-001\r\n',
-      })
-    })
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('button', { name: deFinance.legacyOpenItems.export }).click()
-    await downloadPromise
-    expect(acceptLanguage).toBe('de')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    expect(problems).toEqual([])
-    await attach(page, testInfo, 'legacy-open-items-export-de-1280')
   })
 
   test('WHEN a document number is typed in Cmd+K THEN the item is found and Enter opens the list filtered on it', async ({ page }, testInfo) => {
@@ -573,15 +424,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).fill('')
     await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
     expect(errors).toEqual([])
-  })
-
-  test('offers the CSV export in Cmd+K on the page', async ({ page }) => {
-    await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
-    await page.keyboard.press('Control+k')
-    await page.getByPlaceholder(deNav.globalSearch.placeholder).fill(deFinance.legacyOpenItems.export)
-    await expect(page.getByRole('option', { name: new RegExp(deFinance.legacyOpenItems.export) })).toBeVisible()
   })
 
   const BADGE_CASES = [

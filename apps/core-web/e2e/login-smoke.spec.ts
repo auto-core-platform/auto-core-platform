@@ -12,7 +12,7 @@ for (const viewport of VIEWPORTS) {
   test.describe(`Login smoke ${viewport.name}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test(`WHEN the app boots and /login is opened THEN the login card renders without console errors (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN the app boots and /login is opened THEN the login card renders without console errors (${viewport.name})`, { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const consoleErrors: string[] = []
       page.on('pageerror', (error) => consoleErrors.push(error.message))
       page.on('console', (message) => {
@@ -41,7 +41,7 @@ for (const viewport of VIEWPORTS) {
       await testInfo.attach(`login-smoke-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test(`WHEN a signed-out user opens a tyre label URL THEN login keeps it as the way back (${viewport.name}) (AUT-1136)`, async ({ page }, testInfo) => {
+    test(`WHEN a signed-out user opens a tyre label URL THEN login keeps it as the way back (${viewport.name}) (AUT-1136)`, { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const labelPath = '/workshop/tyre-storage/3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
       await page.route('**/src/lib/runtime-flags.ts*', async (route) => {
         const response = await route.fetch()

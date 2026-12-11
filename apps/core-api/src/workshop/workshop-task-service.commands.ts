@@ -2,6 +2,7 @@ import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-co
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -39,6 +40,7 @@ export type WorkshopTaskServiceDeps = {
   readyEmail: WorkshopOrderReadyEmailService;
   wakeUps: NotificationCloudTasksService;
   atp: AtpService;
+  domainEventStore: DomainEventStoreService;
 };
 
 async function applyDerivedOrderStatus(
@@ -54,7 +56,7 @@ async function applyDerivedOrderStatus(
   let queuedOutboxId: string | null = null;
   const applied = await applyDerivedOrderStatusWithStockPrep(
     deps.vehicleLedger,
-    input,
+    { ...input, domainEventStore: deps.domainEventStore },
     async (tx, tenantId, siteId, orderId) => {
       queuedOutboxId = await deps.readyEmail.onOrderCompletedInTx(tx, {
         tenantId,
@@ -257,6 +259,7 @@ export class WorkshopTaskService {
     private readonly readyEmail: WorkshopOrderReadyEmailService,
     private readonly wakeUps: NotificationCloudTasksService,
     @Inject(AtpService) private readonly atp: AtpService,
+    private readonly domainEventStore: DomainEventStoreService,
   ) {}
 
   async listForMcp(input: { page: number; pageSize: number }) {
@@ -347,6 +350,7 @@ export class WorkshopTaskService {
       readyEmail: this.readyEmail,
       wakeUps: this.wakeUps,
       atp: this.atp,
+      domainEventStore: this.domainEventStore,
     };
   }
 }

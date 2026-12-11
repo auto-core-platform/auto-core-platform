@@ -112,58 +112,60 @@ test.describe("Bank import history (AUT-1326)", () => {
     const state = { uploaded: false };
     const problems = watchErrors(page);
     await mockApis(page, state);
-    await page.goto("/finance/bank-reconciliation");
-    await expect(page.getByText(deFinance.bankReconciliation.imports.empty)).toBeVisible();
-    await testInfo.attach("bank-import-empty-de-1280", {
-      body: await page.screenshot(),
-      contentType: "image/png",
+    await test.step("empty state, upload updates the header with gap warning, drawer lists imports", async () => {
+      await page.goto("/finance/bank-reconciliation");
+      await expect(page.getByText(deFinance.bankReconciliation.imports.empty)).toBeVisible();
+      await testInfo.attach("bank-import-empty-de-1280", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await page.getByLabel(deFinance.bankReconciliation.aria.uploadInput).setInputFiles({
+        name: "auszug.xml",
+        mimeType: "application/xml",
+        buffer: Buffer.from("<Document/>"),
+      });
+      const row = page.getByTestId("bank-import-account");
+      await expect(row).toContainText("AT61…3201");
+      await expect(row).toContainText("05.12.2026");
+      await expect(page.getByTestId("bank-import-gap")).toContainText("05.11.2026");
+      await testInfo.attach("bank-import-header-gap-de-1280", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await page
+        .getByRole("button", { name: deFinance.bankReconciliation.imports.history })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByTestId("bank-import-history-item")).toHaveCount(2);
+      await testInfo.attach("bank-import-history-drawer-de-1280", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      expect(problems).toEqual([]);
     });
 
-    await page.getByLabel(deFinance.bankReconciliation.aria.uploadInput).setInputFiles({
-      name: "auszug.xml",
-      mimeType: "application/xml",
-      buffer: Buffer.from("<Document/>"),
-    });
-    const row = page.getByTestId("bank-import-account");
-    await expect(row).toContainText("AT61…3201");
-    await expect(row).toContainText("05.12.2026");
-    await expect(page.getByTestId("bank-import-gap")).toContainText("05.11.2026");
-    await testInfo.attach("bank-import-header-gap-de-1280", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
-
-    await page
-      .getByRole("button", { name: deFinance.bankReconciliation.imports.history })
-      .click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByTestId("bank-import-history-item")).toHaveCount(2);
-    await testInfo.attach("bank-import-history-drawer-de-1280", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
-    expect(problems).toEqual([]);
-  });
-
-  test("375px: header and drawer are usable with 44px targets", async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockApis(page, { uploaded: true });
-    await page.goto("/finance/bank-reconciliation");
-    const historyButton = page.getByRole("button", {
-      name: deFinance.bankReconciliation.imports.history,
-    });
-    await expect(historyButton).toBeVisible();
-    const box = await historyButton.boundingBox();
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await testInfo.attach("bank-import-header-de-375", {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
-    await historyButton.click();
-    await expect(page.getByTestId("bank-import-history-item").first()).toBeVisible();
-    await testInfo.attach("bank-import-history-drawer-de-375", {
-      body: await page.screenshot(),
-      contentType: "image/png",
+    await test.step("375px: header and drawer are usable with 44px targets", async () => {
+      // The upload in the step above left state.uploaded = true, as mockApis(page, { uploaded: true }) did.
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.reload();
+      const historyButton = page.getByRole("button", {
+        name: deFinance.bankReconciliation.imports.history,
+      });
+      await expect(historyButton).toBeVisible();
+      const box = await historyButton.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await testInfo.attach("bank-import-header-de-375", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await historyButton.click();
+      await expect(page.getByTestId("bank-import-history-item").first()).toBeVisible();
+      await testInfo.attach("bank-import-history-drawer-de-375", {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
     });
   });
 

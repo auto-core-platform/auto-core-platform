@@ -18,6 +18,7 @@ import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
 import {
+  executeCancelWorkshopOrder,
   executeCreateWorkshopOrder,
   executeFindAllWorkshopOrders,
   executeFindOneWorkshopOrder,
@@ -28,6 +29,7 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 
 @Injectable()
 export class WorkshopIntakeService {
@@ -137,6 +139,7 @@ export class WorkshopIntakeService {
     statuses?: string;
     scheduledFrom?: string;
     scheduledBefore?: string;
+    estimateStates?: string;
   }) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
@@ -147,6 +150,13 @@ export class WorkshopIntakeService {
       siteId,
       params,
     );
+  }
+
+  async lastOdometer(vehicleId: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const siteId = await services.siteContext.getSiteId();
+    return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
   }
 
   async findOne(id: string) {
@@ -185,9 +195,16 @@ export class WorkshopIntakeService {
     return normalizeWorkshopOrder(updated);
   }
 
+  /** AUT-1159: SCHEDULED or INTAKE order without started work; writes `workshop_order.cancelled.v1`. */
+  async cancelOrder(id: string) {
+    const cancelled = await executeCancelWorkshopOrder(this.getServices(), id);
+    return normalizeWorkshopOrder(cancelled);
+  }
+
   async search(query: string) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
-    return executeSearchWorkshop(services.prisma, tenantId, query);
+    const siteId = await services.siteContext.getSiteId();
+    return executeSearchWorkshop(services.prisma, tenantId, siteId, query);
   }
 }

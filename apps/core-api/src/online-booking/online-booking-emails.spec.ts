@@ -60,6 +60,38 @@ describe('online booking emails', () => {
     expect(draft.text).not.toContain('Sehr geehrte');
   });
 
+  it('names no time when the request joins an order without a future appointment', () => {
+    for (const locale of ['de', 'en'] as const) {
+      const draft = renderOnlineBookingAcceptedEmail({
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        appointmentTypeName: 'Inspection',
+        startAt: null,
+        timeZone: 'Europe/Vienna',
+      });
+      expect(draft.subject).toContain('Werkstatt Muster');
+      expect(draft.subject).not.toMatch(/\d{2}:\d{2}/);
+      expect(draft.text).not.toMatch(/\d{2}:\d{2}/);
+      expect(draft.text).toContain('Inspection');
+      expect(draft.text).toContain('Hauptstraße 1, 1010 Wien');
+      expect(draft.text).not.toMatch(
+        /Terminbestätigung|appointment confirmation/i,
+      );
+      expectNoMarketing(draft.text);
+    }
+    expect(
+      renderOnlineBookingAcceptedEmail({
+        recipientEmail: 'kunde@example.com',
+        locale: 'de',
+        workshop: WORKSHOP,
+        appointmentTypeName: 'Inspection',
+        startAt: null,
+        timeZone: 'Europe/Vienna',
+      }).text,
+    ).toContain('bestehenden Auftrag');
+  });
+
   it('leaves out address and phone the workshop has not entered', () => {
     const draft = renderOnlineBookingAcceptedEmail({
       recipientEmail: 'kunde@example.com',

@@ -8,17 +8,14 @@ esmJest.unstable_mockModule('@sentry/node', () => ({
   flush: () => Promise.resolve(true),
 }));
 
-const { GlobalExceptionFilter } = await import(
-  '../common/filters/global-exception.filter.js'
-);
+const { GlobalExceptionFilter } =
+  await import('../common/filters/global-exception.filter.js');
 import { GcsImportFileStorage } from './import-file.storage.js';
 import {
   ImportStorageUnavailableError,
   importStorageUnavailableException,
 } from './import-gcs-retry.js';
-import {
-  readCsvDataRowSliceFromStream,
-} from './csv-incremental.parser.js';
+import { readCsvDataRowSliceFromStream } from './csv-incremental.parser.js';
 import { readWorkerCsvBatch } from './import-csv-stream.util.js';
 import type { ImportJobWorkerState } from './import-job.worker-state.js';
 
@@ -145,7 +142,12 @@ describe('GCS import upload retry', () => {
     mockCaptureException.mockReturnValue('evt-1');
     const json = jest.fn();
     const filter = new GlobalExceptionFilter();
-    jest.spyOn((filter as unknown as { logger: { error: () => void } }).logger, 'error').mockImplementation(() => undefined);
+    jest
+      .spyOn(
+        (filter as unknown as { logger: { error: () => void } }).logger,
+        'error',
+      )
+      .mockImplementation(() => undefined);
     filter.catch(http, {
       switchToHttp: () => ({
         getResponse: () => ({
@@ -154,7 +156,10 @@ describe('GCS import upload retry', () => {
           setHeader: jest.fn(),
           headersSent: false,
         }),
-        getRequest: () => ({ headers: { 'x-request-id': 'req-764' }, params: {} }),
+        getRequest: () => ({
+          headers: { 'x-request-id': 'req-764' },
+          params: {},
+        }),
       }),
     } as never);
     await new Promise((resolve) => setImmediate(resolve));
@@ -190,13 +195,18 @@ describe('CSV byte-offset batches', () => {
   it('resumes at the next record, including quotes and a split code point', async () => {
     const whole = await parseAll(file);
     const cafeAt = file.indexOf(Buffer.from('café', 'utf8'));
-    const chunks = [
-      file.subarray(0, cafeAt + 1),
-      file.subarray(cafeAt + 1),
-    ];
-    const split = await readCsvDataRowSliceFromStream(Readable.from(chunks), 0, 20);
+    const chunks = [file.subarray(0, cafeAt + 1), file.subarray(cafeAt + 1)];
+    const split = await readCsvDataRowSliceFromStream(
+      Readable.from(chunks),
+      0,
+      20,
+    );
     expect(split?.rows).toEqual(whole?.rows);
-    const first = await readCsvDataRowSliceFromStream(Readable.from([file]), 0, 1);
+    const first = await readCsvDataRowSliceFromStream(
+      Readable.from([file]),
+      0,
+      1,
+    );
     const tail = file.subarray(first?.nextByteOffset ?? 0);
     const second = await readCsvDataRowSliceFromStream(
       Readable.from([tail]),
@@ -208,13 +218,19 @@ describe('CSV byte-offset batches', () => {
         absoluteStart: first?.nextByteOffset,
       },
     );
-    expect([...(first?.rows ?? []), ...(second?.rows ?? [])]).toEqual(whole?.rows);
+    expect([...(first?.rows ?? []), ...(second?.rows ?? [])]).toEqual(
+      whole?.rows,
+    );
     expect(second?.streamBytesRead).toBe(tail.length);
     expect(tail.length).toBeLessThan(file.length);
   });
 
   it('opens one ranged stream per batch and destroys it', async () => {
-    const first = await readCsvDataRowSliceFromStream(Readable.from([file]), 0, 1);
+    const first = await readCsvDataRowSliceFromStream(
+      Readable.from([file]),
+      0,
+      1,
+    );
     let destroyed = 0;
     let opened = 0;
     const worker = {
@@ -232,10 +248,10 @@ describe('CSV byte-offset batches', () => {
       expect(start).toBe(first?.nextByteOffset);
       const stream = Readable.from([file.subarray(start)]);
       const destroy = stream.destroy.bind(stream);
-      stream.destroy = ((error?: Error) => {
+      stream.destroy = (error?: Error) => {
         destroyed += 1;
         return destroy(error);
-      });
+      };
       return stream;
     };
     const batch = await readWorkerCsvBatch(open, worker, 2, 'sha');

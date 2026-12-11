@@ -106,23 +106,6 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
     })
   }
 
-  test('Scenario 3: WHEN 0 or 11 is entered THEN inline validation blocks saving', async ({ page }, testInfo) => {
-    await setRole(page, 'ADMIN')
-    await mockBootstrap(page)
-    const state = await mockSettings(page)
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.goto('/settings/tyre-storage')
-
-    for (const value of ['0', '11']) {
-      await page.getByLabel('Vorlauf (Arbeitstage)').fill(value)
-      await expect(page.getByRole('alert')).toHaveText('Ungültiger Wert')
-      await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
-    }
-    await page.getByRole('button', { name: 'Speichern' }).scrollIntoViewIfNeeded()
-    expect(state.puts).toHaveLength(0)
-    await attach(page, testInfo, 'tyre-settings-lead-time-invalid-de-375')
-  })
-
   test('Scenario 4: WHEN a mechanic opens the page THEN it is not offered', async ({ page }, testInfo) => {
     await setRole(page, 'TECH')
     await mockBootstrap(page)

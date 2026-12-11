@@ -99,21 +99,30 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
       const errors = trackFlowErrors(page)
       const state = await mockBill(page)
       await openBill(page, width)
-      await expect(panel(page).getByText(DOC.choose)).toBeVisible()
 
-      await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+      await test.step('draft shows the upload control', async () => {
+        await expect(panel(page).getByText(DOC.choose)).toBeVisible()
+        if (width === 375) {
+          const box = await panel(page).getByText(DOC.choose).boundingBox()
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+        }
+      })
 
-      await expect(panel(page).locator('iframe')).toHaveAttribute('src', /^blob:/)
-      await expect(panel(page).getByText('beleg.pdf')).toBeVisible()
-      await expect(panel(page).getByText(DOC.replace)).toBeVisible()
-      expect(state.uploads).toBe(1)
-      // The success toast slides in from the right, so only the page width is checked here.
-      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      await toastsGone(page)
-      await panel(page).scrollIntoViewIfNeeded()
-      await shot(page, testInfo, `document-draft-pdf-preview-de-${width}`)
-      expect(errors.consoleErrors).toEqual([])
-      expect(errors.failedResponses).toEqual([])
+      await test.step('PDF upload shows the preview', async () => {
+        await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'beleg.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES })
+
+        await expect(panel(page).locator('iframe')).toHaveAttribute('src', /^blob:/)
+        await expect(panel(page).getByText('beleg.pdf')).toBeVisible()
+        await expect(panel(page).getByText(DOC.replace)).toBeVisible()
+        expect(state.uploads).toBe(1)
+        // The success toast slides in from the right, so only the page width is checked here.
+        if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+        await toastsGone(page)
+        await panel(page).scrollIntoViewIfNeeded()
+        await shot(page, testInfo, `document-draft-pdf-preview-de-${width}`)
+        expect(errors.consoleErrors).toEqual([])
+        expect(errors.failedResponses).toEqual([])
+      })
     })
   }
 
@@ -184,12 +193,5 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     await expect(page.getByText(DOC.toast.invalidType)).toBeVisible()
     expect(state.uploads).toBe(0)
     await shot(page, testInfo, 'document-invalid-type-de-1280')
-  })
-
-  test('375px DE: the upload control is at least 44px high', async ({ page }) => {
-    await mockBill(page)
-    await openBill(page, 375)
-    const box = await panel(page).getByText(DOC.choose).boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
   })
 })

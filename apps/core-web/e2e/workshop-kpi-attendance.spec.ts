@@ -31,10 +31,11 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
     await openReport(page, [mechanicRow], 375)
     const columns = reportsDe.workshopKpi.laborPerformance.columns
 
-    await expect(page.getByRole('columnheader', { name: columns.attended, exact: true })).toBeVisible()
-    await expect(page.getByRole('columnheader', { name: columns.presenceUtilisation })).toBeVisible()
-    await expect(page.getByRole('cell', { name: '120,00' }).first()).toBeVisible()
-    await expect(page.getByRole('cell', { name: '25,00 %' }).first()).toBeVisible()
+    const card = page.getByTestId('kpi-mechanic-card').first()
+    await expect(card.getByText(columns.attended, { exact: true })).toBeVisible()
+    await expect(card.getByText(columns.presenceUtilisation)).toBeVisible()
+    await expect(card.getByText('120,00 h')).toBeVisible()
+    await expect(card.getByText('25,00 %')).toBeVisible()
     const note = page.getByTestId('kpi-missing-attendance')
     await expect(note).toHaveText('3 Tage ohne Stempelung, kein Urlaub gebucht')
     await note.scrollIntoViewIfNeeded()
@@ -47,7 +48,8 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
   test('WHEN the explanation is opened THEN it names the present-time rule (1280px)', async ({ page }, testInfo) => {
     await openReport(page, [mechanicRow], 1280)
 
-    await page.getByTestId('kpi-attendance-hint').click()
+    await expect(page.getByRole('columnheader', { name: reportsDe.workshopKpi.laborPerformance.columns.attended, exact: true })).toBeVisible()
+    await page.getByTestId('kpi-rate-hint').click()
     await expect(page.getByText(reportsDe.workshopKpi.laborPerformance.hint)).toBeVisible()
     await testInfo.attach('aut1984-kpi-attendance-hint-open-de-1280', {
       body: await page.screenshot(),
@@ -58,7 +60,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
   test('WHEN every target day has a clock-in THEN no missing-attendance note shows (375px)', async ({ page }, testInfo) => {
     await openReport(page, [{ ...mechanicRow, missing_attendance_days: 0 }], 375)
 
-    await expect(page.getByRole('cell', { name: '120,00' }).first()).toBeVisible()
+    await expect(page.getByTestId('kpi-mechanic-card').first().getByText('120,00 h')).toBeVisible()
     await expect(page.getByTestId('kpi-missing-attendance')).toHaveCount(0)
     await testInfo.attach('aut1984-kpi-attendance-no-missing-days-de-375', {
       body: await page.screenshot({ fullPage: true }),
@@ -69,7 +71,7 @@ test.describe('AUT-1984: attendance in workshop KPIs', () => {
   test('WHEN the period has no data THEN the empty state shows without note (375px)', async ({ page }, testInfo) => {
     await openReport(page, [], 375)
 
-    await expect(page.getByText(reportsDe.workshopKpi.laborPerformance.empty)).toBeVisible()
+    await expect(page.getByText(reportsDe.workshopKpi.laborPerformance.empty).first()).toBeVisible()
     await expect(page.getByTestId('kpi-missing-attendance')).toHaveCount(0)
     await testInfo.attach('aut1984-kpi-attendance-empty-de-375', {
       body: await page.screenshot(),

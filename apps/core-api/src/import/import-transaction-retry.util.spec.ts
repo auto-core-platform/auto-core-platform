@@ -43,9 +43,7 @@ describe('isImportSyncLegacyApplyPath', () => {
         leaseToken: 'lease',
       }),
     ).toBe(false);
-    expect(isImportSyncLegacyApplyPath({ useApplySequence: true })).toBe(
-      false,
-    );
+    expect(isImportSyncLegacyApplyPath({ useApplySequence: true })).toBe(false);
   });
 
   it('is true for plain synchronous apply', () => {

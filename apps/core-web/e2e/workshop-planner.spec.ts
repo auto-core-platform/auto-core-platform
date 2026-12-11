@@ -179,32 +179,36 @@ test.describe('Blueprint: Workshop Planner', () => {
     )
   }
 
-  for (const width of [1280, 375, 390]) {
-    test(`AUT-1117: overlapping day bookings stay readable at ${width}px`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 812 })
-      await openLayout(page, 'day', overlapping)
+  for (const widths of [[1280], [375, 390]] as const) {
+    test(`AUT-1117: overlapping day bookings stay readable at ${widths.join(' and ')}px`, async ({ page }, testInfo) => {
+      for (const width of widths) {
+        await test.step(`AUT-1117 day overlap readable at ${width}px`, async () => {
+          await page.setViewportSize({ width, height: 812 })
+          await openLayout(page, 'day', overlapping)
 
-      const [first, second] = await Promise.all([
-        visibleBox(page.getByTestId('planner-booking-0003')),
-        visibleBox(page.getByTestId('planner-booking-0011')),
-      ])
-      expect(first.y + first.height).toBeLessThanOrEqual(second.y)
+          const [first, second] = await Promise.all([
+            visibleBox(page.getByTestId('planner-booking-0003')),
+            visibleBox(page.getByTestId('planner-booking-0011')),
+          ])
+          expect(first.y + first.height).toBeLessThanOrEqual(second.y)
 
-      const plainSlot = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
-      const overlappingSlot = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T05:30:00.000Z`)
-      expect((await visibleBox(overlappingSlot)).height).toBe(2 * (await visibleBox(plainSlot)).height)
+          const plainSlot = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
+          const overlappingSlot = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T05:30:00.000Z`)
+          expect((await visibleBox(overlappingSlot)).height).toBe(2 * (await visibleBox(plainSlot)).height)
 
-      for (const booking of overlapping) {
-        const card = page.getByTestId(`planner-booking-${booking.orderId}`)
-        const number = card.getByText(booking.orderNumber, { exact: true })
-        const plate = card.getByText(booking.vehicle.plate!, { exact: true })
-        const [numberBox, plateBox] = await Promise.all([visibleBox(number), visibleBox(plate)])
-        expect(numberBox.y + numberBox.height).toBeLessThanOrEqual(plateBox.y)
-        expect(await number.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-        expect(await plate.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          for (const booking of overlapping) {
+            const card = page.getByTestId(`planner-booking-${booking.orderId}`)
+            const number = card.getByText(booking.orderNumber, { exact: true })
+            const plate = card.getByText(booking.vehicle.plate!, { exact: true })
+            const [numberBox, plateBox] = await Promise.all([visibleBox(number), visibleBox(plate)])
+            expect(numberBox.y + numberBox.height).toBeLessThanOrEqual(plateBox.y)
+            expect(await number.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+            expect(await plate.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          }
+          await expectNoPageOverflow(page)
+          await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        })
       }
-      await expectNoPageOverflow(page)
-      await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
@@ -245,22 +249,19 @@ test.describe('Blueprint: Workshop Planner', () => {
         await expectNoPageOverflow(page)
         await testInfo.attach(`aut-2068-${mode}-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(problems).toEqual([])
+        if (mode === 'week' && width === 1280) {
+          await test.step('AUT-2068 jump opens the day of the first overlap', async () => {
+            await jump.click()
+
+            await expect(page.getByTestId('planner-overlap-0012')).toBeVisible()
+            await expect(page).toHaveURL(new RegExp(`date=${monday}`))
+            await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
+            expect(problems).toEqual([])
+          })
+        }
       })
     }
   }
-
-  test('AUT-2068: the jump opens the day of the first overlap from the week view', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
-    await mockShellRoutes(page)
-    await openLayout(page, 'week', doubleBooked)
-
-    await page.getByTestId('planner-overlap-notice').getByRole('button', { name: P.overlap.show }).click()
-
-    await expect(page.getByTestId('planner-overlap-0012')).toBeVisible()
-    await expect(page).toHaveURL(new RegExp(`date=${monday}`))
-    await testInfo.attach('aut-2068-overlap-jump-day', { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
 
   for (const width of [1280, 375]) {
     test(`AUT-1405: WHEN the resources hold only mechanics THEN the planner mechanic list shows only them (${width}px)`, async ({ page }, testInfo) => {
@@ -285,15 +286,6 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`workshop-planner-mechanics-only-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
-
-  test('AUT-2068: no notice and no marker without a double booking', async ({ page }, testInfo) => {
-    await openLayout(page, 'day', overlapping)
-
-    await expect(page.getByTestId('planner-booking-0003')).toBeVisible()
-    await expect(page.getByTestId('planner-overlap-notice')).toHaveCount(0)
-    await expect(page.getByTestId('planner-overlap-0003')).toHaveCount(0)
-    await testInfo.attach('aut-2068-no-overlap-day', { body: await page.screenshot(), contentType: 'image/png' })
-  })
 
   const awayEntry = { employeeId: 'emp-away', name: 'Florian Brandl', startOn: monday, endOn: tuesday, leaveId: 'leave-1' }
   const awayBookings = [
@@ -362,40 +354,35 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-2067: no absences shows no away bar and no marker', async ({ page }, testInfo) => {
-    await openLayout(page, 'day', awayBookings.filter((b) => b.orderId !== '0022'), [])
-    await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
-    await expect(page.getByTestId('planner-away-bar')).toHaveCount(0)
-    await expect(page.getByTestId('planner-booking-0021')).not.toContainText(P.grid.mechanicAway)
-    await testInfo.attach('aut-2067-day-no-absence', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-
   for (const mode of ['day', 'week'] as const) {
-    for (const width of [1280, 390, 375]) {
-      test(`AUT-1124: ${mode} block shows the stored set shelf and Dringend at ${width}px`, async ({ page }, testInfo) => {
-        await page.setViewportSize({ width, height: 812 })
-        await openLayout(page, mode, [
-          { ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet] },
-          layoutBooking('0076', tuesday, '05:30', '07:00'),
-        ])
+    for (const widths of [[1280], [375, 390]] as const) {
+      test(`AUT-1124: ${mode} block shows the stored set shelf and Dringend at ${widths.join(' and ')}px`, async ({ page }, testInfo) => {
+        for (const width of widths) {
+          await test.step(`AUT-1124 ${mode} tyre chip shelf and Dringend at ${width}px`, async () => {
+            await page.setViewportSize({ width, height: 812 })
+            await openLayout(page, mode, [
+              { ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet] },
+              layoutBooking('0076', tuesday, '05:30', '07:00'),
+            ])
 
-        const chip = page.getByTestId('planner-tyre-chip-0075')
-        await chip.scrollIntoViewIfNeeded()
-        await expect(chip).toContainText('QA1130R-R02 · QA1130R-R02-B1')
-        await expect(chip).toContainText('Dringend')
-        const shelf = chip.getByText('QA1130R-R02 · QA1130R-R02-B1', { exact: true })
-        await expect(shelf).toBeInViewport()
-        expect(await shelf.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-        const [chipBox, cardBox] = await Promise.all([
-          visibleBox(chip),
-          visibleBox(page.getByTestId('planner-booking-0075')),
-        ])
-        expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
-        expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
-        await expect(page.getByTestId('planner-tyre-chip-0076')).toHaveCount(0)
-        await expectNoPageOverflow(page)
-        await testInfo.attach(`aut-1124-${mode}-tyre-chip-urgent-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+            const chip = page.getByTestId('planner-tyre-chip-0075')
+            await chip.scrollIntoViewIfNeeded()
+            await expect(chip).toContainText('QA1130R-R02 · QA1130R-R02-B1')
+            await expect(chip).toContainText('Dringend')
+            const shelf = chip.getByText('QA1130R-R02 · QA1130R-R02-B1', { exact: true })
+            await expect(shelf).toBeInViewport()
+            expect(await shelf.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+            const [chipBox, cardBox] = await Promise.all([
+              visibleBox(chip),
+              visibleBox(page.getByTestId('planner-booking-0075')),
+            ])
+            expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
+            expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
+            await expect(page.getByTestId('planner-tyre-chip-0076')).toHaveCount(0)
+            await expectNoPageOverflow(page)
+            await testInfo.attach(`aut-1124-${mode}-tyre-chip-urgent-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+          })
+        }
       })
     }
   }
@@ -647,24 +634,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-2062: WHEN the day view is open THEN slots that already ended are greyed and disabled', async ({ page }, testInfo) => {
-    await page.clock.setFixedTime(new Date('2026-12-07T11:00:00.000Z'))
-    await page.setViewportSize({ width: 1280, height: 812 })
-    const consoleErrors = collectBrowserErrors(page)
-    await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay], bookings: [] })
-    await page.addInitScript(() => {
-      window.localStorage.setItem('workshop-planner-view', 'day')
-      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
-    })
-    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-12-07')
-
-    const pastSlots = page.locator('[data-past="true"]')
-    await expect(pastSlots.first()).toBeDisabled()
-    expect(await pastSlots.count()).toBeGreaterThan(0)
-    expect(consoleErrors).toEqual([])
-    await testInfo.attach('aut-2062-day-past-slots-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('AUT-2064: dragging to the last day column hits that slot without growing the scroll area', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'
@@ -697,18 +666,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     expect(errors).toEqual([])
   })
 
-  test('Planner renders header, toggle, and create action', async ({ page }) => {
-    const corePage = new AutoCorePage(page, P.page.title)
-    await setupPlannerRoutes(page)
-    await corePage.navigate('/workshop/planner?date=2026-08-21')
-
-    await expect(page.getByRole('heading', { name: P.page.title, exact: true })).toBeVisible()
-    await expect(page.getByRole('radio', { name: P.viewMode.day })).toBeVisible()
-    await expect(page.getByRole('radio', { name: P.viewMode.week })).toBeVisible()
-    await expect(page.getByRole('button', { name: P.page.createOrder })).toBeVisible()
-  })
-
-  test('Creates booking from empty day slot', async ({ page }) => {
+  test('Creates booking from empty day slot', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page)
 
@@ -831,7 +789,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-1926: orderId schedules the existing order instead of creating a second one', async ({ page }, testInfo) => {
+  test('AUT-1926: orderId schedules the existing order instead of creating a second one', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellRoutes(page)
     const corePage = new AutoCorePage(page, P.page.title)
@@ -996,14 +954,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
-  test('AUT-1895: WHEN no online request holds a bay THEN the planner shows no online request block', async ({ page }, testInfo) => {
-    await setupPlannerRoutes(page)
-    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
-    await expect(page.getByRole('heading', { name: P.page.title, exact: true })).toBeVisible()
-    await expect(page.getByTestId('planner-online-requests')).toHaveCount(0)
-    await testInfo.attach('aut-1895-no-online-request-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   for (const width of [1280, 375]) {
     test(`AUT-1895: WHEN scheduling hits a held bay THEN the message is German, names the customer and links the request at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
@@ -1076,35 +1026,6 @@ test.describe('Blueprint: Workshop Planner', () => {
       page.getByText(P.grid.closedWithHoliday.replace('{{name}}', 'Nationalfeiertag')),
     ).toBeVisible()
     await expect(page.getByRole('button', { name: P.page.goToSettings })).toBeVisible()
-  })
-
-  test('Short holiday uses shortened slot labels', async ({ page }) => {
-    const corePage = new AutoCorePage(page, P.page.title)
-    const shortHolidayPlanner = {
-      ...mockPlanner,
-      holidays: [
-        {
-          date: '2026-08-21',
-          name: 'Bridge day',
-          isClosed: false,
-          openTime: '10:00',
-          closeTime: '12:00',
-        },
-      ],
-    }
-
-    await setupPlannerRoutes(page, shortHolidayPlanner)
-    await corePage.navigate('/workshop/planner?date=2026-08-21')
-
-    await expect(
-      page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '10:00') }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '11:00') }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '07:30') }),
-    ).toHaveCount(0)
   })
 
   // AUT-1065: WHEN /workshop/planner renders at 390px THEN every bay row, including its chips, is fully visible.

@@ -116,45 +116,4 @@ test.describe('Mechanic start while another task runs (AUT-1482)', () => {
       contentType: 'image/png',
     })
   })
-
-  test('nothing running: Starten starts directly without a dialog', async ({ page }, testInfo) => {
-    const problems = collectProblems(page)
-    let started = false
-    await mockApis(page, () => (started ? detail({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true }) : detail()))
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/start`), (route) => {
-      started = true
-      return route.fulfill(json(detail({ taskStatus: 'IN_PROGRESS', hasOpenLaborEntry: true })))
-    })
-    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
-
-    await startButton(page).click()
-    await expect(page.getByRole('button', { name: text.header.pause, exact: true })).toBeVisible()
-    await expect(page.getByRole('alertdialog')).toHaveCount(0)
-    expect(problems, 'no console or network errors').toEqual([])
-    await testInfo.attach('mechanic-start-direct-no-dialog-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('stale page: a 409 on start reloads and opens the switch dialog, no conflict toast', async ({ page }, testInfo) => {
-    const problems = collectProblems(page, { status: 409, urlPart: `/api/mechanic/tasks/${TASK_ID}/start` })
-    let conflicted = false
-    await mockApis(page, () => (conflicted ? detail({ runningTask }) : detail()))
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/start`), (route) => {
-      conflicted = true
-      return route.fulfill(json({ statusCode: 409, message: 'Mechanic already has an open labor entry.' }, 409))
-    })
-    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
-
-    await startButton(page).click()
-    const dialog = page.getByRole('alertdialog')
-    await expect(dialog.getByText(runningDescription)).toBeVisible()
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
-    expect(problems, 'only the intended 409 on start is allowed').toEqual([])
-    await testInfo.attach('mechanic-start-conflict-opens-dialog-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
 })

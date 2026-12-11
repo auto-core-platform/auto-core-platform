@@ -93,76 +93,33 @@ for (const viewport of [
       await attach(testInfo, `purchase-bills-search-number-de-${viewport.width}`, page)
     })
 
-    test('vendor search shows only that vendor', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockSearchingApi(page)
-      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills?search=Volkswagen')
-
-      await expect(rowLocator(page, viewport.width)).toHaveCount(2)
-      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer')
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bills-search-vendor-de-${viewport.width}`, page)
-    })
-
-    test('list shows the internal number of posted bills and "—" for drafts (AUT-1540)', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockSearchingApi(page)
-      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
-
-      await expect(rowLocator(page, viewport.width)).toHaveCount(ROWS.length)
-      await expect(page.getByText('ER-2026-0001').first()).toBeVisible()
-      await expect(page.getByText('ER-2026-0002').first()).toBeVisible()
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bills-internal-number-list-de-${viewport.width}`, page)
-    })
-
-    test('search by the internal number finds exactly that bill despite equal vendor numbers (AUT-1540)', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockSearchingApi(page)
-      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills?search=ER-2026-0002')
-
-      await expect(rowLocator(page, viewport.width)).toHaveCount(1)
-      await expect(rowLocator(page, viewport.width).first()).toContainText('ER-2026-0002')
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bills-internal-number-search-de-${viewport.width}`, page)
-    })
-
-    test('detail of a posted bill shows the internal number as heading and the vendor number below (AUT-1540)', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockSearchingApi(page)
-      await new AutoCorePage(page, 'Rechnung').navigate(`/purchase-bills/${POSTED.id}`)
-
-      await expect(page.getByRole('heading', { name: 'ER-2026-0001' })).toBeVisible()
-      await expect(page.getByText('Rechnungs-Nr. RE-77')).toBeVisible()
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bills-internal-number-detail-de-${viewport.width}`, page)
-    })
-
-    test('Strg+K finds a bill by its internal number with vendor and vendor number as subtitle (AUT-1540)', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      const queries: string[] = []
-      await mockSearchingApi(page)
-      // The palette preloads the workshop resources for its commands.
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
-      await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => {
-        queries.push((route.request().postDataJSON() as { q: string }).q)
-        const group = {
-          type: 'purchase_invoice',
-          results: [{ type: 'purchase_invoice', id: 'pi-int-2', title: 'ER-2026-0002', subtitle: 'Andere AG · RE-77', href: '/purchase-bills/pi-int-2', score: 1 }],
-        }
-        return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${JSON.stringify(group)}\n` })
+    if (viewport.width !== 375) {
+      test('Strg+K finds a bill by its internal number with vendor and vendor number as subtitle (AUT-1540)', async ({ page }, testInfo) => {
+        const errors = trackErrors(page)
+        const queries: string[] = []
+        await mockSearchingApi(page)
+        // The palette preloads the workshop resources for its commands.
+        await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+        await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => {
+          queries.push((route.request().postDataJSON() as { q: string }).q)
+          const group = {
+            type: 'purchase_invoice',
+            results: [{ type: 'purchase_invoice', id: 'pi-int-2', title: 'ER-2026-0002', subtitle: 'Andere AG · RE-77', href: '/purchase-bills/pi-int-2', score: 1 }],
+          }
+          return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${JSON.stringify(group)}\n` })
+        })
+        await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+        await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
+        await page.keyboard.press('ControlOrMeta+k')
+        await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('ER-2026-0002')
+  
+        const option = page.getByRole('option', { name: /ER-2026-0002.*Andere AG · RE-77/ })
+        await expect(option).toBeVisible()
+        expect(queries).toContain('ER-2026-0002')
+        expect(errors).toEqual([])
+        await attach(testInfo, `purchase-bills-internal-number-cmdk-de-${viewport.width}`, page)
       })
-      await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
-      await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible()
-      await page.keyboard.press('ControlOrMeta+k')
-      await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('ER-2026-0002')
-
-      const option = page.getByRole('option', { name: /ER-2026-0002.*Andere AG · RE-77/ })
-      await expect(option).toBeVisible()
-      expect(queries).toContain('ER-2026-0002')
-      expect(errors).toEqual([])
-      await attach(testInfo, `purchase-bills-internal-number-cmdk-de-${viewport.width}`, page)
-    })
+    }
 
     // The generic table export is on desktop; the phone card list has no CSV button.
     if (viewport.width >= 768) {

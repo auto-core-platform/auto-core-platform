@@ -115,6 +115,26 @@
       "reasonNotPending": "Vorschlag ist nicht mehr ausstehend",
       "reasonStale": "Auftrag wurde inzwischen geändert – bitte prüfen",
       "reasonHumanOnly": "Nur manuell durchführbar"
+    },
+    "history": {
+      "searchLabel": "Verlauf durchsuchen",
+      "searchPlaceholder": "Auftrag, Kunde, Kennzeichen, Text",
+      "statusGroup": "Status",
+      "periodGroup": "Zeitraum",
+      "statusAll": "Alle",
+      "statusPending": "Ausstehend",
+      "statusApproved": "Genehmigt",
+      "statusRejected": "Abgelehnt",
+      "statusExpired": "Abgelaufen",
+      "periodAll": "Gesamt",
+      "periodToday": "Heute",
+      "period7d": "7 Tage",
+      "period30d": "30 Tage",
+      "reset": "Zurücksetzen",
+      "noResults": "Keine Treffer",
+      "noResultsDesc": "Suche oder Filter anpassen.",
+      "rejectionReason": "Ablehnungsgrund",
+      "statusFailed": "Fehlgeschlagen"
     }
   },
   "rejectDialog": {

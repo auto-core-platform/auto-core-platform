@@ -64,7 +64,7 @@ async function openList(page: Page, locale: 'de' | 'en', orders: unknown[], orde
 }
 
 test.describe('Invoice order picker (AUT-1593)', () => {
-  test('WHEN "+ Rechnung" is clicked and an order picked THEN the draft opens in 3 clicks (de, 1280)', async ({ page }, testInfo) => {
+  test('WHEN "+ Rechnung" is clicked and an order picked THEN the draft opens in 3 clicks (de, 1280)', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const { copy, dialog, problems } = await openList(page, 'de', [order('4')])
 

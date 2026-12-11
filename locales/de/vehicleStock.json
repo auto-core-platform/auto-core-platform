@@ -319,7 +319,8 @@
     "roles": {
       "USED": "Gebraucht",
       "NEW": "Neu",
-      "DEMO": "Vorführwagen"
+      "DEMO": "Vorführwagen",
+      "UNKNOWN": "Unbekannt"
     },
     "taxMode": {
       "margin": "Marge",
@@ -341,6 +342,10 @@
     "inventoryRolePlaceholder": "Bestandsrolle",
     "stockStatusPlaceholder": "Bestandsstatus",
     "ageFilterAria": "Standzeitfilter",
+    "loadError": {
+      "title": "Bericht konnte nicht geladen werden",
+      "retry": "Erneut versuchen"
+    },
     "empty": "Keine Fahrzeuge für diese Auswahl.",
     "paginationPrev": "Zurück",
     "paginationNext": "Weiter",

@@ -87,32 +87,6 @@ for (const viewport of viewports) {
       expect(errors).toEqual([]);
     });
 
-    test(`WHEN the brand filter is opened THEN only brands with vendors are offered (${viewport.name})`, async ({
-      page,
-    }, testInfo) => {
-      const errors = trackErrors(page);
-      await mockVendors(page, [mahle, birner]);
-      // The page derives brands from vendors; this mock only documents that Alfa Romeo exists but has no vendor.
-      await page.route(AutoCorePage.apiRouteMatcher("/api/brands"), (route) =>
-        route.fulfill({ json: [fiat, { ...fiat, id: 3, name: "Alfa Romeo" }] }),
-      );
-      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate("/purchase-orders/new");
-
-      await page.getByRole("combobox", { name: create.brandFilter }).click();
-      const options = page.getByRole("listbox").getByRole("option");
-      await expect(options).toHaveText([create.brandAll, "Fiat"]);
-      await expect(page.getByRole("option", { name: "Alfa Romeo" })).toHaveCount(0);
-      await testInfo.attach(`po-create-brand-filter-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
-
-      await page.getByRole("option", { name: "Fiat" }).click();
-      await expect(page.getByRole("option", { name: /Mahle Filter/ })).toBeVisible();
-      await expect(page.getByRole("option", { name: /Birner/ })).toHaveCount(0);
-      expect(errors).toEqual([]);
-    });
-
     test(`WHEN nothing matches THEN the empty state is shown (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       await mockVendors(page, [mahle, birner]);

@@ -43,7 +43,7 @@ Moderate and minor findings are attached per test run as `accessibility-backlog-
 - **Per-site exceptions (documented in place with `eslint-disable-next-line ... -- reason`):**
   - `components/hr/EmployeeTable.tsx`: the status toggle's name comes from the `StatusBadge` text.
   - `components/settings/WorkshopHoursSettingsTab.tsx`: datalist `<option>` suggestions are named by their value.
-- **E2E (enforced):** `apps/core-web/e2e/a11y-accessible-names.spec.ts` runs axe with only the `button-name` and `link-name` rules on the sales order detail page and Settings > Brands.
+- **E2E (enforced):** `apps/core-web/e2e/a11y-smoke.spec.ts` checks the sales order detail page and Settings > Brands with all `wcag2a` rules. A `button-name` (critical) or `link-name` (serious) violation fails the build.
 
 ## Smoke coverage and gates (AUT-482)
 

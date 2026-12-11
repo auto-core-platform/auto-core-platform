@@ -1,6 +1,9 @@
 import type { WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
 
+/** Row key the API gives to invoiced work without a mechanic. */
+export const KPI_UNASSIGNED_ROW_KEY = 'unassigned'
+
 export function number(value: string | null | undefined, suffix = '', missing = '—'): string {
   return value == null
     ? missing

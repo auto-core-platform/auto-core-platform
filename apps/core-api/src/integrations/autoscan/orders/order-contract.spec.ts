@@ -126,6 +126,8 @@ describe('customer order responses conform to the WSDL types (AUT-1201)', () => 
       '<DescriptiveNumber>SO-2026-0007</DescriptiveNumber>',
     );
     expect(xml).toContain('<string>KOM</string>');
+    // A job-less line sends no CustomerOrderJob: autoscan rejects an empty one for its missing Number.
+    expect(xml).not.toContain('<CustomerOrderJob>');
     expect(xml).toContain(
       '<Title>Not complete: Oil filter &amp; &lt;seal&gt;</Title>',
     );
@@ -158,17 +160,21 @@ describe('customer order responses conform to the WSDL types (AUT-1201)', () => 
     );
   });
 
-  it('UpdateCustomerOrderLineItem returns the base line item', () => {
+  it('UpdateCustomerOrderLineItem returns the line typed as an article line', () => {
     const view = order([line()]);
     const xml = serializeResult('UpdateCustomerOrderLineItem', base, [
       serializeLineItem(view, view.lines[0]),
       '<RelatedLineItems></RelatedLineItems>',
     ]);
 
-    expectConforms(
-      resultOf(xml, 'UpdateCustomerOrderLineItem'),
-      'UpdateCustomerOrderLineItemResponse',
+    // autoscan maps only the concrete subtypes of the abstract CustomerOrderLineItem.
+    expect(xml).toContain(
+      '<LineItem xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CustomerOrderArticleLineItem">',
     );
+    const result = resultOf(xml, 'UpdateCustomerOrderLineItem') as {
+      LineItem: unknown;
+    };
+    expectConforms(result.LineItem, 'CustomerOrderArticleLineItem');
   });
 
   it('GetCustomerOrderSummaries with and without a notice summary', () => {

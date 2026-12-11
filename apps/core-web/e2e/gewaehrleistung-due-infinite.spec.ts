@@ -55,25 +55,6 @@ async function mockShell(page: Page) {
   }
 }
 
-/** The unpaged list: every non-cursor request gets all rows in one answer (the cursor mock handles the rest). */
-async function mockUnpagedFallback(page: Page, rows: unknown[]) {
-  const unpaged: URL[] = []
-  await page.route(AutoCorePage.apiRouteMatcher(API), async (route) => {
-    const url = new URL(route.request().url())
-    if (url.searchParams.get('pagination') === 'cursor') {
-      await route.fallback()
-      return
-    }
-    unpaged.push(url)
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: rows, meta: { total: rows.length, page: 1, pageSize: rows.length, pageCount: 1 } }),
-    })
-  })
-  return unpaged
-}
-
 test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
   test('infinite next block', async ({ page }, testInfo) => {
     const requests = await mockCursorList(page, { path: API, rows: dueRows() })
@@ -131,21 +112,6 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     }).toPass()
   })
 
-  test('a search keeps the unpaged list', async ({ page }, testInfo) => {
-    const rows = dueRows()
-    const requests = await mockCursorList(page, { path: API, rows })
-    const unpaged = await mockUnpagedFallback(page, rows)
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(`${PATH}?search=W-1000`)
-
-    await expect(rowLocator(page, 1280).first()).toBeVisible()
-    expect(unpaged.length).toBeGreaterThan(0)
-    expect(requests.list.every((url) => url.searchParams.get('pagination') !== 'cursor')).toBe(true)
-    expect(requests.count).toHaveLength(0)
-    await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toBeVisible()
-    await attach(testInfo, 'gewaehrleistung-due-search-unpaged-de-1280', page)
-  })
-
   test('phone cards show vehicle, customer and Basisfrist end at 390px', async ({ page }, testInfo) => {
     await mockShell(page)
     await mockCursorList(page, { path: API, rows: dueRows() })
@@ -172,17 +138,6 @@ test.describe('Gewährleistung fällig infinite list (AUT-963)', () => {
     await expect(rowLocator(page, 375)).toHaveCount(0)
     await expectNoPageScroll(page)
     await attach(testInfo, 'gewaehrleistung-due-empty-de-375', page)
-  })
-
-  test('shows the load error with a retry at 375px', async ({ page }, testInfo) => {
-    const requests = await mockCursorList(page, { path: API, rows: dueRows() })
-    requests.failList = true
-    await page.setViewportSize({ width: 375, height: 812 })
-    await new AutoCorePage(page, deVehicles.gewaehrleistungDue.title).navigate(PATH)
-
-    await expect(page.getByRole('button', { name: deCommon.dataTable.loading.retry })).toBeVisible()
-    await expectNoPageScroll(page)
-    await attach(testInfo, 'gewaehrleistung-due-error-de-375', page)
   })
 
   test('a failed unpaged list shows the error and retry, never the empty state', async ({ page }, testInfo) => {

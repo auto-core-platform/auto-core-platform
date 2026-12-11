@@ -149,6 +149,17 @@ describe('palette create entries (shared with the phone Create button)', () => {
     }
   })
 
+  it('offers Fehlteile bestellen only to roles that may order requisitions (AUT-1575)', () => {
+    const href = '/purchase-orders/shortages'
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(createHrefs(role)).toContain(href)
+    }
+    for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
+      const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+      expect(items).not.toContain(href)
+    }
+  })
+
   it('offers Artikel anlegen to roles that manage inventory items, with the create dialog deep link (AUT-1446)', () => {
     const href = '/inventory?action=inventoryItem.create'
     expect(createHrefs('ADMIN')).toContain(href)
@@ -226,6 +237,17 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
   ])('finds %s by the settings page keywords (AUT-1659)', (query, href) => {
     const sections = getPaletteSections(context('ADMIN'), query)
     expect(sections.flatMap(hrefs)).toContain(href)
+  })
+
+  it.each(['Rückruf', 'Kampagne', 'Herstelleraktion', 'Recall'])(
+    'finds the open campaigns page by "%s" (AUT-1798)',
+    (query) => {
+      expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/vehicles/open-campaigns')
+    },
+  )
+
+  it('keeps the open campaigns page out of the palette for roles without vehicle.notice.plan (AUT-1798)', () => {
+    expect(getPaletteSections(context('TECH'), 'Rückruf').flatMap(hrefs)).not.toContain('/vehicles/open-campaigns')
   })
 
   it('keeps admin-only settings pages out of the palette for other roles (AUT-1659)', () => {

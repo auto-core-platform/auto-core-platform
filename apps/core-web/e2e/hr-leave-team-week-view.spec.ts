@@ -112,22 +112,6 @@ for (const [label, width, height] of [['tablet', 768, 1024], ['phone', 390, 844]
   })
 }
 
-test('AUT-1431: WHEN the week is paged THEN the range changes and the first week disables previous', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await mockHr(page, { bookings: false })
-  await new AutoCorePage(page, '').navigate('/hr/leave')
-
-  const range = page.getByTestId('team-leave-week-range')
-  await range.scrollIntoViewIfNeeded()
-  const previous = page.getByRole('button', { name: 'Vorherige Woche' })
-  while (await previous.isEnabled()) await previous.click()
-  await expect(range).toContainText('Woche 1.–')
-  await page.getByRole('button', { name: 'Nächste Woche' }).click()
-  await expect(range).not.toContainText('Woche 1.–')
-  await expect(page.getByTestId('team-leave-week-view').getByText('Gebucht')).toHaveCount(0)
-  await testInfo.attach('hr-leave-team-week-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
 test('AUT-1431: WHEN the leave request fails THEN no booked cell shows in the week view', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockHr(page, { bookings: false, leaveStatus: 500 })

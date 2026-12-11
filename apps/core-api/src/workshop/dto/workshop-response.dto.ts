@@ -2,6 +2,10 @@ export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  WORKSHOP_ORDER_ESTIMATE_STATES,
+  type WorkshopOrderEstimateState,
+} from '../workshop-order-estimate-state.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { WorkshopReadyEmailNoticeDto } from './workshop-ready-email-notice.dto.js';
 import {
@@ -41,6 +45,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ enum: WorkshopOrderPurpose })
   purpose!: WorkshopOrderPurpose;
 
+  @ApiProperty({
+    enum: WORKSHOP_ORDER_ESTIMATE_STATES,
+    required: false,
+    nullable: true,
+    description:
+      'KVA state of the newest estimate version; only set on list rows (AUT-1927).',
+  })
+  estimateState?: WorkshopOrderEstimateState | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;
 
@@ -64,6 +77,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  pickup_promised_at?: string | Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  callback_phone?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  approval_limit_cents?: number | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   staging_location_id?: string | null;

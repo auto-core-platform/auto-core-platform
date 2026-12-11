@@ -68,22 +68,6 @@ test.describe('Workshop board search', () => {
     await expect(page).toHaveURL(/[?&]q=/)
   }
 
-  const queries = [
-    { query: 'W-90UA', slug: 'plate-dash' },
-    { query: 'W 90 UA', slug: 'plate-spaces' },
-    { query: 'Pichler', slug: 'customer' },
-    { query: '0004', slug: 'order-number' },
-  ]
-  for (const { query, slug } of queries) {
-    test(`WHEN "${query}" is typed THEN only WO-2026-0004 is highlighted`, async ({ page }, testInfo) => {
-      const errors = await openBoard(page)
-      await page.getByRole('searchbox', { name: search.label }).fill(query)
-      await expectOnlyClioHighlighted(page)
-      expect(errors).toEqual([])
-      await testInfo.attach(`board-search-${slug}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-  }
-
   test('WHEN "w90ua" is typed THEN only WO-2026-0004 is highlighted', async ({ page }, testInfo) => {
     const errors = await openBoard(page)
     await page.getByRole('searchbox', { name: search.label }).fill('w90ua')

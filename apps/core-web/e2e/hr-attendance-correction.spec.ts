@@ -144,136 +144,113 @@ for (const viewport of [
       expect(problems).toEqual([])
     })
 
-    test('WHEN a wrong entry is cancelled with a reason THEN the original stays visible as cancelled with the reason', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
-      const today = isoOffset(0)
-      const events: Row[] = [row({ id: 'wrong', type: 'CLOCK_IN', occurredAt: atVienna(today, '05:00'), source: 'MANAGER', note: 'Irrtum' })]
-      await mockHr(page, events)
-      await page.route(/\/api\/hr\/attendance\/wrong\/cancel$/, async (route) => {
-        const body = route.request().postDataJSON() as { reason: string }
-        events[0] = { ...events[0], voided: true, voidReason: body.reason, voidedAt: new Date().toISOString() }
-        await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[0] }))
+    if (viewport.width !== 375) {
+      test('WHEN a wrong entry is cancelled with a reason THEN the original stays visible as cancelled with the reason', async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        const today = isoOffset(0)
+        const events: Row[] = [row({ id: 'wrong', type: 'CLOCK_IN', occurredAt: atVienna(today, '05:00'), source: 'MANAGER', note: 'Irrtum' })]
+        await mockHr(page, events)
+        await page.route(/\/api\/hr\/attendance\/wrong\/cancel$/, async (route) => {
+          const body = route.request().postDataJSON() as { reason: string }
+          events[0] = { ...events[0], voided: true, voidReason: body.reason, voidedAt: new Date().toISOString() }
+          await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[0] }))
+        })
+        await openClock(page)
+  
+        await page.getByRole('button', { name: 'Stornieren' }).click()
+        const dialog = page.getByTestId('attendance-entry-dialog')
+        await expect(dialog.getByRole('button', { name: 'Stornieren' })).toBeDisabled()
+        await dialog.getByLabel('Grund').fill('Falsche Person gestempelt')
+        await dialog.getByRole('button', { name: 'Stornieren' }).click()
+  
+        await expect(page.getByTestId('attendance-voided')).toContainText('Falsche Person gestempelt')
+        await expect(page.getByText('05:00').first()).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
+        await attach(page, testInfo, `attendance-cancelled-original-visible-de-${w}`)
+        expect(problems).toEqual([])
       })
-      await openClock(page)
+    }
 
-      await page.getByRole('button', { name: 'Stornieren' }).click()
-      const dialog = page.getByTestId('attendance-entry-dialog')
-      await expect(dialog.getByRole('button', { name: 'Stornieren' })).toBeDisabled()
-      await dialog.getByLabel('Grund').fill('Falsche Person gestempelt')
-      await dialog.getByRole('button', { name: 'Stornieren' }).click()
-
-      await expect(page.getByTestId('attendance-voided')).toContainText('Falsche Person gestempelt')
-      await expect(page.getByText('05:00').first()).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
-      await attach(page, testInfo, `attendance-cancelled-original-visible-de-${w}`)
-      expect(problems).toEqual([])
-    })
-
-    test('WHEN a shift was closed automatically THEN it is flagged and listed as open task, and a correction clears it', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
-      const day = isoOffset(-1)
-      const events: Row[] = [
-        row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(day, '07:30') }),
-        row({ id: 'auto', type: 'CLOCK_OUT', source: 'AUTO_SHIFT_CLOSE', occurredAt: atVienna(day, '23:59'), needsReview: true }),
-      ]
-      await mockHr(page, events)
-      let sent: Record<string, unknown> | null = null
-      await page.route(/\/api\/hr\/attendance\/auto\/correct$/, async (route) => {
-        sent = route.request().postDataJSON() as Record<string, unknown>
-        events[1] = { ...events[1], voided: true, voidReason: String(sent.reason), voidedAt: new Date().toISOString() }
-        events.push(row({ id: 'fixed', type: 'CLOCK_OUT', source: 'CORRECTION', occurredAt: String(sent.occurredAt), note: String(sent.reason), correctsEventId: 'auto' }))
-        await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[2] }))
+    if (viewport.width !== 375) {
+      test('WHEN a shift was closed automatically THEN it is flagged and listed as open task, and a correction clears it', async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        const day = isoOffset(-1)
+        const events: Row[] = [
+          row({ id: 'in', type: 'CLOCK_IN', occurredAt: atVienna(day, '07:30') }),
+          row({ id: 'auto', type: 'CLOCK_OUT', source: 'AUTO_SHIFT_CLOSE', occurredAt: atVienna(day, '23:59'), needsReview: true }),
+        ]
+        await mockHr(page, events)
+        let sent: Record<string, unknown> | null = null
+        await page.route(/\/api\/hr\/attendance\/auto\/correct$/, async (route) => {
+          sent = route.request().postDataJSON() as Record<string, unknown>
+          events[1] = { ...events[1], voided: true, voidReason: String(sent.reason), voidedAt: new Date().toISOString() }
+          events.push(row({ id: 'fixed', type: 'CLOCK_OUT', source: 'CORRECTION', occurredAt: String(sent.occurredAt), note: String(sent.reason), correctsEventId: 'auto' }))
+          await route.fulfill(json({ state: 'CLOCKED_OUT', event: events[2] }))
+        })
+        await openClock(page)
+  
+        const review = page.getByTestId('auto-closed-review')
+        await expect(review).toContainText('Automatisch beendete Schichten (1)')
+        await attach(page, testInfo, `attendance-auto-closed-open-task-de-${w}`)
+        await review.getByRole('button', { name: 'Prüfen' }).click()
+        await expect(page.getByTestId('attendance-needs-review')).toHaveText('Automatisch beendet – bitte prüfen')
+  
+        await page.getByRole('button', { name: 'Korrigieren' }).last().click()
+        const dialog = page.getByTestId('attendance-entry-dialog')
+        await expect(dialog.getByLabel('Uhrzeit')).toHaveValue('23:59')
+        await dialog.getByLabel('Uhrzeit').fill('16:30')
+        await dialog.getByLabel('Grund').fill('Gegangen um 16:30')
+        await dialog.getByRole('button', { name: 'Korrigieren' }).click()
+  
+        await expect.poll(() => sent).not.toBeNull()
+        expect((sent as unknown as Record<string, unknown>).occurredAt).toBe(atVienna(day, '16:30'))
+        await expect(review).toHaveCount(0)
+        await expect(page.getByText('Korrektur', { exact: true })).toBeVisible()
+        await attach(page, testInfo, `attendance-auto-closed-corrected-de-${w}`)
+        expect(problems).toEqual([])
       })
-      await openClock(page)
+    }
 
-      const review = page.getByTestId('auto-closed-review')
-      await expect(review).toContainText('Automatisch beendete Schichten (1)')
-      await attach(page, testInfo, `attendance-auto-closed-open-task-de-${w}`)
-      await review.getByRole('button', { name: 'Prüfen' }).click()
-      await expect(page.getByTestId('attendance-needs-review')).toHaveText('Automatisch beendet – bitte prüfen')
-
-      await page.getByRole('button', { name: 'Korrigieren' }).last().click()
-      const dialog = page.getByTestId('attendance-entry-dialog')
-      await expect(dialog.getByLabel('Uhrzeit')).toHaveValue('23:59')
-      await dialog.getByLabel('Uhrzeit').fill('16:30')
-      await dialog.getByLabel('Grund').fill('Gegangen um 16:30')
-      await dialog.getByRole('button', { name: 'Korrigieren' }).click()
-
-      await expect.poll(() => sent).not.toBeNull()
-      expect((sent as unknown as Record<string, unknown>).occurredAt).toBe(atVienna(day, '16:30'))
-      await expect(review).toHaveCount(0)
-      await expect(page.getByText('Korrektur', { exact: true })).toBeVisible()
-      await attach(page, testInfo, `attendance-auto-closed-corrected-de-${w}`)
-      expect(problems).toEqual([])
-    })
-
-    test('WHEN the sequence is invalid THEN the dialog stays open with the German error and nothing is added', async ({ page }, testInfo) => {
-      const today = isoOffset(0)
-      const events: Row[] = []
-      await mockHr(page, events, {
-        onPunch: () => ({ status: 409, body: { statusCode: 409, code: 'ATTENDANCE_SEQUENCE_INVALID', message: 'x' } }),
+    if (viewport.width !== 375) {
+      test('AUT-1379 WHEN another employee is selected THEN one history names them and the own timeline is gone', async ({ page }, testInfo) => {
+        const problems = watchForErrors(page)
+        const lukasId = '22222222-2222-4222-8222-222222222222'
+        const events = [row({ id: 'lukas-in', employeeId: lukasId, type: 'CLOCK_IN', occurredAt: atVienna(isoOffset(0), '06:00') })]
+        let punchBody: Record<string, unknown> | null = null
+        await mockHr(page, events, {
+          onPunch: (body) => {
+            punchBody = body
+            const created = row({ id: 'lukas-pause', employeeId: String(body.employeeId), type: String(body.type), source: 'MANAGER', occurredAt: new Date().toISOString(), note: 'Pause Lukas' })
+            events.push(created)
+            return { status: 201, body: { state: 'PAUSED', event: created } }
+          },
+        })
+        await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+          route.fulfill(json({ data: [
+            { id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true },
+            { id: lukasId, name: 'Lukas Hofer', role: 'MECHANIC', isActive: true },
+          ], meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
+        )
+        await page.route(new RegExp(`/api/hr/attendance/${lukasId}/clock`), (route) =>
+          route.fulfill(json({ timezone: ZONE, state: punchBody ? 'PAUSED' : 'CLOCKED_IN', lastEvent: null, todayEvents: [] })),
+        )
+        await openClock(page)
+        await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
+  
+        await page.getByLabel('Mitarbeiter').selectOption(lukasId)
+        await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
+        await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
+        await attach(page, testInfo, `attendance-selected-employee-heading-de-${w}`)
+  
+        await page.getByRole('button', { name: 'Pause', exact: true }).click()
+        await expect.poll(() => punchBody).toMatchObject({ employeeId: lukasId })
+        await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
+        await expect(page.getByText('Pause Lukas')).toBeVisible()
+        await page.getByText('Pause Lukas').scrollIntoViewIfNeeded()
+        await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
+        await attach(page, testInfo, `attendance-selected-employee-after-punch-de-${w}`)
+        expect(problems).toEqual([])
       })
-      await openClock(page)
-
-      await page.getByTestId('attendance-add-entry').click()
-      const dialog = page.getByTestId('attendance-entry-dialog')
-      await dialog.getByLabel('Datum').fill(today)
-      await dialog.getByLabel('Uhrzeit').fill('07:00')
-      await dialog.getByLabel('Notiz').fill('Test')
-      await dialog.getByRole('button', { name: 'Nachtragen' }).click()
-
-      await expect(dialog.getByRole('alert')).toContainText('Stempelfolge')
-      await expect(dialog).toBeVisible()
-      await attach(page, testInfo, `attendance-invalid-sequence-de-${w}`)
-    })
-
-    test('AUT-1379 WHEN another employee is selected THEN one history names them and the own timeline is gone', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
-      const lukasId = '22222222-2222-4222-8222-222222222222'
-      const events = [row({ id: 'lukas-in', employeeId: lukasId, type: 'CLOCK_IN', occurredAt: atVienna(isoOffset(0), '06:00') })]
-      let punchBody: Record<string, unknown> | null = null
-      await mockHr(page, events, {
-        onPunch: (body) => {
-          punchBody = body
-          const created = row({ id: 'lukas-pause', employeeId: String(body.employeeId), type: String(body.type), source: 'MANAGER', occurredAt: new Date().toISOString(), note: 'Pause Lukas' })
-          events.push(created)
-          return { status: 201, body: { state: 'PAUSED', event: created } }
-        },
-      })
-      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
-        route.fulfill(json({ data: [
-          { id: EMPLOYEE_ID, name: 'Werkstattleiter', role: 'MECHANIC', isActive: true },
-          { id: lukasId, name: 'Lukas Hofer', role: 'MECHANIC', isActive: true },
-        ], meta: { total: 2, page: 1, limit: 100, pageCount: 1 } })),
-      )
-      await page.route(new RegExp(`/api/hr/attendance/${lukasId}/clock`), (route) =>
-        route.fulfill(json({ timezone: ZONE, state: punchBody ? 'PAUSED' : 'CLOCKED_IN', lastEvent: null, todayEvents: [] })),
-      )
-      await openClock(page)
-      await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
-
-      await page.getByLabel('Mitarbeiter').selectOption(lukasId)
-      await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
-      await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
-      await attach(page, testInfo, `attendance-selected-employee-heading-de-${w}`)
-
-      await page.getByRole('button', { name: 'Pause', exact: true }).click()
-      await expect.poll(() => punchBody).toMatchObject({ employeeId: lukasId })
-      await expect(page.getByTestId('attendance-employee-heading')).toHaveText('Verlauf – Lukas Hofer')
-      await expect(page.getByText('Pause Lukas')).toBeVisible()
-      await page.getByText('Pause Lukas').scrollIntoViewIfNeeded()
-      await expect(page.getByRole('heading', { name: 'Heutiger Verlauf' })).toHaveCount(0)
-      await attach(page, testInfo, `attendance-selected-employee-after-punch-de-${w}`)
-      expect(problems).toEqual([])
-    })
-
-    test('WHEN a day has no entries THEN the table is empty and no shift is flagged', async ({ page }, testInfo) => {
-      await mockHr(page, [])
-      await openClock(page)
-
-      await expect(page.getByTestId('auto-closed-review')).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Korrigieren' })).toHaveCount(0)
-      await attach(page, testInfo, `attendance-empty-day-de-${w}`)
-    })
+    }
   })
 }

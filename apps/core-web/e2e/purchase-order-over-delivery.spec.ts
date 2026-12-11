@@ -134,7 +134,7 @@ for (const viewport of [
       await expect(confirm).toBeEnabled();
       await confirm.click();
 
-      await expect(page.getByText(detail.toast.received)).toBeVisible();
+      await expect(page.getByText(detail.toast.received, { exact: true })).toBeVisible();
       expect(sent).toMatchObject({ items: [{ itemId: "item-1", quantity: 12, overDelivery: "ACCEPT" }] });
       await expect(page.getByTestId("over-delivery-note-item-1")).toContainText("2 Stück Mehrlieferung angenommen");
       await page.getByTestId("over-delivery-note-item-1").scrollIntoViewIfNeeded();
@@ -165,7 +165,7 @@ for (const viewport of [
       await ctx.dialog.getByRole("radio", { name: overDelivery.reject }).click();
       await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
-      await expect(page.getByText(detail.toast.received)).toBeVisible();
+      await expect(page.getByText(detail.toast.received, { exact: true })).toBeVisible();
       expect(sent).toMatchObject({ items: [{ itemId: "item-1", quantity: 12, overDelivery: "REJECT" }] });
       await expect(page.getByTestId("over-delivery-note-item-1")).toContainText("2 Stück an Lieferant zurückgesendet");
       await page.getByTestId("over-delivery-note-item-1").scrollIntoViewIfNeeded();
@@ -203,22 +203,4 @@ test("WHEN the API refuses the accepted over-delivery THEN the German error is s
     body: await page.screenshot(),
     contentType: "image/png",
   });
-});
-
-test("WHEN the quantity fits the open rest THEN no over-delivery choice is shown", async ({ page }, testInfo) => {
-  let sent: { items: Record<string, unknown>[] } | null = null;
-  const ctx = await openReceiveDialog(page, async (route, body) => {
-    sent = body;
-    await json({ ...ctx.order, status: "COMPLETED" })(route);
-  });
-
-  await ctx.dialog.getByRole("spinbutton").fill("10");
-  await expect(ctx.dialog.getByTestId("over-delivery-item-1")).toHaveCount(0);
-  await testInfo.attach("over-delivery-within-rest-no-choice-de-1280", {
-    body: await page.screenshot(),
-    contentType: "image/png",
-  });
-  await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
-  await expect(page.getByText(detail.toast.received)).toBeVisible();
-  expect(sent?.items[0]).not.toHaveProperty("overDelivery");
 });

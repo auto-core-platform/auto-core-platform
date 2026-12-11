@@ -55,9 +55,9 @@ export class WorkshopController {
 
   @Get('resources')
   @ApiOkResponse({ type: WorkshopResourcesResponseDto })
-  getBoardResources() {
+  getBoardResources(@Query() query: BoardActiveQueryDto) {
     this.logAction('getBoardResources');
-    return this.boardService.getBoardResources();
+    return this.boardService.getBoardResources(query.date);
   }
 
   @Get('board/active')

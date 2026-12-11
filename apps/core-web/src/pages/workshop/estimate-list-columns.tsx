@@ -7,6 +7,7 @@ import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel, formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import { formatDateTime } from '@/lib/format'
+import { EstimateDeviationCell } from './EstimateDeviationCell'
 import { EstimateFollowUpCell, EstimateValidUntilCell } from './estimate-list-cells'
 
 const EMPTY_CELL = '—'
@@ -76,6 +77,14 @@ export function createEstimateListColumns(
       cell: ({ row }) => (
         <StatusBadge status={estimateStatusTone(row.original.status)} label={estimateVersionStatusLabel(row.original.status)} />
       ),
+    },
+    {
+      id: 'current_total_gross',
+      accessorFn: (row) => row.current_total_gross ?? '',
+      enableSorting: false,
+      meta: { mobile: 'additional', numeric: true, label: t('estimateList.columns.deviation') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
+      cell: ({ row }) => <EstimateDeviationCell row={row.original} />,
     },
     {
       accessorKey: 'valid_until',

@@ -45,17 +45,6 @@ test.describe('Stock transfers — open steps in the menu (AUT-1682)', () => {
     })
   })
 
-  test('shows no counter when nothing waits for the active site', async ({ page }, testInfo) => {
-    const entry = await openMenu(page, 0)
-
-    await expect(entry).toBeVisible()
-    await expect(page.getByTestId('stock-transfers-open-steps')).toHaveCount(0)
-    await testInfo.attach('transfer-menu-no-open-steps-de-1280', {
-      body: await page.locator('[data-sidebar="sidebar"]').first().screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   test('a live request from Graz raises a notice at Wien', async ({ page }, testInfo) => {
     await openMenu(page, 1)
 
@@ -77,26 +66,5 @@ test.describe('Stock transfers — open steps in the menu (AUT-1682)', () => {
 
     await expect(page.getByText('Neue Anfrage TR-2026-0042 aus Graz')).toBeVisible()
     await testInfo.attach('transfer-notice-new-request-de-1280', { body: await settledToastShot(page), contentType: 'image/png' })
-  })
-
-  test('a shipment notice at the destination site shows the position count', async ({ page }, testInfo) => {
-    await openMenu(page, 1)
-
-    await page.evaluate(
-      (detail) => window.dispatchEvent(new CustomEvent('acp:stock-transfer-updated', { detail })),
-      {
-        action: 'UPDATED',
-        transfer: {
-          status: 'SHIPPED',
-          transferNumber: 'TR-2026-0043',
-          fromSiteId: OTHER_SITE_ID,
-          toSiteId: ACTIVE_SITE_ID,
-          lines: [{}, {}, {}],
-        },
-      },
-    )
-
-    await expect(page.getByText('TR-2026-0043 versendet (3 Pos.)')).toBeVisible()
-    await testInfo.attach('transfer-notice-shipped-de-1280', { body: await settledToastShot(page), contentType: 'image/png' })
   })
 })

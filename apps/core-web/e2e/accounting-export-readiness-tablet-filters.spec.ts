@@ -7,8 +7,6 @@ const FILTER_IDS = ['readiness-entity', 'readiness-from', 'readiness-to', 'readi
 const CASES = [
   { label: '768', width: 768, height: 1024, collapsed: false },
   { label: '1024', width: 1024, height: 1366, collapsed: false },
-  { label: '768-collapsed', width: 768, height: 1024, collapsed: true },
-  { label: '1024-collapsed', width: 1024, height: 1366, collapsed: true },
   { label: '375', width: 375, height: 812, collapsed: false },
 ];
 

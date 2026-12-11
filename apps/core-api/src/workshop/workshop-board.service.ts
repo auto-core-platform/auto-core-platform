@@ -1,3 +1,5 @@
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import {
   Inject,
   BadRequestException,
@@ -7,6 +9,10 @@ import {
 } from '@nestjs/common';
 import type { AssignBoardDto } from './dto/assign-board.dto.js';
 import { PartsStatus } from './dto/board-response.dto.js';
+import {
+  ORDER_ESTIMATE_STATE_INCLUDE,
+  orderEstimateState,
+} from './workshop-order-estimate-state.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   InvoiceStatus,
@@ -20,8 +26,14 @@ import {
   assertAssignableBoardResources,
   currentScheduleSelect,
   resolveSiteToday,
+  targetHoursForDay,
   worksAtSite,
 } from './workshop-board-assign.helpers.js';
+import {
+  plannedLaborHoursOf,
+  plannedLaborHoursOnDay,
+} from './workshop-capacity.helpers.js';
+import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
@@ -29,6 +41,12 @@ import {
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import { WorkshopSettingsService } from './workshop-settings.service.js';
+import {
+  canReadBoardAttendance,
+  loadBoardPresence,
+  type BoardPresence,
+} from './workshop-board-presence.helpers.js';
 import {
   applyBoardHandover,
   assertHandoverConfirmed,
@@ -74,15 +92,23 @@ export class WorkshopBoardService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    private readonly domainEventStore: DomainEventStoreService,
+    @Inject(WorkshopSettingsService)
+    private readonly settingsService: WorkshopSettingsService,
   ) {}
 
-  async getBoardResources() {
+  async getBoardResources(date?: string) {
+    if (date !== undefined && !isValidIsoDate(date)) {
+      throw new BadRequestException('date must be a valid YYYY-MM-DD date');
+    }
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
 
-    const today = await resolveSiteToday(this.prisma, tenantId, siteId);
+    // Schedule version and weekday of the viewed board day (default today).
+    const siteToday = await resolveSiteToday(this.prisma, tenantId, siteId);
+    const today = date ? new Date(`${date}T00:00:00.000Z`) : siteToday;
     const [candidates, bays] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -111,6 +137,17 @@ export class WorkshopBoardService {
       worksAtSite(m.workSchedules, siteId),
     );
 
+    const presence = await loadBoardPresence(
+      this.prisma,
+      tenantId,
+      mechanics.map((m) => m.id),
+      today,
+      // Same gate as HrController.getAttendance (hr.attendance.read, ADMINS): SALES and DEMO only learn about leave.
+      // Clock events describe the present, so on another board day only the leave of that day is reported.
+      canReadBoardAttendance(this.tenantContext.getAuthenticatedUser()?.role) &&
+        today.getTime() === siteToday.getTime(),
+    );
+
     return {
       mechanics: mechanics.map((m) => ({
         id: m.id,
@@ -118,6 +155,8 @@ export class WorkshopBoardService {
         role: m.role,
         isActive: m.is_active,
         sortOrder: m.sort_order,
+        ...(presence.get(m.id) as BoardPresence),
+        targetHoursOnDay: targetHoursForDay(m.workSchedules, today),
       })),
       bays: bays.map((b) => ({
         id: b.id,
@@ -175,6 +214,7 @@ export class WorkshopBoardService {
         ...scope,
       },
       include: {
+        ...ORDER_ESTIMATE_STATE_INCLUDE,
         customer: true,
         vehicle: true,
         tasks: {
@@ -245,6 +285,20 @@ export class WorkshopBoardService {
         : [];
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
+
+    // Same day rule and opening hours as the capacity grid (tenant- and site-scoped).
+    const [settings, holidays] = await Promise.all([
+      this.settingsService.getSettingsForSite(tenantId, siteId),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+    ]);
+    const week = {
+      timezone: settings.timezone,
+      today: formatLocalDate(new Date(), settings.timezone),
+      hoursFor: (date: string) =>
+        effectiveHours(date, holidays, settings.openingHours),
+    };
 
     // Query 4: labor entries for the shown tasks (open = running, latest closed = pause reason)
     const taskIds = orders.flatMap((o) => o.tasks.map((t) => t.id));
@@ -330,6 +384,9 @@ export class WorkshopBoardService {
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
+        estimateState: orderEstimateState(order),
+        plannedLaborHours: plannedLaborHoursOf(order.tasks),
+        plannedLaborHoursOnDay: plannedLaborHoursOnDay(order, week, day),
         tasks: order.tasks.map((task) => ({
           id: task.id,
           title: task.title,
@@ -433,7 +490,14 @@ export class WorkshopBoardService {
 
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true, mechanic_id: true },
+      select: {
+        id: true,
+        status: true,
+        mechanic_id: true,
+        bay_id: true,
+        scheduled_start_at: true,
+        scheduled_end_at: true,
+      },
     });
 
     if (!order) {
@@ -460,8 +524,8 @@ export class WorkshopBoardService {
 
     const mechanicChanges =
       dto.mechanicId !== undefined && dto.mechanicId !== order.mechanic_id;
-    // The running-work lookup and the update share one transaction, so labor time started in between is not missed.
-    const updateResult = await this.prisma.$transaction(async (tx) => {
+    // The running-work lookup, the update and the event share one transaction, so labor time started in between is not missed and the event commits with the write.
+    await this.prisma.$transaction(async (tx) => {
       const running = mechanicChanges
         ? await findRunningBoardWork(tx, tenantId, order.id)
         : NO_RUNNING_BOARD_WORK;
@@ -475,21 +539,37 @@ export class WorkshopBoardService {
         });
       }
       // Single-row update — last-write-wins (per ADR-0013)
-      return tx.workshopOrder.updateMany({
+      const updateResult = await tx.workshopOrder.updateMany({
         where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
         data: {
           ...(dto.mechanicId !== undefined && { mechanic_id: dto.mechanicId }),
           ...(dto.bayId !== undefined && { bay_id: dto.bayId }),
         },
       });
-    });
 
-    if (updateResult.count === 0) {
-      throw new NotFoundException({
-        code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
-        message: `Workshop order ${dto.orderId} not found`,
+      if (updateResult.count === 0) {
+        throw new NotFoundException({
+          code: WORKSHOP_BOARD_ERROR_CODES.ORDER_NOT_FOUND,
+          message: `Workshop order ${dto.orderId} not found`,
+        });
+      }
+
+      await appendWorkshopOrderRescheduledIfMoved(tx, this.domainEventStore, {
+        tenantId,
+        siteId,
+        orderId: dto.orderId,
+        previous: {
+          bayId: order.bay_id,
+          startAt: order.scheduled_start_at,
+          endAt: order.scheduled_end_at,
+        },
+        current: {
+          bayId: dto.bayId !== undefined ? dto.bayId : order.bay_id,
+          startAt: order.scheduled_start_at,
+          endAt: order.scheduled_end_at,
+        },
       });
-    }
+    });
 
     const updated = await this.prisma.workshopOrder.findFirstOrThrow({
       where: { id: dto.orderId, tenant_id: tenantId, site_id: siteId },
