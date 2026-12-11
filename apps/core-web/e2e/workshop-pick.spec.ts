@@ -273,6 +273,58 @@ test.describe('Parts pick queue — Entry From Workshop Orders (mocked)', () => 
   });
 });
 
+test.describe('Parts pick queue — Menu and Cmd+K (AUT-2053, mocked)', () => {
+  test('marks its own menu entry active and is found by Kommission and Teile bereitstellen', async ({
+    page,
+  }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await mockPickQueueBaseRoutes(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    );
+
+    await page.goto('/workshop/pick-list');
+    await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
+
+    const sidebar = page.locator('[data-sidebar="sidebar"]');
+    const pickEntry = sidebar.getByRole('link', { name: 'Teile-Kommissionierung', exact: true });
+    const ordersEntry = sidebar.getByRole('link', { name: 'Werkstattaufträge', exact: true });
+    await expect(pickEntry).toHaveAttribute('aria-current', 'page');
+    await expect(ordersEntry).not.toHaveAttribute('aria-current', 'page');
+    await testInfo.attach('pick-menu-entry-active-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    for (const query of ['Kommission', 'Teile bereitstellen']) {
+      await page.goto('/workshop/orders');
+      await expect(
+        page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' }),
+      ).toBeVisible();
+      await page.keyboard.press('ControlOrMeta+k');
+      const input = page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…');
+      await expect(input).toBeVisible();
+      await input.fill(query);
+      const option = page.getByRole('option', { name: /Teile-Kommissionierung/ });
+      await expect(option).toBeVisible();
+      if (query === 'Kommission') {
+        await testInfo.attach('pick-palette-kommission-de-1280', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+      }
+      await option.click();
+      await expect(page).toHaveURL(/\/workshop\/pick-list$/);
+    }
+
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+  });
+});
+
 test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
   test('renders pick queue rows as cards at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
