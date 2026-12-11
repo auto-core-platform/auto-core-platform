@@ -12,7 +12,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { dateDaysAgo, KPI_UNASSIGNED_ROW_KEY, localIsoDate, splitKpiRows } from './workshop-kpi-format'
-import { KpiFilters, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { KpiFilters, PartsTurnoverCard, UnbilledWorkCard, type KpiGroupBy } from './workshop-kpi-report-cards'
 import { KpiLaborSection } from './workshop-kpi-matrix-card'
 import { buildKpiMatrix, isMatrixReport, matrixMetricValue, matrixRowSums, type KpiMatrixMetric, type KpiPeriodMode } from './workshop-kpi-matrix'
 import { KpiCompareRangeNote, useKpiComparison } from './workshop-kpi-compare'
@@ -180,7 +180,7 @@ function useKpiFilterState() {
   const [period, setPeriod] = useState<KpiPeriodMode>('range')
   const [matrixMetric, setMatrixMetric] = useState<KpiMatrixMetric>('utilisation')
   const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
-  return { sites: sites.data ?? [], siteId: selectedSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
+  return { sites: sites.data ?? [], siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setPeriod, setMatrixMetric }
 }
 
 function useKpiCsvExport(report: WorkshopKpiReport | undefined, metric: KpiMatrixMetric) {
@@ -210,6 +210,7 @@ export default function WorkshopKpiReportsPage() {
       <PageHeader
         className="mb-0"
         title={t('workshopKpi.pageTitle')}
+        description={t('workshopKpi.pageDescription')}
         actions={
           <Button onClick={exportCsv} disabled={!report.data}>
             <Download className="mr-2 h-4 w-4" />
@@ -250,6 +251,7 @@ export default function WorkshopKpiReportsPage() {
         metric={matrixMetric}
         onMetricChange={state.setMatrixMetric}
       />
+      <UnbilledWorkCard report={report.data} missing={missingValue} showLink={state.isActiveSite} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )
