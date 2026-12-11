@@ -196,6 +196,7 @@
       "defaultCheckbox": "Als Standard für neue Artikel setzen",
       "creating": "Wird angelegt…",
       "create": "Gruppe anlegen",
+      "accountInUse": "Wird auch von „{{name}}“ verwendet",
       "taxRateOther": "Anderer Satz …",
       "taxRateCustom": "Eigener Satz (%)",
       "taxRateConfirm": "Abweichenden Satz bestätigen",

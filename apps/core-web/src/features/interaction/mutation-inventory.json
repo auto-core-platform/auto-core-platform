@@ -829,6 +829,20 @@
       "serverConfirmedReason": "Updating tyre settings enforces the tyre.settings.update permission and validates ranges (lead time 1-10, swap dates, due window) on the server."
     },
     {
+      "operationId": "tyreStorage.previewSwapReminders",
+      "owningHook": "usePreviewTyreSwapReminders",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The preview is a read-only POST: the server decides per set whether e-mail address and consent allow the reminder."
+    },
+    {
+      "operationId": "tyreStorage.sendSwapReminders",
+      "owningHook": "useSendTyreSwapReminders",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending enforces the tyre.set.update permission and the consent check per customer on the server and queues the mail in the outbox."
+    },
+    {
       "operationId": "bankReconciliation.importStatement",
       "owningHook": "useImportBankStatement",
       "sourceFile": "api/useBankReconciliation.ts",

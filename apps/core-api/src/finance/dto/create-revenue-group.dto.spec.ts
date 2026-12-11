@@ -1,5 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { createGlobalValidationPipe } from '../../common/validation.pipe.js';
 import { CreateRevenueGroupDto } from './create-revenue-group.dto.js';
 
 async function errorsFor(taxRate: unknown): Promise<string[]> {
@@ -23,4 +25,46 @@ describe('CreateRevenueGroupDto tax_rate', () => {
       expect((await errorsFor(rate)).length).toBeGreaterThan(0);
     },
   );
+});
+
+const pipe = createGlobalValidationPipe();
+const transform = (body: unknown) =>
+  pipe.transform(body, { type: 'body', metatype: CreateRevenueGroupDto });
+const valid = { name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
+
+describe('CreateRevenueGroupDto (AUT-2167)', () => {
+  it('trims name and account number', async () => {
+    const dto = (await transform({
+      ...valid,
+      name: '  Werkstatt ',
+      account_number: ' 4000 ',
+    })) as CreateRevenueGroupDto;
+    expect(dto.name).toBe('Werkstatt');
+    expect(dto.account_number).toBe('4000');
+  });
+
+  it('rejects whitespace-only values with a coded field issue per field', async () => {
+    const error = await transform({
+      ...valid,
+      name: '   ',
+      account_number: '   ',
+    }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'REVENUE_GROUP_VALIDATION_FAILED',
+      field_issues: expect.arrayContaining([
+        { field: 'name', code: 'REVENUE_GROUP_FIELD_BLANK' },
+        { field: 'account_number', code: 'REVENUE_GROUP_FIELD_BLANK' },
+      ]),
+    });
+  });
+
+  it('rejects an over-long name with REVENUE_GROUP_FIELD_TOO_LONG', async () => {
+    const error = await transform({ ...valid, name: 'x'.repeat(201) }).catch(
+      (e: unknown) => e,
+    );
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      field_issues: [{ field: 'name', code: 'REVENUE_GROUP_FIELD_TOO_LONG' }],
+    });
+  });
 });

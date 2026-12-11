@@ -339,21 +339,38 @@ export class FinanceService {
 
   async createRevenueGroup(data: CreateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    return this.prisma.$transaction(async (tx) => {
-      if (data.is_default) {
-        await tx.revenueGroup.updateMany({
-          where: { tenant_id: tenantId, is_default: true },
-          data: { is_default: false },
-        });
-      }
-      return tx.revenueGroup.create({
-        data: {
-          tenant_id: tenantId,
-          ...data,
-          tax_rate: new Prisma.Decimal(data.tax_rate),
-        },
-      });
+    const taken = () =>
+      new ConflictException({ code: 'REVENUE_GROUP_NAME_TAKEN' });
+    const existing = await this.prisma.revenueGroup.findFirst({
+      where: { tenant_id: tenantId, name: data.name },
+      select: { id: true },
     });
+    if (existing) throw taken();
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (data.is_default) {
+          await tx.revenueGroup.updateMany({
+            where: { tenant_id: tenantId, is_default: true },
+            data: { is_default: false },
+          });
+        }
+        return tx.revenueGroup.create({
+          data: {
+            tenant_id: tenantId,
+            ...data,
+            tax_rate: new Prisma.Decimal(data.tax_rate),
+          },
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw taken();
+      }
+      throw error;
+    }
   }
 
   async getRevenueAnalytics() {

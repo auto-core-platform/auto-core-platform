@@ -59,7 +59,7 @@ export function useCreateRevenueGroup() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data),
             })
-            if (!response.ok) throw new Error('Failed to create revenue group')
+            if (!response.ok) await throwApiResponseError(response, 'Failed to create revenue group')
             return response.json()
         },
         onSuccess: () => {

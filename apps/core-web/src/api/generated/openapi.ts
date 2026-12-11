@@ -7626,6 +7626,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/due-for-swap/reminders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the season-swap reminder: who is sendable, who is skipped and why (AUT-2100) */
+        post: operations["TyreStorageController_previewSwapReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/due-for-swap/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mail the season-swap reminder with booking link to customers with consent (AUT-2100) */
+        post: operations["TyreStorageController_sendSwapReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/prepare": {
         parameters: {
             query?: never;
@@ -19428,6 +19462,11 @@ export interface components {
             status: components["schemas"]["TyreSetStatus"];
             storedSince?: string | null;
             plannedSwapOn?: string | null;
+            /**
+             * Format: date-time
+             * @description When the season-swap reminder was last mailed (AUT-2100).
+             */
+            swapRemindedAt?: string | null;
             binLabel?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
@@ -19445,6 +19484,29 @@ export interface components {
         };
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
+        };
+        TyreSwapReminderRequestDto: {
+            tyreSetIds: string[];
+        };
+        TyreSwapReminderSkippedDto: {
+            /** Format: uuid */
+            tyreSetId: string;
+            /** @enum {string} */
+            reason: "NO_EMAIL" | "NO_CONSENT" | "NOT_AVAILABLE" | "SELLER_INCOMPLETE";
+        };
+        TyreSwapReminderSampleDto: {
+            subject: string;
+            text: string;
+        };
+        TyreSwapReminderPreviewResponseDto: {
+            sendableIds: string[];
+            skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
+            /** @description The message of the first sendable set; null when none is. */
+            sample: components["schemas"]["TyreSwapReminderSampleDto"] | null;
+        };
+        TyreSwapReminderSendResponseDto: {
+            sentIds: string[];
+            skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
         };
         TyrePrepareItemDto: {
             workshopOrderId: string;
@@ -35866,6 +35928,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TyreStorageController_previewSwapReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSwapReminderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSwapReminderPreviewResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_sendSwapReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSwapReminderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSwapReminderSendResponseDto"];
+                };
             };
         };
     };
