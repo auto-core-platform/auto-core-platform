@@ -1104,7 +1104,19 @@
     "resending": "Sending…",
     "resend": "Resend",
     "queued": "Sending in progress…",
-    "sent": "Delivered or queued with the provider."
+    "sent": "Delivered or queued with the provider.",
+    "phoneSuccess": "Phone notification noted in the history.",
+    "phoneError": "Could not note the phone notification.",
+    "confirmEmail": "Confirm email",
+    "addEmail": "Add email",
+    "sellerSettings": "Complete business details",
+    "phoneInformed": "Informed by phone",
+    "confirmDialog": {
+      "title": "Confirm email",
+      "cancel": "Cancel",
+      "confirm": "Confirm and send",
+      "body": "The address is confirmed for order communication. The pickup notification is sent afterwards."
+    }
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
@@ -1488,6 +1500,10 @@
       "PHONE": "Phone",
       "IN_PERSON": "in person",
       "EMAIL": "Email"
+    },
+    "readyPhone": {
+      "by": "Customer informed by phone that the car is ready (by {{actor}})",
+      "plain": "Customer informed by phone that the car is ready"
     }
   },
   "loaner": {

@@ -12134,6 +12134,29 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/ready-email/phone-informed": {
+      "post": {
+        "operationId": "WorkshopOrderReadyEmailController_recordPhoneInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Phone notification recorded in the timeline."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in": {
       "post": {
         "operationId": "WorkshopCheckInController_create",
@@ -46798,6 +46821,7 @@
               "ESTIMATE_EMAIL",
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
+              "READY_PHONE",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
@@ -46847,7 +46871,7 @@
           "actor_name": {
             "type": "string",
             "nullable": true,
-            "description": "Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown."
+            "description": "Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown."
           }
         },
         "required": [

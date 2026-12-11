@@ -35,6 +35,10 @@ import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { buildWorkshopOrderReadyCustomerEmail } from './workshop-order-ready-customer-email.js';
 import { workshopOrderReadyCompletionOccurrenceId } from './workshop-order-ready.constants.js';
 import {
+  READY_PHONE_AUDIT_ENTITY,
+  READY_PHONE_AUDIT_SOURCE,
+} from './workshop-order-ready.constants.js';
+import {
   readyEmailNoticeMessage,
   resolveReadyEmailNotice,
   type WorkshopReadyEmailNotice,
@@ -243,6 +247,49 @@ export class WorkshopOrderReadyEmailService {
       };
     }
     return notice;
+  }
+
+  /** Records that the advisor told the customer by phone (AUT-2028). The actor and time come from the audit row. */
+  async recordPhoneInformed(orderId: string): Promise<void> {
+    assertBackOfficeRole(
+      this.tenantContext,
+      'Recording a phone ready notification',
+    );
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    const actorUserId = await resolveActorUserId({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      tenantId: scope.tenantId,
+    });
+    const order = await this.prisma.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: scope.tenantId, site_id: scope.siteId },
+      select: { status: true, purpose: true },
+    });
+    if (!order) {
+      throw new NotFoundException('Workshop order not found');
+    }
+    if (
+      order.status !== WorkshopOrderStatus.COMPLETED ||
+      order.purpose !== WorkshopOrderPurpose.CUSTOMER_REPAIR
+    ) {
+      throw new ConflictException({
+        code: 'WORKSHOP_ORDER_NOT_COMPLETED',
+        message:
+          'The ready notification can only be recorded for a completed customer repair order.',
+      });
+    }
+    await this.audit.recordTenantMutation({
+      entityType: READY_PHONE_AUDIT_ENTITY,
+      entityId: orderId,
+      action: AuditLogAction.CREATE,
+      actorUserId,
+      source: READY_PHONE_AUDIT_SOURCE,
+      after: { workshop_order_id: orderId, channel: 'PHONE' },
+    });
   }
 
   async loadNoticeForOrder(

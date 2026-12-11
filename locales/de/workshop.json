@@ -1104,7 +1104,19 @@
     "resending": "Wird gesendet …",
     "resend": "Erneut senden",
     "queued": "Versand läuft …",
-    "sent": "Zugestellt oder in der Warteschlange beim Provider."
+    "sent": "Zugestellt oder in der Warteschlange beim Provider.",
+    "phoneSuccess": "Telefonische Info im Verlauf vermerkt.",
+    "phoneError": "Telefonische Info konnte nicht vermerkt werden.",
+    "confirmEmail": "E-Mail bestätigen",
+    "addEmail": "E-Mail ergänzen",
+    "sellerSettings": "Betriebsdaten ergänzen",
+    "phoneInformed": "Telefonisch informiert",
+    "confirmDialog": {
+      "title": "E-Mail bestätigen",
+      "cancel": "Abbrechen",
+      "confirm": "Bestätigen und senden",
+      "body": "Die Adresse ist für Auftragskommunikation bestätigt. Danach wird die Abholbenachrichtigung gesendet."
+    }
   },
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",
@@ -1488,6 +1500,10 @@
       "PHONE": "Telefon",
       "IN_PERSON": "persönlich",
       "EMAIL": "E-Mail"
+    },
+    "readyPhone": {
+      "by": "Kunde telefonisch informiert, dass das Auto fertig ist (von {{actor}})",
+      "plain": "Kunde telefonisch informiert, dass das Auto fertig ist"
     }
   },
   "loaner": {

@@ -1,253 +1,415 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
-import * as communicationsApi from '@/api/workshop-communications'
-import type { WorkshopOrderCommunication } from '@/api/workshop-communications'
-import { WorkshopCommunicationTimeline, describeCommunication } from './WorkshopCommunicationTimeline'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { ensureNamespaceLoaded } from "@/lib/i18n";
+import * as communicationsApi from "@/api/workshop-communications";
+import type { WorkshopOrderCommunication } from "@/api/workshop-communications";
+import {
+  WorkshopCommunicationTimeline,
+  describeCommunication,
+} from "./WorkshopCommunicationTimeline";
 
-vi.mock('@/api/workshop-communications', async () => {
-  const actual = await vi.importActual<typeof import('@/api/workshop-communications')>('@/api/workshop-communications')
-  return { ...actual, useWorkshopOrderCommunications: vi.fn() }
-})
+vi.mock("@/api/workshop-communications", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/api/workshop-communications")
+  >("@/api/workshop-communications");
+  return { ...actual, useWorkshopOrderCommunications: vi.fn() };
+});
 
-const useCommunications = vi.mocked(communicationsApi.useWorkshopOrderCommunications)
+const useCommunications = vi.mocked(
+  communicationsApi.useWorkshopOrderCommunications,
+);
 
 beforeAll(async () => {
-  await ensureNamespaceLoaded('workshop')
-})
+  await ensureNamespaceLoaded("workshop");
+});
 
-function entry(overrides: Partial<WorkshopOrderCommunication> = {}): WorkshopOrderCommunication {
+function entry(
+  overrides: Partial<WorkshopOrderCommunication> = {},
+): WorkshopOrderCommunication {
   return {
-    id: 'outbox-1',
-    kind: 'ESTIMATE_EMAIL',
-    channel: 'EMAIL',
+    id: "outbox-1",
+    kind: "ESTIMATE_EMAIL",
+    channel: "EMAIL",
     version: 1,
-    occurred_at: '2026-10-10T08:05:00.000Z',
-    status: 'SENT',
+    occurred_at: "2026-10-10T08:05:00.000Z",
+    status: "SENT",
     decision: null,
     actor_name: null,
     ...overrides,
-  }
+  };
 }
 
 /** The hook's result for one state. Only the fields the component reads are set. */
-function queryState(state: { isPending?: boolean; isError?: boolean; data?: WorkshopOrderCommunication[]; refetch?: () => unknown }) {
+function queryState(state: {
+  isPending?: boolean;
+  isError?: boolean;
+  data?: WorkshopOrderCommunication[];
+  refetch?: () => unknown;
+}) {
   return {
     isPending: false,
     isError: false,
     data: undefined,
     refetch: vi.fn(),
     ...state,
-  } as unknown as ReturnType<typeof communicationsApi.useWorkshopOrderCommunications>
+  } as unknown as ReturnType<
+    typeof communicationsApi.useWorkshopOrderCommunications
+  >;
 }
 
-describe('WorkshopCommunicationTimeline', () => {
+describe("WorkshopCommunicationTimeline", () => {
   beforeEach(() => {
-    useCommunications.mockReset()
-  })
+    useCommunications.mockReset();
+  });
 
   afterEach(() => {
-    cleanup()
-  })
+    cleanup();
+  });
 
-  it('says the timeline is loading while the first read is pending', () => {
-    useCommunications.mockReturnValue(queryState({ isPending: true }))
+  it("says the timeline is loading while the first read is pending", () => {
+    useCommunications.mockReturnValue(queryState({ isPending: true }));
 
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    render(<WorkshopCommunicationTimeline orderId="order-1" />);
 
-    expect(screen.getByText('Kommunikation mit dem Kunden')).toBeInTheDocument()
-    expect(screen.getByText('Kommunikation wird geladen …')).toBeInTheDocument()
-  })
+    expect(
+      screen.getByText("Kommunikation mit dem Kunden"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Kommunikation wird geladen …"),
+    ).toBeInTheDocument();
+  });
 
-  it('offers a retry when the timeline cannot be read', () => {
-    const refetch = vi.fn()
-    useCommunications.mockReturnValue(queryState({ isError: true, refetch }))
+  it("offers a retry when the timeline cannot be read", () => {
+    const refetch = vi.fn();
+    useCommunications.mockReturnValue(queryState({ isError: true, refetch }));
 
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    render(<WorkshopCommunicationTimeline orderId="order-1" />);
 
     // Under the card title (h2) the error title is h3, so the page outline has no skipped level.
     expect(
-      screen.getByRole('heading', { level: 3, name: 'Kommunikation konnte nicht geladen werden.' }),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
-    expect(refetch).toHaveBeenCalledTimes(1)
-  })
+      screen.getByRole("heading", {
+        level: 3,
+        name: "Kommunikation konnte nicht geladen werden.",
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
 
-  it('says so when the customer has not been written to or decided yet', () => {
-    useCommunications.mockReturnValue(queryState({ data: [] }))
+  it("says so when the customer has not been written to or decided yet", () => {
+    useCommunications.mockReturnValue(queryState({ data: [] }));
 
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    render(<WorkshopCommunicationTimeline orderId="order-1" />);
 
-    expect(screen.getByText('Noch keine Kommunikation mit dem Kunden.')).toBeInTheDocument()
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
-  })
+    expect(
+      screen.getByText("Noch keine Kommunikation mit dem Kunden."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+  });
 
-  it('lists each entry in German, in the order it was given, with the time in Vienna', () => {
+  it("lists each entry in German, in the order it was given, with the time in Vienna", () => {
     useCommunications.mockReturnValue(
       queryState({
         data: [
           entry({
-            id: 'approval-1',
-            kind: 'ESTIMATE_APPROVAL',
-            channel: 'LINK',
-            decision: 'APPROVED',
+            id: "approval-1",
+            kind: "ESTIMATE_APPROVAL",
+            channel: "LINK",
+            decision: "APPROVED",
             status: null,
-            occurred_at: '2026-10-11T07:30:00.000Z',
+            occurred_at: "2026-10-11T07:30:00.000Z",
           }),
-          entry({ id: 'outbox-1', occurred_at: '2026-10-10T08:05:00.000Z' }),
+          entry({ id: "outbox-1", occurred_at: "2026-10-10T08:05:00.000Z" }),
         ],
       }),
-    )
+    );
 
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    render(<WorkshopCommunicationTimeline orderId="order-1" />);
 
-    const items = screen.getAllByRole('listitem')
-    expect(items).toHaveLength(2)
-    expect(within(items[0]).getByText('Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben')).toBeInTheDocument()
-    expect(items[0]).toHaveTextContent('11.10.2026, 09:30')
-    expect(within(items[1]).getByText('Der Kostenvoranschlag (Version 1) wurde per E-Mail gesendet')).toBeInTheDocument()
-    expect(items[1]).toHaveTextContent('10.10.2026, 10:05')
-  })
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(
+      within(items[0]).getByText(
+        "Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben",
+      ),
+    ).toBeInTheDocument();
+    expect(items[0]).toHaveTextContent("11.10.2026, 09:30");
+    expect(
+      within(items[1]).getByText(
+        "Der Kostenvoranschlag (Version 1) wurde per E-Mail gesendet",
+      ),
+    ).toBeInTheDocument();
+    expect(items[1]).toHaveTextContent("10.10.2026, 10:05");
+  });
 
-  it('marks an overrun detection and a customer notice with the warning icon', () => {
-    useCommunications.mockReturnValue(
-      queryState({
-        data: [
-          entry({ id: 'overrun-1', kind: 'OVERRUN_NOTIFICATION', channel: 'PHONE', status: null }),
-          entry({ id: 'overrun-1', kind: 'OVERRUN_DETECTED', channel: null, status: null }),
-        ],
-      }),
-    )
-
-    const { container } = render(<WorkshopCommunicationTimeline orderId="order-1" />)
-
-    const items = screen.getAllByRole('listitem')
-    expect(within(items[0]).getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)')).toBeInTheDocument()
-    expect(within(items[1]).getByText('Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) festgestellt')).toBeInTheDocument()
-    expect(container.querySelectorAll('.text-warning')).toHaveLength(2)
-  })
-})
-
-describe('estimate handover without email', () => {
-  afterEach(() => {
-    cleanup()
-  })
-
-  it('shows version, sender and time of a send without email', () => {
+  it("marks an overrun detection and a customer notice with the warning icon", () => {
     useCommunications.mockReturnValue(
       queryState({
         data: [
           entry({
-            id: 'version-2',
-            kind: 'ESTIMATE_HANDOVER',
+            id: "overrun-1",
+            kind: "OVERRUN_NOTIFICATION",
+            channel: "PHONE",
+            status: null,
+          }),
+          entry({
+            id: "overrun-1",
+            kind: "OVERRUN_DETECTED",
+            channel: null,
+            status: null,
+          }),
+        ],
+      }),
+    );
+
+    const { container } = render(
+      <WorkshopCommunicationTimeline orderId="order-1" />,
+    );
+
+    const items = screen.getAllByRole("listitem");
+    expect(
+      within(items[0]).getByText(
+        "Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(items[1]).getByText(
+        "Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) festgestellt",
+      ),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll(".text-warning")).toHaveLength(2);
+  });
+});
+
+describe("estimate handover without email", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("shows version, sender and time of a send without email", () => {
+    useCommunications.mockReturnValue(
+      queryState({
+        data: [
+          entry({
+            id: "version-2",
+            kind: "ESTIMATE_HANDOVER",
             channel: null,
             version: 2,
             status: null,
-            actor_name: 'Anna Berger',
-            occurred_at: '2026-12-06T06:16:00.000Z',
+            actor_name: "Anna Berger",
+            occurred_at: "2026-12-06T06:16:00.000Z",
           }),
         ],
       }),
-    )
+    );
 
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    render(<WorkshopCommunicationTimeline orderId="order-1" />);
 
-    const [item] = screen.getAllByRole('listitem')
+    const [item] = screen.getAllByRole("listitem");
     expect(
-      within(item).getByText('Der Kostenvoranschlag (Version 2) wurde ohne E-Mail übergeben (von Anna Berger)'),
-    ).toBeInTheDocument()
-    expect(item).toHaveTextContent('06.12.2026, 07:16')
-  })
+      within(item).getByText(
+        "Der Kostenvoranschlag (Version 2) wurde ohne E-Mail übergeben (von Anna Berger)",
+      ),
+    ).toBeInTheDocument();
+    expect(item).toHaveTextContent("06.12.2026, 07:16");
+  });
 
-  it('leaves the sender out when it is unknown', () => {
-    expect(describeCommunication(entry({ kind: 'ESTIMATE_HANDOVER', channel: null, status: null, version: 1 }))).toBe(
-      'Der Kostenvoranschlag (Version 1) wurde ohne E-Mail übergeben',
-    )
-  })
-})
-
-describe('describeCommunication', () => {
-  it.each<[WorkshopOrderCommunication, string]>([
-    [entry({ status: 'QUEUED' }), 'Der Kostenvoranschlag (Version 1) wird per E-Mail versendet'],
-    [entry({ status: 'SENT' }), 'Der Kostenvoranschlag (Version 1) wurde per E-Mail gesendet'],
-    [entry({ status: 'FAILED' }), 'Die E-Mail mit dem Kostenvoranschlag (Version 1) konnte nicht gesendet werden'],
-    [entry({ status: 'SUPPRESSED' }), 'Die E-Mail mit dem Kostenvoranschlag (Version 1) wurde nicht gesendet'],
-    [entry({ status: 'SENT', version: null }), 'Der Kostenvoranschlag wurde per E-Mail gesendet'],
-    [
-      entry({ kind: 'ESTIMATE_APPROVAL', channel: 'LINK', decision: 'APPROVED', status: null }),
-      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben',
-    ],
-    [
-      entry({ kind: 'ESTIMATE_APPROVAL', channel: 'LINK', decision: 'DECLINED', status: null }),
-      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link abgelehnt',
-    ],
-    [
-      entry({ kind: 'ESTIMATE_APPROVAL', channel: null, decision: 'DECLINED', status: null }),
-      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link abgelehnt',
-    ],
-    [
-      entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'APPROVED', status: null }),
-      'Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
-    ],
-    [
-      entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'DECLINED', status: null }),
-      'Die Ablehnung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
-    ],
-    [
-      entry({ kind: 'READY_EMAIL', status: 'SENT' }),
-      'Die Abholbenachrichtigung wurde per E-Mail gesendet',
-    ],
-  ])('describes %j in German', (row, expected) => {
-    expect(describeCommunication(row)).toBe(expected)
-  })
-})
-
-describe('describeCommunication for AUT-355 entries', () => {
-  it('describes an advisor-recorded phone decision with its channel', () => {
+  it("leaves the sender out when it is unknown", () => {
     expect(
       describeCommunication(
         entry({
-          id: 'a1',
-          kind: 'ESTIMATE_APPROVAL',
-          channel: 'PHONE',
-          version: 2,
-          occurred_at: '2026-10-12T08:00:00.000Z',
+          kind: "ESTIMATE_HANDOVER",
+          channel: null,
           status: null,
-          decision: 'APPROVED',
+          version: 1,
         }),
       ),
-    ).toBe('Die Freigabe des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
-  })
+    ).toBe("Der Kostenvoranschlag (Version 1) wurde ohne E-Mail übergeben");
+  });
+});
 
-  it('describes an advisor-recorded refusal by email with its channel', () => {
-    expect(
-      describeCommunication(
-        entry({ kind: 'ESTIMATE_APPROVAL', channel: 'EMAIL', decision: 'DECLINED', status: null }),
-      ),
-    ).toBe('Die Ablehnung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (E-Mail)')
-  })
+describe("describeCommunication", () => {
+  it.each<[WorkshopOrderCommunication, string]>([
+    [
+      entry({ status: "QUEUED" }),
+      "Der Kostenvoranschlag (Version 1) wird per E-Mail versendet",
+    ],
+    [
+      entry({ status: "SENT" }),
+      "Der Kostenvoranschlag (Version 1) wurde per E-Mail gesendet",
+    ],
+    [
+      entry({ status: "FAILED" }),
+      "Die E-Mail mit dem Kostenvoranschlag (Version 1) konnte nicht gesendet werden",
+    ],
+    [
+      entry({ status: "SUPPRESSED" }),
+      "Die E-Mail mit dem Kostenvoranschlag (Version 1) wurde nicht gesendet",
+    ],
+    [
+      entry({ status: "SENT", version: null }),
+      "Der Kostenvoranschlag wurde per E-Mail gesendet",
+    ],
+    [
+      entry({
+        kind: "ESTIMATE_APPROVAL",
+        channel: "LINK",
+        decision: "APPROVED",
+        status: null,
+      }),
+      "Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben",
+    ],
+    [
+      entry({
+        kind: "ESTIMATE_APPROVAL",
+        channel: "LINK",
+        decision: "DECLINED",
+        status: null,
+      }),
+      "Der Kunde hat den Kostenvoranschlag (Version 1) über den Link abgelehnt",
+    ],
+    [
+      entry({
+        kind: "ESTIMATE_APPROVAL",
+        channel: null,
+        decision: "DECLINED",
+        status: null,
+      }),
+      "Der Kunde hat den Kostenvoranschlag (Version 1) über den Link abgelehnt",
+    ],
+    [
+      entry({
+        kind: "ESTIMATE_APPROVAL",
+        channel: "ADVISOR_RECORDED",
+        decision: "APPROVED",
+        status: null,
+      }),
+      "Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst",
+    ],
+    [
+      entry({
+        kind: "ESTIMATE_APPROVAL",
+        channel: "ADVISOR_RECORDED",
+        decision: "DECLINED",
+        status: null,
+      }),
+      "Die Ablehnung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst",
+    ],
+    [
+      entry({ kind: "READY_EMAIL", status: "SENT" }),
+      "Die Abholbenachrichtigung wurde per E-Mail gesendet",
+    ],
+  ])("describes %j in German", (row, expected) => {
+    expect(describeCommunication(row)).toBe(expected);
+  });
+});
 
-  it('describes an overrun notice with its channel', () => {
+describe("describeCommunication for AUT-355 entries", () => {
+  it("describes an advisor-recorded phone decision with its channel", () => {
     expect(
       describeCommunication(
         entry({
-          id: 'n1',
-          kind: 'OVERRUN_NOTIFICATION',
-          channel: 'PHONE',
+          id: "a1",
+          kind: "ESTIMATE_APPROVAL",
+          channel: "PHONE",
+          version: 2,
+          occurred_at: "2026-10-12T08:00:00.000Z",
+          status: null,
+          decision: "APPROVED",
+        }),
+      ),
+    ).toBe(
+      "Die Freigabe des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)",
+    );
+  });
+
+  it("describes an advisor-recorded refusal by email with its channel", () => {
+    expect(
+      describeCommunication(
+        entry({
+          kind: "ESTIMATE_APPROVAL",
+          channel: "EMAIL",
+          decision: "DECLINED",
+          status: null,
+        }),
+      ),
+    ).toBe(
+      "Die Ablehnung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (E-Mail)",
+    );
+  });
+
+  it("describes an overrun notice with its channel", () => {
+    expect(
+      describeCommunication(
+        entry({
+          id: "n1",
+          kind: "OVERRUN_NOTIFICATION",
+          channel: "PHONE",
           version: 1,
-          occurred_at: '2026-10-13T08:00:00.000Z',
+          occurred_at: "2026-10-13T08:00:00.000Z",
           status: null,
           decision: null,
         }),
       ),
-    ).toBe('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)')
-  })
+    ).toBe(
+      "Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)",
+    );
+  });
 
-  it('describes an overrun detection without a channel, naming the version it is about', () => {
+  it("describes an overrun detection without a channel, naming the version it is about", () => {
     expect(
       describeCommunication(
-        entry({ id: 'd1', kind: 'OVERRUN_DETECTED', channel: null, version: 2, status: null, decision: null }),
+        entry({
+          id: "d1",
+          kind: "OVERRUN_DETECTED",
+          channel: null,
+          version: 2,
+          status: null,
+          decision: null,
+        }),
       ),
-    ).toBe('Mehrbedarf gegenüber dem Kostenvoranschlag (Version 2) festgestellt')
-  })
-})
+    ).toBe(
+      "Mehrbedarf gegenüber dem Kostenvoranschlag (Version 2) festgestellt",
+    );
+  });
+
+  it("describes a phone ready notice with the user who recorded it", () => {
+    expect(
+      describeCommunication(
+        entry({
+          kind: "READY_PHONE",
+          channel: "PHONE",
+          version: null,
+          status: null,
+          actor_name: "Anna Berger",
+        }),
+      ),
+    ).toBe(
+      "Kunde telefonisch informiert, dass das Auto fertig ist (von Anna Berger)",
+    );
+    expect(
+      describeCommunication(
+        entry({
+          kind: "READY_PHONE",
+          channel: "PHONE",
+          version: null,
+          status: null,
+        }),
+      ),
+    ).toBe("Kunde telefonisch informiert, dass das Auto fertig ist");
+  });
+});

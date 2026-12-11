@@ -442,3 +442,32 @@ describe('buildCustomerWaitingTriageCandidates', () => {
     ]);
   });
 });
+
+describe('buildWorkshopOrderCommunications for phone ready notices (AUT-2028)', () => {
+  it('shows who told the customer by phone and when', () => {
+    const [entry] = buildWorkshopOrderCommunications({
+      emails: [],
+      readyEmails: [],
+      readyPhones: [
+        {
+          id: 'audit-1',
+          occurred_at: new Date('2026-10-13T09:30:00.000Z'),
+          actor_name: 'Anna Berger',
+        },
+      ],
+      approvals: [],
+      versionNumbers: new Map(),
+    });
+
+    expect(entry).toEqual({
+      id: 'audit-1',
+      kind: 'READY_PHONE',
+      channel: 'PHONE',
+      version: null,
+      occurred_at: '2026-10-13T09:30:00.000Z',
+      status: null,
+      decision: null,
+      actor_name: 'Anna Berger',
+    });
+  });
+});
