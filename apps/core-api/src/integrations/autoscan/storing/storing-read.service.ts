@@ -7,7 +7,12 @@ import { oemList } from '../articles/scanner-article-read.service.js';
 import { duplicateHintMinutes } from '../duplicate-hints.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { pickDefaultBins } from './default-bins.js';
-import type { StoringLineView, StoringView } from './storing-view.js';
+import { putawayScope } from './storing-scope.js';
+import type {
+  StoringLineView,
+  StoringSummaryView,
+  StoringView,
+} from './storing-view.js';
 
 const MAX_CONTAINERS = 200;
 const MAX_LINES = 2000;
@@ -55,31 +60,96 @@ export class ScannerStoringReadService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** Orders with open lines of the site, oldest first, optionally narrowed by their number. */
+  /**
+   * Orders with open lines in the request's scope, oldest first. The filter is the number a task row opened: an
+   * exact (case-insensitive) match wins, so PO-1 never opens PO-10; otherwise it narrows by containment.
+   */
   async containers(
     target: ScannerSiteTarget,
     filter: string | undefined,
   ): Promise<StoringView[]> {
     const text = filter?.trim();
-    const rows = await this.prisma.putawayLine.findMany({
-      where: {
-        site_id: target.siteId,
-        status: PutawayLineStatus.OPEN,
-        ...(text
-          ? {
-              purchase_order_item: {
-                purchase_order: {
-                  order_number: { contains: text, mode: 'insensitive' },
+    const scope = await putawayScope(this.prisma, target);
+    const find = (number?: Prisma.StringFilter) =>
+      this.prisma.putawayLine.findMany({
+        where: {
+          ...scope,
+          status: PutawayLineStatus.OPEN,
+          ...(number
+            ? {
+                purchase_order_item: {
+                  purchase_order: { order_number: number },
                 },
-              },
-            }
-          : {}),
+              }
+            : {}),
+        },
+        select: lineSelect,
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        take: MAX_LINES,
+      });
+    if (text) {
+      const exact = await find({ equals: text, mode: 'insensitive' });
+      if (exact.length > 0) {
+        return this.group(exact, target);
+      }
+    }
+    return this.group(
+      await find(text ? { contains: text, mode: 'insensitive' } : undefined),
+      target,
+    );
+  }
+
+  /**
+   * The task list: one row per order with a put-away line still open in the request's scope. Lines already
+   * done count to the progress of a still open order; mixed units give no quantities.
+   */
+  async summaries(target: ScannerSiteTarget): Promise<StoringSummaryView[]> {
+    const scope = await putawayScope(this.prisma, target);
+    const open = await this.prisma.putawayLine.findMany({
+      where: { ...scope, status: PutawayLineStatus.OPEN },
+      select: {
+        quantity_received: true,
+        quantity_stored: true,
+        purchase_order_item: { select: { purchase_order_id: true } },
       },
-      select: lineSelect,
-      orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
-      take: MAX_LINES,
     });
-    return this.group(rows, target);
+    const orderIds = [
+      ...new Set(
+        open
+          .filter((row) => row.quantity_received.gt(row.quantity_stored))
+          .map((row) => row.purchase_order_item.purchase_order_id),
+      ),
+    ];
+    if (orderIds.length === 0) {
+      return [];
+    }
+    const [rows, site] = await Promise.all([
+      this.prisma.putawayLine.findMany({
+        where: {
+          ...scope,
+          purchase_order_item: { purchase_order_id: { in: orderIds } },
+        },
+        select: {
+          quantity_received: true,
+          quantity_stored: true,
+          created_at: true,
+          catalog_item: { select: { unit: true } },
+          purchase_order_item: {
+            select: {
+              purchase_order: { select: { id: true, order_number: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.site.findFirst({
+        where: { id: target.siteId },
+        select: { timezone: true },
+      }),
+    ]);
+    return summarize(rows, site?.timezone ?? 'Europe/Vienna').slice(
+      0,
+      MAX_CONTAINERS,
+    );
   }
 
   /**
@@ -89,7 +159,7 @@ export class ScannerStoringReadService {
   async load(orderId: string, target: ScannerSiteTarget): Promise<StoringView> {
     const rows = await this.prisma.putawayLine.findMany({
       where: {
-        site_id: target.siteId,
+        ...(await putawayScope(this.prisma, target)),
         purchase_order_item: { purchase_order_id: orderId },
       },
       select: lineSelect,
@@ -108,7 +178,7 @@ export class ScannerStoringReadService {
     target: ScannerSiteTarget,
   ): Promise<string> {
     const row = await this.prisma.putawayLine.findFirst({
-      where: { id: lineId, site_id: target.siteId },
+      where: { id: lineId, ...(await putawayScope(this.prisma, target)) },
       select: { purchase_order_item: { select: { purchase_order_id: true } } },
     });
     if (!row) {
@@ -204,4 +274,57 @@ function toLine(
     defaultBin,
     duplicateMinutes,
   };
+}
+
+type SummaryRow = {
+  quantity_received: Prisma.Decimal;
+  quantity_stored: Prisma.Decimal;
+  created_at: Date;
+  catalog_item: { unit: string };
+  purchase_order_item: {
+    purchase_order: { id: string; order_number: string };
+  };
+};
+
+/** Site-local `YYYY-MM-DD` of an instant. */
+const localDay = (date: Date, timeZone: string): string =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+
+/** One summary per order, oldest receipt first; quantities are null when the order's units differ. */
+export function summarize(
+  rows: readonly SummaryRow[],
+  timeZone: string,
+): StoringSummaryView[] {
+  const groups = new Map<string, SummaryRow[]>();
+  for (const row of rows) {
+    const id = row.purchase_order_item.purchase_order.id;
+    groups.set(id, [...(groups.get(id) ?? []), row]);
+  }
+  return [...groups.values()]
+    .map((lines): [number, StoringSummaryView] => {
+      const units = new Set(lines.map((l) => l.catalog_item.unit));
+      const single = units.size === 1;
+      const sum = (pick: (l: SummaryRow) => Prisma.Decimal) =>
+        lines.reduce((total, l) => total.add(pick(l)), new Prisma.Decimal(0));
+      const first = lines.reduce((a, b) =>
+        b.created_at < a.created_at ? b : a,
+      );
+      const order = first.purchase_order_item.purchase_order;
+      const summary: StoringSummaryView = {
+        id: order.id,
+        number: order.order_number,
+        date: localDay(first.created_at, timeZone),
+        stored: single ? sum((l) => l.quantity_stored) : null,
+        received: single ? sum((l) => l.quantity_received) : null,
+        unit: single ? [...units][0] : '',
+      };
+      return [first.created_at.getTime(), summary];
+    })
+    .sort(([a, x], [b, y]) => a - b || x.number.localeCompare(y.number))
+    .map(([, summary]) => summary);
 }

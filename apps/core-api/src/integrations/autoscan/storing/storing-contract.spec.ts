@@ -7,9 +7,14 @@ import { serializeGroup, serializeResult } from '../soap/soap-response.js';
 import {
   serializeStoringContainer,
   serializeStoringLine,
+  serializeStoringSummary,
   type StoringTexts,
 } from './storing-serializer.js';
-import type { StoringLineView, StoringView } from './storing-view.js';
+import type {
+  StoringLineView,
+  StoringSummaryView,
+  StoringView,
+} from './storing-view.js';
 
 const D = (value: number) => new Prisma.Decimal(value);
 const base = { statusCode: '0', message: 'OK', displayMessage: '' };
@@ -110,6 +115,54 @@ describe('article storing responses conform to the WSDL types (AUT-1194)', () =>
     expectConforms(
       resultOf(xml, 'PutArticlesIntoStorages'),
       'PutArticlesIntoStoragesResponse',
+    );
+  });
+
+  const summary = (
+    overrides: Partial<StoringSummaryView> = {},
+  ): StoringSummaryView => ({
+    id: 'po-1',
+    number: 'PO-2026-0001',
+    date: '2026-12-10',
+    stored: D(1),
+    received: D(4),
+    unit: 'pcs',
+    ...overrides,
+  });
+
+  it('GetArticleStoringContainerSummaries with rows and with mixed units', () => {
+    const xml = serializeResult('GetArticleStoringContainerSummaries', base, [
+      serializeGroup('ArticleStoringContainerSummaries', [
+        serializeStoringSummary(summary()),
+        serializeStoringSummary(
+          summary({ id: 'po-2', stored: null, received: null, unit: '' }),
+        ),
+      ]),
+    ]);
+
+    expectConforms(
+      resultOf(xml, 'GetArticleStoringContainerSummaries'),
+      'GetArticleStoringContainerSummariesResponse',
+    );
+    expect(xml).toContain(
+      '<ArticleStoringContainerSummary><Number>PO-2026-0001',
+    );
+    expect(xml).toContain('<Date>2026-12-10</Date>');
+    expect(xml).toContain('<ActualQuantity>1.000</ActualQuantity>');
+    expect(xml).toContain('<TargetQuantity>4.000</TargetQuantity>');
+    expect(xml).toContain('<ActualQuantity xmlns:xsi=');
+    expect(xml).toContain('xsi:nil="true"/>');
+    expect(xml).not.toContain('<NoticeSummary>');
+  });
+
+  it('GetArticleStoringContainerSummaries with an empty list', () => {
+    const xml = serializeResult('GetArticleStoringContainerSummaries', base, [
+      serializeGroup('ArticleStoringContainerSummaries', []),
+    ]);
+
+    expectConforms(
+      resultOf(xml, 'GetArticleStoringContainerSummaries'),
+      'GetArticleStoringContainerSummariesResponse',
     );
   });
 });

@@ -11,6 +11,7 @@ import { collectScopeIds } from '../articles/storage-scope.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { ScannerWriteService } from '../scanner-write.service.js';
 import { storingRefusal } from './storing-errors.js';
+import { putawayScope } from './storing-scope.js';
 
 export type PutAwayItem = {
   /** `PutawayLine.id`. */
@@ -140,7 +141,7 @@ export class ScannerStoringWriteService {
     const line = await this.prisma.putawayLine.findFirst({
       where: {
         id: lineId,
-        site_id: target.siteId,
+        ...(await putawayScope(this.prisma, target)),
         ...(containerId
           ? { purchase_order_item: { purchase_order_id: containerId } }
           : {}),
