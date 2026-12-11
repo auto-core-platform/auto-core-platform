@@ -752,10 +752,7 @@ function addInvoices(
       order.tasks,
       invoice.total_net,
     );
-    totals.soldHours = totals.soldHours.plus(amounts.soldHours);
-    totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
-    totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
-    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
+    addAmountsToTotals(totals, amounts);
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
         buckets,
@@ -773,6 +770,16 @@ function addInvoices(
     }
   }
   return totals;
+}
+
+function addAmountsToTotals(
+  totals: InvoiceTotals,
+  amounts: InvoiceAmounts,
+): void {
+  totals.soldHours = totals.soldHours.plus(amounts.soldHours);
+  totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
+  totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+  totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
 }
 
 function negateAmounts(amounts: InvoiceAmounts): InvoiceAmounts {
@@ -850,10 +857,7 @@ function addCreditNotes(
     const period = periodForDate(buckets.query, toIsoDate(credit.date));
     const amounts = negateAmounts(creditNoteAmounts(credit));
     const totalNet = credit.total_net.neg();
-    totals.soldHours = totals.soldHours.plus(amounts.soldHours);
-    totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
-    totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
-    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
+    addAmountsToTotals(totals, amounts);
     totals.creditedNet = totals.creditedNet.plus(totalNet);
     if (buckets.query.groupBy === 'mechanic') {
       addInvoiceToMechanics(
