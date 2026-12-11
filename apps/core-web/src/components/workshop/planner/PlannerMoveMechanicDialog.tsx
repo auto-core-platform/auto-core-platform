@@ -17,6 +17,8 @@ type Props = {
   mechanicName: string
   /** Mechanics for the target day; absent ones are not offered. */
   options: PlannerMechanicOption[]
+  /** Without assign rights only moving anyway or cancelling is offered. */
+  canAssign: boolean
   onChangeMechanic: (mechanicId: string) => void
   onWithoutMechanic: () => void
   onAnyway: () => void
@@ -58,6 +60,7 @@ export function PlannerMoveMechanicDialog({
   conflict,
   mechanicName,
   options,
+  canAssign,
   onChangeMechanic,
   onWithoutMechanic,
   onAnyway,
@@ -87,9 +90,11 @@ export function PlannerMoveMechanicDialog({
           <Button type="button" variant="ghost" className="min-h-11" onClick={onCancel}>
             {t('planner.moveMechanic.cancel')}
           </Button>
+          {canAssign && (
           <Button type="button" variant="outline" className="min-h-11" onClick={onWithoutMechanic}>
             {t('planner.moveMechanic.without')}
           </Button>
+          )}
           <Button type="button" className="min-h-11" onClick={onAnyway}>
             {t('planner.moveMechanic.anyway')}
           </Button>

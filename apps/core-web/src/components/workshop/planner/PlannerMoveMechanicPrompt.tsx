@@ -5,11 +5,11 @@ import { runAssignWorkshopOrderMechanic } from '@/features/actions/work-order-ro
 import type { PlannerMoveMechanicConflict } from '@/features/workshop/planner/planner-mechanic-check'
 import { PlannerMoveMechanicDialog } from './PlannerMoveMechanicDialog'
 import { PlannerMechanicContext } from './planner-mechanic-context'
-import { buildContextMechanicOptions } from './planner-mechanic-options'
+import { buildContextMechanicOptions, useCanAssignPlannerMechanic } from './planner-mechanic-options'
 
 type Props = {
   conflict: PlannerMoveMechanicConflict | null
-  performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => void
+  performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => Promise<boolean>
   onClose: () => void
 }
 
@@ -19,22 +19,24 @@ export function PlannerMoveMechanicPrompt({ conflict, performReschedule, onClose
   const context = React.useContext(PlannerMechanicContext)
   const assignBoard = useAssignBoard()
   const { data: resources } = useWorkshopResources()
-  const options = conflict && context
+  const canAssign = useCanAssignPlannerMechanic(conflict?.status)
+  const options = canAssign && conflict && context
     ? buildContextMechanicOptions(resources, context, conflict.date)
     : []
 
   const move = (mechanicId: string | null) => {
     if (!conflict) return
-    performReschedule(conflict.orderId, conflict.bayId, conflict.startIso, conflict.durationMs)
-    if (mechanicId !== conflict.mechanicId) {
-      void runAssignWorkshopOrderMechanic(
+    const moved = performReschedule(conflict.orderId, conflict.bayId, conflict.startIso, conflict.durationMs)
+    if (canAssign && mechanicId !== conflict.mechanicId) {
+      // Only change the mechanic once the move went through.
+      void moved.then((ok) => (ok ? runAssignWorkshopOrderMechanic(
         conflict.orderId,
         mechanicId,
         conflict.mechanicId,
         assignBoard.mutateAsync,
         t,
         { to: options.find((option) => option.id === mechanicId)?.name ?? null },
-      )
+      ) : undefined))
     }
     onClose()
   }
@@ -44,6 +46,7 @@ export function PlannerMoveMechanicPrompt({ conflict, performReschedule, onClose
       conflict={conflict}
       mechanicName={conflict?.mechanicName ?? ''}
       options={options}
+      canAssign={canAssign}
       onChangeMechanic={move}
       onWithoutMechanic={() => move(null)}
       onAnyway={() => move(conflict?.mechanicId ?? null)}

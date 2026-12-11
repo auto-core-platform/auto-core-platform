@@ -34,6 +34,7 @@ export type PlannerMoveMechanicConflict = {
   startIso: string
   durationMs: number
   mechanicId: string
+  status: string
   mechanicName: string
   /** Local date the booking lands on. */
   date: string
@@ -66,6 +67,7 @@ export function checkPlannerMoveMechanic(
     startIso: request.startIso,
     durationMs: request.durationMs,
     mechanicId,
+    status: booking.status,
     mechanicName: booking.mechanicName ?? away?.name ?? '',
     date,
     away,

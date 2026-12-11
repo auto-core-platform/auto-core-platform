@@ -25,7 +25,7 @@ export function usePlannerDragAndDrop(params: {
   plannerTimezone: string
   t: TFunction<'workshop'>
   bays?: Array<{ id: string; name: string }>
-  performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => void
+  performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => Promise<boolean>
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
   const [moveConflict, setMoveConflict] = React.useState<PlannerMoveMechanicConflict | null>(null)
@@ -71,7 +71,7 @@ export function usePlannerDragAndDrop(params: {
         setMoveConflict(outcome.conflict)
       } else if (outcome) {
         const { orderId: id, bayId, startIso, durationMs } = outcome.request
-        params.performReschedule(id, bayId, startIso, durationMs)
+        void params.performReschedule(id, bayId, startIso, durationMs)
       }
     },
     [params, setTargetLabel],

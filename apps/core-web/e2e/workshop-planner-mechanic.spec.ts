@@ -175,7 +175,7 @@ for (const width of [375, 1280]) {
 test('AUT-2069: WHEN the question is cancelled THEN nothing is moved', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   await pinClock(page)
-    const assigns = await setup(page)
+  const assigns = await setup(page)
   const patches = await trackPatches(page)
   await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
 
@@ -191,7 +191,7 @@ test('AUT-2069: WHEN the question is cancelled THEN nothing is moved', async ({ 
 test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is unassigned', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   await pinClock(page)
-    const assigns = await setup(page)
+  const assigns = await setup(page)
   const patches = await trackPatches(page)
   await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
 
@@ -207,7 +207,7 @@ test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is una
 test('AUT-2069: WHEN "trotzdem" is chosen THEN the order moves and keeps its mechanic', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   await pinClock(page)
-    const assigns = await setup(page)
+  const assigns = await setup(page)
   const patches = await trackPatches(page)
   await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
 
@@ -254,4 +254,40 @@ test('AUT-2069: WHEN a card is dropped into a double booking of its mechanic THE
   await expect(dialog).toContainText('WO-2026-0011')
   expect(patches).toEqual([])
   await testInfo.attach('planner-drop-overlap-question-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN the move fails THEN the mechanic is not changed', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  const assigns = await setup(page)
+  await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill(json({ statusCode: 409, message: 'Bay taken' }, 409)) : route.fallback(),
+  )
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+  await page.getByRole('button', { name: 'Ohne Mechaniker' }).click()
+
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(assigns).toEqual([])
+  await testInfo.attach('planner-drop-move-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN the member may not assign mechanics THEN the drop question only offers moving anyway or cancelling', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  await setup(page)
+  await page.addInitScript(() =>
+    window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['workshop.planner.read', 'workshop.order.read', 'workshop.board.read'])),
+  )
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toBeVisible()
+  await expect(page.getByTestId(`planner-move-mechanic-option-${FREE.id}`)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ohne Mechaniker' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Trotzdem verschieben' })).toBeVisible()
+  await testInfo.attach('planner-drop-question-readonly-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

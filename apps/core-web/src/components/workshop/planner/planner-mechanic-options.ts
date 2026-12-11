@@ -1,3 +1,6 @@
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
 import type { WorkshopResourcesResponse } from '@/api/workshop'
 import { buildPlannerMechanicOptions } from '@/features/workshop/planner/planner-mechanic-availability'
 import type { PlannerMechanicContextValue } from './planner-mechanic-context'
@@ -19,4 +22,15 @@ export function buildContextMechanicOptions(
     timezone: context.timezone,
     date,
   })
+}
+
+/** Whether the user may change the mechanic of a booking with this status (card menu and drop question). */
+export function useCanAssignPlannerMechanic(status: string | undefined): boolean {
+  const access = useAccess()
+  return (
+    can(access, 'workshop.board.assign') &&
+    can(access, 'workshop.board.read') &&
+    !!status &&
+    isWorkshopTechAssignableStatus(status)
+  )
 }

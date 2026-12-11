@@ -261,7 +261,7 @@ function PlannerBookingDragOverlay({
 }) {
   const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone } : undefined
   return (
-    <DragOverlay>
+    <DragOverlay dropAnimation={null}>
       {drag.activeBooking && (
         <PlannerBookingBlock
           booking={drag.activeBooking}

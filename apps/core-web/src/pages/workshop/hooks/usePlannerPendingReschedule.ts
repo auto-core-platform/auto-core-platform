@@ -9,22 +9,24 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
 
   const performReschedule = React.useCallback(
-    (orderId: string, bayId: string, startIso: string, durationMs: number) => {
-      if (pendingMoves.has(orderId)) return
+    (orderId: string, bayId: string, startIso: string, durationMs: number): Promise<boolean> => {
+      if (pendingMoves.has(orderId)) return Promise.resolve(false)
       const start = new Date(startIso)
       const end = new Date(start.getTime() + durationMs)
       setPendingMoves((previous) => new Set(previous).add(orderId))
 
       // mutateAsync, not mutate's callbacks: those only fire for the latest call of a hook instance.
-      updateOrder
+      return updateOrder
         .mutateAsync({
           id: orderId,
           bayId,
           scheduledStartAt: start.toISOString(),
           scheduledEndAt: end.toISOString(),
         })
+        .then(() => true)
         .catch((error: unknown) => {
           toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+          return false
         })
         .finally(() => {
           setPendingMoves((previous) => {
