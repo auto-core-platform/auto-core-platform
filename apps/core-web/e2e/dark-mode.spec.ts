@@ -36,29 +36,27 @@ test.describe('Dark mode switch (AUT-659)', () => {
   test('WHEN the user picks Dunkel in the account menu THEN <html> gets the class dark and the page uses dark tokens', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' })
     await open(page)
-    expect(await backgroundBrightness(page)).toBeGreaterThan(0.9)
 
-    await openAccountMenu(page)
-    await page.getByTestId('theme-option-dark').click()
+    await test.step('WHEN Dunkel is picked THEN <html> gets the class dark and dark tokens', async () => {
+      expect(await backgroundBrightness(page)).toBeGreaterThan(0.9)
 
-    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-    expect(await backgroundBrightness(page)).toBeLessThan(0.2)
-  })
+      await openAccountMenu(page)
+      await page.getByTestId('theme-option-dark').click()
 
-  test('WHEN the page is reloaded THEN the chosen theme is kept (localStorage)', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' })
-    await open(page)
-    await openAccountMenu(page)
-    await page.getByTestId('theme-option-dark').click()
-    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-    expect(await page.evaluate(() => window.localStorage.getItem('acp-theme'))).toBe('dark')
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+      expect(await backgroundBrightness(page)).toBeLessThan(0.2)
+    })
 
-    await page.reload()
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await test.step('WHEN the page is reloaded THEN the dark theme is kept from localStorage', async () => {
+      expect(await page.evaluate(() => window.localStorage.getItem('acp-theme'))).toBe('dark')
 
-    await expect(page.locator('html')).toHaveClass(/\bdark\b/)
-    await openAccountMenu(page)
-    await expect(page.getByTestId('theme-option-dark')).toBeChecked()
+      await page.reload()
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+      await openAccountMenu(page)
+      await expect(page.getByTestId('theme-option-dark')).toBeChecked()
+    })
   })
 
   test('WHEN a print view is opened in dark mode THEN it stays light', async ({ page }) => {

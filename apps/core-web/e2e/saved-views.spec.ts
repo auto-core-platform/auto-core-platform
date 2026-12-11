@@ -657,7 +657,7 @@ test.describe('Save-view dialog layout and close control (AUT-880 / AUT-950)', (
   for (const scenario of SAVE_VIEW_LAYOUT_SCENARIOS) {
     test(scenario.name, async ({ page }) => {
       await page.setViewportSize(scenario.viewport)
-      await setupWorkshopOrdersForSaveView(page)
+      const { createdViews } = await setupWorkshopOrdersForSaveView(page)
       await new AutoCorePage(page, 'Order').navigate('/workshop/orders?search=Gruber')
 
       if (scenario.locale === 'en') {
@@ -689,22 +689,14 @@ test.describe('Save-view dialog layout and close control (AUT-880 / AUT-950)', (
         expect(dialogOverflow).toBe(false)
         await expectNoPageScroll(page)
       }
+
+      if (scenario.viewport.width === 1400) {
+        await test.step('WHEN the X is used THEN the dialog closes and no view is saved', async () => {
+          await closeButton.click()
+          await expect(dialog).toBeHidden()
+          expect(createdViews).toEqual([])
+        })
+      }
     })
   }
-
-  test('WHEN the X is used THEN the dialog closes and no view is saved', async ({ page }) => {
-    await page.setViewportSize({ width: 1400, height: 900 })
-    const { createdViews } = await setupWorkshopOrdersForSaveView(page)
-    await new AutoCorePage(page, 'Order').navigate('/workshop/orders?search=Gruber')
-
-    const triggerName = deCommon.savedViews.saveAria.replace('{{title}}', deWorkshop.orders.list.saveViewTitle)
-    await page.getByRole('button', { name: triggerName }).click()
-
-    const dialog = page.getByRole('dialog', { name: deCommon.savedViews.title })
-    await expect(dialog).toBeVisible()
-
-    await dialog.getByRole('button', { name: deCommon.actions.close }).click()
-    await expect(dialog).toBeHidden()
-    expect(createdViews).toEqual([])
-  })
 })
