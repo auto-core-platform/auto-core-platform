@@ -111,6 +111,12 @@ export function findMatchingMarginRule(
   );
 }
 
+function roundCents(value: number | null | undefined): number | null | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(value * 100) / 100
+    : value;
+}
+
 export interface RetailCalculation {
   rule: MarginRuleItem | null;
   /** RRP: price taken from the supplier UVP; COST: cost plus markup; null: no price. */
@@ -130,11 +136,13 @@ export interface RetailCalculation {
  * or if a "use UVP" rule has no usable UVP and no fallback markup percent.
  */
 export function calculateRetail(
-  cost: number | null | undefined,
+  rawCost: number | null | undefined,
   rrp: number | null | undefined,
   rules: MarginRuleItem[],
   context?: { brandId?: number | null; revenueGroupId?: number | null },
 ): RetailCalculation {
+  // Costs are matched and priced at whole cents, like the price list import stores them.
+  const cost = roundCents(rawCost);
   const rule = findMatchingMarginRule(cost, rules, context);
   const none: RetailCalculation = {
     rule,

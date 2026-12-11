@@ -428,7 +428,7 @@
       "failed": "Probe konnte nicht berechnet werden",
       "resultLabel": "Ergebnis der Probe",
       "resultNoRule": "Keine Regel greift.",
-      "resultNoPrice": "Regel „{{name}}“ greift, aber ohne UVP und ohne Aufschlag ergibt sich kein Preis.",
+      "resultNoPrice": "Regel „{{name}}“ greift – ohne UVP kein Preis.",
       "resultMarkup": "Regel „{{name}}“ greift: {{cost}} × {{factor}} = {{raw}} → gerundet ({{rounding}}) {{retail}}",
       "resultRrp": "Regel „{{name}}“ greift: UVP {{raw}} → gerundet ({{rounding}}) {{retail}}"
     }

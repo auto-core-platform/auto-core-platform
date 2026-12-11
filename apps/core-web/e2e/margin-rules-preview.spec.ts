@@ -101,7 +101,7 @@ for (const { width, height } of [
       await expect(result).toContainText("19,90");
       expect(posts).toEqual([{ cost: 12.35 }]);
       expect(problems).toEqual([]);
-      await result.scrollIntoViewIfNeeded();
+      await result.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await testInfo.attach(`margin-rule-preview-result-de-${width}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -122,7 +122,7 @@ for (const { width, height } of [
       const result = page.getByRole("status", { name: copy.resultLabel });
       await expect(result).toHaveText(copy.resultNoRule);
       expect(problems).toEqual([]);
-      await result.scrollIntoViewIfNeeded();
+      await result.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await testInfo.attach(`margin-rule-preview-no-rule-de-${width}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -134,10 +134,17 @@ for (const { width, height } of [
     }, testInfo) => {
       const posts: unknown[] = [];
       const problems = watchForErrors(page, [400]);
-      await openPage(page, { status: 400, body: { message: "Ungültige Probe" } }, posts);
+      await openPage(
+        page,
+        { status: 400, body: { message: "Ungültige Probe" } },
+        posts,
+      );
       await page.getByLabel(copy.cost).fill("12,35");
       await page.getByRole("button", { name: copy.submit }).click();
-      await expect(page.locator("[data-sonner-toast]")).toBeVisible();
+      const toast = page.locator("[data-sonner-toast]");
+      await expect(toast).toBeVisible();
+      await expect(toast).toHaveCSS("opacity", "1");
+      await toast.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await expect(
         page.getByRole("status", { name: copy.resultLabel }),
       ).toHaveCount(0);

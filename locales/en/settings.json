@@ -428,7 +428,7 @@
       "failed": "Could not calculate the sample",
       "resultLabel": "Sample result",
       "resultNoRule": "No rule applies.",
-      "resultNoPrice": "Rule “{{name}}” applies, but without RRP and markup there is no price.",
+      "resultNoPrice": "Rule “{{name}}” applies – no RRP, no price.",
       "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
       "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
     }

@@ -331,6 +331,14 @@ describe('calculateRetail', () => {
     expect(calc.retail).toBe(49.5);
   });
 
+  it('rounds the cost to cents first, like the import (3-4 decimals)', () => {
+    // 20.004 -> 20.00 still matches cost_max 20; 12.345 -> 12.35 -> 19.76
+    expect(calculateRetail(20.004, null, rules).rule?.id).toBe('small');
+    const calc = calculateRetail(12.345, null, rules);
+    expect(calc.rawPrice).toBeCloseTo(19.76, 2);
+    expect(calc.retail).toBe(19.9);
+  });
+
   it('has no price when no rule matches or the UVP is missing', () => {
     expect(calculateRetail(12.35, null, []).retail).toBeNull();
     expect(calculateRetail(30, null, rules)).toMatchObject({
