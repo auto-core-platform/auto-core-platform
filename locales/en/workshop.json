@@ -647,6 +647,15 @@
       "goToSettings": "Go to Settings",
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
+      "dragA11y": {
+        "pickedUp": "{{order}} picked up. Use arrow keys to move, Space to drop, Escape to cancel.",
+        "overTarget": "{{order}} is over {{target}}.",
+        "notOverTarget": "{{order}} is no longer over a time slot.",
+        "droppedOn": "{{order}} dropped on {{target}}.",
+        "droppedOutside": "{{order}} was dropped outside a time slot and not moved.",
+        "cancelled": "Dragging cancelled. {{order}} was not moved.",
+        "orderFallback": "Workshop order"
+      },
       "closedDayDrop": "Workshop closed on {{date}}",
       "bayOccupied": "Bay occupied by {{orderNumber}} on {{date}}, {{range}}",
       "dragOccupied": "Occupied by {{orderNumber}}",
@@ -717,6 +726,13 @@
       "plus60": "+1 h",
       "untilClose": "Until closing"
     },
+    "rows": {
+      "label": "Rows",
+      "bay": "Bay",
+      "mechanic": "Mechanic",
+      "none": "No mechanic",
+      "showDay": "Show day {{date}}"
+    },
     "quickRegister": {
       "open": "New customer / vehicle",
       "title": "New customer with vehicle",
@@ -759,7 +775,16 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "status": "Status"
+        "staging": "Picking"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} staged",
+        "shortage": "Shortage",
+        "tote": "Tote {{code}}",
+        "state": {
+          "open": "Open",
+          "partial": "Partial"
+        }
       }
     },
     "drawer": {

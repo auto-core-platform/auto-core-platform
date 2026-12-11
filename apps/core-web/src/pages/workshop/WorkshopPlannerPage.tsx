@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
+import { DndContext, DragOverlay } from '@dnd-kit/core'
 import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
+import { plannerCollisionDetection } from '@/features/workshop/planner/planner-keyboard-dnd'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -21,6 +22,8 @@ import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptySta
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
+import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
+import type { PlannerRowMode } from '@/features/workshop/planner/planner-view-mode'
 import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCreateUrlOpener'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
@@ -68,6 +71,8 @@ type WorkshopPlannerPageViewProps = {
   navigate: NavigateFunction
   viewMode: PlannerViewMode
   setViewMode: (mode: PlannerViewMode) => void
+  rowMode: PlannerRowMode
+  setRowMode: (mode: PlannerRowMode) => void
   showDay: (date: string) => void
   anchorDate: string
   shiftAnchor: (days: number) => void
@@ -108,6 +113,8 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     navigate,
     viewMode,
     setViewMode,
+    rowMode,
+    setRowMode,
     showDay,
     anchorDate,
     shiftAnchor,
@@ -150,6 +157,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
               setAnchorDate={setAnchorDate}
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
+            {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
             <Button
               className="max-md:min-h-11"
               onClick={() => {
@@ -199,6 +207,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
           <WorkshopPlannerBoard
             showDay={showDay}
             viewMode={viewMode}
+            rowMode={rowMode}
             anchorDate={anchorDate}
             pendingMoves={pendingMoves}
             extendBooking={extendBooking}
@@ -240,6 +249,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
 type WorkshopPlannerBoardProps = Pick<
   WorkshopPlannerPageViewProps,
   | 'viewMode'
+  | 'rowMode'
   | 'showDay'
   | 'anchorDate'
   | 'pendingMoves'
@@ -305,8 +315,13 @@ function PlannerBoardProviders({
   )
 }
 
+function visibleDatesFor(viewMode: PlannerViewMode, anchorDate: string, weekDates: string[]): string[] {
+  return viewMode === 'day' ? [anchorDate] : weekDates
+}
+
 function WorkshopPlannerBoard({
   viewMode,
+  rowMode,
   showDay,
   anchorDate,
   pendingMoves,
@@ -327,7 +342,7 @@ function WorkshopPlannerBoard({
   const away = usePlannerAway(
     bookings,
     employeesAway,
-    viewMode === 'day' ? [anchorDate] : weekDates,
+    visibleDatesFor(viewMode, anchorDate, weekDates),
     plannerTimezone,
   )
   return (
@@ -346,7 +361,8 @@ function WorkshopPlannerBoard({
       />
       <DndContext
         sensors={drag.sensors}
-        collisionDetection={pointerWithin}
+        collisionDetection={plannerCollisionDetection}
+        accessibility={{ announcements: drag.announcements }}
         onDragStart={drag.handleDragStart}
         onDragOver={drag.handleDragOver}
         onDragCancel={drag.handleDragCancel}
@@ -355,6 +371,8 @@ function WorkshopPlannerBoard({
       >
         <PlannerModeGrid
           viewMode={viewMode}
+          rowMode={rowMode}
+          employeesAway={employeesAway}
           bays={bays}
           anchorDate={anchorDate}
           plannerTimezone={plannerTimezone}

@@ -663,8 +663,8 @@
       "title": "Reifenlager",
       "description": "Kundenreifensätze, Lagerorte und saisonale Wechselplanung (nur manuelle Kontaktaufnahme).",
       "filters": {
-        "plateVin": "Kennzeichen / FIN",
-        "searchPlateVin": "Kennz., FIN, TS-Nr.",
+        "plateVin": "Suche",
+        "searchPlateVin": "Kennz., Kunde, Fach …",
         "customer": "Kunde",
         "season": "Saison",
         "status": "Status",

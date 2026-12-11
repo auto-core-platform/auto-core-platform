@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DND_GRIP_HANDLE_ATTR, isGripHandleTouch } from './useDndSensors'
+import { DND_GRIP_HANDLE_ATTR, isGripHandleTouch, keyboardSensorOptions } from './useDndSensors'
 
 function makeTouchEvent(target: EventTarget | null): Event {
   const event = new Event('touchstart')
@@ -29,5 +29,24 @@ describe('isGripHandleTouch', () => {
     expect(isGripHandleTouch({ activeNode: card, event: makeTouchEvent(cardBody) })).toBe(false)
     expect(isGripHandleTouch({ activeNode: null, event: makeTouchEvent(cardBody) })).toBe(false)
     expect(isGripHandleTouch({ activeNode: null, event: makeTouchEvent(null) })).toBe(false)
+  })
+})
+
+describe('keyboardSensorOptions', () => {
+  it('keeps dnd-kit defaults without options', () => {
+    expect(keyboardSensorOptions()).toBeUndefined()
+  })
+
+  it('starts only on the given keys, so Enter is not a start key, and still ends on Space or Enter', () => {
+    const options = keyboardSensorOptions(['Space'])
+    expect(options?.keyboardCodes?.start).toEqual(['Space'])
+    expect(options?.keyboardCodes?.start).not.toContain('Enter')
+    expect(options?.keyboardCodes?.end).toEqual(['Space', 'Enter'])
+    expect(options?.keyboardCodes?.cancel).toEqual(['Escape'])
+  })
+
+  it('passes a custom coordinate getter through', () => {
+    const getter = () => undefined
+    expect(keyboardSensorOptions(undefined, getter)?.coordinateGetter).toBe(getter)
   })
 })

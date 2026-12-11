@@ -2,8 +2,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   PLANNER_VIEW_MODE_STORAGE_KEY,
+  persistPlannerRowMode,
   isPlannerViewModeParam,
   persistPlannerViewMode,
+  readPlannerRowMode,
   readPlannerViewMode,
   resolvePlannerViewMode,
 } from './planner-view-mode'
@@ -52,5 +54,17 @@ describe('planner-view-mode', () => {
     expect(isPlannerViewModeParam('week')).toBe(true)
     expect(isPlannerViewModeParam('x')).toBe(false)
     expect(isPlannerViewModeParam(null)).toBe(false)
+  })
+})
+
+describe('planner row mode', () => {
+  afterEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('defaults to bay rows and remembers the mechanic choice', () => {
+    expect(readPlannerRowMode()).toBe('bay')
+    persistPlannerRowMode('mechanic')
+    expect(readPlannerRowMode()).toBe('mechanic')
   })
 })
