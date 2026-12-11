@@ -2453,6 +2453,9 @@ describe('Tyre storage (e2e)', () => {
         .expect(200);
       await checkIn(true).expect(409);
       expect(await feeLines()).toHaveLength(1);
+      // Back in storage without a second fee: the set stays billed for this season.
+      await checkIn(false).expect(200);
+      expect(await feeLines()).toHaveLength(1);
       expect(await feeOpenIds()).not.toContain(setId);
 
       app
