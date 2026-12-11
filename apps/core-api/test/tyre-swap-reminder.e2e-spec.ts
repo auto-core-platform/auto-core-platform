@@ -17,6 +17,7 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
   let tenantPrisma: PrismaService;
+  let otherPrisma: PrismaService;
   let tenantId: string;
   let otherTenantId: string;
   let token: string;
@@ -66,7 +67,7 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
     });
     const other = await createTestTenant(basePrisma, 'tyre-reminder-b');
     otherTenantId = other.tenantId;
-    const otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
+    otherPrisma = createTenantAwarePrisma(basePrisma, otherTenantId);
 
     const site = await tenantPrisma.site.findFirstOrThrow({
       where: { tenant_id: tenantId, code: 'MAIN' },
@@ -194,7 +195,7 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
       ]),
     );
     expect(
-      await basePrisma.notificationOutbox.count({
+      await tenantPrisma.notificationOutbox.count({
         where: { tenant_id: tenantId, event_type: 'TYRE_SWAP_REMINDER' },
       }),
     ).toBe(0);
@@ -215,7 +216,7 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
       ]),
     );
 
-    const rows = await basePrisma.notificationOutbox.findMany({
+    const rows = await tenantPrisma.notificationOutbox.findMany({
       where: { event_type: 'TYRE_SWAP_REMINDER', tenant_id: tenantId },
     });
     expect(rows).toHaveLength(1);
@@ -229,14 +230,14 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
     });
     expect(rows[0].body).toContain('/api/public/consent-unsubscribe/');
     expect(
-      await basePrisma.notificationOutbox.count({
+      await otherPrisma.notificationOutbox.count({
         where: { tenant_id: otherTenantId },
       }),
     ).toBe(0);
 
-    const stamped = await basePrisma.tyreSet.findMany({
+    const stamped = await tenantPrisma.tyreSet.findMany({
       where: {
-        id: { in: [consentedSetId, noConsentSetId, foreignTenantSetId] },
+        id: { in: [consentedSetId, noConsentSetId] },
       },
       select: { id: true, swap_reminded_at: true },
     });
@@ -244,11 +245,15 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
       stamped.find((row) => row.id === id)?.swap_reminded_at;
     expect(stampOf(consentedSetId)).not.toBeNull();
     expect(stampOf(noConsentSetId)).toBeNull();
-    expect(stampOf(foreignTenantSetId)).toBeNull();
+    const foreign = await otherPrisma.tyreSet.findFirstOrThrow({
+      where: { id: foreignTenantSetId },
+      select: { swap_reminded_at: true },
+    });
+    expect(foreign.swap_reminded_at).toBeNull();
 
     await reminders([consentedSetId]).expect(200);
     expect(
-      await basePrisma.notificationOutbox.count({
+      await tenantPrisma.notificationOutbox.count({
         where: { tenant_id: tenantId, event_type: 'TYRE_SWAP_REMINDER' },
       }),
     ).toBe(1);
