@@ -1462,7 +1462,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
       await page.goto('/workshop/reports/kpis')
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('heading', { level: 1, name: deReports.workshopKpi.pageTitle })).toBeVisible()
-      await expect(page.getByText(deReports.workshopKpi.pageDescription)).toHaveCount(0)
+      await expect(page.getByText(deReports.workshopKpi.pageDescription)).toBeVisible() // AUT-1985: description is shown again
       await expect(page.getByText('Zeitzone: Europe/Vienna · 0 ohne Standort')).toBeVisible()
       await testInfo.attach(`aut-1063-workshop-kpis-de-${viewport.name}`, {
         body: await page.screenshot(),

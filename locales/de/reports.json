@@ -25,7 +25,7 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "available": "Verfügbar",
-        "clocked": "Gebucht",
+        "clocked": "Gestempelt (Aufträge)",
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
@@ -34,6 +34,16 @@
         "orders": "Aufträge",
         "avgNetPerOrder": "Ø Netto/Auftrag",
         "openTimes": "Offene Zeiten"
+      },
+      "hintLabel": "Erklärung: {{column}}",
+      "hints": {
+        "available": "Soll-Zeit laut Arbeitszeitmodell minus Urlaub und Feiertage.",
+        "clocked": "Auf Aufträge gestempelte Zeit (Stempeluhr), nicht Termin- oder Buchhaltungsbuchung.",
+        "sold": "Auf Rechnungen fakturierte Arbeitsstunden (Verkaufszeit).",
+        "utilisation": "Auslastung = gestempelte Zeit ÷ verfügbare Zeit.",
+        "productivity": "Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit.",
+        "avgNetPerOrder": "Nettoerlös (Arbeit + Teile) ÷ abgeschlossene Aufträge.",
+        "openTimes": "Zeiteinträge ohne Stempel-Ende; sie zählen noch nicht zur gestempelten Zeit."
       }
     },
     "partsTurnover": {
@@ -47,6 +57,8 @@
         "stockValue": "Lagerwert",
         "daysSinceIssue": "Tage seit Verbrauch"
       },
+      "hint": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
+      "hintLabel": "Erklärung: Lagerumschlag",
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
     "csv": {
@@ -55,7 +67,7 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "availableHours": "Verfügbare Stunden",
-        "clockedHours": "Gebuchte Stunden",
+        "clockedHours": "Gestempelte Stunden (Aufträge)",
         "soldHours": "Fakturierte Stunden",
         "laborNetRevenueEur": "Nettoerlös Arbeit (EUR)",
         "partsNetRevenueEur": "Nettoerlös Teile (EUR)",

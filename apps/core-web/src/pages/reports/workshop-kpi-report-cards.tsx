@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { DateField } from '@/components/ui/date-field'
 import { Badge } from '@/components/ui/badge'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -134,6 +135,31 @@ function LaborBody({ report, isLoading, missing, cols }: { report: WorkshopKpiRe
   ))
 }
 
+type ReportsT = TFunction<['reports', 'common']>
+
+function laborColumn(t: ReportsT, key: string, label: string, hint?: string) {
+  return { key, label, hint: hint ?? null, hintLabel: t('workshopKpi.laborPerformance.hintLabel', { column: label }) }
+}
+
+function laborHeadings(t: ReportsT, periodGrouped: boolean) {
+  const c = 'workshopKpi.laborPerformance.columns' as const
+  const h = 'workshopKpi.laborPerformance.hints' as const
+  return [
+    ...(periodGrouped ? [] : [laborColumn(t, 'mechanic', t(`${c}.mechanic`))]),
+    laborColumn(t, 'period', t(`${c}.period`)),
+    laborColumn(t, 'available', t(`${c}.available`), t(`${h}.available`)),
+    laborColumn(t, 'clocked', t(`${c}.clocked`), t(`${h}.clocked`)),
+    laborColumn(t, 'sold', t(`${c}.sold`), t(`${h}.sold`)),
+    laborColumn(t, 'laborNet', t(`${c}.laborNet`)),
+    laborColumn(t, 'partsNet', t(`${c}.partsNet`)),
+    laborColumn(t, 'utilisation', t(`${c}.utilisation`), t(`${h}.utilisation`)),
+    laborColumn(t, 'productivity', t(`${c}.productivity`), t(`${h}.productivity`)),
+    laborColumn(t, 'orders', t(`${c}.orders`)),
+    laborColumn(t, 'avgNetPerOrder', t(`${c}.avgNetPerOrder`), t(`${h}.avgNetPerOrder`)),
+    laborColumn(t, 'openTimes', t(`${c}.openTimes`), t(`${h}.openTimes`)),
+  ]
+}
+
 export function LaborPerformanceCard({
   report,
   isLoading,
@@ -145,24 +171,7 @@ export function LaborPerformanceCard({
 }) {
   const { t } = useTranslation(['reports', 'common'])
   const periodGrouped = Boolean(report && report.meta.groupBy !== 'mechanic')
-  const headings = useMemo(
-    () => [
-      ...(periodGrouped
-        ? [t('workshopKpi.laborPerformance.columns.period')]
-        : [t('workshopKpi.laborPerformance.columns.mechanic'), t('workshopKpi.laborPerformance.columns.period')]),
-      t('workshopKpi.laborPerformance.columns.available'),
-      t('workshopKpi.laborPerformance.columns.clocked'),
-      t('workshopKpi.laborPerformance.columns.sold'),
-      t('workshopKpi.laborPerformance.columns.laborNet'),
-      t('workshopKpi.laborPerformance.columns.partsNet'),
-      t('workshopKpi.laborPerformance.columns.utilisation'),
-      t('workshopKpi.laborPerformance.columns.productivity'),
-      t('workshopKpi.laborPerformance.columns.orders'),
-      t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
-      t('workshopKpi.laborPerformance.columns.openTimes'),
-    ],
-    [t, periodGrouped],
-  )
+  const headings = laborHeadings(t, periodGrouped)
   const totals = report && report.data.length > 0 ? splitKpiRows(report).totals : null
 
   return (
@@ -175,7 +184,16 @@ export function LaborPerformanceCard({
           <TableHeader>
             <TableRow>
               {headings.map((heading) => (
-                <TableHead key={heading}>{heading}</TableHead>
+                <TableHead key={heading.key}>
+                  <span className="inline-flex items-center gap-1">
+                    {heading.label}
+                    {heading.hint && (
+                      <InfoHint label={heading.hintLabel} data-testid={`kpi-hint-${heading.key}`}>
+                        {heading.hint}
+                      </InfoHint>
+                    )}
+                  </span>
+                </TableHead>
               ))}
             </TableRow>
           </TableHeader>
@@ -228,7 +246,12 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('workshopKpi.partsTurnover.title')}</CardTitle>
+        <div className="flex items-center gap-1">
+          <CardTitle>{t('workshopKpi.partsTurnover.title')}</CardTitle>
+          <InfoHint label={t('workshopKpi.partsTurnover.hintLabel')} data-testid="kpi-hint-turnover">
+            {t('workshopKpi.partsTurnover.hint')}
+          </InfoHint>
+        </div>
       </CardHeader>
       <CardContent>
         <p>

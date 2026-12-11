@@ -25,7 +25,7 @@
         "mechanic": "Mechanic",
         "period": "Period",
         "available": "Available",
-        "clocked": "Clocked",
+        "clocked": "Clocked (orders)",
         "sold": "Sold",
         "laborNet": "Labor net",
         "partsNet": "Parts net",
@@ -34,6 +34,16 @@
         "orders": "Orders",
         "avgNetPerOrder": "Avg. net/order",
         "openTimes": "Open time entries"
+      },
+      "hintLabel": "Explanation: {{column}}",
+      "hints": {
+        "available": "Target time per working-time model minus leave and public holidays.",
+        "clocked": "Time clocked onto work orders (time clock), not an appointment or accounting booking.",
+        "sold": "Labor hours invoiced to customers (sold time).",
+        "utilisation": "Utilisation = clocked time ÷ available time.",
+        "productivity": "Productivity = invoiced hours ÷ clocked time.",
+        "avgNetPerOrder": "Net revenue (labor + parts) ÷ closed orders.",
+        "openTimes": "Time entries without a clock-out; not yet counted as clocked time."
       }
     },
     "partsTurnover": {
@@ -47,6 +57,8 @@
         "stockValue": "Stock value",
         "daysSinceIssue": "Days since issue"
       },
+      "hint": "Turnover = issued cost ÷ average stock value in the period.",
+      "hintLabel": "Explanation: parts turnover",
       "slowMoversEmpty": "No matching parts in stock."
     },
     "csv": {
@@ -55,7 +67,7 @@
         "mechanic": "Mechanic",
         "period": "Period",
         "availableHours": "Available hours",
-        "clockedHours": "Clocked hours",
+        "clockedHours": "Clocked hours (orders)",
         "soldHours": "Sold hours",
         "laborNetRevenueEur": "Labor net revenue (EUR)",
         "partsNetRevenueEur": "Parts net revenue (EUR)",
