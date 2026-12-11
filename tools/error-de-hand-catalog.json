@@ -714,6 +714,8 @@
   "WORKSHOP_PICK_TOTE_MISMATCH": "Auftrag nutzt andere Box.",
   "WORKSHOP_PICK_CHANGED_CONCURRENTLY": "Daten geändert. Neu laden.",
   "HR_ATTENDANCE_LATER_EVENT_EXISTS": "Es gibt bereits eine spätere Stempelung. Bitte informieren Sie Ihre Vorgesetzten.",
+  "TYRE_OUTBOUND_ORDER_NOT_BOOKED": "Der Auftrag hat keinen offenen Termin. Bitte buchen Sie zuerst einen Termin.",
+  "TYRE_OUTBOUND_VEHICLE_MISMATCH": "Der Reifensatz gehört zu einem anderen Fahrzeug als der Auftrag. Bitte wählen Sie einen Satz dieses Fahrzeugs.",
   "TYRE_PREPARATION_CHANGED": "Die Bereitstellung wurde inzwischen geändert. Bitte Seite neu laden.",
   "TYRE_PREPARE_NO_WORKING_DAY": "Es wurde kein Arbeitstag gefunden. Bitte prüfen Sie die Öffnungszeiten und Feiertage.",
   "TYRE_SET_CODE_AMBIGUOUS": "Dieser Code passt zu mehreren Reifensätzen. Bitte scannen Sie das Etikett oder geben Sie die vollständige ID ein.",

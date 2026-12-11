@@ -3290,6 +3290,14 @@
       "public": true,
       "params": []
     },
+    "TYRE_OUTBOUND_ORDER_NOT_BOOKED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_OUTBOUND_VEHICLE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TYRE_PREPARATION_CHANGED": {
       "public": true,
       "params": []
