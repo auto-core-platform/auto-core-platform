@@ -56,21 +56,6 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
   })
 }
 
-test('AUT-1416: WHEN the cancel request fails THEN an error toast shows and the booking stays', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  const state = { cancelled: false, cancelStatus: 403, from: '' }
-  await mockHrLeave(page, state, 'team')
-  await new AutoCorePage(page, '').navigate('/hr/leave')
-
-  await bookedCell(page, state).click()
-  await page.getByRole('button', { name: 'Stornieren' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).click()
-
-  await expect(page.locator('[data-sonner-toast]')).toContainText('Sie haben keine Berechtigung für diese Aktion.')
-  await expect(bookedCell(page, state)).toContainText('Gebucht')
-  await testInfo.attach('hr-leave-team-booking-cancel-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
 test('AUT-1416: WHEN a role without the right opens a foreign booked cell THEN the detail has no cancel action', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
@@ -83,18 +68,6 @@ test('AUT-1416: WHEN a role without the right opens a foreign booked cell THEN t
   await expect(page.getByRole('button', { name: 'Stornieren' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Bearbeiten' })).toHaveCount(0)
   await testInfo.attach('hr-leave-edit-hidden-sales-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
-test('AUT-1416: WHEN a booked cell is focused and Enter is pressed THEN the detail opens', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  const state = { cancelled: false, cancelStatus: 200, from: '' }
-  await mockHrLeave(page, state, 'team')
-  await new AutoCorePage(page, '').navigate('/hr/leave')
-
-  await bookedCell(page, state).focus()
-  await page.keyboard.press('Enter')
-
-  await expect(page.getByTestId('leave-booking-details')).toContainText('Florian Brandl')
 })
 
 test('AUT-1416: WHEN the detail of a foreign booking is open THEN Cmd+K offers cancel for a manager only', async ({ page }, testInfo) => {

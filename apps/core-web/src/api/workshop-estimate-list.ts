@@ -30,6 +30,7 @@ function estimateEpisodeKey(view: EstimateListView, queryParams: DataTableQueryP
     customerId: apiFilters.customerId ?? '',
     sentFrom: apiFilters.sentFrom ?? '',
     sentTo: apiFilters.sentTo ?? '',
+    deviating: apiFilters.deviating ?? '',
     search: queryParams.search?.trim() ?? '',
     sortField: queryParams.sortField ?? '',
     sortDirection: queryParams.sortDirection ?? '',

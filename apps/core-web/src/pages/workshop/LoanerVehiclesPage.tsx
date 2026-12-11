@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
+import { occupancyOf, sortOverdueFirst } from './loaner-fleet-occupancy'
 import { Plus } from 'lucide-react'
 import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
+import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { toast } from 'sonner'
@@ -17,7 +21,6 @@ import { getErrorMessage } from '@/lib/error-utils'
 import {
   useCancelLoanerBooking,
   useCreateLoanerBooking,
-  useCreateLoanerVehicle,
   useHandOverLoanerBooking,
   useLoanerBookings,
   useLoanerFleet,
@@ -28,8 +31,8 @@ import {
   type LoanerBooking,
   type LoanerVehicle,
 } from '@/api/loaner-vehicles'
-import { useWorkshopOrders, useWorkshopSearch } from '@/api/workshop'
-import type { Customer, Vehicle } from '@/api/types'
+import { useWorkshopOrders } from '@/api/workshop'
+import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -69,6 +72,11 @@ type FleetRow = {
   status: LoanerVehicle['status']
   dailyRate: string
   active: boolean
+  customerId: string
+  customerName: string
+  returnDue: string
+  overdueDays: number
+  nextReservation: string
 }
 
 function fleetVehicleLabel(vehicle: LoanerVehicle) {
@@ -79,18 +87,14 @@ function fleetVehicleLabel(vehicle: LoanerVehicle) {
   return vehicle.displayName
 }
 
-function vehicleSearchLabel(vehicle: Vehicle) {
-  const plate = vehicle.plate ? ` · ${vehicle.plate}` : ''
-  return `${vehicle.year} ${vehicle.make} ${vehicle.model}${plate}`
-}
-
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
   const [searchParams] = useSearchParams()
   const { ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
   })
-  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet()
+  const fleetManagement = useLoanerFleetManagement()
+  const { data: fleetData, isLoading: fleetLoading } = useLoanerFleet(fleetManagement.fleetOptions)
   const { data: overdueData } = useOverdueLoanerBookings()
   const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
   const { data: bookingsData } = useLoanerBookings()
@@ -101,11 +105,6 @@ export default function LoanerVehiclesPage() {
   const [handOverBooking, setHandOverBooking] = useState<LoanerBooking | null>(null)
   const [returnBooking, setReturnBooking] = useState<LoanerBooking | null>(null)
   const [extendBooking, setExtendBooking] = useState<LoanerBooking | null>(null)
-
-  const [vehicleSearch, setVehicleSearch] = useState('')
-  const [debouncedVehicleSearch, setDebouncedVehicleSearch] = useState('')
-  const [selectedPoolVehicle, setSelectedPoolVehicle] = useState<Vehicle | null>(null)
-  const [newDisplayName, setNewDisplayName] = useState('')
 
   const [bookingCustomer, setBookingCustomer] = useState<Customer | null>(null)
   const [bookingWorkshopOrderId, setBookingWorkshopOrderId] = useState('')
@@ -123,15 +122,10 @@ export default function LoanerVehiclesPage() {
   const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
 
 
-  const createVehicle = useCreateLoanerVehicle()
   const createBooking = useCreateLoanerBooking()
   const cancelBooking = useCancelLoanerBooking()
   const noShowBooking = useNoShowLoanerBooking()
   const handOver = useHandOverLoanerBooking()
-
-  const { data: workshopSearchData } = useWorkshopSearch(debouncedVehicleSearch)
-  const vehicleSearchResults =
-    workshopSearchData?.data?.vehicles?.filter((vehicle) => vehicle.id) ?? []
 
   const { data: workshopOrdersData, isLoading: workshopOrdersLoading } =
     useWorkshopOrders(
@@ -145,11 +139,6 @@ export default function LoanerVehiclesPage() {
     )
 
   const customerWorkshopOrders = workshopOrdersData?.data ?? []
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedVehicleSearch(vehicleSearch), 250)
-    return () => clearTimeout(timer)
-  }, [vehicleSearch])
 
   useEffect(() => {
     const vehicleFromQuery = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
@@ -168,15 +157,31 @@ export default function LoanerVehiclesPage() {
   }, [bookingsData, selectedVehicleId])
 
   const rows = useMemo<FleetRow[]>(() => {
-    return (fleetData?.data ?? []).map((vehicle) => ({
-      id: vehicle.id,
-      displayName: vehicle.displayName,
-      vehicleLabel: fleetVehicleLabel(vehicle),
-      status: vehicle.status,
-      dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
-      active: vehicle.active,
-    }))
-  }, [fleetData, t])
+    const now = new Date()
+    const allBookings = bookingsData?.data ?? []
+    const mapped = (fleetData?.data ?? []).map((vehicle) => {
+      const { current, next, overdueDays } = occupancyOf(allBookings, vehicle.id, now)
+      return {
+        id: vehicle.id,
+        displayName: vehicle.displayName,
+        vehicleLabel: fleetVehicleLabel(vehicle),
+        status: vehicle.status,
+        dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
+        active: vehicle.active,
+        customerId: current?.customerId ?? '',
+        customerName: current ? getLoanerBookingCustomerLabel(current) : '',
+        returnDue: current ? formatDateTime(current.plannedTo) : '',
+        overdueDays,
+        nextReservation: next
+          ? `${getLoanerBookingCustomerLabel(next)} · ${t('loaner.nextReservationRange', {
+              from: formatDateTime(next.plannedFrom),
+              to: formatDateTime(next.plannedTo),
+            })}`
+          : '',
+      }
+    })
+    return sortOverdueFirst(mapped)
+  }, [fleetData, bookingsData, t])
 
   const columns: ColumnDef<FleetRow>[] = [
     {
@@ -190,6 +195,42 @@ export default function LoanerVehiclesPage() {
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.vehicle')} />,
     },
     {
+      accessorKey: 'customerName',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.atCustomer'),
+      cell: ({ row }) =>
+        row.original.customerName ? (
+          <Link
+            to={`/customers/${row.original.customerId}`}
+            className='inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline'
+            onClick={(event) => event.stopPropagation()}
+          >
+            {row.original.customerName}
+          </Link>
+        ) : null,
+    },
+    {
+      accessorKey: 'returnDue',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.returnDue'),
+      cell: ({ row }) =>
+        row.original.returnDue ? (
+          <span className={row.original.overdueDays > 0 ? 'font-medium text-destructive' : undefined}>
+            {row.original.returnDue}
+            {row.original.overdueDays > 0 ? (
+              <Badge variant='destructive' className='ml-2'>
+                {t('loaner.overdueSince', { count: row.original.overdueDays })}
+              </Badge>
+            ) : null}
+          </span>
+        ) : null,
+    },
+    {
+      accessorKey: 'nextReservation',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.nextReservation'),
+    },
+    {
       accessorKey: 'dailyRate',
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.cost.dailyRate')} />,
     },
@@ -200,26 +241,6 @@ export default function LoanerVehiclesPage() {
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
     },
   ]
-
-  async function handleCreateVehicle() {
-    if (!selectedPoolVehicle?.id || !newDisplayName.trim()) {
-      toast.error(t('loaner.toast.vehicleRequired'))
-      return
-    }
-    try {
-      await createVehicle.mutateAsync({
-        vehicleId: selectedPoolVehicle.id,
-        displayName: newDisplayName.trim(),
-      })
-      toast.success(t('loaner.toast.vehicleAdded'))
-      setAddVehicleOpen(false)
-      setSelectedPoolVehicle(null)
-      setVehicleSearch('')
-      setNewDisplayName('')
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
-    }
-  }
 
   async function handleCreateBooking() {
     if (!selectedVehicleId) {
@@ -298,7 +319,7 @@ export default function LoanerVehiclesPage() {
 
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
 
-  const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
+  const { fleetButtonProps, bookingButtonProps, getFleetRowActions } = useLoanerPageActions({
     bookingsData,
     overdueData,
     notPickedUpData,
@@ -307,6 +328,8 @@ export default function LoanerVehiclesPage() {
     selectedVehicle,
     cancelBooking: cancelBooking.mutateAsync,
     markNoShow: noShowBooking.mutateAsync,
+    updateVehicle: fleetManagement.updateVehicle,
+    openVehicleDialog: fleetManagement.openVehicleDialog,
     openAddVehicle: () => setAddVehicleOpen(true),
     openBooking: () => setBookingDialogOpen(true),
     openHandOver: openHandOverDialog,
@@ -345,7 +368,11 @@ export default function LoanerVehiclesPage() {
         pageCount={1}
         pageSizeOptions={[]}
         searchPlaceholder={t('loaner.searchPlaceholder')}
+        toolbarFilters={
+          <LoanerInactiveFilter checked={fleetManagement.showInactive} onChange={fleetManagement.setShowInactive} />
+        }
         rowBehaviour={{
+          getRowContextActions: (row) => getFleetRowActions(row),
           getRowAccessibleName: (row) => t('loaner.rowAria', { name: row.displayName }),
           onRowClick: (row) =>
             setSelectedVehicleId((current) => (current === row.id ? null : row.id)),
@@ -391,7 +418,13 @@ export default function LoanerVehiclesPage() {
                         <p className='font-medium'>{getLoanerBookingCustomerLabel(booking)}</p>
                         {booking.workshopOrderId ? (
                           <p className='text-xs text-muted-foreground'>
-                            {t('loaner.workshopOrder', { id: booking.workshopOrderId })}
+                            {t('loaner.workshopOrderLabel')}{' '}
+                            <Link
+                              className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline'
+                              to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
+                            >
+                              {booking.workshopOrder?.orderNumber ?? t('loaner.workshopOrderOpen')}
+                            </Link>
                           </p>
                         ) : null}
                       </div>
@@ -444,67 +477,7 @@ export default function LoanerVehiclesPage() {
         </Card>
       ) : null}
 
-      <Dialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('loaner.addDialogTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className='space-y-4'>
-            <div className='space-y-2'>
-              <Label htmlFor='loaner-vehicle-search'>{t('loaner.searchVehicle')}</Label>
-              <Input
-                id='loaner-vehicle-search'
-                value={vehicleSearch}
-                onChange={(event) => setVehicleSearch(event.target.value)}
-                placeholder={t('loaner.searchVehiclePlaceholder')}
-              />
-              {vehicleSearchResults.length > 0 ? (
-                <ul className='max-h-40 overflow-y-auto rounded-md border border-border text-sm'>
-                  {vehicleSearchResults.map((vehicle) => (
-                    <li key={vehicle.id}>
-                      <button
-                        type='button'
-                        className='flex w-full px-3 py-2 text-left hover:bg-muted/50'
-                        onClick={() => {
-                          setSelectedPoolVehicle(vehicle)
-                          setNewDisplayName(
-                            newDisplayName.trim() ||
-                              `${vehicle.make} ${vehicle.model}`.trim(),
-                          )
-                        }}
-                      >
-                        {vehicleSearchLabel(vehicle)}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {selectedPoolVehicle ? (
-                <p className='text-sm text-muted-foreground'>
-                  {t('loaner.selected', { label: vehicleSearchLabel(selectedPoolVehicle) })}
-                </p>
-              ) : null}
-            </div>
-            <div className='space-y-2'>
-              <Label htmlFor='loaner-display-name'>{t('loaner.displayName')}</Label>
-              <Input
-                id='loaner-display-name'
-                value={newDisplayName}
-                onChange={(event) => setNewDisplayName(event.target.value)}
-                placeholder={t('loaner.displayNamePlaceholder')}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant='outline' onClick={() => setAddVehicleOpen(false)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button onClick={handleCreateVehicle} disabled={createVehicle.isPending}>
-              {t('actions.save')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LoanerAddVehicleDialog open={addVehicleOpen} onOpenChange={setAddVehicleOpen} />
 
       <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
         <DialogContent>
@@ -621,6 +594,13 @@ export default function LoanerVehiclesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LoanerFleetDialogs
+        dialog={fleetManagement.dialog}
+        fleet={fleetData}
+        bookings={bookingsData}
+        onClose={fleetManagement.closeDialog}
+      />
 
       <LoanerExtendDialog booking={extendBooking} onClose={() => setExtendBooking(null)} />
 

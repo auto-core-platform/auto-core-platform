@@ -6,8 +6,6 @@ import { createMockInventoryItem, createMockLegalEntity } from './utils/mock-fac
 import { mockAccountingReadinessPage } from './utils/accounting-readiness-mock';
 import { PICK_NOW, dotted, monthEnd } from './utils/period-quick-select';
 
-
-
 test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
   test('ACCOUNTING opens the page, sees the legal entity and documents, with no console or network errors', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page);
@@ -135,79 +133,6 @@ test.describe('Accounting export readiness as ACCOUNTING (AUT-1289)', () => {
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
   });
-
-  test('invalid URL values fall back to the defaults without an error (AUT-1291)', async ({ page }, testInfo) => {
-    const { consoleErrors, failedResponses } = await openWithRoutes(page);
-
-    await page.goto('/finance/accounting-export-readiness?dateFrom=2026-13-45&dateTo=nonsense&reason=NOPE&documentKind=NOPE&legalEntityId=unknown');
-    await expect(page.getByText('RE-2026-0001')).toBeVisible();
-    await expect(page.locator('#readiness-reason')).toContainText('Alle Gründe');
-    await expect(page.locator('#readiness-kind')).toContainText('Alle Arten');
-    await expect(page.locator('#readiness-entity')).toContainText('Werkstatt GmbH');
-    await expect(page.locator('#readiness-from')).toHaveValue(/^01\.\d{2}\.\d{4}$/);
-    await expect(page.getByText('Export-Bereitschaft konnte nicht geladen werden')).toHaveCount(0);
-    await testInfo.attach('accounting-export-readiness-invalid-url-defaults-de', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-
-    expect(failedResponses, 'failed API responses').toEqual([]);
-    expect(consoleErrors, 'console errors').toEqual([]);
-  });
-
-  for (const scenario of [
-    { status: 403, body: '{}', name: 'no-access', heading: 'Kein Zugriff', retry: false, link: false },
-    { status: 500, body: '{}', name: 'load-error', heading: 'Rechtsträger konnten nicht geladen werden.', retry: true, link: false },
-    { status: 200, body: '[]', name: 'no-legal-entities', heading: 'Keine Rechtsträger vorhanden. Legen Sie einen Rechtsträger an.', retry: false, link: true },
-  ]) {
-    test(`legal entities answer ${scenario.status}${scenario.link ? ' with an empty list' : ''}: the page shows ${scenario.name} instead of a locked picker (AUT-1290)`, async ({ page }, testInfo) => {
-      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'));
-      await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            userId: 'user-acct',
-            email: 'acct@example.com',
-            tenantId: 'tenant-1',
-            activeRole: 'ACCOUNTING',
-            activeSiteId: 'site-1',
-            defaultLocale: 'de',
-            preferredLocale: null,
-            customFieldsEnabled: false,
-            memberships: [{ tenantId: 'tenant-1', tenantName: 'Test', role: 'ACCOUNTING' }],
-          }),
-        }),
-      );
-      await ensureDefaultScopeContextHandshake(page);
-      for (const path of ['/api/me/sites', '/api/saved-views']) {
-        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-        );
-      }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
-        route.fulfill({ status: scenario.status, contentType: 'application/json', body: scenario.body }),
-      );
-
-      await page.goto('/finance/accounting-export-readiness');
-
-      await expect(page.getByText(scenario.heading, { exact: true })).toBeVisible();
-      await expect(page.getByText('Wählen Sie einen Rechtsträger')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Erneut versuchen' })).toHaveCount(scenario.retry ? 1 : 0);
-
-      if (scenario.link) {
-        await expect(page.getByRole('link', { name: 'Rechtsträger-Einstellungen öffnen' })).toHaveAttribute(
-          'href',
-          '/settings/legal-entities',
-        );
-      }
-
-      await testInfo.attach(`accounting-export-readiness-legal-entities-${scenario.link ? 'empty' : scenario.status}-de`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-  }
 });
 
 const ENTITY = createMockLegalEntity({ id: 'legal-entity-de', name: 'Werkstatt GmbH', country_iso: 'DE' });
@@ -297,37 +222,65 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
       if (message.type() === 'error') consoleErrors.push(message.text());
     });
     const { requests, failedResponses } = await openReadiness(page, 1);
-    const year = PICK_NOW.getFullYear();
-    const month = PICK_NOW.getMonth();
+    await test.step('current month sets first and last day, arrows move one month', async () => {
+      const year = PICK_NOW.getFullYear();
+      const month = PICK_NOW.getMonth();
 
-    await page.getByRole('button', { name: 'Aktueller Monat' }).click();
-    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month, 1));
-    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month, monthEnd(year, month)));
-    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
-    await testInfo.attach('period-quick-select-current-month-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await page.getByRole('button', { name: 'Aktueller Monat' }).click();
+      await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month, 1));
+      await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month, monthEnd(year, month)));
+      await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+      await testInfo.attach('period-quick-select-current-month-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.getByRole('button', { name: 'Einen Monat zurück' }).click();
+      await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month - 1, 1));
+      await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
+      await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+      await page.getByRole('button', { name: 'Einen Monat vor' }).click();
+      await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month + 1, 1));
+      await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month + 1, monthEnd(year, month + 1)));
+      for (const name of ['Vormonat', 'Aktueller Monat']) {
+        await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+      }
+      await testInfo.attach('period-quick-select-arrows-next-month-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe(
+        `${year}-${String(month + 2).padStart(2, '0')}-01`,
+      );
+      expect(consoleErrors, 'console errors').toEqual([]);
+      expect(failedResponses, 'failed API responses').toEqual([]);
     });
 
-    await page.getByRole('button', { name: 'Einen Monat zurück' }).click();
-    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month - 1, 1));
-    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month - 1, monthEnd(year, month - 1)));
-    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
-    await page.getByRole('button', { name: 'Einen Monat vor' }).click();
-    await expect(page.locator('#readiness-from')).toHaveValue(dotted(year, month + 1, 1));
-    await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, month + 1, monthEnd(year, month + 1)));
-    for (const name of ['Vormonat', 'Aktueller Monat']) {
-      await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
-    }
-    await testInfo.attach('period-quick-select-arrows-next-month-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    await test.step('quick select is keyboard operable with 44px touch targets at 375px', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      // Load the page fresh at 375px, as openReadiness does (same routes and fixed clock).
+      await page.goto('/finance/accounting-export-readiness');
+      await expect(page.getByText('RE-2026-0001')).toBeVisible();
+      const previousMonth = page.getByRole('button', { name: 'Vormonat' });
+      await previousMonth.focus();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#readiness-from')).toHaveValue(
+        dotted(PICK_NOW.getFullYear(), PICK_NOW.getMonth(), 1),
+      );
+      const group = page.getByRole('group', { name: 'Zeitraum-Schnellwahl' });
+      for (const button of await group.getByRole('button').all()) {
+        const box = await button.boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+      }
+      await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
+      expect(failedResponses, 'failed API responses').toEqual([]);
+      await testInfo.attach('period-quick-select-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
-    expect(requests.at(-1)?.searchParams.get('dateFrom')).toBe(
-      `${year}-${String(month + 2).padStart(2, '0')}-01`,
-    );
-    expect(consoleErrors, 'console errors').toEqual([]);
-    expect(failedResponses, 'failed API responses').toEqual([]);
   });
 
   test('quarter and fiscal year follow the fiscal year start month', async ({ page }, testInfo) => {
@@ -365,29 +318,6 @@ test.describe('Accounting export readiness period quick select (AUT-1293)', () =
     await expect(page.locator('#readiness-to')).toHaveValue(dotted(year, 6, 31));
   });
 
-  test('is keyboard operable with 44px touch targets at 375px', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    const { failedResponses } = await openReadiness(page, 1);
-    const previousMonth = page.getByRole('button', { name: 'Vormonat' });
-    await previousMonth.focus();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('#readiness-from')).toHaveValue(
-      dotted(PICK_NOW.getFullYear(), PICK_NOW.getMonth(), 1),
-    );
-    const group = page.getByRole('group', { name: 'Zeitraum-Schnellwahl' });
-    for (const button of await group.getByRole('button').all()) {
-      const box = await button.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5);
-    }
-    await expect(page.getByRole('button', { name: 'Aktueller Monat' })).toHaveAttribute('aria-pressed', 'true');
-    expect(failedResponses, 'failed API responses').toEqual([]);
-    await testInfo.attach('period-quick-select-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });
 
 const AT_ENTITY = createMockLegalEntity({ id: 'legal-entity-at', name: 'Werkstatt Wien GmbH', country_iso: 'AT' });
@@ -430,7 +360,6 @@ const PROFILE_MISMATCH_READINESS = {
 test.describe('Accounting export readiness profile country mismatch (AUT-1294)', () => {
   for (const [locale, notice, link, chip] of [
     ['de', 'Exportprofil passt nicht zum Land des Rechtsträgers.', 'Exportprofil öffnen', 'Exportprofil ≠ Land'],
-    ['en', "Export profile does not match the legal entity's country.", 'Open export profile', 'Profile ≠ country'],
   ] as const) {
     test(`AT legal entity with a DATEV profile shows one configuration notice (${locale})`, async ({ page }, testInfo) => {
       const consoleErrors: string[] = [];

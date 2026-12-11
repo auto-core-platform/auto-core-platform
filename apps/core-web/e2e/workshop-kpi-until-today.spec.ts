@@ -11,8 +11,8 @@ const row = {
 }
 const report = (from: string, to: string, effectiveTo: string) => ({
   data: [], totals: row,
-  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0 },
-  parts_turnover: { issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
+  meta: { from, to, effective_to: effectiveTo, timezone: 'Europe/Vienna', groupBy: 'mechanic', unassigned_mechanic_count: 0, unassigned_orders: [] },
+  parts_turnover: { issued_cost: '0.00', workshop_issued_cost: '0.00', counter_issued_cost: '0.00', average_stock_value: '0.00', turnover: null, unvalued_stock_item_count: 0, slow_movers: [] },
 })
 
 async function mockApi(page: Page, requests: URLSearchParams[]) {
@@ -24,7 +24,6 @@ async function mockApi(page: Page, requests: URLSearchParams[]) {
     return route.fulfill({ json: report(q.get('from')!, q.get('to')!, q.get('to')! > '2026-12-06' ? '2026-12-06' : q.get('to')!) })
   })
 }
-
 
 test.describe('AUT-1968: workshop KPIs up to today', () => {
   test('WHEN the dashboard opens on 06.12. THEN the card asks 01.-06.12. and compares with 01.-06.11.', async ({ page }, testInfo) => {

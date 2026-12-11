@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Customer } from '../api/types'
-import { useInvoiceEditor } from './useInvoiceEditor'
+import { invoiceEditorLineDiscount, useInvoiceEditor } from './useInvoiceEditor'
 
 function validEditor() {
   const hook = renderHook(() => useInvoiceEditor())
@@ -28,5 +28,32 @@ describe('useInvoiceEditor dates', () => {
     const hook = validEditor()
     act(() => hook.result.current.setDueDate(null))
     expect(hook.result.current.isValid).toBe(false)
+  })
+})
+
+describe('useInvoiceEditor line discount', () => {
+  const discounted = () => {
+    const hook = validEditor()
+    act(() => hook.result.current.updateItem(0, { quantity: 2, unit_price: 50, line_discount_type: 'PERCENTAGE', line_discount_value: 10 }))
+    return hook
+  }
+
+  it('nets the stored line discount in the totals', () => {
+    const hook = discounted()
+    expect(invoiceEditorLineDiscount(hook.result.current.items[0])).toBe(10)
+    expect(hook.result.current.totals.subtotal).toBe(90)
+  })
+
+  it('keeps the discount when only the quantity changes', () => {
+    const hook = discounted()
+    act(() => hook.result.current.updateItem(0, { quantity: 4 }))
+    expect(hook.result.current.totals.subtotal).toBe(180)
+  })
+
+  it('drops the discount of a free line once it is renamed', () => {
+    const hook = discounted()
+    act(() => hook.result.current.updateItem(0, { description: 'Anderer Name' }))
+    expect(hook.result.current.items[0].line_discount_value).toBeNull()
+    expect(hook.result.current.totals.subtotal).toBe(100)
   })
 })

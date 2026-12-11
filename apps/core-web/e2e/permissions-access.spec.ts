@@ -28,7 +28,7 @@ async function reconnect(page: Page) {
 }
 
 test.describe('AUT-866: permission driven shell', () => {
-  test('a SALES member sees only the permitted navigation', async ({ page }, testInfo) => {
+  test('a SALES member sees only the permitted navigation', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await asRole(page, 'SALES')
     // Tall enough that the whole sidebar, including the finance group, is in the picture.
     await page.setViewportSize({ width: 1366, height: 1500 })
@@ -44,7 +44,7 @@ test.describe('AUT-866: permission driven shell', () => {
     await testInfo.attach('permissions-sales-nav-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('a 403 refetches the permissions once and the stale record action disappears', async ({ page }, testInfo) => {
+  test('a 403 refetches the permissions once and the stale record action disappears', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     const creditNote = createMockCreditNote({ id: 'credit-note-403', originalInvoiceId: 'invoice-403', status: 'DRAFT' })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${creditNote.id}`), (route) => route.fulfill(json(creditNote)))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${creditNote.id}/void`), (route) =>
@@ -102,7 +102,7 @@ test.describe('AUT-866: permission driven shell', () => {
     await testInfo.attach('cmdk-parity-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('the view closes to the no-access state when access to the route is lost', async ({ page }, testInfo) => {
+  test('the view closes to the no-access state when access to the route is lost', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) =>
       route.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false } })),
     )
@@ -123,7 +123,7 @@ test.describe('AUT-866: permission driven shell', () => {
     ['de', 'Kein Zugriff'],
     ['en', 'No access'],
   ] as const) {
-    test(`a member without roles gets a compact no-access state (${locale}, 375px)`, async ({ page }, testInfo) => {
+    test(`a member without roles gets a compact no-access state (${locale}, 375px)`, { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       await withoutPermissions(page)
       await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
       await page.setViewportSize(PHONE)
@@ -140,7 +140,7 @@ test.describe('AUT-866: permission driven shell', () => {
     })
   }
 
-  test('a mechanic profile gets the mechanic shell on a phone', async ({ page }, testInfo) => {
+  test('a mechanic profile gets the mechanic shell on a phone', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await asRole(page, 'TECH')
     await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>

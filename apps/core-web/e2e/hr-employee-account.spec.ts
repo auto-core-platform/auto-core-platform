@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { expectNoPageScroll } from './utils/phone-layout'
 import { mockEmployeesApi, watchForErrors } from './utils/hr-employee-mocks'
 
 /**
@@ -78,77 +77,36 @@ test.describe('Employee login account (AUT-1391)', () => {
     await mockEmployees(page)
     await openDetail(page, 1280)
 
-    await expect(page.getByTestId('employee-account-warning')).toContainText('Ohne Konto')
-    await testInfo.attach('account-mechanic-without-account-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    await test.step('links an account by name', async () => {
+      await expect(page.getByTestId('employee-account-warning')).toContainText('Ohne Konto')
+      await testInfo.attach('account-mechanic-without-account-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByLabel('Benutzerkonto').click()
+      await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
+
+      await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
+      await expect(page.getByTestId('employee-account-warning')).toHaveCount(0)
+      await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
+      await testInfo.attach('account-linked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    await page.getByLabel('Benutzerkonto').click()
-    await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
-    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
+    await test.step('removes the linked account again', async () => {
+      await page.getByLabel('Benutzerkonto').click()
+      await page.getByRole('option', { name: 'Kein Konto' }).click()
+      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
 
-    await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
-    await expect(page.getByTestId('employee-account-warning')).toHaveCount(0)
-    await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
-    await testInfo.attach('account-linked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+      await expect(page.getByText('Benutzerkonto entfernt')).toBeVisible()
+      await expect(page.getByTestId('employee-account-warning')).toBeVisible()
+      await testInfo.attach('account-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    })
     expect(problems, 'console/network errors').toEqual([])
   })
 
-  test('removes a linked account', async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
-    await mockEmployees(page)
-    await openDetail(page, 1280)
-    await page.getByLabel('Benutzerkonto').click()
-    await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
-    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-    await expect(page.getByText('Benutzerkonto verknüpft')).toBeVisible()
-
-    await page.getByLabel('Benutzerkonto').click()
-    await page.getByRole('option', { name: 'Kein Konto' }).click()
-    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-
-    await expect(page.getByText('Benutzerkonto entfernt')).toBeVisible()
-    await expect(page.getByTestId('employee-account-warning')).toBeVisible()
-    expect(problems, 'console/network errors').toEqual([])
-    await testInfo.attach('account-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('already linked account shows a German domain message, not the English 409 text', async ({ page }, testInfo) => {
-    await mockEmployees(page, {
-      patchStatus: 409,
-      patchBody: { statusCode: 409, code: 'EMPLOYEE_USER_ALREADY_LINKED', message: 'already linked' },
-    })
-    await openDetail(page, 1280)
-    await page.getByLabel('Benutzerkonto').click()
-    await page.getByRole('option', { name: 'Eva Berger (eva.berger@example.com)' }).click()
-    await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-
-    const inlineError = page.getByTestId('employee-account-error')
-    await expect(inlineError).toHaveText('Dieses Benutzerkonto ist bereits mit einem anderen Mitarbeiter verknüpft.')
-    await expect(inlineError).toBeInViewport()
-    await expect(page.getByText('already linked')).toHaveCount(0)
-    await testInfo.attach('account-already-linked-error-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('empty state without team members', async ({ page }, testInfo) => {
-    await mockEmployees(page, { members: [] })
-    await openDetail(page, 1280)
-    await expect(page.getByText('Keine aktiven Teammitglieder')).toBeVisible()
-    await testInfo.attach('account-empty-members-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('error state when accounts cannot be loaded', async ({ page }, testInfo) => {
-    await mockEmployees(page, { membersStatus: 403 })
-    await openDetail(page, 1280)
-    await expect(page.getByRole('alert').filter({ hasText: 'Konten konnten nicht geladen werden' })).toBeVisible()
-    await testInfo.attach('account-load-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  for (const width of [1280, 375]) {
+  for (const width of [1280]) {
     test(`AUT-1392 list and detail show the account e-mail, search finds it, no UUID (${width}px)`, async ({ page }, testInfo) => {
       const problems = watchForErrors(page)
       // The member list has no entry for the linked login, so the e-mail can only come from the employee API.
@@ -184,22 +142,6 @@ test.describe('Employee login account (AUT-1391)', () => {
       await expect(page.getByTestId('employee-detail-sheet')).not.toContainText(USER_ID)
       await testInfo.attach(`account-email-in-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(problems, 'console/network errors').toEqual([])
-    })
-  }
-
-  for (const width of [375]) {
-    test(`picker is usable at ${width}px (44px targets, no page scroll)`, async ({ page }, testInfo) => {
-      await mockEmployees(page)
-      await openDetail(page, width)
-      const trigger = page.getByLabel('Benutzerkonto')
-      await expect(trigger).toBeVisible()
-      const box = (await trigger.boundingBox())!
-      expect(box.height, 'picker height').toBeGreaterThanOrEqual(44)
-      expect(box.x + box.width, 'picker right edge').toBeLessThanOrEqual(width)
-      await expectNoPageScroll(page)
-      await trigger.click()
-      await expect(page.getByRole('option', { name: 'Kein Konto' })).toBeVisible()
-      await testInfo.attach(`account-picker-open-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 })

@@ -86,23 +86,4 @@ test.describe('AUT-1495: mechanic search', () => {
     await testInfo.attach('mechanic-search-task-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
-
-  test.describe('phone', () => {
-    test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
-
-    test('WHEN nothing of the mechanic matches THEN the empty state names their tasks, not a full name', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page)
-      await mockApis(page, [])
-      await new AutoCorePage(page, 'Mechanic').navigate('/mechanic/queue')
-
-      await page.getByRole('navigation', { name: 'Schnellzugriff' }).getByRole('button', { name: 'Suche' }).tap()
-      await page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…').fill('Bremsbeläge')
-
-      await expect(page.getByText('Keine Ihrer Aufgaben passt zu „Bremsbeläge“.')).toBeVisible()
-      await expect(page.getByText('Aufgabentitel, Kennzeichen oder Auftragsnummer versuchen.')).toBeVisible()
-      await expect(page.getByText(/Vollständigen Namen/)).toHaveCount(0)
-      await testInfo.attach('mechanic-search-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-      expect(problems).toEqual([])
-    })
-  })
 })

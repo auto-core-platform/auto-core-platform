@@ -117,26 +117,31 @@ for (const viewport of VIEWPORTS) {
     test('posting with a difference asks first and sends the acknowledgement', async ({ page }, testInfo) => {
       const flowErrors = trackFlowErrors(page);
       const { posted } = await openDraft(page, '140.00');
-      await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click();
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog).toContainText('6,80');
-      await expect(dialog.getByRole('button', { name: DE_FINANCE.purchaseBills.form.postAnyway })).toBeVisible();
-      expect(posted).toHaveLength(0);
-      await attach(page, testInfo, `post-difference-confirm-de-${viewport.width}`);
 
-      await dialog.getByRole('button', { name: DE_FINANCE.purchaseBills.form.postAnyway }).click();
-      await expect.poll(() => posted.length).toBe(1);
-      expect(posted[0]).toEqual({ acknowledgeTotalDifference: true });
-      expect(flowErrors.failedResponses).toEqual([]);
-      expect(flowErrors.consoleErrors).toEqual([]);
-    });
+      await test.step('post asks first when the totals differ', async () => {
+        await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click();
+        await expect(dialog).toContainText('6,80');
+        await expect(dialog.getByRole('button', { name: DE_FINANCE.purchaseBills.form.postAnyway })).toBeVisible();
+        expect(posted).toHaveLength(0);
+        await attach(page, testInfo, `post-difference-confirm-de-${viewport.width}`);
+      });
 
-    test('cancelling the difference confirmation posts nothing', async ({ page }) => {
-      const { posted } = await openDraft(page, '140.00');
-      await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click();
-      await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.cancel }).click();
-      await expect(page.getByRole('alertdialog')).toHaveCount(0);
-      expect(posted).toHaveLength(0);
+      await test.step('cancel closes the confirmation without posting', async () => {
+        await dialog.getByRole('button', { name: DE_FINANCE.actions.cancel }).click();
+        await expect(page.getByRole('alertdialog')).toHaveCount(0);
+        expect(posted).toHaveLength(0);
+      });
+
+      await test.step('post anyway sends the acknowledgement', async () => {
+        await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click();
+        await expect(dialog).toContainText('6,80');
+        await dialog.getByRole('button', { name: DE_FINANCE.purchaseBills.form.postAnyway }).click();
+        await expect.poll(() => posted.length).toBe(1);
+        expect(posted[0]).toEqual({ acknowledgeTotalDifference: true });
+        expect(flowErrors.failedResponses).toEqual([]);
+        expect(flowErrors.consoleErrors).toEqual([]);
+      });
     });
 
     test('backend mismatch rejection shows the error and keeps the draft', async ({ page }, testInfo) => {

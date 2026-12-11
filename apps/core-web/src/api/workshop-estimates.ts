@@ -7,6 +7,7 @@ import { throwHttpError } from '@/lib/error-utils'
 export type WorkshopEstimate = components['schemas']['WorkshopEstimateResponseDto']
 export type WorkshopEstimateVersionSummary = components['schemas']['WorkshopEstimateVersionSummaryDto']
 export type WorkshopEstimateVersionDetail = components['schemas']['WorkshopEstimateVersionDetailDto']
+export type WorkshopEstimatePreview = components['schemas']['WorkshopEstimatePreviewDto']
 export type WorkshopEstimateOverrunWarning = components['schemas']['WorkshopEstimateOverrunWarningDto']
 export type WorkshopEstimateStatus = WorkshopEstimateVersionSummary['status']
 export type WorkshopEstimateListRow = components['schemas']['WorkshopEstimateListRowDto']
@@ -19,6 +20,8 @@ export type WorkshopEstimateListFilters = {
   /** Site-local days as YYYY-MM-DD; the API needs both or none. */
   sentFrom?: string
   sentTo?: string
+  /** Only approved estimates over the overrun threshold whose customer was not informed. */
+  deviating?: 'true'
 }
 
 const ESTIMATE_LIST_PAGE_SIZE = 25
@@ -74,6 +77,12 @@ export async function fetchWorkshopEstimateListPage(
 
 export function workshopEstimatePdfPath(versionId: string): string {
   return `${WORKSHOP_API}/estimates/${versionId}/pdf`
+}
+
+/** The unsent draft as the customer will see it: watermarked HTML for a sandboxed frame. Nothing is stored. */
+export async function fetchWorkshopEstimatePreview(versionId: string): Promise<WorkshopEstimatePreview> {
+  const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/preview`)
+  return readJson<WorkshopEstimatePreview>(response, 'Vorschau konnte nicht erstellt werden.')
 }
 
 /** Polling check for the async PDF: the safe error text of the last render, or null. */

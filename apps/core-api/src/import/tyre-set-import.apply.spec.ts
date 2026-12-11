@@ -20,19 +20,31 @@ function makeTx(overrides: Record<string, unknown> = {}) {
       return [];
     },
     customer: {
-      findFirst: async ({ where }: { where: { id: string; tenant_id: string } }) =>
+      findFirst: async ({
+        where,
+      }: {
+        where: { id: string; tenant_id: string };
+      }) =>
         where.tenant_id === 'tenant-a' && where.id === 'cust-1'
           ? { id: 'cust-1' }
           : null,
     },
     vehicle: {
-      findFirst: async ({ where }: { where: { id: string; tenant_id: string } }) =>
+      findFirst: async ({
+        where,
+      }: {
+        where: { id: string; tenant_id: string };
+      }) =>
         where.tenant_id === 'tenant-a' && where.id === 'veh-1'
           ? { id: 'veh-1', customer_id: 'cust-1' }
           : null,
     },
     site: {
-      findFirst: async ({ where }: { where: { id: string; tenant_id: string } }) => {
+      findFirst: async ({
+        where,
+      }: {
+        where: { id: string; tenant_id: string };
+      }) => {
         steps.push('site-active-check');
         return where.tenant_id === 'tenant-a' && where.id === 'site-1'
           ? { id: 'site-1' }
@@ -40,7 +52,11 @@ function makeTx(overrides: Record<string, unknown> = {}) {
       },
     },
     storageLocation: {
-      findFirst: async ({ where }: { where: { id: string; tenant_id: string; site_id: string } }) =>
+      findFirst: async ({
+        where,
+      }: {
+        where: { id: string; tenant_id: string; site_id: string };
+      }) =>
         where.tenant_id === 'tenant-a' &&
         where.site_id === 'site-1' &&
         where.id === 'loc-1'
@@ -77,7 +93,11 @@ function makeTx(overrides: Record<string, unknown> = {}) {
       },
     },
     auditLog: {
-      create: async ({ data }: { data: Prisma.AuditLogUncheckedCreateInput }) => {
+      create: async ({
+        data,
+      }: {
+        data: Prisma.AuditLogUncheckedCreateInput;
+      }) => {
         writtenAudits.push(data);
         return data;
       },

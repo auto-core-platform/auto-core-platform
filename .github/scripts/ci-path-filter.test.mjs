@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { ALL_TRUE_OUTPUTS, classifyChangedPaths, runCiPathFilterCli } from './ci-path-filter.mjs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { ALL_TRUE_OUTPUTS, classifyChangedPaths, planUiSmoke, runCiPathFilterCli } from './ci-path-filter.mjs'
 
 test('frontend-only PR skips backend, docker, and infra while keeping frontend and api_contract_code', () => {
   assert.deepEqual(
@@ -93,4 +96,66 @@ test('non-pull_request events always enable all jobs', () => {
     { changedPaths: ['README.md'] },
   )
   assert.deepEqual(outputs, ALL_TRUE_OUTPUTS)
+})
+
+test('golden-tag guard and the full UI workflow count as frontend', () => {
+  for (const file of ['tools/check-golden-tags.mjs', 'tools/golden-tags-lib.mjs', '.github/workflows/ui-e2e-full.yaml']) {
+    assert.deepEqual(classifyChangedPaths([file]), { ...classifyChangedPaths(['apps/core-web/src/main.tsx']) }, file)
+  }
+})
+
+test('UI smoke runs the full suite outside pull requests', () => {
+  for (const eventName of ['push', 'merge_group', 'workflow_dispatch']) {
+    assert.deepEqual(planUiSmoke(eventName, ['apps/core-web/e2e/a.spec.ts']), {
+      ui_smoke_mode: 'full',
+      ui_smoke_shards: '[1,2,3,4,5,6]',
+      ui_smoke_changed_specs: '',
+    })
+  }
+})
+
+test('UI smoke on a pull request lists the changed UI specs, without visual and full-stack specs', () => {
+  assert.deepEqual(
+    planUiSmoke('pull_request', [
+      'apps/core-web/e2e/nested/b.spec.ts',
+      'apps/core-web/e2e/a.spec.ts',
+      'apps/core-web/e2e/visual/pages.visual.spec.ts',
+      'apps/core-web/e2e/utils/mock-factories.ts',
+      'apps/core-web/e2e-fullstack/flow.spec.ts',
+      'apps/core-web/src/main.tsx',
+    ]),
+    { ui_smoke_mode: 'pr', ui_smoke_shards: '[1,2]', ui_smoke_changed_specs: 'e2e/a.spec.ts e2e/nested/b.spec.ts' },
+  )
+  assert.equal(planUiSmoke('pull_request', ['README.md']).ui_smoke_changed_specs, '')
+})
+
+test('UI smoke adds PR shards for heavy changed specs, up to the full run', () => {
+  const spec = (name) => `apps/core-web/e2e/${name}.spec.ts`
+  const weights = { 'e2e/light.spec.ts': 50, 'e2e/heavy.spec.ts': 900, 'e2e/huge.spec.ts': 5000 }
+  // 520 s base + 50 s -> 2 shards (the minimum)
+  assert.equal(planUiSmoke('pull_request', [spec('light')], weights).ui_smoke_shards, '[1,2]')
+  // 520 + 900 = 1420 s -> 3 shards of at most 600 s
+  assert.equal(planUiSmoke('pull_request', [spec('heavy')], weights).ui_smoke_shards, '[1,2,3]')
+  // capped at the full run's 6 shards
+  assert.equal(planUiSmoke('pull_request', [spec('huge')], weights).ui_smoke_shards, '[1,2,3,4,5,6]')
+  // a spec without a weight counts with the 15 s default
+  assert.equal(planUiSmoke('pull_request', [spec('new')], {}).ui_smoke_shards, '[1,2]')
+})
+
+test('the CLI writes the domain and UI smoke outputs to GITHUB_OUTPUT', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'ci-path-filter-'))
+  try {
+    const outputFile = path.join(dir, 'output')
+    runCiPathFilterCli(
+      { GITHUB_EVENT_NAME: 'pull_request', GITHUB_OUTPUT: outputFile },
+      { changedPaths: ['apps/core-web/e2e/a.spec.ts'], fileWeights: {} },
+    )
+    const lines = readFileSync(outputFile, 'utf8').trim().split('\n')
+    assert.ok(lines.includes('frontend=true'))
+    assert.ok(lines.includes('ui_smoke_mode=pr'))
+    assert.ok(lines.includes('ui_smoke_shards=[1,2]'))
+    assert.ok(lines.includes('ui_smoke_changed_specs=e2e/a.spec.ts'))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

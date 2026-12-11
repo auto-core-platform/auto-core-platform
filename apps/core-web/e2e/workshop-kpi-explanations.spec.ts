@@ -42,13 +42,13 @@ test.describe('AUT-1985: KPI explanations', () => {
     await testInfo.attach('aut1985-kpi-description-renamed-column-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN keyboard focus reaches the Auslastung info icon THEN the formula shows (375)', async ({ page }, testInfo) => {
+  test('WHEN keyboard focus reaches the Auslastung tile info icon THEN the formula shows (375)', async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width: 375, height: 900 })
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 
-    const hint = page.getByTestId('kpi-hint-utilisation')
+    const hint = page.getByTestId('kpi-tile-utilisation-hint')
     await hint.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('dialog', { name: /Erklärung: Auslastung/ })).toContainText('gestempelte Zeit ÷ verfügbare Zeit')
@@ -57,11 +57,15 @@ test.describe('AUT-1985: KPI explanations', () => {
     await testInfo.attach('aut1985-kpi-utilisation-formula-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the Leistungsgrad and Lagerumschlag hints are opened THEN formulas show (1280)', async ({ page }, testInfo) => {
+  test('WHEN the table column hints are opened THEN Auslastung, Leistungsgrad and Lagerumschlag formulas show (1280)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/reports/kpis')
 
+    await page.getByTestId('kpi-hint-utilisation').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('dialog', { name: /Erklärung: Auslastung/ })).toContainText('gestempelte Zeit ÷ verfügbare Zeit')
+    await page.keyboard.press('Escape')
     await page.getByTestId('kpi-hint-productivity').click()
     await expect(page.getByText('Leistungsgrad = fakturierte Stunden ÷ gestempelte Zeit.')).toBeVisible()
     await testInfo.attach('aut1985-kpi-productivity-formula-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

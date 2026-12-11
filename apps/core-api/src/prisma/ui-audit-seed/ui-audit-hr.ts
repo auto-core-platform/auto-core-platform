@@ -3,8 +3,22 @@ import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
 import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
 import { service, type UiAuditSeedContext } from './ui-audit-context.js';
-import { seedPunchInstant, viennaDate } from './ui-audit-dates.js';
+import {
+  seedPunchInstant,
+  viennaDate,
+  weekdayRange,
+} from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
+
+type LeaveBookingSpec = {
+  key: string;
+  employeeId: string;
+  /** Day offsets from today (Vienna), see `weekdayRange`. */
+  from: number;
+  to: number;
+  note: string;
+  cancel?: boolean;
+};
 
 type Punch = {
   type: AttendanceEventType;
@@ -33,26 +47,24 @@ export async function seedUiAuditHr(
 
   await ensureWorkSchedules(ctx, employees);
   const leave = service(ctx, HrLeaveService);
-  const bookings = [
+  const bookings: LeaveBookingSpec[] = [
     {
       key: 'UIA-UR-01',
       employeeId: master.mechanicEmployeeId,
-      from: 14,
-      to: 18,
+      ...weekdayRange(14, 5),
       note: 'Sommerurlaub Kroatien',
     },
     {
       key: 'UIA-UR-02',
       employeeId: master.advisorEmployeeId,
-      from: -21,
-      to: -19,
+      ...weekdayRange(-21, 3),
       note: 'Zeitausgleich',
     },
     {
       key: 'UIA-UR-03',
       employeeId: master.advisorEmployeeId,
-      from: 30,
-      to: 31,
+      // Three weekdays: a weekend-only or holiday-only range has no chargeable minutes (AUT-2273).
+      ...weekdayRange(30, 3),
       note: 'Hochzeit Schwester',
       cancel: true,
     },

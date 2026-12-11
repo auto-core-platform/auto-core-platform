@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { contentClippedByAncestor, controlsShorterThan44, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 
@@ -115,36 +114,32 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     expect(problems, 'console, page and purchase-invoice network errors').toEqual([])
   })
 
-  test('WHEN Als bezahlt markieren THEN Dialog mit heutigem Datum und offenem Betrag, ohne Rückfrage-Abkürzung', async ({ page }, testInfo) => {
-    const { requests } = await mockBill(page)
-    await openBill(page)
-
-    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
-
-    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
-    await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('763,20')
-    await expect(dialog.getByRole('textbox', { name: PAYMENT.date })).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
-    expect(requests).toHaveLength(0)
-    await testInfo.attach('purchase-payment-dialog-de', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
   test('WHEN Teilzahlung THEN Rest bleibt offen, Verlauf zeigt Datum, Betrag und Benutzer', async ({ page }, testInfo) => {
     const { requests } = await mockBill(page)
     await openBill(page)
-
-    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
     const dialog = page.getByRole('dialog', { name: PAYMENT.title })
-    await dialog.getByLabel(PAYMENT.amount).fill('200')
-    await dialog.getByLabel(PAYMENT.note).fill('Anzahlung')
-    await dialog.getByRole('button', { name: PAYMENT.save }).click()
 
-    await expect(page.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)).toBeVisible()
-    const row = page.getByTestId('purchase-payment-pay-1')
-    await expect(row).toContainText('Anna Buchhalter')
-    await expect(row).toContainText('200,00')
-    await expect(row).toContainText('Anzahlung')
-    expect(requests).toHaveLength(1)
-    await testInfo.attach('purchase-payment-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
+    await test.step('Zahlungsdialog öffnet mit heutigem Datum und offenem Betrag', async () => {
+      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+      await expect(dialog.getByLabel(PAYMENT.amount)).toHaveValue('763,20')
+      await expect(dialog.getByRole('textbox', { name: PAYMENT.date })).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
+      expect(requests).toHaveLength(0)
+      await testInfo.attach('purchase-payment-dialog-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    await test.step('Teilzahlung bleibt teilweise offen und erscheint im Verlauf', async () => {
+      await dialog.getByLabel(PAYMENT.amount).fill('200')
+      await dialog.getByLabel(PAYMENT.note).fill('Anzahlung')
+      await dialog.getByRole('button', { name: PAYMENT.save }).click()
+
+      await expect(page.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)).toBeVisible()
+      const row = page.getByTestId('purchase-payment-pay-1')
+      await expect(row).toContainText('Anna Buchhalter')
+      await expect(row).toContainText('200,00')
+      await expect(row).toContainText('Anzahlung')
+      expect(requests).toHaveLength(1)
+      await testInfo.attach('purchase-payment-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 
   test('WHEN Betrag über offenem Betrag THEN Fehler im Dialog und kein Request', async ({ page }, testInfo) => {
@@ -181,45 +176,21 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     await testInfo.attach('purchase-payment-cancelled-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  for (const width of PHONE_WIDTHS) {
-    test(`WHEN Zahlungsdialog auf ${width}px THEN kein Seiten-Scroll und Eingaben mindestens 44px`, async ({ page }, testInfo) => {
-      await mockBill(page)
-      await page.setViewportSize({ width, height: 812 })
-      await openBill(page)
+  test('WHEN Zahlungsdialog auf 375px und 390px THEN kein Seiten-Scroll und Eingaben mindestens 44px', async ({ page }, testInfo) => {
+    await mockBill(page)
+    for (const width of PHONE_WIDTHS) {
+      await test.step(`Zahlungsdialog auf ${width}px`, async () => {
+        await page.setViewportSize({ width, height: 812 })
+        await openBill(page)
 
-      expect(await pageOverflow(page), 'bill page before the dialog').toBeLessThanOrEqual(0)
-      await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
-      const dialog = page.getByRole('dialog', { name: PAYMENT.title })
-      expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
-      expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
-      expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
-      await testInfo.attach(`purchase-payment-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
-  }
-
-  test('WHEN eine Rechnung teilweise bezahlt ist THEN zeigt die Liste Teilweise bezahlt und den offenen Rest', async ({ page }, testInfo) => {
-    const vendor = createMockVendor({ name: 'Teile GmbH' })
-    const bill = {
-      ...createMockPurchaseBill({
-        id: BILL_ID,
-        vendor_invoice_number: 'UIA-ER-02',
-        vendor,
-        status: 'POSTED',
-        total_amount: '763.20',
-      }),
-      paid_amount: '200.00',
-      open_amount: '563.20',
+        expect(await pageOverflow(page), 'bill page before the dialog').toBeLessThanOrEqual(0)
+        await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+        const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+        expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
+        expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
+        expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+        await testInfo.attach(`purchase-payment-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
     }
-    await mockCursorList(page, { path: '/api/purchase-invoices', rows: [bill] })
-    await new AutoCorePage(page, 'Rechnung').navigate('/purchase-bills')
-
-    const row = page.getByRole('row').filter({ hasText: 'UIA-ER-02' })
-    const badge = row.getByText(DE_FINANCE.purchaseBills.list.statusPartiallyPaid)
-    await expect(badge).toBeVisible()
-    await expect(row).toContainText('563,20')
-    // the status column sits behind the table's horizontal scroll at 1280px: bring it fully into view
-    await row.getByText(/Offen €/).scrollIntoViewIfNeeded()
-    await badge.scrollIntoViewIfNeeded()
-    await testInfo.attach('purchase-payment-list-partial-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

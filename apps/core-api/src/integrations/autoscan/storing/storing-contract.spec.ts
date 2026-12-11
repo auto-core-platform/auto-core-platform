@@ -101,6 +101,7 @@ describe('article storing responses conform to the WSDL types (AUT-1194)', () =>
       resultOf(xml, 'PutArticleIntoStorageForLineItem'),
       'PutArticleIntoStorageForLineItemResponse',
     );
+    expect(xml).not.toContain('<LotTracking>');
   });
 
   it('PutArticlesIntoStorages carries the response base only', () => {

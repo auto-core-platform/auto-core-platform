@@ -6266,7 +6266,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "INTAKE",
           "IN_PROGRESS",
           "COMPLETED",
-          "INVOICED"
+          "INVOICED",
+          "CANCELLED"
         ]
       },
       "purpose": {
@@ -8360,7 +8361,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "INTAKE",
                 "IN_PROGRESS",
                 "COMPLETED",
-                "INVOICED"
+                "INVOICED",
+                "CANCELLED"
               ]
             },
             "purpose": {
@@ -16586,7 +16588,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "INTAKE",
           "IN_PROGRESS",
           "COMPLETED",
-          "INVOICED"
+          "INVOICED",
+          "CANCELLED"
         ]
       },
       "purpose": {
@@ -19714,7 +19717,8 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "INTAKE",
                 "IN_PROGRESS",
                 "COMPLETED",
-                "INVOICED"
+                "INVOICED",
+                "CANCELLED"
               ]
             },
             "purpose": {

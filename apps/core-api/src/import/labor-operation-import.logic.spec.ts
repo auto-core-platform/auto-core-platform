@@ -53,7 +53,12 @@ const existingWithFitment = {
 describe('labor-operation-import.logic', () => {
   it('requires external_id and code', () => {
     const result = normalizeLaborOperationRow(
-      { 'AW-Code': 'AW1', Beschreibung: 'Oil change', AW: '1,0', Stundensatz: '80' },
+      {
+        'AW-Code': 'AW1',
+        Beschreibung: 'Oil change',
+        AW: '1,0',
+        Stundensatz: '80',
+      },
       mapping,
       emptyContext(),
     );
@@ -65,11 +70,15 @@ describe('labor-operation-import.logic', () => {
 
   it('warns when category name is unknown', () => {
     const warnings: ImportRowIssue[] = [];
-    const categoryId = resolveLaborCategoryId('Unknown', emptyContext(), warnings);
-    expect(categoryId).toBeNull();
-    expect(warnings.some((warning) => warning.code === 'LABOR_CATEGORY_UNKNOWN')).toBe(
-      true,
+    const categoryId = resolveLaborCategoryId(
+      'Unknown',
+      emptyContext(),
+      warnings,
     );
+    expect(categoryId).toBeNull();
+    expect(
+      warnings.some((warning) => warning.code === 'LABOR_CATEGORY_UNKNOWN'),
+    ).toBe(true);
   });
 
   it('warns on invalid fitment year without treating the row as changed', () => {
@@ -83,9 +92,7 @@ describe('labor-operation-import.logic', () => {
       category_id: 'cat-1',
       fitment: { make: 'VW', model: 'Golf' },
     };
-    expect(
-      laborRecordsEqual(existingWithFitment, payload, false),
-    ).toBe(true);
+    expect(laborRecordsEqual(existingWithFitment, payload, false)).toBe(true);
   });
 
   it('plans CREATE for a new labor operation', () => {
@@ -113,7 +120,10 @@ describe('labor-operation-import.logic', () => {
     );
     expect(planned.action).toBe(ImportRowAction.CREATE);
     expect(planned.normalized?.category_id).toBe('cat-1');
-    expect(planned.normalized?.fitment).toMatchObject({ make: 'VW', model: 'Golf' });
+    expect(planned.normalized?.fitment).toMatchObject({
+      make: 'VW',
+      model: 'Golf',
+    });
   });
 
   it('plans SKIP when an existing fitment row is unchanged', () => {
@@ -195,7 +205,9 @@ describe('labor-operation-import.logic', () => {
     const planned = planLaborOperationDryRunRow(2, row, context, {}, []);
     expect(planned.action).toBe(ImportRowAction.ERROR);
     expect(
-      planned.errors.some((error) => error.code === 'IMPORT_DUPLICATE_CODE_IN_FILE'),
+      planned.errors.some(
+        (error) => error.code === 'IMPORT_DUPLICATE_CODE_IN_FILE',
+      ),
     ).toBe(true);
   });
 

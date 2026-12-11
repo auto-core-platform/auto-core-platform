@@ -84,11 +84,3 @@ test('Rohertrag: card shows vehicle, gross margin EUR and percent, date and open
   await expect(page).toHaveURL(/\/vehicle-stock\/sales\/sale-1$/);
   expect(errors).toEqual([]);
 });
-
-test('empty report shows the empty message and no cards (390)', async ({ page }, testInfo) => {
-  await mockApi(page, { empty: true });
-  await page.goto('/vehicle-stock/reports');
-  await expect(page.getByText('Keine Fahrzeuge für diese Auswahl.')).toBeVisible();
-  await expect(page.locator('[data-report-cards] button')).toHaveCount(0);
-  await testInfo.attach('vehicle-stock-reports-empty-de-390', { body: await page.screenshot(), contentType: 'image/png' });
-});

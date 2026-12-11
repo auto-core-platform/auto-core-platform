@@ -24,6 +24,8 @@
     "i18n:check:test": "node --test tools/i18n-check.test.mjs",
     "spec-quality:check": "node tools/check-spec-quality.mjs",
     "spec-quality:check:test": "node --test tools/spec-quality.test.mjs",
+    "golden-tags:check": "node tools/check-golden-tags.mjs",
+    "golden-tags:check:test": "node --test tools/golden-tags.test.mjs",
     "e2e-dates:check": "node tools/check-e2e-date-literals.mjs",
     "e2e-dates:check:test": "node --test tools/e2e-date-literals.test.mjs",
     "e2e-dates:baseline": "node tools/check-e2e-date-literals.mjs --update-baseline",

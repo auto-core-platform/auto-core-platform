@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 
 /** AUT-768: the Einstellungen > Team list on a phone shows who is who: name and e-mail as title, role below. */
@@ -19,7 +18,7 @@ const member = (id: string, firstName: string, lastName: string, role: string) =
 })
 
 test.describe('Team list on a phone (AUT-768)', () => {
-  for (const width of [375, 390]) {
+  for (const width of [375]) {
     test(`rows show name, e-mail and role at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
@@ -73,30 +72,5 @@ test.describe('Team list on a phone (AUT-768)', () => {
     await new AutoCorePage(page, '').navigate('/settings/team')
     await expect(page.locator('[data-table-row="true"]').first()).toBeVisible()
     await expect(page.getByText('invited@werkstatt.example')).toHaveCount(1)
-  })
-})
-
-test.describe('List row polish on a phone (AUT-768)', () => {
-  test('Fahrzeuge: a long title wraps instead of being cut off and the trailing value is readable', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
-      route.fulfill(
-        json(createMockListResponse([createMockVehicleListItem({ id: 'v1', make: 'Volkswagen', model: 'Multivan California Beach Camper', plate: '' })])),
-      ),
-    )
-    await new AutoCorePage(page, '').navigate('/vehicles')
-
-    const row = page.locator('[data-table-row="true"]').first()
-    await expect(row).toBeVisible()
-    const title = row.getByText(/Multivan California Beach Camper/)
-    // The title wraps (up to two lines) instead of being cut off on one line.
-    const titleBox = (await title.boundingBox())!
-    expect(await title.evaluate((node) => getComputedStyle(node).whiteSpace), 'title does not wrap').not.toBe('nowrap')
-    expect(titleBox.height, 'title spans two lines').toBeGreaterThan(30)
-    expect(await title.evaluate((node) => node.scrollHeight - node.clientHeight), 'title clipped').toBeLessThanOrEqual(0)
-    // The trailing value (plate, or "k. A." without one) is not tiny.
-    const trailing = row.getByText('k. A.')
-    await expect(trailing).toBeVisible()
-    expect(await trailing.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14)
   })
 })

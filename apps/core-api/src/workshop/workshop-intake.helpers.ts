@@ -8,3 +8,4 @@ export * from './workshop-intake-create.helpers.js';
 export * from './workshop-intake-retarget.helpers.js';
 export * from './workshop-intake-update.helpers.js';
 export * from './workshop-order-notes-undo.helpers.js';
+export * from './workshop-order-cancel.helpers.js';

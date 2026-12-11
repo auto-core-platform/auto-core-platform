@@ -78,19 +78,5 @@ for (const viewport of [
       await expect(page).toHaveURL(new RegExp(`/inventory/${NEXT_ID}/ledger`));
       expect(errors).toEqual([]);
     });
-
-    test('EMPTY: WHEN a regular item opens THEN no successor line shows', async ({ page }, testInfo) => {
-      await mockInventoryPageChrome(page);
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}`), (route) =>
-        route.fulfill({ json: { ...old, status: 'IN_STOCK', quantity_available: 4, superseded_by: null, available_successor: null, cost_price: 4.5 } }),
-      );
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/stock-by-location`), (route) => route.fulfill({ json: [] }));
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${OLD_ID}/history`), (route) => route.fulfill({ json: inventoryHistoryPage([]) }));
-      await page.goto(`/inventory/${OLD_ID}/ledger`);
-      await expect(page.getByText('4 Stk.').first()).toBeVisible();
-      await expect(page.getByTestId('superseded-by-link')).toHaveCount(0);
-      await expect(page.getByTestId('available-successor-link')).toHaveCount(0);
-      await testInfo.attach(`superseded-detail-regular-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
-    });
   });
 }

@@ -47,7 +47,7 @@ for (const viewport of [
       expect(problems).toEqual([]);
     });
 
-    test("typing the tenant name enables deactivation, then reactivation is possible", async ({ page }, testInfo) => {
+    test("typing the tenant name enables deactivation, then reactivation is possible", { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const tenant = createPlatformMockTenant({ id: "t1", name: "Default Workshop", slug: "default-workshop", memberCount: 5 });
       const problems = watchForErrors(page);
       const { patches } = await mockTenants(page, [tenant]);

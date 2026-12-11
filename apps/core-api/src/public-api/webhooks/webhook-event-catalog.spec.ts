@@ -4,11 +4,14 @@ import {
 } from './webhook-event-catalog.js';
 
 describe('unknownWebhookEventTypes', () => {
-  it('lists the three domain event types', () => {
+  it('lists every domain event type', () => {
     expect(WEBHOOK_EVENT_TYPES).toEqual([
       'workshop_order.scheduled.v1',
       'workshop_estimate.decided.v1',
       'workshop_order.ready.v1',
+      'workshop_order.status_changed.v1',
+      'workshop_order.rescheduled.v1',
+      'workshop_order.cancelled.v1',
     ]);
   });
 

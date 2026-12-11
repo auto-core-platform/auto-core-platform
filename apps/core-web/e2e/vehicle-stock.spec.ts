@@ -152,84 +152,92 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
 
     test('WHEN the viewport is 375px THEN the cards virtualize with variable heights and stay at least 44px tappable', async ({ page }, testInfo) => {
       const requests = await mockCursorList(page, { path: '/api/vehicle-stock', rows: stockRows });
-      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock?filter_stock_status=IN_STOCK');
 
-      const cards = page.locator('li[data-table-row="true"]');
-      await expect(cards.first()).toBeVisible();
-      await expect(page.locator('table')).toHaveCount(0);
+      await test.step('cards virtualize with variable heights and stay at least 44px tappable', async () => {
+        await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock?filter_stock_status=IN_STOCK');
 
-      // 50 rows are loaded; only the cards around the viewport are in the DOM.
-      const initialRendered = await cards.count();
-      expect(initialRendered).toBeGreaterThan(3);
-      expect(initialRendered).toBeLessThan(50);
+        const cards = page.locator('li[data-table-row="true"]');
+        await expect(cards.first()).toBeVisible();
+        await expect(page.locator('table')).toHaveCount(0);
 
-      // The status select is the only way to reach the infinite list: it is a touch target too.
-      const statusSelect = page.getByRole('combobox', { name: DE_VEHICLE_STOCK.stockList.statusFilterAria });
-      const selectBox = await statusSelect.boundingBox();
-      expect(selectBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect((selectBox?.x ?? 0) + (selectBox?.width ?? 0)).toBeLessThanOrEqual(375);
+        // 50 rows are loaded; only the cards around the viewport are in the DOM.
+        const initialRendered = await cards.count();
+        expect(initialRendered).toBeGreaterThan(3);
+        expect(initialRendered).toBeLessThan(50);
 
-      // Scrolling the page loads the next block and still renders only a window of the cards.
-      const loadMore = page.getByRole('button', { name: dataTable.infinite.loadMore });
-      const loadMoreBox = await loadMore.boundingBox();
-      expect(loadMoreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expect(async () => {
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        expect(requests.list.some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true);
-      }).toPass();
-      await expect.poll(() => cards.count()).toBeLessThan(50);
-      const rendered = await cards.count();
-      expect(rendered).toBeGreaterThan(3);
+        // The status select is the only way to reach the infinite list: it is a touch target too.
+        const statusSelect = page.getByRole('combobox', { name: DE_VEHICLE_STOCK.stockList.statusFilterAria });
+        const selectBox = await statusSelect.boundingBox();
+        expect(selectBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        expect((selectBox?.x ?? 0) + (selectBox?.width ?? 0)).toBeLessThanOrEqual(375);
 
-      const boxes = await cards.evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const card = node.getBoundingClientRect();
-          const tap = node.querySelector('[role="button"]')?.getBoundingClientRect();
-          return { cardHeight: Math.round(card.height), tapHeight: tap?.height ?? 0, tapWidth: tap?.width ?? 0 };
-        }),
-      );
-      expect(new Set(boxes.map((box) => box.cardHeight)).size).toBeGreaterThan(1);
-      for (const box of boxes) {
-        expect(box.tapHeight).toBeGreaterThanOrEqual(44);
-        expect(box.tapWidth).toBeGreaterThanOrEqual(44);
-      }
-      expect(await pageOverflow(page)).toBe(0);
+        // Scrolling the page loads the next block and still renders only a window of the cards.
+        const loadMore = page.getByRole('button', { name: dataTable.infinite.loadMore });
+        const loadMoreBox = await loadMore.boundingBox();
+        expect(loadMoreBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expect(async () => {
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          expect(requests.list.some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true);
+        }).toPass();
+        await expect.poll(() => cards.count()).toBeLessThan(50);
+        let rendered = 0;
+        let boxes: { cardHeight: number; tapHeight: number; tapWidth: number }[] = [];
+        // Measure again until the virtual list has settled: right after the scroll it can still be mounting a card.
+        await expect(async () => {
+          rendered = await cards.count();
+          expect(rendered).toBeGreaterThan(3);
+          boxes = await cards.evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const card = node.getBoundingClientRect();
+              const tap = node.querySelector('[role="button"]')?.getBoundingClientRect();
+              return { cardHeight: Math.round(card.height), tapHeight: tap?.height ?? 0, tapWidth: tap?.width ?? 0 };
+            }),
+          );
+          expect(new Set(boxes.map((box) => box.cardHeight)).size).toBeGreaterThan(1);
+          for (const box of boxes) {
+            expect(box.tapHeight).toBeGreaterThanOrEqual(44);
+            expect(box.tapWidth).toBeGreaterThanOrEqual(44);
+          }
+        }).toPass();
+        expect(await pageOverflow(page)).toBe(0);
 
-      await testInfo.attach('aut890-vehicle-stock-virtualized-cards-metrics-de-375', {
-        body: JSON.stringify({ totalRows: stockRows.length, renderedRows: rendered, minimumTapHeight: Math.min(...boxes.map((box) => box.tapHeight)), minimumTapWidth: Math.min(...boxes.map((box) => box.tapWidth)) }, null, 2),
-        contentType: 'application/json',
+        await testInfo.attach('aut890-vehicle-stock-virtualized-cards-metrics-de-375', {
+          body: JSON.stringify({ totalRows: stockRows.length, renderedRows: rendered, minimumTapHeight: Math.min(...boxes.map((box) => box.tapHeight)), minimumTapWidth: Math.min(...boxes.map((box) => box.tapWidth)) }, null, 2),
+          contentType: 'application/json',
+        });
+        await testInfo.attach('aut890-vehicle-stock-virtualized-cards-de-375', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
-      await testInfo.attach('aut890-vehicle-stock-virtualized-cards-de-375', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
 
-    test('WHEN the viewport is 375px on stock_status sort THEN the next block loads without page buttons', async ({ page }, testInfo) => {
-      const requests = await mockCursorList(page, { path: '/api/vehicle-stock', rows: stockRows });
-      await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(
-        '/vehicle-stock?filter_stock_status=IN_STOCK&sortField=stock_status&sortDirection=asc',
-      );
+      await test.step('stock_status sort loads the next block without page buttons', async () => {
+        requests.list.length = 0;
+        requests.count.length = 0;
+        await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(
+          '/vehicle-stock?filter_stock_status=IN_STOCK&sortField=stock_status&sortDirection=asc',
+        );
 
-      await expect(page.locator('li[data-table-row="true"]').first()).toBeVisible();
-      await expect(pageButtons(page)).toHaveCount(0);
-      expect(
-        requests.list.some(
-          (url) =>
-            url.searchParams.get('pagination') === 'cursor' &&
-            url.searchParams.get('sortField') === 'stock_status',
-        ),
-      ).toBe(true);
+        await expect(page.locator('li[data-table-row="true"]').first()).toBeVisible();
+        await expect(pageButtons(page)).toHaveCount(0);
+        expect(
+          requests.list.some(
+            (url) =>
+              url.searchParams.get('pagination') === 'cursor' &&
+              url.searchParams.get('sortField') === 'stock_status',
+          ),
+        ).toBe(true);
 
-      await expect(async () => {
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        expect(requests.list.some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true);
-      }).toPass();
-      await expect(pageButtons(page)).toHaveCount(0);
+        await expect(async () => {
+          await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+          expect(requests.list.some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true);
+        }).toPass();
+        await expect(pageButtons(page)).toHaveCount(0);
 
-      await testInfo.attach('vehicle-stock-status-sort-infinite-de-375', {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await testInfo.attach('vehicle-stock-status-sort-infinite-de-375', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
     });
   });

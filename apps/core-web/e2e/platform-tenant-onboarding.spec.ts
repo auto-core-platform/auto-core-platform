@@ -568,7 +568,7 @@ for (const viewport of [
   })
 }
 
-test('non super admins are redirected away from the tenants page', async ({ page }, testInfo) => {
+test('non super admins are redirected away from the tenants page', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
   await mockPlatform(page, { platformRole: null, initial: [] })
   await page.goto('/platform/tenants')
   await page.waitForLoadState('networkidle')

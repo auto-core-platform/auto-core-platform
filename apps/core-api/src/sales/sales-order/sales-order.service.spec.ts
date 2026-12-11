@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SALES_ORDER_INVOICE_SELECT } from '../helpers/sales-order-query.helpers.js';
-import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import { DiscountType, InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
@@ -593,6 +593,8 @@ describe('SalesOrderService', () => {
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal(10),
             tax_rate: new Prisma.Decimal(20),
+            line_discount_type: null,
+            line_discount_value: null,
             total: new Prisma.Decimal(10),
             position: 0,
             createdAt: new Date(),
@@ -651,6 +653,8 @@ describe('SalesOrderService', () => {
       quantity: new Prisma.Decimal(1),
       unit_price: new Prisma.Decimal('10.00'),
       tax_rate: new Prisma.Decimal(20),
+      line_discount_type: null,
+      line_discount_value: null,
       total: new Prisma.Decimal('10.00'),
       position,
       createdAt: new Date('2026-12-06T02:25:59.844Z'),
@@ -706,6 +710,8 @@ describe('SalesOrderService', () => {
       quantity: new Prisma.Decimal(1),
       unit_price: new Prisma.Decimal('10.00'),
       tax_rate: new Prisma.Decimal(20),
+      line_discount_type: null,
+      line_discount_value: null,
       total: new Prisma.Decimal('10.00'),
       position: 0,
       createdAt: new Date('2026-12-06T02:25:59.844Z'),
@@ -764,6 +770,8 @@ describe('SalesOrderService', () => {
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
+            line_discount_type: null,
+            line_discount_value: null,
             total: new Prisma.Decimal('12.38'),
             position: 0,
             createdAt: new Date(),
@@ -780,6 +788,8 @@ describe('SalesOrderService', () => {
             quantity: new Prisma.Decimal(1),
             unit_price: new Prisma.Decimal('12.38'),
             tax_rate: new Prisma.Decimal(20),
+            line_discount_type: null,
+            line_discount_value: null,
             total: new Prisma.Decimal('12.38'),
             position: 0,
             createdAt: new Date(),
@@ -825,6 +835,74 @@ describe('SalesOrderService', () => {
     );
   });
 
+  it('createInvoiceFromOrder carries the line discount into the invoice draft', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(
+      foundSalesOrder({
+        items: [
+          {
+            id: 'item-1',
+            tenant_id: 'tenant-1',
+            sales_order_id: 'so-1',
+            catalog_item_id: 'cat-1',
+            catalog_item: null,
+            picked_quantity: '0',
+            description: 'Oil filter',
+            quantity: new Prisma.Decimal(2),
+            unit_price: new Prisma.Decimal('50.00'),
+            tax_rate: new Prisma.Decimal(20),
+            line_discount_type: DiscountType.PERCENTAGE,
+            line_discount_value: new Prisma.Decimal('10.00'),
+            total: new Prisma.Decimal('90.00'),
+            position: 0,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      }),
+    );
+    const invoiceTransaction = {
+      site: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+      },
+      salesOrder: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ status: SalesOrderStatus.DRAFT }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      invoice: {
+        create: jest.fn().mockResolvedValue({ id: 'inv-1', status: 'DRAFT' }),
+      },
+    };
+    mockPrisma.$transaction.mockImplementation(async (callback: unknown) =>
+      (callback as (tx: typeof invoiceTransaction) => Promise<unknown>)(
+        invoiceTransaction,
+      ),
+    );
+
+    await service.createInvoiceFromOrder('so-1');
+
+    expect(invoiceTransaction.invoice.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          total_net: new Prisma.Decimal('90.00'),
+          total_gross: new Prisma.Decimal('108.00'),
+          items: {
+            create: [
+              expect.objectContaining({
+                line_discount_type: DiscountType.PERCENTAGE,
+                line_discount_value: new Prisma.Decimal('10.00'),
+                line_total: new Prisma.Decimal('100.00'),
+              }),
+            ],
+          },
+        }),
+      }),
+    );
+  });
+
   it.each([
     { name: 'free line before a catalog line', freeFirst: true },
     { name: 'free line after a catalog line', freeFirst: false },
@@ -847,6 +925,8 @@ describe('SalesOrderService', () => {
         quantity: new Prisma.Decimal(1),
         unit_price: new Prisma.Decimal(price),
         tax_rate: new Prisma.Decimal(20),
+        line_discount_type: null,
+        line_discount_value: null,
         total: new Prisma.Decimal(price),
         position: 0,
         createdAt: new Date(),

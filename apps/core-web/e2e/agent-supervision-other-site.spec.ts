@@ -63,7 +63,7 @@ async function open(page: Page, proposals: ReturnType<typeof proposal>[]) {
 }
 
 for (const [label, width] of [['phone-375', 375], ['desktop-1280', 1280]] as const) {
-  test(`WHEN the order is in Graz and Wien is active THEN the card names the site and approve is disabled at ${label}`, async ({ page }, testInfo) => {
+  test(`WHEN the order is in Graz and Wien is active THEN the card names the site and approve is disabled at ${label}`, { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const errors = watchErrors(page)
     await open(page, [proposal('graz-prop', { site_name: 'Graz', in_active_site: false })])

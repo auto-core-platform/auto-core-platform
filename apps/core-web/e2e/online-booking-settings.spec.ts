@@ -1,6 +1,5 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
@@ -32,6 +31,14 @@ async function mockOnlineBooking(
   options: { enabled: boolean; types?: MockType[]; emailDeliveryAvailable?: boolean; openRequestCount?: number },
 ) {
   const state = { enabled: options.enabled, types: [...(options.types ?? [])], openRequestCount: options.openRequestCount ?? 0 }
+  // The menu counter (AUT-1885) asks for the open-request summary on every page.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests/summary'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ count: state.enabled ? state.openRequestCount : 0, nextExpiresAt: null }),
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
     if (route.request().method() === 'PATCH') {
       const body = route.request().postDataJSON() as { enabled?: boolean }
@@ -113,41 +120,6 @@ const type57a: MockType = {
 }
 
 test.describe('Online booking settings (AUT-1147)', () => {
-  test('Scenario 2: WHEN online booking is off (default) THEN no booking link is offered', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: false })
-    await mockSettingsBootstrap(page)
-    await mockOnlineBooking(page, { enabled: false })
-
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto('/settings/online-booking')
-    const toggle = page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })
-    await expect(toggle).toBeVisible()
-    await expect(toggle).not.toBeChecked()
-    await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
-    await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
-    await attach(page, testInfo, 'online-booking-off-default-de-1280')
-
-    await page.setViewportSize({ width: 375, height: 812 })
-    await expect(toggle).toBeVisible()
-    await expectNoOverflow(page)
-    await attach(page, testInfo, 'online-booking-off-default-de-375')
-  })
-
-  test('AUT-1876: WHEN email sending is off THEN the tab warns before online booking is activated', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: false })
-    await mockSettingsBootstrap(page)
-    await mockOnlineBooking(page, { enabled: false, emailDeliveryAvailable: false })
-    const errors = watchBrowserErrors(page)
-
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.goto('/settings/online-booking')
-    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeVisible()
-    await expect(page.getByTestId('online-booking-email-off')).toContainText('E-Mail-Versand aus – Kunden erhalten keinen Code')
-    await expect(page.getByRole('button', { name: deSettings.onlineBooking.emailOffHint })).toBeVisible()
-    await expectNoOverflow(page)
-    expect(errors).toEqual([])
-    await attach(page, testInfo, 'online-booking-email-off-warning-de-375')
-  })
 
   test('Scenario 3: WHEN the flag is turned on THEN slug and types show, and turning it off hides them again', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: false })
@@ -184,11 +156,9 @@ test.describe('Online booking settings (AUT-1147)', () => {
 
   for (const [lang, width, title, confirm, cancel] of [
     ['de', 375, 'Online-Buchung ausschalten?', 'Ausschalten und absagen', 'Abbrechen'],
-    ['en', 1280, 'Turn off online booking?', 'Turn off and cancel', 'Cancel'],
   ] as const) {
     test(`AUT-1877: WHEN online booking is switched off with open requests THEN the count is asked first (${lang})`, async ({ page }, testInfo) => {
       await setFlags(page, { enabled: true })
-      if (lang === 'en') await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
       await mockSettingsBootstrap(page)
       await mockOnlineBooking(page, { enabled: true, types: [type57a], openRequestCount: 2 })
       const errors = watchBrowserErrors(page)

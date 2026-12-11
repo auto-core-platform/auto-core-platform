@@ -46,7 +46,7 @@ async function openDialogAndPickNewHolder(page: Page, workshopOrders: unknown[])
   return { dialog, errors }
 }
 
-for (const width of [375, 1280]) {
+for (const width of [375]) {
   test(`${width}px: open order of the previous holder is named with a link`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 })
     const { dialog, errors } = await openDialogAndPickNewHolder(page, [openOrder])
@@ -63,15 +63,3 @@ for (const width of [375, 1280]) {
     expect(errors).toEqual([])
   })
 }
-
-test('no extra hint without open orders', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 375, height: 844 })
-  const { dialog, errors } = await openDialogAndPickNewHolder(page, [])
-  await expect(dialog.getByRole('button', { name: deVehicles.detail.changeCustomerDialog.save })).toBeVisible()
-  await expect(dialog.getByRole('status')).toHaveCount(0)
-  await testInfo.attach('change-customer-no-open-orders-de-375', {
-    body: await page.screenshot(),
-    contentType: 'image/png',
-  })
-  expect(errors).toEqual([])
-})

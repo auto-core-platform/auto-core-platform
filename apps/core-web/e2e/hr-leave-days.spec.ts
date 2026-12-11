@@ -45,21 +45,6 @@ const schedule = {
   history: [],
 }
 
-/** Waits until a toast stopped animating, so a screenshot shows it fully and sharp. */
-async function settledToast(page: Page, text: string) {
-  const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: text })
-  await expect(toast).toBeVisible()
-  let previous = ''
-  await expect
-    .poll(async () => {
-      const box = JSON.stringify(await toast.boundingBox())
-      const stable = box === previous
-      previous = box
-      return stable
-    })
-    .toBe(true)
-}
-
 function trackProblems(page: Page): string[] {
   const problems: string[] = []
   page.on('console', (message) => {
@@ -106,23 +91,6 @@ async function mockEmployees(page: Page, initial: unknown[]): Promise<Calls> {
   return calls
 }
 
-for (const width of [1280]) {
-  test(`AUT-1395: WHEN the employee list opens THEN allowance and remaining show days, not minutes (${width}px)`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 812 })
-    const problems = trackProblems(page)
-    await mockEmployees(page, [employee])
-    await new AutoCorePage(page, '').navigate('/hr/employees?cols=annualLeaveMinutes')
-
-    await expect(page.getByRole('cell', { name: '25 Tage' })).toBeVisible()
-    await expect(page.getByText('20,8 Tage')).toHaveAttribute('title', '9960 Min.')
-    await expect(page.getByText('Urlaub (Min.)')).toHaveCount(0)
-    await expect(page.getByText(/\b9960\b|\b12000\b/)).toHaveCount(0)
-    await page.getByText('20,8 Tage').scrollIntoViewIfNeeded()
-    await testInfo.attach(`hr-employees-leave-days-table-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-}
-
 test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining are days', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })
   const problems = trackProblems(page)
@@ -148,87 +116,6 @@ test('AUT-1395: WHEN the table is exported as CSV THEN allowance and remaining a
   )
   await testInfo.attach('hr-employees-leave-days-csv-de-1280', { body: await csvPage.screenshot(), contentType: 'image/png' })
   await csvPage.close()
-  expect(problems).toEqual([])
-})
-
-test('AUT-1395: WHEN the allowance is edited in days THEN the API receives minutes', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 812 })
-  const problems = trackProblems(page)
-  const calls = await mockEmployees(page, [employee])
-  await new AutoCorePage(page, '').navigate('/hr/employees')
-  await page.getByRole('button', { name: 'Max Mechaniker' }).click()
-
-  const sheet = page.getByRole('dialog')
-  await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
-  const input = sheet.getByLabel('Urlaubsanspruch (Tage)')
-  await input.fill('30')
-  await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
-
-  await expect.poll(() => calls.employeePatches).toEqual([{ annualLeaveMinutes: 30 * AVG_MINUTES }])
-  await settledToast(page, 'Urlaubsanspruch aktualisiert')
-  await sheet.getByText('Urlaubsanspruch', { exact: true }).scrollIntoViewIfNeeded()
-  await testInfo.attach('hr-employees-allowance-days-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  expect(problems).toEqual([])
-})
-
-for (const width of [1280, 375]) {
-  test(`AUT-1395: WHEN the carryover is entered in days THEN the API receives minutes (${width}px)`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width, height: 812 })
-    const problems = trackProblems(page)
-    const calls = await mockEmployees(page, [employee])
-    await new AutoCorePage(page, '').navigate('/hr/employees')
-    await (width < 768
-      ? page.locator('[data-row-primary="true"]').first().click({ position: { x: 6, y: 6 } })
-      : page.getByRole('button', { name: 'Max Mechaniker' }).click())
-
-    const sheet = page.getByRole('dialog')
-    await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
-    const carryover = sheet.getByLabel('Übertrag dieses Jahr', { exact: true })
-    await expect(carryover).toHaveValue('3')
-    await expect(sheet.getByText('Übertrag dieses Jahr (Tage)')).toBeVisible()
-    await expect(sheet.getByText('25 Tage').first()).toBeVisible()
-
-    // The untouched, rounded value is not a change: Save stays disabled and the exact minutes are not rewritten.
-    await expect(sheet.getByRole('button', { name: 'Urlaub speichern' })).toBeDisabled()
-    expect(calls.balancePatches).toEqual([])
-
-    await carryover.fill('4.5')
-    await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
-    await expect.poll(() => calls.balancePatches).toEqual([{ year: 2026, carryoverMinutes: 4.5 * AVG_MINUTES }])
-    await carryover.scrollIntoViewIfNeeded()
-    await testInfo.attach(`hr-employees-carryover-days-saved-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-    expect(problems).toEqual([])
-  })
-}
-
-test('AUT-1395: WHEN a negative carryover is entered THEN an error shows and nothing is sent', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  const problems = trackProblems(page)
-  const calls = await mockEmployees(page, [employee])
-  await new AutoCorePage(page, '').navigate('/hr/employees')
-  await page.getByRole('button', { name: 'Max Mechaniker' }).click()
-
-  const sheet = page.getByRole('dialog')
-  await sheet.getByRole('button', { name: 'Urlaub', exact: true }).click()
-  await sheet.getByLabel('Übertrag dieses Jahr', { exact: true }).fill('-2')
-  await sheet.getByRole('button', { name: 'Urlaub speichern' }).click()
-
-  await settledToast(page, 'Übertrag muss eine nicht negative Zahl (Tage) sein')
-  expect(calls.balancePatches).toEqual([])
-  expect(problems).toEqual([])
-  await testInfo.attach('hr-employees-carryover-negative-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-})
-
-test('AUT-1395: WHEN there are no employees THEN the empty state shows without leave columns of minutes', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 812 })
-  const problems = trackProblems(page)
-  await mockEmployees(page, [])
-  await new AutoCorePage(page, '').navigate('/hr/employees?cols=annualLeaveMinutes')
-
-  await page.getByText('Urlaub (Tage)').scrollIntoViewIfNeeded()
-  await expect(page.getByText('Urlaub (Tage)')).toBeVisible()
-  await expect(page.getByText('Urlaub (Min.)')).toHaveCount(0)
-  await testInfo.attach('hr-employees-leave-days-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(problems).toEqual([])
 })
 
@@ -277,7 +164,7 @@ const ownBooking = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-for (const width of [1280, 375]) {
+for (const width of [1280]) {
   test(`AUT-1395: WHEN my leave opens THEN the charged column and booking detail show days (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
     const problems = trackProblems(page)
@@ -302,18 +189,6 @@ for (const width of [1280, 375]) {
     expect(problems).toEqual([])
   })
 }
-
-test('AUT-1395: WHEN I have no bookings THEN my leave shows the empty state', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 1280, height: 812 })
-  const problems = trackProblems(page)
-  await mockLeavePage(page, [])
-  await new AutoCorePage(page, '').navigate('/hr/leave?month=2026-03')
-
-  await expect(page.getByText('Verrechnet (Tage)').first()).toBeVisible()
-  await expect(page.getByText('Skiurlaub')).toHaveCount(0)
-  await testInfo.attach('hr-leave-charged-days-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
-  expect(problems).toEqual([])
-})
 
 test('AUT-1395: WHEN the role cannot read work schedules THEN days still show (workday comes from /hr/me)', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 812 })

@@ -5,7 +5,10 @@ export class SearchResultDto {
   @ApiProperty({ enum: SEARCH_RESULT_TYPES })
   type!: SearchResultType;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    description:
+      'Entity id (UUID); for type vehicle_notice the campaign code (e.g. UIA-RC-77).',
+  })
   id!: string;
 
   @ApiProperty()

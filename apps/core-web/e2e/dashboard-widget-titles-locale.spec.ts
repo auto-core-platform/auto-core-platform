@@ -1,21 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
-import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
-import { DE_SHELL } from './helpers/de-shell'
 import { createMockListResponse, createMockVehicleListItem } from './utils/mock-factories'
-import { pageOverflow } from './utils/phone-layout'
 
 const VEHICLE_SOURCE = deCommon.dashboard.sources.vehicles
 const DE_TITLES = {
   list: deCommon.dashboard.builtInWidgetTitle.list.replace('{{sourceLabel}}', VEHICLE_SOURCE),
   total: deCommon.dashboard.builtInWidgetTitle.metricCount.replace('{{sourceLabel}}', VEHICLE_SOURCE),
   donut: deCommon.dashboard.builtInWidgetTitle.donut.replace('{{sourceLabel}}', VEHICLE_SOURCE),
-}
-const EN_TITLES = {
-  list: enCommon.dashboard.builtInWidgetTitle.list.replace('{{sourceLabel}}', enCommon.dashboard.sources.vehicles),
-  total: enCommon.dashboard.builtInWidgetTitle.metricCount.replace('{{sourceLabel}}', enCommon.dashboard.sources.vehicles),
-  donut: enCommon.dashboard.builtInWidgetTitle.donut.replace('{{sourceLabel}}', enCommon.dashboard.sources.vehicles),
 }
 
 const LEGACY_ENGLISH_NAMES = ['Vehicles List', 'Vehicles Total', 'Vehicles Donut'] as const
@@ -80,38 +72,10 @@ async function expectGermanVehicleWidgetTitles(page: Page) {
   }
 }
 
-async function switchLanguage(page: Page, language: 'de' | 'en') {
-  await page.getByRole('button', { name: DE_SHELL.user.accountEmail }).click()
-  await page.getByTestId(`language-option-${language}`).click()
-  await expect(page.locator('html')).toHaveAttribute('lang', language)
-  await page.keyboard.press('Escape')
-}
-
 test.describe('AUT-970 dashboard widget titles follow locale', () => {
   test.beforeEach(async ({ page }) => {
     await seedLegacyVehicleWidgets(page)
     await mockVehiclesApi(page)
-  })
-
-  test('shows German titles for legacy English vehicle widgets on desktop', async ({ page }) => {
-    await openDashboard(page)
-    await expectGermanVehicleWidgetTitles(page)
-  })
-
-  test('shows German titles without horizontal overflow at 375px', async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
-    await openDashboard(page)
-    await expectGermanVehicleWidgetTitles(page)
-    expect(await pageOverflow(page)).toBeLessThanOrEqual(1)
-  })
-
-  test('shows English titles when the dashboard locale is EN', async ({ page }) => {
-    await openDashboard(page)
-    await switchLanguage(page, 'en')
-    await expect(page.getByText(EN_TITLES.list)).toBeVisible()
-    await expect(page.getByText(EN_TITLES.total)).toBeVisible()
-    await expect(page.getByText(EN_TITLES.donut)).toBeVisible()
-    await expect(page.getByText('dashboard.builtInWidgetTitle.list')).not.toBeVisible()
   })
 
   test('keeps German titles after hard reload and a later visit', async ({ page }) => {

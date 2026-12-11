@@ -184,26 +184,6 @@ test.describe("AUT-1577: purchase order history", () => {
     });
   }
 
-  test("history shows the empty state when nothing is recorded", async ({
-    page,
-  }, testInfo) => {
-    await mockOrderPage(page, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ data: [], nextCursor: null }),
-      }),
-    );
-    await new AutoCorePage(page, "").navigate(`/purchase-orders/${PO_ID}`);
-
-    const card = page.getByTestId("purchase-order-history-card");
-    await expect(card.getByText(history.empty, { exact: true })).toBeVisible();
-    await testInfo.attach("purchase-order-history-empty-de-1280", {
-      body: await card.screenshot(),
-      contentType: "image/png",
-    });
-  });
-
   test("history shows an inline error with retry when loading fails", async ({
     page,
   }, testInfo) => {

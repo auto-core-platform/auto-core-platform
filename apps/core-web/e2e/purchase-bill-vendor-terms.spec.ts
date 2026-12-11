@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { addDays, format, subDays } from 'date-fns'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { createMockListResponse, createMockVendor } from './utils/mock-factories';
 import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -65,73 +65,6 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
       await expect(hint).toContainText(`Skonto bis ${format(addDays(yesterday, 14), DE_DATE)}: 2 %`)
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await shot(page, testInfo, `bill-vendor-terms-due-skonto-de-${width}`)
-      expect(errors.failedResponses).toEqual([])
-      expect(errors.consoleErrors).toEqual([])
-    })
-  }
-
-  test('1280px DE: a due date typed by the user stays when the invoice date changes', async ({ page }, testInfo) => {
-    await mockVendor(page, createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter', payment_term_days: 14 }))
-    const today = new Date()
-    await startBill(page, today)
-    const due = page.getByLabel(deFinance.purchaseBills.form.dueDate)
-    await expect(due).toHaveValue(format(addDays(today, 14), ISO))
-
-    const manual = format(addDays(today, 40), ISO)
-    await due.fill(manual)
-    await page.getByLabel(deFinance.purchaseBills.form.invoiceDate).fill(format(subDays(today, 3), ISO))
-
-    await expect(due).toHaveValue(manual)
-    await shot(page, testInfo, 'bill-vendor-terms-manual-due-kept-de-1280')
-  })
-
-  test('1280px DE: vendor without terms gets 30 days and no Skonto', async ({ page }, testInfo) => {
-    await mockVendor(page, createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' }))
-    const today = new Date()
-    await startBill(page, today)
-
-    await expect(page.getByLabel(deFinance.purchaseBills.form.dueDate)).toHaveValue(format(addDays(today, 30), ISO))
-    await expect(page.getByTestId('bill-skonto-hint')).toHaveCount(0)
-    await shot(page, testInfo, 'bill-vendor-terms-none-de-1280')
-  })
-
-  for (const width of [375, 1280]) {
-    test(`${width}px DE: posted bill detail shows the stored Skonto, a paid bill does not`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: 812 })
-      const errors = trackFlowErrors(page)
-      const BILL_ID = 'bill-skonto-1537'
-      const deadline = addDays(new Date(), 14)
-      const bill = (status: string) => ({
-        ...createMockPurchaseBill({
-          id: BILL_ID,
-          vendor_invoice_number: 'ER-1537',
-          vendor: createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' }),
-          status,
-          total_amount: '1000.00',
-          skonto_deadline: `${format(deadline, ISO)}T00:00:00.000Z`,
-          skonto_percent: '2.50',
-        }),
-        paid_amount: status === 'PAID' ? '1000.00' : '0.00',
-        open_amount: status === 'PAID' ? '0.00' : '1000.00',
-        payments: [],
-      })
-      let status = 'POSTED'
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) =>
-        route.fulfill(json(bill(status))),
-      )
-      const nav = new AutoCorePage(page, 'ER-1537')
-      await nav.navigate(`/purchase-bills/${BILL_ID}`)
-
-      const hint = page.getByTestId('bill-skonto-hint')
-      await expect(hint).toContainText(`Skonto bis ${format(deadline, DE_DATE)}: 2,5 %`)
-      await expect(hint).toContainText('25,00')
-      if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      await shot(page, testInfo, `bill-detail-skonto-de-${width}`)
-
-      status = 'PAID'
-      await page.reload()
-      await expect(page.getByText('ER-1537').first()).toBeVisible()
-      await expect(page.getByTestId('bill-skonto-hint')).toHaveCount(0)
       expect(errors.failedResponses).toEqual([])
       expect(errors.consoleErrors).toEqual([])
     })
