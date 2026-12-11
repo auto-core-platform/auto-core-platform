@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
+import { buttonVariants } from '@/components/ui/button'
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +36,9 @@ export function BayDeleteDialog({ request, onConfirm, onCancel }: BayDeleteDialo
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('common:actions.cancel')}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => request && onConfirm(request)}>
+          <AlertDialogAction
+            className={buttonVariants({ variant: 'destructive' })}
+            onClick={() => request && onConfirm(request)}>
             {t('bays.deleteConfirm.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>

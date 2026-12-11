@@ -18082,8 +18082,8 @@ export interface components {
         BayDeleteResponseDto: {
             /** Format: uuid */
             id: string;
-            isActive?: boolean;
-            deleted?: boolean;
+            /** @example true */
+            deleted: boolean;
         };
         /**
          * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
@@ -34059,7 +34059,7 @@ export interface operations {
                     "application/json": components["schemas"]["BayDeleteResponseDto"];
                 };
             };
-            /** @description Bay is referenced by workshop orders, tasks or booking requests */
+            /** @description Bay is still active (deactivate it first) or referenced by workshop orders, tasks or booking requests */
             409: {
                 headers: {
                     [name: string]: unknown;

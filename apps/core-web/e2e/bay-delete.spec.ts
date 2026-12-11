@@ -14,11 +14,13 @@ const inactiveBay = createMockBay({ id: 'bay-inactive', name: 'Bühne 3', sortOr
 
 async function mockBays(page: Page, deleteStatus: number) {
   const calls: string[] = []
+  let deleted = false
   await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) =>
-    route.fulfill(json(createMockListResponse([activeBay, inactiveBay]))),
+    route.fulfill(json(createMockListResponse(deleted ? [activeBay] : [activeBay, inactiveBay]))),
   )
   await page.route(/\/api\/bays\/bay-inactive$/, (route) => {
     calls.push(route.request().method())
+    if (deleteStatus === 200) deleted = true
     return route.fulfill(
       deleteStatus === 200 ? json({ id: inactiveBay.id, deleted: true }) : json({ message: 'in use' }, deleteStatus),
     )
@@ -69,7 +71,10 @@ for (const [width, height] of [
       await page.getByRole('menuitem', { name: DE_SETTINGS.bays.delete }).click()
       await dialog.getByRole('button', { name: DE_SETTINGS.bays.deleteConfirm.confirm }).click()
       await expect.poll(() => calls).toEqual(['DELETE'])
-      await expect(page.getByText(DE_SETTINGS.bays.toast.deleted)).toBeVisible()
+      const toast = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: DE_SETTINGS.bays.toast.deleted })
+      await expect(toast).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
+      await expect(page.getByText('Bühne 3')).toHaveCount(0)
       await testInfo.attach(`bay-deleted-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
@@ -82,7 +87,11 @@ for (const [width, height] of [
         .getByRole('button', { name: DE_SETTINGS.bays.deleteConfirm.confirm })
         .click()
 
-      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
+      const toast = page
+        .locator('[data-sonner-toast][data-type="error"][data-mounted="true"]')
+        .filter({ hasText: DE_SETTINGS.bays.toast.deleteFailed })
+      await expect(toast).toBeVisible()
+      await expect(toast).toHaveCSS('opacity', '1')
       await testInfo.attach(`bay-delete-failed-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
