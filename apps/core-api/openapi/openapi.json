@@ -43428,6 +43428,15 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LIFT",
+              "ALIGNMENT",
+              "WASH",
+              "OTHER"
+            ]
+          },
           "sortOrder": {
             "type": "number"
           },
@@ -43444,6 +43453,7 @@
         "required": [
           "id",
           "name",
+          "kind",
           "sortOrder",
           "isActive",
           "days"

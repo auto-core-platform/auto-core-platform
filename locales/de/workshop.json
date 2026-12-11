@@ -642,8 +642,7 @@
       "bayKind": {
         "LIFT": "Hebebühne",
         "ALIGNMENT": "Achsmessstand",
-        "WASH": "Waschplatz",
-        "OTHER": "Sonstiges"
+        "WASH": "Waschplatz"
       }
     },
     "page": {

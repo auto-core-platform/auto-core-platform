@@ -642,8 +642,7 @@
       "bayKind": {
         "LIFT": "Lift",
         "ALIGNMENT": "Alignment rig",
-        "WASH": "Wash bay",
-        "OTHER": "Other"
+        "WASH": "Wash bay"
       }
     },
     "page": {

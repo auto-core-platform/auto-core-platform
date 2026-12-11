@@ -13217,6 +13217,8 @@ export interface components {
         WorkshopCapacityBayDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             sortOrder: number;
             isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];

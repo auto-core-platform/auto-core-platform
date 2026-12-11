@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BayKind } from '@prisma/client';
 import { IsOptional, IsUUID, Matches } from 'class-validator';
 
 export type WorkshopCapacityOrderStatus =
@@ -184,6 +185,9 @@ export class WorkshopCapacityBayDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ enum: BayKind })
+  kind!: BayKind;
 
   @ApiProperty()
   sortOrder!: number;

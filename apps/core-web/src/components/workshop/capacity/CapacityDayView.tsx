@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel, formatWeekdayShort } from '@/lib/format'
-import { plannerBayLabel } from '@/features/workshop/planner/planner-bay-label'
+import { bayKindLabel, plannerBayLabel, useBayKindLabels } from '@/features/workshop/planner/planner-bay-label'
 import { formatTotalBooked, formatTotalFree, utilizationLevel } from '@/features/workshop/capacity/capacity-totals'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { cn } from '@/lib/utils'
@@ -17,6 +17,7 @@ type CapacityDayViewProps = {
 /** One day at a time for tablet and phone: day tabs, then bays stacked, chips in full width. */
 export function CapacityDayView({ week }: CapacityDayViewProps) {
   const { t } = useTranslation('workshop')
+  const bayKindLabels = useBayKindLabels()
   const cellActions = useCapacityCellActions(week)
   const [picked, setPicked] = React.useState<string | null>(null)
   const fallback = week.days.some((day) => day.date === week.today) ? week.today : week.days[0]?.date
@@ -87,7 +88,7 @@ export function CapacityDayView({ week }: CapacityDayViewProps) {
           return (
             <li key={bay.id}>
               <h3 className="mb-1 text-sm font-medium text-foreground">
-                {plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'))}
+                {plannerBayLabel(bay, t('capacity.weekGrid.inactiveBay'), bayKindLabel(bay, bayKindLabels))}
               </h3>
               <CapacityCell
                 cell={cell}
