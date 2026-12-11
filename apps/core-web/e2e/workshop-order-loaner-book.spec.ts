@@ -116,6 +116,9 @@ async function openOrder(page: Page, options: Options = {}) {
       }),
     )
   })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-vehicles/${polo.id}/last-odometer`), (route) =>
+    route.fulfill(json({ odometer: null, recordedAt: null })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(json({ data: [] }))
     state.createBody = route.request().postDataJSON() as Record<string, unknown>

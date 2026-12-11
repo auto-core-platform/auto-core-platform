@@ -7,32 +7,47 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
+import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
-export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string } | null; onClose: () => void }) {
-  return booking ? <LoanerHandOverDialogContent bookingId={booking.id} onClose={onClose} /> : null
+export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string } | null; onClose: () => void }) {
+  return booking ? <LoanerHandOverDialogContent booking={booking} onClose={onClose} /> : null
 }
 
-function LoanerHandOverDialogContent({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
+function LoanerHandOverDialogContent({
+  booking,
+  onClose,
+}: {
+  booking: { id: string; loanerVehicleId: string }
+  onClose: () => void
+}) {
   const { t } = useTranslation('workshop')
   const handOver = useHandOverLoanerBooking()
-  const [odometer, setOdometer] = useState('')
+  const odometer = useLoanerHandOverOdometer(booking)
   const [fuel, setFuel] = useState('')
   const [licenceChecked, setLicenceChecked] = useState(false)
   const [damageNotes, setDamageNotes] = useState('')
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
 
   async function save() {
-    const next = validateLoanerProtocol({ odometer, fuel, licenceChecked })
+    const next = validateLoanerProtocol({
+      odometer: odometer.value,
+      lastOdometer: odometer.last?.odometer,
+      jumpConfirmed: odometer.jumpConfirmed,
+      fuel,
+      licenceChecked,
+    })
     setErrors(next)
     if (hasLoanerProtocolErrors(next)) return
     try {
       await handOver.mutateAsync({
-        id: bookingId,
+        id: booking.id,
         data: {
-          odometerOut: Number(odometer),
+          odometerOut: Number(odometer.value),
+          confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
           driverLicenceChecked: licenceChecked,
           damageNotesOut: damageNotes.trim() || undefined,
@@ -52,13 +67,7 @@ function LoanerHandOverDialogContent({ bookingId, onClose }: { bookingId: string
           <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
-          <LoanerNumberField
-            id='handover-odometer'
-            label={t('loaner.odometer')}
-            value={odometer}
-            error={errors.odometer}
-            onChange={setOdometer}
-          />
+          <LoanerHandOverOdometerField odometer={odometer} error={errors.odometer} />
           <LoanerNumberField id='handover-fuel' label={t('loaner.fuel')} value={fuel} error={errors.fuel} onChange={setFuel} />
           <LoanerLicenceField
             checked={licenceChecked}
