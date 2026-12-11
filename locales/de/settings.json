@@ -652,7 +652,7 @@
       "clearRange": "Zeitraum löschen",
       "allEntityTypes": "Alle Objekttypen"
     },
-    "searchPlaceholder": "Name, Nr., ID, Akteur",
+    "searchPlaceholder": "Name, Nr., Akteur, Request-ID",
     "columns": {
       "timestamp": "Zeitstempel",
       "action": "Aktion",

@@ -652,7 +652,7 @@
       "clearRange": "Clear period",
       "allEntityTypes": "All entity types"
     },
-    "searchPlaceholder": "Name, no., ID, actor",
+    "searchPlaceholder": "Name, no., actor, request ID",
     "columns": {
       "timestamp": "Timestamp",
       "action": "Action",

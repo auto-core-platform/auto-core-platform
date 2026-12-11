@@ -461,6 +461,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'AuditController.findAll': op('audit.read', ADMINS, 'tenant'),
+  'AuditController.findEntityTypes': op('audit.read', ADMINS, 'tenant'),
   'NotificationOutboxReplayController.replayFailed': op(
     'notification.outbox.replay',
     ADMINS,
