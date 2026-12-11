@@ -335,6 +335,8 @@
       "newCount": "New stocktake",
       "saveViewTitle": "Stocktakes",
       "searchPlaceholder": "Search stocktakes…",
+      "overdue_one": "unposted for {{count}} day",
+      "overdue_other": "unposted for {{count}} days",
       "columns": {
         "countNumber": "Stocktake #",
         "scope": "Scope",
@@ -439,7 +441,11 @@
       "summary_other": "{{count}} lines with a difference, value {{value}}.",
       "blockedNoValuation": "Cannot post. No average or last cost for:",
       "uncounted_one": "{{count}} line not counted, it will not be posted.",
-      "uncounted_other": "{{count}} lines not counted, they will not be posted."
+      "uncounted_other": "{{count}} lines not counted, they will not be posted.",
+      "bookingDate": "Posted with today's date {{date}}.",
+      "stichtagWarning_one": "Count date {{stichtag}}: {{count}} stock movement since.",
+      "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
+      "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since."
     },
     "complete": {
       "title": "Complete counting?",

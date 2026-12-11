@@ -6,7 +6,8 @@ import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCou
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorBody, getErrorMessage, getErrorCode } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
+import { viennaToday } from '@/lib/remaining-days'
 import { parseBlockedLines, uncountedLineCount, unvaluedDifferingLines } from './inventory-count-logic'
 
 type PostDialogProps = {
@@ -21,13 +22,27 @@ type BlockedCode = 'INVENTORY_COUNT_POSTING_BELOW_RESERVED' | 'INVENTORY_COUNT_P
 function PostSummary({ preview }: { preview: UseQueryResult<InventoryCountPostingPreview> }) {
   const { t } = useTranslation(['inventory', 'common'])
   if (preview.data) {
+    const today = viennaToday()
+    const { effectiveDate, movementsSinceEffectiveDate: moved } = preview.data
     return (
-      <p className="text-sm" data-testid="inventory-count-post-summary">
-        {t('inventory:inventoryCounts.post.summary', {
-          count: preview.data.positionCount,
-          value: formatCurrency(Number(preview.data.totalValue)),
-        })}
-      </p>
+      <div className="space-y-2">
+        <p className="text-sm" data-testid="inventory-count-post-summary">
+          {t('inventory:inventoryCounts.post.summary', {
+            count: preview.data.positionCount,
+            value: formatCurrency(Number(preview.data.totalValue)),
+          })}
+        </p>
+        <p className="text-sm" data-testid="inventory-count-post-booking-date">
+          {t('inventory:inventoryCounts.post.bookingDate', { date: formatIsoDateOnly(today) })}
+        </p>
+        {effectiveDate !== today ? (
+          <p role="alert" className="text-sm font-medium text-warning" data-testid="inventory-count-post-stichtag-warning">
+            {moved > 0
+              ? t('inventory:inventoryCounts.post.stichtagWarning', { count: moved, stichtag: formatIsoDateOnly(effectiveDate) })
+              : t('inventory:inventoryCounts.post.stichtagWarningNone', { stichtag: formatIsoDateOnly(effectiveDate) })}
+          </p>
+        ) : null}
+      </div>
     )
   }
   return (

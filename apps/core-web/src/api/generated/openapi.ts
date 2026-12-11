@@ -18314,6 +18314,10 @@ export interface components {
             positionCount: number;
             /** @description Value of those differences at cost price. */
             totalValue: string;
+            /** @description Stichtag of the count (YYYY-MM-DD). */
+            effectiveDate: string;
+            /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
+            movementsSinceEffectiveDate: number;
         };
         PlatformTenantOnboardingStepsDto: {
             adminInvited: boolean;
