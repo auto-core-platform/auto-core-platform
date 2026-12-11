@@ -4,7 +4,8 @@ import type { TFunction } from 'i18next'
 
 import {
   DEFAULT_WORKSHOP_ORDER_QUICK_FILTER,
-  parseWorkshopOrderQuickFilter,
+  activeWorkshopOrderQuickFilter,
+  WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
   WORKSHOP_ORDER_QUICK_FILTERS,
   type WorkshopOrderQuickFilter,
 } from '@/api/workshop-order-filters'
@@ -32,7 +33,7 @@ export function WorkshopOrderQuickFilters({
   onSelect,
   t,
 }: {
-  active: WorkshopOrderQuickFilter
+  active: WorkshopOrderQuickFilter | undefined
   onSelect: (key: WorkshopOrderQuickFilter) => void
   t: TFunction<'workshop'>
 }) {
@@ -60,10 +61,10 @@ export function useWorkshopOrderQuickFilter(
   setColumnFilters: SetColumnFilters,
   t: TFunction<'workshop'>,
 ) {
-  const active = parseWorkshopOrderQuickFilter(queryParams.filters.find((filter) => filter.field === 'status')?.value)
+  const active = activeWorkshopOrderQuickFilter(queryParams.filters)
   const select = (key: WorkshopOrderQuickFilter) =>
     setColumnFilters((previous) => {
-      const others = previous.filter((filter) => filter.id !== 'status')
+      const others = previous.filter((filter) => filter.id !== 'status' && !WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.id))
       return key === DEFAULT_WORKSHOP_ORDER_QUICK_FILTER ? others : [...others, { id: 'status', value: key }]
     })
   const emptyState = (createAction: ReactNode) =>

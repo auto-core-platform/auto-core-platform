@@ -52,3 +52,19 @@ describe('resolveWidgetRequest vehicles kind (AUT-1758)', () => {
     expect(url.searchParams.get('vehicleKind')).toBe(vehicleKind)
   })
 })
+
+describe('resolveWidgetRequest workshop orders (AUT-2034)', () => {
+  it.each([
+    ['the default open view', '/workshop/orders', 'SCHEDULED,INTAKE,IN_PROGRESS', null],
+    ['filter_status=waiting', '/workshop/orders?filter_status=waiting', 'SCHEDULED,INTAKE,IN_PROGRESS', 'true'],
+    ['filter_status=ready', '/workshop/orders?filter_status=ready', 'COMPLETED', null],
+    ['filter_status=all', '/workshop/orders?filter_status=all', null, null],
+    ['filter_status=INVOICED', '/workshop/orders?filter_status=INVOICED', 'INVOICED', null],
+  ])('WHEN the href has %s THEN the API applies it and the client keeps no status filter', (_name, href, statuses, waiting) => {
+    const request = resolveWidgetRequest(href)
+    const params = new URL(request?.apiUrl ?? '', 'http://localhost').searchParams
+    expect(params.get('statuses')).toBe(statuses)
+    expect(params.get('waitingTasks')).toBe(waiting)
+    expect(request?.hasClientOnlyFilters).toBe(false)
+  })
+})

@@ -1,7 +1,11 @@
 import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
-import { resolveWorkshopOrderDays, WORKSHOP_ORDER_EXACT_FILTER_MAP } from '@/api/workshop-order-filters'
+import {
+  resolveWorkshopOrderDays,
+  resolveWorkshopOrderQuickFilter,
+  WORKSHOP_ORDER_EXACT_FILTER_MAP,
+} from '@/api/workshop-order-filters'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { applyClientFiltersAndSort, parseDataTableQueryParams } from '@/features/dashboard-widgets/utils'
 import { parseVehicleKind } from '@/lib/vehicle-kind'
@@ -22,9 +26,10 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
   {
     key: 'workshop-orders',
     pathPrefix: '/workshop/orders',
-    serverFilterFields: Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP),
+    // `status` is the quick filter / order status of the list; the API applies it, the client never matches it on a row.
+    serverFilterFields: [...Object.keys(WORKSHOP_ORDER_EXACT_FILTER_MAP), 'status'],
     buildApiUrl: (queryParams) =>
-      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(queryParams), {
+      buildDataTableUrl('/api/workshop/orders', resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(queryParams)), {
         exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
         searchFallbackFilterFields: [
           'order_number',

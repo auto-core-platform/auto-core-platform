@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter } from './workshop-order-filters'
+import { activeWorkshopOrderQuickFilter, resolveWorkshopOrderDays, resolveWorkshopOrderQuickFilter } from './workshop-order-filters'
 
 describe('resolveWorkshopOrderDays', () => {
   it('WHEN a schedule filter holds today or tomorrow THEN it becomes a local-midnight instant, other filters stay', () => {
@@ -20,50 +20,57 @@ describe('resolveWorkshopOrderDays', () => {
 })
 
 describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
+  const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
   const resolve = (filters: { field: string; value: string }[]) =>
     resolveWorkshopOrderQuickFilter({ page: 1, pageSize: 10, filters }).filters
-  const OPEN = 'SCHEDULED,INTAKE,IN_PROGRESS'
 
-  it('WHEN no status filter is in the URL THEN the list defaults to open orders', () => {
-    expect(resolve([])).toEqual([{ field: 'statuses', value: OPEN }])
+  it.each([
+    ['no status filter: open orders', [], [{ field: 'statuses', value: OPEN }]],
+    ['an unknown value: open orders', [{ field: 'status', value: 'bogus' }], [{ field: 'statuses', value: OPEN }]],
+    [
+      'today: open orders scheduled today',
+      [{ field: 'status', value: 'today' }],
+      [
+        { field: 'statuses', value: OPEN },
+        { field: 'scheduled_from', value: 'today' },
+        { field: 'scheduled_before', value: 'tomorrow' },
+      ],
+    ],
+    [
+      'waiting: open orders with a waiting task',
+      [{ field: 'status', value: 'waiting' }],
+      [
+        { field: 'statuses', value: OPEN },
+        { field: 'waiting_tasks', value: 'true' },
+      ],
+    ],
+    ['ready: completed orders only', [{ field: 'status', value: 'ready' }], [{ field: 'statuses', value: 'COMPLETED' }]],
+    ['all: no restriction', [{ field: 'status', value: 'all' }], []],
+    ['an order status (donut drill-down): exactly that status', [{ field: 'status', value: 'INVOICED' }], [{ field: 'statuses', value: 'INVOICED' }]],
+    ['explicit statuses (dashboard link): unchanged', [{ field: 'statuses', value: 'COMPLETED' }], [{ field: 'statuses', value: 'COMPLETED' }]],
+    [
+      'explicit statuses win over a quick filter',
+      [{ field: 'status', value: 'all' }, { field: 'statuses', value: 'COMPLETED' }],
+      [{ field: 'statuses', value: 'COMPLETED' }],
+    ],
+    [
+      'the KVA state stays next to the default',
+      [{ field: 'estimate_state', value: 'PENDING' }],
+      [{ field: 'estimate_state', value: 'PENDING' }, { field: 'statuses', value: OPEN }],
+    ],
+  ])('WHEN the URL has %s', (_name, filters, expected) => {
+    expect(resolve(filters)).toEqual(expected)
   })
+})
 
-  it('WHEN the filter is "today" THEN open orders scheduled today are requested', () => {
-    expect(resolve([{ field: 'status', value: 'today' }])).toEqual([
-      { field: 'statuses', value: OPEN },
-      { field: 'scheduled_from', value: 'today' },
-      { field: 'scheduled_before', value: 'tomorrow' },
-    ])
-  })
-
-  it('WHEN the filter is "waiting" THEN open orders with a waiting task are requested', () => {
-    expect(resolve([{ field: 'status', value: 'waiting' }])).toEqual([
-      { field: 'statuses', value: OPEN },
-      { field: 'waiting_tasks', value: 'true' },
-    ])
-  })
-
-  it('WHEN the filter is "ready" THEN only completed (not invoiced) orders are requested', () => {
-    expect(resolve([{ field: 'status', value: 'ready' }])).toEqual([{ field: 'statuses', value: 'COMPLETED' }])
-  })
-
-  it('WHEN the filter is "all" THEN no status restriction is sent', () => {
-    expect(resolve([{ field: 'status', value: 'all' }])).toEqual([])
-  })
-
-  it('WHEN the URL value is unknown THEN it falls back to open', () => {
-    expect(resolve([{ field: 'status', value: 'bogus' }])).toEqual([{ field: 'statuses', value: OPEN }])
-  })
-
-  it('WHEN a dashboard link sets explicit API filters THEN the default does not narrow them', () => {
-    const explicit = [{ field: 'statuses', value: 'COMPLETED' }]
-    expect(resolve(explicit)).toEqual(explicit)
-  })
-
-  it('keeps other filters such as the KVA state next to the quick filter', () => {
-    expect(resolve([{ field: 'estimate_state', value: 'PENDING' }])).toEqual([
-      { field: 'estimate_state', value: 'PENDING' },
-      { field: 'statuses', value: OPEN },
-    ])
+describe('activeWorkshopOrderQuickFilter (AUT-2034)', () => {
+  it.each([
+    ['nothing in the URL', [], 'open'],
+    ['filter_status=waiting', [{ field: 'status', value: 'waiting' }], 'waiting'],
+    ['an order status', [{ field: 'status', value: 'COMPLETED' }], undefined],
+    ['explicit statuses', [{ field: 'statuses', value: 'COMPLETED' }], undefined],
+    ['an explicit schedule', [{ field: 'scheduled_before', value: 'today' }], undefined],
+  ])('WHEN the URL has %s THEN the pressed toggle is %s', (_name, filters, expected) => {
+    expect(activeWorkshopOrderQuickFilter(filters)).toBe(expected)
   })
 })

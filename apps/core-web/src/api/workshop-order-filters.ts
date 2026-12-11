@@ -56,13 +56,37 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
   }
 }
 
+const WORKSHOP_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']
+
+/** Filters that decide which order statuses or days the list shows: a quick filter replaces them, they replace the default. */
+export const WORKSHOP_ORDER_STATUS_SCOPE_FIELDS = ['statuses', 'scheduled_from', 'scheduled_before', 'waiting_tasks']
+
+function hasStatusScope(filters: FilterParam[]): boolean {
+  return filters.some((filter) => WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.field))
+}
+
+/** An order status in `filter_status` (dashboard donut drill-down) means exactly that status, not a quick filter. */
+function orderStatusValue(filters: FilterParam[]): string | undefined {
+  const value = filters.find((filter) => filter.field === 'status')?.value
+  return value !== undefined && WORKSHOP_ORDER_STATUSES.includes(value) ? value : undefined
+}
+
+/** The quick filter to show as pressed; none while explicit status filters or a single order status are in the URL. */
+export function activeWorkshopOrderQuickFilter(filters: FilterParam[]): WorkshopOrderQuickFilter | undefined {
+  if (hasStatusScope(filters) || orderStatusValue(filters)) return undefined
+  return parseWorkshopOrderQuickFilter(filters.find((filter) => filter.field === 'status')?.value)
+}
+
 /**
  * Turns the `status` quick filter of the URL into the API filters. Explicit API filters (dashboard links with
- * `filter_statuses`, customer or vehicle pages) win: the default "open" never narrows them.
+ * `filter_statuses`, an order status from the donut) win: the default "open" never narrows them.
  */
 export function resolveWorkshopOrderQuickFilter(queryParams: DataTableQueryParams): DataTableQueryParams {
-  const quick = parseWorkshopOrderQuickFilter(queryParams.filters.find((filter) => filter.field === 'status')?.value)
   const rest = queryParams.filters.filter((filter) => filter.field !== 'status')
-  const explicit = rest.some((filter) => filter.field in WORKSHOP_ORDER_EXACT_FILTER_MAP && filter.field !== 'estimate_state')
-  return { ...queryParams, filters: explicit ? rest : [...rest, ...quickFilterApiFilters(quick)] }
+  const orderStatus = orderStatusValue(queryParams.filters)
+  if (hasStatusScope(rest)) return { ...queryParams, filters: rest }
+  const added = orderStatus
+    ? [{ field: 'statuses', value: orderStatus }]
+    : quickFilterApiFilters(parseWorkshopOrderQuickFilter(queryParams.filters.find((filter) => filter.field === 'status')?.value))
+  return { ...queryParams, filters: [...rest, ...added] }
 }

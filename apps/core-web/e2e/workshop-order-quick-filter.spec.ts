@@ -45,7 +45,9 @@ async function mockOrderList(page: Page, requests: URL[], failList = false) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
-    route.fulfill({
+    failList
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+      : route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ count: serverFilter(route.request().url()).length, isCapped: false }),
@@ -154,6 +156,9 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ count: 0, isCapped: false }) }),
+    )
     await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders')
     await expect(page.getByText(deWorkshop.orders.list.emptyFiltered)).toBeVisible()
     await testInfo.attach('aut-2034-list-empty-view-de-1280', {
@@ -176,10 +181,34 @@ test.describe('Workshop order quick filters (AUT-2034)', () => {
     })
   })
 
-  test('dashboard deep links with explicit statuses stay unchanged', async ({ page }) => {
+  test('dashboard deep links show no pressed toggle, and a click replaces the explicit filter', async ({ page }, testInfo) => {
     const requests: URL[] = []
     await mockOrderList(page, requests)
     await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_statuses=COMPLETED')
     await expect.poll(() => lastStatuses(requests)).toBe('COMPLETED')
+    await expect(page.getByText('WO-2026-0104').first()).toBeVisible()
+    for (const key of ['open', 'today', 'waiting', 'ready', 'all']) {
+      await expect(page.getByTestId(`workshop-order-quick-filter-${key}`)).toHaveAttribute('aria-pressed', 'false')
+    }
+    await testInfo.attach('aut-2034-list-deep-link-no-toggle-de-1280', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: QUICK.waiting }).click()
+    await expect(page).toHaveURL(/filter_status=waiting/)
+    await expect(page).not.toHaveURL(/filter_statuses=/)
+    await expect.poll(() => requests.at(-1)?.searchParams.get('waitingTasks')).toBe('true')
+    await expect(page.getByTestId('workshop-order-quick-filter-waiting')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByText('WO-2026-0104')).toHaveCount(0)
+  })
+
+  test('a donut drill-down with an order status shows exactly that status', async ({ page }) => {
+    const requests: URL[] = []
+    await mockOrderList(page, requests)
+    await new AutoCorePage(page, deWorkshop.orders.list.newOrder).navigate('/workshop/orders?filter_status=INVOICED')
+    await expect.poll(() => lastStatuses(requests)).toBe('INVOICED')
+    await expect(page.getByText('WO-2026-0105').first()).toBeVisible()
+    await expect(page.getByTestId('workshop-order-quick-filter-open')).toHaveAttribute('aria-pressed', 'false')
   })
 })
