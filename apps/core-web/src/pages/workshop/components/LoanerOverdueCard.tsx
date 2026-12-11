@@ -28,7 +28,7 @@ export function LoanerOverdueCard({
   if (bookings.length === 0) return null
 
   return (
-    <Card className='border-destructive/30 bg-destructive/5'>
+    <Card className='border-destructive'>
       <CardHeader>
         <CardTitle className='text-destructive'>{t('loaner.overdueTitle')}</CardTitle>
       </CardHeader>
@@ -41,7 +41,7 @@ export function LoanerOverdueCard({
             <div
               key={booking.id}
               data-testid='loaner-overdue-row'
-              className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/20 bg-card px-3 py-2 text-base md:text-sm'
+              className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm'
             >
               <div className='min-w-0 space-y-0.5'>
                 <p className='font-medium'>{getLoanerVehicleLabel(booking)}</p>
