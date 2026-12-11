@@ -39,7 +39,7 @@ Pull requests do not run the whole UI suite. The `Frontend UI Smoke` job in `.gi
 
 | Trigger | Mode | Tests | Shards |
 |---|---|---|---|
-| `pull_request` | `pr` | tests tagged `@golden-*` or `@smoke`, plus every UI spec the PR adds or changes (whole file) | 2 |
+| `pull_request` | `pr` | tests tagged `@golden-*` or `@smoke`, plus every UI spec the PR adds or changes (whole file) | 2, plus 1 per 600 s of changed spec weight (max. 6) |
 | merge queue, push to `main`, `workflow_dispatch` | `full` | every UI spec | 6 |
 | nightly, `workflow_dispatch`, PR label `run-full-e2e` (`.github/workflows/ui-e2e-full.yaml`) | `full` | every UI spec | 6 |
 

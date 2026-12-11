@@ -49,7 +49,7 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       infra: ${{ steps.filter.outputs.infra }}
       api_contract_code: ${{ steps.filter.outputs.api_contract_code }}
-      # Playwright UI smoke plan: `pr` (golden-path tests plus changed specs, 2 shards) or `full` (6 shards).
+      # Playwright UI smoke plan: `pr` (golden-path tests plus changed specs, 2-6 shards by weight) or `full` (6 shards).
       ui_smoke_mode: ${{ steps.filter.outputs.ui_smoke_mode }}
       ui_smoke_shards: ${{ steps.filter.outputs.ui_smoke_shards }}
       ui_smoke_changed_specs: ${{ steps.filter.outputs.ui_smoke_changed_specs }}
@@ -958,7 +958,8 @@ jobs:
 
   frontend-e2e:
     # Playwright UI smoke in LPT-balanced shards that run in parallel on separate runners.
-    # - Pull requests (`pr` mode, 2 shards): the @golden-* and @smoke tests plus every UI spec the PR adds or changes.
+    # - Pull requests (`pr` mode): the @golden-* and @smoke tests plus every UI spec the PR adds or changes, on 2 shards
+    #   plus one per 600 s of changed spec weight (at most 6).
     # - Merge queue, push to main, workflow_dispatch (`full` mode, 6 shards): the whole UI suite. The merge queue
     #   is the required full gate before main; ui-e2e-full.yaml adds a nightly run and the `run-full-e2e` PR label.
     # The suite runs against a production bundle built with the E2E flags baked in: `run-ui-smoke.sh`
