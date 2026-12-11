@@ -73,7 +73,7 @@ for (const viewport of [
   test.describe(`Start while clocked out (AUT-1492, ${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
 
-    test('one tap on Kommen und starten sends a single start request with clockIn and starts the task', async ({ page }, testInfo) => {
+    test('one tap on Kommen und starten sends a single start request with clockIn and starts the task', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
       const problems = collectProblems(page, true)
       const state = { started: false }
       await mockApis(page, state)
@@ -126,7 +126,7 @@ for (const viewport of [
 test.describe('Start while clocked in and failure (AUT-1492)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('clocked in: Starten starts directly without the sheet', async ({ page }, testInfo) => {
+  test('clocked in: Starten starts directly without the sheet', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const problems = collectProblems(page)
     const state = { started: false }
     await mockApis(page, state)

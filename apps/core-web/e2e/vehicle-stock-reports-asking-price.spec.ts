@@ -22,7 +22,7 @@ const AGE_REPORT = {
 for (const { name, width, height } of [
   { name: '375', width: 375, height: 800 },
 ]) {
-  test(`reports age tab: listing price, draft price and calculated profit (${name})`, async ({ page }, testInfo) => {
+  test(`reports age tab: listing price, draft price and calculated profit (${name})`, { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),

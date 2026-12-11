@@ -68,7 +68,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
 test.describe('AUT-1951: Service starten öffnet den Auftrag', () => {
   for (const locale of ['de', 'en'] as const) {
     for (const [width, height] of [[1280, 800], [375, 800]]) {
-      test(`WHEN the advisor starts a service THEN the order opens with a toast naming the number (${locale}-${width})`, async ({ page }, testInfo) => {
+      test(`WHEN the advisor starts a service THEN the order opens with a toast naming the number (${locale}-${width})`, { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
         const copy = COPY[locale]
         const errors = trackErrors(page)
         await startService(page, { width, height }, locale)

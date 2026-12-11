@@ -138,7 +138,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ]) {
-    test(`WHEN cash is recorded on a sales-order invoice at ${viewport.width}px THEN it shows Bezahlt, nothing outstanding, the list row is Bezahlt and there are no console or network errors`, async ({
+    test(`WHEN cash is recorded on a sales-order invoice at ${viewport.width}px THEN it shows Bezahlt, nothing outstanding, the list row is Bezahlt and there are no console or network errors`, { tag: ['@golden-invoice'] }, async ({
       page,
     }, testInfo) => {
       const errors = collectFlowErrors(page)
@@ -235,7 +235,7 @@ test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
     }
   })
 
-  test('WHEN a full credit note leaves nothing outstanding THEN the settle button is gone and a short label is shown', async ({
+  test('WHEN a full credit note leaves nothing outstanding THEN the settle button is gone and a short label is shown', { tag: ['@golden-invoice'] }, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -261,7 +261,7 @@ async function scrollSubjectsIntoView(page: Page, subjects: Locator[]) {
 }
 
 test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
-  test('WHEN an issued invoice has been paid 50 of 120 THEN detail shows Teilweise bezahlt, € 50,00 paid, and € 70,00 outstanding at desktop and 375px', async ({
+  test('WHEN an issued invoice has been paid 50 of 120 THEN detail shows Teilweise bezahlt, € 50,00 paid, and € 70,00 outstanding at desktop and 375px', { tag: ['@golden-invoice'] }, async ({
     page,
   }, testInfo) => {
     const partialInvoice = {
@@ -710,7 +710,7 @@ test.describe('Invoice detail linked records (AUT-1598)', () => {
 })
 
 test.describe('Invoice PDF toast language (AUT-1604)', () => {
-  test('WHEN the PDF download starts in DE THEN the loading toast is German, the download succeeds and there are no console or network errors', async ({
+  test('WHEN the PDF download starts in DE THEN the loading toast is German, the download succeeds and there are no console or network errors', { tag: ['@golden-invoice'] }, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
@@ -760,7 +760,7 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
 
 // AUT-1709: margin-scheme invoices show no VAT rate on their lines.
 test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
-  test('WHEN a margin-scheme invoice opens at 1280px and 375px THEN the line shows no VAT rate and the legal note stays', async ({
+  test('WHEN a margin-scheme invoice opens at 1280px and 375px THEN the line shows no VAT rate and the legal note stays', { tag: ['@golden-vehicle'] }, async ({
     page,
   }, testInfo) => {
     const errors = collectFlowErrors(page)

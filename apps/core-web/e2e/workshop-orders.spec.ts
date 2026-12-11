@@ -15,7 +15,7 @@ function workshopOrderRowLinkName(orderNo: string) {
 
 test.describe('Workshop Orders list', () => {
 
-  test('opens the workshop order peek when a row is clicked and Open in full reaches detail', async ({ page }) => {
+  test('opens the workshop order peek when a row is clicked and Open in full reaches detail', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({
       id: 'workshop-order-click-1',

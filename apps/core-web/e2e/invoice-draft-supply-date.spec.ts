@@ -101,7 +101,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     })
   }
 
-  test('WHEN the supply end is before the start THEN an error shows and nothing is sent', async ({ page }, testInfo) => {
+  test('WHEN the supply end is before the start THEN an error shows and nothing is sent', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { patches } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)

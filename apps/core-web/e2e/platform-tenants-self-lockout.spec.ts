@@ -109,7 +109,7 @@ test.describe("AUT-1504: own tenant cannot be deactivated", () => {
     });
   });
 
-  test("super admin without active membership reaches /platform/tenants and reactivates the tenant", async ({ page }, testInfo) => {
+  test("super admin without active membership reaches /platform/tenants and reactivates the tenant", { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem("e2e-no-membership", "true"));
     const inactiveOwn = { ...tenants[0], isActive: false };
     let patchBody: unknown = null;

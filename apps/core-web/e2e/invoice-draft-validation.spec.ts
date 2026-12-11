@@ -84,7 +84,7 @@ async function openDraft(
 
 test.describe('Invoice draft editor line validation (AUT-1583)', () => {
   for (const { lang, copy, width } of [{ lang: 'de', copy: deSales, width: 375 }] as const) {
-    test(`${lang} ${width}px: quantity -2 shows a field error, finalize stays locked, nothing is saved`, async ({ page }, testInfo) => {
+    test(`${lang} ${width}px: quantity -2 shows a field error, finalize stays locked, nothing is saved`, { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       const { patches, problems } = await openDraft(page, lang, width)
       await page.locator('input[type="number"]').first().fill('-2')
 

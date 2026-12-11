@@ -35,7 +35,7 @@ async function expectToastSettled(toast: Locator) {
 const TASK_ID = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
 
 test.describe('Mechanic queue card navigation', () => {
-  test('clicking a queue card with a real mouse navigates to the task detail page', async ({ page }) => {
+  test('clicking a queue card with a real mouse navigates to the task detail page', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Mechanic')
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), async (route) => {

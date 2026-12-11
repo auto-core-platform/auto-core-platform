@@ -155,7 +155,7 @@ test.describe('Blueprint: Dashboard Page', () => {
     expect(errors).toEqual([]);
   });
 
-  test('renders multiple widgets in the grid', async ({ page }) => {
+  test('renders multiple widgets in the grid', { tag: ['@smoke'] }, async ({ page }) => {
     const listWidget = createListWidget();
     const metricWidget = createMetricWidget();
 

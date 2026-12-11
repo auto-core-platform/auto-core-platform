@@ -85,7 +85,7 @@ async function startService(page: Page, buttonName: string) {
 }
 
 test.describe('AUT-1952: Annahme führt in den Check-in', () => {
-  test('WHEN Service starten THEN the check-in opens with km and fuel prefilled (tablet)', async ({ page }, testInfo) => {
+  test('WHEN Service starten THEN the check-in opens with km and fuel prefilled (tablet)', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 768, height: 1024 })
     await mockWorkshop(page)

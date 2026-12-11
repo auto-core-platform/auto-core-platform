@@ -66,7 +66,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 test.describe('Vehicle reservation details (AUT-1703)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 
-  test('WHEN a vehicle is reserved with a validity of yesterday THEN the detail marks it expired', async ({ page }, testInfo) => {
+  test('WHEN a vehicle is reserved with a validity of yesterday THEN the detail marks it expired', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)
     const yesterday = isoDay(-1)
@@ -178,7 +178,7 @@ test.describe('Vehicle reservation details (AUT-1703)', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN the reservation is released THEN it asks first and then frees the vehicle', async ({ page }, testInfo) => {
+  test('WHEN the reservation is released THEN it asks first and then frees the vehicle', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockCommon(page)
     let current: unknown = reservedVehicle(isoDay(3))

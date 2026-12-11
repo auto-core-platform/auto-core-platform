@@ -213,7 +213,7 @@ for (const viewport of [
       })
     })
 
-    test('receive: line shows Ausgegeben and Abschließen becomes enabled', async ({ page }, testInfo) => {
+    test('receive: line shows Ausgegeben and Abschließen becomes enabled', { tag: ['@golden-stock', '@golden-workshop'] }, async ({ page }, testInfo) => {
       const problems = collectProblems(page)
       let received = false
       await mockApis(page, () => (received ? detail([receivedLine], false) : detail([stagedLine], true)))

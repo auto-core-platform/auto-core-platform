@@ -80,7 +80,7 @@ for (const viewport of [
   test.describe(`Umlagern entry points at ${viewport.name}px`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test('WHEN sales opens the detail THEN Umlagern is offered and posts the move', async ({ page }, testInfo) => {
+    test('WHEN sales opens the detail THEN Umlagern is offered and posts the move', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
       const bodies: unknown[] = [];
       const counts = { detail: 0, history: 0 };
       const errors = trackErrors(page);

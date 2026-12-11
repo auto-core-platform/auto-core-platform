@@ -16,7 +16,7 @@ for (const viewport of viewports) {
   test.describe(`Labor line: resolved time and rate (${viewport.name}px)`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, async ({
+    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, { tag: ['@golden-workshop'] }, async ({
       page,
     }, testInfo) => {
       const workshop = new WorkshopPOM(page);

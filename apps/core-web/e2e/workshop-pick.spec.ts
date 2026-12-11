@@ -355,7 +355,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ] as const) {
-    test(`prefills the open quantity after a partial pick at ${viewport.width}px`, async ({ page }, testInfo) => {
+    test(`prefills the open quantity after a partial pick at ${viewport.width}px`, { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
       const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', 1);
       const requestBodies: Array<Record<string, unknown>> = [];
@@ -404,7 +404,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
-  test('should handle 409 conflict with refetch and submit normalized payload on retry', async ({ page }) => {
+  test('should handle 409 conflict with refetch and submit normalized payload on retry', { tag: ['@golden-stock'] }, async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
     let requestCount = 0;
@@ -707,7 +707,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
-  test('should disable confirm action while mutation is pending to prevent duplicate submits', async ({
+  test('should disable confirm action while mutation is pending to prevent duplicate submits', { tag: ['@golden-stock'] }, async ({
     page,
   }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);

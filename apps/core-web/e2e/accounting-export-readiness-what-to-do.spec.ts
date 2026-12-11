@@ -23,7 +23,7 @@ function openBlocked(page: Page) {
 }
 
 test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', () => {
-  test('WHEN a margin-scheme invoice is blocked THEN chip hint and row say what to do and link to the export profile', async ({ page }, testInfo) => {
+  test('WHEN a margin-scheme invoice is blocked THEN chip hint and row say what to do and link to the export profile', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await openBlocked(page);
     await test.step('chip hint and row say what to do, the link opens the export profile', async () => {
       await page.goto(READINESS_URL);

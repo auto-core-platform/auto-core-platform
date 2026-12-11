@@ -52,7 +52,7 @@ async function openDialog(page: Page, customerBody: unknown, created: unknown[])
 }
 
 test.describe('Service starten: Abholung und Rückruf (AUT-1962)', () => {
-  test('happy path: quick pick, prefilled callback number and limit are sent', async ({ page }, testInfo) => {
+  test('happy path: quick pick, prefilled callback number and limit are sent', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const created: Array<Record<string, unknown>> = []
     const dialog = await openDialog(page, customer, created)
     await expect(dialog.getByLabel(ss.callbackPhone)).toHaveValue('+43 660 1234567')

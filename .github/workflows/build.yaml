@@ -49,6 +49,10 @@ jobs:
       docker: ${{ steps.filter.outputs.docker }}
       infra: ${{ steps.filter.outputs.infra }}
       api_contract_code: ${{ steps.filter.outputs.api_contract_code }}
+      # Playwright UI smoke plan: `pr` (golden-path tests plus changed specs, 2-6 shards by weight) or `full` (6 shards).
+      ui_smoke_mode: ${{ steps.filter.outputs.ui_smoke_mode }}
+      ui_smoke_shards: ${{ steps.filter.outputs.ui_smoke_shards }}
+      ui_smoke_changed_specs: ${{ steps.filter.outputs.ui_smoke_changed_specs }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -857,6 +861,15 @@ jobs:
         if: matrix.shard == 1
         run: npm run error-codes:check:test
 
+      - name: Verify golden-path Playwright tags
+        # Pull requests run only @golden-*/@smoke UI tests (plus changed specs); this keeps that selection from shrinking.
+        if: matrix.shard == 1
+        run: npm run golden-tags:check
+
+      - name: Verify golden-path tag check script (unit tests)
+        if: matrix.shard == 1
+        run: npm run golden-tags:check:test
+
       - name: Build frontend
         if: matrix.shard == 1
         # PR workflow uses this build for compile-time validation only.
@@ -944,7 +957,11 @@ jobs:
         run: npm test --workspace=core-web -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   frontend-e2e:
-    # Playwright UI smoke, split into 4 LPT-balanced shards that run in parallel on separate runners.
+    # Playwright UI smoke in LPT-balanced shards that run in parallel on separate runners.
+    # - Pull requests (`pr` mode): the @golden-* and @smoke tests plus every UI spec the PR adds or changes, on 2 shards
+    #   plus one per 600 s of changed spec weight (at most 6).
+    # - Merge queue, push to main, workflow_dispatch (`full` mode, 6 shards): the whole UI suite. The merge queue
+    #   is the required full gate before main; ui-e2e-full.yaml adds a nightly run and the `run-full-e2e` PR label.
     # The suite runs against a production bundle built with the E2E flags baked in: `run-ui-smoke.sh`
     # builds it, serves it with `vite preview`, and merges `--last-failed` retries via blob-report.
     name: Frontend UI Smoke (shard ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -964,7 +981,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.changes.outputs.ui_smoke_shards) }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1016,6 +1033,9 @@ jobs:
           # On main the bundle defines the baseline (published below); PRs check for growth against main's artifact.
           STARTUP_BASELINE_MODE: ${{ github.ref == 'refs/heads/main' && 'publish' || 'check' }}
           STARTUP_BASELINE_FILE: ${{ github.workspace }}/.startup-baseline/pwa/startup-metrics.json
+          # Read by apps/core-web/scripts/run-e2e-sharded.mjs (pr: tagged tests plus changed specs; full: every spec).
+          UI_SMOKE_MODE: ${{ needs.changes.outputs.ui_smoke_mode }}
+          UI_SMOKE_CHANGED_SPECS: ${{ needs.changes.outputs.ui_smoke_changed_specs }}
         run: bash .github/scripts/run-ui-smoke.sh "${{ matrix.shard }}" "${{ strategy.job-total }}"
 
       - name: Measure main startup baseline (pwa)

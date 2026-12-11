@@ -25,7 +25,7 @@ function iconModeSidebar(page: Page) {
   return page.locator('[data-collapsible="icon"]');
 }
 
-test.describe('AUT-656: grouped sidebar', () => {
+test.describe('AUT-656: grouped sidebar', { tag: ['@smoke'] }, () => {
   test('every entry is reachable in the scroll area at 1366x768', async ({ page }) => {
     await page.setViewportSize(LAPTOP);
     await page.goto('/dashboard');

@@ -50,7 +50,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
   test.describe(`Sale of a reserved vehicle (${viewport.name})`, () => {
     test.use({ viewport: { width: viewport.width, height: 844 } });
 
-    test('prefills the reserving customer as buyer and shows the reservation', async ({ page }, testInfo) => {
+    test('prefills the reserving customer as buyer and shows the reservation', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
       await mockReservedSale(page, reservedVehicle, (route) => fulfillJson(route, { message: 'unexpected' }, 500));
       await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/new?vehicleId=${VEHICLE_ID}`);
 
@@ -62,7 +62,7 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
       });
     });
 
-    test('names the reserving customer when another buyer is refused', async ({ page }, testInfo) => {
+    test('names the reserving customer when another buyer is refused', { tag: ['@golden-vehicle'] }, async ({ page }, testInfo) => {
       await mockReservedSale(page, reservedVehicle, (route) =>
         fulfillJson(route, {
           statusCode: 409,

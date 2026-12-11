@@ -14,7 +14,7 @@ const BIN_ID = 'bin-demo-1'
 const DE_ENUMS_SHRINKAGE = 'Schwund/Diebstahl'
 
 test.describe('Inventory item detail — receive flow (mocked)', () => {
-  test('receive stock then shows a purchase receipt ledger row', async ({ page }) => {
+  test('receive stock then shows a purchase receipt ledger row', { tag: ['@golden-stock'] }, async ({ page }) => {
     const item = createMockInventoryItem({
       id: ITEM_ID,
       sku: 'FILTER-DEMO-01',
@@ -413,7 +413,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     })
   })
 
-  test('AUT-1473: WHEN receiving with unit cost and reference THEN the value is shown before booking and both are sent at 375px', async ({ page }, testInfo) => {
+  test('AUT-1473: WHEN receiving with unit cost and reference THEN the value is shown before booking and both are sent at 375px', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const item = await setupLedgerMocks(page, { canOverrideValue: false })
     let body: Record<string, unknown> | null = null
@@ -467,7 +467,7 @@ test.describe('Inventory stock adjustments and Bestandsbuch (AUT-1048, mocked)',
     return dialog
   }
 
-  test('AUT-1469: WHEN the counted quantity is entered THEN the dialog shows current stock and difference and books the count at 375px', async ({ page }, testInfo) => {
+  test('AUT-1469: WHEN the counted quantity is entered THEN the dialog shows current stock and difference and books the count at 375px', { tag: ['@golden-stock'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await setupLedgerMocks(page, { canOverrideValue: false })
     const bodies: unknown[] = []

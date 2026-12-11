@@ -102,7 +102,7 @@ for (const width of [1280, 375]) {
       expect(problems).toEqual([]);
     });
 
-    test('preview shows the next invoice number and follows typing', async ({ page }, testInfo) => {
+    test('preview shows the next invoice number and follows typing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
       await openFinanceSettings(page, []);
 

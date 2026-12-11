@@ -158,7 +158,7 @@ const PAGES: VisualPage[] = [
     },
   },
   a11yRoute('inventory list'),
-  a11yRoute('settings: finance tab'),
+  a11yRoute('settings: finance'),
 ];
 
 test.describe('core pages', () => {

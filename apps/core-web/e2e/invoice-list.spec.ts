@@ -762,7 +762,7 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
   });
 
   // AUT-1588: WHEN FINALIZED and ISSUED invoices are open or fully credited THEN list and phone card use Offen / Gutgeschrieben.
-  test('AUT-1588: WHEN FINALIZED and ISSUED invoices have an open balance THEN both read Offen, and a fully credited one reads Gutgeschrieben at desktop and 375px', async ({
+  test('AUT-1588: WHEN FINALIZED and ISSUED invoices have an open balance THEN both read Offen, and a fully credited one reads Gutgeschrieben at desktop and 375px', { tag: ['@golden-invoice'] }, async ({
     page,
   }, testInfo) => {
     const rows = [

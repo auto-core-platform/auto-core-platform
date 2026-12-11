@@ -63,7 +63,7 @@ test.describe('AUT-1962: order pickup promise', () => {
     await testInfo.attach('aut1962-order-pickup-shown-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the pickup time is changed THEN the new instant is sent', async ({ page }, testInfo) => {
+  test('WHEN the pickup time is changed THEN the new instant is sent', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const patches = await openOrder(page, '2026-12-10T16:00:00.000Z')
     await page.getByTestId('order-pickup-trigger').click()
     await page.getByLabel(pickup.label).last().fill('2026-12-11T09:30')

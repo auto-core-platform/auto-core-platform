@@ -6,7 +6,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
  * Smoke test: EN resources load and `html[lang]` updates (locale bundle sanity).
  * DE remains the default for the rest of the suite; this spec opts into EN explicitly.
  */
-test.describe('i18n EN locale smoke', () => {
+test.describe('i18n EN locale smoke', { tag: ['@smoke'] }, () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/src/lib/firebase.ts*', async (route) => {
       const response = await route.fetch()
