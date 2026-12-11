@@ -123,7 +123,13 @@ export class WorkshopCapacityService {
       this.prisma.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, is_active: true },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, name: true, sort_order: true, is_active: true },
+        select: {
+          id: true,
+          name: true,
+          kind: true,
+          sort_order: true,
+          is_active: true,
+        },
       }),
       this.prisma.workshopHoliday.findMany({
         where: { tenant_id: tenantId, site_id: siteId },
@@ -198,7 +204,13 @@ export class WorkshopCapacityService {
             site_id: siteId,
             id: { in: retiredBayIds },
           },
-          select: { id: true, name: true, sort_order: true, is_active: true },
+          select: {
+            id: true,
+            name: true,
+            kind: true,
+            sort_order: true,
+            is_active: true,
+          },
         })
       : [];
     const allBays = [...bays, ...retiredBays].sort(
@@ -228,6 +240,7 @@ export class WorkshopCapacityService {
         bays: allBays.map((bay) => ({
           id: bay.id,
           name: bay.name,
+          kind: bay.kind,
           sortOrder: bay.sort_order,
           isActive: bay.is_active,
         })),

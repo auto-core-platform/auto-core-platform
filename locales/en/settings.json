@@ -1200,7 +1200,8 @@
     "columns": {
       "name": "Name",
       "active": "Active",
-      "sortOrder": "Sort Order"
+      "sortOrder": "Sort Order",
+      "kind": "Type"
     },
     "active": "Active",
     "inactive": "Inactive",
@@ -1210,9 +1211,9 @@
       "description": "Add a physical workshop bay.",
       "name": "Name",
       "namePlaceholder": "Bay name",
-      "sortOrder": "Sort Order",
       "saving": "Saving...",
-      "create": "Create"
+      "create": "Create",
+      "kind": "Type"
     },
     "search": {
       "active": "active",
@@ -1232,7 +1233,9 @@
       "updateStatusFailed": "Failed to update bay status",
       "sortOrderUpdated": "Bay sort order updated",
       "updateSortOrderFailed": "Failed to update bay sort order",
-      "impactFailed": "Could not check bookings"
+      "impactFailed": "Could not check bookings",
+      "kindUpdated": "Bay type updated",
+      "updateKindFailed": "Bay type could not be updated"
     },
     "deactivate": {
       "title": "Deactivate bay?",
@@ -1240,6 +1243,12 @@
       "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
+    },
+    "kinds": {
+      "LIFT": "Lift",
+      "ALIGNMENT": "Alignment rig",
+      "WASH": "Wash bay",
+      "OTHER": "Other"
     }
   },
   "team": {
@@ -2249,7 +2258,15 @@
       "deactivate": "Deactivate",
       "createTitle": "New appointment type",
       "editTitle": "Edit appointment type",
-      "saved": "Appointment type saved"
+      "saved": "Appointment type saved",
+      "requiredBay": "Required bay",
+      "anyBay": "Any bay",
+      "bayKinds": {
+        "LIFT": "Lift",
+        "ALIGNMENT": "Alignment rig",
+        "WASH": "Wash bay",
+        "OTHER": "Other"
+      }
     },
     "disableTitle": "Turn off online booking?",
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",

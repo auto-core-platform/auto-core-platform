@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
+import type {
+  BayKind,
+  WorkshopHoliday,
+  WorkshopOpeningHour,
+} from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
@@ -312,6 +316,7 @@ export class WorkshopPlannerService {
     to: string;
     durationMinutes: number;
     bayId?: string;
+    bayKind?: BayKind | null;
   }): Promise<{
     timezone: string;
     slotMinutes: number;
@@ -327,6 +332,7 @@ export class WorkshopPlannerService {
         siteId: input.siteId,
         range,
         bayId: input.bayId,
+        bayKind: input.bayKind,
       },
     );
 

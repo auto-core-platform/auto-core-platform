@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { TyreSeason, WorkshopOrderStatus } from '@prisma/client';
+import { BayKind, TyreSeason, WorkshopOrderStatus } from '@prisma/client';
 import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
@@ -17,6 +17,9 @@ export class PlannerBayDto {
 
   @ApiProperty()
   name!: string;
+
+  @ApiProperty({ enum: BayKind })
+  kind!: BayKind;
 
   @ApiProperty()
   sortOrder!: number;

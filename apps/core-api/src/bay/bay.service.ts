@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, WorkshopOrderStatus } from '@prisma/client';
+import { type BayKind, Prisma, WorkshopOrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -20,6 +20,7 @@ export class BayService {
   private mapBay(bay: {
     id: string;
     name: string;
+    kind: BayKind;
     is_active: boolean;
     sort_order: number;
     createdAt: Date;
@@ -28,6 +29,7 @@ export class BayService {
     return {
       id: bay.id,
       name: bay.name,
+      kind: bay.kind,
       isActive: bay.is_active,
       sortOrder: bay.sort_order,
       createdAt: bay.createdAt,
@@ -126,13 +128,20 @@ export class BayService {
 
   async create(dto: CreateBayDto) {
     try {
-      const siteId = await this.siteContext.getSiteId();
+      const [tenantId, siteId] = await Promise.all([
+        this.tenantContext.getTenantId(),
+        this.siteContext.getSiteId(),
+      ]);
+      // A new bay goes to the end of the list unless an order is given.
+      const sortOrder =
+        dto.sortOrder ?? (await this.nextSortOrder(tenantId, siteId));
       const created = await this.prisma.bay.create({
         data: {
           site_id: siteId,
           name: dto.name.trim(),
+          kind: dto.kind ?? 'OTHER',
           is_active: dto.isActive ?? true,
-          sort_order: dto.sortOrder ?? 0,
+          sort_order: sortOrder,
         } as Prisma.BayUncheckedCreateInput,
       });
       return this.mapBay(created);
@@ -140,6 +149,14 @@ export class BayService {
       this.mapUniqueConstraintError(error);
       throw error;
     }
+  }
+
+  private async nextSortOrder(tenantId: string, siteId: string) {
+    const last = await this.prisma.bay.aggregate({
+      where: { tenant_id: tenantId, site_id: siteId },
+      _max: { sort_order: true },
+    });
+    return (last._max.sort_order ?? -1) + 1;
   }
 
   async update(id: string, dto: UpdateBayDto) {
@@ -159,6 +176,7 @@ export class BayService {
         where: { id, tenant_id: tenantId, site_id: siteId },
         data: {
           ...(dto.name !== undefined && { name: dto.name.trim() }),
+          ...(dto.kind !== undefined && { kind: dto.kind }),
           ...(dto.isActive !== undefined && { is_active: dto.isActive }),
           ...(dto.sortOrder !== undefined && { sort_order: dto.sortOrder }),
         },

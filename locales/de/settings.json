@@ -1200,7 +1200,8 @@
     "columns": {
       "name": "Name",
       "active": "Aktiv",
-      "sortOrder": "Sortierreihenfolge"
+      "sortOrder": "Sortierreihenfolge",
+      "kind": "Art"
     },
     "active": "Aktiv",
     "inactive": "Inaktiv",
@@ -1210,9 +1211,9 @@
       "description": "Einen physischen Werkstatt-Arbeitsplatz hinzufügen.",
       "name": "Name",
       "namePlaceholder": "Name des Arbeitsplatzes",
-      "sortOrder": "Sortierreihenfolge",
       "saving": "Wird gespeichert…",
-      "create": "Anlegen"
+      "create": "Anlegen",
+      "kind": "Art"
     },
     "search": {
       "active": "aktiv",
@@ -1232,7 +1233,9 @@
       "updateStatusFailed": "Status des Arbeitsplatzes konnte nicht aktualisiert werden",
       "sortOrderUpdated": "Sortierreihenfolge des Arbeitsplatzes aktualisiert",
       "updateSortOrderFailed": "Sortierreihenfolge des Arbeitsplatzes konnte nicht aktualisiert werden",
-      "impactFailed": "Termine konnten nicht geprüft werden"
+      "impactFailed": "Termine konnten nicht geprüft werden",
+      "kindUpdated": "Arbeitsplatzart aktualisiert",
+      "updateKindFailed": "Arbeitsplatzart konnte nicht aktualisiert werden"
     },
     "deactivate": {
       "title": "Arbeitsplatz deaktivieren?",
@@ -1240,6 +1243,12 @@
       "openOrders_other": "{{count}} offene Aufträge auf {{name}}. Erst umplanen?",
       "plannerLink": "Zum Planer",
       "confirm": "Trotzdem deaktivieren"
+    },
+    "kinds": {
+      "LIFT": "Hebebühne",
+      "ALIGNMENT": "Achsmessstand",
+      "WASH": "Waschplatz",
+      "OTHER": "Sonstiges"
     }
   },
   "team": {
@@ -2249,7 +2258,15 @@
       "deactivate": "Deaktivieren",
       "createTitle": "Neue Terminart",
       "editTitle": "Terminart bearbeiten",
-      "saved": "Terminart gespeichert"
+      "saved": "Terminart gespeichert",
+      "requiredBay": "Benötigter Arbeitsplatz",
+      "anyBay": "Beliebiger Arbeitsplatz",
+      "bayKinds": {
+        "LIFT": "Hebebühne",
+        "ALIGNMENT": "Achsmessstand",
+        "WASH": "Waschplatz",
+        "OTHER": "Sonstiges"
+      }
     },
     "disableTitle": "Online-Buchung ausschalten?",
     "disableBody_one": "{{count}} offene Anfrage wird abgesagt, die Bühne wird frei.",

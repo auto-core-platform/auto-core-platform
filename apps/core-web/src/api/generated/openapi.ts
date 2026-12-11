@@ -12983,6 +12983,8 @@ export interface components {
         PlannerBayDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             sortOrder: number;
             isActive: boolean;
         };
@@ -13219,6 +13221,8 @@ export interface components {
         WorkshopCapacityBayDto: {
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             sortOrder: number;
             isActive: boolean;
             days: components["schemas"]["WorkshopCapacityCellDto"][];
@@ -18165,6 +18169,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @enum {string} */
+            kind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive: boolean;
             sortOrder: number;
             /** Format: date-time */
@@ -18187,14 +18193,18 @@ export interface components {
             openOrders: number;
         };
         CreateBayDto: {
-            name: string;
+            /** @enum {string} */
+            kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
+            name: string;
         };
         UpdateBayDto: {
-            name?: string;
+            /** @enum {string} */
+            kind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
             isActive?: boolean;
             sortOrder?: number;
+            name?: string;
         };
         BayDeleteResponseDto: {
             /** Format: uuid */
@@ -20198,6 +20208,8 @@ export interface components {
             name: string;
             defaultDurationMinutes: number;
             isOnlineBookable: boolean;
+            /** @enum {string|null} */
+            requiredBayKind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
             isActive: boolean;
             sortOrder: number;
         };
@@ -20206,11 +20218,15 @@ export interface components {
             defaultDurationMinutes: number;
             /** @default false */
             isOnlineBookable: boolean;
+            /** @enum {string|null} */
+            requiredBayKind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
         };
         UpdateWorkshopAppointmentTypeDto: {
             name?: string;
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
+            /** @enum {string|null} */
+            requiredBayKind?: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER" | null;
             isActive?: boolean;
         };
         BookingRequestOpenOrderDto: {
