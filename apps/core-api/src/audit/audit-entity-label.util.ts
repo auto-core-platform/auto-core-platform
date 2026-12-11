@@ -44,7 +44,7 @@ function labelFromRecord(
 }
 
 /**
- * Human-readable name of an audited record ("Huber Hans", "RE-2026-0007"), stored on the audit row so the log can be
+ * Human-readable name of an audited record (customer name, document number), stored on the audit row so the log can be
  * searched by it. The first record that yields a label wins (pass the freshest snapshot first).
  */
 export function deriveAuditEntityLabel(
