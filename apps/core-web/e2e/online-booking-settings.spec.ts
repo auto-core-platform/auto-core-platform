@@ -8,6 +8,7 @@ type MockType = {
   name: string
   defaultDurationMinutes: number
   isOnlineBookable: boolean
+  requiredBayKind?: string | null
   isActive: boolean
   sortOrder: number
 }
@@ -209,6 +210,29 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(list.getByText('60 Min.')).toBeVisible()
     await expectNoOverflow(page)
     await attach(page, testInfo, 'online-booking-advisor-created-type-de-375')
+  })
+
+  test('AUT-2153: WHEN a type requires an alignment rig THEN the choice is saved with the type', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await page.getByRole('button', { name: 'Terminart', exact: true }).click()
+    await page.getByLabel('Name').fill('Achsvermessung')
+    await expect(page.getByRole('combobox', { name: 'Benötigter Arbeitsplatz' })).toContainText('Beliebiger Arbeitsplatz')
+    await page.getByRole('combobox', { name: 'Benötigter Arbeitsplatz' }).click()
+    await page.getByRole('option', { name: 'Achsmessstand' }).click()
+    await expect(page.getByRole('combobox', { name: 'Benötigter Arbeitsplatz' })).toContainText('Achsmessstand')
+    await attach(page, testInfo, 'appointment-type-required-bay-de-375')
+
+    const request = page.waitForRequest(
+      (req) => req.method() === 'POST' && req.url().includes('/api/online-booking/appointment-types'),
+    )
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    expect((await request).postDataJSON()).toMatchObject({ name: 'Achsvermessung', requiredBayKind: 'ALIGNMENT' })
+    await expect(page.getByTestId('online-booking-types').getByText('Achsvermessung', { exact: true })).toBeVisible()
   })
 
   test('Scenario 4: WHEN a mechanic opens online booking settings THEN the page is not offered', async ({ page }, testInfo) => {

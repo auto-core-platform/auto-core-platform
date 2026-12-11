@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BayKind } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -72,6 +74,9 @@ export class WorkshopAppointmentTypeResponseDto {
   @ApiProperty()
   isOnlineBookable!: boolean;
 
+  @ApiProperty({ enum: BayKind, nullable: true })
+  requiredBayKind!: BayKind | null;
+
   @ApiProperty()
   isActive!: boolean;
 
@@ -100,6 +105,11 @@ export class CreateWorkshopAppointmentTypeDto {
   @IsOptional()
   @IsBoolean()
   isOnlineBookable?: boolean;
+
+  @ApiPropertyOptional({ enum: BayKind, nullable: true })
+  @IsOptional()
+  @IsEnum(BayKind)
+  requiredBayKind?: BayKind | null;
 }
 
 export class UpdateWorkshopAppointmentTypeDto {
@@ -125,6 +135,11 @@ export class UpdateWorkshopAppointmentTypeDto {
   @IsOptional()
   @IsBoolean()
   isOnlineBookable?: boolean;
+
+  @ApiPropertyOptional({ enum: BayKind, nullable: true })
+  @IsOptional()
+  @IsEnum(BayKind)
+  requiredBayKind?: BayKind | null;
 
   @ApiPropertyOptional()
   @IsOptional()

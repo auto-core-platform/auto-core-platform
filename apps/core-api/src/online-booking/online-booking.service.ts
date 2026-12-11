@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  type BayKind,
   Prisma,
   WorkshopBookingRequestReason,
   WorkshopBookingRequestStatus,
@@ -37,6 +38,7 @@ type AppointmentTypeRow = {
   name: string;
   default_duration_minutes: number;
   is_online_bookable: boolean;
+  required_bay_kind: BayKind | null;
   is_active: boolean;
   sort_order: number;
 };
@@ -47,6 +49,7 @@ function mapType(row: AppointmentTypeRow) {
     name: row.name,
     defaultDurationMinutes: row.default_duration_minutes,
     isOnlineBookable: row.is_online_bookable,
+    requiredBayKind: row.required_bay_kind,
     isActive: row.is_active,
     sortOrder: row.sort_order,
   };
@@ -325,6 +328,7 @@ export class OnlineBookingService {
           name: dto.name,
           default_duration_minutes: dto.defaultDurationMinutes,
           is_online_bookable: dto.isOnlineBookable ?? false,
+          required_bay_kind: dto.requiredBayKind ?? null,
           sort_order: (last._max.sort_order ?? -1) + 1,
         },
       });
@@ -362,6 +366,9 @@ export class OnlineBookingService {
           }),
           ...(dto.isOnlineBookable !== undefined && {
             is_online_bookable: dto.isOnlineBookable,
+          }),
+          ...(dto.requiredBayKind !== undefined && {
+            required_bay_kind: dto.requiredBayKind,
           }),
           ...(dto.isActive !== undefined && { is_active: dto.isActive }),
         },

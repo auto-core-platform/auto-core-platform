@@ -510,6 +510,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The recommended retail price is missing for the price calculation. Enter it or set a markup.',
   MARGIN_RULE_MARKUP_REQUIRED:
     'Enter a markup, or prefer the supplier RRP.',
+  MARGIN_RULE_PRIORITY_DUPLICATE:
+    'This priority is already taken. Choose a free priority.',
   LIST_CURSOR_INVALID:
     'This list cursor is invalid or does not match the current filters.',
   LIST_CURSOR_SORT_UNSUPPORTED:

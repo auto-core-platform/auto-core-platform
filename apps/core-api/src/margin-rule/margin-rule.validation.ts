@@ -1,6 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
 
 export const MARGIN_RULE_MARKUP_REQUIRED = 'MARGIN_RULE_MARKUP_REQUIRED';
+export const MARGIN_RULE_PRIORITY_DUPLICATE = 'MARGIN_RULE_PRIORITY_DUPLICATE';
+
+/** Two rules with the same priority would be ordered by DB luck, so the priority must be unique. */
+export function assertPriorityFree(priorityTaken: boolean): void {
+  if (priorityTaken) {
+    throw new BadRequestException({
+      code: MARGIN_RULE_PRIORITY_DUPLICATE,
+      message: 'Another margin rule already uses this priority',
+    });
+  }
+}
 
 /** A rule needs a markup unless it prefers the supplier RRP (markup is then the fallback). */
 export function assertMarkupOrRrp(
