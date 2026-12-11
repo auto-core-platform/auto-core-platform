@@ -12,9 +12,12 @@ export type LoanerDamageFollowUp = {
   /** Loaner fleet vehicle with newly recorded damage. */
   vehicleId: string
   count: number
-  /** One line per new damage; becomes the order note. */
-  notes: string
+  /** The customer of the returned booking: the damage happened during their loan. */
+  customerId: string
+  /** One line per new damage; becomes the reported issue of the order. */
+  reportedIssue: string
   odometer: number
+  fuelLevel: number
 }
 
 type Props = {
@@ -48,9 +51,10 @@ export function LoanerDamageFollowUpDialog({ followUp, onClose }: Props) {
     try {
       const order = await createOrder.mutateAsync({
         vehicleId: fleetVehicleId,
-        purpose: 'STOCK_PREP',
+        customerId: followUp.customerId,
         odometer: followUp.odometer,
-        notes: followUp.notes,
+        fuelLevel: followUp.fuelLevel,
+        reportedIssue: followUp.reportedIssue,
       })
       onClose()
       navigate(`/workshop/orders/${order.id}`)

@@ -35,15 +35,17 @@ function buildReturnPayload(
 }
 
 function buildFollowUp(
-  result: { loanerVehicleId: string; newDamageCount?: number },
+  result: { loanerVehicleId: string; customerId: string; newDamageCount?: number },
   values: Input['values'],
   zoneLabel: (zone: LoanerDamageZone) => string,
 ): LoanerDamageFollowUp {
   return {
     vehicleId: result.loanerVehicleId,
     count: result.newDamageCount ?? 0,
-    notes: values.damageDrafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
+    customerId: result.customerId,
+    reportedIssue: values.damageDrafts.map((draft) => `${zoneLabel(draft.zone)}: ${draft.note}`).join('\n'),
     odometer: Number(values.odometer),
+    fuelLevel: Number(values.fuel),
   }
 }
 

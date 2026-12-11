@@ -440,7 +440,7 @@ describe('LoanerVehiclesPage', () => {
   })
 
   it('WHEN Schadensauftrag anlegen is chosen THEN an order for the loaner vehicle with the damage notes is created', async () => {
-    returnMutate.mockResolvedValue({ id: 'booking-handed', loanerVehicleId: 'loaner-1', newDamageCount: 1 })
+    returnMutate.mockResolvedValue({ id: 'booking-handed', loanerVehicleId: 'loaner-1', customerId: 'cust-1', newDamageCount: 1 })
     createOrderMutate.mockResolvedValue({ id: 'order-77' })
     openReturnDialog()
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '1100' } })
@@ -453,9 +453,10 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() =>
       expect(createOrderMutate).toHaveBeenCalledWith({
         vehicleId: 'veh-1',
-        purpose: 'STOCK_PREP',
+        customerId: 'cust-1',
         odometer: 1100,
-        notes: 'Hinten rechts: Kratzer Stoßstange',
+        fuelLevel: 60,
+        reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
       }),
     )
   })

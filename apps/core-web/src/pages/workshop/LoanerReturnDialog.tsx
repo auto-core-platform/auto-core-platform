@@ -67,6 +67,6 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
           </form>
         </DialogContent>
       </Dialog>
-      </>
-    )
-  }
+    </>
+  )
+}

@@ -438,9 +438,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByRole('button', { name: 'Schadensauftrag anlegen' }).click()
     await expect.poll(() => orderBody).toEqual({
       vehicleId: 'veh-loaner-1',
-      purpose: 'STOCK_PREP',
+      customerId: 'cust-pilot',
       odometer: 15100,
-      notes: 'Hinten rechts: Kratzer Stoßstange',
+      fuelLevel: 20,
+      reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
     })
     await expect(page).toHaveURL(/\/workshop\/orders\/order-77$/)
   })

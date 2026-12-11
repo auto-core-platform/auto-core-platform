@@ -554,6 +554,27 @@ describe('Loaner vehicles (e2e)', () => {
       ).resolves.toBe(1);
     });
 
+    it('accepts a repair order for the loaner vehicle of the returned booking (damage follow-up)', async () => {
+      const { booking } = await returnWithDamage();
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { id: loanerVehicleId },
+        select: { vehicle_id: true },
+      });
+      const order = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          vehicleId: fleet.vehicle_id,
+          customerId,
+          odometer: 150,
+          fuelLevel: 60,
+          reportedIssue: 'Hinten rechts: Kratzer Stoßstange hinten rechts',
+        })
+        .expect(201);
+      expect(order.body.purpose).toBe('CUSTOMER_REPAIR');
+      expect(booking.id).toBeDefined();
+    });
+
     it('records damage found at hand-over with phase HANDOVER', async () => {
       const booking = await createReservedBooking();
       await request(app.getHttpServer())
