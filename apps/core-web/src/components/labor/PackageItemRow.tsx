@@ -11,6 +11,29 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 export const PACKAGE_ITEM_GRID = 'grid grid-cols-2 gap-2 sm:grid-cols-[8rem_1fr_6rem_6rem_auto]'
 const TYPES: readonly PackageItemType[] = ['LABOR', 'PART', 'TEXT']
 
+type OperationHit = { id: string; code: string; description: string; hourlyRate: number }
+
+function OperationHitList({ id, rows, value, onPick }: { id: string; rows: OperationHit[]; value: string; onPick: (op: OperationHit) => void }) {
+  const { t } = useTranslation('settings')
+  return (
+    <ul id={id} className="mt-1 w-full rounded-md border bg-popover p-1 shadow-md" role="listbox" aria-label={t('labor.packages.operationHits')}>
+      {rows.length === 0 ? (
+        <li className="p-2 text-sm text-muted-foreground" data-testid="package-operation-empty">
+          {t('labor.packages.operationNoHits')}
+        </li>
+      ) : (
+        rows.map((op) => (
+          <li key={op.id} role="option" aria-selected={op.code === value}>
+            <button type="button" className="min-h-11 w-full rounded px-2 text-left text-sm hover:bg-accent" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(op)}>
+              <span className="font-medium">{op.code}</span> · <span className="break-words">{op.description}</span>
+            </button>
+          </li>
+        ))
+      )}
+    </ul>
+  )
+}
+
 /** Code or text search over the labor operations; picking a hit fills the exact code. */
 function OperationSearchInput({ value, label, invalid, errorId, onChange }: { value: string; label: string; invalid: boolean; errorId: string; onChange: (patch: Partial<PackageItemForm>) => void }) {
   const { t } = useTranslation('settings')
@@ -37,23 +60,7 @@ function OperationSearchInput({ value, label, invalid, errorId, onChange }: { va
         onBlur={() => setOpen(false)}
         onChange={(e) => onChange({ ref: e.target.value, masterPrice: '' })}
       />
-      {showList ? (
-        <ul id={listId} className="mt-1 w-full rounded-md border bg-popover p-1 shadow-md" role="listbox" aria-label={t('labor.packages.operationHits')}>
-          {rows.length === 0 ? (
-            <li className="p-2 text-sm text-muted-foreground" data-testid="package-operation-empty">
-              {t('labor.packages.operationNoHits')}
-            </li>
-          ) : (
-            rows.map((op) => (
-              <li key={op.id} role="option" aria-selected={op.code === value}>
-                <button type="button" className="min-h-11 w-full rounded px-2 text-left text-sm hover:bg-accent" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange({ ref: op.code, masterPrice: String(op.hourlyRate) }); setOpen(false) }}>
-                  <span className="font-medium">{op.code}</span> · <span className="break-words">{op.description}</span>
-                </button>
-              </li>
-            ))
-          )}
-        </ul>
-      ) : null}
+      {showList ? <OperationHitList id={listId} rows={rows} value={value} onPick={(op) => { onChange({ ref: op.code, masterPrice: String(op.hourlyRate) }); setOpen(false) }} /> : null}
     </div>
   )
 }
@@ -67,6 +74,42 @@ function CellLabel({ text, children }: { text: string; children: ReactNode }) {
       </span>
       {children}
     </div>
+  )
+}
+
+function RefField({ item, error, errorId, onChange }: { item: PackageItemForm; error?: string; errorId: string; onChange: (patch: Partial<PackageItemForm>) => void }) {
+  const { t } = useTranslation('settings')
+  const refLabel = item.type === 'PART' ? t('labor.packages.partSku') : t('labor.packages.operationCode')
+  if (item.type === 'LABOR') {
+    return <OperationSearchInput value={item.ref} label={refLabel} invalid={Boolean(error)} errorId={errorId} onChange={onChange} />
+  }
+  const isText = item.type === 'TEXT'
+  const label = isText ? t('labor.packages.textLabel') : refLabel
+  return (
+    <Input
+      className="min-h-11"
+      aria-label={label}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+      placeholder={label}
+      value={isText ? item.description : item.ref}
+      onChange={(e) => onChange(isText ? { description: e.target.value } : { ref: e.target.value })}
+    />
+  )
+}
+
+function AmountFields({ item, onChange }: { item: PackageItemForm; onChange: (patch: Partial<PackageItemForm>) => void }) {
+  const { t } = useTranslation('settings')
+  const disabled = item.type === 'TEXT'
+  return (
+    <>
+      <CellLabel text={t('labor.packages.quantity')}>
+        <Input className="min-h-11" inputMode="decimal" aria-label={t('labor.packages.quantity')} disabled={disabled} value={item.quantity} onChange={(e) => onChange({ quantity: e.target.value })} />
+      </CellLabel>
+      <CellLabel text={t('labor.packages.unitPrice')}>
+        <Input className="min-h-11" inputMode="decimal" aria-label={t('labor.packages.unitPrice')} placeholder={item.masterPrice} disabled={disabled} value={item.unitPrice} onChange={(e) => onChange({ unitPrice: e.target.value })} />
+      </CellLabel>
+    </>
   )
 }
 
@@ -84,7 +127,6 @@ export function PackageItemRow({
 }) {
   const { t } = useTranslation('settings')
   const errorId = useId()
-  const refLabel = item.type === 'PART' ? t('labor.packages.partSku') : t('labor.packages.operationCode')
   return (
     <div className="space-y-1" data-testid="package-item-row">
       <div className={`${PACKAGE_ITEM_GRID} rounded-md border p-2 ${error ? 'border-destructive' : ''}`}>
@@ -100,25 +142,8 @@ export function PackageItemRow({
             ))}
           </SelectContent>
         </Select>
-        {item.type === 'LABOR' ? (
-          <OperationSearchInput value={item.ref} label={refLabel} invalid={Boolean(error)} errorId={errorId} onChange={onChange} />
-        ) : (
-          <Input
-            className="min-h-11"
-            aria-label={item.type === 'TEXT' ? t('labor.packages.textLabel') : refLabel}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            placeholder={item.type === 'TEXT' ? t('labor.packages.textLabel') : refLabel}
-            value={item.type === 'TEXT' ? item.description : item.ref}
-            onChange={(e) => onChange(item.type === 'TEXT' ? { description: e.target.value } : { ref: e.target.value })}
-          />
-        )}
-        <CellLabel text={t('labor.packages.quantity')}>
-          <Input className="min-h-11" inputMode="decimal" aria-label={t('labor.packages.quantity')} disabled={item.type === 'TEXT'} value={item.quantity} onChange={(e) => onChange({ quantity: e.target.value })} />
-        </CellLabel>
-        <CellLabel text={t('labor.packages.unitPrice')}>
-          <Input className="min-h-11" inputMode="decimal" aria-label={t('labor.packages.unitPrice')} placeholder={item.masterPrice} disabled={item.type === 'TEXT'} value={item.unitPrice} onChange={(e) => onChange({ unitPrice: e.target.value })} />
-        </CellLabel>
+        <RefField item={item} error={error} errorId={errorId} onChange={onChange} />
+        <AmountFields item={item} onChange={onChange} />
         <Button type="button" variant="outline" className="min-h-11" onClick={onRemove}>
           {t('labor.packages.removeItem')}
         </Button>
