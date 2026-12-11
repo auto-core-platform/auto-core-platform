@@ -111,23 +111,25 @@ function applyNumberSearchFilter(
   // TS-42 / ts42 is shorthand for TS-000042.
   const short = /^ts-?(\d{1,6})$/i.exec(term);
   const words = term.split(/\s+/);
+  const searchClause: Prisma.TyreSetWhereInput = {
+    OR: [
+      {
+        number: short
+          ? { equals: formatTyreSetNumber(Number(short[1])) }
+          : textClause(term),
+      },
+      { label: textClause(term) },
+      { bin_label: textClause(term) },
+      { brand: textClause(term) },
+      { model: textClause(term) },
+      { location: { code: textClause(term) } },
+      { vehicle: { OR: plateClauses(term) } },
+      { customer: customerWordsWhere(words) },
+    ],
+  };
   where.AND = [
-    {
-      OR: [
-        {
-          number: short
-            ? { equals: formatTyreSetNumber(Number(short[1])) }
-            : textClause(term),
-        },
-        { label: textClause(term) },
-        { bin_label: textClause(term) },
-        { brand: textClause(term) },
-        { model: textClause(term) },
-        { location: { code: textClause(term) } },
-        { vehicle: { OR: plateClauses(term) } },
-        { customer: customerWordsWhere(words) },
-      ],
-    },
+    ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+    searchClause,
   ];
 }
 

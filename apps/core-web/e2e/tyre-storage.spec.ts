@@ -757,10 +757,15 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
-    const tyreApiFailures: string[] = []
-    page.on('response', (response) => {
-      if (response.url().includes('/api/tyre-sets') && response.status() >= 400) tyreApiFailures.push(response.url())
-    })
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
 
     await page.setViewportSize({ width: 375, height: 812 })
     await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
@@ -772,7 +777,9 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     await expect(page.getByText('Markus Gruber').first()).toBeVisible()
     await expect(page.getByText('Anna Berger')).toHaveCount(0)
     expect(requests.list.some((url) => url.searchParams.get('search') === 'Gruber')).toBe(true)
-    expect(tyreApiFailures).toEqual([])
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
     await waitForRouteFade(page)
     await testInfo.attach('aut-2094-list-search-customer-375-de', {
       body: await page.screenshot(),
@@ -785,7 +792,16 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
     )
-    await mockCursorList(page, { path: '/api/tyre-sets', rows: [], })
+    const requests = await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+    }
+    const consoleErrors: string[] = []
+    const pageErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    page.on('response', (response) => { if (response.status() >= 400) failedResponses.push(`${response.status()} ${response.url()}`) })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
@@ -793,6 +809,10 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?plate=Nobody')
     await waitForDeNamespace(page, 'inventory')
     await expect(page.getByText(/Keine/).first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('search') === 'Nobody')).toBe(true)
+    expect(consoleErrors).toEqual([])
+    expect(pageErrors).toEqual([])
+    expect(failedResponses).toEqual([])
     await waitForRouteFade(page)
     await testInfo.attach('aut-2094-list-search-empty-375-de', {
       body: await page.screenshot(),

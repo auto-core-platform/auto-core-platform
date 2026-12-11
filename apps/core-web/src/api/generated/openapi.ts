@@ -35488,7 +35488,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
-                /** @description Tyre set number, e.g. TS-000042. */
+                /** @description Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name. */
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
@@ -35529,7 +35529,7 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
-                /** @description Tyre set number, e.g. TS-000042. */
+                /** @description Free text: set number (TS-000042), label, bin, rack code, brand/model, plate/VIN or customer name. */
                 search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";

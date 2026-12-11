@@ -43,7 +43,7 @@ function containsNormalized(vehicleSearch: string) {
   );
 }
 
-describe('buildTyreSetListWhere vehicleSearch', () => {
+describe('buildTyreSetListWhere vehicleSearch and search', () => {
   it.each([
     ['plate typed with spaces', 'W 471 TS'],
     ['lower case with hyphen', 'w-471-ts'],
