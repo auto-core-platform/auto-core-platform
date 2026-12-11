@@ -811,68 +811,74 @@ test.describe('Stock Transfer fulfilment controls on a phone (AUT-909)', () => {
     await expectNoPageScroll(page)
   }
 
-  for (const { width, height } of PHONE_SIZES) {
-    test(`ships an approved transfer at ${width}x${height}`, async ({ page }) => {
-      await page.setViewportSize({ width, height })
-      await routeTransferDetail(
-        page,
-        binTransfer('APPROVED', { approved: '4.000', shipped: '0.000', received: '0.000' }),
-        { locations: QA_BINS, activeSiteId: MAIN_SITE_ID },
-      )
+  test('ships an approved transfer at 390x900 and 375x812', async ({ page }) => {
+    for (const { width, height } of PHONE_SIZES) {
+      await test.step(`ship controls are usable at ${width}x${height}`, async () => {
+        await page.setViewportSize({ width, height })
+        await routeTransferDetail(
+          page,
+          binTransfer('APPROVED', { approved: '4.000', shipped: '0.000', received: '0.000' }),
+          { locations: QA_BINS, activeSiteId: MAIN_SITE_ID },
+        )
 
-      const row = page.locator('[data-table-row="true"]')
-      await expect(row).toHaveCount(1)
-      await expect(row.getByRole('combobox')).toBeVisible()
-      await expect(
-        row.getByText(detailCopy.summary.approved.replace('{{qty}}', '4')),
-      ).toBeVisible()
-      await expectRowControlsUsable(page, row)
-      await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
+        const row = page.locator('[data-table-row="true"]')
+        await expect(row).toHaveCount(1)
+        await expect(row.getByRole('combobox')).toBeVisible()
+        await expect(
+          row.getByText(detailCopy.summary.approved.replace('{{qty}}', '4')),
+        ).toBeVisible()
+        await expectRowControlsUsable(page, row)
+        await expect(page.locator('body')).not.toContainText(SOURCE_BIN_UUID)
+      })
+    }
+  })
+
+  test('receives and returns a shipped transfer at 390x900 and 375x812', async ({ page }, testInfo) => {
+    const consoleErrors: string[] = []
+    const failedResponses: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
     })
-
-    test(`receives and returns a shipped transfer at ${width}x${height}`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height })
-      const consoleErrors: string[] = []
-      const failedResponses: string[] = []
-      page.on('console', (msg) => {
-        if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) consoleErrors.push(msg.text())
-      })
-      page.on('pageerror', (error) => consoleErrors.push(error.message))
-      page.on('response', (res) => {
-        const isFlowApi = ['/api/stock-transfers', '/api/locations', '/api/me/sites'].some((path) => res.url().includes(path))
-        if (isFlowApi && res.status() >= 400) {
-          failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
-        }
-      })
-      await routeTransferDetail(
-        page,
-        binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
-        { locations: QA_BINS, activeSiteId: GRZ_SITE_ID },
-      )
-
-      const row = page.locator('[data-table-row="true"]')
-      await expect(row).toHaveCount(1)
-      await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeVisible()
-      await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeVisible()
-      await expect(row.getByRole('combobox')).toHaveCount(0)
-      await expect(row.getByText(detailCopy.destinationFixed)).toBeVisible()
-      await row.getByText(detailCopy.destinationFixed).scrollIntoViewIfNeeded()
-      expect(consoleErrors).toEqual([])
-      expect(failedResponses).toEqual([])
-      await testInfo.attach(`stock-transfer-receive-dest-fixed-${width}`, {
-        body: await row.screenshot(),
-        contentType: 'image/png',
-      })
-      await expect(
-        row.getByText(
-          detailCopy.summary.shippedOutstanding
-            .replace('{{shipped}}', '4')
-            .replace('{{outstanding}}', '3'),
-        ),
-      ).toBeVisible()
-      await expectRowControlsUsable(page, row)
+    page.on('pageerror', (error) => consoleErrors.push(error.message))
+    page.on('response', (res) => {
+      const isFlowApi = ['/api/stock-transfers', '/api/locations', '/api/me/sites'].some((path) => res.url().includes(path))
+      if (isFlowApi && res.status() >= 400) {
+        failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+      }
     })
-  }
+    for (const { width, height } of PHONE_SIZES) {
+      await test.step(`receive and return controls are usable at ${width}x${height}`, async () => {
+        await page.setViewportSize({ width, height })
+        await routeTransferDetail(
+          page,
+          binTransfer('SHIPPED', { approved: '4.000', shipped: '4.000', received: '1.000' }),
+          { locations: QA_BINS, activeSiteId: GRZ_SITE_ID },
+        )
+
+        const row = page.locator('[data-table-row="true"]')
+        await expect(row).toHaveCount(1)
+        await expect(row.getByPlaceholder(detailCopy.receiveQtyPlaceholder)).toBeVisible()
+        await expect(row.getByPlaceholder(detailCopy.returnQtyPlaceholder)).toBeVisible()
+        await expect(row.getByRole('combobox')).toHaveCount(0)
+        await expect(row.getByText(detailCopy.destinationFixed)).toBeVisible()
+        await row.getByText(detailCopy.destinationFixed).scrollIntoViewIfNeeded()
+        expect(consoleErrors).toEqual([])
+        expect(failedResponses).toEqual([])
+        await testInfo.attach(`stock-transfer-receive-dest-fixed-${width}`, {
+          body: await row.screenshot(),
+          contentType: 'image/png',
+        })
+        await expect(
+          row.getByText(
+            detailCopy.summary.shippedOutstanding
+              .replace('{{shipped}}', '4')
+              .replace('{{outstanding}}', '3'),
+          ),
+        ).toBeVisible()
+        await expectRowControlsUsable(page, row)
+      })
+    }
+  })
 })
 
 /** AUT-1688: at tablet width the positions are cards, so the receive fields need no sideways scrolling. */
@@ -965,28 +971,28 @@ test.describe('Stock Transfer ship source bins (AUT-1673)', () => {
     last_movement_at: null,
   }
 
-  for (const { width, height } of PHONE_SIZES) {
-    test(`offers only the bin with stock, preselected and ready to ship at ${width}x${height}`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize({ width, height })
-      const flowErrors = await routeShipTransfer(page, [stockedRow])
+  test('offers only the bin with stock, preselected and ready to ship at 390x900 and 375x812', async ({ page }, testInfo) => {
+    for (const { width, height } of PHONE_SIZES) {
+      await test.step(`stocked bin is preselected and the only option at ${width}x${height}`, async () => {
+        await page.setViewportSize({ width, height })
+        const flowErrors = await routeShipTransfer(page, [stockedRow])
 
-      const combobox = page.locator('main [role=combobox]').first()
-      await expect(combobox).toContainText('WH-VIE-01-A01')
-      await expect(combobox).toContainText('8')
-      await expect(page.getByRole('button', { name: DE_INVENTORY.actions.ship })).toBeEnabled()
-      await combobox.click()
-      await expect(page.getByRole('option')).toHaveCount(1)
-      await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0)
-      expect(flowErrors.consoleErrors).toEqual([])
-      expect(flowErrors.failedResponses).toEqual([])
-      await testInfo.attach(`ship-source-bin-with-stock-preselected-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        const combobox = page.locator('main [role=combobox]').first()
+        await expect(combobox).toContainText('WH-VIE-01-A01')
+        await expect(combobox).toContainText('8')
+        await expect(page.getByRole('button', { name: DE_INVENTORY.actions.ship })).toBeEnabled()
+        await combobox.click()
+        await expect(page.getByRole('option')).toHaveCount(1)
+        await expect(page.getByRole('option', { name: /General Bin/ })).toHaveCount(0)
+        expect(flowErrors.consoleErrors).toEqual([])
+        expect(flowErrors.failedResponses).toEqual([])
+        await testInfo.attach(`ship-source-bin-with-stock-preselected-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
-    })
-  }
+    }
+  })
 
   test('shows an empty hint and blocks shipping when the article has no stock', async ({ page }, testInfo) => {
     await routeShipTransfer(page, [])
@@ -1131,35 +1137,37 @@ test.describe('Stock Transfer detail with long labels (AUT-914)', () => {
     })
   }
 
-  test('WHEN a position has a long part name THEN it wraps by words, not one letter per line', async ({ page }) => {
-    await openLongTransfer(page, PHONE_SIZES[0])
-    const name = page.locator('[data-table-row="true"]').getByText(LONG_PART_NAME)
-    await expect(name).toBeVisible()
-    const { height, lineHeight } = await name.evaluate((node) => ({
-      height: node.getBoundingClientRect().height,
-      lineHeight: parseFloat(getComputedStyle(node).lineHeight),
-    }))
-    // 59 characters at one letter per line would be ~59 lines; by words it stays within a few.
-    expect(height / lineHeight).toBeLessThanOrEqual(4)
-  })
-
   test('WHEN the page is open at 390px THEN the bottom nav stays visible', async ({ page }) => {
     await openLongTransfer(page, PHONE_SIZES[0])
-    const nav = page.getByRole('navigation', { name: deNav.phoneNav.aria })
-    await expect(nav).toBeInViewport({ ratio: 1 })
-    // The fixed nav spans the screen, so a page wider than the screen (the bug) leaves it shorter than the page and off-centre.
-    const { navLeft, navRight, screen, pageWidth } = await nav.evaluate((node) => {
-      const box = node.getBoundingClientRect()
-      return {
-        navLeft: box.left,
-        navRight: box.right,
-        screen: document.documentElement.clientWidth,
-        pageWidth: document.documentElement.scrollWidth,
-      }
+
+    await test.step('the bottom nav stays visible and the page is not wider than the screen', async () => {
+      const nav = page.getByRole('navigation', { name: deNav.phoneNav.aria })
+      await expect(nav).toBeInViewport({ ratio: 1 })
+      // The fixed nav spans the screen, so a page wider than the screen (the bug) leaves it shorter than the page and off-centre.
+      const { navLeft, navRight, screen, pageWidth } = await nav.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        return {
+          navLeft: box.left,
+          navRight: box.right,
+          screen: document.documentElement.clientWidth,
+          pageWidth: document.documentElement.scrollWidth,
+        }
+      })
+      expect(navLeft).toBe(0)
+      expect(navRight).toBe(screen)
+      expect(pageWidth).toBe(screen)
     })
-    expect(navLeft).toBe(0)
-    expect(navRight).toBe(screen)
-    expect(pageWidth).toBe(screen)
+
+    await test.step('a long part name wraps by words, not one letter per line', async () => {
+      const name = page.locator('[data-table-row="true"]').getByText(LONG_PART_NAME)
+      await expect(name).toBeVisible()
+      const { height, lineHeight } = await name.evaluate((node) => ({
+        height: node.getBoundingClientRect().height,
+        lineHeight: parseFloat(getComputedStyle(node).lineHeight),
+      }))
+      // 59 characters at one letter per line would be ~59 lines; by words it stays within a few.
+      expect(height / lineHeight).toBeLessThanOrEqual(4)
+    })
   })
 
   test('WHEN the page opens at 1400px THEN all position columns are visible', async ({ page }, testInfo) => {
@@ -1628,27 +1636,29 @@ test.describe('Stock Transfer detail part labels (AUT-1679)', () => {
     return inventoryRequests
   }
 
-  for (const size of [
-    { width: 1280, height: 900, label: '1280' },
-    { width: 375, height: 800, label: '375' },
-  ]) {
-    test(`WHEN the part is not in the catalog answer THEN the position shows SKU and name, not the UUID, and no catalog is loaded (${size.label}px)`, async ({
-      page,
-    }, testInfo) => {
-      const inventoryRequests = await openDetail(page, size)
+  test('WHEN the part is not in the catalog answer THEN the position shows SKU and name, not the UUID, and no catalog is loaded (1280px and 375px)', async ({
+    page,
+  }, testInfo) => {
+    for (const size of [
+      { width: 1280, height: 900, label: '1280' },
+      { width: 375, height: 800, label: '375' },
+    ]) {
+      await test.step(`part label without catalog at ${size.label}px`, async () => {
+        const inventoryRequests = await openDetail(page, size)
 
-      const row = page.locator('[data-table-row="true"]')
-      await expect(row.getByText('OF-1043-VOL')).toBeVisible()
-      await expect(row.getByText('Oil Filter Volvo')).toBeVisible()
-      await expect(page.getByText(LARGE_CATALOG_ITEM_ID)).toHaveCount(0)
-      expect(inventoryRequests.filter((url) => url.includes('pageSize=200'))).toEqual([])
-      await expectNoPageScroll(page)
-      await testInfo.attach(`stock-transfer-detail-part-label-de-${size.label}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        const row = page.locator('[data-table-row="true"]')
+        await expect(row.getByText('OF-1043-VOL')).toBeVisible()
+        await expect(row.getByText('Oil Filter Volvo')).toBeVisible()
+        await expect(page.getByText(LARGE_CATALOG_ITEM_ID)).toHaveCount(0)
+        expect(inventoryRequests.filter((url) => url.includes('pageSize=200'))).toEqual([])
+        await expectNoPageScroll(page)
+        await testInfo.attach(`stock-transfer-detail-part-label-de-${size.label}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
-    })
-  }
+    }
+  })
 })
 
 /** AUT-1681: who did which step and when, with names instead of IDs. */

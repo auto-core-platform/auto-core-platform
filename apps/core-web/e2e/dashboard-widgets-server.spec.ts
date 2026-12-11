@@ -127,50 +127,43 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     const server = createServer()
     const pc = await openContext(browser, testInfo, server, 1280, 800)
 
-    await pc.page.goto('/customers?search=klaus')
-    await pc.page.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
-    const dialog = pc.page.getByRole('dialog')
-    await dialog.getByLabel(DE_COMMON.dashboard.widgetName).fill(WIDGET_NAME)
-    await dialog.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
-    await expect.poll(() => server.widgets.map((widget) => widget.name)).toEqual([WIDGET_NAME])
+    await test.step('PC adds the widget from the customer list', async () => {
+      await pc.page.goto('/customers?search=klaus')
+      await pc.page.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
+      const dialog = pc.page.getByRole('dialog')
+      await dialog.getByLabel(DE_COMMON.dashboard.widgetName).fill(WIDGET_NAME)
+      await dialog.getByRole('button', { name: DE_COMMON.dashboard.addToDashboard, exact: true }).click()
+      await expect.poll(() => server.widgets.map((widget) => widget.name)).toEqual([WIDGET_NAME])
 
-    await pc.page.goto('/dashboard')
-    await expect(pc.page.getByText(WIDGET_NAME)).toBeVisible()
-    expect(pc.errors).toEqual([])
-    await attachScreenshot(pc.page, testInfo, 'aut-1256-dashboard-pc-widget-added-de-1280')
+      await pc.page.goto('/dashboard')
+      await expect(pc.page.getByText(WIDGET_NAME)).toBeVisible()
+      expect(pc.errors).toEqual([])
+      await attachScreenshot(pc.page, testInfo, 'aut-1256-dashboard-pc-widget-added-de-1280')
+    })
 
     const tablet = await openContext(browser, testInfo, server, 768, 1024)
-    await tablet.page.goto('/dashboard')
-    await expect(tablet.page.getByText(WIDGET_NAME)).toBeVisible()
-    expect(await storedWidgetKeys(tablet.page)).toEqual([])
-    expect(tablet.errors).toEqual([])
-    await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-from-pc-de-768')
+    await test.step('tablet with empty storage shows the widget without setup', async () => {
+      await tablet.page.goto('/dashboard')
+      await expect(tablet.page.getByText(WIDGET_NAME)).toBeVisible()
+      expect(await storedWidgetKeys(tablet.page)).toEqual([])
+      expect(tablet.errors).toEqual([])
+      await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-from-pc-de-768')
 
-    const post = server.requests.find((request) => request.method === 'POST' && request.path === '/api/dashboard-widgets')
-    expect(post?.body).toMatchObject({ name: WIDGET_NAME, sourceKey: 'customers', displayType: 'list' })
-    // The tablet only reads: setting up the widget once is enough.
-    expect(server.requests.filter((request) => request.method === 'POST')).toHaveLength(1)
-    await pc.context.close()
-    await tablet.context.close()
-  })
+      const post = server.requests.find((request) => request.method === 'POST' && request.path === '/api/dashboard-widgets')
+      expect(post?.body).toMatchObject({ name: WIDGET_NAME, sourceKey: 'customers', displayType: 'list' })
+      // The tablet only reads: setting up the widget once is enough.
+      expect(server.requests.filter((request) => request.method === 'POST')).toHaveLength(1)
+    })
 
-  test('WHEN a widget is removed on one device THEN it is gone on the other after reload', async ({ browser }, testInfo) => {
-    const server = createServer([
-      { id: 'w-1', name: WIDGET_NAME, sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-12-01T10:00:00.000Z' },
-    ])
-    const pc = await openContext(browser, testInfo, server, 1280, 800)
-    const tablet = await openContext(browser, testInfo, server, 768, 1024)
-    await pc.page.goto('/dashboard')
-    await tablet.page.goto('/dashboard')
-    await expect(tablet.page.getByText(WIDGET_NAME)).toBeVisible()
+    await test.step('WHEN the widget is removed on the PC THEN the tablet shows the empty state after reload', async () => {
+      await pc.page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', WIDGET_NAME) }).click()
+      await expect(pc.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+      await tablet.page.reload()
 
-    await pc.page.getByRole('button', { name: DE_COMMON.dashboard.removeWidgetAria.replace('{{name}}', WIDGET_NAME) }).click()
-    await expect(pc.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
-    await tablet.page.reload()
-
-    await expect(tablet.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
-    expect([...pc.errors, ...tablet.errors]).toEqual([])
-    await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-removed-de-768')
+      await expect(tablet.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
+      expect([...pc.errors, ...tablet.errors]).toEqual([])
+      await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-removed-de-768')
+    })
     await pc.context.close()
     await tablet.context.close()
   })

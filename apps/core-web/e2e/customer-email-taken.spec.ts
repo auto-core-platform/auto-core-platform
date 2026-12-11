@@ -83,41 +83,39 @@ for (const viewport of [
       await mockCustomers(page, EMAIL_TAKEN);
       await submitPetra(page);
 
-      const alert = page.getByRole('alert');
-      await expect(alert).toContainText('Diese E-Mail gehört bereits zu Petra Pendler.');
-      await expect(alert).not.toContainText('PRISMA');
-      const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
-      await expect(link).toHaveAttribute('href', '/customers/cust-existing');
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expectNoPageScroll(page);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-email-taken-row-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('the refused row names the existing customer and links to it', async () => {
+        const alert = page.getByRole('alert');
+        await expect(alert).toContainText('Diese E-Mail gehört bereits zu Petra Pendler.');
+        await expect(alert).not.toContainText('PRISMA');
+        const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
+        await expect(link).toHaveAttribute('href', '/customers/cust-existing');
+        expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await expectNoPageScroll(page);
+        expect(problems).toEqual([]);
+        await testInfo.attach(`customer-email-taken-row-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
-    });
 
-    test('WHEN Edit is chosen THEN the dialog reopens with every entry', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await mockCustomers(page, EMAIL_TAKEN);
-      await submitPetra(page);
+      await test.step('Edit reopens the dialog with every entry', async () => {
+        await page.getByRole('alert').getByRole('button', { name: DE_CUSTOMERS.dialog.editEntries }).click();
 
-      await page.getByRole('alert').getByRole('button', { name: DE_CUSTOMERS.dialog.editEntries }).click();
-
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
-      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-      const street = page.getByLabel(DE_CUSTOMERS.dialog.street);
-      if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-      await expect(street).toHaveValue('Hauptstraße 1');
-      // The screenshot has to show the street value that survived Edit, so bring it into view first.
-      await street.scrollIntoViewIfNeeded();
-      await expect(street).toBeInViewport();
-      await expect(page.getByRole('alert')).toHaveCount(0);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
+        await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
+        await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
+        const street = page.getByLabel(DE_CUSTOMERS.dialog.street);
+        if (!(await street.isVisible())) await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
+        await expect(street).toHaveValue('Hauptstraße 1');
+        // The screenshot has to show the street value that survived Edit, so bring it into view first.
+        await street.scrollIntoViewIfNeeded();
+        await expect(street).toBeInViewport();
+        await expect(page.getByRole('alert')).toHaveCount(0);
+        expect(problems).toEqual([]);
+        await testInfo.attach(`customer-email-taken-edit-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
       });
     });
   });

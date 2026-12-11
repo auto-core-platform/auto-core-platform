@@ -76,34 +76,36 @@ test.describe('AUT-1524: duplicate vendor bill number', () => {
       }
     });
     const { checks } = await mockForm(page, { id: EXISTING_ID, vendorInvoiceNumber: NUMBER });
-    await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new');
-    await pickVendorAndLeaveNumber(page);
+    await test.step('desktop hint links to the existing bill', async () => {
+      await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new');
+      await pickVendorAndLeaveNumber(page);
 
-    const hint = page.getByTestId('vendor-bill-duplicate-hint');
-    await expect(hint).toBeVisible();
-    await expect(hint.getByRole('link')).toHaveAttribute('href', `/purchase-bills/${EXISTING_ID}`);
-    expect(checks[0]).toContain(`vendorId=${VENDOR_ID}`);
-    expect(consoleErrors).toEqual([]);
-    expect(failedRequests).toEqual([]);
-    await testInfo.attach('purchase-bill-duplicate-number-hint-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      const hint = page.getByTestId('vendor-bill-duplicate-hint');
+      await expect(hint).toBeVisible();
+      await expect(hint.getByRole('link')).toHaveAttribute('href', `/purchase-bills/${EXISTING_ID}`);
+      expect(checks[0]).toContain(`vendorId=${VENDOR_ID}`);
+      expect(consoleErrors).toEqual([]);
+      expect(failedRequests).toEqual([]);
+      await testInfo.attach('purchase-bill-duplicate-number-hint-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
+    await test.step('hint stays usable at 375px', async () => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new');
+      await pickVendorAndLeaveNumber(page);
+
+      const link = page.getByTestId('vendor-bill-duplicate-hint').getByRole('link');
+      await expect(link).toBeVisible();
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expectNoPageScroll(page);
+      await testInfo.attach('purchase-bill-duplicate-number-hint-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 
-  test('hint stays usable at 375px (44px link, no page scroll)', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await mockForm(page, { id: EXISTING_ID, vendorInvoiceNumber: NUMBER });
-    await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate('/purchase-bills/new');
-    await pickVendorAndLeaveNumber(page);
-
-    const link = page.getByTestId('vendor-bill-duplicate-hint').getByRole('link');
-    await expect(link).toBeVisible();
-    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expectNoPageScroll(page);
-    await testInfo.attach('purchase-bill-duplicate-number-hint-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
-  });
 });

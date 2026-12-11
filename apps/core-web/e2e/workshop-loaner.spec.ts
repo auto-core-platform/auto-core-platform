@@ -1197,32 +1197,48 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         await page.setViewportSize({ width: viewport.width, height: viewport.height })
         const requests = await mockManagedFleet(page, { bookings: mockBookings.data })
         await page.goto('/workshop/loaner-vehicles')
-        const availabilityRow = page.getByTestId('availability-row-loaner-1')
-        await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toBeVisible()
-        await openRowMenu(page)
-        await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
-        const dialog = page.getByRole('dialog', { name: 'In Werkstatt: Golf Ersatz' })
-        await expect(dialog.getByRole('list', { name: 'Betroffene Reservierungen' })).toContainText('Pilot Customer')
-        await testInfo.attach(`loaner-maintenance-affected-de-${viewport.name}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
+        await test.step('in workshop dialog lists the affected reservations and blocks booking', async () => {
+          const availabilityRow = page.getByTestId('availability-row-loaner-1')
+          await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toBeVisible()
+          await openRowMenu(page)
+          await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
+          const dialog = page.getByRole('dialog', { name: 'In Werkstatt: Golf Ersatz' })
+          await expect(dialog.getByRole('list', { name: 'Betroffene Reservierungen' })).toContainText('Pilot Customer')
+          await testInfo.attach(`loaner-maintenance-affected-de-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
+          await dialog.getByRole('button', { name: 'In Werkstatt setzen' }).click()
+          await expect.poll(() => requests.patch[0]).toEqual({ status: 'MAINTENANCE' })
+          await expect(page.getByText('Wartung', { exact: true }).first()).toBeVisible()
+          // Not bookable afterwards: no Buchen button in the availability view, no booking action for the vehicle.
+          await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toHaveCount(0)
+          await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+          await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
+          await expect(page.getByRole('button', { name: 'Buchung', exact: true })).toHaveCount(0)
+          await openRowMenu(page)
+          await expect(page.getByRole('menuitem', { name: 'Wieder verfügbar' })).toBeVisible()
+          await expect(page.getByRole('menuitem', { name: 'In Werkstatt' })).toHaveCount(0)
+          await testInfo.attach(`loaner-maintenance-set-de-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
+          expect(errors).toEqual([])
         })
-        await dialog.getByRole('button', { name: 'In Werkstatt setzen' }).click()
-        await expect.poll(() => requests.patch[0]).toEqual({ status: 'MAINTENANCE' })
-        await expect(page.getByText('Wartung', { exact: true }).first()).toBeVisible()
-        // Not bookable afterwards: no Buchen button in the availability view, no booking action for the vehicle.
-        await expect(availabilityRow.getByRole('button', { name: 'Buchen' })).toHaveCount(0)
-        await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
-        await expect(page.getByText('Buchungen · Golf Ersatz')).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Buchung', exact: true })).toHaveCount(0)
-        await openRowMenu(page)
-        await expect(page.getByRole('menuitem', { name: 'Wieder verfügbar' })).toBeVisible()
-        await expect(page.getByRole('menuitem', { name: 'In Werkstatt' })).toHaveCount(0)
-        await testInfo.attach(`loaner-maintenance-set-de-${viewport.name}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        })
-        expect(errors).toEqual([])
+
+        // The vehicle is in the workshop now (requests.patch[0]); the desktop run also takes it back into the fleet.
+        if (viewport.name === 'desktop') {
+          await test.step('available again reverts the vehicle to bookable', async () => {
+            expect(requests.patch).toHaveLength(1)
+            await page.goto('/workshop/loaner-vehicles')
+            await openRowMenu(page)
+            await page.getByRole('menuitem', { name: 'Wieder verfügbar' }).click()
+            await expect.poll(() => requests.patch[1]).toEqual({ status: 'AVAILABLE', active: true })
+            await expect(page.getByText('Wagen wieder buchbar')).toBeVisible()
+            await testInfo.attach('loaner-available-again-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+            expect(errors).toEqual([])
+          })
+        }
       })
     }
 
@@ -1237,22 +1253,6 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-      expect(errors).toEqual([])
-    })
-
-    test('available again reverts the vehicle to bookable', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      const requests = await mockManagedFleet(page)
-      await page.goto('/workshop/loaner-vehicles')
-      await openRowMenu(page)
-      await page.getByRole('menuitem', { name: 'In Werkstatt' }).click()
-      await page.getByRole('dialog').getByRole('button', { name: 'In Werkstatt setzen' }).click()
-      await expect.poll(() => requests.patch.length).toBe(1)
-      await openRowMenu(page)
-      await page.getByRole('menuitem', { name: 'Wieder verfügbar' }).click()
-      await expect.poll(() => requests.patch[1]).toEqual({ status: 'AVAILABLE', active: true })
-      await expect(page.getByText('Wagen wieder buchbar')).toBeVisible()
-      await testInfo.attach('loaner-available-again-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 

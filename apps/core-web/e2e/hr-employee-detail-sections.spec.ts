@@ -87,12 +87,27 @@ test.describe('Employee detail sections (AUT-1402)', () => {
     await openDetail(page, 375)
     const sheet = page.getByTestId('employee-detail-sheet')
 
-    for (const control of [sheet.getByLabel('Name'), sheet.getByLabel('Rolle'), sheet.getByRole('button', { name: 'Arbeitszeit' })]) {
-      const box = (await control.boundingBox())!
-      expect(box.height, 'control height').toBeGreaterThanOrEqual(44)
-      expect(box.x + box.width, 'right edge').toBeLessThanOrEqual(375)
-    }
-    await expectNoPageScroll(page)
-    await testInfo.attach('master-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await test.step('master data controls have 44px targets', async () => {
+      for (const control of [sheet.getByLabel('Name'), sheet.getByLabel('Rolle'), sheet.getByRole('button', { name: 'Arbeitszeit' })]) {
+        const box = (await control.boundingBox())!
+        expect(box.height, 'control height').toBeGreaterThanOrEqual(44)
+        expect(box.x + box.width, 'right edge').toBeLessThanOrEqual(375)
+      }
+      await expectNoPageScroll(page)
+      await testInfo.attach('master-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    // AUT-1391: the login account picker is a 44px target inside the screen and opens on a phone.
+    await test.step('account picker has 44px target and opens', async () => {
+      const trigger = page.getByLabel('Benutzerkonto')
+      await expect(trigger).toBeVisible()
+      const box = (await trigger.boundingBox())!
+      expect(box.height, 'picker height').toBeGreaterThanOrEqual(44)
+      expect(box.x + box.width, 'picker right edge').toBeLessThanOrEqual(375)
+      await expectNoPageScroll(page)
+      await trigger.click()
+      await expect(page.getByRole('option', { name: 'Kein Konto' })).toBeVisible()
+      await testInfo.attach('account-picker-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
   })
 })

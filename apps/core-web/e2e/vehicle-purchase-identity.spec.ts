@@ -61,39 +61,37 @@ test.describe('Vehicle purchase identity validation (AUT-1692)', () => {
     await mockPurchaseBase(page);
     const problems = trackErrors(page);
     const posts = await recordPosts(page);
-    await openNewAndFill(page, { vin: '123', make: '   ', model: 'Golf VII', year: '2099' });
 
-    await expect(page.getByRole('alert').filter({ hasText: p.vinInvalid })).toBeVisible();
-    await expect(page.getByRole('alert').filter({ hasText: p.makeRequired })).toBeVisible();
-    await expect(
-      page.getByRole('alert').filter({ hasText: p.yearTooLate.replace('{{max}}', String(nextYear)) }),
-    ).toBeVisible();
-    await expect(page.getByLabel(p.vin)).toHaveAttribute('aria-invalid', 'true');
-    // Negative check: wait past the 750 ms autosave debounce.
-    await page.waitForTimeout(1500);
-    expect(posts).toHaveLength(0);
-    expect(problems).toEqual([]);
-    await testInfo.attach('aut1692-purchase-field-errors-de-375', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
+    await test.step('VIN 123, blank make and year 2099 show field errors and nothing is saved', async () => {
+      await openNewAndFill(page, { vin: '123', make: '   ', model: 'Golf VII', year: '2099' });
+
+      await expect(page.getByRole('alert').filter({ hasText: p.vinInvalid })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: p.makeRequired })).toBeVisible();
+      await expect(
+        page.getByRole('alert').filter({ hasText: p.yearTooLate.replace('{{max}}', String(nextYear)) }),
+      ).toBeVisible();
+      await expect(page.getByLabel(p.vin)).toHaveAttribute('aria-invalid', 'true');
+      // Negative check: wait past the 750 ms autosave debounce.
+      await page.waitForTimeout(1500);
+      expect(posts).toHaveLength(0);
+      expect(problems).toEqual([]);
+      await testInfo.attach('aut1692-purchase-field-errors-de-375', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
     });
-  });
 
-  test('WHEN the model is only spaces THEN the model error shows and nothing is saved', async ({
-    page,
-  }, testInfo) => {
-    await mockPurchaseBase(page);
-    const problems = trackErrors(page);
-    const posts = await recordPosts(page);
-    await openNewAndFill(page, { vin: 'WVWZZZ1JZXW000001', make: 'Volkswagen', model: '   ', year: '2018' });
+    await test.step('model of only spaces shows the model error and nothing is saved', async () => {
+      await openNewAndFill(page, { vin: 'WVWZZZ1JZXW000001', make: 'Volkswagen', model: '   ', year: '2018' });
 
-    await expect(page.getByRole('alert').filter({ hasText: p.modelRequired })).toBeVisible();
-    await page.waitForTimeout(1500);
-    expect(posts).toHaveLength(0);
-    expect(problems).toEqual([]);
-    await testInfo.attach('aut1692-purchase-model-blank-de-375', {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: 'image/png',
+      await expect(page.getByRole('alert').filter({ hasText: p.modelRequired })).toBeVisible();
+      await page.waitForTimeout(1500);
+      expect(posts).toHaveLength(0);
+      expect(problems).toEqual([]);
+      await testInfo.attach('aut1692-purchase-model-blank-de-375', {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      });
     });
   });
 

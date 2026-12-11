@@ -103,35 +103,6 @@ test.describe('Blueprint: Dashboard Page', () => {
     await expect(page).toHaveURL(/\/inventory\/item-1\/ledger/);
   });
 
-  test('renders a metric widget with summed value', async ({ page }) => {
-    const widget = createMetricWidget();
-
-    await seedWidgetsForApp(page, [widget]);
-
-    // Mock the sales-orders API
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(
-          createMockListResponse([
-            createMockSalesOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED', total_amount: '1250.00' }),
-            createMockSalesOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'COMPLETED', total_amount: '750.00' }),
-          ]),
-        ),
-      });
-    });
-
-    await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
-
-    // Widget title
-    await expect(page.getByText('Total Sales Value')).toBeVisible();
-
-    // Metric label
-    await expect(page.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
-  });
-
   test('undo toast restores a removed widget at its old position (AUT-1257)', async ({ page }, testInfo) => {
     // Distinct createdAt values: the server list is createdAt-ordered, and undo restores the original createdAt.
     const first = createListWidget({ id: 'w-first', name: 'First Widget', createdAt: '2026-01-01T00:00:00Z' });
@@ -218,14 +189,20 @@ test.describe('Blueprint: Dashboard Page', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
 
-    // Both widgets should be visible
-    await expect(page.getByText('Active Inventory')).toBeVisible();
-    await expect(page.getByText('Total Sales Value')).toBeVisible();
+    await test.step('both widgets render in the grid', async () => {
+      await expect(page.getByText('Active Inventory')).toBeVisible();
+      await expect(page.getByText('Total Sales Value')).toBeVisible();
 
-    // Grid should have the correct layout class
-    await expectNoCriticalA11yViolations(page);
-    const grid = page.locator('.dashboard-widgets-grid');
-    await expect(grid).toBeVisible();
+      // Grid should have the correct layout class
+      await expectNoCriticalA11yViolations(page);
+      const grid = page.locator('.dashboard-widgets-grid');
+      await expect(grid).toBeVisible();
+    });
+
+    await test.step('metric widget shows the summed value label', async () => {
+      await expect(page.getByText('Total Sales Value')).toBeVisible();
+      await expect(page.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
+    });
   });
 });
 

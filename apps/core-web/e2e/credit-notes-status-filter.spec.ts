@@ -32,28 +32,31 @@ function watchForErrors(page: Page) {
   return problems
 }
 
-for (const width of [1280, 375]) {
-  test(`AUT-1342 status=DRAFT in the URL shows only drafts and the draft count (${width}px)`, async ({ page }, testInfo) => {
-    const problems = watchForErrors(page)
-    for (const path of ['/api/me/sites', '/api/saved-views']) {
-      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
-    }
-    const requests = await mockCursorList(page, { path: '/api/credit-notes', rows: ROWS, filterRows: byStatus })
-    await page.setViewportSize({ width, height: 812 })
-    await new AutoCorePage(page, 'Gutschriften').navigate('/finance/credit-notes?filter_status=DRAFT')
+test('AUT-1342 status=DRAFT in the URL shows only drafts and the draft count (1280px and 375px)', async ({ page }, testInfo) => {
+  const problems = watchForErrors(page)
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+  }
+  const requests = await mockCursorList(page, { path: '/api/credit-notes', rows: ROWS, filterRows: byStatus })
 
-    await expect(rowLocator(page, width)).toHaveCount(2)
-    await expect(page.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('status-quick-filter-DRAFT')).toContainText('(2)')
-    expect(requests.list.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true)
-    expect(requests.count.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true)
-    await expectNoPageScroll(page)
-    const chip = await page.getByTestId('status-quick-filter-DRAFT').boundingBox()
-    if (width < 768) expect(chip?.height ?? 0).toBeGreaterThanOrEqual(44)
-    expect(problems).toEqual([])
-    await testInfo.attach(`credit-notes-status-draft-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-  })
-}
+  for (const width of [1280, 375]) {
+    await test.step(`AUT-1342 only drafts and the draft count (2) at ${width}px`, async () => {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, 'Gutschriften').navigate('/finance/credit-notes?filter_status=DRAFT')
+
+      await expect(rowLocator(page, width)).toHaveCount(2)
+      await expect(page.getByTestId('status-quick-filter-DRAFT')).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByTestId('status-quick-filter-DRAFT')).toContainText('(2)')
+      expect(requests.list.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true)
+      expect(requests.count.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true)
+      await expectNoPageScroll(page)
+      const chip = await page.getByTestId('status-quick-filter-DRAFT').boundingBox()
+      if (width < 768) expect(chip?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect(problems).toEqual([])
+      await testInfo.attach(`credit-notes-status-draft-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+})
 
 test('AUT-1342 a chip click sets the URL status, a second click clears it', async ({ page }, testInfo) => {
   await mockCursorList(page, { path: '/api/credit-notes', rows: ROWS, filterRows: byStatus })

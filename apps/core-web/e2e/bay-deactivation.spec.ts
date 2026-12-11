@@ -81,32 +81,33 @@ for (const width of [1280, 375]) {
     test('WHEN a bay with open orders is deactivated THEN a confirmation shows the count and a planner link and nothing is saved before confirming', async ({ page }, testInfo) => {
       const errors = collectBrowserErrors(page)
       const calls = await mockBaySettings(page, { openOrders: 3 })
-      await openDeactivate(page)
 
-      const dialog = confirmDialog(page)
-      await expect(dialog).toContainText('3 offene Aufträge auf Bühne 1')
-      await expect(dialog.getByRole('link', { name: DE_SETTINGS.bays.deactivate.plannerLink })).toHaveAttribute(
-        'href',
-        '/workshop/planner',
-      )
-      expect(calls).toEqual([])
-      await testInfo.attach(`bay-deactivate-confirm-de-${width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+      await test.step('cancel keeps the bay active', async () => {
+        await openDeactivate(page)
+        await confirmDialog(page).getByRole('button', { name: 'Abbrechen' }).click()
+        await expect(confirmDialog(page)).toBeHidden()
+        expect(calls).toEqual([])
       })
 
-      await dialog.getByRole('button', { name: DE_SETTINGS.bays.deactivate.confirm }).click()
-      await expect.poll(() => calls).toEqual(['PATCH {"isActive":false}'])
-      expect(errors).toEqual([])
-    })
+      await test.step('confirm shows count and planner link, then saves', async () => {
+        await openDeactivate(page)
 
-    test('WHEN the confirmation is cancelled THEN the bay stays active', async ({ page }) => {
-      const calls = await mockBaySettings(page, { openOrders: 1 })
-      await openDeactivate(page)
+        const dialog = confirmDialog(page)
+        await expect(dialog).toContainText('3 offene Aufträge auf Bühne 1')
+        await expect(dialog.getByRole('link', { name: DE_SETTINGS.bays.deactivate.plannerLink })).toHaveAttribute(
+          'href',
+          '/workshop/planner',
+        )
+        expect(calls).toEqual([])
+        await testInfo.attach(`bay-deactivate-confirm-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
 
-      await confirmDialog(page).getByRole('button', { name: 'Abbrechen' }).click()
-      await expect(confirmDialog(page)).toBeHidden()
-      expect(calls).toEqual([])
+        await dialog.getByRole('button', { name: DE_SETTINGS.bays.deactivate.confirm }).click()
+        await expect.poll(() => calls).toEqual(['PATCH {"isActive":false}'])
+        expect(errors).toEqual([])
+      })
     })
 
     test('WHEN a bay has no open orders THEN it is deactivated without a question', async ({ page }) => {

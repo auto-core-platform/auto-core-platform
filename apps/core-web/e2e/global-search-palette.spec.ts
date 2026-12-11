@@ -153,34 +153,39 @@ test.describe('AUT-663: global search palette', () => {
       });
     }
 
-    for (const { name, path } of ROUTES) {
-      for (const width of [1280, 375]) {
-        test(`keeps text typed right after Ctrl+K on ${name} at ${width}px`, async ({ page }, testInfo) => {
-          const requests: SearchRequest[] = [];
-          await mockSearch(page, requests);
-          if (name === 'work order') {
-            await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
-              route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
-            );
-          }
-          await page.setViewportSize({ width, height: 812 });
-          await slowSearchChunk(page);
-          await page.goto(path);
-          await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
-          await page.keyboard.press('ControlOrMeta+k');
-          await page.keyboard.type('qa');
+    for (const width of [1280, 375]) {
+      test(`keeps text typed right after Ctrl+K on dashboard, customers and work order at ${width}px`, async ({ page }, testInfo) => {
+        // Three cold page loads, each with the search chunk held back for 1.5 s.
+        test.setTimeout(60_000);
+        const requests: SearchRequest[] = [];
+        await mockSearch(page, requests);
+        await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockWorkshopOrder({ id: orderId })) }),
+        );
+        await page.setViewportSize({ width, height: 812 });
+        await slowSearchChunk(page);
 
-          const input = page.getByPlaceholder(PLACEHOLDER);
-          await expect(input).toBeVisible({ timeout: 15_000 });
-          await expect(input).toHaveValue('qa');
-          await expect(input).toBeFocused();
-          await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
-          expect(requests.map((request) => request.q)).toContain('qa');
-          await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
-            body: await page.screenshot(), contentType: 'image/png',
+        // Every goto is a full page load, so each route opens the palette for the first time again.
+        for (const { name, path } of ROUTES) {
+          await test.step(`type-ahead right after Ctrl+K on ${name}`, async () => {
+            requests.length = 0;
+            await page.goto(path);
+            await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
+            await page.keyboard.press('ControlOrMeta+k');
+            await page.keyboard.type('qa');
+
+            const input = page.getByPlaceholder(PLACEHOLDER);
+            await expect(input).toBeVisible({ timeout: 15_000 });
+            await expect(input).toHaveValue('qa');
+            await expect(input).toBeFocused();
+            await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+            expect(requests.map((request) => request.q)).toContain('qa');
+            await testInfo.attach(`search-type-ahead-${name.replace(' ', '-')}-${width}`, {
+              body: await page.screenshot(), contentType: 'image/png',
+            });
           });
-        });
-      }
+        }
+      });
     }
 
     for (const width of [1280, 375]) {

@@ -208,30 +208,32 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
 
 // AUT-1069: after a finalized partial credit note the settlement card shows what is still collectable.
 test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 375, height: 812 },
-  ]) {
-    test(`WHEN a partial credit note leaves 100,00 outstanding on a 120,00 invoice at ${viewport.width}px THEN the card shows Offen: € 100,00 and the settle button fits`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await openInvoice(page, { outstanding: '100.00' })
+  test('WHEN a partial credit note leaves 100,00 outstanding on a 120,00 invoice at 1280px and 375px THEN the card shows Offen: € 100,00 and the settle button fits', async ({
+    page,
+  }, testInfo) => {
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await test.step(`AUT-1069 Offen € 100,00 and settle button fit at ${viewport.width}px`, async () => {
+        await page.setViewportSize(viewport)
+        await openInvoice(page, { outstanding: '100.00' })
 
-      await expect(page.getByText('Offen: € 100,00')).toBeVisible()
-      const record = page.getByRole('button', { name: deFinance.actions.recordSettlement })
-      await expect(record).toBeVisible()
-      const box = (await record.boundingBox())!
-      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
-      if (viewport.width < 768) expect(box.height).toBeGreaterThanOrEqual(44)
-      await expectNoPageScroll(page)
+        await expect(page.getByText('Offen: € 100,00')).toBeVisible()
+        const record = page.getByRole('button', { name: deFinance.actions.recordSettlement })
+        await expect(record).toBeVisible()
+        const box = (await record.boundingBox())!
+        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+        if (viewport.width < 768) expect(box.height).toBeGreaterThanOrEqual(44)
+        await expectNoPageScroll(page)
 
-      await testInfo.attach(`settlement-outstanding-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await testInfo.attach(`settlement-outstanding-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
-    })
-  }
+    }
+  })
 
   test('WHEN a full credit note leaves nothing outstanding THEN the settle button is gone and a short label is shown', async ({
     page,
@@ -360,124 +362,140 @@ test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094
     ],
   }
 
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 375, height: 812 },
-  ]) {
-    test(`WHEN an issued multi-rate invoice with payment terms opens at ${viewport.width}px in DE THEN per-rate VAT and payment terms render without overflow`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, multiRateInvoice)
-      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
-        invoiceId: INVOICE_ID,
-        invoiceStatus: 'ISSUED',
-        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
-        payment: null,
-      })
-      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
-        originalInvoiceId: INVOICE_ID,
-        coverageStatus: 'NONE',
-        creditedGross: '0.00',
-        remainingGross: '69.20',
-        creditNotes: [],
-      })
-
-      await page.goto(`/sales/invoices/${INVOICE_ID}`)
-      await expect(page.getByText(deSales.invoices.detail.paymentTerms)).toBeVisible()
-      await expect(page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeVisible()
-      await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
-      await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
-      await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
-      await expectNoPageScroll(page)
-
-      await scrollSubjectsIntoView(page, [
-        page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
-        page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
-      ])
-      await testInfo.attach(`invoice-detail-vat-terms-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
+  test('WHEN an issued multi-rate invoice with payment terms opens at 1280px and 375px in DE THEN per-rate VAT and payment terms render without overflow', async ({
+    page,
+  }, testInfo) => {
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, multiRateInvoice)
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '69.20',
+      creditNotes: [],
     })
 
-    test(`WHEN a draft workshop invoice opens at ${viewport.width}px in DE THEN the per-rate VAT block is shown`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
-        ...multiRateInvoice,
-        status: 'DRAFT',
-        invoice_number: null,
-        draft_number: 'RE-D-1042',
-      })
-      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
-        originalInvoiceId: INVOICE_ID,
-        coverageStatus: 'NONE',
-        creditedGross: '0.00',
-        remainingGross: '69.20',
-        creditNotes: [],
-      })
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await test.step(`AUT-1094 multi-rate VAT and payment terms at ${viewport.width}px`, async () => {
+        await page.setViewportSize(viewport)
+        await page.goto(`/sales/invoices/${INVOICE_ID}`)
+        await expect(page.getByText(deSales.invoices.detail.paymentTerms)).toBeVisible()
+        await expect(page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeVisible()
+        await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
+        await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
+        await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
+        await expectNoPageScroll(page)
 
-      await page.goto(`/sales/invoices/${INVOICE_ID}`)
-      await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
-      await expect(page.getByText(/€\s*3,01/)).toBeVisible()
-      await expect(page.getByText(/€\s*6,01/)).toBeVisible()
-      await expectNoPageScroll(page)
-
-      await scrollSubjectsIntoView(page, [
-        page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
-        page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
-      ])
-      await testInfo.attach(`invoice-detail-draft-vat-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await scrollSubjectsIntoView(page, [
+          page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+          page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
+        ])
+        await testInfo.attach(`invoice-detail-vat-terms-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
+    }
+  })
+
+  test('WHEN a draft workshop invoice opens at 1280px and 375px in DE THEN the per-rate VAT block is shown', async ({
+    page,
+  }, testInfo) => {
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
+      ...multiRateInvoice,
+      status: 'DRAFT',
+      invoice_number: null,
+      draft_number: 'RE-D-1042',
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '69.20',
+      creditNotes: [],
     })
 
-    test(`WHEN an invoice issued before AUT-1087 opens at ${viewport.width}px in DE THEN the frozen VAT buckets are shown without recomputing from line items`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize(viewport)
-      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, frozenPre1087Invoice)
-      await mockJson(page, '/api/workshop/orders/wo-phone-1', {
-        id: 'wo-phone-1',
-        order_number: 'WO-2026-0001',
-        tasks: [],
-      })
-      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
-        invoiceId: INVOICE_ID,
-        invoiceStatus: 'ISSUED',
-        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
-        payment: null,
-      })
-      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
-        originalInvoiceId: INVOICE_ID,
-        coverageStatus: 'NONE',
-        creditedGross: '0.00',
-        remainingGross: '69.18',
-        creditNotes: [],
-      })
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await test.step(`AUT-1094 draft per-rate VAT block at ${viewport.width}px`, async () => {
+        await page.setViewportSize(viewport)
+        await page.goto(`/sales/invoices/${INVOICE_ID}`)
+        await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
+        await expect(page.getByText(/€\s*3,01/)).toBeVisible()
+        await expect(page.getByText(/€\s*6,01/)).toBeVisible()
+        await expectNoPageScroll(page)
 
-      await page.goto(`/sales/invoices/${INVOICE_ID}`)
-      await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
-      await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
-      await expect(page.getByText(/€\s*3,00/)).toBeVisible()
-      await expect(page.getByText(/€\s*6,00/)).toBeVisible()
-      await expect(page.getByText(/€\s*9,00/)).toBeVisible()
-      await expect(page.getByText(/€\s*3,01/)).toHaveCount(0)
-      await expect(page.getByText(/€\s*6,01/)).toHaveCount(0)
-      await expectNoPageScroll(page)
-
-      await scrollSubjectsIntoView(page, [
-        page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
-      ])
-      await testInfo.attach(`invoice-detail-frozen-vat-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
+        await scrollSubjectsIntoView(page, [
+          page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+          page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
+        ])
+        await testInfo.attach(`invoice-detail-draft-vat-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
+    }
+  })
+
+  test('WHEN an invoice issued before AUT-1087 opens at 1280px and 375px in DE THEN the frozen VAT buckets are shown without recomputing from line items', async ({
+    page,
+  }, testInfo) => {
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, frozenPre1087Invoice)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+      id: 'wo-phone-1',
+      order_number: 'WO-2026-0001',
+      tasks: [],
     })
-  }
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '69.18',
+      creditNotes: [],
+    })
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await test.step(`AUT-1094 frozen pre-AUT-1087 VAT buckets at ${viewport.width}px`, async () => {
+        await page.setViewportSize(viewport)
+        await page.goto(`/sales/invoices/${INVOICE_ID}`)
+        await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
+        await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
+        await expect(page.getByText(/€\s*3,00/)).toBeVisible()
+        await expect(page.getByText(/€\s*6,00/)).toBeVisible()
+        await expect(page.getByText(/€\s*9,00/)).toBeVisible()
+        await expect(page.getByText(/€\s*3,01/)).toHaveCount(0)
+        await expect(page.getByText(/€\s*6,01/)).toHaveCount(0)
+        await expectNoPageScroll(page)
+
+        await scrollSubjectsIntoView(page, [
+          page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+        ])
+        await testInfo.attach(`invoice-detail-frozen-vat-de-${viewport.width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      })
+    }
+  })
 })
 
 // AUT-1109: Positionen columns Rabatt, USt and Summe are reachable at 375/390 without page-level overflow, and stay visible at desktop.
@@ -742,48 +760,51 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
 
 // AUT-1709: margin-scheme invoices show no VAT rate on their lines.
 test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
-  for (const viewport of [
-    { width: 1280, height: 800 },
-    { width: 375, height: 812 },
-  ]) {
-    test(`WHEN a margin-scheme invoice opens at ${viewport.width}px THEN the line shows no VAT rate and the legal note stays`, async ({
-      page,
-    }, testInfo) => {
-      const errors = collectFlowErrors(page)
-      await mockShellEndpoints(page)
-      await page.setViewportSize(viewport)
-      await openInvoice(page, {}, {
-        ...issuedInvoice,
-        tax_mode: 'MARGIN_SCHEME',
-        workshop_order_id: null,
-        total_net: '24990.00',
-        total_tax: '0.00',
-        total_gross: '24990.00',
-        margin_scheme_legal_note: 'Differenzbesteuerung gemäß § 24 UStG 1994',
-        items: [
-          {
-            id: 'item-volvo',
-            description: '2021 Volvo V60',
-            quantity: '1',
-            unit_price: '24990.00',
-            tax_rate: 20,
-          },
-        ],
-      })
+  test('WHEN a margin-scheme invoice opens at 1280px and 375px THEN the line shows no VAT rate and the legal note stays', async ({
+    page,
+  }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await mockShellEndpoints(page)
 
-      const table = page.getByRole('table')
-      await expect(table.getByText('2021 Volvo V60')).toBeVisible()
-      await expect(table.getByText('20%')).toHaveCount(0)
-      await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
-      await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
-      expect(errors).toEqual([])
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      await test.step(`AUT-1709 margin-scheme line without VAT rate at ${viewport.width}px`, async () => {
+        await page.setViewportSize(viewport)
+        await openInvoice(page, {}, {
+          ...issuedInvoice,
+          tax_mode: 'MARGIN_SCHEME',
+          workshop_order_id: null,
+          total_net: '24990.00',
+          total_tax: '0.00',
+          total_gross: '24990.00',
+          margin_scheme_legal_note: 'Differenzbesteuerung gemäß § 24 UStG 1994',
+          items: [
+            {
+              id: 'item-volvo',
+              description: '2021 Volvo V60',
+              quantity: '1',
+              unit_price: '24990.00',
+              tax_rate: 20,
+            },
+          ],
+        })
 
-      await testInfo.attach(`aut-1709-margin-scheme-line-no-vat-de-${viewport.width}`, {
-        body: await page.screenshot({ fullPage: true }),
-        contentType: 'image/png',
+        const table = page.getByRole('table')
+        await expect(table.getByText('2021 Volvo V60')).toBeVisible()
+        await expect(table.getByText('20%')).toHaveCount(0)
+        await expect(table.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
+        await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
+        expect(errors).toEqual([])
+
+        await testInfo.attach(`aut-1709-margin-scheme-line-no-vat-de-${viewport.width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
       })
-    })
-  }
+    }
+  })
 })
 
 /** AUT-1587: the detail highlights a passed due date of an open invoice. */

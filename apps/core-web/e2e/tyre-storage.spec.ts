@@ -525,80 +525,74 @@ test.describe('Reifenlager', () => {
   test('WHEN Einlagern opens for a vehicle with an appointment today THEN that order is preselected', async ({ page }, testInfo) => {
     await page.clock.setFixedTime(new Date('2026-12-02T09:00:00+01:00'))
     await mockTyreSetOrderPickerRoutes(page)
-
-    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
-    await waitForDeNamespace(page, 'inventory')
-    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
-      timeout: 15_000,
-    })
-
-    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
     const orderCombobox = page.getByRole('combobox', { name: EINLAGERN.order })
-    await expect(orderCombobox).toBeVisible()
-    await expect(orderCombobox).toContainText('WO-2026-0074')
-    await expect(orderCombobox).toContainText('02.12.2026')
-    await testInfo.attach('aut-1127-order-picker-preselected-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-
-    await page.keyboard.press('Escape')
-    await expect(orderCombobox).toBeHidden()
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
-    await einlagernStep(page, 'storage').click()
-    await expect(orderCombobox).toBeVisible()
-    await expect(orderCombobox).toContainText('WO-2026-0074')
-    await expect(orderCombobox).toContainText('02.12.2026')
-    await expectNoPageScroll(page)
-    await testInfo.attach('aut-1127-order-picker-preselected-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  // AUT-1127 scenario 5: WorkshopOrderPicker shows order number + appointment date and >= 44px touch targets at 375px.
-  test('WHEN the order picker is opened at 375px THEN options show order number + appointment date and are >= 44px', async ({ page }, testInfo) => {
-    await mockTyreSetOrderPickerRoutes(page)
-
-    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
-    await waitForDeNamespace(page, 'inventory')
-    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
-      timeout: 15_000,
-    })
-    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
-
-    const orderCombobox = page.getByRole('combobox', { name: EINLAGERN.order })
-    await expect(orderCombobox).toBeVisible()
-    await orderCombobox.click()
-
     const option = page.getByRole('option', { name: /WO-2026-0074/ })
-    await expect(option).toBeVisible()
-    await expect(option).toContainText('02.12.2026')
-    await expect(option).not.toContainText('01.11.2026')
-    await testInfo.attach('aut-1127-order-picker-open-de-1280', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+
+    await test.step("Einlagern preselects today's order (1280)", async () => {
+      await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+      await waitForDeNamespace(page, 'inventory')
+      await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
+        timeout: 15_000,
+      })
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+      await expect(orderCombobox).toBeVisible()
+      await expect(orderCombobox).toContainText('WO-2026-0074')
+      await expect(orderCombobox).toContainText('02.12.2026')
+      await testInfo.attach('aut-1127-order-picker-preselected-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
 
-    await page.keyboard.press('Escape')
-    await expect(option).toBeHidden()
-    await page.keyboard.press('Escape')
-    await expect(orderCombobox).toBeHidden()
+    // AUT-1127 scenario 5: WorkshopOrderPicker shows order number + appointment date and >= 44px touch targets at 375px.
+    await test.step('order picker options show order number and appointment date, >= 44px at 375', async () => {
+      await orderCombobox.click()
+      await expect(option).toBeVisible()
+      await expect(option).toContainText('02.12.2026')
+      await expect(option).not.toContainText('01.11.2026')
+      await testInfo.attach('aut-1127-order-picker-open-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
 
-    await page.setViewportSize({ width: 375, height: 812 })
-    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
-    await einlagernStep(page, 'storage').click()
-    await expect(orderCombobox).toBeVisible()
-    await orderCombobox.click()
+      await page.keyboard.press('Escape')
+      await expect(option).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(orderCombobox).toBeHidden()
 
-    await expect(option).toBeVisible()
-    const box = await option.boundingBox()
-    expect(box!.height, 'order picker option touch target at 375px').toBeGreaterThanOrEqual(43.5)
-    await expectNoPageScroll(page)
-    await testInfo.attach('aut-1127-order-picker-open-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+      await einlagernStep(page, 'storage').click()
+      await expect(orderCombobox).toBeVisible()
+      await orderCombobox.click()
+
+      await expect(option).toBeVisible()
+      const box = await option.boundingBox()
+      expect(box!.height, 'order picker option touch target at 375px').toBeGreaterThanOrEqual(43.5)
+      await expectNoPageScroll(page)
+      await testInfo.attach('aut-1127-order-picker-open-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.keyboard.press('Escape')
+      await expect(option).toBeHidden()
+      await page.keyboard.press('Escape')
+      await expect(orderCombobox).toBeHidden()
+    })
+
+    await test.step("Einlagern preselects today's order again at 375", async () => {
+      await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+      await einlagernStep(page, 'storage').click()
+      await expect(orderCombobox).toBeVisible()
+      await expect(orderCombobox).toContainText('WO-2026-0074')
+      await expect(orderCombobox).toContainText('02.12.2026')
+      await expectNoPageScroll(page)
+      await testInfo.attach('aut-1127-order-picker-preselected-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   })
 
@@ -881,6 +875,14 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       await testInfo.attach(`aut-1130-einlagern-flow-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await pickCustomerAndSeason(page, dialog)
+      if (viewport.width === 1280) {
+        await test.step('dialog fits 800px and the save button is visible (1280)', async () => {
+          const box = await page.getByRole('dialog', { name: EINLAGERN.title }).boundingBox()
+          expect(box!.height).toBeLessThanOrEqual(800)
+          await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeInViewport({ ratio: 1 })
+          await testInfo.attach('aut-1130-einlagern-dialog-height-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+        })
+      }
       if (viewport.width < 768) await dialog.getByRole('button', { name: EINLAGERN.next }).click()
       else await einlagernStep(page, 'measurement').click()
       await expect(einlagernStep(page, 'measurement')).toHaveAttribute('aria-current', 'step')
@@ -926,17 +928,6 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeInViewport({ ratio: 1 })
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1130-einlagern-checkboxes-save-pinned-de-390', { body: await page.screenshot(), contentType: 'image/png' })
-  })
-
-  test('WHEN the flow is shown at 1280x800 THEN the dialog is not taller than the viewport and the save button is visible', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await mockEinlagernRoutes(page)
-    const dialog = await openFlowFromList(page)
-    await pickCustomerAndSeason(page, dialog)
-    const box = await page.getByRole('dialog', { name: EINLAGERN.title }).boundingBox()
-    expect(box!.height).toBeLessThanOrEqual(800)
-    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeInViewport({ ratio: 1 })
-    await testInfo.attach('aut-1130-einlagern-dialog-height-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN a TECH user opens the Reifenlager list and Cmd+K THEN there is no create entry point and no Reifensatz einlagern action', async ({ page }, testInfo) => {

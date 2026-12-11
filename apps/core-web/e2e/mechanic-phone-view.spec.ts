@@ -186,20 +186,18 @@ test.describe('Mechanic phone view (AUT-739)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
     await new AutoCorePage(page, '').navigate('/mechanic/queue');
 
-    const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
-    await expect(heading).toBeVisible();
-    expect((await heading.boundingBox())?.height).toBeLessThan(40);
-    await testInfo.attach('mechanic-queue-head-de-768x1024', { body: await page.screenshot(), contentType: 'image/png' });
-    expect(errors).toEqual([]);
-  });
+    await test.step('tablet head keeps the title on one line', async () => {
+      const heading = page.getByRole('heading', { name: deWorkshop.mechanic.queue.title });
+      await expect(heading).toBeVisible();
+      expect((await heading.boundingBox())?.height).toBeLessThan(40);
+      await testInfo.attach('mechanic-queue-head-de-768x1024', { body: await page.screenshot(), contentType: 'image/png' });
+    });
 
-  test('queue header still fits at tablet portrait width (768px)', async ({ page }) => {
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await mockMechanicApis(page);
-    await new AutoCorePage(page, '').navigate('/mechanic/queue');
-
-    await expect(page.getByText('Demo task')).toBeVisible();
-    await expectPhoneLayout(page);
+    await test.step('tablet queue fits without overflow and with 44px controls', async () => {
+      await expect(page.getByText('Demo task')).toBeVisible();
+      await expectPhoneLayout(page);
+      expect(errors).toEqual([]);
+    });
   });
 
   test('task detail: requested parts show Angefordert, staged show Bereitgelegt, no prices (AUT-1483)', async ({ page }, testInfo) => {

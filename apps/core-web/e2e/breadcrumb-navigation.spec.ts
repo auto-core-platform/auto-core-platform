@@ -49,42 +49,38 @@ function breadcrumbTrail(page: Page) {
 }
 
 test.describe('AUT-475: navigation and breadcrumbs', () => {
-  test('sidebar Invoices link is active on the invoice list', async ({ page }) => {
-    await mockJson(page, '/api/sales/invoices', createMockListResponse([]));
-
-    await page.goto('/sales/invoices');
-
-    const invoicesLink = mainNavigation(page).getByRole('link', {
-      name: DE_SHELL.modules.salesInvoices,
-      exact: true,
-    });
-    await expect(invoicesLink).toHaveAttribute('href', '/sales/invoices');
-    await expect(invoicesLink).toHaveAttribute('aria-current', 'page');
-    await expect(
-      mainNavigation(page).getByRole('link', { name: DE_SHELL.modules.salesOrders, exact: true }),
-    ).not.toHaveAttribute('aria-current', 'page');
-    await expectNoCriticalA11yViolations(page);
-  });
-
   test('invoice detail: breadcrumb returns to the invoice list with Invoices active', async ({ page }) => {
     await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, finalizedInvoice);
     await mockJson(page, '/api/sales/invoices', createMockListResponse([]));
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
 
-    await expect(breadcrumbTrail(page).getByText('RE-2026-0901')).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expectNoCriticalA11yViolations(page);
-    await expectNoHeadingOrderViolations(page);
+    await test.step('invoice detail: breadcrumb returns to the invoice list', async () => {
+      await expect(breadcrumbTrail(page).getByText('RE-2026-0901')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expectNoCriticalA11yViolations(page);
+      await expectNoHeadingOrderViolations(page);
 
-    await breadcrumbTrail(page).getByRole('link', { name: 'Rechnungen' }).click();
+      await breadcrumbTrail(page).getByRole('link', { name: 'Rechnungen' }).click();
 
-    await expect(page).toHaveURL('/sales/invoices');
-    await expect(breadcrumbTrail(page)).toHaveCount(0);
-    await expect(
-      mainNavigation(page).getByRole('link', { name: DE_SHELL.modules.salesInvoices, exact: true }),
-    ).toHaveAttribute('aria-current', 'page');
+      await expect(page).toHaveURL('/sales/invoices');
+      await expect(breadcrumbTrail(page)).toHaveCount(0);
+    });
+
+    await test.step('invoice list: sidebar Invoices link is active, Orders is not, no axe violations', async () => {
+      const invoicesLink = mainNavigation(page).getByRole('link', {
+        name: DE_SHELL.modules.salesInvoices,
+        exact: true,
+      });
+      await expect(invoicesLink).toHaveAttribute('href', '/sales/invoices');
+      await expect(invoicesLink).toHaveAttribute('aria-current', 'page');
+      await expect(
+        mainNavigation(page).getByRole('link', { name: DE_SHELL.modules.salesOrders, exact: true }),
+      ).not.toHaveAttribute('aria-current', 'page');
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await expectNoCriticalA11yViolations(page);
+    });
   });
 });

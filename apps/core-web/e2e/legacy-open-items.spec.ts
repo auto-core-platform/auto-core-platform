@@ -286,20 +286,42 @@ test.describe('Legacy open items (AUT-630)', () => {
   test('is usable at 375px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(3)
-    const scroll = await page.evaluate(() => ({
-      width: document.body.scrollWidth,
-      client: document.body.clientWidth,
-    }))
-    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
-    for (const name of [deFinance.legacyOpenItems.overdueOnly, deFinance.legacyOpenItems.export, deFinance.legacyOpenItems.customerFilter]) {
-      const box = await page.getByRole(name === deFinance.legacyOpenItems.customerFilter ? 'combobox' : 'button', { name }).boundingBox()
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-    }
-    const searchBox = await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).boundingBox()
-    expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await attach(page, testInfo, 'legacy-open-items-list-de-375')
+    await test.step('375px: cards, 44px targets and no horizontal scroll', async () => {
+      await page.goto('/finance/legacy-open-items')
+      await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(3)
+      const scroll = await page.evaluate(() => ({
+        width: document.body.scrollWidth,
+        client: document.body.clientWidth,
+      }))
+      expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+      for (const name of [deFinance.legacyOpenItems.overdueOnly, deFinance.legacyOpenItems.export, deFinance.legacyOpenItems.customerFilter]) {
+        const box = await page.getByRole(name === deFinance.legacyOpenItems.customerFilter ? 'combobox' : 'button', { name }).boundingBox()
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      }
+      const searchBox = await page.getByRole('searchbox', { name: deFinance.legacyOpenItems.search }).boundingBox()
+      expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await attach(page, testInfo, 'legacy-open-items-list-de-375')
+    })
+
+    await test.step('1024px: the table shows without overflow and doc numbers stay compact', async () => {
+      const errors = watchErrors(page)
+      await page.setViewportSize({ width: 1024, height: 768 })
+      await page.goto('/finance/legacy-open-items')
+      const rows = page.getByTestId('legacy-open-item-row')
+      await expect(rows).toHaveCount(3)
+      await expect(rows.first()).toBeVisible()
+      await expect(page.getByTestId('legacy-open-item-card').first()).toBeHidden()
+      const overflow = await page.evaluate(() => {
+        const el = document.querySelector('table')?.parentElement
+        return el ? el.scrollWidth - el.clientWidth : -1
+      })
+      expect(overflow).toBe(0)
+      await expect(rows.first().getByText('70,00')).toBeVisible()
+      const height = (await rows.first().getByText('OLD-001').boundingBox())?.height ?? 0
+      expect(height).toBeLessThan(60)
+      expect(errors).toEqual([])
+      await attach(page, testInfo, 'legacy-open-items-list-de-1024')
+    })
   })
 
   test('keeps remaining visible and doc numbers on one line at 768px with the sidebar open', async ({ page }, testInfo) => {
@@ -321,27 +343,6 @@ test.describe('Legacy open items (AUT-630)', () => {
     expect(height).toBeLessThan(30)
     expect(errors).toEqual([])
     await attach(page, testInfo, 'legacy-open-items-list-de-768')
-  })
-
-  test('shows the table without overflow at 1024px', async ({ page }, testInfo) => {
-    const errors = watchErrors(page)
-    await page.setViewportSize({ width: 1024, height: 768 })
-    await mockOpenItems(page)
-    await page.goto('/finance/legacy-open-items')
-    const rows = page.getByTestId('legacy-open-item-row')
-    await expect(rows).toHaveCount(3)
-    await expect(rows.first()).toBeVisible()
-    await expect(page.getByTestId('legacy-open-item-card').first()).toBeHidden()
-    const overflow = await page.evaluate(() => {
-      const el = document.querySelector('table')?.parentElement
-      return el ? el.scrollWidth - el.clientWidth : -1
-    })
-    expect(overflow).toBe(0)
-    await expect(rows.first().getByText('70,00')).toBeVisible()
-    const height = (await rows.first().getByText('OLD-001').boundingBox())?.height ?? 0
-    expect(height).toBeLessThan(60)
-    expect(errors).toEqual([])
-    await attach(page, testInfo, 'legacy-open-items-list-de-1024')
   })
 
   test('shows the empty and the error state', async ({ page }, testInfo) => {

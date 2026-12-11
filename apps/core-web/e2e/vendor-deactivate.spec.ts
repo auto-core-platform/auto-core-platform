@@ -99,31 +99,46 @@ for (const width of [1280, 375]) {
 
     test('WHEN deleting a vendor with documents fails THEN "Stattdessen deaktivieren" hides it from the list and "Inaktive anzeigen" brings it back', async ({ page }, testInfo) => {
       const errors = collectFlowErrors(page)
-      await mockVendorApi(page, vendors())
-      await new AutoCorePage(page, list.title).navigate('/vendors')
-      await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
-
-      await openRowMenu(page, 'Ehemals Parts Direct')
-      await page.getByRole('menuitem', { name: DE_FINANCE.actions.delete, exact: true }).or(page.getByRole('button', { name: DE_FINANCE.actions.delete, exact: true })).click()
-      await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.delete, exact: true }).click()
-
       const deactivateInstead = page.getByRole('button', { name: list.deactivateInstead })
-      await expect(deactivateInstead).toBeVisible()
-      await toastShown(page, list.deactivateInstead)
-      await attach(page, testInfo, `vendor-delete-blocked-deactivate-offer-de-${width}`)
+      await test.step('WHEN a vendor with documents is deleted THEN the refusal toast offers to deactivate instead', async () => {
+        await mockVendorApi(page, vendors())
+        await new AutoCorePage(page, list.title).navigate('/vendors')
+        await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
 
-      await deactivateInstead.click()
-      await expect(page.getByText(list.deactivated).first()).toBeVisible()
-      await page.getByRole('button', { name: deCommon.dataTable.refreshList }).click()
-      await expect(page.getByText('Ehemals Parts Direct')).toHaveCount(0)
-      await expect(page.getByText('Aktiv Teile GmbH').first()).toBeVisible()
-      await attach(page, testInfo, `vendor-list-inactive-hidden-de-${width}`)
+        await openRowMenu(page, 'Ehemals Parts Direct')
+        await page.getByRole('menuitem', { name: DE_FINANCE.actions.delete, exact: true }).or(page.getByRole('button', { name: DE_FINANCE.actions.delete, exact: true })).click()
+        await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.delete, exact: true }).click()
 
-      await page.getByLabel(list.showInactive).click()
-      await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
-      await expect(page.getByText(list.statusInactive, { exact: true }).first()).toBeVisible()
-      if (width < 768) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
-      await attach(page, testInfo, `vendor-list-show-inactive-de-${width}`)
+        await expect(deactivateInstead).toBeVisible()
+        await toastShown(page, list.deactivateInstead)
+        await attach(page, testInfo, `vendor-delete-blocked-deactivate-offer-de-${width}`)
+      })
+
+      await test.step('WHEN the delete is refused THEN the toast names the reason and the link counts', async () => {
+        const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Löschen nicht möglich' })
+        await expect(toast).toContainText('1 Bestellung, 2 Eingangsrechnungen')
+        await expect(toast).toContainText('Erst Verknüpfungen lösen')
+        await expect(toast).not.toContainText('Fahrzeugank')
+        await expect(toast).not.toContainText('Artikelzuordnung')
+        await expect(toast.getByRole('button', { name: 'Stattdessen deaktivieren' })).toBeVisible()
+        await expect(toast).toHaveCSS('opacity', '1')
+        await testInfo.attach(`vendor-delete-linked-toast-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+
+      await test.step('WHEN "Stattdessen deaktivieren" is clicked THEN the vendor leaves the list and "Inaktive anzeigen" brings it back', async () => {
+        await deactivateInstead.click()
+        await expect(page.getByText(list.deactivated).first()).toBeVisible()
+        await page.getByRole('button', { name: deCommon.dataTable.refreshList }).click()
+        await expect(page.getByText('Ehemals Parts Direct')).toHaveCount(0)
+        await expect(page.getByText('Aktiv Teile GmbH').first()).toBeVisible()
+        await attach(page, testInfo, `vendor-list-inactive-hidden-de-${width}`)
+
+        await page.getByLabel(list.showInactive).click()
+        await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
+        await expect(page.getByText(list.statusInactive, { exact: true }).first()).toBeVisible()
+        if (width < 768) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+        await attach(page, testInfo, `vendor-list-show-inactive-de-${width}`)
+      })
       expect(unexpected(errors, true)).toEqual([])
     })
 

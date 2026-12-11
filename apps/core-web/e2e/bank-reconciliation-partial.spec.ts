@@ -475,31 +475,6 @@ test.describe("Bank reconciliation allocation list (AUT-1319)", () => {
       name: deFinance.bankReconciliation.allocations.undo,
     });
 
-  test("matched transfer lists each invoice with link, amount, user and time without console or network errors", async ({
-    page,
-  }, testInfo) => {
-    const problems = watchErrors(page);
-    await mockApis(page, { stage: "done" });
-    await page.goto("/finance/bank-reconciliation?status=MATCHED");
-
-    const list = page.getByTestId("bank-allocation-list");
-    await expect(list).toContainText("RE-2026-0006");
-    await expect(list).toContainText("RE-2026-0008");
-    await expect(list).toContainText(/204,00/);
-    await expect(list).toContainText(/47,40/);
-    await expect(list).toContainText("Anna Buchhaltung");
-    await expect(list).toContainText("Gerhard Moser");
-    await expect(
-      list.getByRole("link", { name: "RE-2026-0006" }),
-    ).toHaveAttribute("href", "/sales/invoices/inv-6");
-    await attach(page, testInfo, "bank-allocations-list-de-1280");
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(list).toBeVisible();
-    await attach(page, testInfo, "bank-allocations-list-de-375");
-    expect(problems).toEqual([]);
-  });
-
   test("undo on the first row names its invoice and amount and sends the allocation id", async ({
     page,
   }, testInfo) => {
@@ -527,23 +502,48 @@ test.describe("Bank reconciliation allocation list (AUT-1319)", () => {
         });
       },
     );
-    await page.goto("/finance/bank-reconciliation?status=MATCHED");
-    await rowUndo(page, "pay-6").click();
-    const dialog = page.getByRole("alertdialog");
-    await expect(dialog).toContainText("RE-2026-0006");
-    await expect(dialog).toContainText(/204,00/);
-    await expect(dialog).not.toContainText(/251,40/);
-    await attach(page, testInfo, "bank-allocations-undo-dialog-de-1280");
-    await dialog
-      .getByRole("button", {
-        name: deFinance.bankReconciliation.undoDialog.confirm,
-      })
-      .click();
-    await expect(
-      page.getByText(deFinance.bankReconciliation.toast.undone),
-    ).toBeVisible();
-    expect(undoBody).toEqual({ expectedVersion: 3, allocationId: "pay-6" });
-    expect(problems).toEqual([]);
+    await test.step("matched transfer lists each invoice with link, amount, user and time", async () => {
+      await page.goto("/finance/bank-reconciliation?status=MATCHED");
+
+      const list = page.getByTestId("bank-allocation-list");
+      await expect(list).toContainText("RE-2026-0006");
+      await expect(list).toContainText("RE-2026-0008");
+      await expect(list).toContainText(/204,00/);
+      await expect(list).toContainText(/47,40/);
+      await expect(list).toContainText("Anna Buchhaltung");
+      await expect(list).toContainText("Gerhard Moser");
+      await expect(
+        list.getByRole("link", { name: "RE-2026-0006" }),
+      ).toHaveAttribute("href", "/sales/invoices/inv-6");
+      await attach(page, testInfo, "bank-allocations-list-de-1280");
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(list).toBeVisible();
+      await attach(page, testInfo, "bank-allocations-list-de-375");
+      expect(problems).toEqual([]);
+      // Back to the Desktop Chrome viewport of the chromium project for the undo step.
+      await page.setViewportSize({ width: 1280, height: 720 });
+    });
+
+    await test.step("undo on the first row names its invoice and amount and sends the allocation id", async () => {
+      await page.goto("/finance/bank-reconciliation?status=MATCHED");
+      await rowUndo(page, "pay-6").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("RE-2026-0006");
+      await expect(dialog).toContainText(/204,00/);
+      await expect(dialog).not.toContainText(/251,40/);
+      await attach(page, testInfo, "bank-allocations-undo-dialog-de-1280");
+      await dialog
+        .getByRole("button", {
+          name: deFinance.bankReconciliation.undoDialog.confirm,
+        })
+        .click();
+      await expect(
+        page.getByText(deFinance.bankReconciliation.toast.undone),
+      ).toBeVisible();
+      expect(undoBody).toEqual({ expectedVersion: 3, allocationId: "pay-6" });
+      expect(problems).toEqual([]);
+    });
   });
 
   test("Cmd+K lists one undo action per allocation and undoes the chosen one", async ({

@@ -25,48 +25,49 @@ function openBlocked(page: Page) {
 test.describe('Accounting export readiness: what to do per blocker (AUT-1296)', () => {
   test('WHEN a margin-scheme invoice is blocked THEN chip hint and row say what to do and link to the export profile', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await openBlocked(page);
-    await page.goto(READINESS_URL);
-    await page.waitForLoadState('networkidle');
+    await test.step('chip hint and row say what to do, the link opens the export profile', async () => {
+      await page.goto(READINESS_URL);
+      await page.waitForLoadState('networkidle');
 
-    const row = page.getByRole('row', { name: /RE-2026-0001/ });
-    await expect(row.getByText('Nicht unterstützter Steuermodus')).toBeVisible();
-    await row.getByText('Was tun?').click();
-    await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
-    await expect(row.getByRole('link', { name: 'Exportprofil öffnen' })).toHaveAttribute('href', SETTINGS_HREF);
-    // A reason that needs no action has a note but no link.
-    const cancelledRow = page.getByRole('row', { name: /RE-2026-0002/ });
-    await cancelledRow.getByText('Was tun?').click();
-    await expect(cancelledRow.getByText('Wird nicht exportiert, keine Aktion nötig.')).toBeVisible();
-    await expect(cancelledRow.getByRole('link')).toHaveCount(0);
+      const row = page.getByRole('row', { name: /RE-2026-0001/ });
+      await expect(row.getByText('Nicht unterstützter Steuermodus')).toBeVisible();
+      await row.getByText('Was tun?').click();
+      await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
+      await expect(row.getByRole('link', { name: 'Exportprofil öffnen' })).toHaveAttribute('href', SETTINGS_HREF);
+      // A reason that needs no action has a note but no link.
+      const cancelledRow = page.getByRole('row', { name: /RE-2026-0002/ });
+      await cancelledRow.getByText('Was tun?').click();
+      await expect(cancelledRow.getByText('Wird nicht exportiert, keine Aktion nötig.')).toBeVisible();
+      await expect(cancelledRow.getByRole('link')).toHaveCount(0);
 
-    await page.getByRole('button', { name: HINT_NAME }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: /Nicht unterstützter Steuermodus/ }).getByText(MARGIN_TEXT)).toBeVisible();
-    await testInfo.attach('what-to-do-margin-hint-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      await page.getByRole('button', { name: HINT_NAME }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog', { name: /Nicht unterstützter Steuermodus/ }).getByText(MARGIN_TEXT)).toBeVisible();
+      await testInfo.attach('what-to-do-margin-hint-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.keyboard.press('Escape');
+      await row.getByRole('link', { name: 'Exportprofil öffnen' }).click();
+      await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export&legalEntityId=le-1/);
+      expect(failedResponses, 'failed API responses').toEqual([]);
+      expect(consoleErrors, 'console errors').toEqual([]);
     });
 
-    await page.keyboard.press('Escape');
-    await row.getByRole('link', { name: 'Exportprofil öffnen' }).click();
-    await expect(page).toHaveURL(/\/settings\/finance\?subtab=accounting-export&legalEntityId=le-1/);
-    expect(failedResponses, 'failed API responses').toEqual([]);
-    expect(consoleErrors, 'console errors').toEqual([]);
-  });
+    await test.step("Enter on 'Was tun?' in a row opens the text and the page stays", async () => {
+      await page.goto(READINESS_URL);
+      await page.waitForLoadState('networkidle');
 
-  test('WHEN Enter is pressed on "Was tun?" in a row THEN the text opens and the page stays', async ({ page }, testInfo) => {
-    await openBlocked(page);
-    await page.goto(READINESS_URL);
-    await page.waitForLoadState('networkidle');
-
-    const row = page.getByRole('row', { name: /RE-2026-0001/ });
-    await row.getByText('Was tun?').focus();
-    await page.keyboard.press('Enter');
-    await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
-    await expect(page).toHaveURL(/\/finance\/accounting-export-readiness/);
-    await testInfo.attach('what-to-do-row-keyboard-de-desktop', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+      const row = page.getByRole('row', { name: /RE-2026-0001/ });
+      await row.getByText('Was tun?').focus();
+      await page.keyboard.press('Enter');
+      await expect(row.getByText(MARGIN_TEXT)).toBeVisible();
+      await expect(page).toHaveURL(/\/finance\/accounting-export-readiness/);
+      await testInfo.attach('what-to-do-row-keyboard-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   });
 

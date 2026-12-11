@@ -360,22 +360,6 @@ test.describe('Workshop capacity week board', () => {
     })
   })
 
-  test('AUT-1905: WHEN viewed at 375px THEN the day total and the week total fit', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 375, height: 800 })
-    await setupCapacityRoutes(page, [])
-    const corePage = new AutoCorePage(page, C.page.title)
-    await corePage.navigate('/workshop/capacity')
-
-    await expect(page.getByTestId('capacity-week-total')).toBeVisible()
-    await expect(page.getByTestId('capacity-day-total')).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-
-    await testInfo.attach('capacity-totals-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
   for (const width of [1280, 375]) {
     const narrow = width < 1024
     if (width !== 1280) {
@@ -716,19 +700,31 @@ test.describe('Workshop capacity week board', () => {
     const corePage = new AutoCorePage(page, C.page.title)
     await corePage.navigate('/workshop/capacity')
 
-    const jump = page.getByTestId('capacity-jump-date')
-    await jump.fill('02.12.2026')
-    await expect(page).toHaveURL(/\?week=2026-11-30$/)
-    await expect(page.getByText(/30\.\s+Nov\.?\s+2026\s+–/)).toBeVisible()
-    await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-11-30'))).toBe(true)
-    expect((await jump.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-    await expectNoPageScroll(page)
-    expect(consoleErrors).toEqual([])
-    expect(failedResponses).toEqual([])
+    await test.step('day total and week total fit at 375px', async () => {
+      await expect(page.getByTestId('capacity-week-total')).toBeVisible()
+      await expect(page.getByTestId('capacity-day-total')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await testInfo.attach('capacity-totals-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
 
-    await testInfo.attach('capacity-jump-to-date-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
+    await test.step('a typed date jumps to that week', async () => {
+      const jump = page.getByTestId('capacity-jump-date')
+      await jump.fill('02.12.2026')
+      await expect(page).toHaveURL(/\?week=2026-11-30$/)
+      await expect(page.getByText(/30\.\s+Nov\.?\s+2026\s+–/)).toBeVisible()
+      await expect.poll(() => requested.some((search) => search.includes('weekStart=2026-11-30'))).toBe(true)
+      expect((await jump.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      expect(consoleErrors).toEqual([])
+      expect(failedResponses).toEqual([])
+
+      await testInfo.attach('capacity-jump-to-date-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   })
 })
@@ -876,32 +872,32 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('AUT-1906 free slot search', () => {
-  test('WHEN the advisor enters 3 h THEN the next free slots show day, time and bay', async ({ page }, testInfo) => {
+  test('WHEN a slot is clicked THEN the planner opens the create sheet with bay prefilled', async ({ page }, testInfo) => {
     const requested: string[] = []
     await setupSlotRoutes(page, requested)
-    await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
-
-    await page.getByLabel(S.hours).fill('3')
-    await page.getByRole('button', { name: S.search }).click()
-
-    await expect(page.getByTestId('free-slot-results').getByRole('link')).toHaveCount(3)
-    await expect(page.getByRole('link', { name: /8\. Dez.*08:00–11:00/ })).toContainText('Bay 2')
-    expect(requested[0]).toContain('durationMinutes=180')
-    await attach(page, testInfo, 'free-slots-results-de-1280')
-  })
-
-  test('WHEN a slot is clicked THEN the planner opens the create sheet with bay prefilled', async ({ page }, testInfo) => {
-    await setupSlotRoutes(page, [])
     await setupPlannerRoutes(page)
     await new AutoCorePage(page, C.page.title).navigate('/workshop/capacity')
-    await page.getByRole('button', { name: S.search }).click()
-    await page.getByRole('link', { name: /8\. Dez.*08:00–11:00/ }).click()
 
-    await expect(page).toHaveURL(/\/workshop\/planner\?date=2026-12-08/)
-    const sheet = page.getByRole('dialog')
-    await expect(sheet).toBeVisible()
-    await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 2' })).toBeVisible()
-    await attach(page, testInfo, 'free-slots-planner-prefilled-de-1280')
+    await test.step('3 h search lists the next free slots with day, time and bay', async () => {
+      await page.getByLabel(S.hours).fill('3')
+      await page.getByRole('button', { name: S.search }).click()
+
+      await expect(page.getByTestId('free-slot-results').getByRole('link')).toHaveCount(3)
+      await expect(page.getByRole('link', { name: /8\. Dez.*08:00–11:00/ })).toContainText('Bay 2')
+      expect(requested[0]).toContain('durationMinutes=180')
+      await attach(page, testInfo, 'free-slots-results-de-1280')
+    })
+
+    await test.step('a slot click opens the planner create sheet with the bay prefilled', async () => {
+      await page.getByRole('button', { name: S.search }).click()
+      await page.getByRole('link', { name: /8\. Dez.*08:00–11:00/ }).click()
+
+      await expect(page).toHaveURL(/\/workshop\/planner\?date=2026-12-08/)
+      const sheet = page.getByRole('dialog')
+      await expect(sheet).toBeVisible()
+      await expect(sheet.getByRole('combobox').filter({ hasText: 'Bay 2' })).toBeVisible()
+      await attach(page, testInfo, 'free-slots-planner-prefilled-de-1280')
+    })
   })
 
   test('WHEN no slot is free THEN the empty state is shown', async ({ page }, testInfo) => {

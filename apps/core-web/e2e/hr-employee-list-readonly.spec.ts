@@ -145,31 +145,30 @@ for (const [label, width] of [['de-1280', 1280]] as const) {
       await mockFilterEmployees(page, filterRows, [])
       await new AutoCorePage(page, '').navigate('/hr/employees')
 
-      await page.getByTestId('employee-filter-role').click()
-      await page.getByRole('option', { name: 'Serviceberater' }).click()
-      await expect(page).toHaveURL(/filter_role=SERVICE_ADVISOR/)
-      await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
+      await test.step('role filter survives reload', async () => {
+        await page.getByTestId('employee-filter-role').click()
+        await page.getByRole('option', { name: 'Serviceberater' }).click()
+        await expect(page).toHaveURL(/filter_role=SERVICE_ADVISOR/)
+        await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
 
-      await page.reload()
-      await expect(page.getByTestId('employee-filter-role')).toContainText('Serviceberater')
-      await expect(page.getByText('Berta Beratung').first()).toBeVisible()
-      await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
-      expect(errors).toEqual([])
-      await testInfo.attach(`employees-role-filter-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-    })
+        await page.reload()
+        await expect(page.getByTestId('employee-filter-role')).toContainText('Serviceberater')
+        await expect(page.getByText('Berta Beratung').first()).toBeVisible()
+        await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
+        expect(errors).toEqual([])
+        await testInfo.attach(`employees-role-filter-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
 
-    test('inactive status filter survives reload and shows only inactive employees', async ({ page }, testInfo) => {
-      const errors = trackErrors(page)
-      await mockFilterEmployees(page, filterRows, [])
-      await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=inactive')
-
-      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
-      await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
-      await page.reload()
-      await expect(page.getByTestId('employee-filter-status')).toContainText('Inaktiv')
-      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
-      expect(errors).toEqual([])
-      await testInfo.attach(`employees-status-inactive-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await test.step('inactive status filter survives reload', async () => {
+        await new AutoCorePage(page, '').navigate('/hr/employees?filter_status=inactive')
+        await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+        await expect(page.getByText('Anna Aktiv')).toHaveCount(0)
+        await page.reload()
+        await expect(page.getByTestId('employee-filter-status')).toContainText('Inaktiv')
+        await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
+        expect(errors).toEqual([])
+        await testInfo.attach(`employees-status-inactive-reload-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
     })
 
     test('load error does not crash the list', async ({ page }, testInfo) => {
