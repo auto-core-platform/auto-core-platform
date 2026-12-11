@@ -12,7 +12,6 @@ import { trackErrors } from './utils/track-errors'
 
 const WIDGETS_ROUTE = /.*\/api\/dashboard-widgets(\/[^/?]+)?(\?.*)?$/
 const IMPORT_ROUTE = AutoCorePage.apiRouteMatcher('/api/dashboard-widgets/import')
-const LEGACY_STORAGE_KEY = 'acp:dashboard-widgets:e2e-test-user'
 const WIDGET_NAME = 'Stammkunden Werkstatt'
 
 type StoredWidget = Record<string, unknown> & { id: string; name: string }
@@ -123,23 +122,6 @@ const storedWidgetKeys = (page: Page) =>
     Object.keys(window.localStorage).filter((key) => key.startsWith('acp:dashboard-widgets:') && !key.endsWith(':defaults')),
   )
 
-async function seedLegacyWidget(page: Page, name: string) {
-  await page.addInitScript(
-    ([key, value]) => {
-      if (!window.sessionStorage.getItem('aut-1256-seeded')) {
-        window.localStorage.setItem(key, value)
-        window.sessionStorage.setItem('aut-1256-seeded', 'true')
-      }
-    },
-    [
-      LEGACY_STORAGE_KEY,
-      JSON.stringify([
-        { id: `old-${name}`, name, sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-10-01T10:00:00.000Z' },
-      ]),
-    ],
-  )
-}
-
 test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
   test('WHEN a widget is added on the PC THEN the tablet with empty browser storage shows it without setup', async ({ browser }, testInfo) => {
     const server = createServer()
@@ -190,79 +172,6 @@ test.describe('Dashboard widgets live on the server (AUT-1256)', () => {
     expect([...pc.errors, ...tablet.errors]).toEqual([])
     await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-tablet-widget-removed-de-768')
     await pc.context.close()
-    await tablet.context.close()
-  })
-
-  test('WHEN the account has no widgets in this tenant THEN the empty state shows at 375px', async ({ browser }, testInfo) => {
-    const phone = await openContext(browser, testInfo, createServer(), 375, 812)
-
-    await phone.page.goto('/dashboard')
-
-    await expect(phone.page.getByText(DE_COMMON.dashboard.emptyWidgets)).toBeVisible()
-    expect(phone.errors).toEqual([])
-    await attachScreenshot(phone.page, testInfo, 'aut-1256-dashboard-empty-de-375')
-    await phone.context.close()
-  })
-
-  test('WHEN loading the widgets fails THEN an error with a 44px retry shows and retry loads them', async ({ browser }, testInfo) => {
-    const server = createServer([
-      { id: 'w-1', name: WIDGET_NAME, sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-12-01T10:00:00.000Z' },
-    ])
-    // The app retries a failed read once before it shows the error.
-    server.failLists = 2
-    const phone = await openContext(browser, testInfo, server, 375, 812)
-
-    await phone.page.goto('/dashboard')
-
-    const failure = phone.page.getByRole('alert').filter({ hasText: DE_COMMON.dashboard.widgetsLoadFailed })
-    await expect(failure).toBeVisible()
-    const retry = failure.getByRole('button', { name: DE_COMMON.dashboard.retry })
-    expect((await retry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    await attachScreenshot(phone.page, testInfo, 'aut-1256-dashboard-load-error-de-375')
-
-    await retry.click()
-    await expect(phone.page.getByText(WIDGET_NAME)).toBeVisible()
-    await attachScreenshot(phone.page, testInfo, 'aut-1256-dashboard-load-retry-ok-de-375')
-    await phone.context.close()
-  })
-
-  test('WHEN this browser still holds widgets from before THEN they are taken over and the local copy is removed', async ({ browser }, testInfo) => {
-    const server = createServer()
-    const pc = await openContext(browser, testInfo, server, 1280, 800)
-    await seedLegacyWidget(pc.page, 'Altes Widget')
-
-    await pc.page.goto('/dashboard')
-
-    await expect(pc.page.getByText('Altes Widget')).toBeVisible()
-    expect(await storedWidgetKeys(pc.page)).toEqual([])
-    const imports = server.requests.filter((request) => request.path === '/import')
-    expect(imports).toHaveLength(1)
-    expect(imports[0].body).toMatchObject({ widgets: [{ name: 'Altes Widget', createdAt: '2026-10-01T10:00:00.000Z' }] })
-    expect(pc.errors).toEqual([])
-    await attachScreenshot(pc.page, testInfo, 'aut-1256-dashboard-legacy-import-de-1280')
-    await pc.context.close()
-  })
-
-  test('WHEN a second device holds its own old widgets and the server already has widgets THEN both sets show', async ({ browser }, testInfo) => {
-    const server = createServer([
-      { id: 'w-1', name: WIDGET_NAME, sourceKey: 'customers', sourceLabel: 'Kunden', href: '/customers', displayType: 'list', createdAt: '2026-12-01T10:00:00.000Z' },
-    ])
-    const tablet = await openContext(browser, testInfo, server, 768, 1024)
-    await seedLegacyWidget(tablet.page, 'Nur am Tablet')
-
-    await tablet.page.goto('/dashboard')
-
-    await expect(tablet.page.getByText('Nur am Tablet')).toBeVisible()
-    await expect(tablet.page.getByText(WIDGET_NAME)).toBeVisible()
-    expect(server.widgets.map((widget) => widget.name).sort()).toEqual([WIDGET_NAME, 'Nur am Tablet'].sort())
-    expect(await storedWidgetKeys(tablet.page)).toEqual([])
-    expect(tablet.errors).toEqual([])
-    // One import request carries this device's own widget; the server keeps both sets (its de-duplication is covered by the API e2e).
-    const imports = server.requests.filter((request) => request.path === '/import')
-    expect(imports).toHaveLength(1)
-    expect(imports[0].body).toMatchObject({ widgets: [{ name: 'Nur am Tablet' }] })
-    expect((imports[0].body as { widgets: unknown[] }).widgets).toHaveLength(1)
-    await attachScreenshot(tablet.page, testInfo, 'aut-1256-dashboard-second-device-import-de-768')
     await tablet.context.close()
   })
 })

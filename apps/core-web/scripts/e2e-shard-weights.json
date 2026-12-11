@@ -148,7 +148,6 @@
   "e2e/sales-order-scanner-barcode.spec.ts": 5,
   "e2e/vehicles-create-pending.spec.ts": 5,
   "e2e/workshop-estimate-approval.spec.ts": 5,
-  "e2e/a11y-accessible-names.spec.ts": 5,
   "e2e/core-workflows.spec.ts": 5,
   "e2e/customer-add-vehicle.spec.ts": 5,
   "e2e/purchase-bill-duplicate-number.spec.ts": 5,
