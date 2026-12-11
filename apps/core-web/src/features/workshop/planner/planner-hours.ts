@@ -1,6 +1,7 @@
 import type { components } from '@/api/generated/openapi'
 import { formatTimeInZone } from '@/lib/format'
 import {
+  formatLocalDate,
   isoWeekdayFromDate,
   parseHhMm,
   parseLocalDate,
@@ -126,6 +127,29 @@ export function isOutsideEffectiveHours(
   }
   const window = buildDayWindow(hours, timezone, date)
   return start < window.start || end > window.end
+}
+
+export type OutsideHoursInfo = {
+  isClosed: boolean
+  openTime: string | null
+  closeTime: string | null
+}
+
+/**
+ * Shared plausibility check of the create sheet and drag & drop: null when the window lies inside
+ * the opening hours of its start day, else the hours of that day (AUT-2063).
+ */
+export function outsideOpeningHours(
+  start: Date,
+  end: Date,
+  openings: WorkshopOpeningHour[],
+  holidays: PlannerHoliday[],
+  timezone: string,
+): OutsideHoursInfo | null {
+  const date = formatLocalDate(start, timezone)
+  const hours = getEffectiveHours(date, openings, holidays)
+  if (!isOutsideEffectiveHours(start, end, hours, timezone, date)) return null
+  return { isClosed: hours.isClosed, openTime: hours.openTime, closeTime: hours.closeTime }
 }
 
 /**

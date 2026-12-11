@@ -127,7 +127,7 @@ describe('PushService', () => {
         {
           tenant_id: 'tenant-1',
           user_id: 'user-1',
-          enabled_events: ['CUSTOMER_ESTIMATE_DECIDED'],
+          enabled_events: ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY'],
         },
       ],
     ],

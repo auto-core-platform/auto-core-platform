@@ -22,7 +22,9 @@ function sidebarSettingsKeywords(href: string): string | undefined {
 
 /** Synonyms users say for a sidebar page, matched by the palette but not shown. */
 function navItemKeywords(id: string): string | undefined {
-  return id === 'open-campaigns' ? i18n.t('nav:navKeywords.openCampaigns') : undefined
+  if (id === 'open-campaigns') return i18n.t('nav:navKeywords.openCampaigns')
+  if (id === 'workshop-pick') return i18n.t('nav:navKeywords.workshopPick')
+  return undefined
 }
 
 /** Sidebar entries the user may see, with the sidebar's own permission filter. */

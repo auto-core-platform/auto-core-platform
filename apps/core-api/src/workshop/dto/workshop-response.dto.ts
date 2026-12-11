@@ -82,6 +82,20 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   pickup_promised_at?: string | Date | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  mechanic_id?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Assigned mechanic name; only set on list rows (AUT-2049).',
+  })
+  mechanic_name?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  scheduled_start_at?: string | Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   callback_phone?: string | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })

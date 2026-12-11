@@ -66,6 +66,7 @@
     "vehicleStockReports": "Bestandsberichte",
     "salesOrders": "Kundenaufträge",
     "salesInvoices": "Rechnungen",
+    "workshopPick": "Teile-Kommissionierung",
     "workshopOrders": "Werkstattaufträge",
     "workshopBoard": "Werkstattboard",
     "workshopPlanner": "Werkstattplaner",
@@ -92,6 +93,7 @@
     "workshopBookingRequests": "Buchungsanfragen"
   },
   "navKeywords": {
+    "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode"
   },
   "search": {

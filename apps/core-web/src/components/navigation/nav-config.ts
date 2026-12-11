@@ -23,6 +23,7 @@ import {
   LayoutGrid,
   ListChecks,
   Package,
+  PackageCheck,
   ReceiptEuro,
   ReceiptText,
   Scale,
@@ -151,8 +152,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         isVisible: alwaysVisible,
         isActive: (pathname) =>
           pathname.startsWith('/workshop/orders') ||
-          pathname.startsWith('/workshop/intake') ||
-          pathname.startsWith('/workshop/pick'),
+          pathname.startsWith('/workshop/intake'),
       },
       {
         id: 'workshop-estimates',
@@ -302,6 +302,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: ListChecks,
         isVisible: (context) => hasPermission(context, 'stock.count'),
         isActive: prefixMatch('/inventory-counts'),
+      },
+      {
+        id: 'workshop-pick',
+        labelKey: 'modules.workshopPick',
+        to: APP_ROUTE_PATHS.workshopPickList,
+        icon: PackageCheck,
+        isVisible: (context) => hasPermission(context, 'workshop.order.read'),
+        isActive: prefixMatch('/workshop/pick'),
       },
       {
         id: 'stock-transfers',

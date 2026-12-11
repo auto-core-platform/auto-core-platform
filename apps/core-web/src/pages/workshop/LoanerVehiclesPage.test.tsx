@@ -7,11 +7,13 @@ import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
 import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
 import * as extendApi from '@/api/loaner-booking-extend'
+import * as updateApi from '@/api/loaner-booking-update'
 import * as loanerApi from '@/api/loaner-vehicles'
 import * as workshopApi from '@/api/workshop'
 
 vi.mock('@/api/loaner-vehicles')
 vi.mock('@/api/loaner-booking-extend')
+vi.mock('@/api/loaner-booking-update')
 vi.mock('@/api/workshop')
 const accessRole = vi.hoisted(() => ({ current: 'SALES' as 'SALES' | 'TECH' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRole.current) }))
@@ -123,9 +125,11 @@ describe('LoanerVehiclesPage', () => {
   const returnMutate = vi.fn()
   const extendMutate = vi.fn()
   const noShowMutate = vi.fn()
+  const updateBookingMutate = vi.fn()
   const createOrderMutate = vi.fn()
 
   beforeEach(() => {
+    updateBookingMutate.mockResolvedValue({})
     accessRole.current = 'SALES'
     noShowMutate.mockResolvedValue({})
     createBookingMutate.mockResolvedValue({})
@@ -210,6 +214,11 @@ describe('LoanerVehiclesPage', () => {
       mutateAsync: extendMutate,
       isPending: false,
     } as unknown as ReturnType<typeof extendApi.useExtendLoanerBooking>)
+
+    vi.mocked(updateApi.useUpdateLoanerBooking).mockReturnValue({
+      mutateAsync: updateBookingMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof updateApi.useUpdateLoanerBooking>)
 
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
       data: undefined,
@@ -330,6 +339,130 @@ describe('LoanerVehiclesPage', () => {
         }),
       )
     })
+  })
+
+  it('WHEN a note is typed THEN the booking is created with the trimmed note', async () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
+    fireEvent.click(screen.getByTestId('customer-search'))
+    fireEvent.change(screen.getByLabelText('Notiz (optional)'), { target: { value: '  Kindersitz gewünscht ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung anlegen' }))
+
+    await waitFor(() => {
+      expect(createBookingMutate).toHaveBeenCalledWith(expect.objectContaining({ notes: 'Kindersitz gewünscht' }))
+    })
+  })
+
+  it('WHEN a reserved booking is edited THEN the dialog is prefilled and only the changed fields are sent', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, notes: 'Alt' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    expect(screen.getByRole('heading', { name: 'Buchung bearbeiten' })).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByLabelText('Geplant von')).toHaveValue(toLocalInput(reservedBooking.plannedFrom))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Notiz (optional)')).toHaveValue('Alt')
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Geplant von'), { target: { value: '2026-10-10T11:00' } })
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Notiz (optional)'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(updateBookingMutate).toHaveBeenCalledWith({
+        id: 'booking-reserved',
+        data: { plannedFrom: new Date('2026-10-10T11:00').toISOString(), notes: null },
+      })
+    })
+    expect(toast.success).toHaveBeenCalledWith('Buchung geändert')
+  })
+
+  it('WHEN only the note changes THEN no period or order is sent', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, workshopOrderId: 'order-1', workshopOrder: { id: 'order-1', orderNumber: 'WO-1' } }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Notiz (optional)'), {
+      target: { value: 'Kunde informiert' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(updateBookingMutate).toHaveBeenCalledWith({ id: 'booking-reserved', data: { notes: 'Kunde informiert' } })
+    })
+  })
+
+  it('WHEN the new period overlaps another booking THEN the dialog names the booked period and stays open', async () => {
+    // The API names only the booked period (no customer) when a reserved booking is moved.
+    updateBookingMutate.mockRejectedValue(
+      Object.assign(new Error('overlap'), {
+        data: { code: 'LOANER_BOOKING_OVERLAP', bookedFrom: '13.10.2026 10:00', bookedTo: '15.10.2026 20:00' },
+      }),
+    )
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(await screen.findByText('Der Wagen ist von 13.10.2026 10:00 bis 15.10.2026 20:00 bereits gebucht')).toHaveAttribute('role', 'alert')
+    expect(screen.getByRole('heading', { name: 'Buchung bearbeiten' })).toBeInTheDocument()
+  })
+
+  it('WHEN the end is before the start THEN edit is rejected without a request', () => {
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Geplant bis'), { target: { value: '2026-10-01T08:00' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    expect(updateBookingMutate).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Ende muss nach dem Start liegen')
+  })
+
+  it('WHEN a booking is handed over THEN it has no edit button', () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [handedOverBooking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument()
+  })
+
+  it('WHEN a booking has a note THEN the timeline shows it cut short with "mehr"', () => {
+    const longNote = 'Kundin kommt eine Stunde später, Kindersitz gewünscht und Rückgabe bitte telefonisch bestätigen, danach weitergeben.'
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, notes: longNote }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    const note = screen.getByTestId('loaner-note-booking-reserved')
+    expect(note).not.toHaveTextContent('danach weitergeben')
+    fireEvent.click(within(note).getByRole('button', { name: 'mehr' }))
+    expect(note).toHaveTextContent('danach weitergeben')
+    fireEvent.click(within(note).getByRole('button', { name: 'weniger' }))
+    expect(note).not.toHaveTextContent('danach weitergeben')
+  })
+
+  it('WHEN a handed-over booking is overdue THEN the overdue card shows its note', () => {
+    vi.mocked(loanerApi.useOverdueLoanerBookings).mockReturnValue({
+      data: { data: [{ ...handedOverBooking, id: 'booking-overdue', notes: 'Kunde telefonisch nicht erreichbar' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useOverdueLoanerBookings>)
+    renderPage('/workshop/loaner-vehicles')
+
+    expect(screen.getByTestId('loaner-note-booking-overdue')).toHaveTextContent('Kunde telefonisch nicht erreichbar')
+  })
+
+  it('WHEN a booking has no note THEN no note line is rendered', () => {
+    renderPage()
+
+    expect(screen.queryByTestId('loaner-note-booking-reserved')).not.toBeInTheDocument()
   })
 
   it('blocks hand-over until the licence checkbox is checked', async () => {

@@ -53,6 +53,8 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123/notices'), (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/order-aut1951/measurements'), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/order-aut1951/tyre-measurements'), (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/order-aut1951/tyre-measurements/media'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/inspection-device-sources'), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123/inspection-records'), (route) => route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, totalPages: 0 } } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) => route.fulfill({ json: {} }))

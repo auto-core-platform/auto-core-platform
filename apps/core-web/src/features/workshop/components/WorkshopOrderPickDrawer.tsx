@@ -2,7 +2,7 @@ import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronsUpDown, Loader2, MapPin, Package } from 'lucide-react'
+import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
@@ -51,15 +51,19 @@ import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
+import { getPickQuantityInputProps, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
+import { parseDecimalInput } from '@/lib/decimal-input'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
+import { usePickScanMode } from '@/features/workshop/pick-scan'
+import type { PickScanFeedback } from '@/features/workshop/pick-scan'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-const formatQuantity = (value: number) =>
-  Number.isInteger(value) ? String(Math.trunc(value)) : String(value)
 
 type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
   areLocationsLoading: boolean
@@ -178,6 +182,63 @@ function PickLineErrorNotice({
         >
           {t('pick.drawer.useAvailable', { available })}
         </button>
+      ) : null}
+    </div>
+  )
+}
+
+function PickScanField({
+  inputRef,
+  feedback,
+  isPickEligible,
+  isPending,
+  hasLines,
+  onScan,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>
+  feedback: PickScanFeedback
+  isPickEligible: boolean
+  isPending: boolean
+  hasLines: boolean
+  onScan: (code: string) => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='space-y-2'>
+      <div className='relative'>
+        <ScanLine className='pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground' />
+        <Input
+          ref={inputRef}
+          type='text'
+          autoComplete='off'
+          inputMode='none'
+          className='h-11 pl-9 sm:h-9'
+          placeholder={t('pick.drawer.scanPlaceholder')}
+          aria-label={t('pick.drawer.scanLabel')}
+          disabled={!isPickEligible || isPending || !hasLines}
+          data-testid='pick-scan-input'
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            const input = event.currentTarget
+            if (input.value.trim()) onScan(input.value)
+            input.value = ''
+          }}
+        />
+      </div>
+      {feedback ? (
+        <div
+          role={feedback.ok ? 'status' : 'alert'}
+          data-testid='pick-scan-feedback'
+          className={cn(
+            'rounded-md border px-3 py-2 text-sm',
+            feedback.ok
+              ? 'border-success/40 bg-success/10 text-success'
+              : 'border-destructive/40 bg-destructive/10 text-destructive',
+          )}
+        >
+          {feedback.text}
+        </div>
       ) : null}
     </div>
   )
@@ -372,12 +433,17 @@ function WorkshopOrderPickDrawerBody({
   order,
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
+  const withUnit = useQuantityWithUnit()
+  useEffect(() => {
+    void ensureNamespaceLoaded('inventory')
+  }, [])
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
   const availabilityByLineId = usePickAvailability(orderId, open)
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const scanInputRef = useRef<HTMLInputElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
@@ -390,7 +456,7 @@ function WorkshopOrderPickDrawerBody({
     const defaults: Record<string, string> = {}
     requiredPartLines.forEach((line) => {
       if (line.openQuantity > 0) {
-        defaults[line.workshopTaskLineItemId] = formatQuantity(line.openQuantity)
+        defaults[line.workshopTaskLineItemId] = formatQuantityInput(line.openQuantity)
       }
     })
     return defaults
@@ -423,21 +489,29 @@ function WorkshopOrderPickDrawerBody({
     () =>
       requiredPartLines.some((line) => {
         if (line.openQuantity <= 0) return false
-        const value = Number(quantitiesByLineId[line.workshopTaskLineItemId])
-        return Number.isFinite(value) && value > 0
+        const value = parseDecimalInput(quantitiesByLineId[line.workshopTaskLineItemId] ?? '')
+        return value !== null && value > 0
       }),
     [requiredPartLines, quantitiesByLineId],
   )
+
+  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, quantitiesByLineId, (quantities) => {
+    setQuantitiesByLineId(quantities)
+    setFormError(null)
+    setLineError(null)
+  })
 
   useEffect(() => {
     if (!open) return
 
     const focusTimer = window.setTimeout(() => {
-      toteTriggerRef.current?.focus()
+      // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
+      const target = selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current
+      target?.focus()
     }, 20)
 
     return () => window.clearTimeout(focusTimer)
-  }, [open])
+  }, [open, selectedStagingLocationId])
 
   const handlePickAll = () => {
     setQuantitiesByLineId(defaultQuantitiesByLineId)
@@ -462,12 +536,13 @@ function WorkshopOrderPickDrawerBody({
       const rawValue = quantitiesByLineId[line.workshopTaskLineItemId]?.trim() ?? ''
       if (!rawValue) continue
 
-      const parsedQuantity = Number(rawValue)
-      if (!Number.isFinite(parsedQuantity) || parsedQuantity < 0 || !Number.isInteger(parsedQuantity)) {
-        return {
-          items: [],
-          error: t('pick.drawer.qtyInvalid', { itemNo: line.itemNo }),
-        }
+      const parsedQuantity = parsePickQuantity(rawValue, line.unit)
+      if (parsedQuantity === null) {
+        const itemNo = line.itemNo
+        const error = isFractionalUnit(line.unit)
+          ? t('pick.drawer.qtyInvalidDecimal', { itemNo })
+          : t('pick.drawer.qtyInvalid', { itemNo })
+        return { items: [], error }
       }
 
       if (parsedQuantity === 0) continue
@@ -565,6 +640,7 @@ function WorkshopOrderPickDrawerBody({
 
   return (
     <form
+      noValidate
       className='flex h-full flex-col'
       onSubmit={(event) => {
         event.preventDefault()
@@ -631,7 +707,17 @@ function WorkshopOrderPickDrawerBody({
           onSelect={(id) => {
             setSelectedStagingLocationId(id)
             setFormError(null)
+            window.setTimeout(() => scanInputRef.current?.focus(), 50)
           }}
+        />
+
+        <PickScanField
+          inputRef={scanInputRef}
+          feedback={scanFeedback}
+          isPickEligible={isPickEligible}
+          isPending={pickPartsMutation.isPending}
+          hasLines={requiredPartLines.length > 0}
+          onScan={handleScan}
         />
 
         <Separator />
@@ -681,7 +767,9 @@ function WorkshopOrderPickDrawerBody({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {displayedLines.map((line) => (
+                {displayedLines.map((line) => {
+                  const fmt = (value: number) => withUnit(value, line.unit)
+                  return (
                   <TableRow
                     key={line.workshopTaskLineItemId}
                     className={line.openQuantity <= 0 ? 'bg-muted/40 text-muted-foreground' : undefined}
@@ -692,18 +780,18 @@ function WorkshopOrderPickDrawerBody({
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
-                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {formatQuantity(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {formatQuantity(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {formatQuantity(line.openQuantity)}
+                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}
                       </div>
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-sm text-muted-foreground'>{line.taskTitle}</TableCell>
                     <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
-                      {formatQuantity(line.requiredQuantity)}
+                      {fmt(line.requiredQuantity)}
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-right tabular-nums'>
-                      {formatQuantity(line.pickedQuantity)}
+                      {fmt(line.pickedQuantity)}
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
-                      {formatQuantity(line.openQuantity)}
+                      {fmt(line.openQuantity)}
                     </TableCell>
                     <TableCell className='px-2 sm:px-3'>
                       {line.openQuantity <= 0 ? (
@@ -717,10 +805,7 @@ function WorkshopOrderPickDrawerBody({
                       ) : (
                       <>
                       <Input
-                        type='number'
-                        min='0'
-                        step='1'
-                        inputMode='numeric'
+                        {...getPickQuantityInputProps(line.unit)}
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
                         aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
@@ -750,7 +835,8 @@ function WorkshopOrderPickDrawerBody({
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  )
+                })}
               </TableBody>
             </Table>
           )}

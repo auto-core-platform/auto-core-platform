@@ -74,4 +74,27 @@ test.describe('Mechanic notifications (AUT-2212)', () => {
     await expect(page.getByRole('checkbox', { name: new RegExp(t.events.CUSTOMER_ESTIMATE_DECIDED.label) })).not.toBeChecked();
     await testInfo.attach('mechanic-notifications-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
+
+  test('AUT-2054: "Teile bereit" push is offered and on by default for the mechanic', async ({ page }, testInfo) => {
+    await mockMechanicShell(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), async (route) => {
+      if (route.request().method() === 'PUT') return route.fulfill(json(route.request().postDataJSON()));
+      return route.fulfill(
+        json({ enabledEvents: ['CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY'], quietStartMin: null, quietEndMin: null }),
+      );
+    });
+    await new AutoCorePage(page, '').navigate('/mechanic/queue');
+    await page.getByRole('button', { name: deWorkshop.mechanic.queue.notifications }).click();
+
+    await expect(page.getByRole('dialog')).toBeVisible();
+    const partsReady = page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_PARTS_READY.label) });
+    await expect(partsReady).toBeChecked();
+    await expectPhoneLayout(page);
+    await testInfo.attach('mechanic-parts-ready-push-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const saved = page.waitForRequest((request) => request.url().includes('/me/push/preferences') && request.method() === 'PUT');
+    await partsReady.click();
+    expect((await saved).postDataJSON().enabledEvents).toEqual(['CUSTOMER_ESTIMATE_DECIDED']);
+    await expect(partsReady).not.toBeChecked();
+  });
 });

@@ -1,4 +1,4 @@
-import { useWorkshopPlanner, useWorkshopSettings } from '@/api/workshop'
+import { useWorkshopPlanner, useWorkshopSettings, type PlannerGridResponse } from '@/api/workshop'
 import {
   buildPlannerDaySlots,
   buildPlannerPageSubtitle,
@@ -10,6 +10,20 @@ import {
 import type { PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { usePlannerAnchorDate } from './usePlannerAnchorDate'
 
+const EMPTY_PLANNER_LISTS = {
+  bays: [],
+  openings: [],
+  holidays: [],
+  bookings: [],
+  employeesAway: [],
+  onlineRequests: [],
+  unassignedOrders: [],
+  unassignedTotal: 0,
+} satisfies Pick<
+  PlannerGridResponse,
+  'bays' | 'openings' | 'holidays' | 'bookings' | 'employeesAway' | 'onlineRequests' | 'unassignedOrders' | 'unassignedTotal'
+>
+
 export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
   const { data: settings } = useWorkshopSettings()
   const { anchorDate, setAnchorDate, shiftAnchor } = usePlannerAnchorDate(settings?.timezone)
@@ -20,12 +34,8 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
 
   const plannerTimezone = plannerData?.timezone ?? timezone
   const slotMinutes = plannerData?.slotMinutes ?? 30
-  const bays = plannerData?.bays ?? []
-  const openings = plannerData?.openings ?? []
-  const holidays = plannerData?.holidays ?? []
-  const bookings = plannerData?.bookings ?? []
-  const employeesAway = plannerData?.employeesAway ?? []
-  const onlineRequests = plannerData?.onlineRequests ?? []
+  const { bays, openings, holidays, bookings, employeesAway, onlineRequests, unassignedOrders, unassignedTotal } =
+    { ...EMPTY_PLANNER_LISTS, ...plannerData }
 
   const dayHours = resolvePlannerDayHours(viewMode, anchorDate, openings, holidays)
 
@@ -40,6 +50,8 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
     bookings,
     employeesAway,
     onlineRequests,
+    unassignedOrders,
+    unassignedTotal,
     plannerTimezone,
     subtitle: buildPlannerPageSubtitle(viewMode, anchorDate, weekStart, plannerTimezone),
     weekDates: buildPlannerWeekDates(weekStart),
