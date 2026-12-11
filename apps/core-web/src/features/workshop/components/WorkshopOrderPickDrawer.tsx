@@ -11,6 +11,8 @@ import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
+import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
+import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
 import type { WorkshopOrder, WorkshopPickLineItemPayload } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
@@ -111,14 +113,12 @@ function PickDrawerTotalQtyBadge({
   )
 }
 
-/** Shortage (Fehlmenge) per line id; only lines with a shortage are present. */
-function usePickShortages(orderId: string | null, open: boolean): Map<string, string> {
+/** Stock facts (bin, reserved, available, Fehlmenge) per line id. */
+function usePickAvailability(orderId: string | null, open: boolean): Map<string, WorkshopPickAvailabilityLine> {
   const { data } = useWorkshopPickAvailability(orderId, open)
   return useMemo(() => {
-    const map = new Map<string, string>()
-    for (const entry of data?.lines ?? []) {
-      if (Number(entry.shortage) > 0) map.set(entry.workshopTaskLineItemId, entry.shortage)
-    }
+    const map = new Map<string, WorkshopPickAvailabilityLine>()
+    for (const entry of data?.lines ?? []) map.set(entry.workshopTaskLineItemId, entry)
     return map
   }, [data])
 }
@@ -138,16 +138,6 @@ function useToteOccupancy(orderId: string | null, open: boolean) {
 function getOccupyingOrder(error: unknown): string {
   const orderNumber = getErrorBody(error)?.orderNumber
   return typeof orderNumber === 'string' ? orderNumber : ''
-}
-
-function PickLineShortage({ qty }: { qty: string | undefined }) {
-  const { t } = useTranslation('workshop')
-  if (!qty) return null
-  return (
-    <Badge variant='outline' className='mt-1 border-warning/40 bg-warning/10 text-warning' data-testid='pick-line-shortage'>
-      {t('pick.drawer.shortage', { qty })}
-    </Badge>
-  )
 }
 
 function PickDrawerNotEligibleNotice({
@@ -389,12 +379,13 @@ function WorkshopOrderPickDrawerBody({
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
-  const shortageByLineId = usePickShortages(orderId, open)
+  const availabilityByLineId = usePickAvailability(orderId, open)
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order), [order])
+  const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
@@ -653,11 +644,12 @@ function WorkshopOrderPickDrawerBody({
 
         <div className='flex flex-wrap items-center justify-between gap-2 sm:gap-3'>
           <div className='text-sm font-medium'>{t('pick.drawer.requiredParts')}</div>
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             <PickDrawerTotalQtyBadge
               isOrderLoading={isOrderLoading}
               totalOpenQuantity={totalOpenQuantity}
             />
+            <PickSortToggle active={sortByLocation} onToggle={toggleSort} />
             <Button
               type='button'
               variant='ghost'
@@ -695,7 +687,7 @@ function WorkshopOrderPickDrawerBody({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {requiredPartLines.map((line) => {
+                {displayedLines.map((line) => {
                   const fmt = (value: number) => formatPickQuantity(value, line.unit, t('pick.drawer.unitPcs'))
                   return (
                   <TableRow
@@ -706,7 +698,7 @@ function WorkshopOrderPickDrawerBody({
                     <TableCell className='px-2 sm:px-3'>
                       <div className='font-medium break-words'>{line.itemNo}</div>
                       <div className='text-xs text-muted-foreground'>{line.description}</div>
-                      <PickLineShortage qty={shortageByLineId.get(line.workshopTaskLineItemId)} />
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.openQuantity)}
                       </div>

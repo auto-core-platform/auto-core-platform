@@ -6014,6 +6014,8 @@ model WorkshopTaskLineItem {
   part_execution_status     WorkshopPartLineExecutionStatus?
   // For PART this stores SKU/part number; for LABOR this stores a labor code.
   item_no                   String
+  /// Generated: item_no without separators (AUT-2050); never written by the app.
+  item_no_search            String?                          @default(dbgenerated())
   description               String
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
@@ -6050,6 +6052,7 @@ model WorkshopTaskLineItem {
   updatedAt DateTime @updatedAt
 
   @@index([tenant_id])
+  @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])
   @@index([catalog_item_id])
   @@index([labor_category_id])

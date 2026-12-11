@@ -4,6 +4,7 @@ export const WORKSHOP_COMMUNICATION_KINDS = [
   'ESTIMATE_EMAIL',
   'ESTIMATE_HANDOVER',
   'READY_EMAIL',
+  'READY_PHONE',
   'ESTIMATE_APPROVAL',
   'OVERRUN_DETECTED',
   'OVERRUN_NOTIFICATION',
@@ -86,7 +87,7 @@ export class WorkshopOrderCommunicationDto {
     type: String,
     nullable: true,
     description:
-      'Name of the advisor who sent the estimate version. Set for an estimate handover only; null when unknown.',
+      'Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown.',
   })
   actor_name!: string | null;
 }
