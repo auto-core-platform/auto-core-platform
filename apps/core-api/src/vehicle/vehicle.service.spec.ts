@@ -28,6 +28,7 @@ describe('VehicleService', () => {
       findFirstOrThrow: jest.Mock;
     };
     customer: { findFirst: jest.Mock };
+    brand: { findFirst: jest.Mock };
     externalIdMapping: { findMany: jest.Mock };
     vehicleParty: { findMany: jest.Mock; create: jest.Mock };
     workshopOrder: { findFirst: jest.Mock; findMany: jest.Mock };
@@ -47,6 +48,7 @@ describe('VehicleService', () => {
         findFirstOrThrow: jest.fn(),
       },
       customer: { findFirst: jest.fn() },
+      brand: { findFirst: jest.fn().mockResolvedValue(null) },
       externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleParty: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -614,7 +616,7 @@ describe('VehicleService', () => {
     await service.update(vehicleId, { make: 'Updated Make' });
 
     const updateData = prisma.vehicle.updateMany.mock.calls[0][0].data;
-    expect(updateData).toEqual({ make: 'Updated Make' });
+    expect(updateData).toEqual({ make: 'Updated Make', make_brand_id: null });
   });
 
   it('rejects a stale update after identity resolution advances the generation', async () => {

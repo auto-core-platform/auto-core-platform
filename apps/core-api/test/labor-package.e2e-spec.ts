@@ -192,6 +192,74 @@ describe('Labor packages (e2e)', () => {
     },
   );
 
+  describe('brand-bound packages for manually created vehicles (AUT-2148)', () => {
+    const createVehicle = (make: string) =>
+      request(app.getHttpServer())
+        .post('/api/vehicles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ make, model: 'Born', year: 2023 });
+    const applicableCodes = async (vehicleId: string) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/labor/packages/applicable?vehicleId=${vehicleId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return (res.body.items as { code: string }[]).map((p) => p.code);
+    };
+
+    it('links a new vehicle to the brand master by name or alias and offers the brand package', async () => {
+      const brand = await prisma.brand.create({
+        data: {
+          tenant_id: tenantId,
+          name: `Cupra ${ts}`,
+          normalized_name: `CUPRA${ts}`,
+          isVehicleMake: true,
+        },
+      });
+      await prisma.vehicleMakeAlias.create({
+        data: {
+          tenant_id: tenantId,
+          alias_normalized: `CUPRAALIAS${ts}`,
+          brand_id: brand.id,
+        },
+      });
+      const code = `${PREFIX}BRAND-${ts}`;
+      await request(app.getHttpServer())
+        .post('/api/labor/packages')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          code,
+          name: 'Cupra Service',
+          makeBrandId: brand.id,
+          version: version(),
+        })
+        .expect(201);
+
+      const byName = await createVehicle(`cupra ${ts}`).expect(201);
+      expect(byName.body.make_brand_id).toBe(brand.id);
+      expect(await applicableCodes(byName.body.id)).toContain(code);
+
+      const byAlias = await createVehicle(`Cupra-Alias ${ts}`).expect(201);
+      expect(byAlias.body.make_brand_id).toBe(brand.id);
+
+      const unknown = await createVehicle(`Unbekannt ${ts}`).expect(201);
+      expect(unknown.body.make_brand_id).toBeNull();
+      expect(await applicableCodes(unknown.body.id)).not.toContain(code);
+    });
+
+    it('does not link a make to another tenant brand', async () => {
+      await app.get<PrismaService>(PrismaService).brand.create({
+        data: {
+          tenant_id: otherTenant.tenantId,
+          name: `Foreign ${ts}`,
+          normalized_name: `FOREIGN${ts}`,
+          isVehicleMake: true,
+        },
+      });
+      const res = await createVehicle(`Foreign ${ts}`).expect(201);
+      expect(res.body.make_brand_id).toBeNull();
+    });
+  });
+
   describe('adding a package to a task', () => {
     const addPackageLines = (
       authorization: string,

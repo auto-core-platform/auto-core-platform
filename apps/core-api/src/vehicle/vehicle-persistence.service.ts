@@ -1,4 +1,5 @@
 import type { ExistingVinHolder } from './vehicle-vin-duplicate.js';
+import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   ImportEntityType,
@@ -135,6 +136,34 @@ export class VehiclePersistenceService {
       select: { id: true },
     });
     return Boolean(customer);
+  }
+
+  /** AUT-2148: resolves a free-text make to the tenant's vehicle-make brand (name or alias). */
+  async findMakeBrandId(
+    tenantId: string,
+    make: string,
+  ): Promise<number | null> {
+    const normalized = normalizeVehicleMakeAlias(make);
+    if (normalized === '') {
+      return null;
+    }
+    const brand = await this.prisma.brand.findFirst({
+      where: {
+        tenant_id: tenantId,
+        isVehicleMake: true,
+        OR: [
+          { normalized_name: normalized },
+          {
+            vehicleMakeAliases: {
+              some: { tenant_id: tenantId, alias_normalized: normalized },
+            },
+          },
+        ],
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    return brand?.id ?? null;
   }
 
   async createVehicle(data: Prisma.VehicleUncheckedCreateInput) {

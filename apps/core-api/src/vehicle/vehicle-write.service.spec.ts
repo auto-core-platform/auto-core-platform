@@ -13,6 +13,7 @@ describe('VehicleWriteService', () => {
   let persistence: {
     findIdentityForUpdate: jest.Mock;
     customerExists: jest.Mock;
+    findMakeBrandId: jest.Mock;
     updateIfIdentityUnchanged: jest.Mock;
     updateIfIdentityUnchangedWithMainContact: jest.Mock;
     vehicleExists: jest.Mock;
@@ -24,6 +25,7 @@ describe('VehicleWriteService', () => {
     persistence = {
       findIdentityForUpdate: jest.fn(),
       customerExists: jest.fn(),
+      findMakeBrandId: jest.fn().mockResolvedValue(null),
       updateIfIdentityUnchanged: jest.fn(),
       updateIfIdentityUnchangedWithMainContact: jest.fn(),
       vehicleExists: jest.fn(),
@@ -109,6 +111,30 @@ describe('VehicleWriteService', () => {
       });
     });
 
+    it('links the make to the tenant brand master (AUT-2148)', async () => {
+      persistence.findMakeBrandId.mockResolvedValue(7);
+
+      const payload = await service.prepareCreate(
+        { make: 'Cupra', model: 'Born', year: 2023 },
+        tenantId,
+      );
+
+      expect(persistence.findMakeBrandId).toHaveBeenCalledWith(
+        tenantId,
+        'Cupra',
+      );
+      expect(payload.make_brand_id).toBe(7);
+    });
+
+    it('leaves make_brand_id null when the make is not in the master (AUT-2148)', async () => {
+      const payload = await service.prepareCreate(
+        { make: 'Unbekannt', model: 'X', year: 2023 },
+        tenantId,
+      );
+
+      expect(payload.make_brand_id).toBeNull();
+    });
+
     it('rejects invalid regulatory fields before any write', async () => {
       await expect(
         service.prepareCreate(
@@ -140,6 +166,24 @@ describe('VehicleWriteService', () => {
         'cust-1',
         tenantId,
       );
+    });
+
+    it('re-resolves make_brand_id when the make changes (AUT-2148)', async () => {
+      persistence.findMakeBrandId.mockResolvedValue(3);
+
+      await expect(
+        service.prepareUpdate(existingVehicle, { make: 'Škoda' }, tenantId),
+      ).resolves.toEqual({ make: 'Škoda', make_brand_id: 3 });
+      expect(persistence.findMakeBrandId).toHaveBeenCalledWith(
+        tenantId,
+        'Škoda',
+      );
+    });
+
+    it('does not touch make_brand_id when the make is not part of the update (AUT-2148)', async () => {
+      await service.prepareUpdate(existingVehicle, { model: 'Born' }, tenantId);
+
+      expect(persistence.findMakeBrandId).not.toHaveBeenCalled();
     });
 
     it('clears identity-derived fields when the plate changes', async () => {
