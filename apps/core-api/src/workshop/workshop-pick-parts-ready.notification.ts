@@ -10,6 +10,7 @@ import {
   buildNotificationOutboxRow,
   type EnqueueNotificationInput,
 } from '../notifications/notification-outbox.rows.js';
+import type { PushNotifierService } from '../push/push-notifier.service.js';
 
 /** A part line that is still waiting for the parts desk; cancelled lines never block. */
 const NOT_YET_STAGED: ReadonlySet<WorkshopPartLineExecutionStatus | null> =
@@ -52,15 +53,17 @@ export function buildPartsReadyNotification(params: {
 /**
  * Call inside the pick transaction, after the line statuses and task versions were updated. Writes one notice per
  * task whose part lines are all staged or issued and that has an assigned mechanic (task mechanic wins over the
- * order's). A repeated write for the same version is a no-op.
+ * order's), as in-app record and as push for mechanics who switched the event on. A repeated write for the same
+ * version is a no-op. Returns the new push rows; wake them after the commit.
  */
 export async function enqueuePartsReadyNotices(
   tx: Prisma.TransactionClient,
-  tenantId: string,
-  taskIds: readonly string[],
+  pushNotifier: Pick<PushNotifierService, 'enqueueInTx'>,
+  params: { tenantId: string; siteId: string; taskIds: readonly string[] },
   now: Date = new Date(),
-): Promise<void> {
-  if (taskIds.length === 0) return;
+): Promise<string[]> {
+  const { tenantId, siteId, taskIds } = params;
+  if (taskIds.length === 0) return [];
   const tasks = await tx.workshopTask.findMany({
     where: { tenant_id: tenantId, id: { in: [...taskIds] } },
     select: {
@@ -112,9 +115,30 @@ export async function enqueuePartsReadyNotices(
       }),
     ];
   });
-  if (inputs.length === 0) return;
+  if (inputs.length === 0) return [];
   await tx.notificationOutbox.createMany({
     data: inputs.map((input) => buildNotificationOutboxRow(input, now)),
     skipDuplicates: true,
   });
+  const pushRowIds: string[] = [];
+  for (const input of inputs) {
+    const mechanicId = input.recipientKey.slice('employee:'.length);
+    pushRowIds.push(
+      ...(await pushNotifier.enqueueInTx(
+        tx,
+        {
+          tenantId,
+          siteId,
+          workshopOrderId: input.workshopOrderId ?? '',
+          eventType: NotificationEventType.WORKSHOP_PARTS_READY,
+          occurrenceId: input.occurrenceId,
+          extraEmployeeIds: [mechanicId],
+          sourceEntityType: 'WorkshopTask',
+          sourceEntityId: input.sourceEntityId ?? undefined,
+        },
+        now,
+      )),
+    );
+  }
+  return pushRowIds;
 }

@@ -4,6 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { PushNotifierService } from '../push/push-notifier.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
 import {
@@ -30,7 +31,14 @@ describe('WorkshopPickPartsService', () => {
     reserveOnHand: jest.fn().mockResolvedValue(undefined),
   };
 
+  const mockPushNotifier = {
+    enqueueInTx: jest.fn(),
+    wakeUp: jest.fn(),
+  };
+
   beforeEach(async () => {
+    mockPushNotifier.enqueueInTx.mockReset().mockResolvedValue(['push-1']);
+    mockPushNotifier.wakeUp.mockReset().mockResolvedValue(undefined);
     mockAtpService.releaseOnHand.mockReset().mockResolvedValue(undefined);
     mockAtpService.reserveOnHand.mockReset().mockResolvedValue(undefined);
     const module: TestingModule = await Test.createTestingModule({
@@ -41,6 +49,7 @@ describe('WorkshopPickPartsService', () => {
         workshopTenantProvider,
         workshopSiteProvider,
         { provide: AtpService, useValue: mockAtpService },
+        { provide: PushNotifierService, useValue: mockPushNotifier },
       ],
     }).compile();
 
@@ -1021,6 +1030,20 @@ describe('WorkshopPickPartsService', () => {
     mockPrisma.partsReservation.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
 
+    mockPrisma.workshopTask.findMany.mockResolvedValue([
+      {
+        id: 'task-1',
+        mechanic_id: 'mech-1',
+        line_items_version: 1,
+        workshop_order: {
+          id: 'wo-1',
+          mechanic_id: null,
+          stagingLocation: { code: 'ZZ-TOTE-W1' },
+        },
+        line_items: [{ part_execution_status: 'STAGED' }],
+      },
+    ]);
+
     await service.pickParts('wo-1', {
       destinationLocationId: 'tote-1',
       items: [{ workshopTaskLineItemId: 'line-1', quantity: 2 }],
@@ -1049,6 +1072,33 @@ describe('WorkshopPickPartsService', () => {
       }),
     );
     expect(mockLedgerService.recordTransactions).toHaveBeenCalledTimes(1);
+    expect(
+      mockPrisma.workshopOrder.updateMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      mockPrisma.workshopTask.findMany.mock.invocationCallOrder[0],
+    );
+    expect(mockPrisma.notificationOutbox.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          event_type: 'WORKSHOP_PARTS_READY',
+          channel: 'IN_APP',
+          payload: expect.objectContaining({ stagingToteCode: 'ZZ-TOTE-W1' }),
+        }),
+      ],
+      skipDuplicates: true,
+    });
+    expect(mockPushNotifier.enqueueInTx).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({
+        eventType: 'WORKSHOP_PARTS_READY',
+        extraEmployeeIds: ['mech-1'],
+        workshopOrderId: 'wo-1',
+      }),
+      expect.any(Date),
+    );
+    expect(mockPushNotifier.wakeUp).toHaveBeenCalledWith(expect.any(String), [
+      'push-1',
+    ]);
     expect(mockPrisma.workshopTask.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
