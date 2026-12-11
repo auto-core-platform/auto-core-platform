@@ -42415,6 +42415,67 @@
           "end"
         ]
       },
+      "PlannerUnassignedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "mechanicId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerVehicleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "status"
+        ]
+      },
       "PlannerGridResponseDto": {
         "type": "object",
         "properties": {
@@ -42462,6 +42523,13 @@
             "items": {
               "$ref": "#/components/schemas/PlannerOnlineRequestDto"
             }
+          },
+          "unassignedOrders": {
+            "description": "Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerUnassignedOrderDto"
+            }
           }
         },
         "required": [
@@ -42473,7 +42541,8 @@
           "holidays",
           "employeesAway",
           "bookings",
-          "onlineRequests"
+          "onlineRequests",
+          "unassignedOrders"
         ]
       },
       "PlannerFreeSlotDto": {

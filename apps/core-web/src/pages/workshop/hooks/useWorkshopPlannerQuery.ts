@@ -26,6 +26,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
   const bookings = plannerData?.bookings ?? []
   const employeesAway = plannerData?.employeesAway ?? []
   const onlineRequests = plannerData?.onlineRequests ?? []
+  const unassignedOrders = plannerData?.unassignedOrders ?? []
 
   const dayHours = resolvePlannerDayHours(viewMode, anchorDate, openings, holidays)
 
@@ -40,6 +41,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
     bookings,
     employeesAway,
     onlineRequests,
+    unassignedOrders,
     plannerTimezone,
     subtitle: buildPlannerPageSubtitle(viewMode, anchorDate, weekStart, plannerTimezone),
     weekDates: buildPlannerWeekDates(weekStart),

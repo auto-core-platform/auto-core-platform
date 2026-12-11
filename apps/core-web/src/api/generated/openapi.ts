@@ -12854,6 +12854,18 @@ export interface components {
             /** Format: date-time */
             end: string;
         };
+        PlannerUnassignedOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            mechanicId?: string | null;
+            mechanicName?: string | null;
+            scheduledStartAt?: string | null;
+            scheduledEndAt?: string | null;
+            customer?: components["schemas"]["PlannerCustomerDto"] | null;
+            vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
+        };
         PlannerGridResponseDto: {
             timezone: string;
             slotMinutes: number;
@@ -12864,6 +12876,8 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
+            /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. */
+            unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
