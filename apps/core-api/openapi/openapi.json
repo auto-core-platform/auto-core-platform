@@ -42632,6 +42632,10 @@
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
           },
+          "reportedIssue": {
+            "type": "string",
+            "description": "Reason for the visit as reported on the order; absent when empty."
+          },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
             "type": "array",
@@ -60995,11 +60999,21 @@
           "totalValue": {
             "type": "string",
             "description": "Value of those differences at cost price."
+          },
+          "effectiveDate": {
+            "type": "string",
+            "description": "Stichtag of the count (YYYY-MM-DD)."
+          },
+          "movementsSinceEffectiveDate": {
+            "type": "number",
+            "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
           }
         },
         "required": [
           "positionCount",
-          "totalValue"
+          "totalValue",
+          "effectiveDate",
+          "movementsSinceEffectiveDate"
         ]
       },
       "PlatformTenantOnboardingStepsDto": {

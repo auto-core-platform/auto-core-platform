@@ -335,6 +335,8 @@
       "newCount": "Inventur anlegen",
       "saveViewTitle": "Inventuren",
       "searchPlaceholder": "Inventuren suchen…",
+      "overdue_one": "seit {{count}} Tag ungebucht",
+      "overdue_other": "seit {{count}} Tagen ungebucht",
       "columns": {
         "countNumber": "Inventur #",
         "scope": "Umfang",
@@ -398,6 +400,7 @@
       "value": "Wert",
       "enter": "Erfassen",
       "countedAria": "Gezählte Menge {{sku}} in {{location}}",
+      "entered": "{{sku}} @ {{location}}: {{quantity}} erfasst",
       "invalidQuantity": "Menge von 0 oder mehr eingeben.",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",
@@ -439,7 +442,11 @@
       "summary_other": "{{count}} Positionen mit Differenz, Wert {{value}}.",
       "blockedNoValuation": "Nicht buchbar. Kein Ø- oder letzter EK für:",
       "uncounted_one": "{{count}} Position ungezählt, sie wird nicht gebucht.",
-      "uncounted_other": "{{count}} Positionen ungezählt, sie werden nicht gebucht."
+      "uncounted_other": "{{count}} Positionen ungezählt, sie werden nicht gebucht.",
+      "bookingDate": "Buchung mit heutigem Datum {{date}}.",
+      "stichtagWarning_one": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegung.",
+      "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
+      "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
     },
     "complete": {
       "title": "Zählung abschließen?",
@@ -730,6 +737,7 @@
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf",
+      "openOrder": "Auftrag öffnen",
       "recorded": {
         "title": "Erfasste Satzdaten",
         "source": "Aus Einlagerung/Import, nicht gemessen",
