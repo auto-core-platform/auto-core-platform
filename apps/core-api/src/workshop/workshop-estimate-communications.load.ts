@@ -65,87 +65,93 @@ export async function loadWorkshopOrderCommunications(
     },
   });
   const versionIds = versions.map((version) => version.id);
-  const appointmentEmails = await findAppointmentEmails(prisma, scope, orderId);
-  const [emails, readyEmails, phoneAudits, approvals, overrunRecords] =
-    await Promise.all([
-      prisma.notificationOutbox.findMany({
-        where: {
-          tenant_id: scope.tenantId,
-          workshop_order_id: orderId,
-          event_type: NotificationEventType.CUSTOMER_ESTIMATE_SENT,
-          channel: NotificationChannel.EMAIL,
-          recipient_kind: NotificationRecipientKind.CUSTOMER,
-          source_entity_type: 'WorkshopEstimateVersion',
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: WORKSHOP_COMMUNICATIONS_LIMIT,
-        select: {
-          id: true,
-          status: true,
-          createdAt: true,
-          source_entity_id: true,
-        },
-      }),
-      prisma.notificationOutbox.findMany({
-        where: {
-          tenant_id: scope.tenantId,
-          workshop_order_id: orderId,
-          event_type: NotificationEventType.WORKSHOP_ORDER_READY,
-          channel: NotificationChannel.EMAIL,
-          recipient_kind: NotificationRecipientKind.CUSTOMER,
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: WORKSHOP_COMMUNICATIONS_LIMIT,
-        select: {
-          id: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-      prisma.auditLog.findMany({
-        where: {
-          tenant_id: scope.tenantId,
-          entity_type: READY_PHONE_AUDIT_ENTITY,
-          entity_id: orderId,
-          source: READY_PHONE_AUDIT_SOURCE,
-        },
-        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
-        take: WORKSHOP_COMMUNICATIONS_LIMIT,
-        select: { id: true, occurred_at: true, actor_user_id: true },
-      }),
-      versionIds.length === 0
-        ? []
-        : prisma.workshopEstimateApproval.findMany({
-            where: {
-              tenant_id: scope.tenantId,
-              workshop_estimate_version_id: { in: versionIds },
-            },
-            orderBy: [{ decided_at: 'desc' }, { id: 'desc' }],
-            take: WORKSHOP_COMMUNICATIONS_LIMIT,
-            select: {
-              id: true,
-              workshop_estimate_version_id: true,
-              channel: true,
-              decision: true,
-              decided_at: true,
-            },
-          }),
-      prisma.workshopEstimateOverrun.findMany({
-        where: {
-          tenant_id: scope.tenantId,
-          workshop_estimate_version_id: { in: versionIds },
-        },
-        orderBy: [{ detected_at: 'desc' }, { id: 'desc' }],
-        take: WORKSHOP_COMMUNICATIONS_LIMIT,
-        select: {
-          id: true,
-          workshop_estimate_version_id: true,
-          detected_at: true,
-          notified_at: true,
-          notified_channel: true,
-        },
-      }),
-    ]);
+  const [
+    emails,
+    readyEmails,
+    appointmentEmails,
+    phoneAudits,
+    approvals,
+    overrunRecords,
+  ] = await Promise.all([
+    prisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        workshop_order_id: orderId,
+        event_type: NotificationEventType.CUSTOMER_ESTIMATE_SENT,
+        channel: NotificationChannel.EMAIL,
+        recipient_kind: NotificationRecipientKind.CUSTOMER,
+        source_entity_type: 'WorkshopEstimateVersion',
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: WORKSHOP_COMMUNICATIONS_LIMIT,
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        source_entity_id: true,
+      },
+    }),
+    prisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        workshop_order_id: orderId,
+        event_type: NotificationEventType.WORKSHOP_ORDER_READY,
+        channel: NotificationChannel.EMAIL,
+        recipient_kind: NotificationRecipientKind.CUSTOMER,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: WORKSHOP_COMMUNICATIONS_LIMIT,
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+      },
+    }),
+    findAppointmentEmails(prisma, scope, orderId),
+    prisma.auditLog.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        entity_type: READY_PHONE_AUDIT_ENTITY,
+        entity_id: orderId,
+        source: READY_PHONE_AUDIT_SOURCE,
+      },
+      orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+      take: WORKSHOP_COMMUNICATIONS_LIMIT,
+      select: { id: true, occurred_at: true, actor_user_id: true },
+    }),
+    versionIds.length === 0
+      ? []
+      : prisma.workshopEstimateApproval.findMany({
+          where: {
+            tenant_id: scope.tenantId,
+            workshop_estimate_version_id: { in: versionIds },
+          },
+          orderBy: [{ decided_at: 'desc' }, { id: 'desc' }],
+          take: WORKSHOP_COMMUNICATIONS_LIMIT,
+          select: {
+            id: true,
+            workshop_estimate_version_id: true,
+            channel: true,
+            decision: true,
+            decided_at: true,
+          },
+        }),
+    prisma.workshopEstimateOverrun.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        workshop_estimate_version_id: { in: versionIds },
+      },
+      orderBy: [{ detected_at: 'desc' }, { id: 'desc' }],
+      take: WORKSHOP_COMMUNICATIONS_LIMIT,
+      select: {
+        id: true,
+        workshop_estimate_version_id: true,
+        detected_at: true,
+        notified_at: true,
+        notified_channel: true,
+      },
+    }),
+  ]);
   const actorIds = [
     ...new Set(
       phoneAudits.flatMap((row) =>

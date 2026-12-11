@@ -147,6 +147,15 @@ export class CreateWorkshopOrderDto {
   @Max(100)
   fuelLevel?: number;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist).',
+  })
+  @IsOptional()
+  @IsUUID()
+  appointmentTypeId?: string;
+
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()

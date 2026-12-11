@@ -48,6 +48,8 @@ export type WorkshopMechanicOption = {
   name: string
 }
 
+export type WorkshopWaitingState = 'WAITING_PARTS' | 'WAITING_CUSTOMER'
+
 export type WorkshopOrderListRow = {
   id: string
   orderNo: string
@@ -58,6 +60,8 @@ export type WorkshopOrderListRow = {
   total?: number | null
   status: WorkshopOrder['status']
   estimateState?: WorkshopOrder['estimateState']
+  /** Task states that block the order: shown next to the order status (AUT-2034). */
+  waitingStates?: WorkshopWaitingState[]
   mechanicId?: string | null
   bayId?: string | null
   scheduledStartAt?: string | null

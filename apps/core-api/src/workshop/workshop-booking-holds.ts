@@ -71,3 +71,6 @@ export async function findOccupyingHolds(
       : [],
   );
 }
+
+/** Staff scheduling onto a bay another order occupies in that window (AUT-2065). */
+export const WORKSHOP_BAY_OCCUPIED_CODE = 'WORKSHOP_BAY_OCCUPIED';

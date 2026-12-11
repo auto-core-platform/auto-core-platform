@@ -17,6 +17,7 @@ describe('PlannerConfirmationOption', () => {
     )
     expect(screen.getByRole('checkbox')).toBeChecked()
     expect(screen.getByTestId('planner-confirmation-preview')).toHaveTextContent('kunde@example.com')
+    expect(screen.getByTestId('planner-confirmation-preview')).toHaveTextContent('21.08.2026, 09:30')
     fireEvent.click(screen.getByRole('checkbox'))
     expect(onChange).toHaveBeenCalledWith(false)
   })

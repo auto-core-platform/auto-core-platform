@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
-import { formatIsoDateTimeInZone } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import type { PlannerConfirmationContact } from '@/features/workshop/planner/planner-confirmation'
 
 type PlannerConfirmationOptionProps = {
@@ -28,11 +28,13 @@ export function PlannerConfirmationOption({
     if (reason === 'emailNotConfirmed') return t('planner.createSheet.confirmation.unavailable.emailNotConfirmed')
     return t('planner.createSheet.confirmation.unavailable.noCustomer')
   }
-  const when = startAt ? formatIsoDateTimeInZone(startAt, timezone) : ''
+  const when = startAt ? formatDateTime(startAt, { timeZone: timezone }) : ''
   return (
     <div className="space-y-1" data-testid="planner-confirmation">
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
         <Checkbox
+          className="h-4 w-4 self-center"
+          style={{ minHeight: 0 }}
           checked={contact.eligible && checked}
           disabled={!contact.eligible}
           onCheckedChange={(value) => onCheckedChange(value === true)}

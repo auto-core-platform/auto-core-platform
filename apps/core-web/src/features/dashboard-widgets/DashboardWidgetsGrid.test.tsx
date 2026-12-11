@@ -190,15 +190,16 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
   })
 
-  it('shows 100+ for 100 of 125 fetched orders that all match the status filter of the widget', async () => {
+  it('shows the exact server total for a workshop order status the API applies itself (AUT-2034)', async () => {
     const orders = Array.from({ length: 100 }, (_, index) => ({ id: `o${index}`, order_number: `WO-${index}`, status: 'IN_PROGRESS' }))
     mocks.widgets = [widget('open', '/workshop/orders?filter_status=IN_PROGRESS', { sourceKey: 'workshop-orders' })]
     respondWithPage(orders, 125)
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByText('100+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 100 von 125')
+    await waitFor(() => expect(screen.getByText('125')).toBeInTheDocument())
+    expect(requestedUrls()[0]).toContain('statuses=IN_PROGRESS')
+    expect(screen.queryByTestId('widget-partial-hint')).not.toBeInTheDocument()
   })
 
   it('does not claim "no data" when the first page has no match but more entries exist', async () => {

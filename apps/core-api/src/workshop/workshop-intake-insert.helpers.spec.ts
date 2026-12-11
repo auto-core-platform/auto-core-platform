@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import {
+  attachAppointmentTypeTaskIfRequested,
   attachPickerlTaskIfRequested,
   insertWorkshopOrder,
 } from './workshop-intake-insert.helpers.js';
@@ -320,6 +321,61 @@ describe('attachPickerlTaskIfRequested', () => {
 
     await expect(
       attachPickerlTaskIfRequested(tx, 'tenant-1', 'site-1', order, true),
+    ).rejects.toThrow(NotFoundException);
+    expect(tx.workshopTask.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
+  const order = { id: 'wo-1' } as any;
+  const reloaded = { id: 'wo-1', tasks: [{ title: 'Service' }] } as any;
+
+  it('returns the order untouched without an appointment type', async () => {
+    const tx = { workshopAppointmentType: { findFirst: jest.fn() } } as any;
+    await expect(
+      attachAppointmentTypeTaskIfRequested(tx, 'tenant-1', 'site-1', order, undefined),
+    ).resolves.toBe(order);
+    expect(tx.workshopAppointmentType.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('creates the type task tenant-scoped and reloads the order', async () => {
+    const tx = {
+      workshopAppointmentType: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'type-1' }),
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          name: 'Service',
+          seed_key: null,
+          default_duration_minutes: 120,
+        }),
+      },
+      workshopTask: { create: jest.fn() },
+      workshopOrder: { findFirstOrThrow: jest.fn().mockResolvedValue(reloaded) },
+    } as any;
+
+    await expect(
+      attachAppointmentTypeTaskIfRequested(tx, 'tenant-1', 'site-1', order, 'type-1'),
+    ).resolves.toBe(reloaded);
+    expect(tx.workshopAppointmentType.findFirst).toHaveBeenCalledWith({
+      where: { id: 'type-1', tenant_id: 'tenant-1', is_active: true },
+      select: { id: true },
+    });
+    expect(tx.workshopTask.create).toHaveBeenCalledWith({
+      data: {
+        tenant_id: 'tenant-1',
+        workshop_order_id: 'wo-1',
+        title: 'Service',
+        mechanic_notes: '120 min',
+      },
+    });
+  });
+
+  it('rejects an unknown, inactive or foreign-tenant type without creating a task', async () => {
+    const tx = {
+      workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopTask: { create: jest.fn() },
+    } as any;
+    await expect(
+      attachAppointmentTypeTaskIfRequested(tx, 'tenant-1', 'site-1', order, 'type-x'),
     ).rejects.toThrow(NotFoundException);
     expect(tx.workshopTask.create).not.toHaveBeenCalled();
   });

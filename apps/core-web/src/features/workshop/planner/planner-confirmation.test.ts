@@ -31,13 +31,16 @@ describe('plannerConfirmationContact', () => {
 describe('sendPlannerConfirmation', () => {
   beforeEach(() => send.mockReset())
 
-  it('reports queued, consent blocked, other skips and request failures', async () => {
-    send.mockResolvedValueOnce({ status: 'QUEUED', skip_reason: null })
-    await expect(sendPlannerConfirmation('o1')).resolves.toBe('queued')
-    send.mockResolvedValueOnce({ status: 'SKIPPED', skip_reason: 'CONSENT_BLOCKED' })
-    await expect(sendPlannerConfirmation('o1')).resolves.toBe('consentBlocked')
-    send.mockResolvedValueOnce({ status: 'SKIPPED', skip_reason: 'EMAIL_MISSING' })
-    await expect(sendPlannerConfirmation('o1')).resolves.toBe('notSent')
+  it.each([
+    ['queued', { status: 'QUEUED', skip_reason: null }],
+    ['consentBlocked', { status: 'SKIPPED', skip_reason: 'CONSENT_BLOCKED' }],
+    ['notSent', { status: 'SKIPPED', skip_reason: 'EMAIL_MISSING' }],
+  ])('reports %s', async (outcome, response) => {
+    send.mockResolvedValueOnce(response)
+    await expect(sendPlannerConfirmation('o1')).resolves.toBe(outcome)
+  })
+
+  it('reports notSent when the request fails', async () => {
     send.mockRejectedValueOnce(new Error('boom'))
     await expect(sendPlannerConfirmation('o1')).resolves.toBe('notSent')
   })

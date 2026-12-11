@@ -7,29 +7,38 @@ import {
 import { addLocalDays, formatLocalDate } from '@/features/workshop/planner/planner-time'
 
 export function usePlannerAnchorDate(settingsTimezone: string | undefined) {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const dateParam = searchParams.get('date')
   const defaultTimezone = settingsTimezone ?? 'Europe/Vienna'
 
-  const [anchorDate, setAnchorDate] = React.useState(() =>
-    initialPlannerAnchorDate(dateParam, defaultTimezone),
+  const [todayDate, setTodayDate] = React.useState(() =>
+    initialPlannerAnchorDate(null, defaultTimezone),
   )
 
   React.useEffect(() => {
-    if (isPlannerDateSearchParam(dateParam)) {
-      setAnchorDate(dateParam)
-    }
-  }, [dateParam])
+    if (settingsTimezone) setTodayDate(formatLocalDate(new Date(), settingsTimezone))
+  }, [settingsTimezone])
 
-  React.useEffect(() => {
-    if (settingsTimezone && !dateParam) {
-      setAnchorDate(formatLocalDate(new Date(), settingsTimezone))
-    }
-  }, [settingsTimezone, dateParam])
+  const anchorDate = isPlannerDateSearchParam(dateParam) ? dateParam : todayDate
 
-  const shiftAnchor = React.useCallback((days: number) => {
-    setAnchorDate((current) => addLocalDays(current, days))
-  }, [])
+  const setAnchorDate = React.useCallback(
+    (date: string) => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current)
+          next.set('date', date)
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [setSearchParams],
+  )
 
-  return { anchorDate, setAnchorDate, shiftAnchor }
+  const shiftAnchor = React.useCallback(
+    (days: number) => setAnchorDate(addLocalDays(anchorDate, days)),
+    [anchorDate, setAnchorDate],
+  )
+
+  return { anchorDate, shiftAnchor }
 }
