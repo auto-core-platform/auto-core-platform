@@ -696,6 +696,21 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "search": {
+      "placeholder": "Customer, plate, no.",
+      "label": "Search bookings",
+      "count_one": "{{count}} match",
+      "count_other": "{{count}} matches",
+      "none": "No match"
+    },
+    "peek": {
+      "customer": "Customer",
+      "vehicle": "Vehicle",
+      "issue": "Reason",
+      "time": "Time",
+      "mechanic": "Mechanic",
+      "open": "Open order"
     }
   },
   "resumeWaitingTasks": {

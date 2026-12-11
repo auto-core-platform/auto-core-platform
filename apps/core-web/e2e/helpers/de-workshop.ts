@@ -68,6 +68,8 @@ export const DE_WORKSHOP = {
     viewMode: deWorkshop.planner.viewMode,
     grid: deWorkshop.planner.grid,
     overlap: deWorkshop.planner.overlap,
+    peek: deWorkshop.planner.peek,
+    search: deWorkshop.planner.search,
   },
   capacity: {
     page: deWorkshop.capacity.page,

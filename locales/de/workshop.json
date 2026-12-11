@@ -696,6 +696,21 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "search": {
+      "placeholder": "Kunde, Kennzeichen, Nr.",
+      "label": "Termine suchen",
+      "count_one": "{{count}} Treffer",
+      "count_other": "{{count}} Treffer",
+      "none": "Kein Treffer"
+    },
+    "peek": {
+      "customer": "Kunde",
+      "vehicle": "Fahrzeug",
+      "issue": "Anlass",
+      "time": "Zeit",
+      "mechanic": "Mechaniker",
+      "open": "Auftrag öffnen"
     }
   },
   "resumeWaitingTasks": {

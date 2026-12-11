@@ -4,16 +4,17 @@ import type { Transform } from '@dnd-kit/utilities'
 import { CSS } from '@dnd-kit/utilities'
 import { TriangleAlert, UserX } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PlannerBookingMenu } from './PlannerBookingMenu'
+import { PlannerBookingPeek } from './PlannerBookingPeek'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
-import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from './planner-pending-moves'
+import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 
 interface PlannerBookingBlockProps {
@@ -23,6 +24,8 @@ interface PlannerBookingBlockProps {
   /** Booked on a closed day or outside opening hours (AUT-2137). */
   isConflict?: boolean
   targetLabel?: string | null
+  /** Planner timezone for the day view; the week view carries it in `week`. */
+  timezone?: string
   week?: { date: string; timezone: string }
 }
 
@@ -153,7 +156,7 @@ function BookingHeader({
   reserveTrigger: boolean
   children: React.ReactNode
 }) {
-  const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
+  const model = `${booking.vehicle.make} ${booking.vehicle.model}`
   // Order, plate, conflict and status are at least 44px tall, so the tyre chip and mechanic
   // line below stay clear of the top-right extend trigger and keep their full width.
   return (
@@ -163,7 +166,17 @@ function BookingHeader({
         <span className="block truncate font-medium">{booking.orderNumber}</span>
         <OverlapMarker booking={booking} />
       </div>
-      <p className="max-w-full truncate text-muted-foreground">{plate}</p>
+      {booking.customer && <p className="max-w-full truncate font-medium">{booking.customer.displayName}</p>}
+      <p className="max-w-full truncate text-muted-foreground">
+        {booking.vehicle.plate ? (
+          <>
+            <span>{booking.vehicle.plate}</span>
+            <span> · {model}</span>
+          </>
+        ) : (
+          model
+        )}
+      </p>
       <ConflictNote show={isConflict} />
       {children}
     </div>
@@ -224,16 +237,18 @@ function blockClassName(opts: {
   isActive: boolean
   isMechanicAway: boolean
   isConflict: boolean
+  isHighlighted: boolean
   week: PlannerBookingBlockProps['week']
 }) {
-  const { booking, isDragging, isDraggable, isActive, isMechanicAway, isConflict, week } = opts
-  const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
+  const { booking, isDragging, isDraggable, isActive, isMechanicAway, isConflict, isHighlighted, week } = opts
+  const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-26'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
     isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : `${gridPosition} z-10`,
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',
     cardTone(booking, isMechanicAway, isConflict),
+    isHighlighted && 'ring-2 ring-primary',
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
 }
@@ -247,15 +262,36 @@ function DragTargetLabel({ label }: { label?: string | null }) {
   )
 }
 
+function PeekTrigger({
+  booking,
+  timezone,
+  enabled,
+  children,
+}: {
+  booking: PlannerBooking
+  timezone: string
+  enabled: boolean
+  children: React.ReactElement
+}) {
+  if (!enabled) return children
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PlannerBookingPeek booking={booking} timezone={timezone} />
+    </Popover>
+  )
+}
+
 export function PlannerBookingBlock({
   booking,
   style,
   isDragging = false,
   isConflict = false,
   targetLabel,
+  timezone,
   week,
 }: PlannerBookingBlockProps) {
-  const navigate = useNavigate()
+  const isHighlighted = React.useContext(PlannerHighlightContext).has(booking.orderId)
   const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = React.useContext(PlannerAwayOrdersContext).has(booking.orderId)
@@ -274,9 +310,7 @@ export function PlannerBookingBlock({
   // The original card stays in place while dragging; only the DragOverlay moves.
   const dragStyle = isDragging ? overlayDragStyle(transform) : undefined
 
-  const openOrder = () => navigate(`/workshop/orders/${booking.orderId}`)
-
-  return (
+  const card = (
     <button
       type="button"
       ref={setNodeRef}
@@ -284,12 +318,16 @@ export function PlannerBookingBlock({
       data-testid={`planner-booking-${booking.orderId}`}
       data-conflict={isConflict ? 'true' : undefined}
       aria-busy={isMoving || undefined}
-      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, week })}
-      onClick={openOrder}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, isConflict, isHighlighted, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
       <DragTargetLabel label={isDragging ? targetLabel : null} />
     </button>
+  )
+  return (
+    <PeekTrigger booking={booking} timezone={week?.timezone ?? timezone ?? 'Europe/Vienna'} enabled={!isDragging}>
+      {card}
+    </PeekTrigger>
   )
 }
