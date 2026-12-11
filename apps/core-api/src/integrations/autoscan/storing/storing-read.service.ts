@@ -3,6 +3,7 @@ import { Prisma, PutawayLineStatus } from '@prisma/client';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { DEFAULT_SITE_TIME_ZONE } from '../../../labor/package/labor-package-business-day.js';
 import { oemList } from '../articles/scanner-article-read.service.js';
 import { duplicateHintMinutes } from '../duplicate-hints.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
@@ -112,6 +113,7 @@ export class ScannerStoringReadService {
         quantity_stored: true,
         purchase_order_item: { select: { purchase_order_id: true } },
       },
+      take: MAX_LINES,
     });
     const orderIds = [
       ...new Set(
@@ -140,13 +142,15 @@ export class ScannerStoringReadService {
             },
           },
         },
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        take: MAX_LINES,
       }),
       this.prisma.site.findFirst({
         where: { id: target.siteId },
         select: { timezone: true },
       }),
     ]);
-    return summarize(rows, site?.timezone ?? 'Europe/Vienna').slice(
+    return summarize(rows, site?.timezone ?? DEFAULT_SITE_TIME_ZONE).slice(
       0,
       MAX_CONTAINERS,
     );

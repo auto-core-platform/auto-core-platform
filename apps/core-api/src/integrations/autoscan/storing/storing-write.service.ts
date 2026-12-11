@@ -11,7 +11,7 @@ import { collectScopeIds } from '../articles/storage-scope.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
 import { ScannerWriteService } from '../scanner-write.service.js';
 import { storingRefusal } from './storing-errors.js';
-import { putawayScope } from './storing-scope.js';
+import { putawayScopeOf } from './storing-scope.js';
 
 export type PutAwayItem = {
   /** `PutawayLine.id`. */
@@ -54,10 +54,15 @@ export class ScannerStoringWriteService {
     containerId: string | undefined,
   ): Promise<string[]> {
     const tenantId = await this.tenantContext.getTenantId();
-    const scope = await this.scopeOf(target);
+    const locations = await this.prisma.storageLocation.findMany({
+      where: { site_id: target.siteId, deletedAt: null },
+      select: { id: true, parent_id: true },
+    });
+    const scope = collectScopeIds(locations, target.warehouseLocationId);
+    const lineScope = putawayScopeOf(target, locations);
     const resolved = [];
     for (const item of items) {
-      const line = await this.line(item.lineId, target, containerId);
+      const line = await this.line(item.lineId, lineScope, containerId);
       const bin = await this.bin(target.siteId, item.storageCode, scope);
       resolved.push({ item, line, bin });
     }
@@ -135,13 +140,13 @@ export class ScannerStoringWriteService {
   /** The line a request names, in the request's site and, when given, in the named order. */
   private async line(
     lineId: string,
-    target: ScannerSiteTarget,
+    lineScope: Prisma.PutawayLineWhereInput,
     containerId: string | undefined,
   ): Promise<LineRow> {
     const line = await this.prisma.putawayLine.findFirst({
       where: {
         id: lineId,
-        ...(await putawayScope(this.prisma, target)),
+        ...lineScope,
         ...(containerId
           ? { purchase_order_item: { purchase_order_id: containerId } }
           : {}),
@@ -179,13 +184,5 @@ export class ScannerStoringWriteService {
       throw new NotFoundError('Storage not found');
     }
     return location.id;
-  }
-
-  private async scopeOf(target: ScannerSiteTarget): Promise<Set<string>> {
-    const locations = await this.prisma.storageLocation.findMany({
-      where: { site_id: target.siteId, deletedAt: null },
-      select: { id: true, parent_id: true },
-    });
-    return collectScopeIds(locations, target.warehouseLocationId);
   }
 }
