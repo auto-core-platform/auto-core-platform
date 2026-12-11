@@ -158,11 +158,13 @@ describe('LoanerVehiclesService', () => {
     it('names the conflicting period when createBooking hits the constraint', async () => {
       const prisma = {
         loanerVehicle: {
-          findFirst: jest.fn().mockResolvedValue({
-            id: 'lv-1',
-            active: true,
-            status: 'AVAILABLE',
-          }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({
+              id: 'lv-1',
+              active: true,
+              status: 'AVAILABLE',
+            }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
         loanerBooking: {
@@ -485,11 +487,7 @@ describe('LoanerVehiclesService', () => {
 
     expect(rows.map((row) => [row.entity_id, row.reason, row.due_at])).toEqual([
       ['handed', 'LOANER_RETURN_OVERDUE', new Date('2026-10-04T08:00:00.000Z')],
-      [
-        'reserved',
-        'LOANER_NOT_PICKED_UP',
-        new Date('2026-10-02T08:00:00.000Z'),
-      ],
+      ['reserved', 'LOANER_NOT_PICKED_UP', new Date('2026-10-02T08:00:00.000Z')],
     ]);
     expect(prisma.loanerBooking.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -794,6 +792,50 @@ describe('LoanerVehiclesService', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
+    it('updateBooking allows a customer change that removes the order link', async () => {
+      const { svc, prisma } = build(
+        { id: 'wo-1', customer_id: 'cust-1', status: 'IN_PROGRESS' },
+        {
+          id: 'b-1',
+          loaner_vehicle_id: 'lv-1',
+          customer_id: 'cust-1',
+          workshop_order_id: 'wo-1',
+          status: LoanerBookingStatus.RESERVED,
+          planned_from: new Date('2026-12-21T07:00:00.000Z'),
+          planned_to: new Date('2026-12-22T16:00:00.000Z'),
+        },
+      );
+      (prisma.customer.findFirst as jest.Mock).mockResolvedValue({
+        id: 'cust-2',
+      });
+      (prisma.$transaction as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      await svc
+        .updateBooking('b-1', { customerId: 'cust-2', workshopOrderId: null })
+        .catch(() => undefined);
+      expect(prisma.workshopOrder.findFirst).not.toHaveBeenCalled();
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('updateBooking accepts resending the linked order after it was invoiced', async () => {
+      const { svc, prisma } = build(
+        { id: 'wo-1', customer_id: 'cust-1', status: 'INVOICED' },
+        {
+          id: 'b-1',
+          loaner_vehicle_id: 'lv-1',
+          customer_id: 'cust-1',
+          workshop_order_id: 'wo-1',
+          status: LoanerBookingStatus.RESERVED,
+          planned_from: new Date('2026-12-21T07:00:00.000Z'),
+          planned_to: new Date('2026-12-22T16:00:00.000Z'),
+        },
+      );
+      (prisma.$transaction as jest.Mock).mockResolvedValue({ id: 'b-1' });
+      await svc
+        .updateBooking('b-1', { workshopOrderId: 'wo-1', notes: 'x' })
+        .catch(() => undefined);
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+
     it('updateBooking rejects linking an invoiced order', async () => {
       const existing = {
         id: 'b-1',
@@ -903,11 +945,7 @@ describe('LoanerVehiclesService', () => {
           loanerVehicle: {
             findFirst: jest
               .fn()
-              .mockResolvedValue({
-                id: 'lv-1',
-                active: true,
-                status: 'AVAILABLE',
-              }),
+              .mockResolvedValue({ id: 'lv-1', active: true, status: 'AVAILABLE' }),
           },
           $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
         };
@@ -923,10 +961,7 @@ describe('LoanerVehiclesService', () => {
           { assertWriteAccess: jest.fn() } as never,
         );
 
-        await svc.handOverBooking('b1', {
-          ...dto,
-          licenceCheckedById: explicitId,
-        });
+        await svc.handOverBooking('b1', { ...dto, licenceCheckedById: explicitId });
 
         expect(updateMany).toHaveBeenCalledWith(
           expect.objectContaining({

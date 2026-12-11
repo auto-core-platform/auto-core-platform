@@ -1510,6 +1510,8 @@ export class LoanerVehiclesService {
     existing: { customer_id: string; workshop_order_id: string | null },
     dto: UpdateLoanerBookingDto,
   ) {
+    // `null` removes the link, so there is nothing left to protect.
+    if (dto.workshopOrderId === null) return;
     const orderId = dto.workshopOrderId ?? existing.workshop_order_id;
     if (!orderId || (!dto.workshopOrderId && !dto.customerId)) return;
     await this.assertWorkshopOrderInSite(
@@ -1518,7 +1520,7 @@ export class LoanerVehiclesService {
       orderId,
       dto.customerId ?? existing.customer_id,
       // An already linked order stays valid for notes/date edits; only new links must be open.
-      !dto.workshopOrderId,
+      orderId === existing.workshop_order_id,
     );
   }
 
