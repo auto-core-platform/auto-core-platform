@@ -153,7 +153,7 @@ describe('workshop-planner.grid', () => {
       const withBreak = openings.map((row) =>
         row.weekday === 1
           ? { ...row, break_start: '12:00', break_end: '12:30' }
-          : row,
+          : { ...row, break_start: null, break_end: null },
       );
       const grid = buildPlannerGrid({
         settings: { ...settings, openingHours: withBreak },
@@ -171,7 +171,7 @@ describe('workshop-planner.grid', () => {
       expect(grid.openings[0]).toEqual(
         expect.objectContaining({ breakStart: '12:00', breakEnd: '12:30' }),
       );
-      expect(grid.openings[1].breakStart).toBeFalsy();
+      expect(grid.openings[1].breakStart).toBeNull();
     });
 
     it('overlays holidays for the local dates inside the range', () => {

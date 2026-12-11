@@ -91,9 +91,16 @@ test.describe('AUT-2154 Öffnungszeiten mit Pause', () => {
     await page.setViewportSize({ width: 375, height: 900 })
     await page.goto('/settings/hours')
     await page.getByRole('button', { name: 'Zeiten speichern' }).click()
-    await expect(page.getByText('Die Pause am Montag muss innerhalb der Öffnungszeit liegen')).toBeVisible()
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Die Pause am Montag muss innerhalb der Öffnungszeit liegen' })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
     expect(saved).toEqual([])
-    await testInfo.attach('hours-break-invalid-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    // Tall viewport: the invalid Monday break and the toast are both in view, clear of the bottom nav.
+    await page.setViewportSize({ width: 375, height: 1500 })
+    await expect(page.getByLabel('Pausenbeginn Montag')).toHaveValue('18:00')
+    await expect(toast).toBeVisible()
+    await testInfo.attach('hours-break-invalid-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
   test('WHEN a weekday has a break THEN the planner greys out the break slot and takes no booking there', async ({ page }, testInfo) => {
