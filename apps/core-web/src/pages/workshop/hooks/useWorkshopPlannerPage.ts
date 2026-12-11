@@ -6,12 +6,14 @@ import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 import { usePlannerViewMode } from './usePlannerViewMode'
+import { usePlannerRowMode } from './usePlannerRowMode'
 import { useWorkshopPlannerQuery } from './useWorkshopPlannerQuery'
 
 export function useWorkshopPlannerPage() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const [viewMode, setViewMode] = usePlannerViewMode()
+  const [rowMode, setRowMode] = usePlannerRowMode()
   const query = useWorkshopPlannerQuery(viewMode)
   const [searchParams] = useSearchParams()
   const hasDateAndBay = !!searchParams.get('date') && !!searchParams.get('bayId')
@@ -55,6 +57,8 @@ export function useWorkshopPlannerPage() {
     navigate,
     viewMode,
     setViewMode,
+    rowMode,
+    setRowMode,
     showDay,
     pendingMoves,
     extendBooking,

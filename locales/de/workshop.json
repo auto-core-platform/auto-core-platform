@@ -690,6 +690,13 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "rows": {
+      "label": "Zeilen",
+      "bay": "Hebebühne",
+      "mechanic": "Mechaniker",
+      "none": "Ohne Mechaniker",
+      "showDay": "Tag {{date}} anzeigen"
     }
   },
   "resumeWaitingTasks": {

@@ -690,6 +690,13 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "rows": {
+      "label": "Rows",
+      "bay": "Bay",
+      "mechanic": "Mechanic",
+      "none": "No mechanic",
+      "showDay": "Show day {{date}}"
     }
   },
   "resumeWaitingTasks": {
