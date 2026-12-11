@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InventoryCountStatus, Prisma } from '@prisma/client';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
+import { compareCountLineOrder } from '../../../inventory-count/inventory-count-line-order.js';
 import { invalidCountState } from '../../../inventory-count/inventory-count-transitions.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { loadScopeIds } from '../articles/storage-scope.js';
@@ -85,7 +86,14 @@ function toCount(row: CountRow & { lines: LineRow[] }): CountView {
     description: row.description ?? '',
     effectiveDate: row.effective_date,
     status: row.status,
-    lines: row.lines.map((line) => toLine(line, row.blind_count)),
+    lines: row.lines
+      .map((line) => toLine(line, row.blind_count))
+      .sort((left, right) =>
+        compareCountLineOrder(
+          { id: left.id, binCode: left.storageCode, sku: left.sku },
+          { id: right.id, binCode: right.storageCode, sku: right.sku },
+        ),
+      ),
   };
 }
 

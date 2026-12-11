@@ -8,6 +8,7 @@ import type {
   InventoryCountLineResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import { compareCountLineOrder } from './inventory-count-line-order.js';
 import type { CountLineState } from './inventory-count-posting.service.js';
 
 export const INVENTORY_COUNT_INCLUDE = {
@@ -139,8 +140,23 @@ export function serializeInventoryCount(
     countedLineCount:
       progress?.countedLineCount ??
       count.lines.filter((line) => line.counted_qty !== null).length,
-    lines: count.lines.map((line) =>
-      serializeLine(line, hideExpected, states?.get(line.id), costs),
-    ),
+    lines: [...count.lines]
+      .sort((left, right) =>
+        compareCountLineOrder(
+          {
+            id: left.id,
+            binCode: left.location.code,
+            sku: left.catalog_item.sku,
+          },
+          {
+            id: right.id,
+            binCode: right.location.code,
+            sku: right.catalog_item.sku,
+          },
+        ),
+      )
+      .map((line) =>
+        serializeLine(line, hideExpected, states?.get(line.id), costs),
+      ),
   };
 }

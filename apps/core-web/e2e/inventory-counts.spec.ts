@@ -435,6 +435,38 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-complete-uncounted-prompt-de-375')
   })
 
+  test('AUT-2118: the detail list and the printed count sheet follow the walking order and the sheet groups per bin with page numbers', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    // The server sends the lines in walking order (bin, then part number); the page keeps that order.
+    const walking = [
+      createMockInventoryCountLine({ id: 'w1', sku: 'AAA-1', itemName: 'Filter', locationCode: 'A01' }),
+      createMockInventoryCountLine({ id: 'w2', sku: 'AAA-2', itemName: 'Pad', locationCode: 'A01' }),
+      createMockInventoryCountLine({ id: 'w3', sku: 'BBB-1', itemName: 'Belt', locationCode: 'A02' }),
+      createMockInventoryCountLine({ id: 'w4', sku: 'CCC-1', itemName: 'Lamp', locationCode: 'GEN' }),
+    ]
+    const { errors } = collectFlowErrors(page)
+    await mockCounts(page, countIn('COUNTING', { lines: walking, lineCount: 4, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(4)
+    await expect(page.getByTestId('inventory-count-line').first()).toContainText('AAA-1')
+    await expect(page.getByTestId('inventory-count-line').last()).toContainText('CCC-1')
+    await attach(page, testInfo, 'inventory-count-walking-order-de-1280')
+
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('inventory-count-print-sheet')
+    await expect(sheet).toBeVisible()
+    const bins = sheet.getByTestId('inventory-count-print-bin')
+    await expect(bins).toHaveCount(3)
+    await expect(bins.nth(0).locator('tr[data-bin-heading]')).toHaveText('A01')
+    await expect(bins.nth(0).locator('tr')).toHaveCount(3)
+    await expect(bins.nth(2).locator('tr[data-bin-heading]')).toHaveText('GEN')
+    await expect(sheet).toContainText(T.print.signature)
+    await expect(sheet.locator('xpath=preceding-sibling::style')).toContainText(`${T.print.page} `)
+    await expect(sheet.locator('xpath=preceding-sibling::style')).toContainText('counter(page)')
+    await testInfo.attach('inventory-count-print-grouped-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
   test('anti-criterion: a blind count never shows expected quantities while counting', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await mockCounts(page, countIn('COUNTING', { blindCount: true }))

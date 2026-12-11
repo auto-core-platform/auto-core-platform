@@ -449,7 +449,10 @@
     "print": {
       "title": "Zählliste {{number}}",
       "location": "Lagerplatz",
-      "item": "Artikel"
+      "item": "Artikel",
+      "page": "Seite",
+      "counter": "Zähler",
+      "signature": "Unterschrift"
     },
     "errors": {
       "listLoadFailed": "Inventuren konnten nicht geladen werden.",

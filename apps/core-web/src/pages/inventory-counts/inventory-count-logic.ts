@@ -119,3 +119,14 @@ export function pageOfLines<T>(lines: readonly T[], page: number): { rows: T[]; 
   const current = Math.min(Math.max(page, 0), pageCount - 1)
   return { rows: lines.slice(current * LINES_PAGE_SIZE, (current + 1) * LINES_PAGE_SIZE), pageCount, page: current }
 }
+
+/** Splits lines (already in walking order) into consecutive runs of one bin, for the grouped count sheet. */
+export function groupLinesByLocation(lines: readonly InventoryCountLine[]): { locationCode: string; lines: InventoryCountLine[] }[] {
+  const groups: { locationCode: string; lines: InventoryCountLine[] }[] = []
+  for (const line of lines) {
+    const last = groups[groups.length - 1]
+    if (last && last.locationCode === line.locationCode) last.lines.push(line)
+    else groups.push({ locationCode: line.locationCode, lines: [line] })
+  }
+  return groups
+}
