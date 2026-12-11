@@ -37,12 +37,12 @@ export function useEinlagernData({ existing, customerId, draft, hydrate }: DataI
 }
 
 /** Phone steps, the required-field gate of a save attempt and the focus jump to the first missing field. */
-export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft) {
+export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft, binBlocked = false) {
   const steps = existing ? EINLAGERN_STEPS.filter((id) => id !== 'set') : EINLAGERN_STEPS
   const [step, setStep] = useState<EinlagernStep>(steps[0])
   const [showErrors, setShowErrors] = useState(false)
   const [focusTick, setFocusTick] = useState(0)
-  const invalidStep = firstInvalidStep(draft, Boolean(existing))
+  const invalidStep = firstInvalidStep(draft, Boolean(existing), binBlocked)
 
   const goToStep = (next: EinlagernStep) => {
     setStep(next)

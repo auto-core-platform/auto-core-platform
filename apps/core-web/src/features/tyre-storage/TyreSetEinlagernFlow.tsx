@@ -19,6 +19,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { EinlagernSections } from './tyre-einlagern-sections'
 import { useDiscardGuard, useEinlagernData, useEinlagernSteps, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
+import { useBinOccupancyGate } from './use-bin-occupancy-gate'
 import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
 
 type Props = {
@@ -58,7 +59,8 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
 
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId)
   const { vehicles, storageLocations, prefill } = useEinlagernData({ existing, customerId, draft, hydrate })
-  const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft)
+  const bin = useBinOccupancyGate({ locationId: draft.locationId, binLabel: draft.binLabel, excludeSetId: existing?.id })
+  const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft, bin.blocked)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
   const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
@@ -90,7 +92,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}
               draft={draft} update={update} hydrate={hydrate} vehicles={vehicles} locations={storageLocations}
-              showErrors={showErrors} measurement={measurement.body} />
+              showErrors={showErrors} bin={bin} measurement={measurement.body} />
             {measurement.footer}
           </form>
         </DialogContent>
