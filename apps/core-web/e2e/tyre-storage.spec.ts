@@ -1016,6 +1016,7 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
       return json(route, newSet)
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1130'), (route) => json(route, { data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/bin-occupancy'), (route) => json(route, { occupants: [], suggestedBinLabel: 'R-01' }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/settings'), (route) => json(route, {
       recommendationOverrides: {}, summerSwapMonth: 4, summerSwapDay: 15, winterSwapMonth: 10, winterSwapDay: 15,
       dueForSwapDays: 14, tyreQrScanEnabled: false, tyrePrepareListEnabled: false, tyreStorageReceiptEnabled: false,

@@ -246,6 +246,8 @@ export function useTyreBinOccupancy(params: TyreBinOccupancyParams) {
   return useQuery<TyreBinOccupancy>({
     queryKey: tyreStorageKeys.binOccupancy(params),
     enabled: Boolean(params.locationId),
+    /** A soft warning: a failed lookup must not hold the save back with retries. */
+    retry: false,
     queryFn: ({ signal }) =>
       fetchJsonWithAuth<TyreBinOccupancy>(
         `/api/tyre-sets/bin-occupancy?${query.toString()}`,
