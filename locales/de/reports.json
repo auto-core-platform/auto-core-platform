@@ -25,16 +25,23 @@
         "mechanic": "Mechaniker",
         "period": "Zeitraum",
         "available": "Verfügbar",
+        "attended": "Anwesend",
         "clocked": "Gebucht",
         "sold": "Fakturiert",
         "laborNet": "Arbeit netto",
         "partsNet": "Teile netto",
         "utilisation": "Auslastung",
+        "presenceUtilisation": "Zeit/Anwesend",
+        "missingDays": "Ohne Stempelung",
         "productivity": "Leistungsgrad",
         "orders": "Aufträge",
         "avgNetPerOrder": "Ø Netto/Auftrag",
         "openTimes": "Offene Zeiten"
-      }
+      },
+      "hint": "„Anwesend“ kommt aus der Stempeluhr (Kommen/Gehen ohne Pausen). „Zeit/Anwesend“ = gebuchte Auftragszeit ÷ Anwesenheit. „Ohne Stempelung“ zählt vergangene Soll-Tage ohne Stempelung, ohne gebuchten Urlaub und ohne geschlossenen Feiertag.",
+      "hintLabel": "Erklärung zur Anwesenheit",
+      "missingNote_one": "{{count}} Tag ohne Stempelung, kein Urlaub gebucht",
+      "missingNote_other": "{{count}} Tage ohne Stempelung, kein Urlaub gebucht"
     },
     "partsTurnover": {
       "title": "Lagerumschlag",

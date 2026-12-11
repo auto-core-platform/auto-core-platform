@@ -48,6 +48,7 @@ function serviceForEmployeeSchedules(
     laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: { findMany: jest.fn().mockResolvedValue([]) },
     creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+    attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
   };
@@ -185,6 +186,7 @@ describe('WorkshopKpiReportsService', () => {
         },
       ]) },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryTransaction: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -398,6 +400,7 @@ type ReportFixture = {
   openEntries?: unknown[];
   invoices?: unknown[];
   creditNotes?: unknown[];
+  attendanceEvents?: unknown[];
 };
 
 function reportService(fixture: ReportFixture) {
@@ -433,6 +436,9 @@ function reportService(fixture: ReportFixture) {
     invoice: { findMany: jest.fn().mockResolvedValue(fixture.invoices ?? []) },
     creditNote: {
       findMany: jest.fn().mockResolvedValue(fixture.creditNotes ?? []),
+    },
+    attendanceEvent: {
+      findMany: jest.fn().mockResolvedValue(fixture.attendanceEvents ?? []),
     },
     inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
@@ -632,14 +638,14 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       data: [
         {
           key: '2026-W05', period: '2026-W05', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
-          available_hours: '12.00', clocked_hours: '3.50', sold_hours: '2.00',
+          available_hours: '12.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 1, clocked_hours: '3.50', sold_hours: '2.00',
           labor_net_revenue: '100.00', parts_net_revenue: '30.00',
           utilisation_percent: '29.17', productivity_percent: '57.14',
           closed_orders: 1, average_net_revenue_per_order: '130.00', open_labor_entry_count: 0,
         },
         {
           key: '2026-W06', period: '2026-W06', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
-          available_hours: '8.00', clocked_hours: '2.00', sold_hours: '0.50',
+          available_hours: '8.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 1, clocked_hours: '2.00', sold_hours: '0.50',
           labor_net_revenue: '40.00', parts_net_revenue: '0.00',
           utilisation_percent: '25.00', productivity_percent: '25.00',
           closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 1,
@@ -651,7 +657,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
       totals: {
         key: 'total', period: '2026-01-29–2026-02-03', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
-        available_hours: '20.00', clocked_hours: '5.50', sold_hours: '2.50',
+        available_hours: '20.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 2, clocked_hours: '5.50', sold_hours: '2.50',
         labor_net_revenue: '140.00', parts_net_revenue: '30.00',
         utilisation_percent: '27.50', productivity_percent: '45.45',
         closed_orders: 1, average_net_revenue_per_order: '170.00', open_labor_entry_count: 1,
@@ -867,28 +873,28 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       data: [
         {
           key: 'm1', period: '2026-03-02–2026-03-02', mechanic_id: 'm1', mechanic_name: 'Mechanic One', mechanic_inactive: false,
-          available_hours: '8.00', clocked_hours: '4.00', sold_hours: '2.25',
+          available_hours: '8.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 1, clocked_hours: '4.00', sold_hours: '2.25',
           labor_net_revenue: '72.50', parts_net_revenue: '17.50',
           utilisation_percent: '50.00', productivity_percent: '56.25',
           closed_orders: 2, average_net_revenue_per_order: '45.00', open_labor_entry_count: 0,
         },
         {
           key: 'm2', period: '2026-03-02–2026-03-02', mechanic_id: 'm2', mechanic_name: 'Mechanic Two', mechanic_inactive: false,
-          available_hours: '8.00', clocked_hours: '0.00', sold_hours: '6.75',
+          available_hours: '8.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 1, clocked_hours: '0.00', sold_hours: '6.75',
           labor_net_revenue: '197.50', parts_net_revenue: '52.50',
           utilisation_percent: '0.00', productivity_percent: null,
           closed_orders: 2, average_net_revenue_per_order: '125.00', open_labor_entry_count: 1,
         },
         {
           key: 'm3', period: '2026-03-02–2026-03-02', mechanic_id: 'm3', mechanic_name: 'Other site', mechanic_inactive: false,
-          available_hours: '0.00', clocked_hours: '1.00', sold_hours: '0.00',
+          available_hours: '0.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 0, clocked_hours: '1.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: '0.00',
           closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
         },
         {
           key: 'm4', period: '2026-03-02–2026-03-02', mechanic_id: 'm4', mechanic_name: 'Clock only', mechanic_inactive: false,
-          available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
+          available_hours: '0.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 0, clocked_hours: '0.00', sold_hours: '0.00',
           labor_net_revenue: '0.00', parts_net_revenue: '0.00',
           utilisation_percent: null, productivity_percent: null,
           closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 0,
@@ -900,7 +906,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       },
       totals: {
         key: 'total', period: '2026-03-02–2026-03-02', mechanic_id: null, mechanic_name: null, mechanic_inactive: false,
-        available_hours: '16.00', clocked_hours: '5.00', sold_hours: '10.00',
+        available_hours: '16.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 2, clocked_hours: '5.00', sold_hours: '10.00',
         labor_net_revenue: '270.00', parts_net_revenue: '70.00',
         utilisation_percent: '31.25', productivity_percent: '200.00',
         closed_orders: 2, average_net_revenue_per_order: '172.50', open_labor_entry_count: 1,
@@ -943,21 +949,21 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     expect(report.data).toEqual([
       {
         key: 'm1', period: '2026-03-02–2026-03-02', mechanic_id: 'm1', mechanic_name: 'Mechanic One', mechanic_inactive: false,
-        available_hours: '8.00', clocked_hours: '0.00', sold_hours: '2.00',
+        available_hours: '8.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 1, clocked_hours: '0.00', sold_hours: '2.00',
         labor_net_revenue: '40.00', parts_net_revenue: '0.00',
         utilisation_percent: '0.00', productivity_percent: null,
         closed_orders: 1, average_net_revenue_per_order: '40.00', open_labor_entry_count: 0,
       },
       {
         key: 't1', period: '2026-03-02–2026-03-02', mechanic_id: 't1', mechanic_name: 'Task only', mechanic_inactive: false,
-        available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
+        available_hours: '0.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 0, clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
         closed_orders: 1, average_net_revenue_per_order: '0.00', open_labor_entry_count: 0,
       },
       {
         key: 'o1', period: '2026-03-02–2026-03-02', mechanic_id: 'o1', mechanic_name: 'Open only', mechanic_inactive: false,
-        available_hours: '0.00', clocked_hours: '0.00', sold_hours: '0.00',
+        available_hours: '0.00', attended_hours: '0.00', presence_utilisation_percent: null, missing_attendance_days: 0, clocked_hours: '0.00', sold_hours: '0.00',
         labor_net_revenue: '0.00', parts_net_revenue: '0.00',
         utilisation_percent: null, productivity_percent: null,
         closed_orders: 0, average_net_revenue_per_order: null, open_labor_entry_count: 1,
@@ -1324,5 +1330,123 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     expect(report.data.map((row) => row.labor_net_revenue)).toEqual(['133.33', '66.67']);
     expect(report.data.map((row) => row.sold_hours)).toEqual(['1.33', '0.67']);
     expect(report.totals).toMatchObject({ labor_net_revenue: '200.00', sold_hours: '2.00', closed_orders: 1 });
+  });
+});
+
+// AUT-1984: attended hours from attendance events, order time vs attendance, missing-attendance days.
+describe('WorkshopKpiReportsService.getReport attendance', () => {
+  afterEach(() => jest.useRealTimers());
+
+  const schedule = {
+    employee_id: 'm1',
+    site_id: 'site-1',
+    effective_from: new Date('2026-01-01T00:00:00.000Z'),
+    days: fullWorkWeek,
+  };
+  const base = {
+    employees: [{ id: 'm1', name: 'Mechanic One', is_active: true }],
+    schedules: [schedule],
+  };
+  const query = {
+    siteId: 'site-1',
+    from: '2026-12-07',
+    to: '2026-12-11',
+    groupBy: 'mechanic' as const,
+  };
+  const at = (type: string, iso: string) => ({
+    employee_id: 'm1',
+    type,
+    occurred_at: new Date(iso),
+  });
+
+  it('sums attended hours without breaks, relates order time to them and counts days without clock-in', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });
+    const { service, prisma } = reportService({
+      ...base,
+      attendanceEvents: [
+        // Mon 07.12.: 08:00-12:00 + 12:30-16:30 = 8 h, 30 min break excluded
+        at('CLOCK_IN', '2026-12-07T08:00:00Z'),
+        at('PAUSE', '2026-12-07T12:00:00Z'),
+        at('CLOCK_IN', '2026-12-07T12:30:00Z'),
+        at('CLOCK_OUT', '2026-12-07T16:30:00Z'),
+        // Tue 08.12.: 4 h
+        at('CLOCK_IN', '2026-12-08T08:00:00Z'),
+        at('CLOCK_OUT', '2026-12-08T12:00:00Z'),
+      ],
+      closedEntries: [
+        {
+          employee_id: 'm1',
+          started_at: new Date('2026-12-07T08:00:00Z'),
+          ended_at: new Date('2026-12-07T14:00:00Z'),
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    // Wed-Fri have a target but no clock-in and no leave
+    expect(report.data[0]).toMatchObject({
+      available_hours: '40.00',
+      attended_hours: '12.00',
+      clocked_hours: '6.00',
+      presence_utilisation_percent: '50.00',
+      missing_attendance_days: 3,
+    });
+    expect(report.totals).toMatchObject({
+      attended_hours: '12.00',
+      presence_utilisation_percent: '50.00',
+      missing_attendance_days: 3,
+    });
+    expect(prisma.attendanceEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          voids_original: false,
+          corrections: { none: { voids_original: true } },
+        }),
+      }),
+    );
+  });
+
+  it('does not count booked leave, closed holidays or today as missing attendance', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-10T08:00:00Z') });
+    const { service } = reportService({
+      ...base,
+      leaveRequests: [
+        {
+          employee_id: 'm1',
+          start_on: new Date('2026-12-07T00:00:00.000Z'),
+          end_on: new Date('2026-12-07T00:00:00.000Z'),
+          minutes_charged: 480,
+        },
+      ],
+      holidays: [
+        {
+          observed_on: new Date('2026-12-08T00:00:00.000Z'),
+          repeats_annually: false,
+          is_closed: true,
+        },
+      ],
+    });
+
+    const report = await service.getReport(query);
+
+    // Mon leave, Tue closed holiday, Thu = today (shift may still start), Fri = future: only Wed counts
+    expect(report.totals.missing_attendance_days).toBe(1);
+    expect(report.totals.attended_hours).toBe('0.00');
+    expect(report.totals.presence_utilisation_percent).toBeNull();
+  });
+
+  it('shows no attendance for a range without events (empty state)', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-05T08:00:00Z') });
+    const { service } = reportService(base);
+
+    const report = await service.getReport(query);
+
+    expect(report.data).toEqual([]);
+    expect(report.totals).toMatchObject({
+      attended_hours: '0.00',
+      missing_attendance_days: 0,
+    });
   });
 });

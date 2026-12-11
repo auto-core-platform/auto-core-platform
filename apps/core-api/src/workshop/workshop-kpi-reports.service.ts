@@ -16,6 +16,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
+import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
+import {
+  attendanceForDay,
+  buildAttendanceIndex,
+  type KpiAttendanceIndex,
+} from './workshop-kpi-attendance.js';
 import {
   averageDailyStockValue,
   calculateAvailableHours,
@@ -48,6 +54,8 @@ type MetricAccumulator = {
   mechanicName: string | null;
   mechanicInactive: boolean;
   availableMinutes: number;
+  attendedMinutes: number;
+  missingAttendanceDays: number;
   clockedHours: Prisma.Decimal;
   soldHours: Prisma.Decimal;
   laborRevenue: Prisma.Decimal;
@@ -215,6 +223,8 @@ function createAccumulator(
     mechanicName,
     mechanicInactive,
     availableMinutes: 0,
+    attendedMinutes: 0,
+    missingAttendanceDays: 0,
     clockedHours: new Prisma.Decimal(0),
     soldHours: new Prisma.Decimal(0),
     laborRevenue: new Prisma.Decimal(0),
@@ -231,6 +241,7 @@ function roundHours(minutes: number): Prisma.Decimal {
 
 function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
   const availableHours = roundHours(value.availableMinutes);
+  const attendedHours = roundHours(value.attendedMinutes);
   const avgRevenue =
     value.closedOrders > 0 ? value.revenue.dividedBy(value.closedOrders) : null;
   return {
@@ -240,6 +251,7 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     mechanic_name: value.mechanicName,
     mechanic_inactive: value.mechanicInactive,
     available_hours: availableHours.toFixed(2),
+    attended_hours: attendedHours.toFixed(2),
     clocked_hours: value.clockedHours.toFixed(2),
     sold_hours: value.soldHours.toFixed(2),
     labor_net_revenue: value.laborRevenue.toFixed(2),
@@ -247,9 +259,13 @@ function rowFromAccumulator(value: MetricAccumulator): WorkshopKpiReportRowDto {
     utilisation_percent:
       calculateUtilisation(value.clockedHours, availableHours)?.toFixed(2) ??
       null,
+    presence_utilisation_percent:
+      calculateUtilisation(value.clockedHours, attendedHours)?.toFixed(2) ??
+      null,
     productivity_percent:
       calculateProductivity(value.soldHours, value.clockedHours)?.toFixed(2) ??
       null,
+    missing_attendance_days: value.missingAttendanceDays,
     closed_orders: value.closedOrders,
     average_net_revenue_per_order: avgRevenue?.toFixed(2) ?? null,
     open_labor_entry_count: value.openEntries,
@@ -429,6 +445,7 @@ function addAvailableMinutes(
     'employees' | 'schedules' | 'leaveRequests' | 'holidays'
   >,
   dates: string[],
+  attendance: KpiAttendanceIndex,
 ): Set<string> {
   const siteId = buckets.query.siteId;
   const leaveAllocations = leaveMinutesByEmployeeDate(
@@ -447,11 +464,14 @@ function addAvailableMinutes(
       }
       if (schedule.site_id !== siteId) continue;
       buckets.reportMechanicIds.add(employee.id);
+      const leaveMinutes = leaveAllocations.get(
+        `${employee.id}:${siteId}:${date}`,
+      );
       const minutes = availableMinutesOnDate(
         employee.name,
         schedule,
         date,
-        leaveAllocations.get(`${employee.id}:${siteId}:${date}`),
+        leaveMinutes,
         data.holidays,
       );
       const accumulator = bucketFor(
@@ -459,7 +479,17 @@ function addAvailableMinutes(
         employee.id,
         periodForDate(buckets.query, date),
       );
-      if (accumulator) accumulator.availableMinutes += minutes;
+      if (!accumulator) continue;
+      accumulator.availableMinutes += minutes;
+      const day = attendanceForDay(
+        attendance,
+        employee.id,
+        date,
+        minutes,
+        leaveMinutes,
+      );
+      accumulator.attendedMinutes += day.attendedMinutes;
+      if (day.missing) accumulator.missingAttendanceDays += 1;
     }
   }
   return employeesMissingSite;
@@ -822,6 +852,8 @@ function totalRow(
   const totals = entries.reduce(
     (total, row) => {
       total.availableMinutes += row.availableMinutes;
+      total.attendedMinutes += row.attendedMinutes;
+      total.missingAttendanceDays += row.missingAttendanceDays;
       total.clockedHours = total.clockedHours.plus(row.clockedHours);
       total.soldHours = total.soldHours.plus(row.soldHours);
       total.laborRevenue = total.laborRevenue.plus(row.laborRevenue);
@@ -887,6 +919,7 @@ export class WorkshopKpiReportsService {
       buckets,
       data,
       availableDates,
+      buildAttendanceIndex(data.attendanceEvents, site.timezone, new Date()),
     );
     addClockedHours(
       buckets,
@@ -970,6 +1003,7 @@ export class WorkshopKpiReportsService {
       openEntries,
       invoices,
       creditNotes,
+      attendanceEvents,
     ] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -1092,6 +1126,18 @@ export class WorkshopKpiReportsService {
           },
         },
       }),
+      this.prisma.attendanceEvent.findMany({
+        where: {
+          tenant_id: tenantId,
+          employee: {
+            is: { tenant_id: tenantId, role: EmployeeRole.MECHANIC },
+          },
+          occurred_at: { gte: rangeStart, lt: rangeEnd },
+          ...EFFECTIVE_ATTENDANCE_WHERE,
+        },
+        select: { employee_id: true, type: true, occurred_at: true },
+        orderBy: [{ occurred_at: 'asc' }, { createdAt: 'asc' }],
+      }),
     ]);
     return {
       employees,
@@ -1102,6 +1148,7 @@ export class WorkshopKpiReportsService {
       openEntries,
       invoices,
       creditNotes,
+      attendanceEvents,
     };
   }
 

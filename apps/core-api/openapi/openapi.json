@@ -44056,6 +44056,10 @@
           "available_hours": {
             "type": "string"
           },
+          "attended_hours": {
+            "type": "string",
+            "description": "Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site."
+          },
           "clocked_hours": {
             "type": "string"
           },
@@ -44076,6 +44080,15 @@
             "type": "string",
             "nullable": true
           },
+          "presence_utilisation_percent": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order time (clocked hours) divided by attended hours, in %."
+          },
+          "missing_attendance_days": {
+            "type": "number",
+            "description": "Past scheduled working days without any clock-in, without booked leave and not a closed holiday."
+          },
           "closed_orders": {
             "type": "number"
           },
@@ -44094,12 +44107,15 @@
           "mechanic_inactive",
           "period",
           "available_hours",
+          "attended_hours",
           "clocked_hours",
           "sold_hours",
           "labor_net_revenue",
           "parts_net_revenue",
           "utilisation_percent",
           "productivity_percent",
+          "presence_utilisation_percent",
+          "missing_attendance_days",
           "closed_orders",
           "average_net_revenue_per_order",
           "open_labor_entry_count"

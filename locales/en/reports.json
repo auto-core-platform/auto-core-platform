@@ -25,16 +25,23 @@
         "mechanic": "Mechanic",
         "period": "Period",
         "available": "Available",
+        "attended": "Present",
         "clocked": "Clocked",
         "sold": "Sold",
         "laborNet": "Labor net",
         "partsNet": "Parts net",
         "utilisation": "Utilisation",
+        "presenceUtilisation": "Time/present",
+        "missingDays": "No clock-in",
         "productivity": "Productivity",
         "orders": "Orders",
         "avgNetPerOrder": "Avg. net/order",
         "openTimes": "Open time entries"
-      }
+      },
+      "hint": "“Present” comes from the time clock (clock-in/out without breaks). “Time/present” = clocked order time ÷ attendance. “No clock-in” counts past target days without a clock-in, booked leave or closed holiday.",
+      "hintLabel": "About attendance",
+      "missingNote_one": "{{count}} day without clock-in, no leave booked",
+      "missingNote_other": "{{count}} days without clock-in, no leave booked"
     },
     "partsTurnover": {
       "title": "Parts turnover",

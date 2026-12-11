@@ -40,6 +40,11 @@ export class WorkshopKpiReportRowDto {
   @ApiProperty() mechanic_inactive!: boolean;
   @ApiProperty() period!: string;
   @ApiProperty() available_hours!: string;
+  @ApiProperty({
+    description:
+      'Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site.',
+  })
+  attended_hours!: string;
   @ApiProperty() clocked_hours!: string;
   @ApiProperty() sold_hours!: string;
   @ApiProperty() labor_net_revenue!: string;
@@ -48,6 +53,17 @@ export class WorkshopKpiReportRowDto {
     string | null;
   @ApiProperty({ type: String, nullable: true }) productivity_percent!:
     string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Order time (clocked hours) divided by attended hours, in %.',
+  })
+  presence_utilisation_percent!: string | null;
+  @ApiProperty({
+    description:
+      'Past scheduled working days without any clock-in, without booked leave and not a closed holiday.',
+  })
+  missing_attendance_days!: number;
   @ApiProperty() closed_orders!: number;
   @ApiProperty({ type: String, nullable: true })
   average_net_revenue_per_order!: string | null;

@@ -13285,12 +13285,18 @@ export interface components {
             mechanic_inactive: boolean;
             period: string;
             available_hours: string;
+            /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. */
+            attended_hours: string;
             clocked_hours: string;
             sold_hours: string;
             labor_net_revenue: string;
             parts_net_revenue: string;
             utilisation_percent: string | null;
             productivity_percent: string | null;
+            /** @description Order time (clocked hours) divided by attended hours, in %. */
+            presence_utilisation_percent: string | null;
+            /** @description Past scheduled working days without any clock-in, without booked leave and not a closed holiday. */
+            missing_attendance_days: number;
             closed_orders: number;
             average_net_revenue_per_order: string | null;
             open_labor_entry_count: number;

@@ -4,6 +4,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { Table, TableBody, TableFooter, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -107,11 +108,14 @@ function LaborRowCells({ row, missing, periodGrouped, isTotal }: { row: LaborRow
       </FirstCell>
       {!periodGrouped && <TableCell>{period}</TableCell>}
       <TableCell>{number(row.available_hours, '', missing)}</TableCell>
+      <TableCell>{number(row.attended_hours, '', missing)}</TableCell>
       <TableCell>{number(row.clocked_hours, '', missing)}</TableCell>
       <TableCell>{number(row.sold_hours, '', missing)}</TableCell>
       <TableCell>{money(row.labor_net_revenue, missing)}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
       <TableCell>{number(row.utilisation_percent, ' %', missing)}</TableCell>
+      <TableCell>{number(row.presence_utilisation_percent, ' %', missing)}</TableCell>
+      <TableCell>{row.missing_attendance_days}</TableCell>
       <TableCell>{number(row.productivity_percent, ' %', missing)}</TableCell>
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
@@ -151,11 +155,14 @@ export function LaborPerformanceCard({
         ? [t('workshopKpi.laborPerformance.columns.period')]
         : [t('workshopKpi.laborPerformance.columns.mechanic'), t('workshopKpi.laborPerformance.columns.period')]),
       t('workshopKpi.laborPerformance.columns.available'),
+      t('workshopKpi.laborPerformance.columns.attended'),
       t('workshopKpi.laborPerformance.columns.clocked'),
       t('workshopKpi.laborPerformance.columns.sold'),
       t('workshopKpi.laborPerformance.columns.laborNet'),
       t('workshopKpi.laborPerformance.columns.partsNet'),
       t('workshopKpi.laborPerformance.columns.utilisation'),
+      t('workshopKpi.laborPerformance.columns.presenceUtilisation'),
+      t('workshopKpi.laborPerformance.columns.missingDays'),
       t('workshopKpi.laborPerformance.columns.productivity'),
       t('workshopKpi.laborPerformance.columns.orders'),
       t('workshopKpi.laborPerformance.columns.avgNetPerOrder'),
@@ -168,7 +175,12 @@ export function LaborPerformanceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
+        <div className="flex items-center gap-1">
+          <CardTitle>{t('workshopKpi.laborPerformance.title')}</CardTitle>
+          <InfoHint label={t('workshopKpi.laborPerformance.hintLabel')} data-testid="kpi-attendance-hint">
+            {t('workshopKpi.laborPerformance.hint')}
+          </InfoHint>
+        </div>
       </CardHeader>
       <CardContent className="[contain:inline-size]">
         <Table className="max-sm:min-w-max max-sm:whitespace-nowrap">
@@ -190,6 +202,11 @@ export function LaborPerformanceCard({
             </TableFooter>
           )}
         </Table>
+        {totals && totals.missing_attendance_days > 0 && (
+          <p role="status" className="mt-3 text-sm" data-testid="kpi-missing-attendance">
+            {t('workshopKpi.laborPerformance.missingNote', { count: totals.missing_attendance_days })}
+          </p>
+        )}
         {report && (
           <p className="mt-3 text-xs text-muted-foreground">
             {t('workshopKpi.laborPerformance.metaFooter', {
