@@ -60,6 +60,13 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      - name: Verify Node runtime matches .nvmrc
+        run: |
+          expected="v$(tr -d '[:space:]' < .nvmrc)"
+          actual="$(node --version)"
+          echo "Expected Node ${expected}, got ${actual}"
+          test "$actual" = "$expected"
+
       - name: Classify changed files
         id: filter
         env:
@@ -738,8 +745,12 @@ jobs:
             --cache-to type=gha,mode=max,scope=core-api-api \
             .
 
-      - name: Verify Node 26 in api image
-        run: docker run --rm acp-api:ci node -e "const v = process.versions.node; console.log('api node -v:', v); if (!v.startsWith('26.')) process.exit(1);"
+      - name: Verify Node runtime in api image matches .nvmrc
+        run: |
+          expected="v$(tr -d '[:space:]' < .nvmrc)"
+          actual="$(docker run --rm acp-api:ci node --version)"
+          echo "Expected Node ${expected}, got ${actual}"
+          test "$actual" = "$expected"
 
   backend-gate:
     # Aggregator: keeps the original required-check name and passes only when every required backend job passed.
