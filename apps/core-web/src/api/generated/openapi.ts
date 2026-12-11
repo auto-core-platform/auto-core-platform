@@ -11906,6 +11906,7 @@ export interface components {
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
             dunning_enabled: boolean;
+            inventory_count_four_eyes: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -11916,6 +11917,8 @@ export interface components {
             /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
             split_invoicing_enabled?: boolean;
             dunning_enabled?: boolean;
+            /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
+            inventory_count_four_eyes?: boolean;
         };
         CostBearerPayerResponseDto: {
             id: string;
@@ -12830,6 +12833,10 @@ export interface components {
             openTime: string;
             /** @example 17:00 */
             closeTime: string;
+            /** @example 12:00 */
+            breakStart?: string | null;
+            /** @example 12:30 */
+            breakEnd?: string | null;
         };
         CalendarImpactRequestDto: {
             holiday?: components["schemas"]["CalendarImpactHolidayDto"];
@@ -18310,6 +18317,7 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            addedOnWeb: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
             /** @description The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself. */
@@ -18342,6 +18350,11 @@ export interface components {
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;
+            createdByName?: string | null;
+            openedByName?: string | null;
+            completedByName?: string | null;
+            postedByName?: string | null;
+            cancelledByName?: string | null;
             lineCount: number;
             countedLineCount: number;
             lines: components["schemas"]["InventoryCountLineResponseDto"][];
@@ -18367,6 +18380,11 @@ export interface components {
             locationId: string;
             /** @default false */
             addedOnScanner: boolean;
+            /**
+             * @description Line was added in the web app (marked as a later addition).
+             * @default false
+             */
+            addedOnWeb: boolean;
         };
         AddInventoryCountLinesDto: {
             lines: components["schemas"]["AddInventoryCountLineDto"][];

@@ -39120,6 +39120,9 @@
           },
           "dunning_enabled": {
             "type": "boolean"
+          },
+          "inventory_count_four_eyes": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -39137,7 +39140,8 @@
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
-          "dunning_enabled"
+          "dunning_enabled",
+          "inventory_count_four_eyes"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -39165,6 +39169,10 @@
           },
           "dunning_enabled": {
             "type": "boolean"
+          },
+          "inventory_count_four_eyes": {
+            "type": "boolean",
+            "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
           }
         }
       },
@@ -42318,6 +42326,16 @@
           "closeTime": {
             "type": "string",
             "example": "17:00"
+          },
+          "breakStart": {
+            "type": "string",
+            "example": "12:00",
+            "nullable": true
+          },
+          "breakEnd": {
+            "type": "string",
+            "example": "12:30",
+            "nullable": true
           }
         },
         "required": [
@@ -60972,6 +60990,9 @@
           "addedOnScanner": {
             "type": "boolean"
           },
+          "addedOnWeb": {
+            "type": "boolean"
+          },
           "recountRequested": {
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
@@ -61009,6 +61030,7 @@
           "locationId",
           "locationCode",
           "addedOnScanner",
+          "addedOnWeb",
           "recountRequested",
           "implausible",
           "entries"
@@ -61098,6 +61120,26 @@
           "createdAt": {
             "type": "string"
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
           "lineCount": {
             "type": "number"
           },
@@ -61182,6 +61224,11 @@
           "addedOnScanner": {
             "type": "boolean",
             "default": false
+          },
+          "addedOnWeb": {
+            "type": "boolean",
+            "default": false,
+            "description": "Line was added in the web app (marked as a later addition)."
           }
         },
         "required": [

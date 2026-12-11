@@ -27,6 +27,10 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 - Vehicle and workshop order detail show linked sets (read-only chips).
 - Printable storage tag from set detail (browser print stylesheet).
 
+## autoscan daily picking
+
+An explicitly assigned outgoing set on a booked wheel-change or tyre pickup order appears on the dated picking list for its tyre warehouse. Today and the next working day have separate lists. Scanning the assigned label checks the set out once and records the event against the workshop order. From **Räderwechsel**, staff can then store the removed set. [Integration spec](../Inventory/scanner-task-lists.md#tyre-hotel-picking-lists) · [ADR-0044 §14](../../01-ADR/2026-12-05-autoscan-scanner-integration.md#14-home-screen-tasks-and-tyre-hotel-picking-lists)
+
 ## Non-goals
 
-Storage fees, barcode scanning, TPMS/legal profile checks, automated email/SMS, parts catalog sales.
+Storage fees, TPMS/legal profile checks, automated email/SMS, parts catalog sales.

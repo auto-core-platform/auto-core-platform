@@ -624,6 +624,7 @@
       "bookSlot": "{{label}} buchen",
       "past": "Vergangen",
       "pastSlot": "{{label}} vergangen",
+      "breakSlot": "{{label}} Pause",
       "bookSlotAria": "Slot buchen",
       "moreOrders_one": "{{count}} weiteren Auftrag am {{date}} anzeigen",
       "moreOrders_other": "{{count}} weitere Aufträge am {{date}} anzeigen",
