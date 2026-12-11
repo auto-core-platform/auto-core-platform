@@ -2232,6 +2232,18 @@
       "editTitle": "Edit appointment type",
       "saved": "Appointment type saved"
     },
+    "rules": {
+      "title": "Rules",
+      "info": "Apply at once to the slot list and booking. At a limit the page shows “Please contact the workshop”.",
+      "minLeadHours": "Lead time (h)",
+      "maxDaysAhead": "Horizon (days)",
+      "dailyOnlineCap": "Max online bookings/day",
+      "onlineSharePercent": "Capacity share (%)",
+      "holdTtlHours": "Reservation (h)",
+      "range": "{{min}}–{{max}}",
+      "save": "Save rules",
+      "saved": "Rules saved"
+    },
     "disableTitle": "Turn off online booking?",
     "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
     "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
