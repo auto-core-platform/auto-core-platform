@@ -69,7 +69,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await testInfo.attach('aut-2026-finish-cancelled-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN "Fertigmelden" is chosen THEN the task is sent as DONE', async ({ page }) => {
+  test('WHEN "Fertigmelden" is chosen THEN the task is sent as DONE', async ({ page }, testInfo) => {
     const patches = await mockOrder(page)
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
     await page.getByRole('checkbox', { name: checkboxName }).click()
@@ -78,6 +78,8 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
 
     await expect.poll(() => patches.length).toBe(1)
     expect(patches[0]).toMatchObject({ status: 'DONE' })
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await testInfo.attach('aut-2026-finish-confirmed-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test.describe('touch tablet 768x1024', () => {
