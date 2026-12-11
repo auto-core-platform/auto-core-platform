@@ -24,11 +24,45 @@ function initialPeriodOf(target: LoanerBookingFormTarget): LoanerPeriod | undefi
   return target.range
 }
 
-/** Field state and save of the booking dialog, for creating and for changing a reserved booking. */
-export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: () => void) {
-  const { t } = useTranslation('workshop')
-  const createBooking = useCreateLoanerBooking()
-  const updateBooking = useUpdateLoanerBooking()
+type BookingMutations = {
+  create: ReturnType<typeof useCreateLoanerBooking>['mutateAsync']
+  update: ReturnType<typeof useUpdateLoanerBooking>['mutateAsync']
+}
+
+/** Sends the form: only the changed fields for a reserved booking, the full booking for a new one. Returns the success text. */
+async function submitBooking({
+  target,
+  mutations,
+  fields,
+  texts,
+}: {
+  target: LoanerBookingFormTarget
+  mutations: BookingMutations
+  fields: { range: LoanerPeriod; workshopOrderId: string; notes: string; customerId: string | undefined }
+  texts: { updated: string; created: string }
+}) {
+  const period = {
+    plannedFrom: new Date(fields.range.from).toISOString(),
+    plannedTo: new Date(fields.range.to).toISOString(),
+  }
+  const notes = normalizeBookingNotes(fields.notes)
+  if (target.kind === 'edit') {
+    const next = { ...period, workshopOrderId: fields.workshopOrderId || null, notes }
+    await mutations.update({ id: target.booking.id, data: changedBookingFields(target.booking, next) })
+    return texts.updated
+  }
+  await mutations.create({
+    loanerVehicleId: target.vehicleId ?? '',
+    customerId: fields.customerId ?? '',
+    workshopOrderId: fields.workshopOrderId || undefined,
+    ...period,
+    notes: notes ?? undefined,
+  })
+  return texts.created
+}
+
+/** The fields of the booking dialog; changing any of them clears a shown conflict. */
+function useBookingFormFields(target: LoanerBookingFormTarget) {
   const editing = target.kind === 'edit' ? target.booking : null
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [workshopOrderId, setOrderId] = useState(editing?.workshopOrderId ?? '')
@@ -47,72 +81,20 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
     setter(value)
   }
 
-  function problemMessage(): string | null {
-    const problem = bookingFormError({
-      creatingWithoutVehicle: target.kind === 'create' && !target.vehicleId,
-      customerId,
-      plannedFrom: range.from,
-      plannedTo: range.to,
-    })
-    const messages = {
-      noVehicle: t('loaner.toast.selectVehicleFirst'),
-      noCustomer: t('loaner.toast.customerRequired'),
-      badRange: t('loaner.bookingForm.invalidRange'),
-    }
-    return problem ? messages[problem] : null
-  }
-
-  async function persist() {
-    const period = { plannedFrom: new Date(range.from).toISOString(), plannedTo: new Date(range.to).toISOString() }
-    const note = normalizeBookingNotes(notes)
-    if (target.kind === 'edit') {
-      await updateBooking.mutateAsync({
-        id: target.booking.id,
-        data: changedBookingFields(target.booking, { ...period, workshopOrderId: workshopOrderId || null, notes: note }),
-      })
-      return t('loaner.toast.bookingUpdated')
-    }
-    await createBooking.mutateAsync({
-      loanerVehicleId: target.vehicleId ?? '',
-      customerId: customerId ?? '',
-      workshopOrderId: workshopOrderId || undefined,
-      ...period,
-      notes: note ?? undefined,
-    })
-    return t('loaner.toast.bookingCreated')
-  }
-
-  async function save() {
-    const message = problemMessage()
-    if (message) {
-      toast.error(message)
-      return
-    }
-    try {
-      toast.success(await persist())
-      onDone()
-    } catch (error) {
-      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
-      const fallback = editing ? t('loaner.toast.saveFailed') : t('loaner.toast.bookingFailed')
-      if (overlap) setConflict(overlap)
-      else toast.error(getErrorMessage(error, fallback))
-    }
-  }
-
   return {
     editing,
-    customerId,
     customer,
-    range,
+    customerId,
     workshopOrderId,
     notes,
     conflict,
-    pending: createBooking.isPending || updateBooking.isPending,
-    setCustomer: edit(setCustomer),
+    setConflict,
     orders,
     ordersLoading,
-    blocked: !editing && periodState.issue === 'endInPast',
     periodState,
+    range,
+    setCustomer: edit(setCustomer),
+    setNotes: edit(setNotes),
     setFrom: (from: string) => edit(periodState.setPeriod)({ ...range, from }),
     setTo: (to: string) => edit(periodState.setPeriod)({ ...range, to }),
     setWorkshopOrderId: (orderId: string) => {
@@ -120,7 +102,56 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
       // A new booking takes its period from the order; a booked period is left as it is.
       if (!editing) periodState.prefillFromOrder(orderId)
     },
-    setNotes: edit(setNotes),
+  }
+}
+
+/** Field state and save of the booking dialog, for creating and for changing a reserved booking. */
+export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: () => void) {
+  const { t } = useTranslation('workshop')
+  const createBooking = useCreateLoanerBooking()
+  const updateBooking = useUpdateLoanerBooking()
+  const form = useBookingFormFields(target)
+  const { range, customerId, setConflict } = form
+
+  const problemTexts = {
+    noVehicle: t('loaner.toast.selectVehicleFirst'),
+    noCustomer: t('loaner.toast.customerRequired'),
+    badRange: t('loaner.bookingForm.invalidRange'),
+  }
+  const failureText = form.editing ? t('loaner.toast.saveFailed') : t('loaner.toast.bookingFailed')
+
+  async function save() {
+    const problem = bookingFormError({
+      creatingWithoutVehicle: target.kind === 'create' && !target.vehicleId,
+      customerId,
+      plannedFrom: range.from,
+      plannedTo: range.to,
+    })
+    if (problem) {
+      toast.error(problemTexts[problem])
+      return
+    }
+    try {
+      toast.success(
+        await submitBooking({
+          target,
+          mutations: { create: createBooking.mutateAsync, update: updateBooking.mutateAsync },
+          fields: { range, workshopOrderId: form.workshopOrderId, notes: form.notes, customerId },
+          texts: { updated: t('loaner.toast.bookingUpdated'), created: t('loaner.toast.bookingCreated') },
+        }),
+      )
+      onDone()
+    } catch (error) {
+      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
+      setConflict(overlap)
+      if (!overlap) toast.error(getErrorMessage(error, failureText))
+    }
+  }
+
+  return {
+    ...form,
+    pending: createBooking.isPending || updateBooking.isPending,
+    blocked: !form.editing && form.periodState.issue === 'endInPast',
     save,
   }
 }

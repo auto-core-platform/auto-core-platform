@@ -1,22 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { formatDateTime } from '@/lib/format'
-import { occupancyOf, sortOverdueFirst } from './loaner-fleet-occupancy'
+import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { Plus } from 'lucide-react'
 import { LoanerAvailabilityCard } from './LoanerAvailabilityCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { LOANER_VEHICLE_SEARCH_PARAM } from '@/features/actions/loaner-actions'
-import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
+import { useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
-import { LoanerBookingNote } from './LoanerBookingNote'
+import { LoanerVehicleBookingsCard } from './components/LoanerVehicleBookingsCard'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { LoanerOverdueCard } from './components/LoanerOverdueCard'
 import {
@@ -26,43 +24,15 @@ import {
   useNoShowLoanerBooking,
   useNotPickedUpLoanerBookings,
   useOverdueLoanerBookings,
-  getLoanerBookingCustomerLabel,
   type LoanerBooking,
-  type LoanerVehicle,
 } from '@/api/loaner-vehicles'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { LoanerDailyRateField } from './LoanerDailyRateField'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
-import { formatLoanerDailyRate } from './loaner-return-cost'
-
-type FleetRow = {
-  id: string
-  displayName: string
-  vehicleLabel: string
-  status: LoanerVehicle['status']
-  dailyRate: string
-  active: boolean
-  customerId: string
-  customerName: string
-  returnDue: string
-  overdueDays: number
-  nextReservation: string
-}
-
-function fleetVehicleLabel(vehicle: LoanerVehicle) {
-  if (vehicle.vehicle) {
-    const plate = vehicle.vehicle.plate ? ` · ${vehicle.vehicle.plate}` : ''
-    return `${vehicle.vehicle.year} ${vehicle.vehicle.make} ${vehicle.vehicle.model}${plate}`
-  }
-  return vehicle.displayName
-}
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
@@ -102,32 +72,7 @@ export default function LoanerVehiclesPage() {
     )
   }, [bookingsData, selectedVehicleId])
 
-  const rows = useMemo<FleetRow[]>(() => {
-    const now = new Date()
-    const allBookings = bookingsData?.data ?? []
-    const mapped = (fleetData?.data ?? []).map((vehicle) => {
-      const { current, next, overdueDays } = occupancyOf(allBookings, vehicle.id, now)
-      return {
-        id: vehicle.id,
-        displayName: vehicle.displayName,
-        vehicleLabel: fleetVehicleLabel(vehicle),
-        status: vehicle.status,
-        dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, t('loaner.cost.noRate')),
-        active: vehicle.active,
-        customerId: current?.customerId ?? '',
-        customerName: current ? getLoanerBookingCustomerLabel(current) : '',
-        returnDue: current ? formatDateTime(current.plannedTo) : '',
-        overdueDays,
-        nextReservation: next
-          ? `${getLoanerBookingCustomerLabel(next)} · ${t('loaner.nextReservationRange', {
-              from: formatDateTime(next.plannedFrom),
-              to: formatDateTime(next.plannedTo),
-            })}`
-          : '',
-      }
-    })
-    return sortOverdueFirst(mapped)
-  }, [fleetData, bookingsData, t])
+  const rows = useMemo(() => buildFleetRows(fleetData?.data ?? [], bookingsData?.data ?? [], t), [fleetData, bookingsData, t])
 
   const columns: ColumnDef<FleetRow>[] = [
     {
@@ -266,13 +211,12 @@ export default function LoanerVehiclesPage() {
       />
 
       {selectedVehicleId && selectedVehicle ? (
-        <Card>
-          <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-3 space-y-0'>
-            <div>
-              <CardTitle>{t('loaner.bookingsTitle', { name: selectedVehicle.displayName })}</CardTitle>
-              <p className='text-sm text-muted-foreground'>{fleetVehicleLabel(selectedVehicle)}</p>
-            </div>
-            <LoanerDailyRateField vehicle={selectedVehicle} />
+        <LoanerVehicleBookingsCard
+          vehicle={selectedVehicle}
+          vehicleLabel={fleetVehicleLabel(selectedVehicle)}
+          bookings={vehicleBookings}
+          buttonProps={bookingButtonProps}
+          bookAction={
             <RegistryActionByIdButton
               {...fleetButtonProps}
               actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
@@ -280,48 +224,8 @@ export default function LoanerVehiclesPage() {
               icon={Plus}
               label={t('loaner.booking')}
             />
-          </CardHeader>
-          <CardContent>
-            {vehicleBookings.length === 0 ? (
-              <Empty className='p-6 md:p-6'>
-                <EmptyDescription>{t('loaner.noBookings')}</EmptyDescription>
-              </Empty>
-            ) : (
-              <ol className='relative space-y-6 border-l border-border pl-6'>
-                {vehicleBookings.map((booking) => (
-                  <li key={booking.id} className='relative'>
-                    <span className='absolute -left-[9px] top-1 h-4 w-4 rounded-full border-2 border-card bg-info ring-1 ring-info/30' />
-                    <div className='flex flex-col gap-2 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-start sm:justify-between'>
-                      <div className='space-y-1'>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <StatusBadge status={booking.status} />
-                          <span className='text-sm text-muted-foreground'>
-                            {formatDateTime(booking.plannedFrom)} –{' '}
-                            {formatDateTime(booking.plannedTo)}
-                          </span>
-                        </div>
-                        <p className='font-medium'>{getLoanerBookingCustomerLabel(booking)}</p>
-                        {booking.workshopOrderId ? (
-                          <p className='text-xs text-muted-foreground'>
-                            {t('loaner.workshopOrderLabel')}{' '}
-                            <Link
-                              className='inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline'
-                              to={`${APP_ROUTE_PATHS.workshopOrders}/${booking.workshopOrderId}`}
-                            >
-                              {booking.workshopOrder?.orderNumber ?? t('loaner.workshopOrderOpen')}
-                            </Link>
-                          </p>
-                        ) : null}
-                        <LoanerBookingNote booking={booking} />
-                      </div>
-                      <LoanerBookingActionButtons booking={booking} buttonProps={bookingButtonProps(booking)} />
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </CardContent>
-        </Card>
+          }
+        />
       ) : null}
 
       <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />
