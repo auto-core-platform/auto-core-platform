@@ -1538,6 +1538,8 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       const alert = dialog.getByRole('alert').filter({ hasText: 'Der Wagen ist von 13.10.2026 10:00 bis 15.10.2026 20:00 bereits gebucht' })
       await expect(alert).toBeVisible()
+      // The dialog body scrolls under the pinned footer: the message must be on screen, not just in the DOM.
+      await expect(alert).toBeInViewport({ ratio: 1 })
       await expect(dialog).toBeVisible()
       await testInfo.attach('booking-edit-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])

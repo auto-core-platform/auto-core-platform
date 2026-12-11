@@ -60,6 +60,7 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
             onToChange={form.setTo}
             onQuickRange={form.periodState.applyQuickRange}
           />
+          {form.conflict ? <LoanerOverlapAlert conflict={form.conflict} /> : null}
           <div className='space-y-2'>
             <Label htmlFor='booking-notes'>{t('loaner.note.field')}</Label>
             <textarea
@@ -70,7 +71,6 @@ function LoanerBookingFormContent({ target, onClose }: { target: LoanerBookingFo
               onChange={(event) => form.setNotes(event.target.value)}
             />
           </div>
-          {form.conflict ? <LoanerOverlapAlert conflict={form.conflict} /> : null}
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>

@@ -31,5 +31,8 @@ describe('loaner booking form helpers', () => {
       notes: null,
     })
     expect(changedBookingFields(saved, saved)).toEqual({})
+    expect(
+      changedBookingFields({ ...saved, plannedFrom: '2026-10-10T08:00:30.250Z' }, { ...saved, notes: 'Neu' }),
+    ).toEqual({ notes: 'Neu' })
   })
 })

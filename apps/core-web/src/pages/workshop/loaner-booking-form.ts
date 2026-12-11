@@ -50,7 +50,9 @@ export function changedBookingFields(
   saved: { plannedFrom: string; plannedTo: string; workshopOrderId: string | null; notes: string | null },
   next: BookingFields,
 ): Partial<BookingFields> {
-  const same = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime()
+  // `datetime-local` has minute precision: a stored seconds value must not count as a changed period.
+  const minute = (value: string) => Math.floor(new Date(value).getTime() / 60_000)
+  const same = (a: string, b: string) => minute(a) === minute(b)
   return {
     ...(same(saved.plannedFrom, next.plannedFrom) ? {} : { plannedFrom: next.plannedFrom }),
     ...(same(saved.plannedTo, next.plannedTo) ? {} : { plannedTo: next.plannedTo }),
