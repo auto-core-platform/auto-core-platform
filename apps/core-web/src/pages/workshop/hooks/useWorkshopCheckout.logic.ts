@@ -67,7 +67,7 @@ export function getDraftBlockReason(params: {
   tasks: Array<{ id: string; title: string; status: string }>
 }): DraftBlockReason | null {
   if (params.activeInvoiceId || !params.orderStatus || params.orderStatus === 'COMPLETED') return null
-  if (params.orderStatus === 'INVOICED') return null
+  if (params.orderStatus === 'INVOICED' || params.orderStatus === 'CANCELLED') return null
   const tasks = params.tasks
     .filter((task) => task.status !== 'DONE')
     .map(({ id, title }) => ({ id, title }))

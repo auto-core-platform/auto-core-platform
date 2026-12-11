@@ -20,7 +20,7 @@ describe('getDraftBlockReason (AUT-2029)', () => {
     })
   })
 
-  it.each(['COMPLETED', 'INVOICED'])('has no reason for %s orders', (orderStatus) => {
+  it.each(['COMPLETED', 'INVOICED', 'CANCELLED'])('has no reason for %s orders', (orderStatus) => {
     expect(getDraftBlockReason({ orderStatus, activeInvoiceId: null, tasks })).toBeNull()
   })
 

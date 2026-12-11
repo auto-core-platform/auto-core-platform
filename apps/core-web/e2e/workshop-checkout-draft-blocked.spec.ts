@@ -62,6 +62,11 @@ test.describe('Abrechnung: reason for disabled draft button (AUT-2029)', () => {
 
     await reason.getByRole('button', { name: copy.checkoutSummary.openTaskLabel.replace('{{task}}', 'Aufgabe 2') }).click()
     await expect(page.getByTestId('checkout-draft-block-reason')).toHaveCount(0)
+    const openedTask = page.locator('[data-workshop-task-id="T2"]')
+    await expect(openedTask.getByRole('button', { expanded: true })).toBeVisible()
+    await expect(openedTask).toBeInViewport()
+    await expect(openedTask).toBeFocused()
+    await expect(openedTask.getByRole('checkbox')).toBeVisible()
     await testInfo.attach('aut-2029-open-task-from-checkout-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
