@@ -1337,7 +1337,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
       const checkboxBox = await option.getByRole('checkbox').boundingBox()
       expect(checkboxBox?.height ?? 0).toBeLessThanOrEqual(20)
-      await option.scrollIntoViewIfNeeded()
+      // At 375px the sticky footer covers the option below the time fields: centre it, then prove it is not covered.
+      await option.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await option.getByRole('checkbox').click({ trial: true })
       await testInfo.attach(`aut-2079-confirmation-preselected-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await createAndLand(page)
