@@ -111,7 +111,9 @@ export function findMatchingMarginRule(
   );
 }
 
-function roundCents(value: number | null | undefined): number | null | undefined {
+function roundCents(
+  value: number | null | undefined,
+): number | null | undefined {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.round(value * 100) / 100
     : value;
