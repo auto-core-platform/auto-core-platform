@@ -108,6 +108,24 @@ describe('InventoryItemMutationsService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it.each(['TECH', 'SALES', 'MECHANIC'])(
+    'rejects a revenue group change by role %s (AUT-2170)',
+    async (role) => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({ role });
+
+      await expect(
+        service.updateItem('item-1', {
+          sku: 'OLD',
+          name: 'n',
+          cost_price: 1,
+          retail_price: 2,
+          revenue_group_id: 2,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(tx.catalogItem.update).not.toHaveBeenCalled();
+    },
+  );
+
   it('records a manual receipt ledger entry and audit log in one transaction', async () => {
     prisma.catalogItem.findFirst.mockResolvedValue({
       id: 'item-1',

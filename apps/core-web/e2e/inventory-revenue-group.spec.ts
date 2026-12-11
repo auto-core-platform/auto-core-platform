@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockRevenueGroup } from './utils/mock-factories'
+import { trackErrors } from './utils/track-errors'
 
 /** AUT-2170: "+ Artikel" offers the revenue group, preselected with the default group. Demo data only; every API response is mocked. */
 const copy = deInventory.addItemDialog
@@ -52,6 +53,7 @@ test.describe('Inventory create with revenue group (AUT-2170)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
   test('WHEN a new item is created THEN the default group is preselected and a picked group is sent (de, 375)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
     const requests: CreateRequest[] = []
     await mockPage(page, (body) => requests.push(body))
     await page.goto('/inventory')
@@ -70,6 +72,7 @@ test.describe('Inventory create with revenue group (AUT-2170)', () => {
     await dialog.getByRole('button', { name: copy.submit }).click()
     await expect.poll(() => requests.length).toBe(1)
     expect(requests[0]?.revenue_group_id).toBe(2)
+    expect(errors, 'console or network errors').toEqual([])
   })
 
   test('WHEN the revenue groups cannot be loaded THEN the dialog says so and the item is created without a group (de, 375)', async ({ page }, testInfo) => {
@@ -85,5 +88,38 @@ test.describe('Inventory create with revenue group (AUT-2170)', () => {
     await dialog.getByRole('button', { name: copy.submit }).click()
     await expect.poll(() => requests.length).toBe(1)
     expect(requests[0]).not.toHaveProperty('revenue_group_id')
+  })
+
+  test('WHEN an item with a stored group is edited THEN the group shows and the changed group is patched (de, 375)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const item = createMockInventoryItem({ id: 'rg-item-1', sku: 'UIA-RG-0002', name: 'Sommerreifen 195/65', revenue_group_id: 1 })
+    let patched: Record<string, unknown> | null = null
+    await mockPage(page, () => undefined)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        patched = route.request().postDataJSON() as Record<string, unknown>
+        return route.fulfill({ json: { ...item, revenue_group_id: 2 } })
+      }
+      return route.fulfill({ json: { ...item, cost_price: 40 } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/stock-other-sites`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/stock-by-location`), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${item.id}/history`), (route) =>
+      route.fulfill({ json: { data: [], meta: { limit: 50, hasNextPage: false, nextCursor: null } } }),
+    )
+    await page.goto(`/inventory/${item.id}/ledger?sku=${item.sku}`)
+
+    await page.getByRole('button', { name: deInventory.actions.edit, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const select = dialog.getByRole('combobox', { name: deInventory.revenueGroup.label })
+    await expect(select).toContainText('Teile (20 %)')
+    await select.click()
+    await page.getByRole('option', { name: 'Reifen (20 %)' }).click()
+    await expect(select).toContainText('Reifen (20 %)')
+    await testInfo.attach('aut-2170-revenue-group-edit-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: deInventory.actions.saveChanges }).click()
+    await expect.poll(() => patched).toMatchObject({ sku: 'UIA-RG-0002', revenue_group_id: 2 })
+    expect(errors, 'console or network errors').toEqual([])
   })
 })
