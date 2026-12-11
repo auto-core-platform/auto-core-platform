@@ -18,6 +18,7 @@ function postCopy<T>(path: string, sourceSiteId: string) {
 export function useCopyOpeningHoursFromSite() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['workshop-site-copy', 'opening-hours'],
     mutationFn: (sourceSiteId: string) => postCopy<WorkshopSettingsResponse>('settings', sourceSiteId),
     onSuccess: (settings) => {
       queryClient.setQueryData(workshopKeys.settings(), settings)
@@ -30,6 +31,7 @@ export function useCopyOpeningHoursFromSite() {
 export function useCopyHolidaysFromSite() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['workshop-site-copy', 'holidays'],
     mutationFn: (sourceSiteId: string) => postCopy<CopyHolidaysFromSiteResponse>('holidays', sourceSiteId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.holidaysAll() })

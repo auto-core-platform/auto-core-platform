@@ -2371,16 +2371,17 @@
     "confirm": "Übernehmen",
     "hours": {
       "title": "Öffnungszeiten übernehmen",
-      "description": "Slot-Größe und Wochenzeiten des gewählten Standorts ersetzen die Werte dieses Standorts."
+      "effect": "Slot-Größe und Wochenzeiten des gewählten Standorts ersetzen die Werte dieses Standorts."
     },
     "holidays": {
       "title": "Feiertage übernehmen",
-      "description": "Feiertage des gewählten Standorts werden ergänzt. Vorhandene Tage bleiben unverändert."
+      "effect": "Feiertage des gewählten Standorts werden ergänzt. Vorhandene Tage bleiben unverändert."
     },
     "toast": {
       "hoursCopied": "Öffnungszeiten von {{site}} übernommen",
       "holidaysCopied": "{{copied}} Feiertage von {{site}} übernommen ({{skipped}} übersprungen)",
       "failed": "Übernahme fehlgeschlagen"
-    }
+    },
+    "hintLabel": "Hinweis zur Übernahme"
   }
 }

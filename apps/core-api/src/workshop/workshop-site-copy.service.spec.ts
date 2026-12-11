@@ -60,7 +60,6 @@ describe('WorkshopSiteCopyService', () => {
       role: 'ADMIN',
     });
     mockSiteContext.listAuthorizedSiteIds.mockResolvedValue(['site-1', SOURCE]);
-    mockPrisma.workshopHoliday.createMany = jest.fn();
   });
 
   it('copies slot size and weekly hours into the active site', async () => {

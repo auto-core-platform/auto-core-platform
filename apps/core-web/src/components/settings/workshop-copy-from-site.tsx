@@ -13,11 +13,11 @@ import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -83,12 +83,16 @@ export function WorkshopCopyFromSite({ kind }: { kind: CopySiteSetupKind }) {
         {t('copyFromSite.button')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>{kind === 'hours' ? t('copyFromSite.hours.title') : t('copyFromSite.holidays.title')}</DialogTitle>
-            <DialogDescription>
-              {kind === 'hours' ? t('copyFromSite.hours.description') : t('copyFromSite.holidays.description')}
-            </DialogDescription>
+            <div className='flex items-center gap-1'>
+              <DialogTitle>
+                {kind === 'hours' ? t('copyFromSite.hours.title') : t('copyFromSite.holidays.title')}
+              </DialogTitle>
+              <InfoHint label={t('copyFromSite.hintLabel')}>
+                {kind === 'hours' ? t('copyFromSite.hours.effect') : t('copyFromSite.holidays.effect')}
+              </InfoHint>
+            </div>
           </DialogHeader>
           <div className='space-y-2'>
             <Label htmlFor={`copy-source-${kind}`}>{t('copyFromSite.sourceLabel')}</Label>

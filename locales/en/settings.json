@@ -2371,16 +2371,17 @@
     "confirm": "Copy",
     "hours": {
       "title": "Copy opening hours",
-      "description": "Slot size and weekly hours of the selected site replace this site's values."
+      "effect": "Slot size and weekly hours of the selected site replace this site's values."
     },
     "holidays": {
       "title": "Copy holidays",
-      "description": "Holidays of the selected site are added. Existing days stay unchanged."
+      "effect": "Holidays of the selected site are added. Existing days stay unchanged."
     },
     "toast": {
       "hoursCopied": "Opening hours copied from {{site}}",
       "holidaysCopied": "{{copied}} holidays copied from {{site}} ({{skipped}} skipped)",
       "failed": "Copy failed"
-    }
+    },
+    "hintLabel": "About copying"
   }
 }
