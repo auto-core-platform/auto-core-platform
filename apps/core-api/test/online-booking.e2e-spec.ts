@@ -115,6 +115,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       publicSlug: null,
       sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
+      rules: null,
     });
 
     for (const headers of [asAdmin(), asSales()]) {
@@ -168,6 +169,34 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
     expect(on.body.enabled).toBe(true);
     expect(on.body.siteId).toBe(siteAId);
     expect(on.body.publicSlug).toMatch(/^[a-z0-9-]{3,48}$/);
+    expect(on.body.rules).toEqual({
+      minLeadHours: 24,
+      maxDaysAhead: 42,
+      dailyOnlineCap: 4,
+      onlineSharePercent: 50,
+      holdTtlHours: 24,
+    });
+
+    const ruled = await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asAdmin())
+      .send({ minLeadHours: 48, holdTtlHours: 12 })
+      .expect(200);
+    expect(ruled.body.rules).toMatchObject({
+      minLeadHours: 48,
+      holdTtlHours: 12,
+      maxDaysAhead: 42,
+    });
+    await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asAdmin())
+      .send({ holdTtlHours: 1 })
+      .expect(400);
+    await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSales())
+      .send({ minLeadHours: 48 })
+      .expect(403);
 
     const types = await request(app.getHttpServer())
       .get('/api/online-booking/appointment-types')
@@ -207,6 +236,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       publicSlug: null,
       sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
+      rules: null,
     });
     await request(app.getHttpServer())
       .get('/api/online-booking/appointment-types')

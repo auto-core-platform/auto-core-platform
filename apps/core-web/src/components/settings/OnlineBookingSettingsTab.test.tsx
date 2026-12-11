@@ -27,6 +27,8 @@ const type57a = {
   sortOrder: 1,
 }
 
+const defaultRules = { minLeadHours: 24, maxDaysAhead: 42, dailyOnlineCap: 4, onlineSharePercent: 50, holdTtlHours: 24 }
+
 function serve(
   settings: {
     enabled: boolean
@@ -34,6 +36,7 @@ function serve(
     emailDeliveryAvailable?: boolean
     openRequestCount?: number
     sites?: { siteId: string; name: string; publicSlug: string | null; isActive: boolean }[]
+    rules?: typeof defaultRules | null
   },
   types = [type57a],
 ) {
@@ -45,6 +48,7 @@ function serve(
       return {
         emailDeliveryAvailable: true,
         openRequestCount: 0,
+        rules: settings.enabled ? defaultRules : null,
         ...settings,
         sites,
         siteId: settings.enabled ? 'site-1' : null,
@@ -255,5 +259,51 @@ describe('OnlineBookingSettingsTab', () => {
     renderTab()
 
     expect(await screen.findByText('Online-Buchung konnte nicht geladen werden.')).toBeVisible()
+  })
+  describe('booking rules (AUT-2181)', () => {
+    it('shows the five rules with their current values and sends only changed ones', async () => {
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      const lead = await screen.findByLabelText('Vorlauf (Std.)')
+      expect(lead).toHaveValue(24)
+      expect(screen.getByLabelText('Horizont (Tage)')).toHaveValue(42)
+      expect(screen.getByLabelText('Max. Online-Termine/Tag')).toHaveValue(4)
+      expect(screen.getByLabelText('Kapazitätsanteil (%)')).toHaveValue(50)
+      expect(screen.getByLabelText('Reservierung (Std.)')).toHaveValue(24)
+
+      const save = screen.getByRole('button', { name: 'Regeln speichern' })
+      expect(save).toBeDisabled()
+      fireEvent.change(lead, { target: { value: '48' } })
+      fireEvent.click(save)
+
+      await waitFor(() => expect(JSON.parse((patchCalls()[0][2] as { body: string }).body)).toEqual({ minLeadHours: 48 }))
+    })
+
+    it('blocks saving values outside the bounds', async () => {
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      fireEvent.change(await screen.findByLabelText('Reservierung (Std.)'), { target: { value: '1' } })
+      expect(screen.getByLabelText('Reservierung (Std.)')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
+    })
+
+    it('shows the rules read-only without manage rights', async () => {
+      mockSession.role = 'SALES'
+      serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+      renderTab()
+
+      expect(await screen.findByLabelText('Vorlauf (Std.)')).toBeDisabled()
+      expect(screen.queryByRole('button', { name: 'Regeln speichern' })).not.toBeInTheDocument()
+    })
+
+    it('shows no rules while online booking is off', async () => {
+      serve({ enabled: false, publicSlug: null })
+      renderTab()
+
+      await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' })
+      expect(screen.queryByTestId('online-booking-rules')).not.toBeInTheDocument()
+    })
   })
 })

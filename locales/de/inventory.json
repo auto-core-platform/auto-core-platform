@@ -1012,6 +1012,20 @@
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
+    "outbound": {
+      "title": "Auszulagernder Satz",
+      "hintLabel": "Hinweis zum auszulagernden Satz",
+      "note": "Nur der hier gewählte Satz kommt auf den Greiferschein. Ein Saison-Treffer allein genügt nicht. Ist ein Satz auf mehreren Aufträgen gewählt, muss die Zuordnung hier geklärt werden.",
+      "choose": "Satz wählen",
+      "conflict": "Satz auch auf Auftrag {{orders}} gewählt",
+      "unavailable": "Satz nicht mehr eingelagert",
+      "remove": "Zuordnung entfernen",
+      "saved": "Satz zugeordnet",
+      "removed": "Zuordnung entfernt",
+      "failed": "Zuordnung fehlgeschlagen",
+      "loadFailed": "Zuordnung konnte nicht geladen werden.",
+      "noStored": "Kein eingelagerter Satz"
+    },
     "swap": {
       "title": "Räderwechsel",
       "open": "Räderwechsel",
@@ -1044,5 +1058,11 @@
       "kg": "Kilogramm (kg)",
       "set": "Satz"
     }
+  },
+  "revenueGroup": {
+    "label": "Erlösgruppe",
+    "none": "Keine Erlösgruppe",
+    "option": "{{name}} ({{rate}} %)",
+    "loadFailed": "Erlösgruppen konnten nicht geladen werden."
   }
 }

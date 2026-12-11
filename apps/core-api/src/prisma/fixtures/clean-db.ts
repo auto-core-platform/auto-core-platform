@@ -357,6 +357,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionCatalogueVersion.deleteMany(),
   },
   {
+    table: 'tyre_set_outbound_assignments',
+    clean: (p) => p.tyreSetOutboundAssignment.deleteMany(),
+  },
+  {
     table: 'tyre_set_preparations',
     clean: (p) => p.tyreSetPreparation.deleteMany(),
   },

@@ -82,6 +82,40 @@ export function buildPublicSlug(siteName: string, suffix: string): string {
   return base ? `${base}-${suffix}` : `werkstatt-${suffix}`;
 }
 
+type RuleRow = {
+  min_lead_hours: number;
+  max_days_ahead: number;
+  daily_online_cap: number;
+  online_share_percent: number;
+  hold_ttl_hours: number;
+};
+
+function mapRules(row: RuleRow | null) {
+  if (!row) return null;
+  return {
+    minLeadHours: row.min_lead_hours,
+    maxDaysAhead: row.max_days_ahead,
+    dailyOnlineCap: row.daily_online_cap,
+    onlineSharePercent: row.online_share_percent,
+    holdTtlHours: row.hold_ttl_hours,
+  };
+}
+
+function ruleColumns(
+  dto: UpdateOnlineBookingSettingsDto,
+): Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput {
+  const columns: Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput =
+    {};
+  if (dto.minLeadHours !== undefined) columns.min_lead_hours = dto.minLeadHours;
+  if (dto.maxDaysAhead !== undefined) columns.max_days_ahead = dto.maxDaysAhead;
+  if (dto.dailyOnlineCap !== undefined)
+    columns.daily_online_cap = dto.dailyOnlineCap;
+  if (dto.onlineSharePercent !== undefined)
+    columns.online_share_percent = dto.onlineSharePercent;
+  if (dto.holdTtlHours !== undefined) columns.hold_ttl_hours = dto.holdTtlHours;
+  return columns;
+}
+
 @Injectable()
 export class OnlineBookingService {
   constructor(
@@ -115,6 +149,20 @@ export class OnlineBookingService {
       : 0;
     const sites = enabled ? await this.listSiteStatuses(tenantId, siteId) : [];
     const active = sites.find((site) => site.isActive);
+    const settings =
+      enabled && siteId
+        ? await this.prisma.workshopOnlineBookingSettings.findFirst({
+            where: { tenant_id: tenantId, site_id: siteId },
+            select: {
+              public_slug: true,
+              min_lead_hours: true,
+              max_days_ahead: true,
+              daily_online_cap: true,
+              online_share_percent: true,
+              hold_ttl_hours: true,
+            },
+          })
+        : null;
     return {
       enabled,
       openRequestCount,
@@ -123,6 +171,7 @@ export class OnlineBookingService {
       publicSlug: active?.publicSlug ?? null,
       sites,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
+      rules: mapRules(settings),
     };
   }
 
@@ -162,6 +211,10 @@ export class OnlineBookingService {
     } else if (dto.createLink === true) {
       await this.assertEnabled(tenantId);
       await this.ensureSiteSlug(tenantId);
+    }
+    const rules = ruleColumns(dto);
+    if (Object.keys(rules).length > 0) {
+      await this.setRules(tenantId, rules);
     }
     return this.getSettings();
   }
@@ -288,6 +341,23 @@ export class OnlineBookingService {
         );
         if (raced) return;
       }
+    }
+  }
+
+  /** Rules belong to the site of the request; they apply to the next slot list and booking (the public service reads them per call). */
+  private async setRules(
+    tenantId: string,
+    rules: Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput,
+  ) {
+    await this.assertEnabled(tenantId);
+    const siteId = await this.siteContext.getSiteId();
+    await this.ensureSiteSlug(tenantId);
+    const updated = await this.prisma.workshopOnlineBookingSettings.updateMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+      data: rules,
+    });
+    if (updated.count === 0) {
+      throw new NotFoundException('Online booking settings not found.');
     }
   }
 

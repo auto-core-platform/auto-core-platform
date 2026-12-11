@@ -48,4 +48,15 @@ export class UpdateInventoryItemDto {
   @IsInt()
   @IsOptional()
   brandId?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    nullable: true,
+    description:
+      'Revenue group of the tenant; omitted keeps the current group, null clears it.',
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  revenue_group_id?: number | null;
 }
