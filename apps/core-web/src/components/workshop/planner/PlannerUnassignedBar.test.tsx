@@ -15,16 +15,27 @@ const order: PlannerUnassignedOrder = {
   vehicle: { id: 'v-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-1A' },
 }
 
-function renderBar(orders: PlannerUnassignedOrder[], onSchedule = vi.fn()) {
+function renderBar(orders: PlannerUnassignedOrder[], onSchedule = vi.fn(), total = orders.length) {
   render(
     <MemoryRouter>
-      <PlannerUnassignedBar orders={orders} timezone="Europe/Vienna" onSchedule={onSchedule} />
+      <PlannerUnassignedBar orders={orders} total={total} timezone="Europe/Vienna" onSchedule={onSchedule} />
     </MemoryRouter>,
   )
   return onSchedule
 }
 
 describe('PlannerUnassignedBar', () => {
+  it('WHEN more orders exist than are listed THEN the heading shows the total and a show-all link', () => {
+    renderBar([order], vi.fn(), 45)
+    expect(screen.getByRole('heading', { name: 'Ohne Bühne (45)' })).toBeVisible()
+    expect(screen.getByTestId('planner-unassigned-show-all')).toHaveAttribute('href', '/workshop/orders')
+  })
+
+  it('WHEN every order is listed THEN there is no show-all link', () => {
+    renderBar([order])
+    expect(screen.queryByTestId('planner-unassigned-show-all')).toBeNull()
+  })
+
   it('WHEN orders have no bay THEN it shows the count, order, mechanic and time and links the order', () => {
     renderBar([order])
 

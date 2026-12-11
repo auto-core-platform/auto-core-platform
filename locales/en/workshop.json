@@ -600,6 +600,7 @@
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
     },
     "unassigned": {
+      "showAll": "Show all",
       "region": "Not yet planned",
       "title": "No bay ({{count}})",
       "schedule": "Plan",

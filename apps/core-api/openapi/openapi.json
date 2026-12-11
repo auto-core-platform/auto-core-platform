@@ -42429,10 +42429,7 @@
             "enum": [
               "SCHEDULED",
               "INTAKE",
-              "IN_PROGRESS",
-              "COMPLETED",
-              "INVOICED",
-              "CANCELLED"
+              "IN_PROGRESS"
             ]
           },
           "mechanicId": {
@@ -42525,11 +42522,15 @@
             }
           },
           "unassignedOrders": {
-            "description": "Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay.",
+            "description": "Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PlannerUnassignedOrderDto"
             }
+          },
+          "unassignedTotal": {
+            "type": "number",
+            "description": "Number of all matching unassigned orders (not limited)."
           }
         },
         "required": [
@@ -42542,7 +42543,8 @@
           "employeesAway",
           "bookings",
           "onlineRequests",
-          "unassignedOrders"
+          "unassignedOrders",
+          "unassignedTotal"
         ]
       },
       "PlannerFreeSlotDto": {

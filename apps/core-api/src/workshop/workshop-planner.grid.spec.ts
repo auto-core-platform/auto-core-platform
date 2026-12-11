@@ -138,6 +138,7 @@ describe('workshop-planner.grid', () => {
           },
         ],
         unassignedOrders: [],
+        unassignedTotal: 0,
       });
       expect(grid.openings).toHaveLength(7);
       expect(grid.openings[5]).toEqual({

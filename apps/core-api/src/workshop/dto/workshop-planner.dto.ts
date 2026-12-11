@@ -195,7 +195,7 @@ export class PlannerUnassignedOrderDto {
   @ApiProperty()
   orderNumber!: string;
 
-  @ApiProperty({ enum: WorkshopOrderStatus })
+  @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
   status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
 
   @ApiPropertyOptional({ nullable: true, type: String })
@@ -248,9 +248,14 @@ export class PlannerGridResponseDto {
   @ApiProperty({
     type: [PlannerUnassignedOrderDto],
     description:
-      'Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay.',
+      'Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal.',
   })
   unassignedOrders!: PlannerUnassignedOrderDto[];
+
+  @ApiProperty({
+    description: 'Number of all matching unassigned orders (not limited).',
+  })
+  unassignedTotal!: number;
 }
 
 export class PlannerQueryDto {

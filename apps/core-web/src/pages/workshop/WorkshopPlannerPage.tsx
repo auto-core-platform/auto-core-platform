@@ -79,6 +79,7 @@ type WorkshopPlannerPageViewProps = {
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
   onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   unassignedOrders: PlannerUnassignedOrder[]
+  unassignedTotal: number
   plannerTimezone: string
   subtitle: string
   weekDates: string[]
@@ -117,6 +118,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     employeesAway,
     onlineRequests,
     unassignedOrders,
+    unassignedTotal,
     plannerTimezone,
     subtitle,
     weekDates,
@@ -190,6 +192,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
           />
           <PlannerUnassignedBar
             orders={unassignedOrders}
+            total={unassignedTotal}
             timezone={plannerTimezone}
             onSchedule={(order) => {
               setCreatePrefill({

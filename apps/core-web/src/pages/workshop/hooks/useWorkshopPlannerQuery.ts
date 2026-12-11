@@ -18,9 +18,10 @@ const EMPTY_PLANNER_LISTS = {
   employeesAway: [],
   onlineRequests: [],
   unassignedOrders: [],
+  unassignedTotal: 0,
 } satisfies Pick<
   PlannerGridResponse,
-  'bays' | 'openings' | 'holidays' | 'bookings' | 'employeesAway' | 'onlineRequests' | 'unassignedOrders'
+  'bays' | 'openings' | 'holidays' | 'bookings' | 'employeesAway' | 'onlineRequests' | 'unassignedOrders' | 'unassignedTotal'
 >
 
 export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
@@ -33,7 +34,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
 
   const plannerTimezone = plannerData?.timezone ?? timezone
   const slotMinutes = plannerData?.slotMinutes ?? 30
-  const { bays, openings, holidays, bookings, employeesAway, onlineRequests, unassignedOrders } =
+  const { bays, openings, holidays, bookings, employeesAway, onlineRequests, unassignedOrders, unassignedTotal } =
     { ...EMPTY_PLANNER_LISTS, ...plannerData }
 
   const dayHours = resolvePlannerDayHours(viewMode, anchorDate, openings, holidays)
@@ -50,6 +51,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
     employeesAway,
     onlineRequests,
     unassignedOrders,
+    unassignedTotal,
     plannerTimezone,
     subtitle: buildPlannerPageSubtitle(viewMode, anchorDate, weekStart, plannerTimezone),
     weekDates: buildPlannerWeekDates(weekStart),

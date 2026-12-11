@@ -51,6 +51,8 @@ export type PlannerGridInput = {
   orders: PlannerBookableOrder[];
   /** Active orders without a bay, still to be planned. */
   unassignedOrders?: PlannerBookableOrder[];
+  /** All matching unassigned orders; `unassignedOrders` may hold only the first rows. */
+  unassignedTotal?: number;
   /** Verified online holds in the range; shown as "online request" blocks. */
   holds: BookingHoldWindow[];
   todayWindow: TimeWindow;
@@ -85,6 +87,7 @@ export function buildPlannerGrid(
     ),
     onlineRequests: input.holds.map(toOnlineRequest),
     unassignedOrders: buildUnassignedOrders(input.unassignedOrders ?? []),
+    unassignedTotal: input.unassignedTotal ?? 0,
   };
 }
 

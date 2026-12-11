@@ -57,7 +57,7 @@ export function buildPlannerBookings(
   );
 }
 
-/** Orders without a bay, for the "not yet planned" list. Keeps a slot only when the order has both ends. */
+/** Orders without a bay, for the "not yet planned" list. Start and end are passed on as stored, each null when missing. */
 export function buildUnassignedOrders(
   orders: PlannerBookableOrder[],
 ): PlannerUnassignedOrderDto[] {

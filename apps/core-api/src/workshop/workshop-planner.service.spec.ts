@@ -268,11 +268,24 @@ describe('WorkshopPlannerService', () => {
         },
       ]);
 
+    mockPrisma.workshopOrder.count.mockResolvedValue(45);
+
     const result = await service.getPlanner({
       from: '2026-12-06T00:00:00.000Z',
       to: '2026-12-07T00:00:00.000Z',
     });
 
+    expect(result.unassignedTotal).toBe(45);
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ take: 20 }),
+    );
+    expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenant_id: TENANT_ID,
+        site_id: expect.any(String),
+        bay_id: null,
+      }),
+    });
     expect(result.bookings).toEqual([]);
     expect(result.unassignedOrders).toEqual([
       expect.objectContaining({
@@ -300,7 +313,9 @@ describe('WorkshopPlannerService', () => {
     });
 
     expect(result.unassignedOrders).toEqual([]);
+    expect(result.unassignedTotal).toBe(0);
     expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.workshopOrder.count).not.toHaveBeenCalled();
   });
 
   it('AUT-2136: keeps a deactivated bay with scheduled orders as its own inactive row', async () => {

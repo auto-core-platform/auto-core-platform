@@ -9,6 +9,8 @@ export type PlannerUnassignedOrder = components['schemas']['PlannerUnassignedOrd
 
 type PlannerUnassignedBarProps = {
   orders: PlannerUnassignedOrder[]
+  /** All matching orders; `orders` holds only the first rows. */
+  total: number
   timezone: string
   onSchedule: (order: PlannerUnassignedOrder) => void
 }
@@ -20,7 +22,7 @@ function vehicleLabel(order: PlannerUnassignedOrder): string {
 }
 
 /** Active orders without a bay (AUT-2072): they have no grid row, so they are listed here and planned onto a bay. */
-export function PlannerUnassignedBar({ orders, timezone, onSchedule }: PlannerUnassignedBarProps) {
+export function PlannerUnassignedBar({ orders, total, timezone, onSchedule }: PlannerUnassignedBarProps) {
   const { t } = useTranslation('workshop')
   if (orders.length === 0) return null
 
@@ -30,7 +32,7 @@ export function PlannerUnassignedBar({ orders, timezone, onSchedule }: PlannerUn
       aria-label={t('planner.unassigned.region')}
       className="rounded-lg border bg-card px-3 py-2 text-sm"
     >
-      <h2 className="mb-1 font-semibold">{t('planner.unassigned.title', { count: orders.length })}</h2>
+      <h2 className="mb-1 font-semibold">{t('planner.unassigned.title', { count: Math.max(total, orders.length) })}</h2>
       <ul className="divide-y">
         {orders.map((order) => (
           <li
@@ -39,7 +41,7 @@ export function PlannerUnassignedBar({ orders, timezone, onSchedule }: PlannerUn
             className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1"
           >
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-              <Link to={`/workshop/orders/${order.orderId}`} className="font-medium hover:underline">
+              <Link to={`/workshop/orders/${order.orderId}`} className="inline-flex min-h-11 items-center font-medium hover:underline md:min-h-0">
                 {order.orderNumber}
               </Link>
               <span className="text-muted-foreground">
@@ -67,6 +69,15 @@ export function PlannerUnassignedBar({ orders, timezone, onSchedule }: PlannerUn
           </li>
         ))}
       </ul>
+      {total > orders.length && (
+        <Link
+          to="/workshop/orders"
+          data-testid="planner-unassigned-show-all"
+          className="mt-1 inline-flex min-h-11 items-center text-primary hover:underline md:min-h-0"
+        >
+          {t('planner.unassigned.showAll')}
+        </Link>
+      )}
     </section>
   )
 }

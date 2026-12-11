@@ -12858,7 +12858,7 @@ export interface components {
             orderId: string;
             orderNumber: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
             mechanicId?: string | null;
             mechanicName?: string | null;
             scheduledStartAt?: string | null;
@@ -12876,8 +12876,10 @@ export interface components {
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
-            /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. */
+            /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
+            /** @description Number of all matching unassigned orders (not limited). */
+            unassignedTotal: number;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */

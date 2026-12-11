@@ -1124,7 +1124,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       const problems = watchForErrors(page)
       await mockShellRoutes(page)
       await page.setViewportSize({ width, height: 812 })
-      await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [unassignedOrder] } as typeof mockPlanner)
+      await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [unassignedOrder], unassignedTotal: 1 } as typeof mockPlanner)
       await mockJson(page, '/api/workshop/orders/wo-0009', {
         id: 'wo-0009',
         order_number: 'WO-2026-0009',
@@ -1140,6 +1140,8 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(list.getByRole('heading', { name: 'Ohne Bühne (1)' })).toBeVisible()
       await expect(list).toContainText('WO-2026-0009')
       await expect(list).toContainText('Lukas Hofer')
+      const link = list.getByRole('link', { name: 'WO-2026-0009' })
+      expect((await visibleBox(link)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 16)
       await expectNoPageScroll(page)
       await testInfo.attach(`aut-2072-unassigned-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -1154,7 +1156,7 @@ test.describe('Blueprint: Workshop Planner', () => {
 
   test('AUT-2072: WHEN no order lacks a bay THEN the unassigned list is absent', async ({ page }, testInfo) => {
     await mockShellRoutes(page)
-    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [] } as typeof mockPlanner)
+    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [], unassignedTotal: 0 } as typeof mockPlanner)
     await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
     await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
     await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

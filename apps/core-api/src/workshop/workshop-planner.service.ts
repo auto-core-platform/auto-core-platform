@@ -56,6 +56,9 @@ import {
 } from './workshop-planner.slot-data.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
+/** Most unassigned orders listed on the planner; the response carries the real total. */
+export const PLANNER_UNASSIGNED_LIMIT = 20;
+
 /** Weeks (7 days each) searched for free slots before giving up. */
 const SLOT_SEARCH_WEEKS = 8;
 
@@ -75,51 +78,63 @@ export class WorkshopPlannerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const [activeBays, settings, holidays, orders, holds, unassignedOrders] =
-      await Promise.all([
-        this.prisma.bay.findMany({
-          where: {
-            tenant_id: tenantId,
-            site_id: siteId,
-            ...plannerBayFilter(query.bayId),
-          },
-          orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        }),
-        this.settingsService.getSettingsForSite(tenantId, siteId),
-        this.prisma.workshopHoliday.findMany({
-          where: { tenant_id: tenantId, site_id: siteId },
-        }),
-        this.prisma.workshopOrder.findMany({
-          where: {
-            tenant_id: tenantId,
-            site_id: siteId,
-            ...plannerOrderFilter(range, query.bayId),
-          },
-          include: { customer: true, vehicle: true, mechanic: true },
-        }),
-        // Names of online requesters follow online_booking.request.read, like the list page itself (AUT-1895).
-        permissions.has('online_booking.request.read')
-          ? findOccupyingHolds(this.prisma, {
-              tenantId,
-              siteId,
-              now: new Date(),
-              bayId: query.bayId,
-              overlapping: { from: range.from, to: range.to },
-            })
-          : Promise.resolve([]),
-        // Orders without a bay never show on a bay row; with a bay filter the caller asked for that bay only.
-        query.bayId
-          ? Promise.resolve([])
-          : this.prisma.workshopOrder.findMany({
-              where: {
-                tenant_id: tenantId,
-                site_id: siteId,
-                ...plannerUnassignedOrderFilter(range),
-              },
-              include: { customer: true, vehicle: true, mechanic: true },
-              orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
-            }),
-      ]);
+    const unassignedWhere = {
+      tenant_id: tenantId,
+      site_id: siteId,
+      ...plannerUnassignedOrderFilter(range),
+    };
+    const [
+      activeBays,
+      settings,
+      holidays,
+      orders,
+      holds,
+      unassignedOrders,
+      unassignedTotal,
+    ] = await Promise.all([
+      this.prisma.bay.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          ...plannerBayFilter(query.bayId),
+        },
+        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+      }),
+      this.settingsService.getSettingsForSite(tenantId, siteId),
+      this.prisma.workshopHoliday.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+      this.prisma.workshopOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          ...plannerOrderFilter(range, query.bayId),
+        },
+        include: { customer: true, vehicle: true, mechanic: true },
+      }),
+      // Names of online requesters follow online_booking.request.read, like the list page itself (AUT-1895).
+      permissions.has('online_booking.request.read')
+        ? findOccupyingHolds(this.prisma, {
+            tenantId,
+            siteId,
+            now: new Date(),
+            bayId: query.bayId,
+            overlapping: { from: range.from, to: range.to },
+          })
+        : Promise.resolve([]),
+      // Orders without a bay never show on a bay row; with a bay filter the caller asked for that bay only.
+      query.bayId
+        ? Promise.resolve([])
+        : this.prisma.workshopOrder.findMany({
+            where: unassignedWhere,
+            include: { customer: true, vehicle: true, mechanic: true },
+            orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
+            take: PLANNER_UNASSIGNED_LIMIT,
+          }),
+      query.bayId
+        ? Promise.resolve(0)
+        : this.prisma.workshopOrder.count({ where: unassignedWhere }),
+    ]);
 
     const bays = await this.withRetiredBays(
       activeBays,
@@ -161,6 +176,7 @@ export class WorkshopPlannerService {
       leaveRequests,
       orders,
       unassignedOrders,
+      unassignedTotal,
       holds,
       todayWindow,
       tyreSetsByVehicle,

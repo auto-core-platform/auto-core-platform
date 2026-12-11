@@ -600,6 +600,7 @@
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
     "unassigned": {
+      "showAll": "Alle anzeigen",
       "region": "Noch nicht eingeplant",
       "title": "Ohne Bühne ({{count}})",
       "schedule": "Einplanen",
