@@ -1,3 +1,4 @@
+import * as React from "react"
 import { useTranslation } from "react-i18next"
 import {
     Table,
@@ -9,6 +10,15 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Trash2, Edit2 } from "lucide-react"
 import type { Brand } from "@/api/types"
 import { useDeleteBrand } from "@/api/brands"
@@ -28,7 +38,7 @@ function BrandRowActions({
 }: {
     brand: Brand
     onEdit: (brand: Brand) => void
-    onDelete: (id: number) => void
+    onDelete: (brand: Brand) => void
 }) {
     const { t } = useTranslation('settings')
 
@@ -37,30 +47,70 @@ function BrandRowActions({
             <Button variant="ghost" size="icon" aria-label={t('brands.table.editAria', { name: brand.name })} onClick={() => onEdit(brand)}>
                 <Edit2 className="h-4 w-4" />
             </Button>
-            <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('brands.table.deleteAria', { name: brand.name })} onClick={() => onDelete(brand.id)}>
+            <Button variant="ghost" size="icon" className="text-destructive" aria-label={t('brands.table.deleteAria', { name: brand.name })} onClick={() => onDelete(brand)}>
                 <Trash2 className="h-4 w-4" />
             </Button>
         </>
     )
 }
 
-export function BrandTable({ brands, onEdit }: BrandTableProps) {
+function BrandDeleteDialog({ brand, onClose }: { brand: Brand | null; onClose: () => void }) {
     const { t } = useTranslation('settings')
     const deleteMutation = useDeleteBrand()
-    const isMobile = useIsMobile()
+    const [error, setError] = React.useState<string | null>(null)
 
-    const handleDelete = async (id: number) => {
-        if (!confirm(t('brands.table.deleteConfirm'))) return
+    const close = () => {
+        setError(null)
+        onClose()
+    }
+
+    const confirm = async () => {
+        if (!brand) return
         try {
-            await deleteMutation.mutateAsync(id)
+            await deleteMutation.mutateAsync(brand.id)
             toast.success(t('brands.toast.deleted'))
-        } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('brands.toast.deleteFailed')))
+            close()
+        } catch (caught: unknown) {
+            setError(getErrorMessage(caught, t('brands.toast.deleteFailed')))
         }
     }
 
+    return (
+        <AlertDialog open={brand !== null} onOpenChange={(open) => { if (!open) close() }}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{t('brands.table.deleteTitle', { name: brand?.name ?? '' })}</AlertDialogTitle>
+                    <AlertDialogDescription>{t('brands.table.deleteConfirm')}</AlertDialogDescription>
+                </AlertDialogHeader>
+                {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                <AlertDialogFooter>
+                    <AlertDialogCancel className="min-h-11">{t('brands.table.deleteCancel')}</AlertDialogCancel>
+                    {/* A plain button: AlertDialogAction would close the dialog before the delete result is known. */}
+                    <Button
+                        variant="destructive"
+                        className="min-h-11"
+                        disabled={deleteMutation.isPending}
+                        onClick={confirm}
+                    >
+                        {t('brands.table.deleteAction')}
+                    </Button>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
+export function BrandTable({ brands, onEdit }: BrandTableProps) {
+    const { t } = useTranslation('settings')
+    const isMobile = useIsMobile()
+    const [pendingDelete, setPendingDelete] = React.useState<Brand | null>(null)
+    const handleDelete = setPendingDelete
+
+    const dialog = <BrandDeleteDialog brand={pendingDelete} onClose={() => setPendingDelete(null)} />
+
     if (isMobile) {
         return (
+            <>
             <ul className="divide-y rounded-md border">
                 {brands.map((brand) => (
                     <li key={brand.id} className="flex items-center justify-between gap-3 p-3">
@@ -90,10 +140,13 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
                     </li>
                 ))}
             </ul>
+            {dialog}
+            </>
         )
     }
 
     return (
+        <>
         <div className="border rounded-md">
             <Table>
                 <TableHeader>
@@ -137,5 +190,7 @@ export function BrandTable({ brands, onEdit }: BrandTableProps) {
                 </TableBody>
             </Table>
         </div>
+        {dialog}
+        </>
     )
 }

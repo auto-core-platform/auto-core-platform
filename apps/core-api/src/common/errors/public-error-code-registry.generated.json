@@ -231,10 +231,72 @@
       "public": true,
       "params": []
     },
+    "BRAND_IN_USE_CATALOG_ITEMS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_LABOR_OPERATIONS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_MAKE_ALIASES": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_MARGIN_RULES": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_OEM_CONCERNS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_PARTS_REQUISITIONS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_VEHICLES": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
+    "BRAND_IN_USE_VENDORS": {
+      "public": true,
+      "params": [
+        "brandName",
+        "count"
+      ]
+    },
     "BRAND_LOGO_TOO_LARGE": {
       "public": true,
       "params": [
         "maxMiB"
+      ]
+    },
+    "BRAND_NAME_EXISTS": {
+      "public": true,
+      "params": [
+        "existingName"
       ]
     },
     "BRAND_PDF_ACTIONS": {

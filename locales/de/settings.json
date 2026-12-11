@@ -220,7 +220,8 @@
       "logoUrl": "Logo-URL (optional)",
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
-      "logoUrlPlaceholder": "https://…"
+      "logoUrlPlaceholder": "https://…",
+      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben."
     },
     "toast": {
       "typeRequired": "Marke muss mindestens einen Typ haben",
@@ -238,6 +239,9 @@
       "vehicleMakeBadge": "Fahrzeugmarke",
       "partManufacturerBadge": "Teilehersteller",
       "deleteConfirm": "Möchten Sie diese Marke wirklich löschen?",
+      "deleteTitle": "{{name}} löschen?",
+      "deleteCancel": "Abbrechen",
+      "deleteAction": "Löschen",
       "editAria": "Marke {{name}} bearbeiten",
       "deleteAria": "Marke {{name}} löschen"
     },

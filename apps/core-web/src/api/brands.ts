@@ -59,18 +59,20 @@ export function useBrands(
     })
 }
 
+async function saveBrand(url: string, method: 'POST' | 'PATCH', data: unknown) {
+    const response = await fetchWithAuth(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    })
+    if (!response.ok) await throwHttpError(response, i18n.t('settings:brands.toast.saveFailed'))
+    return response.json()
+}
+
 export function useCreateBrand() {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: async (data: Omit<Brand, 'id' | 'createdAt' | 'updatedAt'>) => {
-            const response = await fetchWithAuth('/api/brands', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-            })
-            if (!response.ok) throw new Error('Failed to create brand')
-            return response.json()
-        },
+        mutationFn: (data: Omit<Brand, 'id' | 'createdAt' | 'updatedAt'>) => saveBrand('/api/brands', 'POST', data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: brandKeys.all })
         },
@@ -80,15 +82,7 @@ export function useCreateBrand() {
 export function useUpdateBrand() {
     const queryClient = useQueryClient()
     return useMutation({
-        mutationFn: async ({ id, ...data }: Partial<Brand> & { id: number }) => {
-            const response = await fetchWithAuth(`/api/brands/${id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data),
-            })
-            if (!response.ok) throw new Error('Failed to update brand')
-            return response.json()
-        },
+        mutationFn: ({ id, ...data }: Partial<Brand> & { id: number }) => saveBrand(`/api/brands/${id}`, 'PATCH', data),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: brandKeys.all })
         },

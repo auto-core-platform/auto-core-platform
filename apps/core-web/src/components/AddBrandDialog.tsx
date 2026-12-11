@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useCreateBrand, useUpdateBrand } from "@/api/brands"
 import type { Brand } from "@/api/types"
-import { getErrorMessage } from "@/lib/error-utils"
+import { brandSaveErrors, isValidLogoUrl, type BrandFormErrors } from "@/components/brand-form-errors"
 
 interface AddBrandDialogProps {
     brand?: Brand | null
@@ -29,6 +29,7 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
     const [open, setOpen] = React.useState(false)
     const createMutation = useCreateBrand()
     const updateMutation = useUpdateBrand()
+    const [errors, setErrors] = React.useState<BrandFormErrors>({})
 
     React.useEffect(() => {
         if (brand) setOpen(true)
@@ -36,6 +37,7 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
 
     const handleClose = (isOpen: boolean) => {
         setOpen(isOpen)
+        setErrors({})
         if (!isOpen && onClose) onClose()
     }
 
@@ -51,6 +53,11 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
             toast.error(t('brands.toast.typeRequired'))
             return
         }
+        if (!isValidLogoUrl(logoUrl)) {
+            setErrors({ logoUrl: t('brands.addDialog.logoUrlInvalid') })
+            return
+        }
+        setErrors({})
 
         try {
             if (brand) {
@@ -59,7 +66,7 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
                     name,
                     isVehicleMake,
                     isPartManufacturer,
-                    logoUrl: logoUrl || undefined
+                    logoUrl: logoUrl.trim() || undefined
                 })
                 toast.success(t('brands.toast.updated'))
             } else {
@@ -67,13 +74,13 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
                     name,
                     isVehicleMake,
                     isPartManufacturer,
-                    logoUrl: logoUrl || undefined
+                    logoUrl: logoUrl.trim() || undefined
                 })
                 toast.success(t('brands.toast.created'))
             }
             handleClose(false)
         } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('brands.toast.saveFailed')))
+            setErrors(brandSaveErrors(error, t('brands.toast.saveFailed')))
         }
     }
 
@@ -94,7 +101,16 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
                     <div className="grid gap-4 py-4">
                         <div className="grid gap-2">
                             <Label htmlFor="name">{t('brands.addDialog.name')}</Label>
-                            <Input id="name" name="name" defaultValue={brand?.name} placeholder={t('brands.addDialog.namePlaceholder')} required />
+                            <Input
+                                id="name"
+                                name="name"
+                                defaultValue={brand?.name}
+                                placeholder={t('brands.addDialog.namePlaceholder')}
+                                required
+                                aria-invalid={errors.name ? true : undefined}
+                                aria-describedby={errors.name ? 'brand-name-error' : undefined}
+                            />
+                            {errors.name && <p id="brand-name-error" role="alert" className="text-sm text-destructive">{errors.name}</p>}
                         </div>
                         <div className="space-y-4">
                             <Label>{t('brands.addDialog.typesLabel')}</Label>
@@ -111,8 +127,17 @@ export function AddBrandDialog({ brand, onClose }: AddBrandDialogProps) {
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="logoUrl">{t('brands.addDialog.logoUrl')}</Label>
-                            <Input id="logoUrl" name="logoUrl" defaultValue={brand?.logoUrl ?? ''} placeholder={t('brands.addDialog.logoUrlPlaceholder')} />
+                            <Input
+                                id="logoUrl"
+                                name="logoUrl"
+                                defaultValue={brand?.logoUrl ?? ''}
+                                placeholder={t('brands.addDialog.logoUrlPlaceholder')}
+                                aria-invalid={errors.logoUrl ? true : undefined}
+                                aria-describedby={errors.logoUrl ? 'brand-logo-url-error' : undefined}
+                            />
+                            {errors.logoUrl && <p id="brand-logo-url-error" role="alert" className="text-sm text-destructive">{errors.logoUrl}</p>}
                         </div>
+                        {errors.form && <p role="alert" className="text-sm text-destructive">{errors.form}</p>}
                     </div>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => handleClose(false)}>{t('common:actions.cancel')}</Button>
