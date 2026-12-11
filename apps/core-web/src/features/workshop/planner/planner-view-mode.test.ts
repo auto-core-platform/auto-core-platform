@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   PLANNER_VIEW_MODE_STORAGE_KEY,
   persistPlannerRowMode,
+  isPlannerViewModeParam,
   persistPlannerViewMode,
   readPlannerRowMode,
   readPlannerViewMode,
+  resolvePlannerViewMode,
 } from './planner-view-mode'
 
 describe('planner-view-mode', () => {
@@ -32,6 +34,26 @@ describe('planner-view-mode', () => {
     expect(window.localStorage.getItem(PLANNER_VIEW_MODE_STORAGE_KEY)).toBe('week')
     persistPlannerViewMode('day')
     expect(window.localStorage.getItem(PLANNER_VIEW_MODE_STORAGE_KEY)).toBe('day')
+  })
+
+  it('uses the URL view over the remembered one', () => {
+    expect(resolvePlannerViewMode('week', false, 'day')).toBe('week')
+    expect(resolvePlannerViewMode('day', true, 'week')).toBe('day')
+  })
+
+  it('shows one day for a date and bay link without a view', () => {
+    expect(resolvePlannerViewMode(null, true, 'week')).toBe('day')
+  })
+
+  it('falls back to the remembered mode for a missing or invalid view', () => {
+    expect(resolvePlannerViewMode(null, false, 'week')).toBe('week')
+    expect(resolvePlannerViewMode('month', false, 'day')).toBe('day')
+  })
+
+  it('accepts only day and week as view params', () => {
+    expect(isPlannerViewModeParam('week')).toBe(true)
+    expect(isPlannerViewModeParam('x')).toBe(false)
+    expect(isPlannerViewModeParam(null)).toBe(false)
   })
 })
 

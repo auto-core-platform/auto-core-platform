@@ -26,7 +26,7 @@ const EMPTY_PLANNER_LISTS = {
 
 export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
   const { data: settings } = useWorkshopSettings()
-  const { anchorDate, setAnchorDate, shiftAnchor } = usePlannerAnchorDate(settings?.timezone)
+  const { anchorDate, shiftAnchor } = usePlannerAnchorDate(settings?.timezone)
 
   const timezone = settings?.timezone ?? 'Europe/Vienna'
   const { from, to, weekStart } = computePlannerQueryRange(viewMode, anchorDate, timezone)
@@ -41,7 +41,6 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
 
   return {
     anchorDate,
-    setAnchorDate,
     shiftAnchor,
     isLoading,
     bays,

@@ -39,3 +39,17 @@ export function persistPlannerRowMode(mode: PlannerRowMode): void {
     // ignore
   }
 }
+
+export function isPlannerViewModeParam(value: string | null): value is PlannerViewMode {
+  return value === 'day' || value === 'week'
+}
+
+/** URL wins; a capacity cell link (date + bay) names one day; else the remembered mode. */
+export function resolvePlannerViewMode(
+  viewParam: string | null,
+  hasDateAndBay: boolean,
+  stored: PlannerViewMode,
+): PlannerViewMode {
+  if (isPlannerViewModeParam(viewParam)) return viewParam
+  return hasDateAndBay ? 'day' : stored
+}

@@ -10,6 +10,7 @@ import * as locationsApi from '@/api/locations'
 import { fetchWithAuth } from '@/api/client'
 import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deCommon from '../../../../../locales/de/common.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import enInventory from '../../../../../locales/en/inventory.json'
 import TyreStorageListPage from './TyreStorageListPage'
@@ -96,6 +97,18 @@ describe('TyreStorageListPage', () => {
     await waitFor(() => {
       const params = vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]
       expect(params).toMatchObject({ status: 'ON_VEHICLE' })
+    })
+  })
+
+  it('shows exactly one search field and sends its value as search (AUT-2093)', async () => {
+    renderPage()
+    expect(screen.queryByPlaceholderText(deCommon.dataTable.filterPlaceholder)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin), {
+      target: { value: 'G-482UA' },
+    })
+    await waitFor(() => {
+      const params = vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]
+      expect(params).toMatchObject({ search: 'G-482UA' })
     })
   })
 
