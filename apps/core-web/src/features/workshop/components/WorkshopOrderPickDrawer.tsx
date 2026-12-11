@@ -53,6 +53,7 @@ import { getPickDrawerLines, getTotalOpenQuantity } from '@/features/workshop/pi
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
 import { parseDecimalInput } from '@/lib/decimal-input'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
@@ -433,6 +434,9 @@ function WorkshopOrderPickDrawerBody({
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
   const withUnit = useQuantityWithUnit()
+  useEffect(() => {
+    void ensureNamespaceLoaded('inventory')
+  }, [])
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
