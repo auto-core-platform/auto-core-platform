@@ -409,6 +409,8 @@
       "addedWeb": "Added (web)",
       "addedScanner": "Added (scanner)",
       "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
+      "itemsWithoutStockMore_one": "+{{count}} more item",
+      "itemsWithoutStockMore_other": "+{{count}} more items",
       "itemsWithoutStock_other": "{{count}} items without bin stock. Pick a bin.",
       "expected": "Expected",
       "onHandAtCount": "On hand at count",

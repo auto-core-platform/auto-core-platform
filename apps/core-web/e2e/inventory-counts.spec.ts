@@ -991,6 +991,32 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-add-line-prefilled-item-de-375')
   })
 
+  test('AUT-2119 item list: 12 items without stock name ten, count the rest, and the prefill survives cancel and reopen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const ids = Array.from({ length: 12 }, (_, index) => `many-${index}`)
+    const mock = await mockCounts(page, countIn('OPEN', { scope: 'ITEM_LIST', itemIds: ids, lines: [], lineCount: 0, countedLineCount: 0 }))
+    await mockAddLine(page, mock)
+    const detailCalls: string[] = []
+    await page.route(/\/api\/inventory\/many-\d+$/, (route) => {
+      const id = route.request().url().split('/').pop() ?? ''
+      detailCalls.push(id)
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id, sku: `MANY-${id.slice(5)}`, name: `Teil ${id.slice(5)}`, cost_price: 1 }) })
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    const note = page.getByTestId('inventory-count-items-without-stock')
+    await expect(note.getByRole('button')).toHaveCount(10)
+    await expect(page.getByTestId('inventory-count-items-without-stock-more')).toHaveText(T.detail.itemsWithoutStockMore_other.replace('{{count}}', '2'))
+    expect(new Set(detailCalls).size).toBe(10)
+    await attach(page, testInfo, 'inventory-count-item-list-capped-de-375')
+
+    await note.getByRole('button', { name: /MANY-3/ }).click()
+    await expect(page.getByTestId('inventory-count-add-item')).toContainText('MANY-3')
+    await page.getByRole('dialog').getByRole('button', { name: DE_COMMON_ACTIONS.cancel, exact: true }).click()
+    await note.getByRole('button', { name: /MANY-3/ }).click()
+    await expect(page.getByTestId('inventory-count-add-item')).toContainText('MANY-3')
+  })
+
   test('AUT-2119 empty state: a running count without lines explains why and offers the add button (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockCounts(page, countIn('OPEN', { scope: 'SITE', lines: [], lineCount: 0, countedLineCount: 0 }))

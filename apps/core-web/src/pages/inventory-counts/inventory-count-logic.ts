@@ -162,3 +162,11 @@ export function overdueDays(count: Pick<InventoryCount, 'status' | 'effectiveDat
   const days = -daysUntil(count.effectiveDate, today)
   return days > 0 ? days : null
 }
+
+/** At most this many item-list items without a line are named in the note; the rest is only counted. */
+export const MAX_LISTED_UNCOVERED_ITEMS = 10
+
+/** The first `max` ids to show and how many more there are. */
+export function capListedItems(ids: readonly string[], max: number = MAX_LISTED_UNCOVERED_ITEMS): { shown: string[]; more: number } {
+  return { shown: ids.slice(0, max), more: Math.max(0, ids.length - max) }
+}

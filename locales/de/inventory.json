@@ -409,6 +409,8 @@
       "addedWeb": "Nachgetragen (Web)",
       "addedScanner": "Nachgetragen (Scanner)",
       "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
+      "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
+      "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
       "itemsWithoutStock_other": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",

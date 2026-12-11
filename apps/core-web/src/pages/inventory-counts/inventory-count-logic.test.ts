@@ -19,6 +19,7 @@ import {
   uncountedLineCount,
   itemListItemsWithoutLines,
   parseCountQuantity,
+  capListedItems,
   groupLinesByLocation,
 } from './inventory-count-logic'
 
@@ -240,5 +241,19 @@ describe('overdueDays (AUT-2126)', () => {
     expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-01')).toBeNull()
     expect(overdueDays({ status: 'POSTED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
     expect(overdueDays({ status: 'CANCELLED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
+  })
+})
+
+describe('AUT-2119: capped item list note', () => {
+  it('names at most ten items and counts the rest', () => {
+    const ids = Array.from({ length: 500 }, (_, index) => `item-${index}`)
+    const { shown, more } = capListedItems(ids)
+    expect(shown).toHaveLength(10)
+    expect(shown[0]).toBe('item-0')
+    expect(more).toBe(490)
+  })
+
+  it('shows everything when there are few items', () => {
+    expect(capListedItems(['a', 'b'])).toEqual({ shown: ['a', 'b'], more: 0 })
   })
 })

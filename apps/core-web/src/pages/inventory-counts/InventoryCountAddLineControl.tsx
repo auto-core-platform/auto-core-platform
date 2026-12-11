@@ -6,6 +6,7 @@ import type { InventoryCount } from '@/api/inventory-counts'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInventoryCountAddLineAction, type InventoryCountAddLineContext } from '@/features/actions/inventory-count-actions'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
+import { capListedItems } from './inventory-count-logic'
 import { InventoryCountAddLineDialog, type PickedItem } from './InventoryCountAddLineDialog'
 
 const OpenWithItem = createContext<(item: PickedItem | null) => void>(() => undefined)
@@ -14,18 +15,18 @@ const OpenWithItem = createContext<(item: PickedItem | null) => void>(() => unde
 export function InventoryCountAddLineProvider({ count, children }: { count: InventoryCount; children: ReactNode }) {
   const { t } = useTranslation('inventory')
   const access = useAccess()
-  const [state, setState] = useState<{ open: boolean; item: PickedItem | null }>({ open: false, item: null })
+  const [state, setState] = useState<{ open: boolean; item: PickedItem | null; openCount: number }>({ open: false, item: null, openCount: 0 })
   const action = useMemo(() => createInventoryCountAddLineAction(t), [t])
-  const context = useMemo<InventoryCountAddLineContext>(() => ({ openAddLine: () => setState({ open: true, item: null }) }), [])
+  const context = useMemo<InventoryCountAddLineContext>(() => ({ openAddLine: () => setState((current) => ({ open: true, item: null, openCount: current.openCount + 1 })) }), [])
   const definitions = useMemo(() => [action], [action])
   const records = useMemo(() => [count], [count])
   usePublishMountedRecordActions('inventory_count', records, definitions, context, access, count.countNumber)
-  const openWith = useMemo(() => (item: PickedItem | null) => setState({ open: true, item }), [])
+  const openWith = useMemo(() => (item: PickedItem | null) => setState((current) => ({ open: true, item, openCount: current.openCount + 1 })), [])
   return (
     <OpenWithItem.Provider value={openWith}>
       {children}
       <InventoryCountAddLineDialog
-        key={state.item?.id ?? 'none'}
+        key={state.openCount}
         countId={count.id}
         open={state.open}
         initialItem={state.item}
@@ -48,8 +49,8 @@ export function InventoryCountAddLineButton({ count }: { count: InventoryCount }
 function UncoveredItem({ itemId }: { itemId: string }) {
   const { t } = useTranslation('inventory')
   const openWith = useContext(OpenWithItem)
-  const { data: item } = useInventoryItem(itemId)
-  if (!item) return <li className="px-3 py-2 text-sm text-muted-foreground">{t('shared.loading')}</li>
+  const { data: item, isError } = useInventoryItem(itemId)
+  if (!item) return <li className="px-3 py-2 text-sm text-muted-foreground">{isError ? t('shared.emDash') : t('shared.loading')}</li>
   return (
     <li>
       <button
@@ -68,14 +69,20 @@ function UncoveredItem({ itemId }: { itemId: string }) {
 export function InventoryCountItemsWithoutStock({ itemIds }: { itemIds: string[] }) {
   const { t } = useTranslation('inventory')
   if (itemIds.length === 0) return null
+  const { shown, more } = capListedItems(itemIds)
   return (
     <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm" role="status" data-testid="inventory-count-items-without-stock">
       <p>{t('inventoryCounts.detail.itemsWithoutStock', { count: itemIds.length })}</p>
       <ul className="divide-y divide-border">
-        {itemIds.map((id) => (
+        {shown.map((id) => (
           <UncoveredItem key={id} itemId={id} />
         ))}
       </ul>
+      {more > 0 ? (
+        <p className="text-muted-foreground" data-testid="inventory-count-items-without-stock-more">
+          {t('inventoryCounts.detail.itemsWithoutStockMore', { count: more })}
+        </p>
+      ) : null}
     </div>
   )
 }
