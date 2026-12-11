@@ -337,7 +337,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await mockPickQueueBaseRoutes(page);
       await mockSettingsBootstrap(page);
       const searches: string[] = [];
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
         const search = new URL(route.request().url()).searchParams.get('search') ?? '';
         searches.push(search);
         const hit = search.toLowerCase() === term.toLowerCase();
@@ -785,7 +785,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         ],
       };
       // Registered last, so these win over the base mocks.
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
