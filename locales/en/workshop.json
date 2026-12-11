@@ -601,6 +601,15 @@
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
     },
+    "unassigned": {
+      "showAll": "Show all",
+      "region": "Not yet planned",
+      "title": "No bay ({{count}})",
+      "schedule": "Plan",
+      "scheduleFor": "Plan {{orderNumber}}",
+      "noMechanic": "No mechanic",
+      "noSlot": "No slot"
+    },
     "onlineRequest": {
       "region": "Online requests",
       "label": "Online request ({{name}})",

@@ -334,6 +334,101 @@ describe('Workshop planner booking (e2e)', () => {
     expect(bookingResponse.body.mechanic_id).toBe(mechanic.id);
   });
 
+  it('AUT-2072: planner lists every active order of the site in range, with and without a bay', async () => {
+    const stamp = Date.now();
+    const day = new Date(stamp + 90 * 24 * 60 * 60 * 1000);
+    const at = (hour: number, offsetDays = 0) => {
+      const d = new Date(day.getTime() + offsetDays * 24 * 60 * 60 * 1000);
+      d.setUTCHours(hour, 0, 0, 0);
+      return d;
+    };
+    const dayStart = at(0);
+    const dayEnd = at(0, 1);
+    const create = (
+      key: string,
+      data: {
+        status: 'SCHEDULED' | 'INTAKE' | 'COMPLETED';
+        bay: string | null;
+        start: Date;
+        end: Date;
+      },
+    ) =>
+      prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          order_number: `WO-AUT2072-${key}-${stamp}`,
+          status: data.status,
+          customer_id: customerId,
+          vehicle_id: vehicleAId,
+          bay_id: data.bay,
+          odometer: 1000,
+          fuel_level: 40,
+          scheduled_start_at: data.start,
+          scheduled_end_at: data.end,
+        },
+      });
+    const withBay = await Promise.all(
+      [9, 10, 11].map((hour) =>
+        create(`BAY${hour}`, {
+          status: 'SCHEDULED',
+          bay: bayId,
+          start: at(hour),
+          end: at(hour + 1),
+        }),
+      ),
+    );
+    const noBayInRange = await create('NOBAY', {
+      status: 'INTAKE',
+      bay: null,
+      start: at(12),
+      end: at(14),
+    });
+    const noBayOutside = await create('OUT', {
+      status: 'SCHEDULED',
+      bay: null,
+      start: at(12, 10),
+      end: at(14, 10),
+    });
+    const noBayCompleted = await create('DONE', {
+      status: 'COMPLETED',
+      bay: null,
+      start: at(15),
+      end: at(16),
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({ from: dayStart.toISOString(), to: dayEnd.toISOString() })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const bookingIds = (res.body.bookings as Array<{ orderId: string }>).map(
+      (b) => b.orderId,
+    );
+    const unassignedIds = (
+      res.body.unassignedOrders as Array<{ orderId: string }>
+    ).map((o) => o.orderId);
+    const ours = new Set([
+      ...withBay.map((o) => o.id),
+      noBayInRange.id,
+      noBayOutside.id,
+      noBayCompleted.id,
+    ]);
+    const seen = [...bookingIds, ...unassignedIds].filter((id) =>
+      ours.has(id),
+    );
+
+    expect(seen).toHaveLength(4);
+    expect(bookingIds.filter((id) => ours.has(id)).sort()).toEqual(
+      withBay.map((o) => o.id).sort(),
+    );
+    expect(unassignedIds.filter((id) => ours.has(id))).toEqual([
+      noBayInRange.id,
+    ]);
+    expect(res.body.unassignedTotal).toBeGreaterThanOrEqual(1);
+  });
+
   it('flags a mechanic double booking on the planner without leaking other tenants or sites', async () => {
     const mechanic = await seedTestEmployee(prisma, {
       tenantId,

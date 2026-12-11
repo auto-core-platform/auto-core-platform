@@ -1196,6 +1196,61 @@ test.describe('Blueprint: Workshop Planner', () => {
       contentType: 'image/png',
     })
   })
+
+  const unassignedOrder = {
+    orderId: 'wo-0009',
+    orderNumber: 'WO-2026-0009',
+    status: 'INTAKE',
+    mechanicId: 'mech-1',
+    mechanicName: 'Lukas Hofer',
+    scheduledStartAt: '2026-08-21T10:00:00.000Z',
+    scheduledEndAt: '2026-08-21T12:00:00.000Z',
+    customer: null,
+    vehicle: { id: 'veh-9', make: 'VW', model: 'Golf', year: 2020, plate: 'W-9A' },
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2072: WHEN an active order has no bay THEN the planner lists it with a count and opens the schedule sheet (${width}px)`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width, height: 812 })
+      await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [unassignedOrder], unassignedTotal: 1 } as typeof mockPlanner)
+      await mockJson(page, '/api/workshop/orders/wo-0009', {
+        id: 'wo-0009',
+        order_number: 'WO-2026-0009',
+        status: 'INTAKE',
+        mechanicId: 'mech-1',
+        bayId: null,
+        scheduledStartAt: unassignedOrder.scheduledStartAt,
+        scheduledEndAt: unassignedOrder.scheduledEndAt,
+      })
+      await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+      const list = page.getByTestId('planner-unassigned')
+      await expect(list.getByRole('heading', { name: 'Ohne Bühne (1)' })).toBeVisible()
+      await expect(list).toContainText('WO-2026-0009')
+      await expect(list).toContainText('Lukas Hofer')
+      const link = list.getByRole('link', { name: 'WO-2026-0009' })
+      expect((await visibleBox(link)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 16)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-2072-unassigned-list-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      const schedule = list.getByRole('button', { name: 'WO-2026-0009 einplanen' })
+      expect((await visibleBox(schedule)).height).toBeGreaterThanOrEqual(width === 375 ? 44 : 28)
+      await schedule.click()
+      await expect(page.getByRole('dialog')).toContainText(P.createSheet.scheduleTitle)
+      expect(problems, 'console, page and network errors').toEqual([])
+      await testInfo.attach(`aut-2072-schedule-sheet-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-2072: WHEN no order lacks a bay THEN the unassigned list is absent', async ({ page }, testInfo) => {
+    await mockShellRoutes(page)
+    await setupPlannerRoutes(page, { ...mockPlanner, unassignedOrders: [], unassignedTotal: 0 } as typeof mockPlanner)
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await expect(page.getByTestId('planner-unassigned')).toHaveCount(0)
+    await testInfo.attach('aut-2072-no-unassigned-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
 
 test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {

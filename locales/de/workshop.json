@@ -601,6 +601,15 @@
       "show": "Anzeigen",
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
+    "unassigned": {
+      "showAll": "Alle anzeigen",
+      "region": "Noch nicht eingeplant",
+      "title": "Ohne Bühne ({{count}})",
+      "schedule": "Einplanen",
+      "scheduleFor": "{{orderNumber}} einplanen",
+      "noMechanic": "Kein Mechaniker",
+      "noSlot": "Kein Termin"
+    },
     "onlineRequest": {
       "region": "Online-Anfragen",
       "label": "Online-Anfrage ({{name}})",
