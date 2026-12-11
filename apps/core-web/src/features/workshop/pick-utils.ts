@@ -78,13 +78,6 @@ export function getOpenPickPartLines(order: WorkshopOrder | null | undefined): W
   return getRequiredPartLines(order).filter((line) => !closedLineIds.has(line.workshopTaskLineItemId))
 }
 
-/** Pick queue membership: eligible order status and at least one open pick line. */
-export function hasOpenPickQuantity(order: WorkshopOrder | null | undefined): boolean {
-  if (!order) return false
-  if (!PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has(order.status)) return false
-  return getOpenPickPartLines(order).length > 0
-}
-
 export function getTotalRequiredQuantity(lines: WorkshopRequiredPartLine[]): number {
   return lines.reduce((sum, line) => sum + line.requiredQuantity, 0)
 }
