@@ -87,3 +87,45 @@ describe('KVA state filter (AUT-1927)', () => {
     ).not.toEqual(workshopOrderListFilterContext({}));
   });
 });
+
+describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
+  const platePlate = (plate: string) =>
+    expect.arrayContaining([
+      expect.objectContaining({
+        vehicle: {
+          OR: expect.arrayContaining([
+            { plate_normalized: { contains: plate } },
+          ]),
+        },
+      }),
+    ]);
+
+  it.each(['W3301UA', 'w 3301 ua', 'W-3301-UA'])(
+    'keeps scope and finds the normalized plate for "%s" (offset, cursor and count share this where)',
+    (search) => {
+      const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+        search,
+      });
+      expect(where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        OR: platePlate('W3301UA'),
+      });
+    },
+  );
+
+  it('keeps the plate condition next to the customer and status restriction', () => {
+    const where = buildWorkshopOrderListWhere('tenant-1', 'site-1', {
+      search: 'w 3301 ua',
+      customerId: 'c-1',
+      statuses: 'COMPLETED',
+    });
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+      customer_id: 'c-1',
+      status: { in: expect.any(Array) },
+      OR: platePlate('W3301UA'),
+    });
+  });
+});

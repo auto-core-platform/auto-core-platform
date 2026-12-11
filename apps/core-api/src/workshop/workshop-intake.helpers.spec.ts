@@ -122,8 +122,16 @@ describe('workshop-intake.helpers', () => {
         );
         expect(where.tenant_id).toBe('tenant-1');
         expect(where.site_id).toBe('site-1');
-        expect(JSON.stringify(where.OR)).toContain(
-          '{"plate_normalized":{"contains":"W3301UA"}}',
+        expect(where.OR).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              vehicle: {
+                OR: expect.arrayContaining([
+                  { plate_normalized: { contains: 'W3301UA' } },
+                ]),
+              },
+            }),
+          ]),
         );
       },
     );
