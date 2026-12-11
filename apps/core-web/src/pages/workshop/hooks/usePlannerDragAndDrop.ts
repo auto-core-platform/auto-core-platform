@@ -6,7 +6,8 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
-import { resolvePlannerDrop } from '@/features/workshop/planner/planner-drag-reschedule'
+import { resolvePlannerDrop, type PlannerRescheduleRequest } from '@/features/workshop/planner/planner-drag-reschedule'
+import { outsideOpeningHours, type OutsideHoursInfo } from '@/features/workshop/planner/planner-hours'
 import type { PlannerMoveMechanicConflict } from '@/features/workshop/planner/planner-mechanic-check'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { usePlannerDragTarget } from './usePlannerDragTarget'
@@ -16,6 +17,15 @@ import type { components } from '@/api/generated/openapi'
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 type PlannerEmployeeAway = components['schemas']['PlannerEmployeeAwayDto']
+
+export type PendingOutsideHoursDrop = {
+  request: PlannerRescheduleRequest
+  startAt: Date
+  endAt: Date
+  hours: OutsideHoursInfo
+  /** Mechanic question still to ask after the outside-hours question is confirmed. */
+  conflict?: PlannerMoveMechanicConflict
+}
 
 export function usePlannerDragAndDrop(params: {
   bookings: PlannerBooking[]
@@ -29,6 +39,7 @@ export function usePlannerDragAndDrop(params: {
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
   const [moveConflict, setMoveConflict] = React.useState<PlannerMoveMechanicConflict | null>(null)
+  const [pendingOutsideHours, setPendingOutsideHours] = React.useState<PendingOutsideHoursDrop | null>(null)
   const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
   const sensors = useDndSensors({ enableKeyboard: false })
 
@@ -67,11 +78,19 @@ export function usePlannerDragAndDrop(params: {
             date: formatDateLabel(outcome.date, params.plannerTimezone),
           }),
         )
-      } else if (outcome?.kind === 'conflict') {
-        setMoveConflict(outcome.conflict)
       } else if (outcome) {
-        const { orderId: id, bayId, startIso, durationMs } = outcome.request
-        void params.performReschedule(id, bayId, startIso, durationMs)
+        const conflict = outcome.kind === 'conflict' ? outcome.conflict : undefined
+        const request: PlannerRescheduleRequest = outcome.kind === 'conflict' ? outcome.conflict : outcome.request
+        const startAt = new Date(request.startIso)
+        const endAt = new Date(startAt.getTime() + request.durationMs)
+        const hours = outsideOpeningHours(startAt, endAt, params.openings, params.holidays, params.plannerTimezone)
+        if (hours) {
+          setPendingOutsideHours({ request, startAt, endAt, hours, conflict })
+        } else if (conflict) {
+          setMoveConflict(conflict)
+        } else {
+          void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
+        }
       }
     },
     [params, setTargetLabel],
@@ -79,5 +98,29 @@ export function usePlannerDragAndDrop(params: {
 
   const clearMoveConflict = React.useCallback(() => setMoveConflict(null), [])
 
-  return { performReschedule: params.performReschedule, moveConflict, clearMoveConflict, sensors, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
+  const confirmOutsideHours = React.useCallback(() => {
+    if (!pendingOutsideHours) return
+    const { request, conflict } = pendingOutsideHours
+    setPendingOutsideHours(null)
+    if (conflict) setMoveConflict(conflict)
+    else void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
+  }, [params, pendingOutsideHours])
+
+  const cancelOutsideHours = React.useCallback(() => setPendingOutsideHours(null), [])
+
+  return {
+    performReschedule: params.performReschedule,
+    moveConflict,
+    clearMoveConflict,
+    pendingOutsideHours,
+    confirmOutsideHours,
+    cancelOutsideHours,
+    sensors,
+    activeBooking,
+    targetLabel,
+    handleDragStart,
+    handleDragOver,
+    handleDragCancel,
+    handleDragEnd,
+  }
 }

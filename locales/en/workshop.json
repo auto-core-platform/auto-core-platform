@@ -601,6 +601,15 @@
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
     },
+    "unassigned": {
+      "showAll": "Show all",
+      "region": "Not yet planned",
+      "title": "No bay ({{count}})",
+      "schedule": "Plan",
+      "scheduleFor": "Plan {{orderNumber}}",
+      "noMechanic": "No mechanic",
+      "noSlot": "No slot"
+    },
     "onlineRequest": {
       "region": "Online requests",
       "label": "Online request ({{name}})",
@@ -706,6 +715,13 @@
       "without": "Without mechanic",
       "anyway": "Move anyway",
       "cancel": "Cancel"
+    },
+    "outsideHoursDialog": {
+      "title": "Outside workshop hours",
+      "message": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",
+      "closed": "closed",
+      "cancel": "Cancel",
+      "confirm": "Schedule anyway"
     }
   },
   "resumeWaitingTasks": {
@@ -777,6 +793,7 @@
       "noParts": "No pickable parts were found for this workshop order.",
       "notEligible": "This workshop order is not in a pick-eligible state.",
       "qtyInvalid": "Quantity for {{itemNo}} must be a whole number greater than or equal to zero.",
+      "qtyInvalidDecimal": "Quantity for {{itemNo}}: number ≥ 0, up to 3 decimals.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
       "useAvailable": "Set to {{available}}",
