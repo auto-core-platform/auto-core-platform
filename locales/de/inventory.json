@@ -413,7 +413,8 @@
         "all": "Alle",
         "differences": "Nur Differenzen",
         "uncounted": "Nur ungezählt",
-        "recount": "Nur Nachzählung"
+        "recount": "Nur Nachzählung",
+        "implausible": "Nur Auffällige"
       },
       "noMatches": "Keine passenden Positionen.",
       "previous": "Zurück",
@@ -422,6 +423,8 @@
       "requestRecount": "Nachzählen anfordern",
       "requestRecountAria": "Nachzählen anfordern: {{sku}} in {{location}}",
       "recountBadge": "Nachzählung angefordert",
+      "implausibleBadge": "Auffällig: bitte nachzählen",
+      "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
       "unvalued": "Ohne Wert",
       "valueSource": {
         "AVG": "Ø-EK",

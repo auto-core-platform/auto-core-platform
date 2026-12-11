@@ -60587,6 +60587,10 @@
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
           },
+          "implausible": {
+            "type": "boolean",
+            "description": "The latest count is far off the quantity at opening (tolerance 50 %); entering the same quantity twice confirms it. Also set on blind counts, which hide the quantity itself."
+          },
           "countedQty": {
             "type": "string",
             "nullable": true
@@ -60617,6 +60621,7 @@
           "locationCode",
           "addedOnScanner",
           "recountRequested",
+          "implausible",
           "entries"
         ]
       },
