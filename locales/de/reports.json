@@ -49,6 +49,23 @@
       },
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
+    "throughput": {
+      "title": "Durchlaufzeit",
+      "hint": "Fertig = letzte beendete Zeitbuchung des Auftrags. Annahme = abgeschlossene Annahme, sonst Anlage des Auftrags. Rechnung = erste finalisierte Rechnung.",
+      "columns": {
+        "period": "Zeitraum",
+        "completed": "Fertig gemeldet",
+        "leadTime": "Ø Annahme → Fertig",
+        "readyToInvoice": "Ø Fertig → Rechnung",
+        "order": "Auftrag",
+        "vehicle": "Fahrzeug",
+        "intake": "Annahme",
+        "ready": "Fertig",
+        "duration": "Durchlauf"
+      },
+      "longestTitle": "Längste Durchläufe",
+      "empty": "Keine fertiggemeldeten Aufträge im Zeitraum."
+    },
     "csv": {
       "headers": {
         "dataType": "Datentyp",

@@ -13,6 +13,7 @@ import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { dateDaysAgo, localIsoDate } from './workshop-kpi-format'
 import { KpiFilters, LaborPerformanceCard, PartsTurnoverCard, type KpiGroupBy } from './workshop-kpi-report-cards'
+import { ThroughputCard } from './workshop-kpi-throughput-card'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 type ReportsTranslate = TFunction<'reports'>
@@ -179,6 +180,7 @@ export default function WorkshopKpiReportsPage() {
       )}
       <UntilTodayNote meta={report.data?.meta} />
       <LaborPerformanceCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
+      <ThroughputCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>
   )

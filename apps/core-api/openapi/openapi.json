@@ -44131,6 +44131,92 @@
           "slow_movers"
         ]
       },
+      "WorkshopKpiThroughputPeriodDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "completed_orders": {
+            "type": "number",
+            "description": "Orders whose last labor entry ended in the period."
+          },
+          "avg_lead_time_hours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Average hours from completed check-in to last labor entry."
+          },
+          "avg_ready_to_invoice_hours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Average hours from last labor entry to first final invoice."
+          }
+        },
+        "required": [
+          "period",
+          "completed_orders",
+          "avg_lead_time_hours",
+          "avg_ready_to_invoice_hours"
+        ]
+      },
+      "WorkshopKpiLongestOrderDto": {
+        "type": "object",
+        "properties": {
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "vehicle_label": {
+            "type": "string"
+          },
+          "intake_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lead_time_hours": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workshop_order_id",
+          "order_number",
+          "vehicle_label",
+          "intake_at",
+          "completed_at",
+          "lead_time_hours"
+        ]
+      },
+      "WorkshopKpiThroughputDto": {
+        "type": "object",
+        "properties": {
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiThroughputPeriodDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/WorkshopKpiThroughputPeriodDto"
+          },
+          "longest_orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiLongestOrderDto"
+            }
+          }
+        },
+        "required": [
+          "periods",
+          "totals",
+          "longest_orders"
+        ]
+      },
       "WorkshopKpiReportResponseDto": {
         "type": "object",
         "properties": {
@@ -44148,13 +44234,17 @@
           },
           "parts_turnover": {
             "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+          },
+          "throughput": {
+            "$ref": "#/components/schemas/WorkshopKpiThroughputDto"
           }
         },
         "required": [
           "data",
           "meta",
           "totals",
-          "parts_turnover"
+          "parts_turnover",
+          "throughput"
         ]
       },
       "WorkshopMechanicFindingMediaDto": {

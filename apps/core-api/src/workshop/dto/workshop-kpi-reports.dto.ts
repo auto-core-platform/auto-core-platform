@@ -74,6 +74,44 @@ export class WorkshopKpiPartsTurnoverDto {
   slow_movers!: WorkshopKpiSlowMoverDto[];
 }
 
+export class WorkshopKpiThroughputPeriodDto {
+  @ApiProperty() period!: string;
+  @ApiProperty({
+    description: 'Orders whose last labor entry ended in the period.',
+  })
+  completed_orders!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Average hours from completed check-in to last labor entry.',
+  })
+  avg_lead_time_hours!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Average hours from last labor entry to first final invoice.',
+  })
+  avg_ready_to_invoice_hours!: string | null;
+}
+
+export class WorkshopKpiLongestOrderDto {
+  @ApiProperty() workshop_order_id!: string;
+  @ApiProperty() order_number!: string;
+  @ApiProperty() vehicle_label!: string;
+  @ApiProperty({ format: 'date-time' }) intake_at!: string;
+  @ApiProperty({ format: 'date-time' }) completed_at!: string;
+  @ApiProperty() lead_time_hours!: string;
+}
+
+export class WorkshopKpiThroughputDto {
+  @ApiProperty({ type: [WorkshopKpiThroughputPeriodDto] })
+  periods!: WorkshopKpiThroughputPeriodDto[];
+  @ApiProperty({ type: WorkshopKpiThroughputPeriodDto })
+  totals!: WorkshopKpiThroughputPeriodDto;
+  @ApiProperty({ type: [WorkshopKpiLongestOrderDto] })
+  longest_orders!: WorkshopKpiLongestOrderDto[];
+}
+
 export class WorkshopKpiReportMetaDto {
   @ApiProperty({ format: 'date' }) from!: string;
   @ApiProperty({ format: 'date' }) to!: string;
@@ -97,4 +135,6 @@ export class WorkshopKpiReportResponseDto {
   totals!: WorkshopKpiReportRowDto;
   @ApiProperty({ type: WorkshopKpiPartsTurnoverDto })
   parts_turnover!: WorkshopKpiPartsTurnoverDto;
+  @ApiProperty({ type: WorkshopKpiThroughputDto })
+  throughput!: WorkshopKpiThroughputDto;
 }

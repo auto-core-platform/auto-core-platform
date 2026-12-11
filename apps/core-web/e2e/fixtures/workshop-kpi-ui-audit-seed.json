@@ -74,6 +74,13 @@
       "average_net_revenue_per_order": "1943.83",
       "open_labor_entry_count": 0
     },
+    "throughput": {
+      "periods": [
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" }
+      ],
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" },
+      "longest_orders": []
+    },
     "parts_turnover": {
       "issued_cost": "0.00",
       "average_stock_value": "886.70",
@@ -237,6 +244,13 @@
       "average_net_revenue_per_order": "1515.20",
       "open_labor_entry_count": 0
     },
+    "throughput": {
+      "periods": [
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" }
+      ],
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" },
+      "longest_orders": []
+    },
     "parts_turnover": {
       "issued_cost": "0.00",
       "average_stock_value": "22310.52",
@@ -399,6 +413,13 @@
       "closed_orders": 27,
       "average_net_revenue_per_order": "2160.83",
       "open_labor_entry_count": 0
+    },
+    "throughput": {
+      "periods": [
+        { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" }
+      ],
+      "totals": { "period": "2026-11-07–2026-12-06", "completed_orders": 2, "avg_lead_time_hours": "30.00", "avg_ready_to_invoice_hours": "4.00" },
+      "longest_orders": []
     },
     "parts_turnover": {
       "issued_cost": "0.00",

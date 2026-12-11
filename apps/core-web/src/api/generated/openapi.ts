@@ -13303,11 +13303,36 @@ export interface components {
             unvalued_stock_item_count: number;
             slow_movers: components["schemas"]["WorkshopKpiSlowMoverDto"][];
         };
+        WorkshopKpiThroughputPeriodDto: {
+            period: string;
+            /** @description Orders whose last labor entry ended in the period. */
+            completed_orders: number;
+            /** @description Average hours from completed check-in to last labor entry. */
+            avg_lead_time_hours: string | null;
+            /** @description Average hours from last labor entry to first final invoice. */
+            avg_ready_to_invoice_hours: string | null;
+        };
+        WorkshopKpiLongestOrderDto: {
+            workshop_order_id: string;
+            order_number: string;
+            vehicle_label: string;
+            /** Format: date-time */
+            intake_at: string;
+            /** Format: date-time */
+            completed_at: string;
+            lead_time_hours: string;
+        };
+        WorkshopKpiThroughputDto: {
+            periods: components["schemas"]["WorkshopKpiThroughputPeriodDto"][];
+            totals: components["schemas"]["WorkshopKpiThroughputPeriodDto"];
+            longest_orders: components["schemas"]["WorkshopKpiLongestOrderDto"][];
+        };
         WorkshopKpiReportResponseDto: {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
             parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            throughput: components["schemas"]["WorkshopKpiThroughputDto"];
         };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */

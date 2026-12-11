@@ -1330,6 +1330,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
             groupBy: 'mechanic',
             unassigned_mechanic_count: 0,
           },
+          throughput: { periods: [], totals: { period: 'Gesamt', completed_orders: 0, avg_lead_time_hours: null, avg_ready_to_invoice_hours: null }, longest_orders: [] },
           parts_turnover: {
             issued_cost: '40.00',
             average_stock_value: '200.00',
