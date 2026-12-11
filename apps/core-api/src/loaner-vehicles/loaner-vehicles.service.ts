@@ -599,21 +599,7 @@ export class LoanerVehiclesService {
     if (dto.customerId) {
       await this.assertCustomerInTenant(tenantId, dto.customerId);
     }
-    const effectiveOrderId =
-      dto.workshopOrderId ?? existing.workshop_order_id ?? undefined;
-    if (
-      effectiveOrderId &&
-      (dto.workshopOrderId || dto.customerId !== undefined)
-    ) {
-      await this.assertWorkshopOrderInSite(
-        tenantId,
-        siteId,
-        effectiveOrderId,
-        dto.customerId ?? existing.customer_id,
-        // An already linked order stays valid for notes/date edits; only new links must be open.
-        !dto.workshopOrderId && existing.workshop_order_id === effectiveOrderId,
-      );
-    }
+    await this.assertUpdatedOrderLink(tenantId, siteId, existing, dto);
 
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
@@ -1515,6 +1501,25 @@ export class LoanerVehiclesService {
     if (!customer) {
       throw new NotFoundException(`Customer ${customerId} not found`);
     }
+  }
+
+  /** A new order link or a customer change must keep order and customer consistent. */
+  private async assertUpdatedOrderLink(
+    tenantId: string,
+    siteId: string,
+    existing: { customer_id: string; workshop_order_id: string | null },
+    dto: UpdateLoanerBookingDto,
+  ) {
+    const orderId = dto.workshopOrderId ?? existing.workshop_order_id;
+    if (!orderId || (!dto.workshopOrderId && !dto.customerId)) return;
+    await this.assertWorkshopOrderInSite(
+      tenantId,
+      siteId,
+      orderId,
+      dto.customerId ?? existing.customer_id,
+      // An already linked order stays valid for notes/date edits; only new links must be open.
+      !dto.workshopOrderId,
+    );
   }
 
   private async assertWorkshopOrderInSite(
