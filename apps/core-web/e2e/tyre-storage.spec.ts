@@ -353,6 +353,50 @@ test.describe('Reifenlager', () => {
     await testInfo.attach('aut-1130-re-einlagern-state-changed-stored-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  test('WHEN TS-000002 is opened THEN customer, plate, phone and order are links and the customer link opens the customer (AUT-2101)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...mockTyreSet,
+          number: 'TS-000002',
+          customerName: 'Markus Gruber',
+          vehiclePlate: 'G-482UA',
+          events: [{ id: 'ev-wo', eventType: 'CHECK_OUT', occurredAt: '2026-01-02T10:00:00Z', workshopOrderId: 'wo-1', note: null }],
+        }),
+      })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    const customerLink = page.getByRole('link', { name: 'Markus Gruber' })
+    await expect(customerLink).toHaveAttribute('href', '/customers/cust-1', { timeout: 20_000 })
+    await expect(page.getByRole('link', { name: 'G-482UA' })).toHaveAttribute('href', '/vehicles/veh-1')
+    await expect(page.getByRole('link', { name: mockTyreSet.customerPhone })).toHaveAttribute('href', `tel:${mockTyreSet.customerPhone}`)
+    await expect(page.getByRole('link', { name: DE_INVENTORY.tyreStorage.detail.openOrder })).toHaveAttribute('href', '/workshop/orders/wo-1')
+    expect((await customerLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('tyre-set-detail-linked-records-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+    await customerLink.click()
+    await expect(page).toHaveURL(/\/customers\/cust-1$/)
+    await testInfo.attach('tyre-set-detail-customer-opened-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('puts the Lagerung card above the wheels on phones and below the report on desktop', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const corePage = new AutoCorePage(page, 'Reifenlager')

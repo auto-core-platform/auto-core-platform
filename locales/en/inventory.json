@@ -724,6 +724,7 @@
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline",
+      "openOrder": "Open order",
       "recorded": {
         "title": "Recorded set data",
         "source": "From check-in/import, not measured",
