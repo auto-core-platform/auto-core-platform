@@ -24703,6 +24703,70 @@
         ]
       }
     },
+    "/api/tyre-sets/due-for-swap/reminders/preview": {
+      "post": {
+        "operationId": "TyreStorageController_previewSwapReminders",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyreSwapReminderRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSwapReminderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview the season-swap reminder: who is sendable, who is skipped and why (AUT-2100)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/due-for-swap/reminders": {
+      "post": {
+        "operationId": "TyreStorageController_sendSwapReminders",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyreSwapReminderRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSwapReminderSendResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mail the season-swap reminder with booking link to customers with consent (AUT-2100)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/prepare": {
       "get": {
         "operationId": "TyreStorageController_prepareList",
@@ -63700,6 +63764,12 @@
             "type": "string",
             "nullable": true
           },
+          "swapRemindedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the season-swap reminder was last mailed (AUT-2100)."
+          },
           "binLabel": {
             "type": "string",
             "nullable": true
@@ -63779,6 +63849,114 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "TyreSwapReminderRequestDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetIds": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "tyreSetIds"
+        ]
+      },
+      "TyreSwapReminderSkippedDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_EMAIL",
+              "NO_CONSENT",
+              "NOT_AVAILABLE",
+              "SELLER_INCOMPLETE"
+            ]
+          }
+        },
+        "required": [
+          "tyreSetId",
+          "reason"
+        ]
+      },
+      "TyreSwapReminderSampleDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text"
+        ]
+      },
+      "TyreSwapReminderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "sendableIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSwapReminderSkippedDto"
+            }
+          },
+          "sample": {
+            "nullable": true,
+            "description": "The message of the first sendable set; null when none is.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSwapReminderSampleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sendableIds",
+          "skipped",
+          "sample"
+        ]
+      },
+      "TyreSwapReminderSendResponseDto": {
+        "type": "object",
+        "properties": {
+          "sentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSwapReminderSkippedDto"
+            }
+          }
+        },
+        "required": [
+          "sentIds",
+          "skipped"
         ]
       },
       "TyrePrepareItemDto": {

@@ -127,6 +127,37 @@ export function useDueTyreSets(enabled = true) {
   })
 }
 
+export type TyreSwapReminderPreview = components['schemas']['TyreSwapReminderPreviewResponseDto']
+export type TyreSwapReminderSendResult = components['schemas']['TyreSwapReminderSendResponseDto']
+
+async function postSwapReminders<T>(path: 'reminders/preview' | 'reminders', tyreSetIds: string[]): Promise<T> {
+  const response = await fetchWithAuth(`/api/tyre-sets/due-for-swap/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tyreSetIds } satisfies components['schemas']['TyreSwapReminderRequestDto']),
+  })
+  if (!response.ok) {
+    await throwHttpError(response, 'Failed to process tyre swap reminders')
+  }
+  return response.json() as Promise<T>
+}
+
+/** Who would be mailed for these due sets and who is skipped (no write). */
+export function usePreviewTyreSwapReminders() {
+  return useMutation({
+    mutationFn: (tyreSetIds: string[]) => postSwapReminders<TyreSwapReminderPreview>('reminders/preview', tyreSetIds),
+  })
+}
+
+/** Mails the season-swap reminder to the due sets' customers with consent (AUT-2100). */
+export function useSendTyreSwapReminders() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (tyreSetIds: string[]) => postSwapReminders<TyreSwapReminderSendResult>('reminders', tyreSetIds),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all }),
+  })
+}
+
 export function useCreateTyreSet() {
   const queryClient = useQueryClient()
   return useMutation({

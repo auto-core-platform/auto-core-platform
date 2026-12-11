@@ -21,6 +21,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateSent: 'customer.estimate_sent',
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
   orderReady: 'customer.order_ready',
+  tyreSwapReminder: 'customer.tyre_swap_reminder',
 } as const;
 
 /** The recipient and sender details every customer message shares. */
@@ -56,6 +57,13 @@ export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
 export interface OrderReadyInput extends CustomerMessageContext {
   orderNumber: string;
   vehicleLabel: string;
+}
+
+export interface TyreSwapReminderInput extends CustomerMessageContext {
+  tyreSetLabel: string;
+  vehiclePlate: string | null;
+  /** Online booking page of the site; without it the message offers a phone appointment. */
+  bookingUrl: string | null;
 }
 
 function resolveDocumentLocale(input: CustomerMessageContext): DisplayLanguage {
@@ -126,6 +134,56 @@ export function renderOrderReadyEmail(input: OrderReadyInput): EmailDraft {
       t('customer.orderReady.footer', { orderNumber }),
     ],
   });
+}
+
+export function renderTyreSwapReminderEmail(
+  input: TyreSwapReminderInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const setLabel = requiredText('tyreSetLabel', input.tyreSetLabel);
+  const plate = input.vehiclePlate?.trim() ?? '';
+  const bookingUrl = input.bookingUrl
+    ? requiredBookingUrl('bookingUrl', input.bookingUrl)
+    : null;
+  return draft(input, CUSTOMER_TEMPLATE_IDS.tyreSwapReminder, documentLocale, {
+    subject: t('customer.tyreSwapReminder.subject', { setLabel }),
+    paragraphs: [
+      plate === ''
+        ? t('customer.tyreSwapReminder.bodyNoPlate', { setLabel })
+        : t('customer.tyreSwapReminder.body', {
+            setLabel,
+            plate: requiredText('vehiclePlate', plate),
+          }),
+      bookingUrl
+        ? t('customer.tyreSwapReminder.booking', { bookingUrl })
+        : t('customer.tyreSwapReminder.call', {
+            contactSentence: t('shared.contactSentence'),
+          }),
+    ],
+  });
+}
+
+/** The booking page link: an absolute http(s) URL without credentials or spaces (http only for local setups). */
+function requiredBookingUrl(name: string, value: string): string {
+  const message = `Customer message field ${name} must be an absolute http(s) URL without spaces or credentials`;
+  if (/\s/.test(value) || !isSingleLineText(value)) {
+    throw new Error(message);
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(message);
+  }
+  if (
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    url.username !== '' ||
+    url.password !== ''
+  ) {
+    throw new Error(message);
+  }
+  return url.href;
 }
 
 /**

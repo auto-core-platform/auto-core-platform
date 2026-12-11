@@ -20,6 +20,13 @@
       "subject": "{{orderNumber}}",
       "body": "the work on your vehicle {{vehicleLabel}} is complete. You may pick up your vehicle from us.",
       "footer": "This email relates to your order no. {{orderNumber}}."
+    },
+    "tyreSwapReminder": {
+      "subject": "Reminder: tyre change for {{setLabel}}",
+      "body": "Your tyre set {{setLabel}} (plate {{plate}}) stored with us is due for its seasonal change soon.",
+      "bodyNoPlate": "Your tyre set {{setLabel}} stored with us is due for its seasonal change soon.",
+      "booking": "Book your tyre change appointment online: {{bookingUrl}}",
+      "call": "We are also happy to arrange your tyre change appointment by phone. {{contactSentence}}"
     }
   },
   "landingDemo": {
