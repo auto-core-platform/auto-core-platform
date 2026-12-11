@@ -17,12 +17,16 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
 import { TyreSetFormDialog } from './TyreSetFormDialog'
+import { TyreSwapAction } from './TyreSwapAction'
+import type { SwapOrder } from './use-tyre-swap'
 
 type Props = {
   vehicleId?: string
   customerId?: string
   readOnly?: boolean
   as?: 'h2' | 'h3'
+  /** Work order of the Räderwechsel; set only while the order is open. */
+  swapOrder?: SwapOrder
 }
 
 function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: boolean; setEditSet: (set: TyreSet) => void }) {
@@ -86,7 +90,7 @@ function SummaryDialogs({ createOpen, setCreateOpen, editSet, setEditSet, custom
   )
 }
 
-export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3' }: Props) {
+export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3', swapOrder }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
@@ -111,6 +115,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
     <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
         <Heading className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</Heading>
+        <TyreSwapAction order={swapOrder} sets={sets} allowed={canCreate} />
         {resolvedCustomerId && !readOnly && canCreate ? (
           <Button
             type="button"

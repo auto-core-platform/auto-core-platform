@@ -913,6 +913,20 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "swap": {
+      "title": "Wheel swap",
+      "open": "Wheel swap",
+      "outgoing": "Set to hand out",
+      "incoming": "Removed set",
+      "newSet": "New set",
+      "season": "Season",
+      "label": "Name",
+      "bin": "Bin",
+      "submit": "Book wheel swap",
+      "success": "Wheel swap booked",
+      "failed": "Wheel swap failed",
+      "partial": "Check-out booked. Check-in still pending."
     }
   },
   "unit": {
