@@ -8,19 +8,38 @@ type RuleScope = Pick<
 const toNumber = (value: number | string | null | undefined): number | null =>
   value == null ? null : Number(value)
 
+const sameScope = (earlierId: number | null | undefined, laterId: number | null | undefined) =>
+  earlierId == null || earlierId === laterId
+
+const minCovers = (earlier: number | null, later: number | null) =>
+  earlier == null || (later != null && later >= earlier)
+
+const maxCovers = (earlier: number | null, later: number | null) =>
+  earlier == null || (later != null && later <= earlier)
+
 /** True when every cost the later rule can match is already matched by the earlier one (cost_min <= cost < cost_max). */
 function covers(earlier: RuleScope, later: RuleScope): boolean {
-  if (earlier.brand_id != null && earlier.brand_id !== later.brand_id) return false
-  if (earlier.revenue_group_id != null && earlier.revenue_group_id !== later.revenue_group_id) {
-    return false
-  }
-  const earlierMin = toNumber(earlier.cost_min)
-  const earlierMax = toNumber(earlier.cost_max)
-  const laterMin = toNumber(later.cost_min)
-  const laterMax = toNumber(later.cost_max)
-  if (earlierMin != null && (laterMin == null || laterMin < earlierMin)) return false
-  if (earlierMax != null && (laterMax == null || laterMax > earlierMax)) return false
-  return true
+  return (
+    sameScope(earlier.brand_id, later.brand_id) &&
+    sameScope(earlier.revenue_group_id, later.revenue_group_id) &&
+    minCovers(toNumber(earlier.cost_min), toNumber(later.cost_min)) &&
+    maxCovers(toNumber(earlier.cost_max), toNumber(later.cost_max))
+  )
+}
+
+/** A range with min >= max (upper bound exclusive) matches nothing. */
+export function isEmptyCostRange(min: number | null, max: number | null): boolean {
+  return min != null && max != null && min >= max
+}
+
+/** Only a new or changed priority has to be unique; legacy duplicates stay editable. */
+export function isPriorityTaken(
+  rules: readonly Pick<MarginRule, 'id' | 'priority'>[],
+  priority: number,
+  editing: Pick<MarginRule, 'id' | 'priority'> | null,
+): boolean {
+  if (editing && editing.priority === priority) return false
+  return rules.some((r) => r.priority === priority && r.id !== editing?.id)
 }
 
 /**
@@ -52,4 +71,9 @@ export function findDuplicatePriorities(rules: readonly Pick<MarginRule, 'priori
     seen.add(priority)
   }
   return duplicates
+}
+
+/** Default priority of a new rule: the next free step of 10 behind the highest one. */
+export function nextFreePriority(rules: readonly Pick<MarginRule, 'priority'>[]): number {
+  return rules.length > 0 ? Math.max(...rules.map((r) => r.priority)) + 10 : 0
 }

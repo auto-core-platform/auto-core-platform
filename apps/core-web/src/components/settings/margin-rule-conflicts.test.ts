@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MarginRule } from '@/api/types'
-import { findDuplicatePriorities, findShadowedRules } from './margin-rule-conflicts'
+import {
+  findDuplicatePriorities,
+  findShadowedRules,
+  isEmptyCostRange,
+  isPriorityTaken,
+  nextFreePriority,
+} from './margin-rule-conflicts'
 
 const rule = (over: Partial<MarginRule> & Pick<MarginRule, 'id' | 'name' | 'priority'>): MarginRule =>
   ({
@@ -60,5 +66,32 @@ describe('findDuplicatePriorities', () => {
     expect(findDuplicatePriorities([{ priority: 10 }, { priority: 5 }, { priority: 10 }])).toEqual(
       new Set([10]),
     )
+  })
+})
+
+describe('isEmptyCostRange / isPriorityTaken', () => {
+  it('flags min >= max only when both bounds are set', () => {
+    expect(isEmptyCostRange(10, 10)).toBe(true)
+    expect(isEmptyCostRange(100, 50)).toBe(true)
+    expect(isEmptyCostRange(0, 10)).toBe(false)
+    expect(isEmptyCostRange(null, 10)).toBe(false)
+  })
+
+  it('checks uniqueness only for a new or changed priority', () => {
+    const list = [
+      { id: 'a', priority: 10 },
+      { id: 'b', priority: 10 },
+    ]
+    expect(isPriorityTaken(list, 10, null)).toBe(true)
+    expect(isPriorityTaken(list, 10, list[0])).toBe(false)
+    expect(isPriorityTaken(list, 10, { id: 'a', priority: 5 })).toBe(true)
+    expect(isPriorityTaken(list, 7, null)).toBe(false)
+  })
+})
+
+describe('nextFreePriority', () => {
+  it('starts at 0 and then continues in steps of 10', () => {
+    expect(nextFreePriority([])).toBe(0)
+    expect(nextFreePriority([{ priority: 10 }, { priority: 25 }])).toBe(35)
   })
 })

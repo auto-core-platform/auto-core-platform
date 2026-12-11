@@ -63,7 +63,13 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatPercent } from '@/lib/format'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
-import { findDuplicatePriorities, findShadowedRules } from '@/components/settings/margin-rule-conflicts'
+import {
+  findDuplicatePriorities,
+  findShadowedRules,
+  isEmptyCostRange,
+  nextFreePriority,
+  isPriorityTaken,
+} from '@/components/settings/margin-rule-conflicts'
 
 const ROUNDING_STRATEGIES: readonly MarginRoundingStrategy[] = [
   'NONE',
@@ -118,6 +124,46 @@ function EvaluationRuleInfo() {
   )
 }
 
+function RuleConflictNotes({
+  rule,
+  shadowedRules,
+  duplicatePriorities,
+}: {
+  rule: MarginRule
+  shadowedRules: ReadonlyMap<string, MarginRule>
+  duplicatePriorities: ReadonlySet<number>
+}) {
+  const { t } = useTranslation('settings')
+  const shadowedBy = shadowedRules.get(rule.id)?.name
+  const sharedPriority = duplicatePriorities.has(rule.priority)
+  return (
+    <>
+      {shadowedBy !== undefined && (
+        <p className="text-xs font-normal text-destructive" data-testid="margin-rule-shadowed">
+          {t('marginRules.conflict.shadowed', { name: shadowedBy })}
+        </p>
+      )}
+      {sharedPriority && (
+        <p className="text-xs font-normal text-warning" data-testid="margin-rule-shared-priority">
+          {t('marginRules.conflict.sharedPriority')}
+        </p>
+      )}
+    </>
+  )
+}
+
+const describedBy = (show: boolean, id: string) => (show ? id : undefined)
+
+function PriorityTakenError({ show, priority }: { show: boolean; priority: number }) {
+  const { t } = useTranslation('settings')
+  if (!show) return null
+  return (
+    <p id="rule-priority-error" role="alert" className="text-sm text-destructive">
+      {t('marginRules.form.priorityTaken', { priority })}
+    </p>
+  )
+}
+
 export function MarginRulesTab() {
   const { t } = useTranslation(['settings', 'common'])
   const { data: rules = [], isLoading: isLoadingRules } = useMarginRules()
@@ -159,8 +205,7 @@ export function MarginRulesTab() {
 
   const openCreateDialog = () => {
     setEditingRule(null)
-    const nextFreePriority = rules.length > 0 ? Math.max(...rules.map((r) => r.priority)) + 10 : 0
-    setFormData({ ...DEFAULT_FORM_DATA, priority: nextFreePriority })
+    setFormData({ ...DEFAULT_FORM_DATA, priority: nextFreePriority(rules) })
     setMarkupError(false)
     setPriorityError(false)
     setDialogOpen(true)
@@ -203,17 +248,12 @@ export function MarginRulesTab() {
       return
     }
 
-    if (
-      formData.cost_min != null &&
-      formData.cost_max != null &&
-      formData.cost_min >= formData.cost_max
-    ) {
+    if (isEmptyCostRange(formData.cost_min, formData.cost_max)) {
       toast.error(t('marginRules.toast.costRangeInvalid'))
       return
     }
 
-    const priorityChanged = !editingRule || formData.priority !== editingRule.priority
-    if (priorityChanged && rules.some((r) => r.priority === formData.priority && r.id !== editingRule?.id)) {
+    if (isPriorityTaken(rules, formData.priority, editingRule)) {
       setPriorityError(true)
       return
     }
@@ -396,18 +436,11 @@ export function MarginRulesTab() {
                       <TableCell className="font-mono font-medium">{rule.priority}</TableCell>
                       <TableCell className="font-medium">
                         {rule.name}
-                        {shadowedRules.has(rule.id) ? (
-                          <p className="text-xs font-normal text-destructive" data-testid="margin-rule-shadowed">
-                            {t('marginRules.conflict.shadowed', {
-                              name: shadowedRules.get(rule.id)?.name ?? '',
-                            })}
-                          </p>
-                        ) : null}
-                        {duplicatePriorities.has(rule.priority) ? (
-                          <p className="text-xs font-normal text-warning" data-testid="margin-rule-shared-priority">
-                            {t('marginRules.conflict.sharedPriority')}
-                          </p>
-                        ) : null}
+                        <RuleConflictNotes
+                          rule={rule}
+                          shadowedRules={shadowedRules}
+                          duplicatePriorities={duplicatePriorities}
+                        />
                       </TableCell>
                       <TableCell>{rule.brand?.name || '—'}</TableCell>
                       <TableCell>{rule.revenue_group?.name || '—'}</TableCell>
@@ -487,13 +520,9 @@ export function MarginRulesTab() {
                     setFormData((prev) => ({ ...prev, priority: Number(e.target.value) || 0 }))
                   }}
                   aria-invalid={priorityError}
-                  aria-describedby={priorityError ? 'rule-priority-error' : undefined}
+                  aria-describedby={describedBy(priorityError, 'rule-priority-error')}
                 />
-                {priorityError ? (
-                  <p id="rule-priority-error" role="alert" className="text-sm text-destructive">
-                    {t('marginRules.form.priorityTaken', { priority: formData.priority })}
-                  </p>
-                ) : null}
+                <PriorityTakenError show={priorityError} priority={formData.priority} />
               </div>
 
               <div className="space-y-2">
