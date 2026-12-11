@@ -83,7 +83,7 @@ export function PlannerQuickRegister({ searchTerm, onCreated, onExisting }: Plan
         </div>
       </div>
       {duplicates.length > 0 && (
-        <Alert className="border-warning/30 bg-warning/10 text-warning" data-testid="planner-quick-register-duplicate">
+        <Alert data-testid="planner-quick-register-duplicate">
           <AlertTitle>{t('planner.quickRegister.duplicateTitle')}</AlertTitle>
           <AlertDescription>{duplicates.join(', ')}</AlertDescription>
         </Alert>
