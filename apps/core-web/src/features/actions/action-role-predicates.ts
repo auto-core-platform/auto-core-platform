@@ -129,6 +129,11 @@ export function canOpenEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.read')
 }
 
+/** Mirrors the backend `workshop.ready_email.resend` permission, which guards the ready notice actions (AUT-2028). */
+export function canActOnReadyEmail(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.ready_email.resend')
+}
+
 /** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */
 export function canFollowUpEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.send')

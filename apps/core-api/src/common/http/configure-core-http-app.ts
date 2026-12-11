@@ -4,6 +4,7 @@ import {
   GlobalExceptionFilter,
 } from '../index.js';
 import { HttpLoggingInterceptor } from '../logging/index.js';
+import { configureLoanerProtocolBodyParser } from './loaner-protocol-body-parser.js';
 import { configureHttpSecurity } from './http-security.js';
 
 export function configureCoreHttpApp(
@@ -17,6 +18,7 @@ export function configureCoreHttpApp(
   },
 ): void {
   app.setGlobalPrefix('api');
+  configureLoanerProtocolBodyParser(app);
   app.useGlobalPipes(...createGlobalValidationPipes());
   app.useGlobalFilters(new GlobalExceptionFilter());
   app.useGlobalInterceptors(

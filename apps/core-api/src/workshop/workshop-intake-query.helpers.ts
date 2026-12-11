@@ -12,6 +12,7 @@ import {
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import { phoneWhere } from '../customer/customer-search-where.js';
@@ -216,6 +217,7 @@ export function buildWorkshopOrderFindAllWhere(
     return { tenant_id: tenantId, site_id: siteId };
   }
 
+  const plateNormalized = normalizePlate(query);
   const terms = splitSearchTerms(query);
   const digitsPhone = phoneWhere(query);
 
@@ -247,11 +249,54 @@ export function buildWorkshopOrderFindAllWhere(
             { make: { contains: query, mode: 'insensitive' } },
             { model: { contains: query, mode: 'insensitive' } },
             { plate: { contains: query, mode: 'insensitive' } },
+            // "W3301UA", "w 3301 ua", "W-3301-UA" all hit the stored "W-3301UA".
+            ...(plateNormalized
+              ? [{ plate_normalized: { contains: plateNormalized } }]
+              : []),
             { vin: { contains: query, mode: 'insensitive' } },
           ],
         },
       },
+      partLineSearchWhere(query),
     ],
+  };
+}
+
+/** AUT-2050: part number (separators ignored) or description of an open part line of the order. */
+function partLineSearchWhere(query: string): Prisma.WorkshopOrderWhereInput {
+  const normalized = normalizeIdentifier(query);
+  return {
+    tasks: {
+      some: {
+        line_items: {
+          some: {
+            type: 'PART',
+            OR: [
+              { part_execution_status: null },
+              { part_execution_status: { in: ['REQUESTED', 'PENDING_PICK'] } },
+            ],
+            AND: [
+              {
+                OR: [
+                  { description: { contains: query, mode: 'insensitive' } },
+                  { item_no: { contains: query, mode: 'insensitive' } },
+                  ...(normalized
+                    ? [
+                        {
+                          item_no_search: {
+                            contains: normalized,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ],
+          },
+        },
+      },
+    },
   };
 }
 

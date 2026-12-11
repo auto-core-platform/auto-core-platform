@@ -40,6 +40,7 @@ describe('Loaner vehicles (e2e)', () => {
   let advisorToken: string;
   let salesToken: string;
   let mechanicToken: string;
+  let mechanicUserId: string;
   let siteId: string;
   let customerId: string;
   let loanerVehicleId: string;
@@ -201,6 +202,7 @@ describe('Loaner vehicles (e2e)', () => {
           email: `loaner-mech-${Date.now()}@test.local`,
         },
       });
+      mechanicUserId = mechanicUser.id;
       await seedTestTenantMember(basePrisma, {
         tenantId: tenant.tenantId,
         userId: mechanicUser.id,
@@ -488,6 +490,199 @@ describe('Loaner vehicles (e2e)', () => {
       odometerOut: 20000,
       confirmOdometerJump: true,
     }).expect(201);
+  });
+
+  describe('known damages of the loaner (AUT-2014)', () => {
+    const photoDataUrl = `data:image/jpeg;base64,${Buffer.alloc(200_000, 7).toString('base64')}`;
+
+    async function returnWithDamage() {
+      const booking = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ odometerOut: 100, fuelOut: 80, driverLicenceChecked: true })
+        .expect(201);
+      const returned = await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerIn: 150,
+          fuelIn: 60,
+          newDamages: [
+            {
+              zone: 'REAR_RIGHT',
+              note: 'Kratzer Stoßstange hinten rechts',
+              photoDataUrl,
+            },
+          ],
+        })
+        .expect(201);
+      return { booking, returned };
+    }
+
+    it('stores a realistic 200 KB photo with the return and lists it without the photo', async () => {
+      const { booking, returned } = await returnWithDamage();
+      expect(returned.body.newDamageCount).toBe(1);
+
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toHaveLength(1);
+      expect(list.body.data[0]).toMatchObject({
+        loanerVehicleId,
+        bookingId: booking.id,
+        phase: 'RETURN',
+        zone: 'REAR_RIGHT',
+        note: 'Kratzer Stoßstange hinten rechts',
+        hasPhoto: true,
+      });
+      expect(list.body.data[0]).not.toHaveProperty('photoDataUrl');
+
+      const photo = await request(app.getHttpServer())
+        .get(
+          `/api/workshop/loaner-vehicles/${loanerVehicleId}/damages/${list.body.data[0].id}/photo`,
+        )
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(photo.body.photoDataUrl).toBe(photoDataUrl);
+
+      await expect(
+        prisma.loanerVehicleDamage.count({
+          where: { tenant_id: tenant.tenantId, loaner_vehicle_id: loanerVehicleId },
+        }),
+      ).resolves.toBe(1);
+    });
+
+    it('accepts a repair order for the loaner vehicle of the returned booking (damage follow-up)', async () => {
+      const { booking } = await returnWithDamage();
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { id: loanerVehicleId },
+        select: { vehicle_id: true },
+      });
+      const order = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          vehicleId: fleet.vehicle_id,
+          customerId,
+          odometer: 150,
+          fuelLevel: 60,
+          reportedIssue: 'Hinten rechts: Kratzer Stoßstange hinten rechts',
+        })
+        .expect(201);
+      expect(order.body.purpose).toBe('CUSTOMER_REPAIR');
+      expect(booking.id).toBeDefined();
+    });
+
+    it('records damage found at hand-over with phase HANDOVER', async () => {
+      const booking = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerOut: 100,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
+        })
+        .expect(201);
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toEqual([
+        expect.objectContaining({ phase: 'HANDOVER', zone: 'ROOF', hasPhoto: false }),
+      ]);
+    });
+
+    it.each(['advisor', 'sales', 'mechanic'] as const)(
+      'serves the damage list to %s',
+      async (who) => {
+        const token = {
+          advisor: advisorToken,
+          sales: salesToken,
+          mechanic: mechanicToken,
+        }[who];
+        if (who === 'mechanic') {
+          // Reading needs an active site; the shared mechanic fixture has none.
+          await prisma.siteMembership.create({
+            data: {
+              tenant_id: tenant.tenantId,
+              user_id: mechanicUserId,
+              site_id: siteId,
+              is_active: true,
+            },
+          });
+          await basePrisma.user.update({
+            where: { id: mechanicUserId },
+            data: { active_site_id: siteId },
+          });
+        }
+        const response = await request(app.getHttpServer())
+          .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(response.body.data).toEqual([]);
+      },
+    );
+
+    it('rejects an unauthenticated caller', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .expect(401);
+    });
+
+    it('returns 404 for the damage list and photo from another site context', async () => {
+      await returnWithDamage();
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const damageId = list.body.data[0].id as string;
+      await runWithTenantContext(tenant.tenantId, async () => {
+        await basePrisma.user.update({
+          where: { id: adminUserId },
+          data: { active_site_id: otherSiteId },
+        });
+      });
+      try {
+        await request(app.getHttpServer())
+          .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+        await request(app.getHttpServer())
+          .get(
+            `/api/workshop/loaner-vehicles/${loanerVehicleId}/damages/${damageId}/photo`,
+          )
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+      } finally {
+        await runWithTenantContext(tenant.tenantId, async () => {
+          await basePrisma.user.update({
+            where: { id: adminUserId },
+            data: { active_site_id: siteId },
+          });
+        });
+      }
+    });
+
+    it('rejects a damage list over the per-protocol maximum', async () => {
+      const booking = await createReservedBooking();
+      await request(app.getHttpServer())
+        .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          odometerOut: 100,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          newDamages: Array.from({ length: 5 }, () => ({
+            zone: 'ROOF',
+            note: 'Delle',
+          })),
+        })
+        .expect(400);
+    });
   });
 
   it('allows SALES write with and without an advisor employee and blocks MECHANIC', async () => {

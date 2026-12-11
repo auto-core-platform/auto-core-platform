@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
+import { formatPickLocation, getPickLineReason, sortLinesByLocation } from './pick-availability'
+
+const entry = (overrides: Partial<WorkshopPickAvailabilityLine> = {}): WorkshopPickAvailabilityLine => ({
+  workshopTaskLineItemId: 'l1',
+  remaining: '2',
+  shortage: '0',
+  reserved: '0',
+  available: '0',
+  location: null,
+  ...overrides,
+})
+
+describe('getPickLineReason', () => {
+  it('is null when the line is covered or unknown', () => {
+    expect(getPickLineReason(undefined)).toBeNull()
+    expect(getPickLineReason(entry())).toBeNull()
+  })
+  it('names no stock when nothing is reserved or free', () => {
+    expect(getPickLineReason(entry({ shortage: '2' }))).toBe('noStock')
+  })
+  it('names partial stock when some quantity exists', () => {
+    expect(getPickLineReason(entry({ shortage: '1', available: '1' }))).toBe('partialStock')
+    expect(getPickLineReason(entry({ shortage: '1', reserved: '1' }))).toBe('partialStock')
+  })
+})
+
+describe('formatPickLocation', () => {
+  it('joins warehouse and bin, falls back to the bin name, null without bin', () => {
+    expect(formatPickLocation({ id: 'a', code: 'A', name: 'Fach 01', parentName: 'Regal A' })).toBe('Regal A · Fach 01')
+    expect(formatPickLocation({ id: 'a', code: 'A', name: 'Fach 01', parentName: null })).toBe('Fach 01')
+    expect(formatPickLocation(null)).toBeNull()
+  })
+})
+
+describe('sortLinesByLocation', () => {
+  it('orders by bin with numeric awareness and puts lines without bin last', () => {
+    const loc = (name: string) => ({ id: name, code: name, name, parentName: null })
+    const availability = new Map([
+      ['l1', entry({ workshopTaskLineItemId: 'l1', location: loc('Fach 10') })],
+      ['l2', entry({ workshopTaskLineItemId: 'l2', location: null })],
+      ['l3', entry({ workshopTaskLineItemId: 'l3', location: loc('Fach 2') })],
+    ])
+    const lines = [{ workshopTaskLineItemId: 'l1' }, { workshopTaskLineItemId: 'l2' }, { workshopTaskLineItemId: 'l3' }]
+    expect(sortLinesByLocation(lines, availability).map((l) => l.workshopTaskLineItemId)).toEqual(['l3', 'l1', 'l2'])
+    expect(lines.map((l) => l.workshopTaskLineItemId)).toEqual(['l1', 'l2', 'l3'])
+  })
+})
