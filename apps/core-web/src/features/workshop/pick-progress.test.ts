@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
 import { workshopKeys } from '@/api/workshop'
-import { getPickProgress, selectPickQueueOrders, withoutPickProgressFilter } from './pick-progress'
+import { getPickStagingProgress, selectPickQueueOrders, withoutPickProgressFilter } from './pick-progress'
 
 function orderWith(statuses: Array<string | null>): WorkshopOrder {
   return {
@@ -26,14 +26,14 @@ function orderWith(statuses: Array<string | null>): WorkshopOrder {
   } as unknown as WorkshopOrder
 }
 
-describe('getPickProgress', () => {
+describe('getPickStagingProgress', () => {
   it.each([
     ['open when no line is staged', ['PENDING_PICK', null], { done: 0, total: 2, state: 'open' }],
     ['partial when some lines are staged', ['STAGED', 'PENDING_PICK'], { done: 1, total: 2, state: 'partial' }],
     ['ready when every line is staged or consumed', ['STAGED', 'CONSUMED'], { done: 2, total: 2, state: 'ready' }],
     ['ignoring cancelled lines', ['STAGED', 'CANCELLED'], { done: 1, total: 1, state: 'ready' }],
   ])('is %s', (_name, statuses, expected) => {
-    expect(getPickProgress(orderWith(statuses))).toEqual(expected)
+    expect(getPickStagingProgress(orderWith(statuses))).toEqual(expected)
   })
 })
 

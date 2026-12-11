@@ -264,7 +264,7 @@ describe("useWorkshopPickList", () => {
   });
 
   // AUT-988: the pick-list sort counted free-text PART lines, so rows sorted by numbers they did not show.
-  it.each(["partLines", "requiredQty"])(
+  it.each(["partLines", "pickProgress"])(
     "sorts by %s using only catalog-backed PART lines",
     async (sortField) => {
       const partLine = (id: string, catalogItemId: string | null, qty: number) => ({
@@ -335,6 +335,55 @@ describe("useWorkshopPickList", () => {
       ]);
     },
   );
+
+  // AUT-2049: default order is urgency, not newest first.
+  it("sorts the pick list by urgency by default: running first, then earliest start, no start last", async () => {
+    const withPart = (id: string, overrides: Partial<WorkshopOrder>) =>
+      createWorkshopOrder({
+        id,
+        tasks: [
+          {
+            id: `${id}-task`,
+            title: "Service",
+            lineItemsVersion: 0,
+            status: "IN_PROGRESS",
+            done: false,
+            lineItems: [
+              { id: `${id}-l`, type: "PART" as const, catalogItemId: "c", itemNo: "P", description: "P", qty: 1, unitPrice: 1 },
+            ],
+          },
+        ],
+        ...overrides,
+      });
+    vi.mocked(fetchWithAuth).mockResolvedValueOnce(
+      createJsonResponse({
+        data: [
+          withPart("no-start-new", { createdAt: "2026-04-20T00:00:00.000Z" }),
+          withPart("later", { scheduled_start_at: "2026-05-02T08:00:00.000Z", createdAt: "2026-04-19T00:00:00.000Z" }),
+          withPart("sooner", { scheduled_start_at: "2026-05-01T08:00:00.000Z", createdAt: "2026-04-21T00:00:00.000Z" }),
+          withPart("running", { status: "IN_PROGRESS", scheduled_start_at: "2026-05-09T08:00:00.000Z" }),
+        ],
+        meta: { total: 4, page: 1, pageSize: 100, pageCount: 1 },
+      }),
+    );
+    const queryClient = createQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => useWorkshopPickList({ page: 1, pageSize: 25, filters: [] }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(result.current.data?.data.map((order) => order.id)).toEqual([
+      "running",
+      "sooner",
+      "later",
+      "no-start-new",
+    ]);
+  });
 
   it("surfaces backend error messages when creating workshop orders", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(

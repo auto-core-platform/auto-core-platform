@@ -1,9 +1,9 @@
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { formatDate, formatNumber } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { ArrowRight, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -13,11 +13,11 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
 import {
   getWorkshopCustomerDisplayName,
-  getOpenPickPartLines,
-  getTotalRequiredQuantity,
+  getPickNeededFrom,
+  getPickProgress,
 } from '@/features/workshop/pick-utils'
 import { PickQueueProgressCell } from '@/features/workshop/components/PickQueueProgressCell'
-import { getPickProgress, PICK_PROGRESS_FILTER_FIELD, type PickProgress } from '@/features/workshop/pick-progress'
+import { getPickStagingProgress, PICK_PROGRESS_FILTER_FIELD, type PickStagingProgress } from '@/features/workshop/pick-progress'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
@@ -26,18 +26,24 @@ interface WorkshopPickQueueRow {
   orderNo: string
   customer: string
   vehicle: string
-  openedAt: string
-  progress: PickProgress
+  plate: string
+  mechanic: string
+  neededFrom: string | null
+  stagingProgress: PickStagingProgress
   stagingLocationId: string | null
-  partLines: number
-  requiredQty: number
+  pickProgress: { open: number; total: number }
 }
 
-function formatQuantity(value: number) {
-  return formatNumber(value, {
-    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-  })
+/** Card rows have no column header: the label is a CSS pseudo-element (card mode only), not text in the table cell. */
+function CardValue({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span
+      data-label={label}
+      className='in-data-[table-list=true]:before:block in-data-[table-list=true]:before:text-muted-foreground in-data-[table-list=true]:before:content-[attr(data-label)]'
+    >
+      {children}
+    </span>
+  )
 }
 
 export default function WorkshopPickList() {
@@ -56,17 +62,17 @@ export default function WorkshopPickList() {
   const rows = useMemo<WorkshopPickQueueRow[]>(() => {
     const source = responseData?.data ?? []
     return source.map((order) => {
-      const requiredPartLines = getOpenPickPartLines(order)
       return {
         id: order.id,
         orderNo: order.order_number ?? order.id,
         customer: getWorkshopCustomerDisplayName(order),
         vehicle: `${formatVehicleLabel(order.vehicle)}`,
-        openedAt: formatDate(order.createdAt),
-        progress: getPickProgress(order),
+        plate: order.vehicle.plate ?? '',
+        mechanic: order.mechanic_name ?? '',
+        neededFrom: getPickNeededFrom(order),
+        stagingProgress: getPickStagingProgress(order),
         stagingLocationId: order.stagingLocationId ?? null,
-        partLines: requiredPartLines.length,
-        requiredQty: getTotalRequiredQuantity(requiredPartLines),
+        pickProgress: getPickProgress(order),
       }
     })
   }, [responseData])
@@ -81,6 +87,84 @@ export default function WorkshopPickList() {
       cell: ({ row }) => <span className='font-medium'>{row.original.orderNo}</span>,
     },
     {
+      id: PICK_PROGRESS_FILTER_FIELD,
+      accessorFn: (row) => row.stagingProgress.state,
+      meta: {
+        mobile: 'status',
+        label: t('pick.queue.columns.staging'),
+        filter: {
+          type: 'faceted',
+          title: t('pick.queue.columns.staging'),
+          options: [
+            { value: 'open', label: t('pick.queue.progress.state.open') },
+            { value: 'partial', label: t('pick.queue.progress.state.partial') },
+          ],
+        },
+      },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.staging')} />
+      ),
+      cell: ({ row }) => (
+        <PickQueueProgressCell
+          hasShortage={shortageIds.has(row.original.id)}
+          progress={row.original.stagingProgress}
+          stagingLocationId={row.original.stagingLocationId}
+        />
+      ),
+    },
+    {
+      accessorKey: 'neededFrom',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.neededFrom')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.neededFrom')}>
+          {row.original.neededFrom ? (
+            <span className='tabular-nums'>{formatDateTime(row.original.neededFrom)}</span>
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          )}
+        </CardValue>
+      ),
+    },
+    {
+      accessorKey: 'plate',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.plate')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.plate')}>
+          {row.original.plate || <span className='text-muted-foreground'>—</span>}
+        </CardValue>
+      ),
+    },
+    {
+      accessorKey: 'mechanic',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.mechanic')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.mechanic')}>
+          {row.original.mechanic || <span className='text-muted-foreground'>—</span>}
+        </CardValue>
+      ),
+    },
+    {
+      accessorKey: 'pickProgress',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.progress')}>
+          <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
+        </CardValue>
+      ),
+    },
+    {
       accessorKey: 'customer',
       meta: { mobile: 'title' },
       header: ({ column }) => (
@@ -93,53 +177,6 @@ export default function WorkshopPickList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.vehicle')} />
       ),
-    },
-    {
-      id: PICK_PROGRESS_FILTER_FIELD,
-      accessorFn: (row) => row.progress.state,
-      meta: {
-        mobile: 'status',
-        label: t('pick.queue.columns.progress'),
-        filter: {
-          type: 'faceted',
-          title: t('pick.queue.columns.progress'),
-          options: [
-            { value: 'open', label: t('pick.queue.progress.state.open') },
-            { value: 'partial', label: t('pick.queue.progress.state.partial') },
-          ],
-        },
-      },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
-      ),
-      cell: ({ row }) => (
-        <PickQueueProgressCell
-          hasShortage={shortageIds.has(row.original.id)}
-          progress={row.original.progress}
-          stagingLocationId={row.original.stagingLocationId}
-        />
-      ),
-    },
-    {
-      accessorKey: 'partLines',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.partLines')} />
-      ),
-      cell: ({ row }) => <span className='tabular-nums'>{row.original.partLines}</span>,
-    },
-    {
-      accessorKey: 'requiredQty',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.totalQty')} />
-      ),
-      cell: ({ row }) => <span className='tabular-nums'>{formatQuantity(row.original.requiredQty)}</span>,
-    },
-    {
-      accessorKey: 'openedAt',
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.opened')} />
-      ),
-      cell: ({ row }) => <span className='text-muted-foreground'>{row.original.openedAt}</span>,
     },
   ]
 

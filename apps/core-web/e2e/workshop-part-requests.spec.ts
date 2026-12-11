@@ -108,7 +108,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
     const queueRow = page.getByRole('row', { name: /WO-2026-0003/ })
     await expect(queueRow).toBeVisible()
-    await expect(queueRow.locator('td[data-column-id="partLines"]')).toHaveText('1')
+    await expect(queueRow.locator('td[data-column-id="pickProgress"]')).toHaveText('1 / 1')
     expect(assigned).toEqual([{ catalogItemId: 'catalog-1' }])
     await testInfo.attach('part-requests-assigned-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])

@@ -3,21 +3,21 @@ import type { FilterParam } from '@/hooks/useDataTableQuery'
 import { getRequiredPartLines, hasOpenPickQuantity } from './pick-utils'
 
 /** Pick progress of an order as the parts desk reads it: nothing, some lines or all lines staged. */
-export type PickProgressState = 'open' | 'partial' | 'ready'
+export type PickStagingState = 'open' | 'partial' | 'ready'
 
 export const PICK_PROGRESS_FILTER_FIELD = 'pickState'
 
-export interface PickProgress {
+export interface PickStagingProgress {
   /** Lines already staged or consumed. */
   done: number
   /** Pickable lines without the cancelled ones. */
   total: number
-  state: PickProgressState
+  state: PickStagingState
 }
 
 const DONE_EXECUTION_STATUSES = new Set<string>(['STAGED', 'CONSUMED'])
 
-export function getPickProgress(order: WorkshopOrder | null | undefined): PickProgress {
+export function getPickStagingProgress(order: WorkshopOrder | null | undefined): PickStagingProgress {
   const statusByLineId = new Map<string, string | null | undefined>()
   for (const task of order?.tasks ?? []) {
     for (const lineItem of task.lineItems ?? []) {
@@ -32,14 +32,14 @@ export function getPickProgress(order: WorkshopOrder | null | undefined): PickPr
     const status = statusByLineId.get(line.workshopTaskLineItemId)
     return status != null && DONE_EXECUTION_STATUSES.has(status)
   }).length
-  const state: PickProgressState = done === 0 ? 'open' : done < lines.length ? 'partial' : 'ready'
+  const state: PickStagingState = done === 0 ? 'open' : done < lines.length ? 'partial' : 'ready'
   return { done, total: lines.length, state }
 }
 
 /** Comma-joined facet value from the table filter; an empty or unknown selection keeps every order. */
 function matchesPickProgressFilter(order: WorkshopOrder, filterValue: string | undefined): boolean {
   const selected = (filterValue ?? '').split(',').filter(Boolean)
-  return selected.length === 0 || selected.includes(getPickProgress(order).state)
+  return selected.length === 0 || selected.includes(getPickStagingProgress(order).state)
 }
 
 /** The progress facet is applied here, not by the orders endpoint. */

@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useLocations } from '@/api/locations'
-import type { PickProgress } from '../pick-progress'
+import type { PickStagingProgress } from '../pick-progress'
 
 interface PickQueueProgressCellProps {
   hasShortage: boolean
-  progress: PickProgress
+  progress: PickStagingProgress
   stagingLocationId: string | null
 }
 
