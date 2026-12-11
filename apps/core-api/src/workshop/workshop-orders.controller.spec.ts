@@ -42,6 +42,7 @@ describe('WorkshopOrdersController', () => {
         { provide: EffectiveCapabilitiesService, useValue: {} },
         { provide: WorkshopOrderListService, useValue: {} },
         { provide: PermissionResolver, useValue: {} },
+        { provide: PrismaService, useValue: {} },
       ],
     }).compile();
 
