@@ -204,3 +204,32 @@ describe('TyreSetsSummary chips', () => {
     expect(screen.queryByText(deInventory.tyreStorage.summary.empty)).not.toBeInTheDocument()
   })
 })
+
+describe('TyreSetsSummary Räderwechsel (AUT-2097)', () => {
+  const swapOrder = { id: 'order-1', customerId: 'cust-1', vehicleId: 'veh-1', odometer: 88000, plate: 'W-1' }
+
+  it('offers Räderwechsel on an open order with a stored set', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true, swapOrder })
+    await screen.findByText('Winter 18"')
+    expect(screen.getByRole('button', { name: deInventory.tyreStorage.swap.open })).toBeInTheDocument()
+  })
+
+  it('hides Räderwechsel without an order (locked or other pages), without a stored set and for TECH', async () => {
+    const { unmount } = renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+    expect(screen.queryByRole('button', { name: deInventory.tyreStorage.swap.open })).toBeNull()
+    unmount()
+
+    mocks.fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [summerSet] }) })
+    const second = renderSummary({ vehicleId: 'veh-1', readOnly: true, swapOrder })
+    await screen.findByText('Sommer 17"')
+    expect(screen.queryByRole('button', { name: deInventory.tyreStorage.swap.open })).toBeNull()
+    second.unmount()
+
+    mocks.role = 'TECH'
+    mocks.fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [winterSet] }) })
+    renderSummary({ vehicleId: 'veh-1', readOnly: true, swapOrder })
+    await screen.findByText('Winter 18"')
+    expect(screen.queryByRole('button', { name: deInventory.tyreStorage.swap.open })).toBeNull()
+  })
+})

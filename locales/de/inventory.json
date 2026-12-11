@@ -413,7 +413,8 @@
         "all": "Alle",
         "differences": "Nur Differenzen",
         "uncounted": "Nur ungezählt",
-        "recount": "Nur Nachzählung"
+        "recount": "Nur Nachzählung",
+        "implausible": "Nur Auffällige"
       },
       "noMatches": "Keine passenden Positionen.",
       "previous": "Zurück",
@@ -422,6 +423,8 @@
       "requestRecount": "Nachzählen anfordern",
       "requestRecountAria": "Nachzählen anfordern: {{sku}} in {{location}}",
       "recountBadge": "Nachzählung angefordert",
+      "implausibleBadge": "Auffällig: bitte nachzählen",
+      "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
       "unvalued": "Ohne Wert",
       "valueSource": {
         "AVG": "Ø-EK",
@@ -928,6 +931,20 @@
       "confirm": "Trotzdem belegen",
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
+    },
+    "swap": {
+      "title": "Räderwechsel",
+      "open": "Räderwechsel",
+      "outgoing": "Satz ausgeben",
+      "incoming": "Abmontierter Satz",
+      "newSet": "Neuer Satz",
+      "season": "Saison",
+      "label": "Bezeichnung",
+      "bin": "Fach",
+      "submit": "Räderwechsel buchen",
+      "success": "Räderwechsel gebucht",
+      "failed": "Räderwechsel fehlgeschlagen",
+      "partial": "Auslagerung gebucht. Einlagerung steht noch aus."
     }
   },
   "unit": {

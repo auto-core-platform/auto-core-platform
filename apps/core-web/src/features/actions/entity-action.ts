@@ -131,6 +131,7 @@ export const ENTITY_ACTION_IDS = {
   estimateCreate: 'estimate.create',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',
+  tyreSetSwap: 'tyreSet.swap',
   tyreSetEdit: 'tyreSet.edit',
   tyreSetPrintTag: 'tyreSet.printTag',
   tyreSetCheckIn: 'tyreSet.checkIn',

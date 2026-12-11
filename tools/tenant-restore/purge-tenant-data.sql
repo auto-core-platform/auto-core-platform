@@ -127,6 +127,7 @@ VALUES
   ('stock_transfers'),
   ('storage_locations'),
   ('tenant_inspection_catalogue_activations'),
+  ('tyre_storage_media'),
   ('vendor_articles'),
   ('workshop_holidays'),
   ('workshop_online_booking_settings'),
@@ -716,9 +717,12 @@ VALUES
   ('tyre_sets', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'SET NULL', 'CASCADE'),
   ('tyre_sets', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'vehicles', 'vehicle_id', 'id', 'SET NULL', 'CASCADE'),
+  ('tyre_storage_media', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_storage_media', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_storage_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_wheel_readings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_wheel_readings', 'tyre_measurements', 'tenant_id,measurement_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_wheel_readings', 'tyre_storage_media', 'tenant_id,storage_media_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_wheel_readings', 'workshop_media', 'tenant_id,media_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('users', 'tenants', 'active_tenant_id', 'id', 'SET NULL', 'CASCADE'),
   ('vehicle_equipment_free_text_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1274,6 +1278,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_holidays"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vendor_articles"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_storage_media"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_inspection_catalogue_activations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

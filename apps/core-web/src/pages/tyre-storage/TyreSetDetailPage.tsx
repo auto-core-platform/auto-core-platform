@@ -18,6 +18,7 @@ import {
   type TyreSetRowActionContext,
 } from '@/features/actions/tyre-set-row-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useTyreSetMediaList } from '@/api/tyre-measurements'
 import { TyreReport } from '@/features/tyre-report/TyreReport'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
@@ -169,11 +170,13 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
 function LatestTyreReport({ tyreSet }: { tyreSet: TyreSet }) {
   const measurement = tyreSet.latestMeasurement
   const { t } = useTranslation('workshop')
+  const photos = useTyreSetMediaList(tyreSet.id, Boolean(measurement)).data
+  const mediaUrls = Object.fromEntries((photos ?? []).flatMap((item) => (item.preview_url ? [[item.id, item.preview_url]] : [])))
 
   return (
     <section className="no-print order-2 md:order-1" aria-label={t('tyreReport.title')}>
       {measurement ? (
-        <TyreReport measurement={measurement} />
+        <TyreReport measurement={measurement} mediaUrls={mediaUrls} />
       ) : (
         <div className="space-y-4">
           <Card><CardContent className="p-6 text-sm text-muted-foreground">
