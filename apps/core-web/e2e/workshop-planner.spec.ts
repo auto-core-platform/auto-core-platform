@@ -1106,6 +1106,95 @@ test.describe('Blueprint: Workshop Planner', () => {
       contentType: 'image/png',
     })
   })
+
+  // AUT-2077: appointment type + quick durations in the create dialog.
+  const appointmentTypes = [
+    { id: 'type-service', name: 'Service', defaultDurationMinutes: 120, isOnlineBookable: true, isActive: true, sortOrder: 1 },
+    { id: 'type-pickerl', name: '§57a-Begutachtung', defaultDurationMinutes: 60, isOnlineBookable: true, isActive: true, sortOrder: 2 },
+  ]
+
+  async function openCreateWithVehicle(page: Page, role: 'SALES' | 'DEMO', types: unknown[] | null) {
+    await page.addInitScript((activeRole) => {
+      window.localStorage.setItem('e2e-online-booking-enabled', 'true')
+      window.localStorage.setItem('e2e-active-role', activeRole)
+    }, role)
+    await mockShellRoutes(page)
+    await mockJson(page, '/api/online-booking/requests/summary', { count: 0, nextExpiresAt: null })
+    await mockJson(page, '/api/online-booking/requests', { items: [] })
+    await setupPlannerRoutes(page)
+    const typeRequests: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/appointment-types'), (route) => {
+      typeRequests.push(route.request().url())
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(types ?? []) })
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).click()
+    await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+    return typeRequests
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-2077: WHEN an appointment type is chosen THEN the end is start + duration and the order is created with its type at ${width}px`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await page.setViewportSize({ width, height: 900 })
+      let body: Record<string, unknown> | null = null
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+        if (route.request().method() !== 'POST') return route.continue()
+        body = route.request().postDataJSON()
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'order-new', order_number: 'WO-2026-0201', status: 'SCHEDULED' }),
+        })
+      })
+      await openCreateWithVehicle(page, 'SALES', appointmentTypes)
+      await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T10:30')
+
+      const trigger = page.locator('#planner-appointment-type')
+      if (width === 375) expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await trigger.click()
+      await page.getByRole('option', { name: 'Service (120 min)' }).click()
+
+      await expect(page.locator('#planner-start')).toHaveValue('2026-08-21T09:30')
+      await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T11:30')
+      await expect(page.locator('#planner-issue')).toHaveValue('Service')
+      await expect(page.getByRole('button', { name: '2 h' })).toHaveAttribute('aria-pressed', 'true')
+      await testInfo.attach(`aut-2077-type-chosen-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByRole('button', { name: P.page.createOrder }).last().click()
+      await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
+      expect(body).toMatchObject({ appointmentTypeId: 'type-service', reportedIssue: 'Service', scheduledEndAt: '2026-08-21T09:30:00.000Z' })
+      expect(problems.filter((problem) => !problem.includes('/api/workshop/orders/order-new'))).toEqual([])
+    })
+  }
+
+  test('AUT-2077: WHEN a quick duration is tapped THEN the end follows (0,5 h, 4 h, full day until closing)', async ({ page }, testInfo) => {
+    await openCreateWithVehicle(page, 'SALES', appointmentTypes)
+    await page.getByRole('button', { name: P.createSheet.durationMinutes.replace('{{minutes}}', '30') }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T10:00')
+    await page.getByRole('button', { name: P.createSheet.durationHours.replace('{{hours}}', '4') }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T13:30')
+    await page.getByRole('button', { name: P.createSheet.durationDay }).click()
+    await expect(page.locator('#planner-end')).toHaveValue('2026-08-21T17:00')
+    await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toHaveAttribute('aria-pressed', 'true')
+    await testInfo.attach('aut-2077-duration-full-day-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2077: WHEN the tenant has no appointment types THEN only the quick durations show', async ({ page }, testInfo) => {
+    await openCreateWithVehicle(page, 'SALES', [])
+    await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeVisible()
+    await testInfo.attach('aut-2077-no-types-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-2077: WHEN the role may not read appointment types THEN no request is sent and the picker is hidden', async ({ page }, testInfo) => {
+    const typeRequests = await openCreateWithVehicle(page, 'DEMO', appointmentTypes)
+    await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeVisible()
+    await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
+    expect(typeRequests).toEqual([])
+    await testInfo.attach('aut-2077-role-without-types-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })
 
 test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
@@ -1442,4 +1531,3 @@ test.describe('AUT-1160: planner Tag/Woche toggle touch targets', () => {
     }
   })
 })
-

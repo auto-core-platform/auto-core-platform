@@ -667,7 +667,14 @@
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
-      "toastCreateFailed": "Failed to create workshop order"
+      "toastCreateFailed": "Failed to create workshop order",
+      "appointmentType": "Appointment type",
+      "appointmentTypeNone": "Free-text appointment",
+      "appointmentTypeOption": "{{name}} ({{minutes}} min)",
+      "duration": "Duration",
+      "durationHours": "{{hours}} h",
+      "durationDay": "Full day",
+      "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Urgent",

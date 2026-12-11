@@ -667,7 +667,14 @@
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
-      "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden"
+      "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
+      "appointmentType": "Terminart",
+      "appointmentTypeNone": "Freitext-Termin",
+      "appointmentTypeOption": "{{name}} ({{minutes}} min)",
+      "duration": "Dauer",
+      "durationHours": "{{hours}} h",
+      "durationDay": "Ganzer Tag",
+      "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Dringend",

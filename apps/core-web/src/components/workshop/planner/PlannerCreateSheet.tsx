@@ -20,6 +20,8 @@ import {
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
+import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
+import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
 import { usePlannerSearch } from '@/features/workshop/planner/usePlannerSearch'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -99,6 +101,13 @@ export function PlannerCreateSheet({
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
+  const typeSelection = usePlannerAppointmentTypeSelection({
+    open,
+    scheduledOrderId,
+    startAt,
+    setEndAt,
+    setReportedIssue,
+  })
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 250)
@@ -185,6 +194,7 @@ export function PlannerCreateSheet({
         scheduledStartAt: startAt,
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
+        appointmentTypeId: typeSelection.payloadTypeId,
       })
       toast.success(t('planner.createSheet.toastScheduled'))
       handleOpenChange(false)
@@ -268,6 +278,13 @@ export function PlannerCreateSheet({
               </Select>
             </div>
           </div>
+
+          <PlannerDurationPicker
+            selection={typeSelection}
+            scheduledOrderId={scheduledOrderId}
+            window={{ startAt, endAt, openings, holidays, timezone }}
+            onEndChange={setEndAt}
+          />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
