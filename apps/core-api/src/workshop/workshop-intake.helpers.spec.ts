@@ -1629,6 +1629,37 @@ describe('workshop-intake.helpers', () => {
       ).toBe('tenant-1');
     });
 
+    it('findOne exposes the catalog EAN of a line for scanner matching', async () => {
+      const findFirst = jest.fn().mockResolvedValue({
+        id: 'wo-1',
+        order_number: 'WO-1',
+        tasks: [
+          {
+            id: 't-1',
+            status: 'NOT_STARTED',
+            line_items: [
+              { id: 'l-1', type: 'PART', quantity: 1, unit_price: 1, catalog_item: { ean: '4006381333931' }, parts_reservations: [] },
+              { id: 'l-2', type: 'PART', quantity: 1, unit_price: 1, catalog_item: null, parts_reservations: [] },
+            ],
+          },
+        ],
+      });
+
+      const result = await executeFindOneWorkshopOrder(
+        { workshopOrder: { findFirst } } as any,
+        'tenant-1',
+        'site-1',
+        'wo-1',
+      );
+
+      const lines = result.tasks[0].lineItems;
+      expect(lines[0].ean).toBe('4006381333931');
+      expect(lines[1]).not.toHaveProperty('ean');
+      expect(
+        findFirst.mock.calls[0][0].include.tasks.include.line_items.include.catalog_item,
+      ).toEqual({ select: { ean: true, unit: true } });
+    });
+
     it('throws NotFoundException when order not found in findOne', async () => {
       const prisma = {
         workshopOrder: {

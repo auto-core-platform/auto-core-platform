@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/format'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { loanerBookingActionId } from '@/features/actions/loaner-actions'
+import { LoanerBookingNote } from '../LoanerBookingNote'
 import type { LoanerBookingButtonProps } from '../use-loaner-page-actions'
 import { getLoanerVehicleLabel, getOverdueDuration } from './loaner-overdue'
 
@@ -36,7 +37,6 @@ export function LoanerOverdueCard({
         {bookings.map((booking) => {
           const duration = getOverdueDuration(booking.plannedTo, now)
           const phone = booking.customer?.phone?.trim()
-          const note = booking.notes?.trim()
           return (
             <div
               key={booking.id}
@@ -60,7 +60,7 @@ export function LoanerOverdueCard({
                   {t(`loaner.overdueFor_${duration.unit}`, { count: duration.count })} ·{' '}
                   {t('loaner.overdueDue', { date: formatDateTime(booking.plannedTo) })}
                 </p>
-                {note ? <p className='text-muted-foreground'>{t('loaner.overdueNote', { note })}</p> : null}
+                <LoanerBookingNote booking={booking} />
                 {booking.workshopOrderId ? (
                   <Link to={`/workshop/orders/${booking.workshopOrderId}`} className={LINK_CLASS}>
                     {t('loaner.overdueOrderLink')}

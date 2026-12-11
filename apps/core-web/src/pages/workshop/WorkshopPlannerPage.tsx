@@ -11,10 +11,12 @@ import { PlannerBookingBlock } from '@/components/workshop/planner/PlannerBookin
 import { PlannerMechanicContext } from '@/components/workshop/planner/planner-mechanic-context'
 import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
 import { PlannerOnlineRequestBar } from '@/components/workshop/planner/PlannerOnlineRequestBar'
+import { PlannerUnassignedBar, type PlannerUnassignedOrder } from '@/components/workshop/planner/PlannerUnassignedBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
 import { PlannerAwayOrdersContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
+import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
@@ -81,6 +83,8 @@ type WorkshopPlannerPageViewProps = {
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
   onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
+  unassignedOrders: PlannerUnassignedOrder[]
+  unassignedTotal: number
   plannerTimezone: string
   subtitle: string
   weekDates: string[]
@@ -120,6 +124,8 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     bookings,
     employeesAway,
     onlineRequests,
+    unassignedOrders,
+    unassignedTotal,
     plannerTimezone,
     subtitle,
     weekDates,
@@ -191,6 +197,19 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             viewMode={viewMode}
             timezone={plannerTimezone}
             onShowDay={showDay}
+          />
+          <PlannerUnassignedBar
+            orders={unassignedOrders}
+            total={unassignedTotal}
+            timezone={plannerTimezone}
+            onSchedule={(order) => {
+              setCreatePrefill({
+                orderId: order.orderId,
+                ...(order.scheduledStartAt ? { scheduledStartAt: order.scheduledStartAt } : {}),
+                ...(order.scheduledEndAt ? { scheduledEndAt: order.scheduledEndAt } : {}),
+              })
+              setCreateOpen(true)
+            }}
           />
           <WorkshopPlannerBoard
             showDay={showDay}
@@ -375,6 +394,7 @@ function WorkshopPlannerBoard({
 
         <PlannerBookingDragOverlay drag={drag} viewMode={viewMode} anchorDate={anchorDate} timezone={plannerTimezone} />
       </DndContext>
+      <PlannerOutsideHoursDialog drag={drag} timezone={plannerTimezone} />
       </div>
       </PlannerMechanicContext.Provider>
     </PlannerBoardProviders>

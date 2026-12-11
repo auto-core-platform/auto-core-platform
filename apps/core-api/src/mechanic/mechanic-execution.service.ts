@@ -128,6 +128,7 @@ export class MechanicExecutionService {
           include: {
             vehicle: true,
             bay: { select: { id: true, name: true } },
+            stagingLocation: { select: { code: true } },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -179,6 +180,7 @@ export class MechanicExecutionService {
           include: {
             vehicle: true,
             bay: { select: { id: true, name: true } },
+            stagingLocation: { select: { code: true } },
           },
         },
         bay: { select: { id: true, name: true } },

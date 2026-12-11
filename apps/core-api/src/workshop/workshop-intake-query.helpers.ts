@@ -12,6 +12,7 @@ import {
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { normalizeIdentifier } from '../common/utils/identifier-search.util.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import { phoneWhere } from '../customer/customer-search-where.js';
@@ -49,17 +50,20 @@ export const ORDER_WITH_RELATIONS = {
 /** List rows also carry the KVA-Stand of the newest estimate version (AUT-1927). */
 export const ORDER_LIST_INCLUDE = {
   ...ORDER_WITH_RELATIONS,
+  mechanic: { select: { name: true } },
   ...ORDER_ESTIMATE_STATE_INCLUDE,
 } as const;
 
 export function mapWorkshopOrderListRow(
   order: WorkshopOrderWithRelations & {
     estimates?: Parameters<typeof orderEstimateState>[0]['estimates'];
+    mechanic?: { name: string } | null;
   },
 ) {
-  const { estimates, ...rest } = order;
+  const { estimates, mechanic, ...rest } = order;
   return {
     ...normalizeWorkshopOrder(rest),
+    mechanic_name: mechanic?.name ?? null,
     estimateState: orderEstimateState({ estimates }),
   };
 }
@@ -122,6 +126,7 @@ export function buildOrderDetailInclude(tenantId: string) {
       include: {
         line_items: {
           include: {
+            catalog_item: { select: { unit: true, ean: true } },
             parts_reservations: {
               where: {
                 tenant_id: tenantId,
@@ -256,7 +261,46 @@ export function buildWorkshopOrderFindAllWhere(
           ],
         },
       },
+      partLineSearchWhere(query),
     ],
+  };
+}
+
+/** AUT-2050: part number (separators ignored) or description of an open part line of the order. */
+function partLineSearchWhere(query: string): Prisma.WorkshopOrderWhereInput {
+  const normalized = normalizeIdentifier(query);
+  return {
+    tasks: {
+      some: {
+        line_items: {
+          some: {
+            type: 'PART',
+            OR: [
+              { part_execution_status: null },
+              { part_execution_status: { in: ['REQUESTED', 'PENDING_PICK'] } },
+            ],
+            AND: [
+              {
+                OR: [
+                  { description: { contains: query, mode: 'insensitive' } },
+                  { item_no: { contains: query, mode: 'insensitive' } },
+                  ...(normalized
+                    ? [
+                        {
+                          item_no_search: {
+                            contains: normalized,
+                            mode: 'insensitive' as const,
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ],
+          },
+        },
+      },
+    },
   };
 }
 

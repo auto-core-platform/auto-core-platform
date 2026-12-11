@@ -23,8 +23,12 @@ export interface WorkshopRequiredPartLine {
   taskId: string
   taskTitle: string
   itemNo: string
+  /** EAN of the catalog item (order detail only), used to match scans. */
+  ean?: string | null
   description: string
   requiredQuantity: number
+  /** Catalog unit ('pcs', 'l', 'm'); null when the order payload carries none. */
+  unit?: string | null
 }
 
 export function getRequiredPartLines(order: WorkshopOrder | null | undefined): WorkshopRequiredPartLine[] {
@@ -44,8 +48,10 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         taskId: task.id,
         taskTitle: task.title,
         itemNo: lineItem.itemNo,
+        ean: lineItem.ean ?? null,
         description: lineItem.description,
         requiredQuantity,
+        unit: lineItem.unit ?? null,
       })
     }
   }
@@ -78,13 +84,12 @@ export function getOpenPickPartLines(order: WorkshopOrder | null | undefined): W
   return getRequiredPartLines(order).filter((line) => !closedLineIds.has(line.workshopTaskLineItemId))
 }
 
-/** Pick queue membership: eligible order status and at least one open pick line. */
-export function hasOpenPickQuantity(order: WorkshopOrder | null | undefined): boolean {
-  if (!order) return false
-  if (!PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has(order.status)) return false
-  return getOpenPickPartLines(order).length > 0
+/** Start of the job (appointment or work start); the pick queue sorts and shows by it (AUT-2049). */
+export function getPickNeededFrom(order: WorkshopOrder): string | null {
+  return order.scheduled_start_at ?? order.scheduledStartAt ?? null
 }
 
-export function getTotalRequiredQuantity(lines: WorkshopRequiredPartLine[]): number {
-  return lines.reduce((sum, line) => sum + line.requiredQuantity, 0)
+/** Pick progress of one order: open pick lines out of all pickable lines (never a sum over different parts). */
+export function getPickProgress(order: WorkshopOrder): { open: number; total: number } {
+  return { open: getOpenPickPartLines(order).length, total: getRequiredPartLines(order).length }
 }

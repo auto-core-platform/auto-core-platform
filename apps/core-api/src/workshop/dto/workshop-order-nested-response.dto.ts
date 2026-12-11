@@ -99,6 +99,15 @@ export class WorkshopTaskLineItemResponseDto {
   })
   pickedQty?: number;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'EAN of the linked catalog item (order detail only); used to match scanner input.',
+  })
+  ean?: string | null;
+
   @ApiProperty()
   unitPrice!: number;
 
@@ -107,6 +116,14 @@ export class WorkshopTaskLineItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   catalogItemId?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description:
+      'Unit of the catalog item (order detail only); decides whether fractional quantities can be picked.',
+  })
+  unit?: string;
 
   @ApiProperty({
     enum: WorkshopPartLineExecutionStatus,
