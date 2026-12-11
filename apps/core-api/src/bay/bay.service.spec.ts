@@ -134,29 +134,13 @@ describe('BayService', () => {
     );
   });
 
-  it('blocks delete when bay is referenced by workshop orders', async () => {
+  it('rejects deleting an active bay and changes nothing (AUT-2151)', async () => {
+    mockPrisma.bay.findFirst.mockReset();
     mockPrisma.bay.findFirst.mockResolvedValue(baseBay);
-    mockPrisma.workshopOrder.count.mockResolvedValue(2);
 
     await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
-    expect(mockPrisma.bay.update).not.toHaveBeenCalled();
-    expect(mockPrisma.bay.delete).not.toHaveBeenCalled();
-  });
-
-  it('soft-disables bay on first delete when unreferenced', async () => {
-    mockPrisma.bay.findFirst
-      .mockResolvedValueOnce(baseBay)
-      .mockResolvedValueOnce({ ...baseBay, is_active: false });
-    mockPrisma.workshopOrder.count.mockResolvedValue(0);
-    mockPrisma.bay.updateMany.mockResolvedValue({ count: 1 });
-
-    const result = await service.remove('bay-1');
-
-    expect(result.isActive).toBe(false);
-    expect(mockPrisma.bay.updateMany).toHaveBeenCalledWith({
-      where: { id: 'bay-1', tenant_id: 'tenant-1', site_id: 'site-1' },
-      data: { is_active: false },
-    });
+    expect(mockPrisma.bay.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
   });
 
   it('hard deletes only when already inactive and unreferenced', async () => {

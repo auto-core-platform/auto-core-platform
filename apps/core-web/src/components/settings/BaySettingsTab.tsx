@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { BayDeactivationDialog } from './BayDeactivationDialog'
+import { BayDeleteDialog, type BayDeleteRequest } from './BayDeleteDialog'
 import { useBayDeactivation } from './useBayDeactivation'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -90,6 +91,7 @@ export function BaySettingsTab() {
   const deleteMutation = useDeleteBay()
 
   const [createOpen, setCreateOpen] = React.useState(false)
+  const [deleteRequest, setDeleteRequest] = React.useState<BayDeleteRequest | null>(null)
   const [formState, setFormState] = React.useState<BayFormState>(defaultFormState)
 
   const bays = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
@@ -176,13 +178,8 @@ export function BaySettingsTab() {
 
   const handleDelete = async (id: string) => {
     try {
-      const result = await deleteMutation.mutateAsync(id)
-      if (result.deleted) {
-        toast.success(t('bays.toast.deleted'))
-        return
-      }
-
-      toast.success(t('bays.toast.deactivated'))
+      await deleteMutation.mutateAsync(id)
+      toast.success(t('bays.toast.deleted'))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('bays.toast.deleteFailed')))
     }
@@ -260,25 +257,30 @@ export function BaySettingsTab() {
         searchPlaceholder={t('bays.searchPlaceholder')}
         setPagination={setPagination}
         rowBehaviour={{
-          getRowContextActions: (row) => [
-            {
-              label: row.isActive ? t('legalEntities.table.deactivate') : t('legalEntities.table.reactivate'),
-              onClick: () => {
-                if (row.isActive) {
-                  void deactivation.requestDeactivation(row)
-                  return
-                }
-                void runUpdate(row.id, { isActive: true }, t('bays.toast.activated'), t('bays.toast.updateStatusFailed'))
-              },
-            },
-            {
-              label: t('bays.delete'),
-              destructive: true,
-              onClick: () => {
-                void handleDelete(row.id)
-              },
-            },
-          ],
+          getRowAccessibleName: (row) => row.name,
+          getRowContextActions: (row) =>
+            row.isActive
+              ? [
+                  {
+                    label: t('legalEntities.table.deactivate'),
+                    onClick: () => {
+                      void deactivation.requestDeactivation(row)
+                    },
+                  },
+                ]
+              : [
+                  {
+                    label: t('legalEntities.table.reactivate'),
+                    onClick: () => {
+                      void runUpdate(row.id, { isActive: true }, t('bays.toast.activated'), t('bays.toast.updateStatusFailed'))
+                    },
+                  },
+                  {
+                    label: t('bays.delete'),
+                    destructive: true,
+                    onClick: () => setDeleteRequest({ id: row.id, name: row.name }),
+                  },
+                ],
         }}
         {...tableState}
       />
@@ -287,6 +289,15 @@ export function BaySettingsTab() {
         request={deactivation.request}
         onConfirm={deactivation.confirm}
         onCancel={deactivation.cancel}
+      />
+
+      <BayDeleteDialog
+        request={deleteRequest}
+        onConfirm={(request) => {
+          setDeleteRequest(null)
+          void handleDelete(request.id)
+        }}
+        onCancel={() => setDeleteRequest(null)}
       />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

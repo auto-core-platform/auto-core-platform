@@ -1179,6 +1179,11 @@
       "openOrders_other": "{{count}} open orders on {{name}}. Reschedule first?",
       "plannerLink": "Open planner",
       "confirm": "Deactivate anyway"
+    },
+    "deleteConfirm": {
+      "title": "Delete bay?",
+      "description": "“{{name}}” will be deleted permanently.",
+      "confirm": "Delete"
     }
   },
   "team": {

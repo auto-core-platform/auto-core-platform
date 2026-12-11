@@ -1179,6 +1179,11 @@
       "openOrders_other": "{{count}} offene Aufträge auf {{name}}. Erst umplanen?",
       "plannerLink": "Zum Planer",
       "confirm": "Trotzdem deaktivieren"
+    },
+    "deleteConfirm": {
+      "title": "Arbeitsplatz löschen?",
+      "description": "„{{name}}“ wird endgültig gelöscht.",
+      "confirm": "Löschen"
     }
   },
   "team": {
