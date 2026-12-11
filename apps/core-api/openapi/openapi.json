@@ -11295,6 +11295,21 @@
             }
           },
           {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.",
+            "schema": {
+              "default": "range",
+              "type": "string",
+              "enum": [
+                "range",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
             "name": "siteId",
             "required": true,
             "in": "query",
@@ -46110,6 +46125,14 @@
               "month"
             ]
           },
+          "period": {
+            "type": "string",
+            "enum": [
+              "range",
+              "week",
+              "month"
+            ]
+          },
           "unassigned_mechanic_count": {
             "type": "number"
           },
@@ -46208,6 +46231,92 @@
           "slow_movers"
         ]
       },
+      "WorkshopKpiThroughputPeriodDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "completed_orders": {
+            "type": "number",
+            "description": "Orders whose last labor entry ended in the period."
+          },
+          "avg_lead_time_hours": {
+            "type": "string",
+            "nullable": true,
+            "description": "Average hours from completed check-in to last labor entry."
+          },
+          "avg_ready_to_invoice_days": {
+            "type": "string",
+            "nullable": true,
+            "description": "Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded."
+          }
+        },
+        "required": [
+          "period",
+          "completed_orders",
+          "avg_lead_time_hours",
+          "avg_ready_to_invoice_days"
+        ]
+      },
+      "WorkshopKpiLongestOrderDto": {
+        "type": "object",
+        "properties": {
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "vehicle_label": {
+            "type": "string"
+          },
+          "intake_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lead_time_hours": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workshop_order_id",
+          "order_number",
+          "vehicle_label",
+          "intake_at",
+          "completed_at",
+          "lead_time_hours"
+        ]
+      },
+      "WorkshopKpiThroughputDto": {
+        "type": "object",
+        "properties": {
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiThroughputPeriodDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/WorkshopKpiThroughputPeriodDto"
+          },
+          "longest_orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopKpiLongestOrderDto"
+            }
+          }
+        },
+        "required": [
+          "periods",
+          "totals",
+          "longest_orders"
+        ]
+      },
       "WorkshopKpiOpenLaborEntryDto": {
         "type": "object",
         "properties": {
@@ -46288,6 +46397,9 @@
           "parts_turnover": {
             "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
           },
+          "throughput": {
+            "$ref": "#/components/schemas/WorkshopKpiThroughputDto"
+          },
           "open_labor_entries": {
             "description": "Labor entries without end that started before the range end, including entries started before `from`.",
             "type": "array",
@@ -46309,6 +46421,7 @@
           "meta",
           "totals",
           "parts_turnover",
+          "throughput",
           "open_labor_entries",
           "unbilled_work"
         ]

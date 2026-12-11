@@ -31,6 +31,16 @@ export class WorkshopKpiReportQueryDto {
   @IsOptional()
   @IsIn(['mechanic', 'week', 'month'])
   groupBy: 'mechanic' | 'week' | 'month' = 'mechanic';
+
+  @ApiPropertyOptional({
+    enum: ['range', 'week', 'month'],
+    default: 'range',
+    description:
+      'With groupBy=mechanic: split each mechanic row per week/month (matrix). Ignored for week/month grouping.',
+  })
+  @IsOptional()
+  @IsIn(['range', 'week', 'month'])
+  period?: 'range' | 'week' | 'month';
 }
 
 export class WorkshopKpiReportRowDto {
@@ -90,6 +100,45 @@ export class WorkshopKpiPartsTurnoverDto {
   slow_movers!: WorkshopKpiSlowMoverDto[];
 }
 
+export class WorkshopKpiThroughputPeriodDto {
+  @ApiProperty() period!: string;
+  @ApiProperty({
+    description: 'Orders whose last labor entry ended in the period.',
+  })
+  completed_orders!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Average hours from completed check-in to last labor entry.',
+  })
+  avg_lead_time_hours!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Average calendar days (site time zone) from last labor entry to first final invoice date. Orders invoiced before the last labor entry are excluded.',
+  })
+  avg_ready_to_invoice_days!: string | null;
+}
+
+export class WorkshopKpiLongestOrderDto {
+  @ApiProperty() workshop_order_id!: string;
+  @ApiProperty() order_number!: string;
+  @ApiProperty() vehicle_label!: string;
+  @ApiProperty({ format: 'date-time' }) intake_at!: string;
+  @ApiProperty({ format: 'date-time' }) completed_at!: string;
+  @ApiProperty() lead_time_hours!: string;
+}
+
+export class WorkshopKpiThroughputDto {
+  @ApiProperty({ type: [WorkshopKpiThroughputPeriodDto] })
+  periods!: WorkshopKpiThroughputPeriodDto[];
+  @ApiProperty({ type: WorkshopKpiThroughputPeriodDto })
+  totals!: WorkshopKpiThroughputPeriodDto;
+  @ApiProperty({ type: [WorkshopKpiLongestOrderDto] })
+  longest_orders!: WorkshopKpiLongestOrderDto[];
+}
+
 export class WorkshopKpiUnbilledWorkDto {
   @ApiProperty() order_count!: number;
   @ApiProperty({ description: 'Labor hours on the orders, 2 decimals.' })
@@ -114,6 +163,7 @@ export class WorkshopKpiReportMetaDto {
   effective_to!: string;
   @ApiProperty() timezone!: string;
   @ApiProperty({ enum: ['mechanic', 'week', 'month'] }) groupBy!: string;
+  @ApiPropertyOptional({ enum: ['range', 'week', 'month'] }) period?: string;
   @ApiProperty() unassigned_mechanic_count!: number;
   @ApiProperty({
     type: [WorkshopKpiUnassignedOrderDto],
@@ -143,6 +193,8 @@ export class WorkshopKpiReportResponseDto {
   totals!: WorkshopKpiReportRowDto;
   @ApiProperty({ type: WorkshopKpiPartsTurnoverDto })
   parts_turnover!: WorkshopKpiPartsTurnoverDto;
+  @ApiProperty({ type: WorkshopKpiThroughputDto })
+  throughput!: WorkshopKpiThroughputDto;
   @ApiProperty({
     type: [WorkshopKpiOpenLaborEntryDto],
     description:

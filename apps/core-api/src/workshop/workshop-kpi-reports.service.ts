@@ -9,7 +9,6 @@ import {
   EmployeeRole,
   InvoiceStatus,
   Prisma,
-  TransactionType,
   WorkshopLineItemType,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -22,12 +21,20 @@ import {
   calculatePartsTurnover,
   calculateProductivity,
   calculateUtilisation,
+  enumerateDates,
   localDateStartUtc,
   localDateForInstant,
+  toIsoDate,
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
+import {
+  collectInternalTransferKeys,
+  isRealReceipt,
+  summarizeIssues,
+} from './workshop-kpi-parts-turnover.helpers.js';
 import {
   collectOpenEntries,
   openEntriesQuery,
@@ -46,57 +53,6 @@ const FINAL_INVOICE_STATUSES = [
   InvoiceStatus.ISSUED,
   InvoiceStatus.PAID,
 ];
-type LedgerTransactionForReceipts = {
-  item_id: string;
-  quantity: Prisma.Decimal;
-  type: TransactionType;
-  reference_id: string | null;
-  movement_group_id: string | null;
-  reversal_of_transaction_id: string | null;
-};
-
-function transferKeys(transaction: LedgerTransactionForReceipts): string[] {
-  return [transaction.reference_id, transaction.movement_group_id]
-    .filter((id): id is string => typeof id === 'string')
-    .map((id) => `${transaction.item_id}:${id}`);
-}
-
-/** TRANSFER_OUT bookings of this site: their TRANSFER_IN twin is an internal move. */
-function collectInternalTransferKeys(
-  transactions: LedgerTransactionForReceipts[],
-): Set<string> {
-  const keys = new Set<string>();
-  for (const transaction of transactions) {
-    if (transaction.type === TransactionType.TRANSFER_OUT) {
-      for (const key of transferKeys(transaction)) keys.add(key);
-    }
-  }
-  return keys;
-}
-
-/**
- * Real stock receipts only: purchase receipts, opening balances and transfers
- * from another site. Bin moves, picks/releases, adjustments and reversals do
- * not make stock "new".
- */
-function isRealReceipt(
-  transaction: LedgerTransactionForReceipts,
-  internalTransferKeys: Set<string>,
-): boolean {
-  if (!transaction.quantity.gt(0) || transaction.reversal_of_transaction_id) {
-    return false;
-  }
-  if (
-    transaction.type === TransactionType.PURCHASE_RECEIPT ||
-    transaction.type === TransactionType.INITIAL_BALANCE
-  ) {
-    return true;
-  }
-  return (
-    transaction.type === TransactionType.TRANSFER_IN &&
-    !transferKeys(transaction).some((key) => internalTransferKeys.has(key))
-  );
-}
 
 type MetricAccumulator = {
   key: string;
@@ -140,27 +96,9 @@ type InventoryBalance = {
   unvaluedQuantity: Prisma.Decimal;
 };
 
-function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /** Availability never counts days after today (site time zone). */
 function effectiveEndDate(to: string, today: string): string {
   return to > today ? today : to;
-}
-
-function enumerateDates(from: string, to: string): string[] {
-  const dates: string[] = [];
-  const start = new Date(`${from}T00:00:00.000Z`);
-  const end = new Date(`${to}T00:00:00.000Z`);
-  for (
-    let current = start;
-    current <= end;
-    current.setUTCDate(current.getUTCDate() + 1)
-  ) {
-    dates.push(toIsoDate(current));
-  }
-  return dates;
 }
 
 function dateOnly(isoDate: string): Date {
@@ -386,6 +324,10 @@ type ReportBuckets = {
   query: WorkshopKpiReportQueryDto;
   timezone: string;
   mechanics: Map<string, MetricAccumulator>;
+  /** Mechanic x period cells (mechanic grouping with a period unit), created on demand. */
+  mechanicPeriods: Map<string, MetricAccumulator>;
+  /** Unassigned work per period (mechanic grouping with a period unit). */
+  unassignedPeriods: Map<string, MetricAccumulator>;
   periods: Map<string, MetricAccumulator>;
   reportMechanicIds: Set<string>;
   /** Invoiced work no mechanic can be assigned to (mechanic grouping only). */
@@ -413,23 +355,27 @@ function rangeLabel(query: WorkshopKpiReportQueryDto): string {
   return `${query.from}–${query.to}`;
 }
 
+/** Period unit of the rows: week/month grouping, or mechanic rows split per period; null = whole range. */
+function periodUnit(query: WorkshopKpiReportQueryDto): 'week' | 'month' | null {
+  if (query.groupBy !== 'mechanic') return query.groupBy;
+  return query.period === 'week' || query.period === 'month'
+    ? query.period
+    : null;
+}
+
 function periodForDate(
   query: WorkshopKpiReportQueryDto,
   isoDate: string,
 ): string {
-  return query.groupBy === 'mechanic'
-    ? rangeLabel(query)
-    : reportPeriodKey(isoDate, query.groupBy);
+  const unit = periodUnit(query);
+  return unit ? reportPeriodKey(isoDate, unit) : rangeLabel(query);
 }
 
 function periodForInstant(buckets: ReportBuckets, instant: Date): string {
-  const { query } = buckets;
-  return query.groupBy === 'mechanic'
-    ? rangeLabel(query)
-    : reportPeriodKey(
-        localDateForInstant(instant, buckets.timezone),
-        query.groupBy,
-      );
+  return periodForDate(
+    buckets.query,
+    localDateForInstant(instant, buckets.timezone),
+  );
 }
 
 function createBuckets(
@@ -456,6 +402,8 @@ function createBuckets(
         ),
       ]),
     ),
+    mechanicPeriods: new Map(),
+    unassignedPeriods: new Map(),
     periods: new Map(
       periodKeys.map((period) => [
         period,
@@ -478,9 +426,40 @@ function bucketFor(
   employeeId: string,
   period: string,
 ): MetricAccumulator | undefined {
-  return buckets.query.groupBy === 'mechanic'
-    ? buckets.mechanics.get(employeeId)
-    : buckets.periods.get(period);
+  if (buckets.query.groupBy !== 'mechanic') return buckets.periods.get(period);
+  const base = buckets.mechanics.get(employeeId);
+  if (!base || !periodUnit(buckets.query)) return base;
+  const key = `${employeeId}:${period}`;
+  let cell = buckets.mechanicPeriods.get(key);
+  if (!cell) {
+    cell = createAccumulator(
+      key,
+      period,
+      employeeId,
+      base.mechanicName,
+      base.mechanicInactive,
+    );
+    buckets.mechanicPeriods.set(key, cell);
+  }
+  return cell;
+}
+
+function unassignedFor(
+  buckets: ReportBuckets,
+  period: string,
+): MetricAccumulator {
+  if (!periodUnit(buckets.query)) return buckets.unassigned;
+  let cell = buckets.unassignedPeriods.get(period);
+  if (!cell) {
+    cell = createAccumulator(
+      `${UNASSIGNED_ROW_KEY}:${period}`,
+      period,
+      null,
+      null,
+    );
+    buckets.unassignedPeriods.set(period, cell);
+  }
+  return cell;
 }
 
 function availableMinutesOnDate(
@@ -558,7 +537,8 @@ function clockedSplits(
   end: Date,
 ): Array<{ period: string; hours: Prisma.Decimal }> {
   const { query } = buckets;
-  if (query.groupBy === 'mechanic') {
+  const unit = periodUnit(query);
+  if (!unit) {
     const minutes = (end.getTime() - start.getTime()) / 60_000;
     return [
       {
@@ -567,12 +547,7 @@ function clockedSplits(
       },
     ];
   }
-  return splitLaborIntervalByPeriod(
-    start,
-    end,
-    buckets.timezone,
-    query.groupBy,
-  );
+  return splitLaborIntervalByPeriod(start, end, buckets.timezone, unit);
 }
 
 function addClockedHours(
@@ -740,7 +715,7 @@ function addInvoiceToMechanics(
   const allocations = [...laborByMechanic.entries()];
   if (allocations.length === 0) {
     addInvoiceAmounts(
-      buckets.unassigned,
+      unassignedFor(buckets, period),
       amounts,
       decimal(totalNet),
       orderDelta,
@@ -776,6 +751,43 @@ function addInvoiceToMechanics(
   }
 }
 
+function addAmountsToTotals(
+  totals: InvoiceTotals,
+  amounts: InvoiceAmounts,
+): void {
+  totals.soldHours = totals.soldHours.plus(amounts.soldHours);
+  totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
+  totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
+  totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
+}
+
+/** Books amounts on the mechanic rows (mechanic grouping) or on the period row (week/month grouping). */
+function addToBuckets(
+  buckets: ReportBuckets,
+  order: ReportOrder,
+  laborByMechanic: Map<string, Prisma.Decimal>,
+  period: string,
+  amounts: InvoiceAmounts,
+  totalNet: Prisma.Decimal,
+  orderDelta: number,
+): void {
+  if (buckets.query.groupBy === 'mechanic') {
+    addInvoiceToMechanics(
+      buckets,
+      order,
+      laborByMechanic,
+      period,
+      amounts,
+      totalNet,
+      orderDelta,
+    );
+    return;
+  }
+  const accumulator = buckets.periods.get(period);
+  if (accumulator)
+    addInvoiceAmounts(accumulator, amounts, totalNet, orderDelta);
+}
+
 function addInvoices(
   buckets: ReportBuckets,
   invoices: ReportInvoice[],
@@ -808,25 +820,16 @@ function addInvoices(
       order.tasks,
       invoice.total_net,
     );
-    totals.soldHours = totals.soldHours.plus(amounts.soldHours);
-    totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
-    totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
-    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
-    if (buckets.query.groupBy === 'mechanic') {
-      addInvoiceToMechanics(
-        buckets,
-        order,
-        laborByMechanic,
-        period,
-        amounts,
-        invoice.total_net,
-        orderDelta,
-      );
-    } else {
-      const accumulator = buckets.periods.get(period);
-      if (accumulator)
-        addInvoiceAmounts(accumulator, amounts, invoice.total_net, orderDelta);
-    }
+    addAmountsToTotals(totals, amounts);
+    addToBuckets(
+      buckets,
+      order,
+      laborByMechanic,
+      period,
+      amounts,
+      invoice.total_net,
+      orderDelta,
+    );
   }
   return totals;
 }
@@ -906,25 +909,17 @@ function addCreditNotes(
     const period = periodForDate(buckets.query, toIsoDate(credit.date));
     const amounts = negateAmounts(creditNoteAmounts(credit));
     const totalNet = credit.total_net.neg();
-    totals.soldHours = totals.soldHours.plus(amounts.soldHours);
-    totals.laborRevenue = totals.laborRevenue.plus(amounts.laborRevenue);
-    totals.partsRevenue = totals.partsRevenue.plus(amounts.partsRevenue);
-    totals.feesRevenue = totals.feesRevenue.plus(amounts.feesRevenue);
+    addAmountsToTotals(totals, amounts);
     totals.creditedNet = totals.creditedNet.plus(totalNet);
-    if (buckets.query.groupBy === 'mechanic') {
-      addInvoiceToMechanics(
-        buckets,
-        order,
-        laborHoursByMechanic(buckets, order),
-        period,
-        amounts,
-        totalNet,
-        0,
-      );
-    } else {
-      const accumulator = buckets.periods.get(period);
-      if (accumulator) addInvoiceAmounts(accumulator, amounts, totalNet, 0);
-    }
+    addToBuckets(
+      buckets,
+      order,
+      laborHoursByMechanic(buckets, order),
+      period,
+      amounts,
+      totalNet,
+      0,
+    );
   }
 }
 
@@ -940,12 +935,22 @@ function reportEntries(buckets: ReportBuckets): MetricAccumulator[] {
   if (buckets.query.groupBy !== 'mechanic') {
     return [...buckets.periods.values()];
   }
+  const cells = [...buckets.mechanicPeriods.values()];
   const mechanics = [...buckets.mechanics.entries()]
     .filter(([employeeId]) => buckets.reportMechanicIds.has(employeeId))
-    .map(([, accumulator]) => accumulator);
-  return hasUnassignedShare(buckets.unassigned)
-    ? [...mechanics, buckets.unassigned]
-    : mechanics;
+    .flatMap(([employeeId, accumulator]) =>
+      periodUnit(buckets.query)
+        ? cells
+            .filter((cell) => cell.mechanicId === employeeId)
+            .sort((left, right) => left.period.localeCompare(right.period))
+        : [accumulator],
+    );
+  const unassigned = periodUnit(buckets.query)
+    ? [...buckets.unassignedPeriods.values()].sort((left, right) =>
+        left.period.localeCompare(right.period),
+      )
+    : [buckets.unassigned];
+  return [...mechanics, ...unassigned.filter(hasUnassignedShare)];
 }
 
 /** Sums the rows, then takes sold hours, revenue and orders from all invoices (unassigned work included). */
@@ -998,46 +1003,6 @@ function totalRow(
       ? totalInvoiceRevenue.dividedBy(orderCount).toFixed(2)
       : null,
   };
-}
-
-type IssueTransaction = {
-  item_id: string;
-  quantity: Prisma.Decimal;
-  type: TransactionType;
-  cost_basis: Prisma.Decimal | null;
-  createdAt: Date;
-};
-
-/**
- * Issues are workshop consumption and counter sales; transfers and
- * adjustments are no issue.
- */
-function summarizeIssues(
-  transactions: IssueTransaction[],
-  rangeStart: Date,
-  rangeEnd: Date,
-) {
-  let workshopIssuedCost = new Prisma.Decimal(0);
-  let counterIssuedCost = new Prisma.Decimal(0);
-  const issuesByItem = new Map<string, Date>();
-  for (const transaction of transactions) {
-    const isWorkshop =
-      transaction.type === TransactionType.WORKSHOP_CONSUMPTION;
-    const isCounter = transaction.type === TransactionType.SALE_ISSUE;
-    if (!(isWorkshop || isCounter) || !transaction.quantity.lt(0)) continue;
-    const inRange =
-      transaction.createdAt >= rangeStart && transaction.createdAt < rangeEnd;
-    if (inRange && transaction.cost_basis) {
-      const cost = transaction.quantity.abs().mul(transaction.cost_basis);
-      if (isWorkshop) workshopIssuedCost = workshopIssuedCost.plus(cost);
-      else counterIssuedCost = counterIssuedCost.plus(cost);
-    }
-    const latestIssue = issuesByItem.get(transaction.item_id);
-    if (!latestIssue || transaction.createdAt > latestIssue) {
-      issuesByItem.set(transaction.item_id, transaction.createdAt);
-    }
-  }
-  return { workshopIssuedCost, counterIssuedCost, issuesByItem };
 }
 
 @Injectable()
@@ -1119,6 +1084,9 @@ export class WorkshopKpiReportsService {
         effective_to: effectiveTo,
         timezone: site.timezone,
         groupBy: query.groupBy,
+        ...(query.groupBy === 'mechanic' && periodUnit(query)
+          ? { period: periodUnit(query) as string }
+          : {}),
         unassigned_mechanic_count: employeesMissingSite.size,
         unassigned_orders: [...buckets.unassignedOrders.entries()].map(
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
@@ -1126,6 +1094,7 @@ export class WorkshopKpiReportsService {
       },
       totals: totalRow(query, entries, invoiceTotals, data.invoices),
       parts_turnover: partsTurnover,
+      throughput: await loadThroughput(this.prisma, tenantId, query, site),
       unbilled_work: await unbilled,
       open_labor_entries: openLaborEntries,
     };
