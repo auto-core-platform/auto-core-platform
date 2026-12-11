@@ -41,6 +41,7 @@ export function useWorkshopPlannerPage() {
     bookings: query.bookings,
     openings: query.openings,
     holidays: query.holidays,
+    employeesAway: query.employeesAway,
     plannerTimezone: query.plannerTimezone,
     t,
     bays: query.bays,

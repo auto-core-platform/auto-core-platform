@@ -34,9 +34,9 @@ const planner = {
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
-async function setup(page: Page, assignStatus = 200) {
+async function setup(page: Page, assignStatus = 200, data: typeof planner = planner) {
   const assigns: Array<Record<string, unknown>> = []
-  await mockPlannerApi(page, { planner, bays: [BAY], mechanics: [SICK, FREE], viewMode: 'day' })
+  await mockPlannerApi(page, { planner: data, bays: data.bays, mechanics: [SICK, FREE], viewMode: 'day' })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
     assigns.push(route.request().postDataJSON())
     return route.fulfill(
@@ -93,4 +93,183 @@ test('WHEN the member may not assign mechanics THEN the menu only offers opening
   await expect(page.getByRole('menuitem', { name: 'Auftrag öffnen' })).toBeVisible()
   await expect(page.getByTestId(`planner-mechanic-option-${FREE.id}`)).toHaveCount(0)
   await testInfo.attach('planner-mechanic-menu-readonly-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+const ORDER_PATH = `/api/workshop/orders/${ORDER_ID}`
+
+/** Drops in the past are refused, so the drag tests pin "now" before the planner day. */
+async function pinClock(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-01T08:00:00.000Z'))
+}
+
+async function dragCardTo(page: Page, orderId: string, targetTestId: string) {
+  const source = await page.getByTestId(`planner-booking-${orderId}`).first().boundingBox()
+  const target = await page.getByTestId(targetTestId).boundingBox()
+  if (!source || !target) throw new Error('drag source or target not visible')
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 })
+  await page.mouse.up()
+}
+
+async function trackPatches(page: Page) {
+  const patches: Array<Record<string, unknown>> = []
+  await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) => {
+    if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
+    return route.fulfill(json({ id: ORDER_ID, status: 'SCHEDULED' }))
+  })
+  return patches
+}
+
+// The 08:00 slot is left of the card, so the drag stays clear of the sideways auto-scroll edge at 375px.
+const DROP_SLOT = `planner-slot-${BAY.id}__2026-12-07T07:00:00.000Z`
+
+for (const width of [375, 1280]) {
+  test(`AUT-2069: WHEN a card is dropped on the absent mechanic's day THEN a question offers another mechanic at ${width}px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 812 })
+    const problems: string[] = []
+    page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+    page.on('response', (res) => res.status() >= 400 && problems.push(`http ${res.status()}: ${res.url()}`))
+    await pinClock(page)
+    const assigns = await setup(page)
+    const patches = await trackPatches(page)
+    await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+    await dragCardTo(page, ORDER_ID, DROP_SLOT)
+
+    const dialog = page.getByTestId('planner-move-mechanic-dialog')
+    await expect(dialog).toContainText('Florian Brandl ist am 07.12.2026 abwesend')
+    expect(patches).toEqual([])
+    const option = page.getByTestId(`planner-move-mechanic-option-${FREE.id}`)
+    expect((await option.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach(`planner-drop-away-question-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    await option.click()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({ scheduledStartAt: '2026-12-07T07:00:00.000Z' })
+    await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id }])
+    expect(problems).toEqual([])
+  })
+}
+
+test('AUT-2069: WHEN the question is cancelled THEN nothing is moved', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  const assigns = await setup(page)
+  const patches = await trackPatches(page)
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+  await page.getByRole('button', { name: 'Abbrechen' }).click()
+
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  expect(patches).toEqual([])
+  expect(assigns).toEqual([])
+  await testInfo.attach('planner-drop-away-cancelled-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN "ohne Mechaniker" is chosen THEN the order moves and is unassigned', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  const assigns = await setup(page)
+  const patches = await trackPatches(page)
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+  await page.getByRole('button', { name: 'Ohne Mechaniker' }).click()
+
+  await expect.poll(() => patches.length).toBe(1)
+  await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: null }])
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  await testInfo.attach('planner-drop-without-mechanic-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN "trotzdem" is chosen THEN the order moves and keeps its mechanic', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  const assigns = await setup(page)
+  const patches = await trackPatches(page)
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+  await page.getByRole('button', { name: 'Trotzdem verschieben' }).click()
+
+  await expect.poll(() => patches.length).toBe(1)
+  expect(assigns).toEqual([])
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  await testInfo.attach('planner-drop-anyway-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN a card is dropped into a double booking of its mechanic THEN a question names the other order', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  const bay2 = createMockBay({ id: 'bay-mech-2', name: 'Bay 02', isActive: true, sortOrder: 2 })
+  const base = planner.bookings[0]!
+  const data = {
+    ...planner,
+    bays: [BAY, bay2],
+    employeesAway: [],
+    bookings: [
+      { ...base, mechanicId: FREE.id, mechanicName: FREE.name },
+      {
+        ...base,
+        orderId: 'order-mech-2',
+        orderNumber: 'WO-2026-0011',
+        bayId: bay2.id,
+        mechanicId: FREE.id,
+        mechanicName: FREE.name,
+        scheduledStartAt: '2026-12-07T07:00:00.000Z',
+        scheduledEndAt: '2026-12-07T08:00:00.000Z',
+      },
+    ],
+  }
+  await pinClock(page)
+  await setup(page, 200, data)
+  const patches = await trackPatches(page)
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+
+  const dialog = page.getByTestId('planner-move-mechanic-dialog')
+  await expect(dialog).toContainText('Lukas Hofer ist am 07.12.2026 schon belegt')
+  await expect(dialog).toContainText('WO-2026-0011')
+  expect(patches).toEqual([])
+  await testInfo.attach('planner-drop-overlap-question-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN the move fails THEN the mechanic is not changed', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  const assigns = await setup(page)
+  await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) =>
+    route.request().method() === 'PATCH' ? route.fulfill(json({ statusCode: 409, message: 'Bay taken' }, 409)) : route.fallback(),
+  )
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+  await page.getByRole('button', { name: 'Ohne Mechaniker' }).click()
+
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(assigns).toEqual([])
+  await testInfo.attach('planner-drop-move-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-2069: WHEN the member may not assign mechanics THEN the drop question only offers moving anyway or cancelling', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 812 })
+  await pinClock(page)
+  await setup(page)
+  await page.addInitScript(() =>
+    window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['workshop.planner.read', 'workshop.order.read', 'workshop.board.read'])),
+  )
+  await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
+
+  await dragCardTo(page, ORDER_ID, DROP_SLOT)
+
+  await expect(page.getByTestId('planner-move-mechanic-dialog')).toBeVisible()
+  await expect(page.getByTestId(`planner-move-mechanic-option-${FREE.id}`)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Ohne Mechaniker' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Trotzdem verschieben' })).toBeVisible()
+  await testInfo.attach('planner-drop-question-readonly-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

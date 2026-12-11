@@ -2,9 +2,6 @@ import * as React from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
-import { isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
 import { runAssignWorkshopOrderMechanic } from '@/features/actions/work-order-row-actions'
 import { useAssignBoard, useWorkshopResources, type PlannerBooking } from '@/api/workshop'
 import {
@@ -15,9 +12,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { buildPlannerMechanicOptions } from '@/features/workshop/planner/planner-mechanic-availability'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { PlannerMechanicContext } from './planner-mechanic-context'
+import { buildContextMechanicOptions, useCanAssignPlannerMechanic } from './planner-mechanic-options'
 
 function formatMinutes(minutes: number) {
   const rounded = Math.round(minutes)
@@ -28,29 +25,15 @@ function formatMinutes(minutes: number) {
 export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
-  const access = useAccess()
+  const canAssign = useCanAssignPlannerMechanic(booking.status)
   const context = React.useContext(PlannerMechanicContext)
   const assignBoard = useAssignBoard()
   const { data: resources } = useWorkshopResources()
   if (!context) return null
 
-  const canAssign =
-    can(access, 'workshop.board.assign') &&
-    can(access, 'workshop.board.read') &&
-    isWorkshopTechAssignableStatus(booking.status)
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
-    ? buildPlannerMechanicOptions({
-        mechanics: (resources?.mechanics ?? [])
-          .filter((mechanic) => mechanic.isActive && mechanic.role === 'MECHANIC')
-          .map(({ id, name }) => ({ id, name })),
-        bookings: context.bookings,
-        employeesAway: context.employeesAway,
-        openings: context.openings,
-        holidays: context.holidays,
-        timezone: context.timezone,
-        date,
-      })
+    ? buildContextMechanicOptions(resources, context, date)
     : []
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
   const assign = (mechanicId: string | null) =>

@@ -58,8 +58,8 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
   )
 
   const performReschedule = React.useCallback(
-    (orderId: string, bayId: string, startIso: string, durationMs: number) => {
-      if (pendingMoves.has(orderId)) return
+    (orderId: string, bayId: string, startIso: string, durationMs: number): Promise<boolean> => {
+      if (pendingMoves.has(orderId)) return Promise.resolve(false)
       const start = new Date(startIso)
       const next: Slot = {
         bayId,
@@ -73,7 +73,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       const orderNumber = before?.orderNumber
       setPendingMoves((current) => new Set(current).add(orderId))
 
-      patchSlot(orderId, next)
+      return patchSlot(orderId, next)
         .then(() => {
           const target = slotLabel(next, context)
           toast.success(
@@ -85,11 +85,13 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
               : undefined,
           )
         })
+        .then(() => true)
         .catch((error: unknown) => {
           toast.error(
             bayOccupiedMessage(error, t, context.plannerTimezone) ??
               getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
           )
+          return false
         })
         .finally(() => {
           setPendingMoves((current) => {
