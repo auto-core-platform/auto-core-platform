@@ -290,7 +290,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       render(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
-          laborContext={withContext ? { vehicleId: 'veh-1', customerId: 'cus-1' } : undefined}
+          laborContext={withContext ? { vehicleId: 'veh-1', customerId: 'cus-1', date: '2027-01-15' } : undefined}
           taskId='task-1'
           lineItems={[]}
           readOnly={false}
@@ -319,6 +319,7 @@ describe('TaskLineItemEditor labor metadata', () => {
         'labor-eng-001',
         'veh-1',
         'cus-1',
+        '2027-01-15',
       )
       expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('0.75')
 

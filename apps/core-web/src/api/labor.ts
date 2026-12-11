@@ -251,15 +251,17 @@ export function useLaborOperation(id: string) {
 }
 
 /**
- * Standard time and hourly rate that apply to this vehicle and customer.
+ * Standard time and hourly rate that apply to this vehicle and customer on the service date (default today).
  * Returns null on any failure so the caller keeps the operation's own values.
  */
 export async function fetchResolvedLaborOperation(
   id: string,
   vehicleId: string,
   customerId: string,
+  date?: string | null,
 ): Promise<ResolvedLaborOperation | null> {
   const params = new URLSearchParams({ vehicleId, customerId })
+  if (date) params.set('date', date)
   try {
     const res = await fetchWithAuth(`${LABOR_API}/operations/${id}/resolved?${params.toString()}`)
     if (!res.ok) return null

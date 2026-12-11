@@ -159,6 +159,17 @@ describe('LaborPriceGroupService', () => {
     expect(mockPrisma.invoiceItem.updateMany).not.toHaveBeenCalled();
   });
 
+  it('saving other fields with an unchanged rate writes no rate history', async () => {
+    mockPrisma.laborPriceGroup.findFirst.mockResolvedValue(row());
+    mockPrisma.laborPriceGroup.update.mockResolvedValue(row({ name: 'New' }));
+    await service.update('pg-1', { name: 'New', hourly_rate: 95.5 });
+    expect(mockPrisma.laborPriceGroupRate.create).not.toHaveBeenCalled();
+    expect(mockPrisma.laborPriceGroupRate.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.laborPriceGroup.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: 'New' } }),
+    );
+  });
+
   it('a rate planned for the future leaves the current rate untouched', async () => {
     mockPrisma.laborPriceGroup.findFirst.mockResolvedValue(row());
     mockPrisma.laborPriceGroup.update.mockResolvedValue(row());

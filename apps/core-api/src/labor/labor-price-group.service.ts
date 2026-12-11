@@ -13,6 +13,7 @@ import type {
 } from './dto/labor-price-group.dto.js';
 import {
   pickRateAt,
+  recordRateFrom,
   toIsoDate,
   type PriceGroupRateRow,
 } from './labor-price-group-rate.helpers.js';
@@ -122,39 +123,16 @@ export class LaborPriceGroupService {
         );
       }
       const rateChange = dto.hourly_rate;
-      const startsNow = validFrom <= today;
       const updated = await this.prisma.$transaction(async (tx) => {
-        if (rateChange !== undefined) {
-          const rate = new Prisma.Decimal(rateChange);
-          const baselineDate = toIsoDate(existing.created_at);
-          if (existing.rates.length === 0 && baselineDate < validFrom) {
-            await tx.laborPriceGroupRate.create({
-              data: {
-                tenant_id: tenantId,
-                labor_price_group_id: id,
-                hourly_rate: existing.hourly_rate,
-                valid_from: new Date(`${baselineDate}T00:00:00.000Z`),
-              },
-            });
-          }
-          const validFromDate = new Date(`${validFrom}T00:00:00.000Z`);
-          await tx.laborPriceGroupRate.upsert({
-            where: {
-              tenant_id_labor_price_group_id_valid_from: {
-                tenant_id: tenantId,
-                labor_price_group_id: id,
-                valid_from: validFromDate,
-              },
-            },
-            create: {
-              tenant_id: tenantId,
-              labor_price_group_id: id,
-              hourly_rate: rate,
-              valid_from: validFromDate,
-            },
-            update: { hourly_rate: rate },
-          });
-        }
+        const startsNow =
+          rateChange !== undefined &&
+          (await recordRateFrom(
+            tx,
+            existing,
+            new Prisma.Decimal(rateChange),
+            validFrom,
+            today,
+          ));
         return tx.laborPriceGroup.update({
           where: { tenant_id_id: { tenant_id: tenantId, id } },
           data: {
