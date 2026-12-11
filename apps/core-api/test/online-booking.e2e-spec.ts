@@ -203,7 +203,9 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       enabled: false,
       openRequestCount: 0,
       siteId: null,
+      siteName: null,
       publicSlug: null,
+      sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
     });
     await request(app.getHttpServer())
