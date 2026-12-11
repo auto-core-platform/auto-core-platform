@@ -13,6 +13,7 @@ import {
 } from "@/api/labor"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { InfoHint } from "@/components/ui/info-hint"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -725,7 +726,10 @@ export function LaborCategoriesTab() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="add-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
+                <div className="flex items-center gap-1">
+                  <label htmlFor="add-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
+                  <InfoHint label={t("labor.categories.addDialog.defaultRateInfoAria")}>{t("labor.categories.addDialog.defaultRateInfo")}</InfoHint>
+                </div>
                 <Input
                   id="add-category-rate"
                   value={addForm.default_hourly_rate}
@@ -863,7 +867,10 @@ export function LaborCategoriesTab() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="edit-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
+              <div className="flex items-center gap-1">
+                  <label htmlFor="edit-category-rate" className="text-sm font-medium">{t("labor.categories.addDialog.defaultRate")}</label>
+                  <InfoHint label={t("labor.categories.addDialog.defaultRateInfoAria")}>{t("labor.categories.addDialog.defaultRateInfo")}</InfoHint>
+                </div>
               <Input
                 id="edit-category-rate"
                 value={editForm.default_hourly_rate}
