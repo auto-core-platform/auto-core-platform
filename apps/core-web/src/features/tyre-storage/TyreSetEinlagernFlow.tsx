@@ -16,7 +16,6 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useStorageFeeChoice } from './StorageFeeOption'
 import { EinlagernSections } from './tyre-einlagern-sections'
 import { useDiscardGuard, useEinlagernData, useEinlagernSteps, useFocusFirstInvalid } from './use-einlagern-dialog-state'
 import { useEinlagernDraft, useEinlagernSave } from './use-einlagern-flow'
@@ -63,8 +62,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
   const { steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit } = useEinlagernSteps(existing, draft, sameSeasonSets.some((set) => set.status === 'IN_STORAGE'))
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
-  const { feeCents, billFee } = useStorageFeeChoice(true, draft.workshopOrderId, existing?.storageFeePeriod, draft.billStorageFee)
-  const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement'), billFee })
+  const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
   const photos = useEinlagernPhotos()
   const measurement = useTyreMeasurementForm({
     onPhoto: photos.onPhoto,
@@ -96,7 +94,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
             </DialogHeader>
             <EinlagernSections steps={steps} step={step} onStep={goToStep} existing={existing} presetCustomer={customerId}
               draft={draft} update={update} hydrate={hydrate} vehicles={vehicles} locations={storageLocations}
-              showErrors={showErrors} measurement={measurement.body} feeCents={feeCents}
+              showErrors={showErrors} measurement={measurement.body}
               sameSeasonSets={sameSeasonSets} onReuse={onReuse} />
             {measurement.footer}
           </form>

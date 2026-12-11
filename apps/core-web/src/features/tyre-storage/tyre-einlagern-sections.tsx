@@ -12,7 +12,7 @@ import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { NoRackHint } from './NoRackHint'
-import { StorageFeeOption } from './StorageFeeOption'
+import { StorageFeeOption, useStorageFeeChoice } from './StorageFeeOption'
 import { SameSeasonSets } from './SameSeasonSets'
 import { seasonLabelKey, type EinlagernDraft, type EinlagernStep } from './tyre-einlagern-model'
 
@@ -163,16 +163,17 @@ type StorageSectionProps = {
   vehicleId?: string | null
   customerId?: string | null
   showErrors: boolean
-  /** Set while the storage fee can be put on the chosen order. */
-  feeCents?: number | null
+  /** Season the set was last billed for: the fee is offered while it differs from the current one. */
+  billedPeriod?: string | null
 }
 
 function locationLabel(location: StorageLocation): string {
   return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
 }
 
-export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, feeCents }: StorageSectionProps) {
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors, billedPeriod }: StorageSectionProps) {
   const { t } = useTranslation('inventory')
+  const { feeCents } = useStorageFeeChoice(true, draft.workshopOrderId, billedPeriod, draft.billStorageFee)
   const noRack = showErrors && !draft.locationId
   return (
     <>
@@ -220,7 +221,6 @@ type SectionsProps = {
   locations: StorageLocation[]
   showErrors: boolean
   measurement: React.ReactNode
-  feeCents?: number | null
   sameSeasonSets: TyreSet[]
   onReuse: (set: TyreSet) => void
 }
@@ -246,7 +246,7 @@ export function EinlagernSections(props: SectionsProps) {
       </EinlagernSection>
       <EinlagernSection id="storage" active={step === 'storage'}>
         <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
-          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} feeCents={props.feeCents} />
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} billedPeriod={existing?.storageFeePeriod} />
       </EinlagernSection>
     </>
   )
