@@ -1310,9 +1310,10 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await dialog.getByRole('button', { name: 'Speichern' }).click()
 
       await expect.poll(() => patchBody?.plannedFrom).toBe('2026-10-10T09:00:00.000Z')
-      expect(patchBody).toMatchObject({
+      // Only what changed: the unchanged order is not sent.
+      expect(patchBody).toEqual({
+        plannedFrom: '2026-10-10T09:00:00.000Z',
         plannedTo: '2026-10-12T19:00:00.000Z',
-        workshopOrderId: null,
         notes: SHORT_NOTE,
       })
       await expect(page.getByText('Buchung geändert')).toBeVisible()
