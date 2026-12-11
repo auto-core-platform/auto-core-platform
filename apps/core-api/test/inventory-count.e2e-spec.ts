@@ -377,7 +377,12 @@ describe('Inventory count (e2e)', () => {
       bookingDifference: '0',
     });
     const before = await preview(created.id, 200);
-    expect(before.body).toEqual({ positionCount: 0, totalValue: '0' });
+    expect(before.body).toEqual({
+      positionCount: 0,
+      totalValue: '0',
+      effectiveDate: isoDaysFromNow(0),
+      movementsSinceEffectiveDate: 0,
+    });
 
     const posted = await act(created.id, 'post', 200);
 
@@ -399,7 +404,12 @@ describe('Inventory count (e2e)', () => {
 
     expect(completed.lines[0].bookingDifference).toBe('-4');
     const before = await preview(created.id, 200);
-    expect(before.body).toEqual({ positionCount: 1, totalValue: '-18' });
+    expect(before.body).toEqual({
+      positionCount: 1,
+      totalValue: '-18',
+      effectiveDate: isoDaysFromNow(0),
+      movementsSinceEffectiveDate: 0,
+    });
     expect(await countAdjustments()).toHaveLength(0);
     expect((await stockRow()).quantity_on_hand.toString()).toBe('12');
 
@@ -610,6 +620,20 @@ describe('Inventory count (e2e)', () => {
     await act(created.id, 'post', 200);
 
     await expectSingleMinusTwoPosting('8');
+  });
+
+  it('AUT-2126: preview of a count with a past Stichtag counts the site movements since then', async () => {
+    await receive(10);
+    const pastDay = isoDaysFromNow(-3);
+    const created = await createCount({ effectiveDate: pastDay });
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 8);
+    await act(created.id, 'complete', 200);
+
+    const body = (await preview(created.id, 200)).body;
+
+    expect(body.effectiveDate).toBe(pastDay);
+    expect(body.movementsSinceEffectiveDate).toBeGreaterThanOrEqual(1);
   });
 
   it('scenario 6: two counts in a year are numbered IV-YYYY-0001 and IV-YYYY-0002', async () => {
