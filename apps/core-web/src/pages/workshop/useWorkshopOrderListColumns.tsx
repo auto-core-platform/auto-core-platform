@@ -22,7 +22,7 @@ export function useWorkshopOrderListColumns(
   t: TFunction<'workshop'>,
   tCommon: TFunction<'common'>,
   pendingActions: PendingColumnActions,
-  mechanicNameById: ReadonlyMap<string, string>,
+  mechanicNameById: ReadonlyMap<string, string> | null,
 ): ColumnDef<WorkshopOrderListRow>[] {
   const estimateText = useEstimateStateText()
   return useMemo(
@@ -127,21 +127,24 @@ export function useWorkshopOrderListColumns(
           )
         },
       },
-      {
-        accessorKey: 'mechanicId',
-        meta: { mobile: 'additional', label: t('orders.list.columns.mechanic') },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} />
-        ),
-        enableSorting: false,
-        cell: ({ row }) =>
-          isDataTablePendingRow(row.original) || !row.original.mechanicId
-            ? '–'
-            : (mechanicNameById.get(row.original.mechanicId) ?? '–'),
-      },
+      ...(mechanicNameById
+        ? [
+            {
+              id: 'mechanicId',
+              accessorFn: (row: WorkshopOrderListRow) =>
+                (row.mechanicId ? mechanicNameById.get(row.mechanicId) : undefined) ?? '',
+              meta: { mobile: 'additional', label: t('orders.list.columns.mechanic') },
+              header: ({ column }) => (
+                <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} />
+              ),
+              enableSorting: false,
+              cell: ({ getValue }) => getValue<string>() || '–',
+            } satisfies ColumnDef<WorkshopOrderListRow>,
+          ]
+        : []),
       {
         accessorKey: 'openedAt',
-        meta: { label: t('orders.list.columns.opened') },
+        meta: { defaultHidden: true, label: t('orders.list.columns.opened') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.opened')} />
         ),
@@ -161,7 +164,7 @@ export function useWorkshopOrderListColumns(
       },
       {
         accessorKey: 'total',
-        meta: { label: t('orders.list.columns.total') },
+        meta: { defaultHidden: true, label: t('orders.list.columns.total') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.total')} />
         ),
