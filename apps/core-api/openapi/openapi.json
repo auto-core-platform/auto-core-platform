@@ -26638,6 +26638,38 @@
         ]
       }
     },
+    "/api/margin-rules/preview": {
+      "post": {
+        "operationId": "MarginRuleController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewMarginRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarginRulePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Calculate a sample retail price with the active rules (same logic as the price list import)",
+        "tags": [
+          "margin-rules"
+        ]
+      }
+    },
     "/api/margin-rules/{id}": {
       "put": {
         "operationId": "MarginRuleController_update",
@@ -65488,6 +65520,85 @@
             "example": 20
           }
         }
+      },
+      "PreviewMarginRuleDto": {
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "description": "Sample cost price (EK)",
+            "example": 12.35
+          },
+          "rrp": {
+            "type": "number",
+            "description": "Sample supplier RRP (UVP)",
+            "example": 24.9
+          },
+          "brand_id": {
+            "type": "number",
+            "description": "Sample brand ID"
+          },
+          "revenue_group_id": {
+            "type": "number",
+            "description": "Sample revenue group ID"
+          }
+        },
+        "required": [
+          "cost"
+        ]
+      },
+      "MarginRulePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "matched": {
+            "type": "boolean",
+            "description": "Whether a rule matches the sample"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "rule_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "COST",
+              "RRP"
+            ],
+            "nullable": true,
+            "description": "COST = cost plus markup, RRP = supplier UVP"
+          },
+          "markup_percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "raw_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Price before rounding"
+          },
+          "rounding": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ROUND_90",
+              "ROUND_99",
+              "WHOLE_EURO"
+            ],
+            "nullable": true
+          },
+          "retail_price": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final retail price after rounding"
+          }
+        },
+        "required": [
+          "matched"
+        ]
       },
       "MarginRoundingStrategy": {
         "type": "string",

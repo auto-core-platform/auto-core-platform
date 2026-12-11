@@ -414,6 +414,23 @@
       "title": "Delete margin rule?",
       "description": "Delete margin rule \"{{name}}\"? This cannot be undone.",
       "confirm": "Confirm delete"
+    },
+    "preview": {
+      "title": "Sample calculation",
+      "cost": "Cost price (€)",
+      "rrp": "RRP (optional)",
+      "brand": "Brand (optional)",
+      "revenueGroup": "Revenue group (optional)",
+      "submit": "Calculate",
+      "hint": "Uses the active rules like the price list import. The sample saves nothing.",
+      "infoAria": "Show sample hint",
+      "costInvalid": "Enter a cost price above 0.",
+      "failed": "Could not calculate the sample",
+      "resultLabel": "Sample result",
+      "resultNoRule": "No rule applies.",
+      "resultNoPrice": "Rule “{{name}}” applies, but without RRP and markup there is no price.",
+      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
+      "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
     }
   },
   "apiKeys": {

@@ -13,7 +13,10 @@ import {
   assertMarkupOrRrp,
   assertMarkupOrRrpOnUpdate,
 } from './margin-rule.validation.js';
+import type { PreviewMarginRuleDto } from './dto/preview-margin-rule.dto.js';
+import { calculateRetail } from './retail-from-cost.util.js';
 import {
+  type MarginRulePreviewResponseDto,
   type MarginRuleResponseDto,
   type PriceJumpThresholdResponseDto,
   type UpdatePriceJumpThresholdDto,
@@ -57,6 +60,45 @@ export class MarginRuleService {
     });
 
     return rules.map((rule) => this.toResponseDto(rule));
+  }
+
+  async preview(
+    dto: PreviewMarginRuleDto,
+  ): Promise<MarginRulePreviewResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const rules = await this.prisma.marginRule.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: { priority: 'asc' },
+    });
+    const items = rules.map((rule) => ({
+      id: rule.id,
+      priority: rule.priority,
+      brand_id: rule.brand_id,
+      revenue_group_id: rule.revenue_group_id,
+      cost_min: rule.cost_min != null ? Number(rule.cost_min) : null,
+      cost_max: rule.cost_max != null ? Number(rule.cost_max) : null,
+      markup_percent:
+        rule.markup_percent != null ? Number(rule.markup_percent) : null,
+      use_supplier_rrp: rule.use_supplier_rrp,
+      rounding: rule.rounding,
+      is_active: rule.is_active,
+    }));
+    const calc = calculateRetail(dto.cost, dto.rrp, items, {
+      brandId: dto.brand_id ?? null,
+      revenueGroupId: dto.revenue_group_id ?? null,
+    });
+    const matched = rules.find((rule) => rule.id === calc.rule?.id) ?? null;
+    return {
+      matched: matched != null,
+      rule_id: matched?.id ?? null,
+      rule_name: matched?.name ?? null,
+      basis: calc.basis,
+      markup_percent:
+        calc.basis === 'COST' ? (calc.rule?.markup_percent ?? 0) : null,
+      raw_price: calc.rawPrice,
+      rounding: calc.rule?.rounding ?? null,
+      retail_price: calc.retail,
+    };
   }
 
   async create(dto: CreateMarginRuleDto): Promise<MarginRuleResponseDto> {

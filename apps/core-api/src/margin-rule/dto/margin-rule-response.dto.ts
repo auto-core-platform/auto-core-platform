@@ -109,3 +109,43 @@ export class UpdatePriceJumpThresholdDto {
   @Max(999.99)
   threshold_percent?: number;
 }
+
+export const MARGIN_PREVIEW_BASES = ['COST', 'RRP'] as const;
+
+export class MarginRulePreviewResponseDto {
+  @ApiProperty({ description: 'Whether a rule matches the sample' })
+  matched!: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  rule_id!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  rule_name!: string | null;
+
+  @ApiPropertyOptional({
+    enum: MARGIN_PREVIEW_BASES,
+    nullable: true,
+    description: 'COST = cost plus markup, RRP = supplier UVP',
+  })
+  basis!: 'COST' | 'RRP' | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  markup_percent!: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Price before rounding',
+  })
+  raw_price!: number | null;
+
+  @ApiPropertyOptional({ enum: MarginRoundingStrategy, nullable: true })
+  rounding!: MarginRoundingStrategy | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Final retail price after rounding',
+  })
+  retail_price!: number | null;
+}
