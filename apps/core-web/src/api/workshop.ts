@@ -65,6 +65,8 @@ export const workshopKeys = {
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   pickListPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.pickList(), queryParams] as const,
   detail: (id: string) => [...workshopKeys.all, 'order', id] as const,
+  /** Under `pickList()`: every pick, conflict and part-request assignment that invalidates the queue refreshes the Fehlmenge badges too. */
+  pickShortages: (orderIds: string[]) => [...workshopKeys.pickList(), 'shortages', ...orderIds] as const,
   pickAvailability: (id: string) => [...workshopKeys.all, 'pick-availability', id] as const,
   taskChecklist: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskChecklist', orderId, taskId] as const,
@@ -443,6 +445,8 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams) {
     queryFn: async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
+        // Pick progress facet (open, partial): the API filters it.
+        exactFilterMap: { pickState: 'pickState' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop pick list')
@@ -920,6 +924,20 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
       return response.json()
     },
     enabled: enabled && !!orderId,
+  })
+}
+
+/** Orders of the visible queue page that have a Fehlmenge: one request for the whole page. */
+export function useWorkshopPickShortages(orderIds: string[]) {
+  return useQuery<{ shortageOrderIds: string[] }>({
+    queryKey: workshopKeys.pickShortages(orderIds),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/pick-shortages?orderIds=${orderIds.join(',')}`)
+      if (!response.ok) throw new Error('Failed to fetch pick shortages')
+      return response.json()
+    },
+    enabled: orderIds.length > 0,
+    retry: false,
   })
 }
 

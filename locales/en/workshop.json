@@ -757,7 +757,16 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "status": "Status"
+        "staging": "Picking"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} staged",
+        "shortage": "Shortage",
+        "tote": "Tote {{code}}",
+        "state": {
+          "open": "Open",
+          "partial": "Partial"
+        }
       }
     },
     "drawer": {

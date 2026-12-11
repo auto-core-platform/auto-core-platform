@@ -26,6 +26,8 @@ export interface PickListParams {
   pageSize?: number;
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
+  /** Comma-separated facet: `open` (no line staged yet) and/or `partial` (some lines staged). */
+  pickState?: string;
 }
 
 /** A PART line from the catalog with quantity left to pick. Free-text lines cannot be picked (AUT-988). */
@@ -39,12 +41,45 @@ const OPEN_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
   ],
 };
 
+/** A catalog PART line that is already staged or issued. */
+const STAGED_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
+  type: 'PART',
+  catalog_item_id: { not: null },
+  quantity: { gt: 0 },
+  part_execution_status: { in: ['STAGED', 'CONSUMED'] },
+};
+
+/** AUT-2043: `partial` = at least one line staged, `open` = none staged; both or none keeps every order. */
+function pickStateWhere(
+  tenantId: string,
+  pickState?: string,
+): Prisma.WorkshopOrderWhereInput {
+  const states = new Set((pickState ?? '').split(',').filter(Boolean));
+  if (states.size !== 1) {
+    return {};
+  }
+  const hasStagedLine: Prisma.WorkshopOrderWhereInput = {
+    tasks: {
+      some: {
+        tenant_id: tenantId,
+        line_items: {
+          some: { tenant_id: tenantId, ...STAGED_PICK_LINE_WHERE },
+        },
+      },
+    },
+  };
+  return states.has('partial') ? hasStagedLine : { NOT: hasStagedLine };
+}
+
 export function buildPickListWhere(
   tenantId: string,
   siteId: string,
   search?: string,
+  pickState?: string,
 ): Prisma.WorkshopOrderWhereInput {
+  const facet = pickStateWhere(tenantId, pickState);
   return {
+    ...(Object.keys(facet).length > 0 ? { AND: [facet] } : {}),
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, search),
     status: { in: PICK_ELIGIBLE_ORDER_STATUSES },
     tasks: {
@@ -168,7 +203,12 @@ export async function executePickList(
     params.page,
     params.pageSize,
   );
-  const where = buildPickListWhere(tenantId, siteId, params.search);
+  const where = buildPickListWhere(
+    tenantId,
+    siteId,
+    params.search,
+    params.pickState,
+  );
 
   let orders: PickListOrder[];
   let total: number;

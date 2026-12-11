@@ -1,4 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { ArrayMaxSize, ArrayNotEmpty, IsUUID } from 'class-validator';
 
 export class PickWorkshopPartAllocationResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -96,6 +98,32 @@ export class WorkshopPickAvailabilityLineDto {
 export class WorkshopPickAvailabilityResponseDto {
   @ApiProperty({ type: () => [WorkshopPickAvailabilityLineDto] })
   lines!: WorkshopPickAvailabilityLineDto[];
+}
+
+export class WorkshopPickShortagesQueryDto {
+  @ApiProperty({
+    type: String,
+    description:
+      'Comma-separated workshop order ids (1 to 100) of the visible pick queue page.',
+    example: '3f1c2d0e-7b1a-4c53-9a54-0d9a1a2b3c4d',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.split(',').filter(Boolean) : value,
+  )
+  @ArrayNotEmpty()
+  @ArrayMaxSize(100)
+  @IsUUID('all', { each: true })
+  orderIds!: string[];
+}
+
+export class WorkshopPickShortagesResponseDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Subset of the requested orders with at least one line in Fehlmenge at the active site.',
+  })
+  shortageOrderIds!: string[];
 }
 
 export class WorkshopStagingToteDto {

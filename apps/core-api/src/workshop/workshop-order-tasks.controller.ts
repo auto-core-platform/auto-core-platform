@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -32,6 +33,8 @@ import {
   WorkshopInspectionResponseDto,
   WorkshopPartRequestListDto,
   WorkshopPickAvailabilityResponseDto,
+  WorkshopPickShortagesQueryDto,
+  WorkshopPickShortagesResponseDto,
   WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
@@ -128,6 +131,18 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('assignPartRequest');
     return this.partRequests.assign(lineItemId, dto);
+  }
+
+  @Get('pick-shortages')
+  @ApiOperation({ operationId: 'WorkshopController_getPickShortages' })
+  @ApiOkResponse({
+    description:
+      'Orders of the given ids that have a Fehlmenge at the active site.',
+    type: WorkshopPickShortagesResponseDto,
+  })
+  getPickShortages(@Query() query: WorkshopPickShortagesQueryDto) {
+    this.logAction('getPickShortages');
+    return this.pickPartsService.getPickShortageOrderIds(query.orderIds);
   }
 
   @Get('orders/:id/pick-availability')

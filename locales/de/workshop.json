@@ -757,7 +757,16 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "status": "Status"
+        "staging": "Kommissionierung"
+      },
+      "progress": {
+        "done": "{{done}}/{{total}} bereitgelegt",
+        "shortage": "Fehlmenge",
+        "tote": "Behälter {{code}}",
+        "state": {
+          "open": "Offen",
+          "partial": "Teilweise"
+        }
       }
     },
     "drawer": {
