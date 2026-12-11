@@ -8,6 +8,7 @@ import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
+import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -31,6 +32,7 @@ const reportData: WorkshopKpiReport = {
     unvalued_stock_item_count: 0,
     slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
   },
+  unbilled_work: { order_count: 1, labor_hours: '0.90', estimated_net: '115.00' },
   open_labor_entries: [],
 }
 
@@ -212,6 +214,40 @@ describe('WorkshopKpiReportsPage states (AUT-659)', () => {
     const badges = within(screen.getAllByRole('region', { name: 'Scrollbare Tabelle' })[0]).getAllByText(deReports.workshopKpi.inactive)
     expect(badges).toHaveLength(1)
     expect(badges[0].closest('td')).toHaveTextContent('Alfred Ausgeschieden')
+  })
+})
+
+describe('WorkshopKpiReportsPage unbilled work (AUT-1983)', () => {
+  function mockReport(data: WorkshopKpiReport | undefined) {
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+  }
+
+  it('WHEN one completed order is not invoiced THEN count, hours and net estimate show with a link to the invoice backlog', () => {
+    mockReport(reportData)
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-unbilled-work')
+    expect(within(card).getByText(deReports.workshopKpi.unbilledWork.title)).toBeInTheDocument()
+    expect(within(card).getByTestId('kpi-unbilled-work-summary').textContent).toMatch(/^1 Auftrag · 0,90 h · ca\. .*115,00 netto$/)
+    expect(within(card).getByRole('link', { name: deReports.workshopKpi.unbilledWork.link })).toHaveAttribute('href', '/sales/invoices')
+  })
+
+  it('WHEN the report site differs from the active site THEN the card has no link', () => {
+    render(<MemoryRouter><UnbilledWorkCard report={reportData} missing="—" showLink={false} /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-unbilled-work-summary')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('WHEN nothing is waiting for an invoice THEN the empty text shows and there is no link', () => {
+    mockReport({ ...reportData, unbilled_work: { order_count: 0, labor_hours: '0.00', estimated_net: '0.00' } })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const card = screen.getByTestId('kpi-unbilled-work')
+    expect(within(card).getByText(deReports.workshopKpi.unbilledWork.empty)).toBeInTheDocument()
+    expect(within(card).queryByRole('link')).not.toBeInTheDocument()
   })
 })
 

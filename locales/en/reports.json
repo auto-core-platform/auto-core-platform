@@ -53,6 +53,14 @@
         "openTimes": "Open time entries"
       }
     },
+    "unbilledWork": {
+      "title": "Done, not invoiced",
+      "summary_other": "{{count}} orders · {{hours}} h · approx. {{net}} net",
+      "summary_one": "{{count}} order · {{hours}} h · approx. {{net}} net",
+      "note": "As of {{date}}. Value estimated from the order lines.",
+      "empty": "No completed orders without an invoice.",
+      "link": "Go to orders to invoice"
+    },
     "partsTurnover": {
       "title": "Parts turnover",
       "summary": "Issue cost: {{issuedCost}} · Avg. stock value: {{averageStock}} · Turnover: {{turnover}}",
