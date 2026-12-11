@@ -35,7 +35,7 @@ export function SameSeasonSets({ sets, confirmed, showErrors, onConfirm, onReuse
                 : t('tyreStorage.einlagern.sameSeason.onVehicle')}
             </span>
             {set.status === 'ON_VEHICLE' && (
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => onReuse(set)}>
+              <Button type="button" variant="outline" className="min-h-11" data-action-id="tyreSet.checkIn" onClick={() => onReuse(set)}>
                 {t('tyreStorage.einlagern.sameSeason.reuse')}
               </Button>
             )}
