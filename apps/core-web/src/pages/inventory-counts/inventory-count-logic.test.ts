@@ -16,6 +16,8 @@ import {
   parseBlockedLines,
   movedSinceOpen,
   uncountedLineCount,
+  itemListItemsWithoutLines,
+  parseCountQuantity,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -31,6 +33,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     bookingDifference: null,
     unitCost: '2.50',
     addedOnScanner: false,
+    addedOnWeb: false,
     recountRequested: false,
     countedQty: '8',
     entries: [],
@@ -176,3 +179,28 @@ describe('filterLines and pageOfLines', () => {
     expect(pageOfLines([], 0)).toEqual({ rows: [], pageCount: 1, page: 0 })
   })
 })
+
+describe('AUT-2119: lines added by hand', () => {
+  const base = { status: 'OPEN' as const, scope: 'ITEM_LIST' as const }
+
+  it('counts item-list items that have no line yet', () => {
+    const covered = line({ id: 'l1', catalogItemId: 'item-1' })
+    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1', 'item-2', 'item-3'], lines: [covered] })).toBe(2)
+    expect(itemListItemsWithoutLines({ ...base, itemIds: ['item-1'], lines: [covered] })).toBe(0)
+  })
+
+  it('stays silent for other scopes and for counts nobody can add to', () => {
+    expect(itemListItemsWithoutLines({ ...base, scope: 'SITE', itemIds: ['item-9'], lines: [] })).toBe(0)
+    expect(itemListItemsWithoutLines({ ...base, status: 'COMPLETED', itemIds: ['item-9'], lines: [] })).toBe(0)
+    expect(itemListItemsWithoutLines({ ...base, status: 'COUNTING', itemIds: ['item-9'], lines: [] })).toBe(1)
+  })
+
+  it('parses a quantity of zero or more and refuses the rest', () => {
+    expect(parseCountQuantity('0')).toBe(0)
+    expect(parseCountQuantity('2,5')).toBe(2.5)
+    expect(parseCountQuantity('')).toBeNull()
+    expect(parseCountQuantity('-1')).toBeNull()
+    expect(parseCountQuantity('abc')).toBeNull()
+  })
+})
+

@@ -37,6 +37,7 @@ type CountBody = {
     bookingDifference: string | null;
     countedQty: string | null;
     addedOnScanner: boolean;
+    addedOnWeb: boolean;
     recountRequested: boolean;
     entries: { quantity: string }[];
   }[];
@@ -740,6 +741,31 @@ describe('Inventory count (e2e)', () => {
     const rows = await countAdjustments();
     expect(rows[0].quantity.toString()).toBe('4');
     expect((await stockRow()).quantity_on_hand.toString()).toBe('4');
+  });
+
+  it('AUT-2119: a web addition is marked, counted and refused for roles without stock.count', async () => {
+    const created = await createCount();
+    await act(created.id, 'open', 200);
+    const tech = await memberBearer(TenantMemberRole.TECH);
+    await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', tech)
+      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .expect(403);
+
+    const added = await http()
+      .post(`/api/inventory-counts/${created.id}/lines`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ lines: [{ catalogItemId: itemId, locationId: binId, addedOnWeb: true }] })
+      .expect(201);
+    const line = (added.body as CountBody).lines[0];
+    expect(line).toMatchObject({
+      addedOnWeb: true,
+      addedOnScanner: false,
+      expectedQtySnapshot: '0',
+    });
+    const counted = await enter(created.id, line.id, 2);
+    expect(counted.lines[0]).toMatchObject({ addedOnWeb: true, countedQty: '2' });
   });
 
   it('scopes a count to a location subtree or an item list and rejects inconsistent input', async () => {

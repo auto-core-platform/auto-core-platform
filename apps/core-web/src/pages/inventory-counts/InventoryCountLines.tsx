@@ -152,6 +152,17 @@ function ValueStat({ line, valued }: { line: InventoryCountLine; valued: boolean
   return <Stat label={t('inventoryCounts.detail.value')} value={text} testId="inventory-count-value" />
 }
 
+/** Marks lines that were not in the snapshot: added in the web app or on the scanner. */
+function AddedMark({ line }: { line: Pick<InventoryCountLine, 'addedOnWeb' | 'addedOnScanner'> }) {
+  const { t } = useTranslation('inventory')
+  if (!line.addedOnWeb && !line.addedOnScanner) return null
+  return (
+    <p className="text-sm font-medium text-muted-foreground" data-testid="inventory-count-added">
+      {line.addedOnWeb ? t('inventoryCounts.detail.addedWeb') : t('inventoryCounts.detail.addedScanner')}
+    </p>
+  )
+}
+
 function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions: LineActions; valued: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
@@ -165,6 +176,7 @@ function LineCard({ line, actions, valued }: { line: InventoryCountLine; actions
         </p>
         <p className="text-sm text-muted-foreground">{line.locationCode}</p>
       </div>
+      <AddedMark line={line} />
       <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}

@@ -75,6 +75,14 @@ export class AddInventoryCountLineDto {
   @IsOptional()
   @IsBoolean()
   addedOnScanner?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Line was added in the web app (marked as a later addition).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  addedOnWeb?: boolean;
 }
 
 export class AddInventoryCountLinesDto {

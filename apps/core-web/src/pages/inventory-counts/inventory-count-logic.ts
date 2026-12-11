@@ -119,3 +119,20 @@ export function pageOfLines<T>(lines: readonly T[], page: number): { rows: T[]; 
   const current = Math.min(Math.max(page, 0), pageCount - 1)
   return { rows: lines.slice(current * LINES_PAGE_SIZE, (current + 1) * LINES_PAGE_SIZE), pageCount, page: current }
 }
+
+/** Quantity as typed in the add-line form: a non-negative number, or null while invalid. */
+export function parseCountQuantity(value: string): number | null {
+  if (value.trim() === '') return null
+  const quantity = Number(value.replace(',', '.'))
+  return Number.isFinite(quantity) && quantity >= 0 ? quantity : null
+}
+
+/** Items of an item-list count with no line (no stock in a bin at opening): they need a bin picked by hand. */
+export function itemListItemsWithoutLines(count: Pick<InventoryCount, 'scope' | 'status' | 'itemIds' | 'lines'>): number {
+  if (count.scope !== 'ITEM_LIST' || (count.status !== 'OPEN' && count.status !== 'COUNTING')) return 0
+  const covered = new Set(count.lines.map((line) => line.catalogItemId))
+  return count.itemIds.filter((id) => !covered.has(id)).length
+}
+
+/** Bins a count line can sit on: the server only keeps stock in bins and staging totes. */
+export const COUNTABLE_LOCATION_TYPES: readonly string[] = ['bin', 'staging_tote']

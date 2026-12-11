@@ -614,4 +614,105 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await expect(page.getByText(T.detail.noMatches)).toBeVisible()
     await attach(page, testInfo, 'inventory-count-recount-filter-empty-de-1280')
   })
+
+  // AUT-2119: a found item without a line is added in the web and counted in one step.
+  const ADD = T.addLine
+  const BINS = [
+    { id: 'bin-c3', code: 'BIN-C3', name: 'Regal C3', type: 'bin', parent_id: 'wh-1' },
+    { id: 'wh-1', code: 'WH-1', name: 'Hauptlager', type: 'warehouse', parent_id: null },
+  ]
+  const FOUND = { id: 'found-item', sku: 'FOUND-01', name: 'Bremsscheibe' }
+
+  async function mockAddLine(page: Page, mock: Mock, options: { fail?: boolean } = {}) {
+    const bodies: unknown[] = []
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json(BINS)))
+    await page.route(/\/api\/inventory\?.*/, (route) =>
+      route.fulfill(json({ data: [FOUND], meta: { total: 1, page: 1, pageSize: 8, pageCount: 1 } })),
+    )
+    await page.route(`**/api/inventory-counts/${COUNT_ID}/lines`, async (route) => {
+      bodies.push(route.request().postDataJSON())
+      if (options.fail) return route.fulfill(json({ code: 'INTERNAL_ERROR' }, 500))
+      const added = createMockInventoryCountLine({ id: 'added-line', catalogItemId: FOUND.id, sku: FOUND.sku, itemName: FOUND.name, locationId: 'bin-c3', locationCode: 'BIN-C3', expectedQtySnapshot: '0', unitCost: null, unitCostSource: null, addedOnWeb: true })
+      mock.count = { ...mock.count, status: 'OPEN', lines: [...mock.count.lines, added], lineCount: mock.count.lines.length + 1 }
+      return route.fulfill(json(mock.count, 201))
+    })
+    await page.route(`**/api/inventory-counts/${COUNT_ID}/lines/added-line/entries`, async (route) => {
+      const quantity = String((route.request().postDataJSON() as { quantity: number }).quantity)
+      const lines = mock.count.lines.map((l) => (l.id === 'added-line' ? { ...l, countedQty: quantity, entries: [{ ...ENTRIES[0], id: 'e-web', quantity }] } : l))
+      mock.count = { ...mock.count, status: 'COUNTING', lines, countedLineCount: lines.filter((l) => l.countedQty != null).length }
+      return route.fulfill(json(mock.count))
+    })
+    return bodies
+  }
+
+  async function addFoundLine(page: Page, quantity: string) {
+    await page.getByRole('button', { name: T.actions.addLine, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByPlaceholder(ADD.itemSearchPlaceholder).fill('FOUND')
+    await dialog.getByRole('button', { name: /FOUND-01/ }).click()
+    await dialog.getByRole('combobox', { name: ADD.bin }).click()
+    await page.getByRole('option', { name: /BIN-C3/ }).click()
+    await dialog.getByLabel(ADD.quantity).fill(quantity)
+    return dialog
+  }
+
+  test('AUT-2119: a found item without a position is added in the web, counted and marked as a web addition', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const errors = collectFlowErrors(page)
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    const bodies = await mockAddLine(page, mock)
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const dialog = await addFoundLine(page, '4')
+    await attach(page, testInfo, 'inventory-count-add-line-dialog-de-1280')
+    await dialog.getByRole('button', { name: ADD.submit }).click()
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    const added = page.getByTestId('inventory-count-line').filter({ hasText: 'FOUND-01' })
+    await expect(added).toHaveCount(1)
+    await expect(added.getByTestId('inventory-count-added')).toHaveText(T.detail.addedWeb)
+    await expect(added.getByTestId('inventory-count-difference')).toHaveText('+4')
+    await added.getByRole('button', { name: T.detail.showTrail.replace('{{count}}', '1') }).click()
+    await expect(added.getByTestId('inventory-count-entry')).toContainText(T.detail.sourceWeb)
+    expect(bodies).toEqual([{ lines: [{ catalogItemId: FOUND.id, locationId: 'bin-c3', addedOnWeb: true }] }])
+    await attach(page, testInfo, 'inventory-count-added-line-web-mark-de-1280')
+    expect(errors.errors).toEqual([])
+  })
+
+  test('AUT-2119 empty state: an item list without bin stock explains why and offers the add button (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockCounts(page, countIn('OPEN', { scope: 'ITEM_LIST', itemIds: ['item-without-stock'], lines: [], lineCount: 0, countedLineCount: 0 }))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await expect(page.getByTestId('inventory-count-empty')).toHaveText(T.detail.emptyOpen)
+    await expect(page.getByTestId('inventory-count-items-without-stock')).toContainText(T.detail.itemsWithoutStock_one.replace('{{count}}', '1'))
+    await expect(page.getByRole('button', { name: T.actions.addLine, exact: true })).toBeVisible()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(await controlsShorterThan44(page.getByRole('button', { name: T.actions.addLine, exact: true }))).toEqual([])
+    await attach(page, testInfo, 'inventory-count-item-list-empty-add-de-375')
+  })
+
+  test('AUT-2119 error state: a refused addition shows an error, keeps the dialog and adds no line', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const mock = await mockCounts(page, countIn('COUNTING'))
+    await mockAddLine(page, mock, { fail: true })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    const dialog = await addFoundLine(page, '4')
+    await dialog.getByRole('button', { name: ADD.submit }).click()
+
+    await expect(page.getByText(T.errors.addLineFailed).first()).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await attach(page, testInfo, 'inventory-count-add-line-failed-de-1280')
+  })
+
+  test('AUT-2119 role matrix: a user without stock.count sees no add button', async ({ page }, testInfo) => {
+    await setRole(page, 'DEMO')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockCounts(page, countIn('COUNTING'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await expect(page.getByTestId('inventory-count-line')).toHaveCount(2)
+    await expect(page.getByRole('button', { name: T.actions.addLine, exact: true })).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-no-add-without-count-de-1280')
+  })
 })

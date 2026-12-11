@@ -18198,6 +18198,7 @@ export interface components {
              */
             unitCostSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
             addedOnScanner: boolean;
+            addedOnWeb: boolean;
             /** @description A reviewer asked for this line to be counted again. */
             recountRequested: boolean;
             countedQty?: string | null;
@@ -18252,6 +18253,11 @@ export interface components {
             locationId: string;
             /** @default false */
             addedOnScanner: boolean;
+            /**
+             * @description Line was added in the web app (marked as a later addition).
+             * @default false
+             */
+            addedOnWeb: boolean;
         };
         AddInventoryCountLinesDto: {
             lines: components["schemas"]["AddInventoryCountLineDto"][];

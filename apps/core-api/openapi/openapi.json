@@ -60644,6 +60644,9 @@
           "addedOnScanner": {
             "type": "boolean"
           },
+          "addedOnWeb": {
+            "type": "boolean"
+          },
           "recountRequested": {
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
@@ -60677,6 +60680,7 @@
           "locationId",
           "locationCode",
           "addedOnScanner",
+          "addedOnWeb",
           "recountRequested",
           "entries"
         ]
@@ -60845,6 +60849,11 @@
           "addedOnScanner": {
             "type": "boolean",
             "default": false
+          },
+          "addedOnWeb": {
+            "type": "boolean",
+            "default": false,
+            "description": "Line was added in the web app (marked as a later addition)."
           }
         },
         "required": [
