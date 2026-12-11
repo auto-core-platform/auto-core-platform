@@ -2,8 +2,10 @@ import type { PlannerBooking } from '@/api/workshop'
 import type { PlannerViewMode } from './PlannerViewToggle'
 import { PlannerDayGrid } from './PlannerDayGrid'
 import { PlannerWeekGrid } from './PlannerWeekGrid'
+import { PlannerMechanicWeekGrid } from './PlannerMechanicWeekGrid'
 import type { EffectiveHours, PlannerSlot } from '@/features/workshop/planner/planner-hours'
 import type { components } from '@/api/generated/openapi'
+import type { PlannerRowMode } from '@/features/workshop/planner/planner-view-mode'
 import type { PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -11,6 +13,8 @@ type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 
 export function PlannerModeGrid({
   viewMode,
+  rowMode,
+  employeesAway,
   bays,
   anchorDate,
   plannerTimezone,
@@ -25,6 +29,8 @@ export function PlannerModeGrid({
   onShowDay,
 }: {
   viewMode: PlannerViewMode
+  rowMode: PlannerRowMode
+  employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
   bays: PlannerBayLike[]
   anchorDate: string
   plannerTimezone: string
@@ -48,6 +54,20 @@ export function PlannerModeGrid({
         hours={dayHours ?? { isClosed: true, openTime: null, closeTime: null }}
         bookings={bookings}
         onSlotClick={onDaySlotClick}
+      />
+    )
+  }
+
+  if (rowMode === 'mechanic') {
+    return (
+      <PlannerMechanicWeekGrid
+        dates={weekDates}
+        timezone={plannerTimezone}
+        openings={openings}
+        holidays={holidays}
+        bookings={bookings}
+        employeesAway={employeesAway}
+        onShowDay={onShowDay}
       />
     )
   }

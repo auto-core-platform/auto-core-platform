@@ -20,6 +20,26 @@ export function persistPlannerViewMode(mode: PlannerViewMode): void {
   }
 }
 
+export type PlannerRowMode = 'bay' | 'mechanic'
+
+export const PLANNER_ROW_MODE_STORAGE_KEY = 'workshop-planner-rows'
+
+export function readPlannerRowMode(): PlannerRowMode {
+  try {
+    return window.localStorage.getItem(PLANNER_ROW_MODE_STORAGE_KEY) === 'mechanic' ? 'mechanic' : 'bay'
+  } catch {
+    return 'bay'
+  }
+}
+
+export function persistPlannerRowMode(mode: PlannerRowMode): void {
+  try {
+    window.localStorage.setItem(PLANNER_ROW_MODE_STORAGE_KEY, mode)
+  } catch {
+    // ignore
+  }
+}
+
 export function isPlannerViewModeParam(value: string | null): value is PlannerViewMode {
   return value === 'day' || value === 'week'
 }

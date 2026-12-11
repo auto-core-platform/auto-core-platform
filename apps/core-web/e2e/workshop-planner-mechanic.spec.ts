@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockBay } from './utils/mock-factories'
+import { createMockBay, createMockPlannerBooking } from './utils/mock-factories'
+import { mockPlannerApi } from './utils/planner-mocks'
 import { pageOverflow } from './utils/phone-layout'
 
 const BAY = createMockBay({ id: 'bay-mech-1', name: 'Bay 01', isActive: true, sortOrder: 1 })
@@ -18,18 +19,16 @@ const planner = {
   holidays: [],
   employeesAway: [{ employeeId: SICK.id, name: SICK.name, startOn: DATE, endOn: '2026-12-08', leaveId: 'leave-1' }],
   bookings: [
-    {
+    createMockPlannerBooking({
+      id: '0010',
       orderId: ORDER_ID,
-      orderNumber: 'WO-2026-0010',
-      status: 'SCHEDULED',
-      occupancyKind: 'BOOKING',
       bayId: BAY.id,
       mechanicId: SICK.id,
       mechanicName: SICK.name,
       scheduledStartAt: '2026-12-07T08:00:00.000Z',
       scheduledEndAt: '2026-12-07T09:00:00.000Z',
       vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-10AA' },
-    },
+    }),
   ],
 }
 
@@ -37,20 +36,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 async function setup(page: Page, assignStatus = 200) {
   const assigns: Array<Record<string, unknown>> = []
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
-    route.fulfill(json({ timezone: planner.timezone, slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: planner.openings })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => route.fulfill(json(planner)))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
-    route.fulfill(
-      json({
-        bays: [BAY],
-        mechanics: [SICK, FREE].map((m, i) => ({ ...m, role: 'MECHANIC', isActive: true, sortOrder: i })),
-      }),
-    ),
-  )
+  await mockPlannerApi(page, { planner, bays: [BAY], mechanics: [SICK, FREE], viewMode: 'day' })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/assign'), (route) => {
     assigns.push(route.request().postDataJSON())
     return route.fulfill(
@@ -58,10 +44,6 @@ async function setup(page: Page, assignStatus = 200) {
         ? json({ id: ORDER_ID, mechanicId: FREE.id })
         : json({ statusCode: assignStatus, message: 'Mechanic unavailable' }, assignStatus),
     )
-  })
-  await page.addInitScript(() => {
-    window.localStorage.setItem('workshop-planner-view', 'day')
-    window.localStorage.setItem('acp:sidebar-collapsed', 'true')
   })
   return assigns
 }
