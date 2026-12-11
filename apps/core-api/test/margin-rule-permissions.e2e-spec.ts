@@ -12,6 +12,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -68,6 +69,11 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
   });
 
   afterAll(async () => {
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await prisma.marginRule.deleteMany({
+        where: { tenant_id: tenant.tenantId },
+      });
+    });
     await cleanupTestTenantGraph(prisma, tenant.tenantId);
     await teardownTestApp(app);
   });
