@@ -938,7 +938,11 @@
       "edit": "Zeit ändern",
       "invalid": "Ende muss nach dem Start liegen",
       "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden"
-    }
+    },
+    "loanerBook": "Ersatzwagen buchen",
+    "loanerHandOver": "Übergeben",
+    "loanerExtend": "Verlängern",
+    "loanerReturn": "Rückgabe"
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
@@ -2354,7 +2358,8 @@
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
-    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern"
+    "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
+    "orderLoanerBook": "Ersatzwagen buchen"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -2612,5 +2617,12 @@
     "created": "Kostenvoranschlag angelegt",
     "reused": "Offener Auftrag geöffnet",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden."
+  },
+  "orderLoaner": {
+    "title": "Ersatzwagen buchen",
+    "summary": "{{customer}} · Auftrag {{order}}",
+    "freeVehicles": "Freie Wagen",
+    "noneFree": "Kein Wagen frei im Zeitraum.",
+    "book": "Buchen"
   }
 }

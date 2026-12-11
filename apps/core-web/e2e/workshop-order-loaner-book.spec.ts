@@ -1,0 +1,240 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import DE_WORKSHOP from '../../../locales/de/workshop.json' with { type: 'json' }
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+
+const ORDER_ID = 'order-aut2015'
+const BOOKING_ID = 'booking-aut2015'
+const CUSTOMER_ID = 'cust-aut2015'
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// Appointment tomorrow 08:00 to 17:00 (relative to now, so the test is stable across days).
+const tomorrow = new Date(Date.now() + DAY_MS)
+tomorrow.setUTCHours(8, 0, 0, 0)
+const SCHEDULE_START = tomorrow.toISOString()
+const SCHEDULE_END = new Date(tomorrow.getTime() + 9 * 60 * 60 * 1000).toISOString()
+
+const fleetVehicle = (id: string, displayName: string) => ({
+  id,
+  siteId: 'site-1',
+  vehicleId: `veh-${id}`,
+  displayName,
+  status: 'AVAILABLE',
+  dailyRateCents: null,
+  insuranceNote: null,
+  active: true,
+  createdAt: '2026-10-01T10:00:00.000Z',
+  updatedAt: '2026-10-01T10:00:00.000Z',
+})
+
+const polo = fleetVehicle('loaner-polo', 'Polo Ersatz')
+const golf = fleetVehicle('loaner-golf', 'Golf Ersatz')
+
+const bookedSummary = {
+  id: BOOKING_ID,
+  status: 'RESERVED',
+  plannedFrom: SCHEDULE_START,
+  plannedTo: SCHEDULE_END,
+  loanerVehicleId: polo.id,
+  displayName: polo.displayName,
+  vehicleMake: 'VW',
+  vehicleModel: 'Polo',
+  vehiclePlate: 'W-ERS1UA',
+}
+
+function collectBrowserErrors(page: Page) {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => errors.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) errors.push(`http ${response.status()}: ${response.url()}`)
+  })
+  return errors
+}
+
+type Options = {
+  loaner?: Record<string, unknown> | null
+  free?: Array<ReturnType<typeof fleetVehicle>>
+  createStatus?: number
+}
+
+async function openOrder(page: Page, options: Options = {}) {
+  const state = { loaner: options.loaner ?? null, createBody: null as Record<string, unknown> | null }
+  const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+  const free = options.free ?? [polo, golf]
+  const emptyPaths = [
+    '/api/saved-views',
+    '/api/finance/settings',
+    '/api/settings/catalog-providers',
+    '/api/workshop-orders/inspection-device-sources',
+    `/api/workshop-orders/${ORDER_ID}/measurements`,
+    `/api/workshop-orders/${ORDER_ID}/tyre-measurements`,
+    `/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`,
+    '/api/vehicles/veh-123/inspection-records',
+    '/api/vehicles/veh-123/notices',
+  ]
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+    route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  for (const path of emptyPaths) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json({ data: [] })))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) =>
+    route.fulfill(json(createMockWorkshopOrder().vehicle)),
+  )
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+    route.fulfill(
+      json({
+        ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0004', status: 'IN_PROGRESS' }),
+        customer_id: CUSTOMER_ID,
+        scheduledStartAt: SCHEDULE_START,
+        scheduledEndAt: SCHEDULE_END,
+        loanerBooking: state.loaner,
+      }),
+    ),
+  )
+  for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) => route.fulfill(json([])))
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill(json(null)))
+  await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/availability'), (route) => {
+    const freeIds = new Set(free.map((vehicle) => vehicle.id))
+    return route.fulfill(
+      json({
+        data: [polo, golf].map((vehicle) => ({ vehicle, available: freeIds.has(vehicle.id) })),
+        from: SCHEDULE_START,
+        to: SCHEDULE_END,
+      }),
+    )
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) => {
+    if (route.request().method() !== 'POST') return route.fulfill(json({ data: [] }))
+    state.createBody = route.request().postDataJSON() as Record<string, unknown>
+    if (options.createStatus && options.createStatus >= 400) {
+      return route.fulfill(json({ message: 'Wagen im Zeitraum nicht frei' }, options.createStatus))
+    }
+    state.loaner = bookedSummary
+    return route.fulfill(json({ id: BOOKING_ID, status: 'RESERVED' }, 201))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) =>
+    route.fulfill(
+      json({
+        ...bookedSummary,
+        workshopOrderId: ORDER_ID,
+        customerId: CUSTOMER_ID,
+        customer: { id: CUSTOMER_ID, firstName: 'Stefan', lastName: 'Pichler', companyName: null },
+      }),
+    ),
+  )
+  await page.goto(`/workshop/orders/${ORDER_ID}`)
+  return state
+}
+
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+test.describe('Book a loaner from the work order (AUT-2015)', () => {
+  // WHEN the advisor books a loaner on the open order THEN customer, order and period are preset and the header shows the booking.
+  test('books a free loaner in three clicks with customer, order and period preset', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    const state = await openOrder(page)
+
+    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+    const dialog = page.getByTestId('order-loaner-book-dialog')
+    await expect(dialog.getByTestId('order-loaner-book-summary')).toContainText('WO-2026-0004')
+    await expect(dialog.getByRole('button', { name: 'Polo Ersatz' })).toBeVisible()
+    await attach(page, testInfo, 'order-loaner-book-dialog-de-1280')
+
+    await dialog.getByRole('button', { name: 'Polo Ersatz' }).click()
+    await dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book }).click()
+
+    await expect(page.getByTestId('order-loaner-actions')).toContainText('W-ERS1UA')
+    await expect(dialog).toBeHidden()
+    expect(state.createBody).toMatchObject({
+      loanerVehicleId: polo.id,
+      customerId: CUSTOMER_ID,
+      workshopOrderId: ORDER_ID,
+      plannedFrom: SCHEDULE_START,
+      plannedTo: SCHEDULE_END,
+    })
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'order-loaner-booked-badge-de-1280')
+  })
+
+  // WHEN the advisor uses Cmd+K on the order THEN the same booking dialog opens.
+  test('Cmd+K "book loaner" opens the booking dialog on the order', async ({ page }, testInfo) => {
+    await openOrder(page)
+    await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toBeVisible()
+    await page.keyboard.press('ControlOrMeta+k')
+    const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
+    await input.fill(DE_WORKSHOP.registryActions.orderLoanerBook)
+    const option = page.getByRole('option', { name: new RegExp(DE_WORKSHOP.registryActions.orderLoanerBook) })
+    await expect(option.first()).toBeVisible()
+    await option.first().click()
+    await expect(page.getByTestId('order-loaner-book-dialog')).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    await attach(page, testInfo, 'order-loaner-cmdk-dialog-de-1280')
+  })
+
+  // Empty state: no free car in the period, booking stays disabled.
+  test('shows an empty state and keeps booking disabled when no car is free', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openOrder(page, { free: [] })
+    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+    const dialog = page.getByTestId('order-loaner-book-dialog')
+    await expect(dialog.getByText(DE_WORKSHOP.orderLoaner.noneFree)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book })).toBeDisabled()
+    await attach(page, testInfo, 'order-loaner-none-free-de-375')
+  })
+
+  // Error state: the server refuses, the dialog stays and an error toast shows.
+  test('a refused booking keeps the dialog open with an error', async ({ page }, testInfo) => {
+    await openOrder(page, { createStatus: 409 })
+    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+    const dialog = page.getByTestId('order-loaner-book-dialog')
+    await dialog.getByRole('button', { name: 'Golf Ersatz' }).click()
+    await dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book }).click()
+    await expect(page.locator('[data-sonner-toast][data-type="error"]').first()).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await attach(page, testInfo, 'order-loaner-book-refused-de-1280')
+  })
+
+  // WHEN the order has a reserved loaner THEN the hand-over runs from the order and no second booking is offered.
+  test('a reserved loaner is handed over from the order', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openOrder(page, { loaner: bookedSummary })
+    const actions = page.getByTestId('order-loaner-actions')
+    await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toHaveCount(0)
+    const handOver = actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })
+    expect((await handOver.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await attach(page, testInfo, 'order-loaner-reserved-actions-de-375')
+
+    await handOver.click()
+    await expect(page.getByRole('dialog')).toContainText(DE_WORKSHOP.loaner.handOverTitle)
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    await attach(page, testInfo, 'order-loaner-handover-dialog-de-375')
+  })
+
+  // WHEN the loaner is handed over THEN extension and return run from the order.
+  test('a handed-over loaner is extended and returned from the order', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await openOrder(page, { loaner: { ...bookedSummary, status: 'HANDED_OVER' } })
+    const actions = page.getByTestId('order-loaner-actions')
+    await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerReturn })).toBeVisible()
+    await attach(page, testInfo, 'order-loaner-handed-over-actions-de-375')
+
+    await actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerExtend }).click()
+    await expect(page.getByRole('dialog')).toContainText(DE_WORKSHOP.loaner.extendDialog.title)
+    await attach(page, testInfo, 'order-loaner-extend-dialog-de-375')
+  })
+})

@@ -13,6 +13,7 @@ import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/a
 import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
 import { LoanerAddVehicleDialog } from './LoanerAddVehicleDialog'
 import { LoanerExtendDialog } from './LoanerExtendDialog'
+import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
@@ -21,7 +22,6 @@ import { getErrorMessage } from '@/lib/error-utils'
 import {
   useCancelLoanerBooking,
   useCreateLoanerBooking,
-  useHandOverLoanerBooking,
   useLoanerBookings,
   useLoanerFleet,
   useNoShowLoanerBooking,
@@ -59,8 +59,6 @@ import {
 } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { LoanerLicenceField, LoanerNumberField } from './LoanerProtocolFields'
-import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
 import { LoanerDailyRateField } from './LoanerDailyRateField'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
 import { formatLoanerDailyRate } from './loaner-return-cost'
@@ -115,17 +113,10 @@ export default function LoanerVehiclesPage() {
     return toLocalDateTimeInput(end.toISOString())
   })
 
-  const [handOverOdometer, setHandOverOdometer] = useState('')
-  const [handOverFuel, setHandOverFuel] = useState('')
-  const [handOverLicenceChecked, setHandOverLicenceChecked] = useState(false)
-  const [handOverDamageNotes, setHandOverDamageNotes] = useState('')
-  const [handOverErrors, setHandOverErrors] = useState<LoanerProtocolErrors>({})
-
 
   const createBooking = useCreateLoanerBooking()
   const cancelBooking = useCancelLoanerBooking()
   const noShowBooking = useNoShowLoanerBooking()
-  const handOver = useHandOverLoanerBooking()
 
   const { data: workshopOrdersData, isLoading: workshopOrdersLoading } =
     useWorkshopOrders(
@@ -268,41 +259,7 @@ export default function LoanerVehiclesPage() {
     }
   }
 
-  function validateHandOverInputs() {
-    const errors = validateLoanerProtocol({
-      odometer: handOverOdometer,
-      fuel: handOverFuel,
-      licenceChecked: handOverLicenceChecked,
-    })
-    setHandOverErrors(errors)
-    return !hasLoanerProtocolErrors(errors)
-  }
-
-  async function handleHandOver() {
-    if (!handOverBooking || !validateHandOverInputs()) return
-    try {
-      await handOver.mutateAsync({
-        id: handOverBooking.id,
-        data: {
-          odometerOut: Number(handOverOdometer),
-          fuelOut: Number(handOverFuel),
-          driverLicenceChecked: handOverLicenceChecked,
-          damageNotesOut: handOverDamageNotes.trim() || undefined,
-        },
-      })
-      toast.success(t('loaner.toast.handOverSuccess'))
-      setHandOverBooking(null)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('loaner.toast.handOverFailed')))
-    }
-  }
-
   function openHandOverDialog(booking: LoanerBooking) {
-    setHandOverOdometer('')
-    setHandOverFuel('')
-    setHandOverLicenceChecked(false)
-    setHandOverDamageNotes('')
-    setHandOverErrors({})
     setHandOverBooking(booking)
   }
 
@@ -548,52 +505,7 @@ export default function LoanerVehiclesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(handOverBooking)} onOpenChange={(open) => !open && setHandOverBooking(null)}>
-        <DialogContent className='max-w-lg'>
-          <DialogHeader>
-            <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
-          </DialogHeader>
-          <div className='space-y-4'>
-            <LoanerNumberField
-              id='handover-odometer'
-              label={t('loaner.odometer')}
-              value={handOverOdometer}
-              error={handOverErrors.odometer}
-              onChange={setHandOverOdometer}
-            />
-            <LoanerNumberField
-              id='handover-fuel'
-              label={t('loaner.fuel')}
-              value={handOverFuel}
-              error={handOverErrors.fuel}
-              onChange={setHandOverFuel}
-            />
-            <LoanerLicenceField
-              checked={handOverLicenceChecked}
-              label={t('loaner.licenceChecked')}
-              error={handOverErrors.licence}
-              onChange={setHandOverLicenceChecked}
-            />
-            <div className='space-y-2'>
-              <Label htmlFor='handover-damage'>{t('loaner.damageOut')}</Label>
-              <textarea
-                id='handover-damage'
-                className='flex min-h-[100px] w-full rounded-md border border-input bg-background px-3 py-2 text-base md:text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                value={handOverDamageNotes}
-                onChange={(event) => setHandOverDamageNotes(event.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter className='gap-2 sm:gap-0'>
-            <Button variant='outline' onClick={() => setHandOverBooking(null)}>
-              {t('actions.cancel')}
-            </Button>
-            <Button className='h-11 px-6 text-base' onClick={handleHandOver} disabled={handOver.isPending}>
-              {t('loaner.saveHandOver')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LoanerHandOverDialog booking={handOverBooking} onClose={() => setHandOverBooking(null)} />
 
       <LoanerFleetDialogs
         dialog={fleetManagement.dialog}
