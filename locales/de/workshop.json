@@ -690,6 +690,13 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "outsideHoursDialog": {
+      "title": "Außerhalb der Öffnungszeiten",
+      "description": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
+      "closed": "geschlossen",
+      "cancel": "Abbrechen",
+      "confirm": "Trotzdem planen"
     }
   },
   "resumeWaitingTasks": {

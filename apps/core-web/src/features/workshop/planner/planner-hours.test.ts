@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildDayWindow, buildSlots, closingTimeOf, getEffectiveHours, isBookingInHoursConflict } from './planner-hours'
+import { buildDayWindow, buildSlots, closingTimeOf, getEffectiveHours, isBookingInHoursConflict, outsideOpeningHours } from './planner-hours'
 
 const weekdayOpenings = [
   { weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' },
@@ -91,6 +91,45 @@ describe('planner-hours', () => {
         isBookingInHoursConflict(floor, closed, 'Europe/Vienna', '2026-08-21', now),
         isBookingInHoursConflict(ended, closed, 'Europe/Vienna', '2026-08-21', new Date('2026-08-22T00:00:00Z')),
       ]).toEqual([false, false])
+    })
+  })
+
+  describe('outsideOpeningHours (shared by create sheet and drag & drop, AUT-2063)', () => {
+    const tuesday = [{ weekday: 2, isClosed: false, openTime: '07:30', closeTime: '17:00' }]
+    const tz = 'Europe/Vienna'
+
+    it('flags a 4 h window starting 16:30 that ends after closing', () => {
+      const info = outsideOpeningHours(
+        new Date('2026-12-08T15:30:00.000Z'),
+        new Date('2026-12-08T19:30:00.000Z'),
+        tuesday,
+        [],
+        tz,
+      )
+      expect(info).toEqual({ isClosed: false, openTime: '07:30', closeTime: '17:00' })
+    })
+
+    it('accepts a window inside the opening hours', () => {
+      expect(
+        outsideOpeningHours(
+          new Date('2026-12-08T08:00:00.000Z'),
+          new Date('2026-12-08T12:00:00.000Z'),
+          tuesday,
+          [],
+          tz,
+        ),
+      ).toBeNull()
+    })
+
+    it('flags a closed day', () => {
+      const info = outsideOpeningHours(
+        new Date('2026-12-09T08:00:00.000Z'),
+        new Date('2026-12-09T09:00:00.000Z'),
+        tuesday,
+        [],
+        tz,
+      )
+      expect(info?.isClosed).toBe(true)
     })
   })
 })

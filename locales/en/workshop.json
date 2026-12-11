@@ -690,6 +690,13 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "outsideHoursDialog": {
+      "title": "Outside workshop hours",
+      "description": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",
+      "closed": "closed",
+      "cancel": "Cancel",
+      "confirm": "Schedule anyway"
     }
   },
   "resumeWaitingTasks": {
