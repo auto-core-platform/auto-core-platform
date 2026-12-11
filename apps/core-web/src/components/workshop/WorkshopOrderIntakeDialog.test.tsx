@@ -28,8 +28,9 @@ vi.mock('@/api/vehicles')
 vi.mock('@/features/workshop/intake-loaner', () => ({
   useIntakeLoaner: () => ({ allowed: false, requested: false, setRequested: vi.fn(), pending: false, book: vi.fn().mockResolvedValue(true) }),
 }))
-const customerPhone = vi.hoisted(() => ({ value: '+43 660 1111111' as string | null }))
-vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: { phone: customerPhone.value } }) }))
+// Stable result object: the dialog has an effect on the query data, a fresh object per render would loop.
+const customerQuery = vi.hoisted(() => ({ data: { phone: '+43 660 1111111' } }))
+vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => (id ? customerQuery : { data: undefined }) }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
