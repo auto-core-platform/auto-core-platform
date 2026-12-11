@@ -39,7 +39,7 @@
         "mechanic": "Mechanic",
         "period": "Period",
         "available": "Available",
-        "clocked": "Clocked",
+        "clocked": "Clocked (orders)",
         "sold": "Sold",
         "laborNet": "Labor net",
         "partsNet": "Parts net",
@@ -51,7 +51,29 @@
         "effectiveHourlyRate": "Avg. hourly rate",
         "revenuePerClockedHour": "Revenue/clocked hr",
         "openTimes": "Open time entries"
+      },
+      "hintLabel": "Explanation: {{column}}",
+      "cardsFormulas": "Formulas",
+      "cardsHintLabel": "Explanation: metrics",
+      "hints": {
+        "available": "Target time per working-time model minus leave, public holidays and closure days.",
+        "clocked": "Time clocked onto work orders (time clock), not an appointment or accounting booking.",
+        "sold": "Labor hours invoiced to customers (sold time).",
+        "utilisation": "Utilisation = clocked time ÷ available time.",
+        "productivity": "Productivity = invoiced hours ÷ clocked time.",
+        "laborNet": "Net labor revenue from invoices in the period.",
+        "orders": "Number of invoiced or closed orders in the period.",
+        "avgNetPerOrder": "Net revenue (labor + parts + fees) ÷ closed orders.",
+        "openTimes": "Time entries without a clock-out; not yet counted as clocked time."
       }
+    },
+    "unbilledWork": {
+      "title": "Done, not invoiced",
+      "summary_other": "{{count}} orders · {{hours}} h · approx. {{net}} net",
+      "summary_one": "{{count}} order · {{hours}} h · approx. {{net}} net",
+      "note": "As of {{date}}. Value estimated from the order lines.",
+      "empty": "No completed orders without an invoice.",
+      "link": "Go to orders to invoice"
     },
     "partsTurnover": {
       "title": "Parts turnover",
@@ -66,6 +88,8 @@
         "stockedSince": "In stock since",
         "daysSinceIssue": "Days since issue"
       },
+      "formula": "Turnover = issued cost ÷ average stock value in the period.",
+      "hintLabel": "Explanation: parts turnover",
       "slowMoversEmpty": "No matching parts in stock."
     },
     "throughput": {
@@ -92,7 +116,7 @@
         "mechanic": "Mechanic",
         "period": "Period",
         "availableHours": "Available hours",
-        "clockedHours": "Clocked hours",
+        "clockedHours": "Clocked hours (orders)",
         "soldHours": "Sold hours",
         "laborNetRevenueEur": "Labor net revenue (EUR)",
         "partsNetRevenueEur": "Parts net revenue (EUR)",
