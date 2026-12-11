@@ -18742,6 +18742,11 @@ export interface components {
             hasPartsCredential: boolean;
             /** @description Whether OEM labor credentials are configured in tenant secrets. */
             hasLaborCredential: boolean;
+            /**
+             * @description Minutes per AW for makes of this concern. Null falls back to the tenant default.
+             * @example 5
+             */
+            awMinutes?: number | null;
             /** @description Vehicle-make brands assigned to this OEM concern. */
             memberMakes: components["schemas"]["CatalogProviderMemberMakeDto"][];
         };
@@ -18792,6 +18797,11 @@ export interface components {
              *     ]
              */
             memberBrandIds: number[];
+            /**
+             * @description Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.
+             * @example 5
+             */
+            awMinutes?: number | null;
         };
         UpdateCatalogProviderSettingsDto: {
             /** @description Default vehicle identity adapter id. */

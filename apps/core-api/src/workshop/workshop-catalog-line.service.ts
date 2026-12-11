@@ -172,6 +172,7 @@ export class WorkshopCatalogLineService {
                     tenantId,
                     taskId,
                     claims,
+                    vehicleId: task.workshop_order.vehicle_id,
                     requestedCategoryId: dto.laborCategoryId,
                   });
             const line = await tx.workshopTaskLineItem.create({
@@ -354,14 +355,40 @@ export class WorkshopCatalogLineService {
     };
   }
 
+  /** AW minutes of the vehicle make's OEM concern; tenant default when none is set. */
+  private async resolveAwMinutes(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string | null,
+    tenantDefault: number,
+  ): Promise<number> {
+    if (!vehicleId) {
+      return tenantDefault;
+    }
+    const vehicle = await tx.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: { make_brand_id: true },
+    });
+    if (vehicle?.make_brand_id == null) {
+      return tenantDefault;
+    }
+    const assignment = await tx.catalogOemConcernMake.findFirst({
+      where: { tenant_id: tenantId, brand_id: vehicle.make_brand_id },
+      select: { concern: { select: { aw_minutes: true } } },
+    });
+    return assignment?.concern.aw_minutes ?? tenantDefault;
+  }
+
   private async buildLaborLine(params: {
     tx: Prisma.TransactionClient;
     tenantId: string;
     taskId: string;
     claims: ReturnType<typeof verifyCatalogHitPayload>;
+    vehicleId: string | null;
     requestedCategoryId?: string;
   }): Promise<Prisma.WorkshopTaskLineItemUncheckedCreateInput> {
-    const { tx, tenantId, taskId, claims, requestedCategoryId } = params;
+    const { tx, tenantId, taskId, claims, vehicleId, requestedCategoryId } =
+      params;
     const settings = await tx.catalogProviderSettings.findFirst({
       where: { tenant_id: tenantId },
       select: {
@@ -402,7 +429,14 @@ export class WorkshopCatalogLineService {
       claims.plannedHours !== null && claims.plannedHours !== undefined
         ? new Prisma.Decimal(claims.plannedHours)
         : new Prisma.Decimal(claims.standardAw ?? 0).mul(
-            new Prisma.Decimal(settings?.aw_minutes ?? 6).div(60),
+            new Prisma.Decimal(
+              await this.resolveAwMinutes(
+                tx,
+                tenantId,
+                vehicleId,
+                settings?.aw_minutes ?? 6,
+              ),
+            ).div(60),
           );
     const hourlyRate = category.default_hourly_rate;
 

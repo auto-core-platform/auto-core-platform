@@ -689,19 +689,23 @@
       "defaultLaborCategory": "Standard-Arbeitskategorie",
       "selectLaborCategory": "Arbeitskategorie wählen",
       "awMinutes": "AW-Minuten",
-      "awMinutesHint": "Minuten pro Arbeitswert bei der Umrechnung externer Arbeitskatalog-Treffer in Stunden.",
+      "awMinutesHint": "Minuten je Arbeitswert (AW) für Katalog-Arbeitspositionen ohne Stundenangabe. Gilt für Marken ohne eigenen Wert je OEM-Konzern.",
       "notConfigured": "Nicht konfiguriert",
       "badges": {
         "identity": "Identitäts-Zugangsdaten konfiguriert",
         "parts": "Aftermarket-Teile-Zugangsdaten konfiguriert",
         "labor": "Aftermarket-Arbeits-Zugangsdaten konfiguriert"
-      }
+      },
+      "awMinutesInfoAria": "Info zu AW-Minuten",
+      "awExample": "1 AW = {{minutes}} Min. → {{aw}} AW = {{hours}} h"
     },
     "oemConcerns": {
       "title": "OEM-Konzerne",
       "partsCredential": "OEM-Teile-Zugangsdaten",
       "laborCredential": "OEM-Arbeits-Zugangsdaten",
-      "memberMakesAria": "Zugehörige Marken von {{concern}}"
+      "memberMakesAria": "Zugehörige Marken von {{concern}}",
+      "awMinutes": "AW-Minuten (leer = Standard)",
+      "awMinutesPlaceholder": "Standard ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW-Minuten müssen eine positive ganze Zahl sein",

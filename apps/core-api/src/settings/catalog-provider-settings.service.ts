@@ -320,6 +320,13 @@ export class CatalogProviderSettingsService {
       );
     }
 
+    if (update.awMinutes !== undefined) {
+      await tx.catalogOemConcern.updateMany({
+        where: { id: concern.id, tenant_id: tenantId },
+        data: { aw_minutes: update.awMinutes },
+      });
+    }
+
     const desiredBrandIds = [...new Set(update.memberBrandIds)];
 
     await tx.catalogOemConcernMake.deleteMany({
@@ -403,6 +410,7 @@ export class CatalogProviderSettingsService {
       laborAdapterId: concern.labor_adapter_id,
       hasPartsCredential: Boolean(concern.parts_credentials_secret_ref),
       hasLaborCredential: Boolean(concern.labor_credentials_secret_ref),
+      awMinutes: concern.aw_minutes,
       memberMakes: concern.memberMakes
         .map((memberMake) => ({
           id: memberMake.brand.id,

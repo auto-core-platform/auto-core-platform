@@ -1416,6 +1416,7 @@ model CatalogOemConcern {
   labor_adapter_id             String?                 @map("labor_adapter_id")
   parts_credentials_secret_ref String?                 @map("parts_credentials_secret_ref")
   labor_credentials_secret_ref String?                 @map("labor_credentials_secret_ref")
+  aw_minutes                   Int?                    @map("aw_minutes")
   memberMakes                  CatalogOemConcernMake[]
   createdAt                    DateTime                @default(now())
   updatedAt                    DateTime                @updatedAt

@@ -689,19 +689,23 @@
       "defaultLaborCategory": "Default labor category",
       "selectLaborCategory": "Select labor category",
       "awMinutes": "AW minutes",
-      "awMinutesHint": "Minutes per Arbeitswert when converting external labor catalog hits to hours.",
+      "awMinutesHint": "Minutes per AW (Arbeitswert) for catalog labor lines without an hours value. Applies to makes whose OEM concern has no value of its own.",
       "notConfigured": "Not configured",
       "badges": {
         "identity": "Identity credentials configured",
         "parts": "Aftermarket parts credentials configured",
         "labor": "Aftermarket labor credentials configured"
-      }
+      },
+      "awMinutesInfoAria": "About AW minutes",
+      "awExample": "1 AW = {{minutes}} min → {{aw}} AW = {{hours}} h"
     },
     "oemConcerns": {
       "title": "OEM concerns",
       "partsCredential": "OEM parts credentials",
       "laborCredential": "OEM labor credentials",
-      "memberMakesAria": "{{concern}} member makes"
+      "memberMakesAria": "{{concern}} member makes",
+      "awMinutes": "AW minutes (empty = default)",
+      "awMinutesPlaceholder": "Default ({{minutes}})"
     },
     "toast": {
       "awMinutesInvalid": "AW minutes must be a positive whole number",

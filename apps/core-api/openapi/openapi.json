@@ -62288,6 +62288,12 @@
             "type": "boolean",
             "description": "Whether OEM labor credentials are configured in tenant secrets."
           },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for makes of this concern. Null falls back to the tenant default.",
+            "nullable": true,
+            "example": 5
+          },
           "memberMakes": {
             "description": "Vehicle-make brands assigned to this OEM concern.",
             "type": "array",
@@ -62403,6 +62409,12 @@
             "items": {
               "type": "number"
             }
+          },
+          "awMinutes": {
+            "type": "number",
+            "description": "Minutes per AW for this concern. Null resets to the tenant default; omitted leaves it unchanged.",
+            "nullable": true,
+            "example": 5
           }
         },
         "required": [

@@ -33,6 +33,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
         laborAdapterId: 'sandbox-oem-bmw-labor',
         hasPartsCredential: false,
         hasLaborCredential: false,
+        awMinutes: null,
         memberMakes: [{ id: 1, name: 'BMW' }],
       },
       {
@@ -41,6 +42,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
         laborAdapterId: 'sandbox-oem-mercedes-labor',
         hasPartsCredential: false,
         hasLaborCredential: false,
+        awMinutes: null,
         memberMakes: [{ id: 2, name: 'Mercedes-Benz' }],
       },
       {
@@ -49,6 +51,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
         laborAdapterId: 'sandbox-oem-stellantis-labor',
         hasPartsCredential: true,
         hasLaborCredential: true,
+        awMinutes: 5,
         memberMakes: [
           { id: 3, name: 'Peugeot' },
           { id: 4, name: 'Citroën' },
@@ -202,6 +205,48 @@ describe('VehicleDataSettingsPanel', () => {
         }),
       )
     })
+  })
+
+  it('shows the concern value, the tenant fallback and a live example', () => {
+    renderTab()
+
+    expect(screen.getByLabelText(deSettings.vehicleData.oemConcerns.awMinutes, { selector: '#vehicle-aw-minutes-STELLANTIS' })).toHaveValue(5)
+    expect(screen.getByTestId('vehicle-aw-minutes-STELLANTIS-example')).toHaveTextContent('1 AW = 5 Min. → 12 AW = 1 h')
+    expect(screen.getByTestId('vehicle-aw-minutes-example')).toHaveTextContent('1 AW = 6 Min. → 12 AW = 1,2 h')
+    const bmw = document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement
+    expect(bmw).toHaveValue(null)
+    expect(bmw.placeholder).toBe('Standard (6)')
+    expect(screen.getByTestId('vehicle-aw-minutes-BMW-example')).toHaveTextContent('1 AW = 6 Min. → 12 AW = 1,2 h')
+  })
+
+  it('saves a concern override and resets an empty one to the default', async () => {
+    renderTab()
+
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement, { target: { value: '7' } })
+    fireEvent.change(document.querySelector('#vehicle-aw-minutes-STELLANTIS') as HTMLInputElement, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.vehicleData.saveChanges }))
+
+    await waitFor(() => {
+      expect(mocks.updateSettingsMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          oemConcerns: expect.arrayContaining([
+            expect.objectContaining({ code: 'BMW', awMinutes: 7 }),
+            expect.objectContaining({ code: 'STELLANTIS', awMinutes: null }),
+          ]),
+        }),
+      )
+    })
+  })
+
+  it('rejects an invalid concern value without saving', () => {
+    renderTab()
+
+    const input = document.querySelector('#vehicle-aw-minutes-BMW') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.vehicleData.saveChanges }))
+
+    expect(input.validity.valid).toBe(false)
+    expect(mocks.updateSettingsMutateAsync).not.toHaveBeenCalled()
   })
 
   it('does not fetch or save for TECH users', () => {
