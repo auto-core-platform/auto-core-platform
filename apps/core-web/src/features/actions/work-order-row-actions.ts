@@ -53,7 +53,9 @@ export type WorkshopOrderListRow = {
   orderNo: string
   customer: string
   vehicle: string
+  plate?: string | null
   openedAt: string
+  total?: number | null
   status: WorkshopOrder['status']
   estimateState?: WorkshopOrder['estimateState']
   mechanicId?: string | null
