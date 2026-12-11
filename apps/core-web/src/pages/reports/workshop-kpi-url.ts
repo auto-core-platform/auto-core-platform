@@ -29,6 +29,8 @@ export function useWorkshopKpiUrlState() {
 
   const update = useCallback(
     (key: 'from' | 'to' | 'siteId' | 'groupBy', value: string) => {
+      // A cleared field keeps the previous value instead of snapping to a default.
+      if (!value) return
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev)

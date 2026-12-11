@@ -151,7 +151,10 @@ export default function WorkshopKpiReportsPage() {
   const session = useAuthSession()
   const sites = useMySites()
   const { siteId, from, to, groupBy, update } = useWorkshopKpiUrlState()
-  const selectedSiteId = siteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
+  const knownSites = sites.data ?? []
+  // A site from the URL that is not accessible (any more) falls back to the active or first site.
+  const urlSiteId = knownSites.some((site) => site.id === siteId) ? siteId : ''
+  const selectedSiteId = urlSiteId || session.data?.activeSiteId || sites.data?.[0]?.id || ''
   const report = useWorkshopKpiReport({ siteId: selectedSiteId, from, to, groupBy })
   const { compare, setCompare, range, previousReport, isError: compareFailed, retry: retryCompare } = useKpiComparison({ siteId: selectedSiteId, from, to, groupBy })
   const missingValue = t('common:placeholders.missing')
