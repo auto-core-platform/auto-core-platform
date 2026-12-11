@@ -26010,6 +26010,77 @@
         ]
       }
     },
+    "/api/tyre-storage/tyre-measurements/media": {
+      "post": {
+        "operationId": "TyreMeasurementController_uploadStorageMedia",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadOrderTyreMediaBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/tyre-measurements/media": {
+      "get": {
+        "operationId": "TyreMeasurementController_listSetMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
     "/api/workshop-check-ins/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForCheckIn",
