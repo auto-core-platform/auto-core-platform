@@ -18,6 +18,7 @@ import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
 import { AddBrandDialog } from "@/components/AddBrandDialog"
+import { LaborCategoriesReadOnly } from "@/components/labor/LaborCategoriesReadOnly"
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
 import { LaborOperationsSection } from "@/components/labor/LaborOperationsSection"
 import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
@@ -61,6 +62,30 @@ import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 
+// Delete needs stock.location.manage; readers get no button.
+function LocationDeleteAction({ location, onDelete, canDelete }: { location: StorageLocation; onDelete: (id: string) => void; canDelete: boolean }) {
+    const { t } = useTranslation(['settings'])
+    if (!canDelete) return null
+    return (
+        <div className="ml-auto shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100">
+            <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 hover:bg-destructive/10"
+                aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
+                onClick={(e) => {
+                    e.stopPropagation()
+                    if (confirm(t('storageLocations.deleteConfirm', { name: location.name }))) {
+                        onDelete(location.id)
+                    }
+                }}
+            >
+                <Trash2 className="h-3 w-3" />
+            </Button>
+        </div>
+    )
+}
+
 // ─── Location Tree Item (reused from former LocationManagement) ────────────
 const LocationTreeItem = ({
     location,
@@ -73,7 +98,6 @@ const LocationTreeItem = ({
     onDelete: (id: string) => void;
     canDelete: boolean;
 }) => {
-    const { t } = useTranslation(['settings', 'common'])
     const [expanded, setExpanded] = React.useState(true)
     const hasChildren = location.children && location.children.length > 0
 
@@ -109,24 +133,7 @@ const LocationTreeItem = ({
                     </span>
                 </button>
 
-                {canDelete ? (
-                <div className="ml-auto shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100">
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 hover:bg-destructive/10"
-                        aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
-                        onClick={(e) => {
-                            e.stopPropagation()
-                            if (confirm(t('storageLocations.deleteConfirm', { name: location.name }))) {
-                                onDelete(location.id)
-                            }
-                        }}
-                    >
-                        <Trash2 className="h-3 w-3" />
-                    </Button>
-                </div>
-                ) : null}
+                <LocationDeleteAction location={location} onDelete={onDelete} canDelete={canDelete} />
             </div>
 
             {expanded && hasChildren && (
@@ -262,7 +269,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
       <div className="space-y-8">
-        <LaborCategoriesTab />
+        <LaborCategoriesSection />
         <LaborOperationsSection />
         <LaborPriceGroupsSection />
         <LaborPackagesSection />
@@ -314,6 +321,11 @@ function SettingsReadOnlyHint({ section }: { section: SettingsTab }) {
     const access = useAccess()
     if (!isTabReadOnly(access, section)) return null
     return <p className="text-sm text-muted-foreground" data-testid="settings-read-only-hint">{t('page.readOnly')}</p>
+}
+
+function LaborCategoriesSection() {
+    const canManage = can(useAccess(), 'labor.category.manage')
+    return canManage ? <LaborCategoriesTab /> : <LaborCategoriesReadOnly />
 }
 
 // ─── Main Settings Page ────────────────────────────────────────────────────
