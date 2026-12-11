@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Max,
   Min,
@@ -13,6 +14,42 @@ import {
 
 const trimString = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export class LaborPriceGroupRateResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ description: 'Hourly rate with two decimals' })
+  hourly_rate!: number;
+
+  @ApiProperty({ description: 'First day the rate applies (YYYY-MM-DD)' })
+  valid_from!: string;
+}
+
+export class LaborPriceGroupRateImpactResponseDto {
+  @ApiProperty({
+    description:
+      'Open labor lines of the group customers whose stored rate differs from the new rate',
+  })
+  open_positions!: number;
+}
+
+export class LaborPriceGroupRateImpactQueryDto {
+  @ApiProperty({ minimum: 0 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? Number(value) : value,
+  )
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999.99)
+  hourly_rate!: number;
+
+  @ApiProperty({ description: 'First day the new rate applies (YYYY-MM-DD)' })
+  @Matches(DATE_ONLY)
+  valid_from!: string;
+}
 
 export class LaborPriceGroupResponseDto {
   @ApiProperty({ format: 'uuid' })
@@ -24,8 +61,14 @@ export class LaborPriceGroupResponseDto {
   @ApiProperty()
   name!: string;
 
-  @ApiProperty({ description: 'Hourly rate with two decimals' })
+  @ApiProperty({ description: 'Hourly rate valid today, two decimals' })
   hourly_rate!: number;
+
+  @ApiProperty({
+    type: [LaborPriceGroupRateResponseDto],
+    description: 'Rate history and planned changes, newest first',
+  })
+  rates!: LaborPriceGroupRateResponseDto[];
 
   @ApiProperty()
   is_active!: boolean;
@@ -92,6 +135,14 @@ export class UpdateLaborPriceGroupDto {
   @Min(0)
   @Max(99999999.99)
   hourly_rate?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'First day the new hourly rate applies (YYYY-MM-DD); default today',
+  })
+  @IsOptional()
+  @Matches(DATE_ONLY)
+  valid_from?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

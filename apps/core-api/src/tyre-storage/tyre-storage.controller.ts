@@ -39,6 +39,10 @@ import {
   TyreSetPaginatedResponseDto,
 } from './dto/tyre-set-list-response.dto.js';
 import {
+  TyreBinOccupancyQueryDto,
+  TyreBinOccupancyResponseDto,
+} from './dto/tyre-bin-occupancy.dto.js';
+import {
   CreateTyreSetDto,
   TyreSetLocationActionDto,
   TyreSetResponseDto,
@@ -161,6 +165,15 @@ export class TyreStorageController {
   @ApiOkResponse({ type: TyreSetListEnvelopeDto })
   byVehicle(@Param('vehicleId') vehicleId: string) {
     return this.tyreStorageService.findByVehicle(vehicleId);
+  }
+
+  @Get('bin-occupancy')
+  @ApiOperation({
+    summary: 'Sets stored in a bin and the next free bin of the rack',
+  })
+  @ApiOkResponse({ type: TyreBinOccupancyResponseDto })
+  binOccupancy(@Query() query: TyreBinOccupancyQueryDto) {
+    return this.tyreStorageService.binOccupancy(query);
   }
 
   @Get('capped-count')

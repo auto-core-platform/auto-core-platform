@@ -17,6 +17,9 @@ export type TyreSetListResponse = {
   meta?: components['schemas']['PaginationMetaDto']
 }
 
+export type TyreBinOccupancy = components['schemas']['TyreBinOccupancyResponseDto']
+export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string }
+
 export const tyreStorageKeys = {
   all: ['tyre-sets'] as const,
   lists: () => [...tyreStorageKeys.all, 'list'] as const,
@@ -35,6 +38,8 @@ export const tyreStorageKeys = {
     [...tyreStorageKeys.all, 'by-vehicle', vehicleId] as const,
   due: () => [...tyreStorageKeys.all, 'due-for-swap'] as const,
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
+  binOccupancy: (params: TyreBinOccupancyParams) =>
+    [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
 }
 
 export type TyreSetOffsetListParams = {
@@ -265,6 +270,25 @@ export function useTyreSetAction() {
 
 export type TyreStorageSettings = components['schemas']['TyreStorageSettingsResponseDto']
 export type UpdateTyreStorageSettingsPayload = components['schemas']['UpdateTyreStorageSettingsDto']
+
+/** Sets already stored in the bin of a rack (same tenant and site) and the next free bin. */
+export function useTyreBinOccupancy(params: TyreBinOccupancyParams) {
+  const query = new URLSearchParams({ locationId: params.locationId })
+  if (params.binLabel) query.set('binLabel', params.binLabel)
+  if (params.excludeSetId) query.set('excludeSetId', params.excludeSetId)
+  return useQuery<TyreBinOccupancy>({
+    queryKey: tyreStorageKeys.binOccupancy(params),
+    enabled: Boolean(params.locationId),
+    /** A soft warning: a failed lookup must not hold the save back with retries. */
+    retry: false,
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<TyreBinOccupancy>(
+        `/api/tyre-sets/bin-occupancy?${query.toString()}`,
+        i18n.t('inventory:tyreStorage.binOccupancy.loadFailed'),
+        { signal },
+      ),
+  })
+}
 
 export function useTyreStorageSettings() {
   return useQuery<TyreStorageSettings>({

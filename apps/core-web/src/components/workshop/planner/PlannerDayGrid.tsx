@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
@@ -30,7 +31,7 @@ const TYRE_CARD_MIN_WIDTH = 272
 // The extend trigger's 44px column next to the card header (AUT-2073); tyre cards already fit it.
 const EXTEND_TRIGGER_WIDTH = 44
 const TIMELINE_MIN_WIDTH = 480
-const LANE_HEIGHT_REM = 6
+const LANE_HEIGHT_REM = 7
 
 function cardMinWidth(booking: PlannerBooking, canExtend: boolean) {
   if (booking.tyreSets?.length) return TYRE_CARD_MIN_WIDTH
@@ -104,9 +105,11 @@ function DayBookingLanes({
   bookings,
   dayEnd,
   isConflict,
+  timezone,
 }: {
   bookings: PositionedBooking[]
   dayEnd: Date | null
+  timezone: string
   isConflict: (booking: PlannerBooking) => boolean
 }) {
   const laneEnds: number[] = []
@@ -128,7 +131,7 @@ function DayBookingLanes({
         const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
         return (
           <React.Fragment key={booking.orderId}>
-            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} />
+            <PlannerBookingBlock booking={booking} isConflict={isConflict(booking)} style={position} timezone={timezone} />
             <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
           </React.Fragment>
         )
@@ -139,6 +142,11 @@ function DayBookingLanes({
 
 function slotDroppableId(bayId: string, startIso: string) {
   return `planner-slot-${bayId}__${startIso}`
+}
+
+function slotAriaLabel(t: TFunction<'workshop'>, slot: PlannerSlot, isPast: boolean): string {
+  if (slot.isBreak) return t('planner.grid.breakSlot', { label: slot.label })
+  return isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })
 }
 
 function DroppableSlot({
@@ -158,7 +166,8 @@ function DroppableSlot({
   const { t } = useTranslation('workshop')
   const startIso = slot.start.toISOString()
   const droppableId = slotDroppableId(bayId, startIso)
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
+  const isBlocked = isPast || isInactiveBay || slot.isBreak
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isBlocked })
 
   return (
     <button
@@ -166,12 +175,13 @@ function DroppableSlot({
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      disabled={isPast || isInactiveBay}
+      data-break={slot.isBreak ? 'true' : undefined}
+      disabled={isBlocked}
       className={`h-full border-r border-border transition-colors disabled:cursor-not-allowed ${
-        isPast || isInactiveBay ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
+        isBlocked ? 'bg-muted' : isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
-      aria-label={isPast ? t('planner.grid.pastSlot', { label: slot.label }) : t('planner.grid.bookSlot', { label: slot.label })}
+      aria-label={slotAriaLabel(t, slot, isPast)}
     />
   )
 }
@@ -206,7 +216,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
+                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} />
               </div>
             </div>
           </div>
@@ -254,7 +264,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} />
+              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} isConflict={isConflict} timezone={timezone} />
             </div>
           </React.Fragment>
         ))}

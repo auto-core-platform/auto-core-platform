@@ -22,6 +22,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   estimateApprovalConfirmed: 'customer.estimate_approval_confirmed',
   orderReady: 'customer.order_ready',
   tyreSwapReminder: 'customer.tyre_swap_reminder',
+  appointmentRescheduled: 'customer.appointment_rescheduled',
   appointmentConfirmation: 'customer.appointment_confirmation',
 } as const;
 
@@ -65,6 +66,15 @@ export interface TyreSwapReminderInput extends CustomerMessageContext {
   vehiclePlate: string | null;
   /** Online booking page of the site; without it the message offers a phone appointment. */
   bookingUrl: string | null;
+}
+
+export interface AppointmentRescheduledInput extends CustomerMessageContext {
+  orderNumber: string;
+  vehicleLabel: string;
+  /** The start the customer was told about. */
+  previousStart: Date;
+  /** The start the appointment moved to. */
+  newStart: Date;
 }
 
 export interface AppointmentConfirmationInput extends CustomerMessageContext {
@@ -192,6 +202,38 @@ function requiredBookingUrl(name: string, value: string): string {
     throw new Error(message);
   }
   return url.href;
+}
+
+export function renderAppointmentRescheduledEmail(
+  input: AppointmentRescheduledInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const previousStart = formatWorkshopEstimateValidUntil(
+    requiredInstant('previousStart', input.previousStart),
+  );
+  const newStart = formatWorkshopEstimateValidUntil(
+    requiredInstant('newStart', input.newStart),
+  );
+  const contactSentence = t('shared.contactSentence');
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.appointmentRescheduled,
+    documentLocale,
+    {
+      subject: t('customer.appointmentRescheduled.subject', { orderNumber }),
+      paragraphs: [
+        t('customer.appointmentRescheduled.body', {
+          vehicleLabel,
+          previousStart,
+          newStart,
+        }),
+        t('customer.appointmentRescheduled.footer', { contactSentence }),
+      ],
+    },
+  );
 }
 
 export function renderAppointmentConfirmationEmail(

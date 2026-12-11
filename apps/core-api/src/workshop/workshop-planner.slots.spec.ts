@@ -7,13 +7,83 @@ import {
 
 const TZ = 'Europe/Vienna';
 const OPENINGS = [
-  { id: 'oh-1', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 1, is_closed: false, open_time: '07:30', close_time: '17:00' },
-  { id: 'oh-2', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 2, is_closed: false, open_time: '07:30', close_time: '17:00' },
-  { id: 'oh-3', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 3, is_closed: false, open_time: '07:30', close_time: '17:00' },
-  { id: 'oh-4', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 4, is_closed: false, open_time: '07:30', close_time: '17:00' },
-  { id: 'oh-5', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 5, is_closed: false, open_time: '07:30', close_time: '17:00' },
-  { id: 'oh-6', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 6, is_closed: false, open_time: '08:00', close_time: '12:00' },
-  { id: 'oh-7', tenant_id: 'tenant-1', site_id: 'site-1', weekday: 7, is_closed: true, open_time: '07:30', close_time: '17:00' },
+  {
+    id: 'oh-1',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 1,
+    is_closed: false,
+    open_time: '07:30',
+    close_time: '17:00',
+    break_start: null,
+    break_end: null,
+  },
+  {
+    id: 'oh-2',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 2,
+    is_closed: false,
+    open_time: '07:30',
+    close_time: '17:00',
+    break_start: null,
+    break_end: null,
+  },
+  {
+    id: 'oh-3',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 3,
+    is_closed: false,
+    open_time: '07:30',
+    close_time: '17:00',
+    break_start: null,
+    break_end: null,
+  },
+  {
+    id: 'oh-4',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 4,
+    is_closed: false,
+    open_time: '07:30',
+    close_time: '17:00',
+    break_start: null,
+    break_end: null,
+  },
+  {
+    id: 'oh-5',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 5,
+    is_closed: false,
+    open_time: '07:30',
+    close_time: '17:00',
+    break_start: null,
+    break_end: null,
+  },
+  {
+    id: 'oh-6',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 6,
+    is_closed: false,
+    open_time: '08:00',
+    close_time: '12:00',
+    break_start: null,
+    break_end: null,
+  },
+  {
+    id: 'oh-7',
+    tenant_id: 'tenant-1',
+    site_id: 'site-1',
+    weekday: 7,
+    is_closed: true,
+    open_time: '07:30',
+    close_time: '17:00',
+    break_start: null,
+    break_end: null,
+  },
 ] as const;
 
 function order(
@@ -80,6 +150,39 @@ describe('workshop-planner.slots', () => {
         now: new Date('2026-10-25T10:00:00.000Z'),
       });
       expect(slots).toEqual([]);
+    });
+
+    it('offers no slot that overlaps the break (Vienna Mon 2026-08-24, break 12:00-12:30)', () => {
+      const withBreak = OPENINGS.map((row) =>
+        row.weekday === 1
+          ? { ...row, break_start: '12:00', break_end: '12:30' }
+          : row,
+      );
+      const slots = findWorkshopSlots({
+        timeZone: TZ,
+        slotMinutes: 30,
+        durationMinutes: 60,
+        range: {
+          from: new Date('2026-08-24T00:00:00.000Z'),
+          to: new Date('2026-08-25T00:00:00.000Z'),
+        },
+        bays: [{ id: 'bay-1', sort_order: 0 }],
+        holidays: [],
+        openingHours: withBreak,
+        orders: [],
+        now: new Date('2026-08-23T10:00:00.000Z'),
+      });
+      const breakStart = new Date('2026-08-24T10:00:00.000Z');
+      const breakEnd = new Date('2026-08-24T10:30:00.000Z');
+      expect(slots.length).toBeGreaterThan(0);
+      expect(
+        slots.some(
+          (slot) => slot.startAt < breakEnd && slot.endAt > breakStart,
+        ),
+      ).toBe(false);
+      expect(
+        slots.some((slot) => slot.startAt.getTime() === breakEnd.getTime()),
+      ).toBe(true);
     });
 
     it('snaps the first cursor to the opening grid at or after from (Vienna Mon 2026-08-24)', () => {
@@ -211,6 +314,8 @@ describe('workshop-planner.slots', () => {
             is_closed: false,
             open_time: '08:00',
             close_time: '12:00',
+            break_start: null,
+            break_end: null,
           } as never,
         ],
         openingHours: [...OPENINGS],

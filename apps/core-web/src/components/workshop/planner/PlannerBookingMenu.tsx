@@ -2,6 +2,8 @@ import * as React from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { runAssignWorkshopOrderMechanic } from '@/features/actions/work-order-row-actions'
 import { useAssignBoard, useWorkshopResources, type PlannerBooking } from '@/api/workshop'
 import {
@@ -14,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { PlannerMechanicContext } from './planner-mechanic-context'
+import { PlannerRescheduleNoticeContext, rescheduleNoticeTarget } from './planner-reschedule-notice'
 import { buildContextMechanicOptions, useCanAssignPlannerMechanic } from './planner-mechanic-options'
 
 function formatMinutes(minutes: number) {
@@ -25,12 +28,16 @@ function formatMinutes(minutes: number) {
 export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
+  const access = useAccess()
   const canAssign = useCanAssignPlannerMechanic(booking.status)
   const context = React.useContext(PlannerMechanicContext)
+  const openRescheduleNotice = React.useContext(PlannerRescheduleNoticeContext)
   const assignBoard = useAssignBoard()
   const { data: resources } = useWorkshopResources()
   if (!context) return null
 
+  const canInformCustomer =
+    booking.customerNotInformed === true && openRescheduleNotice !== undefined && can(access, 'workshop.order.update')
   const date = formatLocalDate(new Date(booking.scheduledStartAt), context.timezone)
   const options = canAssign
     ? buildContextMechanicOptions(resources, context, date)
@@ -77,6 +84,15 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
         >
           {t('planner.bookingMenu.openOrder')}
         </DropdownMenuItem>
+        {canInformCustomer && (
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0"
+            data-testid={`planner-inform-customer-${booking.orderId}`}
+            onSelect={() => openRescheduleNotice?.(rescheduleNoticeTarget(booking))}
+          >
+            {t('planner.bookingMenu.informCustomer')}
+          </DropdownMenuItem>
+        )}
         {canAssign && (
           <>
             <DropdownMenuSeparator />

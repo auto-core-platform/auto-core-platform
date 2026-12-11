@@ -25,9 +25,11 @@ describe('location-deletion.helpers', () => {
           _count: { children: 2, stocks: 0 },
         }),
       ).toThrow(
-        new BadRequestException(
-          'Cannot delete location with children. Delete children first.',
-        ),
+        new BadRequestException({
+          code: 'LOCATION_HAS_CHILDREN',
+          message:
+            'Cannot delete location with children. Delete children first.',
+        }),
       );
     });
 
@@ -38,7 +40,11 @@ describe('location-deletion.helpers', () => {
           _count: { children: 0, stocks: 5 },
         }),
       ).toThrow(
-        new BadRequestException('Cannot delete location containing stock.'),
+        new BadRequestException({
+          code: 'LOCATION_HAS_STOCK',
+          message: 'Cannot delete location containing stock.',
+          stockCount: '5',
+        }),
       );
     });
 

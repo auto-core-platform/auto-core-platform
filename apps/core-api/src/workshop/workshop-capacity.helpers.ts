@@ -8,7 +8,7 @@ import type {
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
-import type { EffectiveHours } from './workshop-planner.hours.js';
+import { breakMinutes, type EffectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
@@ -16,6 +16,7 @@ import {
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import { breakWindow } from './workshop-planner.window.js';
 
 export const CAPACITY_DAY_COUNT = 7;
 
@@ -85,7 +86,10 @@ export function openWindowHours(hours: EffectiveHours): Prisma.Decimal {
   const open = parseHhMm(hours.openTime);
   const close = parseHhMm(hours.closeTime);
   const minutes =
-    close.hour * 60 + close.minute - (open.hour * 60 + open.minute);
+    close.hour * 60 +
+    close.minute -
+    (open.hour * 60 + open.minute) -
+    breakMinutes(hours);
   return new Prisma.Decimal(Math.max(0, minutes)).div(60);
 }
 
@@ -440,7 +444,27 @@ function clippedWindowHours(
   ).getTime();
   const overlap =
     Math.min(end.getTime(), closeAt) - Math.max(start.getTime(), openAt);
-  return new Prisma.Decimal(Math.max(0, overlap)).div(3_600_000);
+  const pause = breakOverlapMs(hours, date, start, end, week.timezone);
+  return new Prisma.Decimal(Math.max(0, overlap - pause)).div(3_600_000);
+}
+
+/** Milliseconds of [start, end) that fall into the day's break. */
+function breakOverlapMs(
+  hours: EffectiveHours,
+  date: string,
+  start: Date,
+  end: Date,
+  timeZone: string,
+): number {
+  const pause = breakWindow(timeZone, date, hours);
+  if (!pause) {
+    return 0;
+  }
+  return Math.max(
+    0,
+    Math.min(end.getTime(), pause.end.getTime()) -
+      Math.max(start.getTime(), pause.start.getTime()),
+  );
 }
 
 function sumPlannedLaborHours(

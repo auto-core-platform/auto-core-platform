@@ -335,6 +335,8 @@
       "newCount": "Inventur anlegen",
       "saveViewTitle": "Inventuren",
       "searchPlaceholder": "Inventuren suchen…",
+      "overdue_one": "seit {{count}} Tag ungebucht",
+      "overdue_other": "seit {{count}} Tagen ungebucht",
       "columns": {
         "countNumber": "Inventur #",
         "scope": "Umfang",
@@ -350,6 +352,19 @@
       "ITEM_LIST": "Artikelliste"
     },
     "progress": "{{counted}} von {{total}} gezählt",
+    "addLine": {
+      "title": "Position hinzufügen",
+      "item": "Artikel",
+      "itemSearchPlaceholder": "Artikel suchen oder scannen…",
+      "bin": "Lagerplatz",
+      "pickBin": "Lagerplatz wählen",
+      "quantity": "Gezählte Menge",
+      "submit": "Hinzufügen und erfassen",
+      "pickItem": "Artikel wählen.",
+      "pickBinFirst": "Lagerplatz wählen.",
+      "invalidQuantity": "Menge als Zahl ab 0 eingeben.",
+      "changeItem": "Artikel ändern"
+    },
     "create": {
       "title": "Inventur anlegen",
       "scope": "Umfang",
@@ -367,6 +382,7 @@
       "pickWarehouse": "Lager wählen"
     },
     "actions": {
+      "addLine": "Position hinzufügen",
       "open": "Öffnen",
       "complete": "Abschließen",
       "post": "Buchen",
@@ -389,6 +405,13 @@
       "linesHint": "Eine Neuzählung ergänzt einen Eintrag; frühere Einträge bleiben erhalten.",
       "emptyDraft": "Nach dem Öffnen erscheinen die Positionen.",
       "emptyLines": "Keine Positionen.",
+      "emptyOpen": "Kein Fachbestand in dieser Auswahl. Gefundene Ware hier nachtragen.",
+      "addedWeb": "Nachgetragen (Web)",
+      "addedScanner": "Nachgetragen (Scanner)",
+      "itemsWithoutStock_one": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
+      "itemsWithoutStockMore_one": "+{{count}} weiterer Artikel",
+      "itemsWithoutStockMore_other": "+{{count}} weitere Artikel",
+      "itemsWithoutStock_other": "{{count}} Artikel ohne Fachbestand. Platz wählen.",
       "expected": "Soll",
       "onHandAtCount": "Bestand beim Zählen",
       "movedSinceOpen": "{{delta}} seit Öffnen",
@@ -398,6 +421,7 @@
       "value": "Wert",
       "enter": "Erfassen",
       "countedAria": "Gezählte Menge {{sku}} in {{location}}",
+      "entered": "{{sku}} @ {{location}}: {{quantity}} erfasst",
       "invalidQuantity": "Menge von 0 oder mehr eingeben.",
       "showTrail": "Zählverlauf ({{count}})",
       "trail": "Zählverlauf",
@@ -430,7 +454,8 @@
         "AVG": "Ø-EK",
         "LAST_EK": "Letzter EK",
         "MANUAL": "Manuell"
-      }
+      },
+      "cancelReason": "Grund der Stornierung"
     },
     "post": {
       "title": "Differenzen buchen",
@@ -439,7 +464,11 @@
       "summary_other": "{{count}} Positionen mit Differenz, Wert {{value}}.",
       "blockedNoValuation": "Nicht buchbar. Kein Ø- oder letzter EK für:",
       "uncounted_one": "{{count}} Position ungezählt, sie wird nicht gebucht.",
-      "uncounted_other": "{{count}} Positionen ungezählt, sie werden nicht gebucht."
+      "uncounted_other": "{{count}} Positionen ungezählt, sie werden nicht gebucht.",
+      "bookingDate": "Buchung mit heutigem Datum {{date}}.",
+      "stichtagWarning_one": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegung.",
+      "stichtagWarning_other": "Stichtag {{stichtag}}: seitdem {{count}} Lagerbewegungen.",
+      "stichtagWarningNone": "Stichtag {{stichtag}} weicht von heute ab. Keine Lagerbewegung seitdem."
     },
     "complete": {
       "title": "Zählung abschließen?",
@@ -452,9 +481,13 @@
     "print": {
       "title": "Zählliste {{number}}",
       "location": "Lagerplatz",
-      "item": "Artikel"
+      "item": "Artikel",
+      "page": "Seite",
+      "counter": "Zähler",
+      "signature": "Unterschrift"
     },
     "errors": {
+      "addLineFailed": "Position konnte nicht hinzugefügt werden.",
       "listLoadFailed": "Inventuren konnten nicht geladen werden.",
       "detailLoadFailed": "Inventur konnte nicht geladen werden.",
       "createFailed": "Inventur konnte nicht angelegt werden.",
@@ -468,8 +501,12 @@
     },
     "cancelConfirm": {
       "title": "Inventur abbrechen?",
-      "description": "Nicht gebuchte Zählungen entfallen.",
-      "confirm": "Inventur abbrechen"
+      "discardInfo": "Nicht gebuchte Zählungen entfallen.",
+      "confirm": "Inventur abbrechen",
+      "reasonLabel": "Grund",
+      "reasonRequired": "Bitte einen Grund angeben.",
+      "back": "Zurück",
+      "hintLabel": "Hinweis zum Abbrechen"
     }
   },
   "stockTransfers": {
@@ -758,6 +795,7 @@
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf",
+      "openOrder": "Auftrag öffnen",
       "recorded": {
         "title": "Erfasste Satzdaten",
         "source": "Aus Einlagerung/Import, nicht gemessen",
@@ -811,6 +849,7 @@
       "dispose": "Entsorgen",
       "location": "Lagerort",
       "selectRack": "Regal wählen",
+      "bin": "Fach",
       "noRack": "Noch kein Reifenregal angelegt.",
       "noRackLink": "Lagerort anlegen",
       "noOtherRack": "Kein anderes Reifenregal vorhanden.",
@@ -955,6 +994,12 @@
       "inkRequired": "Bitte unterschreiben",
       "cmdPrint": "Einlagerungsschein drucken",
       "cmdSign": "Einlagerungsschein unterschreiben"
+    },
+    "binOccupancy": {
+      "occupied": "Belegt durch {{occupants}}",
+      "confirm": "Trotzdem belegen",
+      "suggest": "Nächstes freies Fach: {{bin}}",
+      "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
     "swap": {
       "title": "Räderwechsel",

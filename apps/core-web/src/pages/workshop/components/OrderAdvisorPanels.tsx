@@ -4,6 +4,7 @@ import { MechanicFindingAdvisorPanel } from '@/components/workshop/MechanicFindi
 import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTasksPanel'
 import { WorkshopCommunicationTimeline } from '@/components/workshop/WorkshopCommunicationTimeline'
 import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard'
+import { WorkshopRescheduleNoticeHost } from '@/components/workshop/WorkshopRescheduleNoticeHost'
 import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEmailNotice'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
@@ -44,6 +45,7 @@ export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; 
         notice={order.ready_email_notice}
         customer={order.customer ?? null}
       />
+      <WorkshopRescheduleNoticeHost order={order} />
       <WorkshopCommunicationTimeline orderId={order.id} />
     </>
   )

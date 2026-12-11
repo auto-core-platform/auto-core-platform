@@ -1,6 +1,7 @@
 import {
   ADMINS,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   op,
 } from './operation-helpers.js';
@@ -253,6 +254,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'LaborController.priceGroupRateImpact': op(
+    'labor.price_group.manage',
+    ADMINS,
+    'tenant',
+  ),
   'LaborController.updatePriceGroup': op(
     'labor.price_group.manage',
     ADMINS,
@@ -324,8 +330,16 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
-  'InventoryCountController.list': op('stock.count', BACK_OFFICE, 'site'),
-  'InventoryCountController.detail': op('stock.count', BACK_OFFICE, 'site'),
+  'InventoryCountController.list': op(
+    'stock.count.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'InventoryCountController.detail': op(
+    'stock.count.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
   'InventoryCountController.create': op('stock.count', BACK_OFFICE, 'site'),
   'InventoryCountController.open': op('stock.count', BACK_OFFICE, 'site'),
   'InventoryCountController.addLines': op('stock.count', BACK_OFFICE, 'site'),

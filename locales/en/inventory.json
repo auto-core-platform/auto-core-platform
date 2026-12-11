@@ -335,6 +335,8 @@
       "newCount": "New stocktake",
       "saveViewTitle": "Stocktakes",
       "searchPlaceholder": "Search stocktakes…",
+      "overdue_one": "unposted for {{count}} day",
+      "overdue_other": "unposted for {{count}} days",
       "columns": {
         "countNumber": "Stocktake #",
         "scope": "Scope",
@@ -350,6 +352,19 @@
       "ITEM_LIST": "Item list"
     },
     "progress": "{{counted}} of {{total}} counted",
+    "addLine": {
+      "title": "Add line",
+      "item": "Item",
+      "itemSearchPlaceholder": "Search or scan item…",
+      "bin": "Bin",
+      "pickBin": "Pick a bin",
+      "quantity": "Counted quantity",
+      "submit": "Add and enter",
+      "pickItem": "Pick an item.",
+      "pickBinFirst": "Pick a bin.",
+      "invalidQuantity": "Enter a number from 0.",
+      "changeItem": "Change item"
+    },
     "create": {
       "title": "New stocktake",
       "scope": "Scope",
@@ -367,6 +382,7 @@
       "pickWarehouse": "Pick a warehouse"
     },
     "actions": {
+      "addLine": "Add line",
       "open": "Open",
       "complete": "Complete",
       "post": "Post",
@@ -389,6 +405,13 @@
       "linesHint": "A recount adds an entry; earlier entries stay.",
       "emptyDraft": "Lines appear once the stocktake is open.",
       "emptyLines": "No lines.",
+      "emptyOpen": "No bin stock in this selection. Add found goods here.",
+      "addedWeb": "Added (web)",
+      "addedScanner": "Added (scanner)",
+      "itemsWithoutStock_one": "{{count}} item without bin stock. Pick a bin.",
+      "itemsWithoutStockMore_one": "+{{count}} more item",
+      "itemsWithoutStockMore_other": "+{{count}} more items",
+      "itemsWithoutStock_other": "{{count}} items without bin stock. Pick a bin.",
       "expected": "Expected",
       "onHandAtCount": "On hand at count",
       "movedSinceOpen": "{{delta}} since opening",
@@ -398,6 +421,7 @@
       "value": "Value",
       "enter": "Enter",
       "countedAria": "Counted quantity {{sku}} in {{location}}",
+      "entered": "{{sku}} @ {{location}}: {{quantity}} counted",
       "invalidQuantity": "Enter a quantity of 0 or more.",
       "showTrail": "Count trail ({{count}})",
       "trail": "Count trail",
@@ -430,7 +454,8 @@
         "AVG": "Avg cost",
         "LAST_EK": "Last cost",
         "MANUAL": "Manual"
-      }
+      },
+      "cancelReason": "Cancellation reason"
     },
     "post": {
       "title": "Post differences",
@@ -439,7 +464,11 @@
       "summary_other": "{{count}} lines with a difference, value {{value}}.",
       "blockedNoValuation": "Cannot post. No average or last cost for:",
       "uncounted_one": "{{count}} line not counted, it will not be posted.",
-      "uncounted_other": "{{count}} lines not counted, they will not be posted."
+      "uncounted_other": "{{count}} lines not counted, they will not be posted.",
+      "bookingDate": "Posted with today's date {{date}}.",
+      "stichtagWarning_one": "Count date {{stichtag}}: {{count}} stock movement since.",
+      "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
+      "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since."
     },
     "complete": {
       "title": "Complete counting?",
@@ -452,9 +481,13 @@
     "print": {
       "title": "Count sheet {{number}}",
       "location": "Location",
-      "item": "Item"
+      "item": "Item",
+      "page": "Page",
+      "counter": "Counter",
+      "signature": "Signature"
     },
     "errors": {
+      "addLineFailed": "Could not add the line.",
       "listLoadFailed": "Could not load stocktakes.",
       "detailLoadFailed": "Could not load the stocktake.",
       "createFailed": "Could not create the stocktake.",
@@ -468,8 +501,12 @@
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",
-      "description": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake"
+      "discardInfo": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "back": "Back",
+      "hintLabel": "Cancel hint"
     }
   },
   "stockTransfers": {
@@ -758,6 +795,7 @@
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline",
+      "openOrder": "Open order",
       "recorded": {
         "title": "Recorded set data",
         "source": "From check-in/import, not measured",
@@ -811,6 +849,7 @@
       "dispose": "Dispose",
       "location": "Location",
       "selectRack": "Select rack",
+      "bin": "Bin",
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
@@ -955,6 +994,12 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "binOccupancy": {
+      "occupied": "Occupied by {{occupants}}",
+      "confirm": "Use anyway",
+      "suggest": "Next free bin: {{bin}}",
+      "loadFailed": "Could not load bin occupancy."
     },
     "swap": {
       "title": "Wheel swap",

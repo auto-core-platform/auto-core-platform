@@ -54,6 +54,7 @@ export class WorkshopPOM extends AutoCorePage {
     id: string,
     vehicle: { make: string; model: string },
     lineItems: unknown[] = [],
+    scheduledStartAt?: string,
   ) {
     await this.page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/resources'),
@@ -72,15 +73,16 @@ export class WorkshopPOM extends AutoCorePage {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(this.orderPayload(id, vehicle, lineItems)),
+          body: JSON.stringify(this.orderPayload(id, vehicle, lineItems, scheduledStartAt)),
         });
       },
     );
   }
 
   /** Order detail payload shared by the GET mock and mutation responses. */
-  orderPayload(id: string, vehicle: { make: string; model: string }, lineItems: unknown[] = []) {
+  orderPayload(id: string, vehicle: { make: string; model: string }, lineItems: unknown[] = [], scheduledStartAt?: string) {
     return {
+      ...(scheduledStartAt ? { scheduled_start_at: scheduledStartAt } : {}),
       id,
       order_number: `WS-TEST-${id}`,
       status: 'OPEN',

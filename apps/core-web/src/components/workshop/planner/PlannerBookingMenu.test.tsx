@@ -6,6 +6,7 @@ import * as workshopApi from '@/api/workshop'
 import { NO_ACCESS, type Access } from '@/access/access'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerMechanicContext } from './planner-mechanic-context'
+import { PlannerRescheduleNoticeContext } from './planner-reschedule-notice'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import { toast } from 'sonner'
 import * as handoverPrompt from '@/features/actions/board-handover-prompt'
@@ -31,7 +32,10 @@ const context = {
   timezone: 'Europe/Vienna',
 }
 
-function renderBlock(permissions: string[]) {
+function renderBlock(
+  permissions: string[],
+  options: { notInformed?: boolean; onInform?: (target: unknown) => void } = {},
+) {
   mockAccess = { ...NO_ACCESS, ready: true, permissions: new Set(permissions) } as unknown as Access
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -40,9 +44,14 @@ function renderBlock(permissions: string[]) {
           <Route
             path="/"
             element={
-              <PlannerMechanicContext.Provider value={context}>
-                <PlannerBookingBlock booking={booking} />
-              </PlannerMechanicContext.Provider>
+              <PlannerRescheduleNoticeContext.Provider value={options.onInform}>
+                <PlannerMechanicContext.Provider value={context}>
+                  <PlannerBookingBlock
+                    timezone="Europe/Vienna"
+                    booking={{ ...booking, customerNotInformed: options.notInformed }}
+                  />
+                </PlannerMechanicContext.Provider>
+              </PlannerRescheduleNoticeContext.Provider>
             }
           />
           <Route path="/workshop/orders/:id" element={<p>order page</p>} />
@@ -135,5 +144,28 @@ describe('PlannerBookingMenu', () => {
     await screen.findByText(/Auftrag öffnen|Open order/)
     expect(screen.queryByTestId('planner-mechanic-option-m-free')).toBeNull()
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('offers to inform a customer who is not yet told about the move (AUT-2078)', async () => {
+    const onInform = vi.fn()
+    renderBlock(['workshop.order.update'], { notInformed: true, onInform })
+    openMenu()
+
+    fireEvent.click(await screen.findByTestId('planner-inform-customer-0010'))
+
+    expect(onInform).toHaveBeenCalledWith({ orderId: '0010', orderNumber: 'WO-2026-0010', customerName: null })
+  })
+
+  it('hides the inform action once the customer is told or without update permission', async () => {
+    renderBlock(['workshop.order.update'], { notInformed: false, onInform: vi.fn() })
+    openMenu()
+    await screen.findByText(/Auftrag öffnen|Open order/)
+    expect(screen.queryByTestId('planner-inform-customer-0010')).toBeNull()
+    cleanup()
+
+    renderBlock(['workshop.board.read'], { notInformed: true, onInform: vi.fn() })
+    openMenu()
+    await screen.findByText(/Auftrag öffnen|Open order/)
+    expect(screen.queryByTestId('planner-inform-customer-0010')).toBeNull()
   })
 })

@@ -12326,6 +12326,39 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reschedule-notice": {
+      "post": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRescheduleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The decision is recorded in the communication timeline; an email is queued for EMAIL."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/appointment-confirmation": {
       "post": {
         "operationId": "WorkshopAppointmentConfirmationController_send",
@@ -17833,6 +17866,15 @@
             }
           },
           {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Service date (YYYY-MM-DD) that selects the price-group rate; default today",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -18049,6 +18091,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/price-groups/{id}/rate-impact": {
+      "get": {
+        "operationId": "LaborController_priceGroupRateImpact",
+        "parameters": [
+          {
+            "name": "hourly_rate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "valid_from",
+            "required": true,
+            "in": "query",
+            "description": "First day the new rate applies (YYYY-MM-DD)",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupRateImpactResponseDto"
                 }
               }
             }
@@ -23129,6 +23219,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -24942,6 +25042,58 @@
             }
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/bin-occupancy": {
+      "get": {
+        "operationId": "TyreStorageController_binOccupancy",
+        "parameters": [
+          {
+            "name": "binLabel",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeSetId",
+            "required": false,
+            "in": "query",
+            "description": "Set that is being moved or re-stored; never counts as occupant",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "query",
+            "description": "Rack (storage location)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreBinOccupancyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sets stored in a bin and the next free bin of the rack",
         "tags": [
           "tyre-sets"
         ]
@@ -42204,6 +42356,16 @@
           "closeTime": {
             "type": "string",
             "example": "17:00"
+          },
+          "breakStart": {
+            "type": "string",
+            "example": "12:00",
+            "nullable": true
+          },
+          "breakEnd": {
+            "type": "string",
+            "example": "12:30",
+            "nullable": true
           }
         },
         "required": [
@@ -42695,6 +42857,14 @@
           },
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "customerNotInformed": {
+            "type": "boolean",
+            "description": "True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise."
+          },
+          "reportedIssue": {
+            "type": "string",
+            "description": "Reason for the visit as reported on the order; absent when empty."
           },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
@@ -45593,6 +45763,11 @@
             "type": "string",
             "nullable": true
           },
+          "reschedule_notice_from_start_at": {
+            "type": "string",
+            "nullable": true,
+            "description": "Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078)."
+          },
           "callback_phone": {
             "type": "string",
             "nullable": true
@@ -47528,6 +47703,9 @@
               "ESTIMATE_HANDOVER",
               "READY_EMAIL",
               "READY_PHONE",
+              "RESCHEDULE_EMAIL",
+              "RESCHEDULE_PHONE",
+              "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
               "OVERRUN_DETECTED",
@@ -48402,6 +48580,23 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "RecordRescheduleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "PHONE",
+              "NOT_NEEDED"
+            ],
+            "description": "How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed."
+          }
+        },
+        "required": [
+          "decision"
         ]
       },
       "WorkshopAppointmentConfirmationDto": {
@@ -54764,6 +54959,28 @@
           }
         }
       },
+      "LaborPriceGroupRateResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "description": "Hourly rate with two decimals"
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "First day the rate applies (YYYY-MM-DD)"
+          }
+        },
+        "required": [
+          "id",
+          "hourly_rate",
+          "valid_from"
+        ]
+      },
       "LaborPriceGroupResponseDto": {
         "type": "object",
         "properties": {
@@ -54779,7 +54996,14 @@
           },
           "hourly_rate": {
             "type": "number",
-            "description": "Hourly rate with two decimals"
+            "description": "Hourly rate valid today, two decimals"
+          },
+          "rates": {
+            "description": "Rate history and planned changes, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPriceGroupRateResponseDto"
+            }
           },
           "is_active": {
             "type": "boolean"
@@ -54798,6 +55022,7 @@
           "code",
           "name",
           "hourly_rate",
+          "rates",
           "is_active",
           "created_at",
           "updated_at"
@@ -54841,6 +55066,18 @@
           "hourly_rate"
         ]
       },
+      "LaborPriceGroupRateImpactResponseDto": {
+        "type": "object",
+        "properties": {
+          "open_positions": {
+            "type": "number",
+            "description": "Open labor lines of the group customers whose stored rate differs from the new rate"
+          }
+        },
+        "required": [
+          "open_positions"
+        ]
+      },
       "UpdateLaborPriceGroupDto": {
         "type": "object",
         "properties": {
@@ -54853,6 +55090,10 @@
           "hourly_rate": {
             "type": "number",
             "minimum": 0
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "First day the new hourly rate applies (YYYY-MM-DD); default today"
           },
           "is_active": {
             "type": "boolean"
@@ -60779,6 +61020,9 @@
           "addedOnScanner": {
             "type": "boolean"
           },
+          "addedOnWeb": {
+            "type": "boolean"
+          },
           "recountRequested": {
             "type": "boolean",
             "description": "A reviewer asked for this line to be counted again."
@@ -60816,6 +61060,7 @@
           "locationId",
           "locationCode",
           "addedOnScanner",
+          "addedOnWeb",
           "recountRequested",
           "implausible",
           "entries"
@@ -60895,6 +61140,10 @@
             "nullable": true
           },
           "cancelledAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
             "type": "string",
             "nullable": true
           },
@@ -60985,6 +61234,11 @@
           "addedOnScanner": {
             "type": "boolean",
             "default": false
+          },
+          "addedOnWeb": {
+            "type": "boolean",
+            "default": false,
+            "description": "Line was added in the web app (marked as a later addition)."
           }
         },
         "required": [
@@ -61059,11 +61313,34 @@
           "totalValue": {
             "type": "string",
             "description": "Value of those differences at cost price."
+          },
+          "effectiveDate": {
+            "type": "string",
+            "description": "Stichtag of the count (YYYY-MM-DD)."
+          },
+          "movementsSinceEffectiveDate": {
+            "type": "number",
+            "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
           }
         },
         "required": [
           "positionCount",
-          "totalValue"
+          "totalValue",
+          "effectiveDate",
+          "movementsSinceEffectiveDate"
+        ]
+      },
+      "CancelInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the count is cancelled; kept on the count and in the audit trail."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "PlatformTenantOnboardingStepsDto": {
@@ -64289,6 +64566,47 @@
           "leadWorkingDays",
           "state",
           "items"
+        ]
+      },
+      "TyreBinOccupantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "example": "TS-000004"
+          },
+          "customerName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "customerName"
+        ]
+      },
+      "TyreBinOccupancyResponseDto": {
+        "type": "object",
+        "properties": {
+          "occupants": {
+            "description": "Sets with status IN_STORAGE in the same bin of the rack",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreBinOccupantDto"
+            }
+          },
+          "suggestedBinLabel": {
+            "type": "string",
+            "description": "Next free numbered bin of the rack"
+          }
+        },
+        "required": [
+          "occupants",
+          "suggestedBinLabel"
         ]
       },
       "TyreSetPaginatedResponseDto": {

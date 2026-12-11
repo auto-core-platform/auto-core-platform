@@ -431,6 +431,7 @@ function SearchPalette({
     Boolean(authSession?.onlineBookingEnabled),
     Boolean(authSession?.tyrePrepareListEnabled),
     Boolean(authSession?.publicApiWriteEnabled),
+    paletteContext.location,
   )
   const savedViewManageSection = getSavedViewManageSection(
     sessionMeta.roleInfo,

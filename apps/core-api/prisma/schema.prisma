@@ -171,6 +171,7 @@ model Tenant {
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
+  laborPriceGroupRates             LaborPriceGroupRate[]
   laborPackages                    LaborPackage[]
   laborPackageVersions             LaborPackageVersion[]
   laborPackageItems                LaborPackageItem[]
@@ -4958,6 +4959,9 @@ model WorkshopOpeningHour {
   is_closed  Boolean @default(false)
   open_time  String  @default("07:30")
   close_time String  @default("17:00")
+  /// Optional break inside the open window (HH:MM); both set or both null.
+  break_start String?
+  break_end   String?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, weekday])
@@ -5019,6 +5023,9 @@ model WorkshopOrder {
   notes                           String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
+  /// AUT-2078: start the customer was last told about. Set when a customer appointment moves to another time and
+  /// cleared once the advisor decided how the customer is told (email, phone or not needed). Null = nothing open.
+  reschedule_notice_from_start_at DateTime?
   /// AUT-1962: pickup time promised to the customer at intake (not the bay slot end).
   pickup_promised_at              DateTime?
   /// AUT-1962: number to call before extra work; prefilled from the customer phone at intake.
@@ -5353,6 +5360,8 @@ enum NotificationEventType {
   STOCK_TRANSFER_REJECTED
   /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
   STOCK_TRANSFER_SHIPPED
+  /// AUT-2078: the customer is told that the workshop appointment moved to another time.
+  WORKSHOP_APPOINTMENT_RESCHEDULED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
   /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
@@ -6442,6 +6451,7 @@ model LaborPriceGroup {
   is_active          Boolean           @default(true)
   customers          Customer[]
   cost_bearer_payers CostBearerPayer[]
+  rates              LaborPriceGroupRate[]
   created_at         DateTime          @default(now())
   updated_at         DateTime          @updatedAt
 
@@ -6449,6 +6459,22 @@ model LaborPriceGroup {
   @@unique([tenant_id, code])
   @@index([tenant_id])
   @@map("labor_price_groups")
+}
+
+/// AUT-2144: hourly rate of a price group from `valid_from` on (history and planned changes).
+model LaborPriceGroupRate {
+  id                   String          @id @default(uuid()) @db.Uuid
+  tenant_id            String
+  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  labor_price_group_id String          @db.Uuid
+  labor_price_group    LaborPriceGroup @relation(fields: [tenant_id, labor_price_group_id], references: [tenant_id, id], onDelete: Cascade)
+  hourly_rate          Decimal         @db.Decimal(10, 2)
+  valid_from           DateTime        @db.Date
+  created_at           DateTime        @default(now())
+
+  @@unique([tenant_id, labor_price_group_id, valid_from])
+  @@index([tenant_id])
+  @@map("labor_price_group_rates")
 }
 
 model LaborCategory {
@@ -7523,6 +7549,8 @@ model InventoryCount {
   completed_at         DateTime?
   posted_at            DateTime?
   cancelled_at         DateTime?
+  /// Why the count was cancelled (mandatory on cancel).
+  cancel_reason        String?
   lines                InventoryCountLine[]
   finished_counter_ids String[]
 
@@ -7548,6 +7576,8 @@ model InventoryCountLine {
   location              StorageLocation       @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id])
   expected_qty_snapshot Decimal               @db.Decimal(10, 3)
   added_on_scanner      Boolean               @default(false)
+  /// Added in the web app after the count was opened (the snapshot only holds bins with stock).
+  added_on_web          Boolean               @default(false)
   /// Set when a reviewer sent the line back for a recount; cleared by the next entry.
   recount_requested     Boolean               @default(false)
   /// Latest entry quantity; null until counted.

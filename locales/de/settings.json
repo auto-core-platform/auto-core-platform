@@ -4,7 +4,8 @@
     "title": "Einstellungen",
     "description": "Plattformkonfiguration, Stammdaten und Lagerorte verwalten.",
     "backToOverview": "Zurück zu Einstellungen",
-    "sectionRestricted": "Dieser Bereich ist nur für Administratoren verfügbar."
+    "sectionRestricted": "Keine Berechtigung für diesen Bereich.",
+    "readOnly": "Nur lesend – Änderungen durch Admin"
   },
   "overview": {
     "searchLabel": "Einstellungen durchsuchen",
@@ -220,7 +221,8 @@
       "logoUrl": "Logo-URL (optional)",
       "saveChanges": "Änderungen speichern",
       "create": "Marke anlegen",
-      "logoUrlPlaceholder": "https://…"
+      "logoUrlPlaceholder": "https://…",
+      "logoUrlInvalid": "Bitte eine gültige Adresse mit https:// angeben."
     },
     "toast": {
       "typeRequired": "Marke muss mindestens einen Typ haben",
@@ -238,6 +240,9 @@
       "vehicleMakeBadge": "Fahrzeugmarke",
       "partManufacturerBadge": "Teilehersteller",
       "deleteConfirm": "Möchten Sie diese Marke wirklich löschen?",
+      "deleteTitle": "{{name}} löschen?",
+      "deleteCancel": "Abbrechen",
+      "deleteAction": "Löschen",
       "editAria": "Marke {{name}} bearbeiten",
       "deleteAria": "Marke {{name}} löschen"
     },
@@ -731,7 +736,8 @@
       "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
       "importFailed": "Gesetzliche Feiertage konnten nicht importiert werden",
       "holidayDeleted": "Feiertag gelöscht",
-      "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden"
+      "holidayDeleteFailed": "Feiertag konnte nicht gelöscht werden",
+      "breakInvalid": "Die Pause am {{day}} muss innerhalb der Öffnungszeit liegen"
     },
     "holidayDialog": {
       "editTitle": "Feiertag bearbeiten",
@@ -770,7 +776,15 @@
       "openPlanner": "Im Planer umplanen",
       "saveAnyway": "Trotzdem speichern",
       "checkFailed": "Auswirkung auf Termine konnte nicht geprüft werden"
-    }
+    },
+    "breakLabel": "Pause",
+    "breakAdd": "+ Pause",
+    "breakAddAria": "Pause hinzufügen {{day}}",
+    "breakRemove": "Entfernen",
+    "breakRemoveAria": "Pause entfernen {{day}}",
+    "breakStartAria": "Pausenbeginn {{day}}",
+    "breakEndAria": "Pausenende {{day}}",
+    "copyToWeekdays": "Mo auf Mo–Fr übernehmen"
   },
   "labor": {
     "categories": {
@@ -802,7 +816,9 @@
         "parent": "Übergeordnete Kategorie",
         "parentNone": "Keine (oberste Ebene)",
         "defaultRate": "Standard-Stundensatz",
-        "defaultRatePlaceholder": "z. B. 850,00",
+        "defaultRatePlaceholder": "z. B. 115,00",
+        "defaultRateInfoAria": "Info zum Standard-Stundensatz",
+        "defaultRateInfo": "Verkaufssatz für Katalog-Arbeitspositionen dieser Kategorie. Preisgruppen und Sätze einzelner Arbeitswerte bleiben unberührt.",
         "sortOrder": "Sortierreihenfolge",
         "sortOrderPlaceholder": "z. B. 10",
         "active": "Aktiv",
@@ -983,6 +999,18 @@
         "rate": "Stundensatz ab 0 angeben",
         "duplicate": "Code bereits vergeben"
       },
+      "rateChange": {
+        "validFrom": "Gültig ab",
+        "history": "Verlauf",
+        "from": "Ab {{date}}",
+        "planned": "geplant",
+        "current": "aktuell",
+        "hintLabel": "Hinweis zum Startdatum",
+        "startNote": "Der neue Satz gilt für Leistungen ab diesem Datum. Bereits gespeicherte Positionen behalten ihren Satz.",
+        "impact_one": "{{count}} offene Position mit anderem Satz",
+        "impact_other": "{{count}} offene Positionen mit anderem Satz",
+        "impactFailed": "Vorschau nicht geladen"
+      },
       "toast": {
         "saved": "Preisgruppe gespeichert",
         "saveFailed": "Preisgruppe nicht gespeichert",
@@ -1037,7 +1065,14 @@
         "quantity": "Menge muss größer 0 sein",
         "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
       },
-      "loadMore": "Mehr laden"
+      "loadMore": "Mehr laden",
+      "itemRef": "Code / Text",
+      "operationSearch": "Code oder Text suchen",
+      "operationNoHits": "Kein Arbeitswert gefunden",
+      "itemsTotal": "Summe Positionen",
+      "packagePrice": "Paketpreis",
+      "operationHits": "Treffer",
+      "priceFromMaster": "{{count}} Position(en) ohne Preis: Preis aus Stamm, nicht enthalten"
     }
   },
   "voiceTranslation": {

@@ -28,6 +28,11 @@
       "booking": "Buchen Sie Ihren Termin für den Reifenwechsel online: {{bookingUrl}}",
       "call": "Gerne vereinbaren wir Ihren Termin für den Reifenwechsel auch telefonisch. {{contactSentence}}"
     },
+    "appointmentRescheduled": {
+      "subject": "Terminverschiebung zu Auftrag {{orderNumber}}",
+      "body": "Ihr Werkstatttermin für das Fahrzeug {{vehicleLabel}} wurde verschoben. Der bisherige Termin war am {{previousStart}} Uhr, der neue Termin ist am {{newStart}} Uhr.",
+      "footer": "Wir bitten um Entschuldigung für die Änderung. {{contactSentence}}"
+    },
     "appointmentConfirmation": {
       "subject": "Terminbestätigung {{orderNumber}}",
       "body": "wir bestätigen Ihren Werkstatttermin für Ihr Fahrzeug {{vehicleLabel}} am {{appointment}}.",

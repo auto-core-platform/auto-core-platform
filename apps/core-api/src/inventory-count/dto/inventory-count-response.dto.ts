@@ -45,6 +45,7 @@ export class InventoryCountLineResponseDto {
   })
   unitCostSource!: StockAdjustmentValueSource | null;
   @ApiProperty() addedOnScanner!: boolean;
+  @ApiProperty() addedOnWeb!: boolean;
   @ApiProperty({
     description: 'A reviewer asked for this line to be counted again.',
   })
@@ -97,6 +98,8 @@ export class InventoryCountResponseDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) cancelledAt!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) cancelReason!:
+    string | null;
   @ApiProperty() createdAt!: string;
   @ApiProperty() lineCount!: number;
   @ApiProperty() countedLineCount!: number;
@@ -109,4 +112,11 @@ export class InventoryCountPostingPreviewDto {
   positionCount!: number;
   @ApiProperty({ description: 'Value of those differences at cost price.' })
   totalValue!: string;
+  @ApiProperty({ description: 'Stichtag of the count (YYYY-MM-DD).' })
+  effectiveDate!: string;
+  @ApiProperty({
+    description:
+      'Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag.',
+  })
+  movementsSinceEffectiveDate!: number;
 }

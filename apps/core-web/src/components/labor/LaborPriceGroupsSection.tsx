@@ -9,23 +9,13 @@ import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
-import {
-  buildPriceGroupPayload,
-  EMPTY_PRICE_GROUP_FORM,
-  priceGroupToForm,
-  type PriceGroupFormState,
-} from './price-group-form'
+import { PriceGroupRateChange, PriceGroupRateHistory } from './PriceGroupRateSchedule'
+import { buildPriceGroupPayload, todayIso, EMPTY_PRICE_GROUP_FORM, priceGroupToForm, type PriceGroupFormState } from './price-group-form'
 
 export const PRICE_GROUPS_SECTION_ID = 'price-groups'
 
@@ -44,7 +34,7 @@ function PriceGroupDialog({ group, open, onClose }: { group: LaborPriceGroup | n
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    const result = buildPriceGroupPayload(form)
+    const result = buildPriceGroupPayload(form, group)
     if (!result.ok) {
       setInvalid(result.field)
       return
@@ -112,6 +102,12 @@ function PriceGroupDialog({ group, open, onClose }: { group: LaborPriceGroup | n
             />
             {fieldError('rate')}
           </div>
+          {group ? (
+            <>
+              <PriceGroupRateChange group={group} form={form} onValidFrom={(validFrom) => setForm({ ...form, validFrom })} />
+              <PriceGroupRateHistory group={group} />
+            </>
+          ) : null}
           <div className="flex min-h-11 items-center gap-2">
             <Checkbox
               id="price-group-active"
@@ -134,12 +130,30 @@ function PriceGroupDialog({ group, open, onClose }: { group: LaborPriceGroup | n
   )
 }
 
+/** The next planned change of a group, shown under its current rate. */
+function PlannedRate({ group }: { group: LaborPriceGroup }) {
+  const { t } = useTranslation('settings')
+  const today = todayIso()
+  const next = [...group.rates].reverse().find((rate) => rate.valid_from > today)
+  if (!next) return null
+  return (
+    <div className="text-sm text-muted-foreground" data-testid="price-group-planned-rate">
+      {t('labor.priceGroups.rateChange.from', {
+        date: next.valid_from.split('-').reverse().join('.'),
+      })}
+      : {formatCurrency(next.hourly_rate)}
+    </div>
+  )
+}
+
 /** Labor price groups next to the categories: list with create/edit dialog; deactivating replaces deleting. */
 export function LaborPriceGroupsSection() {
   const { t } = useTranslation('settings')
   const canManage = can(useAccess(), 'labor.price_group.manage')
   const { data: groups = [], isLoading } = useLaborPriceGroups(canManage)
-  const [dialog, setDialog] = React.useState<{ group: LaborPriceGroup | null } | null>(null)
+  const [dialog, setDialog] = React.useState<{
+    group: LaborPriceGroup | null
+  } | null>(null)
   const sectionRef = React.useRef<HTMLDivElement>(null)
 
   React.useEffect(() => {
@@ -175,12 +189,15 @@ export function LaborPriceGroupsSection() {
                       {formatCurrency(group.hourly_rate)}
                       {group.is_active ? '' : ` · ${t('labor.priceGroups.inactive')}`}
                     </div>
+                    <PlannedRate group={group} />
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
                     className="shrink-0"
-                    aria-label={t('labor.priceGroups.editAria', { code: group.code })}
+                    aria-label={t('labor.priceGroups.editAria', {
+                      code: group.code,
+                    })}
                     onClick={() => setDialog({ group })}
                   >
                     <Pencil className="h-4 w-4" aria-hidden />

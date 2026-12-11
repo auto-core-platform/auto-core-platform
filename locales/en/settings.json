@@ -4,7 +4,8 @@
     "title": "Settings",
     "description": "Manage your platform configuration, master data, and storage locations.",
     "backToOverview": "Back to settings",
-    "sectionRestricted": "This section is available to administrators only."
+    "sectionRestricted": "No permission for this section.",
+    "readOnly": "Read-only – changes by admin"
   },
   "overview": {
     "searchLabel": "Search settings",
@@ -220,7 +221,8 @@
       "logoUrl": "Logo URL (optional)",
       "saveChanges": "Save Changes",
       "create": "Create Brand",
-      "logoUrlPlaceholder": "https://…"
+      "logoUrlPlaceholder": "https://…",
+      "logoUrlInvalid": "Enter a valid address starting with https://."
     },
     "toast": {
       "typeRequired": "Brand must be at least one type",
@@ -238,6 +240,9 @@
       "vehicleMakeBadge": "Vehicle Make",
       "partManufacturerBadge": "Part Manufacturer",
       "deleteConfirm": "Are you sure you want to delete this brand?",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteCancel": "Cancel",
+      "deleteAction": "Delete",
       "editAria": "Edit brand {{name}}",
       "deleteAria": "Delete brand {{name}}"
     },
@@ -731,7 +736,8 @@
       "importSuccess": "Imported {{imported}} public holidays ({{skipped}} skipped)",
       "importFailed": "Failed to import public holidays",
       "holidayDeleted": "Holiday deleted",
-      "holidayDeleteFailed": "Failed to delete holiday"
+      "holidayDeleteFailed": "Failed to delete holiday",
+      "breakInvalid": "{{day}} break must be within opening hours"
     },
     "holidayDialog": {
       "editTitle": "Edit Holiday",
@@ -770,7 +776,15 @@
       "openPlanner": "Reschedule in planner",
       "saveAnyway": "Save anyway",
       "checkFailed": "Could not check the impact on appointments"
-    }
+    },
+    "breakLabel": "Break",
+    "breakAdd": "+ Break",
+    "breakAddAria": "Add break {{day}}",
+    "breakRemove": "Remove",
+    "breakRemoveAria": "Remove break {{day}}",
+    "breakStartAria": "Break start {{day}}",
+    "breakEndAria": "Break end {{day}}",
+    "copyToWeekdays": "Apply Mon to Mon–Fri"
   },
   "labor": {
     "categories": {
@@ -802,7 +816,9 @@
         "parent": "Parent Category",
         "parentNone": "None (Top Level)",
         "defaultRate": "Default Hourly Rate",
-        "defaultRatePlaceholder": "e.g. 850.00",
+        "defaultRatePlaceholder": "e.g. 115.00",
+        "defaultRateInfoAria": "Info on default hourly rate",
+        "defaultRateInfo": "Selling rate for catalog labor lines of this category. Price groups and rates of single labor operations stay unchanged.",
         "sortOrder": "Sort Order",
         "sortOrderPlaceholder": "e.g. 10",
         "active": "Active",
@@ -983,6 +999,18 @@
         "rate": "Enter a rate of 0 or more",
         "duplicate": "Code already in use"
       },
+      "rateChange": {
+        "validFrom": "Valid from",
+        "history": "History",
+        "from": "From {{date}}",
+        "planned": "planned",
+        "current": "current",
+        "hintLabel": "Note on start date",
+        "startNote": "The new rate applies to services from this date. Lines already saved keep their rate.",
+        "impact_one": "{{count}} open line with another rate",
+        "impact_other": "{{count}} open lines with another rate",
+        "impactFailed": "Preview not loaded"
+      },
       "toast": {
         "saved": "Price group saved",
         "saveFailed": "Price group not saved",
@@ -1037,7 +1065,14 @@
         "quantity": "Quantity must be above 0",
         "ref": "Enter a reference (labor code, part number) or text"
       },
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "itemRef": "Code / text",
+      "operationSearch": "Search code or text",
+      "operationNoHits": "No labor operation found",
+      "itemsTotal": "Items total",
+      "packagePrice": "Package price",
+      "operationHits": "Results",
+      "priceFromMaster": "{{count}} item(s) without price: price from master data, not included"
     }
   },
   "voiceTranslation": {

@@ -26,8 +26,8 @@ describe('PlannerAwayBar', () => {
     render(
       <MemoryRouter>
         <PlannerAwayOrdersContext.Provider value={new Set(['0001'])}>
-          <PlannerBookingBlock booking={plannerBooking('0001', '08:00', '09:00')} week={{ date: '2026-08-21', timezone: 'Europe/Vienna' }} />
-          <PlannerBookingBlock booking={plannerBooking('0002', '08:00', '09:00')} week={{ date: '2026-08-21', timezone: 'Europe/Vienna' }} />
+          <PlannerBookingBlock timezone="Europe/Vienna" booking={plannerBooking('0001', '08:00', '09:00')} week={{ date: '2026-08-21', timezone: 'Europe/Vienna' }} />
+          <PlannerBookingBlock timezone="Europe/Vienna" booking={plannerBooking('0002', '08:00', '09:00')} week={{ date: '2026-08-21', timezone: 'Europe/Vienna' }} />
         </PlannerAwayOrdersContext.Provider>
       </MemoryRouter>,
     )
@@ -40,6 +40,7 @@ describe('PlannerAwayBar', () => {
       <MemoryRouter>
         <PlannerAwayOrdersContext.Provider value={new Set(['0001'])}>
           <PlannerBookingBlock
+            timezone="Europe/Vienna"
             booking={withTyres ? { ...booking, tyreSets: [{ id: 's1', label: 'Winter', season: 'WINTER', locationCode: 'R1', binLabel: 'B1', worstStatus: 'URGENT' }] } : booking}
           />
         </PlannerAwayOrdersContext.Provider>

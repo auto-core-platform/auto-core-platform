@@ -93,6 +93,13 @@
       "serverConfirmedReason": "A count entry is append-only and records the ledger position at count time. The line shows the entry only after the server has written it."
     },
     {
+      "operationId": "inventory-count.add-line",
+      "owningHook": "useAddInventoryCountLine",
+      "sourceFile": "api/inventory-counts.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Adding a line checks the item and the stock bin on this site, then the first count entry is written. The line shows only after the server has accepted both."
+    },
+    {
       "operationId": "stock-transfer.create",
       "owningHook": "useCreateStockTransfer",
       "sourceFile": "api/stock-transfers.ts",
@@ -967,6 +974,13 @@
       "sourceFile": "api/site-admin.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
+    },
+    {
+      "operationId": "workshop.order.rescheduleNotice",
+      "owningHook": "useRecordRescheduleNotice",
+      "sourceFile": "api/workshop-reschedule-notice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     }
   ]
 }

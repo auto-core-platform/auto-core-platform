@@ -175,6 +175,19 @@ export class PlannerBookingDto {
   vehicle!: PlannerVehicleDto;
 
   @ApiPropertyOptional({
+    description:
+      'True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise.',
+  })
+  customerNotInformed?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Reason for the visit as reported on the order; absent when empty.',
+  })
+  reportedIssue?: string;
+
+  @ApiPropertyOptional({
     type: [PlannerBookingWarningDto],
     description:
       'Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).',
