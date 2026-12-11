@@ -63,6 +63,10 @@ vi.mock('sonner', () => ({
   },
 }))
 
+vi.mock('@/components/settings/workshop-copy-from-site', () => ({
+  WorkshopCopyFromSite: ({ kind }: { kind: string }) => <button type='button'>{`copy-from-site-${kind}`}</button>,
+}))
+
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole(mocks.role),
 }))
@@ -153,6 +157,8 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.getByRole('button', { name: deSettings.workshopHours.holidays.createButton })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.workshopHours.holidays.import })).toBeInTheDocument()
     expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toHaveValue('Europe/Vienna')
+    expect(screen.getByRole('button', { name: 'copy-from-site-hours' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'copy-from-site-holidays' })).toBeInTheDocument()
   })
 
   it('saves timezone and weekday hours for admins', async () => {
@@ -248,6 +254,7 @@ describe('WorkshopHoursSettingsPanel', () => {
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.saveHours })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.holidays.createButton })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.holidays.import })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /copy-from-site/ })).not.toBeInTheDocument()
     expect(screen.getByLabelText(deSettings.workshopHours.timezone)).toBeDisabled()
   })
 

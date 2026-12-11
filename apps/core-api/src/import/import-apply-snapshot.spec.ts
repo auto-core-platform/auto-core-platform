@@ -264,6 +264,8 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Vehicle apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
           create: jest.fn().mockResolvedValue({ id: 'veh-123' }),
           findFirst: jest.fn().mockResolvedValue({
@@ -362,6 +364,8 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        brand: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
           create: jest.fn().mockResolvedValue({
             ...existingVehicle,

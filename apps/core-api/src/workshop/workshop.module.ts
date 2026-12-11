@@ -62,6 +62,7 @@ import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopPublicAppointmentSlotService } from './workshop-public-appointment-slot.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
 import { WorkshopController } from './workshop.controller.js';
@@ -172,6 +173,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopPdfRenderer,
     WorkshopSettingsService,
     WorkshopHolidayService,
+    WorkshopSiteCopyService,
     WorkshopCalendarImpactService,
     WorkshopPlannerService,
     WorkshopPublicAppointmentSlotService,

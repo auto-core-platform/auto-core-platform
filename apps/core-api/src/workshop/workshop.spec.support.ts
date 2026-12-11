@@ -18,6 +18,8 @@ import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
 
 export const mockPrisma = {
+  brand: { findFirst: jest.fn() },
+  vehicleMakeAlias: { findFirst: jest.fn() },
   notificationOutbox: { createMany: jest.fn() },
   vehicleNotice: {
     findMany: jest.fn(),
@@ -79,6 +81,7 @@ export const mockPrisma = {
     updateMany: jest.fn(),
   },
   workshopHoliday: {
+    createMany: jest.fn(),
     findMany: jest.fn(),
     findFirst: jest.fn(),
     create: jest.fn(),
@@ -230,6 +233,8 @@ export function resetWorkshopMocks() {
     cb(mockPrisma),
   );
   mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
+  mockPrisma.brand.findFirst.mockResolvedValue(null);
+  mockPrisma.vehicleMakeAlias.findFirst.mockResolvedValue(null);
   // setOwnerInTx: vehicle row lock, empty OWNER timeline, a created OWNER row.
   mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
   mockPrisma.vehicleParty.findMany.mockResolvedValue([]);
