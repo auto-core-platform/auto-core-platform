@@ -69,6 +69,7 @@ async function mockCommon(page: Page, settings: Record<string, unknown>) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) => json(route, { data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) => json(route, { data: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => json(route, []))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/bin-occupancy'), (route) => json(route, { occupants: [], suggestedBinLabel: 'R-01' }))
   await page.route(/\/api\/tyre-sets\/[^/]+\/tyre-measurements\/media/, (route) => json(route, { data: [] }))
 }
 
