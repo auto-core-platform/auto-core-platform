@@ -13,6 +13,7 @@ import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, formatLocalDate, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { plannerBayLabel, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { usePlannerCompact } from './use-planner-compact'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -110,7 +111,7 @@ function WeekDayCell({
       {hiddenCount > 0 && (
         <button
           type="button"
-          className="relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
+          className="relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring max-lg:min-h-11 max-lg:min-w-11"
           aria-label={t('planner.grid.moreOrders', { count: hiddenCount, date: formatDateLabel(date, timezone) })}
           onClick={() => onShowDay(date)}
         >
@@ -134,6 +135,7 @@ export function PlannerWeekGrid({
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
   const todayDate = formatLocalDate(now, timezone)
+  const compact = usePlannerCompact()
   const days = dates.map((date) => {
     const hours = getEffectiveHours(date, openings, holidays)
     const { from, to } = localDateRangeToUtc(date, addLocalDays(date, 1), timezone)
@@ -147,13 +149,61 @@ export function PlannerWeekGrid({
     }
   })
 
+  const renderCell = (bay: PlannerBayLike, day: (typeof days)[number]) => {
+    const { date, hours, isPast, from, to, startIso } = day
+    const dayBookings = bookings.filter(
+      (booking) =>
+        booking.bayId === bay.id &&
+        Date.parse(booking.scheduledStartAt) < to &&
+        Date.parse(booking.scheduledEndAt) > from,
+    )
+    return (
+      <WeekDayCell
+        key={`${bay.id}-${date}`}
+        bayId={bay.id}
+        date={date}
+        timezone={timezone}
+        startIso={startIso}
+        hours={hours}
+        isPast={isPast}
+        isInactiveBay={bay.isActive === false}
+        now={now}
+        bookings={dayBookings}
+        onDayClick={onDayClick}
+        onShowDay={onShowDay}
+      />
+    )
+  }
+
+  if (compact) {
+    return (
+      <div className="space-y-3" data-testid="planner-week-compact">
+        {days.map((day) => (
+          <section key={day.date} className="overflow-hidden rounded-lg border border-border bg-card">
+            <h3 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground">
+              {formatDateLabel(day.date, timezone)}
+            </h3>
+            {bays.map((bay) => (
+              <div key={bay.id}>
+                <div className="border-b border-border bg-muted/50 px-3 py-1 text-xs font-semibold text-foreground">
+                  {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
+                </div>
+                {renderCell(bay, day)}
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    )
+  }
+
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div data-testid="planner-grid-scroll" className="isolate overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
       <div
         className="grid min-w-max"
         style={{ gridTemplateColumns: `140px repeat(${dates.length}, minmax(128px, 1fr))` }}
       >
-        <div className="border-b border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
+        <div className="sticky top-0 left-0 z-50 border-b border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
           {t('planner.grid.bay')}
         </div>
         {dates.map((date) => (
@@ -161,8 +211,8 @@ export function PlannerWeekGrid({
             key={date}
             data-today={date === todayDate ? 'true' : undefined}
             aria-current={date === todayDate ? 'date' : undefined}
-            className={`border-b border-l border-border px-2 py-2 text-center text-xs font-medium ${
-              date === todayDate ? 'bg-primary text-primary-foreground' : 'bg-muted/50 text-muted-foreground'
+            className={`sticky top-0 z-40 border-b border-l border-border px-2 py-2 text-center text-xs font-medium ${
+              date === todayDate ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
             }`}
           >
             {formatDateLabel(date, timezone)}
@@ -171,33 +221,10 @@ export function PlannerWeekGrid({
 
         {bays.map((bay) => (
           <Fragment key={bay.id}>
-            <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
+            <div className="sticky left-0 z-30 border-b border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
               {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
             </div>
-            {days.map(({ date, hours, isPast, from, to, startIso }) => {
-              const dayBookings = bookings.filter(
-                (booking) =>
-                  booking.bayId === bay.id &&
-                  Date.parse(booking.scheduledStartAt) < to &&
-                  Date.parse(booking.scheduledEndAt) > from,
-              )
-              return (
-                <WeekDayCell
-                  key={`${bay.id}-${date}`}
-                  bayId={bay.id}
-                  date={date}
-                  timezone={timezone}
-                  startIso={startIso}
-                  hours={hours}
-                  isPast={isPast}
-                  isInactiveBay={bay.isActive === false}
-                  now={now}
-                  bookings={dayBookings}
-                  onDayClick={onDayClick}
-                  onShowDay={onShowDay}
-                />
-              )
-            })}
+            {days.map((day) => renderCell(bay, day))}
           </Fragment>
         ))}
       </div>
