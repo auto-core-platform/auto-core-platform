@@ -333,8 +333,8 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
   )
 }
 
-export function UnbilledWorkCard({ report, missing }: { report: WorkshopKpiReport | undefined; missing: string }) {
-  const { t } = useTranslation(['reports', 'common'])
+export function UnbilledWorkCard({ report, missing, showLink }: { report: WorkshopKpiReport | undefined; missing: string; showLink: boolean }) {
+  const { t } = useTranslation('reports')
   const unbilled = report?.unbilled_work
 
   return (
@@ -355,12 +355,14 @@ export function UnbilledWorkCard({ report, missing }: { report: WorkshopKpiRepor
             <p className="text-xs text-muted-foreground">
               {t('workshopKpi.unbilledWork.note', { date: report ? formatDate(report.meta.to, { timeZone: 'UTC' }) : missing })}
             </p>
-            <Link
-              to={APP_ROUTE_PATHS.salesInvoices}
-              className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
-            >
-              {t('workshopKpi.unbilledWork.link')}
-            </Link>
+            {showLink && (
+              <Link
+                to={APP_ROUTE_PATHS.salesInvoices}
+                className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+              >
+                {t('workshopKpi.unbilledWork.link')}
+              </Link>
+            )}
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{t('workshopKpi.unbilledWork.empty')}</p>

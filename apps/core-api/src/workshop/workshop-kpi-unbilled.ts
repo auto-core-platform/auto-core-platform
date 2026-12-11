@@ -1,6 +1,7 @@
 import {
   Prisma,
   WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
 } from '@prisma/client';
@@ -35,7 +36,18 @@ export async function loadUnbilledWork(
         where: { tenant_id: tenantId },
         select: {
           line_items: {
-            where: { tenant_id: tenantId },
+            where: {
+              tenant_id: tenantId,
+              // Cancelled part lines are not invoiced (invoice-creation.helpers).
+              OR: [
+                { part_execution_status: null },
+                {
+                  part_execution_status: {
+                    not: WorkshopPartLineExecutionStatus.CANCELLED,
+                  },
+                },
+              ],
+            },
             select: { type: true, quantity: true, unit_price: true },
           },
         },

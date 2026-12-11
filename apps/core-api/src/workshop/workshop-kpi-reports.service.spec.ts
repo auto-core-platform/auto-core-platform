@@ -667,6 +667,13 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
     });
 
     expect(report.unbilled_work).toEqual({ order_count: 1, labor_hours: '0.90', estimated_net: '115.00' });
+    const orderQuery = prisma.workshopOrder.findMany.mock.calls[0][0] as {
+      select: { tasks: { select: { line_items: { where: unknown } } } };
+    };
+    expect(orderQuery.select.tasks.select.line_items.where).toEqual({
+      tenant_id: 'tenant-1',
+      OR: [{ part_execution_status: null }, { part_execution_status: { not: 'CANCELLED' } }],
+    });
     expect(prisma.workshopOrder.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({

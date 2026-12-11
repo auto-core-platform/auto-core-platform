@@ -8,6 +8,7 @@ import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
+import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
@@ -231,6 +232,13 @@ describe('WorkshopKpiReportsPage unbilled work (AUT-1983)', () => {
     expect(within(card).getByText(deReports.workshopKpi.unbilledWork.title)).toBeInTheDocument()
     expect(within(card).getByTestId('kpi-unbilled-work-summary').textContent).toMatch(/^1 Auftrag · 0,90 h · ca\. .*115,00 netto$/)
     expect(within(card).getByRole('link', { name: deReports.workshopKpi.unbilledWork.link })).toHaveAttribute('href', '/sales/invoices')
+  })
+
+  it('WHEN the report site differs from the active site THEN the card has no link', () => {
+    render(<MemoryRouter><UnbilledWorkCard report={reportData} missing="—" showLink={false} /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-unbilled-work-summary')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('WHEN nothing is waiting for an invoice THEN the empty text shows and there is no link', () => {
