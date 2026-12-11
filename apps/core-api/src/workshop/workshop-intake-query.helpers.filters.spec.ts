@@ -153,6 +153,46 @@ describe('KVA state filter (AUT-1927)', () => {
   });
 });
 
+describe('workshop order search: plate and part lines (AUT-2050)', () => {
+  const clauses = (search: string) =>
+    JSON.stringify(
+      buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', search),
+    );
+
+  it('finds a plate typed without the hyphen via plate_normalized', () => {
+    expect(clauses('w7741ua')).toContain(
+      '"plate_normalized":{"contains":"W7741UA"}',
+    );
+  });
+
+  it.each(['BP-1014', 'bp1014', 'bp 1014'])(
+    'matches the part number "%s" without separators',
+    (search) => {
+      expect(clauses(search)).toContain(
+        '"item_no_search":{"contains":"' +
+          search.replace(/[^A-Za-z0-9]/g, '') +
+          '"',
+      );
+    },
+  );
+
+  it('matches the part description and only open part lines', () => {
+    const json = clauses('Brake');
+    expect(json).toContain('"description":{"contains":"Brake"');
+    expect(json).toContain('"type":"PART"');
+    expect(json).toContain('"in":["REQUESTED","PENDING_PICK"]');
+    expect(json).not.toContain('CONSUMED');
+  });
+
+  it('keeps the tenant and site scope and adds no clause without a search', () => {
+    expect(buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', '  ')).toEqual({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
+    expect(clauses('Brake')).toContain('"tenant_id":"tenant-1"');
+  });
+});
+
 describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
   const platePlate = (plate: string) =>
     expect.arrayContaining([

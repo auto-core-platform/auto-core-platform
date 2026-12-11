@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { WorkshopReadyEmailNotice as NoticeDto } from '@/api/workshop-ready-email'
 import { WorkshopReadyEmailNotice } from './WorkshopReadyEmailNotice'
@@ -22,12 +23,14 @@ const CODES = [
 function renderNotice(code: NoticeDto['code']) {
   const client = new QueryClient()
   return render(
-    <QueryClientProvider client={client}>
-      <WorkshopReadyEmailNotice
-        orderId="o1"
-        notice={{ code, message: 'English backend text' }}
-      />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <WorkshopReadyEmailNotice
+          orderId="o1"
+          notice={{ code, message: 'English backend text' }}
+        />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 

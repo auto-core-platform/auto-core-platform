@@ -51,6 +51,8 @@ async function applyDerivedOrderStatus(
     siteId: string;
     orderId: string;
     nextOrderStatus: import('@prisma/client').WorkshopOrderStatus;
+    /** False when the advisor opted out of the automatic ready email of this completion (AUT-2026). */
+    notifyCustomer?: boolean;
   },
 ): Promise<{ applied: boolean; queuedOutboxId: string | null }> {
   let queuedOutboxId: string | null = null;
@@ -58,6 +60,7 @@ async function applyDerivedOrderStatus(
     deps.vehicleLedger,
     { ...input, domainEventStore: deps.domainEventStore },
     async (tx, tenantId, siteId, orderId) => {
+      if (input.notifyCustomer === false) return;
       queuedOutboxId = await deps.readyEmail.onOrderCompletedInTx(tx, {
         tenantId,
         siteId,
@@ -151,6 +154,7 @@ export async function runWorkshopTaskUpdate(
           siteId,
           orderId: ord,
           nextOrderStatus: next,
+          notifyCustomer: dto.notifyCustomer,
         });
         outboxId = outcome.queuedOutboxId;
         return outcome.applied;

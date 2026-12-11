@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import type { LoanerReturnTarget } from './loaner-return-summary'
+import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
 import type { useLoanerReturnForm } from './use-loaner-return-form'
@@ -36,6 +37,12 @@ export function LoanerReturnFormFields({ form, booking, preview, previewFailed }
         <LoanerReturnCostSection preview={preview} fuelIn={form.fuel} form={form.costForm} onChange={form.setCostForm} />
       ) : null}
       {previewFailed ? <p className='text-sm text-destructive'>{t('loaner.cost.previewFailed')}</p> : null}
+      <LoanerDamageSection
+        vehicleId={booking?.loanerVehicleId}
+        drafts={form.damageDrafts}
+        onDraftsChange={form.setDamageDrafts}
+        newTitleKey='loaner.damage.newAtReturn'
+      />
       <LoanerDamageField value={form.damageNotes} onChange={form.setDamageNotes} />
     </>
   )

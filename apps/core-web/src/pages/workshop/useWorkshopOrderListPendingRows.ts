@@ -16,6 +16,7 @@ import { workshopWaitingStates } from './workshop-order-waiting'
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { useRetainedQueryData } from '@/hooks/useRetainedQueryData'
 import { formatDate } from '@/lib/format'
+import { workshopOrderNetTotal, workshopOrderScheduledEnd, workshopOrderScheduledStart } from './workshop-order-list-fields'
 
 /**
  * `orders` are the server rows of the active list mode (offset page or loaded infinite blocks). The infinite list
@@ -36,7 +37,12 @@ export function useWorkshopOrderListRows(
       orderNo: order.order_number ?? order.id,
       customer: getWorkshopCustomerDisplayName(order),
       vehicle: `${formatVehicleLabel(order.vehicle)}`,
+      plate: order.vehicle?.plate ?? null,
       openedAt: formatDate(order.createdAt),
+      total: workshopOrderNetTotal(order),
+      mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
+      scheduledStartAt: workshopOrderScheduledStart(order),
+      scheduledEndAt: workshopOrderScheduledEnd(order),
       status: order.status,
       estimateState: order.estimateState ?? null,
       waitingStates: workshopWaitingStates(order),
