@@ -60,8 +60,8 @@ test.describe('Settings revenue groups create button (AUT-2173, AUT-2174)', () =
     await openRevenueGroups(page, 'ACCOUNTING');
     await expect(page.getByText('Werkstatt').first()).toBeVisible();
     await expect(page.getByRole('button', { name: ADD_BUTTON }).first()).toBeVisible();
-    await testInfo.attach('revenue-groups-accounting-add-de', {
     await expect(page.getByRole('button', { name: /bearbeiten/ }).first()).toBeVisible();
+    await testInfo.attach('revenue-groups-accounting-add-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
