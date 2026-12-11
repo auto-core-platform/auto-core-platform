@@ -1993,6 +1993,10 @@
     "abort": "Abort",
     "delete": "Delete"
   },
+  "orderMeasurements": {
+    "title": "Measurements",
+    "emptyHint": "Record tyres · Import brakes"
+  },
   "measurementsSection": {
     "title": "Brake device results",
     "description": "Review external brake measurement and apply as evidence.",

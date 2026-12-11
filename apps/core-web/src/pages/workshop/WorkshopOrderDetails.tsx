@@ -8,8 +8,6 @@ import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBann
 import { InvoiceOverrunWarning } from "@/components/workshop/InvoiceOverrunWarning";
 import { LazyNamespaceContentGate } from "@/features/i18n/LazyNamespaceContentGate";
 import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
-import { WorkshopOrderMeasurementsSection } from "@/components/workshop/WorkshopOrderMeasurementsSection";
-import { TyreMeasurementSection } from "@/features/tyre-report/TyreMeasurementSection";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
 import type { WorkshopOrder } from "@/api/types";
@@ -20,6 +18,7 @@ import {
 } from "@/features/actions/action-role-predicates";
 import { OrderTopBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { OrderAdvisorPanels } from "./components/OrderAdvisorPanels";
+import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
 import { TaskList } from "./components/TaskList";
@@ -207,11 +206,10 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         </div>
 
         <VehicleIdentityBanner vehicleId={order.vehicle.id} />
-        <WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />
-        <TyreMeasurementSection parent={{ kind: 'order', id: order.id }} orderId={order.id} />
-        <div className="min-w-0">
-          <WorkshopOrderMeasurementsSection orderId={order.id} />
-        </div>
+        <OrderMeasurementsGroup
+          orderId={order.id}
+          tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />}
+        />
 
         <CheckoutFooter
           {...checkout.footerProps}

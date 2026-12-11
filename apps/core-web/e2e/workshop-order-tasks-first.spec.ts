@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
@@ -60,6 +60,14 @@ async function openOrder(page: Page) {
   await page.goto(`/workshop/orders/${ORDER_ID}`)
 }
 
+const customerCard = () => deWorkshop.orderHeader.customerInfo
+const orderCard = () => deWorkshop.orderHeader.orderInfo
+
+async function documentTop(locator: Locator) {
+  await expect(locator).toBeVisible()
+  return locator.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
+}
+
 test.describe('Workshop order: tasks before empty optional sections (AUT-2036)', () => {
   for (const viewport of VIEWPORTS) {
     test(`repair tasks come first at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
@@ -67,27 +75,33 @@ test.describe('Workshop order: tasks before empty optional sections (AUT-2036)',
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await openOrder(page)
 
-      const tasks = page.getByText('Reparaturaufgaben').first()
-      await expect(tasks).toBeVisible()
-      const tasksBox = await tasks.boundingBox()
-      expect(tasksBox).not.toBeNull()
-      // Desktop: inside the first screen. Tablet/phone: before the customer/vehicle column.
+      const tasks = page.getByText(deWorkshop.taskList.repairTasks, { exact: true }).first()
+      const tasksTop = await documentTop(tasks)
       if (viewport.name === 'desktop') {
-        expect(tasksBox!.y).toBeLessThan(viewport.height)
+        expect(tasksTop).toBeLessThan(viewport.height)
       } else {
-        expect(tasksBox!.y).toBeLessThan(viewport.height * 1.5)
-        const customerBox = await page.getByText(deWorkshop.orderHeader.customerInfo, { exact: true }).first().boundingBox()
-        if (customerBox) expect(tasksBox!.y).toBeLessThan(customerBox.y)
+        // Single column: tasks come before the customer, order/vehicle and estimate cards.
+        for (const title of [customerCard(), orderCard(), deWorkshop.estimateCard.title]) {
+          const top = await documentTop(page.getByText(title, { exact: true }).first())
+          expect(tasksTop, title).toBeLessThan(top)
+        }
       }
 
-      // Measurement sections stay reachable after the work area.
-      const measure = page.getByRole('button', { name: 'Messung importieren' })
-      await measure.scrollIntoViewIfNeeded()
-      await expect(measure).toBeVisible()
-      const measureTop = await measure.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
-      const tasksTop = await tasks.evaluate((el) => el.getBoundingClientRect().top + window.scrollY)
-      expect(measureTop).toBeGreaterThan(tasksTop)
+      // Empty measurement sections are one collapsed row; both actions stay reachable after one tap.
+      const group = page.getByTestId('order-measurements-group')
+      const toggle = group.getByRole('button', { name: new RegExp(deWorkshop.orderMeasurements.title) })
+      await expect(toggle).toContainText(deWorkshop.orderMeasurements.emptyHint)
+      expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      expect(await documentTop(toggle)).toBeGreaterThan(tasksTop)
+      await expect(group.getByRole('button', { name: deWorkshop.measurementsSection.import })).toBeHidden()
+      await toggle.click()
+      const tyreAction = group.getByRole('button', { name: deWorkshop.tyreReport.record })
+      const importAction = group.getByRole('button', { name: deWorkshop.measurementsSection.import })
+      await expect(tyreAction).toBeVisible()
+      await expect(importAction).toBeVisible()
       expect(errors).toEqual([])
+      await group.scrollIntoViewIfNeeded()
+      await testInfo.attach(`order-measurements-expanded-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.evaluate(() => window.scrollTo(0, 0))
       await testInfo.attach(`order-tasks-first-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
