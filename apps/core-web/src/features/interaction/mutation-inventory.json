@@ -960,6 +960,13 @@
       "sourceFile": "api/site-admin.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
+    },
+    {
+      "operationId": "workshop.order.rescheduleNotice",
+      "owningHook": "useRecordRescheduleNotice",
+      "sourceFile": "api/workshop-reschedule-notice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     }
   ]
 }

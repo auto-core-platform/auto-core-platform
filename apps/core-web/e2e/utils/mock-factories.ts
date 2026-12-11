@@ -1157,6 +1157,7 @@ export const createMockInventoryCount = (
   completedAt: null,
   postedAt: null,
   cancelledAt: null,
+  cancelReason: null,
   createdAt: '2026-12-05T08:00:00.000Z',
   lineCount: 0,
   countedLineCount: 0,

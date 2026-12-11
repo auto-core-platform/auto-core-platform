@@ -1,4 +1,5 @@
 import { can, type Access } from '@/access/access'
+import { daysUntil } from '@/lib/remaining-days'
 import type { InventoryCount, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 
 /** Entering counts is open to `stock.count` holders while the count is open or counting. */
@@ -142,4 +143,22 @@ export const COUNTABLE_LOCATION_TYPES: readonly string[] = ['bin', 'staging_tote
 export function emptyLinesKey(status: InventoryCountStatus, canAdd: boolean): 'draft' | 'open' | 'plain' {
   if (status === 'DRAFT') return 'draft'
   return canAdd ? 'open' : 'plain'
+}
+
+/** Splits lines (already in walking order) into consecutive runs of one bin, for the grouped count sheet. */
+export function groupLinesByLocation(lines: readonly InventoryCountLine[]): { locationCode: string; lines: InventoryCountLine[] }[] {
+  const groups: { locationCode: string; lines: InventoryCountLine[] }[] = []
+  for (const line of lines) {
+    const last = groups[groups.length - 1]
+    if (last && last.locationCode === line.locationCode) last.lines.push(line)
+    else groups.push({ locationCode: line.locationCode, lines: [line] })
+  }
+  return groups
+}
+
+/** Whole days an unposted count's Stichtag lies in the past (`today` = `YYYY-MM-DD`); null when posted, cancelled or not yet due. */
+export function overdueDays(count: Pick<InventoryCount, 'status' | 'effectiveDate'>, today: string): number | null {
+  if (count.status === 'POSTED' || count.status === 'CANCELLED') return null
+  const days = -daysUntil(count.effectiveDate, today)
+  return days > 0 ? days : null
 }

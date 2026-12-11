@@ -1,0 +1,252 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
+
+const TENANT = 'tenant-1';
+const SITE = 'site-1';
+const ORDER = 'order-1';
+const PREVIOUS = new Date('2026-12-07T07:00:00.000Z');
+const CURRENT = new Date('2026-12-09T07:00:00.000Z');
+
+const CUSTOMER = {
+  id: 'customer-1',
+  contact_email_ok: true,
+  email: 'susi@example.at',
+  preferred_language: null,
+  first_name: 'Susi',
+  last_name: 'Sorglos',
+  type: 'PRIVATE',
+  company_name: null,
+  salutation: null,
+  title: null,
+  title_suffix: null,
+  letter_salutation: null,
+};
+
+function pendingOrder(overrides: Record<string, unknown> = {}) {
+  return {
+    id: ORDER,
+    order_number: 'WO-2026-0010',
+    scheduled_start_at: CURRENT,
+    reschedule_notice_from_start_at: PREVIOUS,
+    customer: CUSTOMER,
+    vehicle: { make: 'Audi', model: 'A4' },
+    ...overrides,
+  };
+}
+
+function build(
+  options: {
+    role?: string;
+    order?: Record<string, unknown> | null;
+    blocked?: boolean;
+    clearedCount?: number;
+    sellerName?: string;
+  } = {},
+) {
+  const updateMany = jest
+    .fn()
+    .mockResolvedValue({ count: options.clearedCount ?? 1 });
+  const tx = {
+    workshopOrder: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          options.order === undefined ? pendingOrder() : options.order,
+        ),
+      updateMany,
+    },
+    site: {
+      findFirst: jest.fn().mockResolvedValue({
+        legal_entity: {
+          id: 'le-1',
+          name: options.sellerName ?? 'Autohaus Muster GmbH',
+          address_street: 'Hauptstraße 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          country_iso: 'AT',
+          vat_id: 'ATU12345678',
+          payment_terms_days: 14,
+          payment_terms_text: '14 Tage netto',
+        },
+      }),
+    },
+    tenant: {
+      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+    },
+  };
+  const prisma = {
+    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
+  };
+  const tenantContext = {
+    getAuthenticatedUser: () => ({
+      userId: 'fb-1',
+      role: options.role ?? 'OWNER',
+    }),
+    getTenantId: jest.fn().mockResolvedValue(TENANT),
+  };
+  const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE) };
+  const outbox = {
+    enqueueInTx: jest.fn().mockResolvedValue(
+      options.blocked
+        ? { blocked: true, reason: 'CONSENT_WITHDRAWN' }
+        : {
+            blocked: false,
+            id: 'outbox-1',
+            created: true,
+          },
+    ),
+  };
+  const wakeUps = { enqueueWakeUp: jest.fn().mockResolvedValue(undefined) };
+  const audit = {
+    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+  };
+  const service = new WorkshopOrderRescheduleNoticeService(
+    prisma as never,
+    tenantContext as never,
+    siteContext as never,
+    outbox as never,
+    wakeUps as never,
+    audit as never,
+  );
+  return { service, tx, outbox, audit, updateMany };
+}
+
+describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
+  it('queues a tenant-scoped outbox email with the consent purpose and clears the open marker', async () => {
+    const { service, outbox, updateMany, audit } = build();
+
+    await service.record(ORDER, 'EMAIL');
+
+    const [, input] = outbox.enqueueInTx.mock.calls[0] as [
+      unknown,
+      Record<string, any>,
+    ];
+    expect(input).toEqual(
+      expect.objectContaining({
+        tenantId: TENANT,
+        eventType: 'WORKSHOP_APPOINTMENT_RESCHEDULED',
+        channel: 'EMAIL',
+        recipientKey: 'customer:customer-1',
+        workshopOrderId: ORDER,
+        consentPurpose: 'ORDER_COMMUNICATION',
+      }),
+    );
+    expect(input.email.subject).toContain('WO-2026-0010');
+    expect(input.email.text).toContain('Audi A4');
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        id: ORDER,
+        tenant_id: TENANT,
+        reschedule_notice_from_start_at: PREVIOUS,
+      },
+      data: { reschedule_notice_from_start_at: null },
+    });
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'NotificationOutbox',
+        entityId: 'outbox-1',
+        source: 'workshop-order-reschedule-notice-email',
+      }),
+      expect.anything(),
+    );
+  });
+
+  it.each(['PHONE', 'NOT_NEEDED'] as const)(
+    'records %s in the audit log without an outbox row',
+    async (decision) => {
+      const { service, outbox, audit, updateMany } = build();
+
+      await service.record(ORDER, decision);
+
+      expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+      expect(updateMany).toHaveBeenCalledTimes(1);
+      expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'WorkshopOrder',
+          entityId: ORDER,
+          actorUserId: 'user-1',
+          source: 'workshop-order-reschedule-notice',
+          after: {
+            workshop_order_id: ORDER,
+            decision,
+            previous_start_at: PREVIOUS.toISOString(),
+            new_start_at: CURRENT.toISOString(),
+          },
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
+  it('keeps the case open and answers 422 when contact permission is withdrawn', async () => {
+    const { service, audit } = build({ blocked: true });
+
+    await expect(service.record(ORDER, 'EMAIL')).rejects.toMatchObject({
+      response: { code: 'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED' },
+    });
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 for an unconfirmed email address and queues nothing', async () => {
+    const { service, outbox } = build({
+      order: pendingOrder({
+        customer: { ...CUSTOMER, contact_email_ok: false },
+      }),
+    });
+
+    const failure = service.record(ORDER, 'EMAIL');
+    await expect(failure).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(failure).rejects.toMatchObject({
+      response: {
+        code: 'RESCHEDULE_NOTICE_EMAIL_BLOCKED',
+        reason: 'READY_EMAIL_NOT_CONFIRMED',
+      },
+    });
+    expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 when the customer was already informed', async () => {
+    const { service, audit } = build({
+      order: pendingOrder({ reschedule_notice_from_start_at: null }),
+    });
+
+    await expect(service.record(ORDER, 'PHONE')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 for a double click that lost the race', async () => {
+    const { service } = build({ clearedCount: 0 });
+
+    await expect(service.record(ORDER, 'NOT_NEEDED')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('answers 404 for an order outside the tenant or site', async () => {
+    const { service } = build({ order: null });
+
+    await expect(service.record(ORDER, 'PHONE')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('rejects a role outside the back office with 403 and writes nothing', async () => {
+    const { service, updateMany, audit } = build({ role: 'MECHANIC' });
+
+    await expect(service.record(ORDER, 'PHONE')).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+});

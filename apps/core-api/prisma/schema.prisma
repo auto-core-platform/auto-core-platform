@@ -5019,6 +5019,9 @@ model WorkshopOrder {
   notes                           String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
+  /// AUT-2078: start the customer was last told about. Set when a customer appointment moves to another time and
+  /// cleared once the advisor decided how the customer is told (email, phone or not needed). Null = nothing open.
+  reschedule_notice_from_start_at DateTime?
   /// AUT-1962: pickup time promised to the customer at intake (not the bay slot end).
   pickup_promised_at              DateTime?
   /// AUT-1962: number to call before extra work; prefilled from the customer phone at intake.
@@ -5353,6 +5356,8 @@ enum NotificationEventType {
   STOCK_TRANSFER_REJECTED
   /// AUT-1682: stock transfer shipped; in-app notice to the destination site.
   STOCK_TRANSFER_SHIPPED
+  /// AUT-2078: the customer is told that the workshop appointment moved to another time.
+  WORKSHOP_APPOINTMENT_RESCHEDULED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
   /// AUT-2054: every part line of a task is staged in the order tote; in-app notice to the assigned mechanic.
@@ -7519,6 +7524,8 @@ model InventoryCount {
   completed_at         DateTime?
   posted_at            DateTime?
   cancelled_at         DateTime?
+  /// Why the count was cancelled (mandatory on cancel).
+  cancel_reason        String?
   lines                InventoryCountLine[]
   finished_counter_ids String[]
 

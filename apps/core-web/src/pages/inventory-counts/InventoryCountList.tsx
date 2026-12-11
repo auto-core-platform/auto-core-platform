@@ -17,7 +17,9 @@ import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { viennaToday } from '@/lib/remaining-days'
 import { InventoryCountCreateDialog } from './InventoryCountCreateDialog'
+import { overdueDays } from './inventory-count-logic'
 
 function matchesSearch(row: InventoryCount, search: string): boolean {
   return [row.countNumber, row.description].some((value) => String(value ?? '').toLowerCase().includes(search))
@@ -42,6 +44,7 @@ export default function InventoryCountList() {
     return search ? data.filter((row) => matchesSearch(row, search)) : data
   }, [data, queryParams.search])
 
+  const today = viennaToday()
   const columns: ColumnDef<InventoryCount>[] = useMemo(
     () => [
       {
@@ -66,7 +69,19 @@ export default function InventoryCountList() {
       {
         accessorKey: 'effectiveDate',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('inventoryCounts.list.columns.effectiveDate')} />,
-        cell: ({ row }) => formatIsoDateOnly(row.original.effectiveDate),
+        cell: ({ row }) => {
+          const overdue = overdueDays(row.original, today)
+          return (
+            <span>
+              {formatIsoDateOnly(row.original.effectiveDate)}
+              {overdue != null ? (
+                <span className="block text-xs font-medium text-warning" data-testid="inventory-count-overdue">
+                  {t('inventoryCounts.list.overdue', { count: overdue })}
+                </span>
+              ) : null}
+            </span>
+          )
+        },
       },
       {
         id: 'progress',
@@ -75,7 +90,7 @@ export default function InventoryCountList() {
         cell: ({ row }) => t('inventoryCounts.progress', { counted: row.original.countedLineCount, total: row.original.lineCount }),
       },
     ],
-    [t],
+    [t, today],
   )
 
   return (

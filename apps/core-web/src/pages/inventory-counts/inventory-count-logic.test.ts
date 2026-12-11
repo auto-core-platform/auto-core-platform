@@ -3,6 +3,7 @@ import type { InventoryCount, InventoryCountLine } from '@/api/inventory-counts'
 import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { toAccess } from '@/access/access'
 import {
+  overdueDays,
   canEnterCounts,
   counterProgress,
   defaultLineFilter,
@@ -18,6 +19,7 @@ import {
   uncountedLineCount,
   itemListItemsWithoutLines,
   parseCountQuantity,
+  groupLinesByLocation,
 } from './inventory-count-logic'
 
 function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
@@ -207,5 +209,36 @@ describe('AUT-2119: lines added by hand', () => {
     expect(parseCountQuantity('')).toBeNull()
     expect(parseCountQuantity('-1')).toBeNull()
     expect(parseCountQuantity('abc')).toBeNull()
+  })
+})
+
+describe('groupLinesByLocation', () => {
+  it('groups consecutive lines of one bin', () => {
+    const groups = groupLinesByLocation([
+      line({ id: 'a', locationCode: 'A01' }),
+      line({ id: 'b', locationCode: 'A01' }),
+      line({ id: 'c', locationCode: 'GEN' }),
+    ])
+    expect(groups.map((g) => [g.locationCode, g.lines.map((l) => l.id)])).toEqual([
+      ['A01', ['a', 'b']],
+      ['GEN', ['c']],
+    ])
+  })
+
+  it('returns no group for no lines', () => {
+    expect(groupLinesByLocation([])).toEqual([])
+  })
+})
+
+describe('overdueDays (AUT-2126)', () => {
+  it('counts the days an unposted count is past its Stichtag', () => {
+    expect(overdueDays({ status: 'COMPLETED', effectiveDate: '2026-12-31' }, '2027-01-08')).toBe(8)
+  })
+
+  it('is null on the Stichtag, before it, and for posted or cancelled counts', () => {
+    expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-31')).toBeNull()
+    expect(overdueDays({ status: 'OPEN', effectiveDate: '2026-12-31' }, '2026-12-01')).toBeNull()
+    expect(overdueDays({ status: 'POSTED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
+    expect(overdueDays({ status: 'CANCELLED', effectiveDate: '2026-12-01' }, '2027-01-08')).toBeNull()
   })
 })

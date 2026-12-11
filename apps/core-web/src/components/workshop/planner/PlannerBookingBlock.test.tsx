@@ -20,7 +20,7 @@ function renderBlock(booking: PlannerBooking, week?: { date: string; timezone: s
   render(
     <MemoryRouter>
       <Routes>
-        <Route path="/" element={<PlannerBookingBlock booking={booking} week={week} />} />
+        <Route path="/" element={<PlannerBookingBlock timezone="Europe/Vienna" booking={booking} week={week} />} />
         <Route path="/workshop/tyre-storage/:id" element={<p>tyre set page</p>} />
         <Route path="/workshop/orders/:id" element={<p>order page</p>} />
       </Routes>
@@ -97,5 +97,62 @@ describe('PlannerBookingBlock mechanic overlap', () => {
     renderBlock(plannerBooking('0012', '13:00', '15:00'), { date: '2026-08-21', timezone: 'Europe/Vienna' })
 
     expect(screen.queryByTestId('planner-overlap-0012')).toBeNull()
+  })
+})
+
+describe('PlannerBookingBlock customer notice marker (AUT-2078)', () => {
+  it('marks a moved appointment whose customer is not yet informed', () => {
+    renderBlock({ ...plannerBooking('0010', '08:00', '09:00'), customerNotInformed: true })
+
+    expect(screen.getByTestId('planner-booking-customer-not-informed')).toHaveTextContent(
+      /Nicht informiert|Not informed/,
+    )
+  })
+
+  it('shows no marker once the customer is informed', () => {
+    renderBlock(plannerBooking('0011', '08:00', '09:00'))
+
+    expect(screen.queryByTestId('planner-booking-customer-not-informed')).toBeNull()
+  })
+})
+
+describe('PlannerBookingBlock peek (AUT-2082)', () => {
+  const withCustomer = {
+    ...plannerBooking('0090', '08:00', '09:00'),
+    customer: { id: 'c-1', displayName: 'Johanna Huber' },
+    reportedIssue: 'Bremsen quietschen',
+    mechanicName: 'Ada Lovelace',
+  }
+
+  it('shows customer and vehicle model on the card', () => {
+    renderBlock(withCustomer)
+
+    const card = screen.getByTestId('planner-booking-0090')
+    expect(card).toHaveTextContent('Johanna Huber')
+    expect(card).toHaveTextContent('W-0090A · VW Golf')
+  })
+
+  it('opens a peek with the reason instead of navigating, then the order on demand', () => {
+    renderBlock(withCustomer)
+
+    fireEvent.click(screen.getByTestId('planner-booking-0090'))
+
+    const peek = screen.getByTestId('planner-peek-0090')
+    expect(peek).toHaveTextContent('Bremsen quietschen')
+    expect(peek).toHaveTextContent('Ada Lovelace')
+    expect(screen.queryByText('order page')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('planner-peek-open-0090'))
+    expect(screen.getByText('order page')).toBeVisible()
+  })
+
+  it('omits rows without data and still renders without a customer', () => {
+    renderBlock(plannerBooking('0091', '08:00', '09:00'))
+
+    fireEvent.click(screen.getByTestId('planner-booking-0091'))
+
+    const peek = screen.getByTestId('planner-peek-0091')
+    expect(peek).toHaveTextContent('VW Golf · W-0091A')
+    expect(peek).not.toHaveTextContent(/Anlass|Reason/)
   })
 })

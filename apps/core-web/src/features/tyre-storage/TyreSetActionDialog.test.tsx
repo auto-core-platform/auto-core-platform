@@ -6,8 +6,9 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetActionDialog } from './TyreSetActionDialog'
 import { fillTreads } from '@/features/tyre-report/tyre-report.test-helpers'
 
-const { mutateAsync, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
+const { mutateAsync, occupancy, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
+  occupancy: { current: { occupants: [] as Array<{ id: string; number: string; customerName: string }>, suggestedBinLabel: 'R-02' } },
   defaultLocations: [
     { id: 'rack-1', code: 'Rack 1', type: 'customer_storage' },
     { id: 'rack-2', code: 'Rack 2', type: 'customer_storage' },
@@ -55,6 +56,7 @@ vi.mock('@/api/workshop', async (importOriginal) => {
 vi.mock('@/api/bays', () => ({ useBays }))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSetAction: () => ({ mutateAsync, isPending: false }),
+  useTyreBinOccupancy: () => ({ data: occupancy.current }),
 }))
 registerGermanUiForTests()
 afterEach(() => {
@@ -63,6 +65,7 @@ afterEach(() => {
 })
 beforeEach(() => {
   mutateAsync.mockReset().mockResolvedValue({})
+  occupancy.current = { occupants: [], suggestedBinLabel: 'R-02' }
   useLocations.mockReset().mockImplementation(() => ({ data: defaultLocations }))
   useWorkshopOrders.mockClear()
   useBays.mockClear()
@@ -241,5 +244,47 @@ describe('TyreSetActionDialog', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Reifenmessung erfassen' }))
     fireEvent.keyDown(odometer, { key: 'Enter' })
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  describe('occupied bin on Umlagern (AUT-2095)', () => {
+    const occ = deInventory.tyreStorage.binOccupancy
+    const binLabel = deInventory.tyreStorage.actionDialog.bin
+    const location = deInventory.tyreStorage.actionDialog.location
+
+    async function moveTo(bin: string) {
+      render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" />)
+      fireEvent.click(await screen.findByRole('combobox', { name: location }))
+      fireEvent.click(await screen.findByRole('option', { name: 'Rack 2' }))
+      fireEvent.change(screen.getByLabelText(binLabel), { target: { value: bin } })
+    }
+
+    it('warns with the set number, blocks Bestätigen until confirmed, then sends the bin', async () => {
+      occupancy.current = { occupants: [{ id: 'set-4', number: 'TS-000004', customerName: 'Max Mustermann' }], suggestedBinLabel: 'R-02' }
+      await moveTo('R-01')
+      expect(await screen.findByText(occ.occupied.replace('{{occupants}}', 'TS-000004 (Max Mustermann)'))).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeDisabled()
+
+      fireEvent.click(screen.getByRole('checkbox', { name: occ.confirm }))
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ id: 'set-1', action: 'move', body: { locationId: 'rack-2', binLabel: 'R-01' } })
+    })
+
+    it('keeps Bestätigen disabled while the check of a just typed bin is running', async () => {
+      await moveTo('R-01')
+      expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeDisabled()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
+    })
+
+    it('fills the suggested free bin and needs no confirmation for it', async () => {
+      await moveTo('R-01')
+      fireEvent.click(await screen.findByRole('button', { name: occ.suggest.replace('{{bin}}', 'R-02') }))
+      expect(screen.getByLabelText(binLabel)).toHaveValue('R-02')
+      expect(screen.queryByRole('checkbox', { name: occ.confirm })).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+      expect(mutateAsync.mock.calls[0][0].body).toMatchObject({ binLabel: 'R-02' })
+    })
   })
 })

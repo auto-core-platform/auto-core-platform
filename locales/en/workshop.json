@@ -635,12 +635,16 @@
       "filterAffected": "Affected only",
       "filterAll": "Show all",
       "awayRegion": "Absences",
-      "conflict": "Outside hours"
+      "conflict": "Outside hours",
+      "customerNotInformed": "Not informed",
+      "customerNotInformedTitle": "Customer not informed yet"
     },
     "page": {
       "title": "Workshop Planner",
       "previous": "Previous",
       "next": "Next",
+      "today": "Today",
+      "jumpToDate": "Jump to date",
       "createOrder": "+ Workshop Order",
       "noBaysTitle": "No bays configured",
       "noBaysDescription": "Add bays in Settings to start scheduling workshop orders.",
@@ -732,13 +736,44 @@
       "orders_other": "{{count}} orders",
       "free_one": "{{hours}} h free · {{count}} order",
       "free_other": "{{hours}} h free · {{count}} orders",
-      "unassign": "Remove assignment"
+      "unassign": "Remove assignment",
+      "informCustomer": "Inform customer"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "rescheduleNotice": {
+      "title": "Inform customer",
+      "target": "{{orderNumber}}: appointment moved",
+      "targetNamed": "{{orderNumber}} ({{customer}}): appointment moved",
+      "email": "Send email",
+      "phone": "I'll call",
+      "notNeeded": "Not needed",
+      "later": "Later",
+      "error": "The choice could not be saved.",
+      "saved": {
+        "EMAIL": "Email to the customer is being sent",
+        "PHONE": "Phone call to the customer noted",
+        "NOT_NEEDED": "No notice needed, noted"
+      }
+    },
+    "search": {
+      "placeholder": "Customer, plate, no.",
+      "label": "Search bookings",
+      "count_one": "{{count}} match",
+      "count_other": "{{count}} matches",
+      "none": "No match"
+    },
+    "peek": {
+      "customer": "Customer",
+      "vehicle": "Vehicle",
+      "issue": "Reason",
+      "time": "Time",
+      "mechanic": "Mechanic",
+      "open": "Open order"
     },
     "moveMechanic": {
       "awayTitle": "{{name}} is away on {{date}}",
@@ -1665,6 +1700,21 @@
     "readyPhone": {
       "by": "Customer informed by phone that the car is ready (by {{actor}})",
       "plain": "Customer informed by phone that the car is ready"
+    },
+    "rescheduleEmail": {
+      "QUEUED": "The customer is being told about the new appointment by email",
+      "SENT": "The customer was told about the new appointment by email",
+      "FAILED": "The email about the new appointment could not be sent",
+      "SUPPRESSED": "The email about the new appointment was not sent",
+      "default": "New appointment by email"
+    },
+    "reschedulePhone": {
+      "by": "Customer told about the new appointment by phone (by {{actor}})",
+      "plain": "Customer told about the new appointment by phone"
+    },
+    "rescheduleNotNeeded": {
+      "by": "New appointment: no notice needed (by {{actor}})",
+      "plain": "New appointment: no notice needed"
     },
     "appointmentEmail": {
       "QUEUED": "The appointment confirmation is being emailed",

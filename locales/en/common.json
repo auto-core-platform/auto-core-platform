@@ -433,7 +433,10 @@
       "goVehicles": "Vehicles",
       "rowNext": "Focus next row",
       "rowPrevious": "Focus previous row",
-      "rowToggleSelection": "Select or deselect focused row"
+      "rowToggleSelection": "Select or deselect focused row",
+      "plannerToday": "Planner: jump to today",
+      "plannerPrevious": "Planner: page back",
+      "plannerNext": "Planner: page forward"
     },
     "singleKeyOff": "Single-key shortcuts are off. Arrow keys and the shortcuts with Ctrl or ⌘ still work. You can turn single-key shortcuts back on in the account menu."
   },
