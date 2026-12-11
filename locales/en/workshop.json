@@ -760,7 +760,15 @@
       "success": "Parts picked and staged successfully.",
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
-      "failed": "Failed to pick parts"
+      "failed": "Failed to pick parts",
+      "locationNone": "No bin",
+      "reserved": "Reserved",
+      "available": "Available",
+      "sortByLocation": "By bin",
+      "reason": {
+        "noStock": "Cannot pick: no stock",
+        "partialStock": "Cannot pick in full: not enough stock"
+      }
     },
     "requests": {
       "title": "Open requests",

@@ -760,7 +760,15 @@
       "success": "Teile kommissioniert und bereitgestellt.",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
-      "failed": "Kommissionierung fehlgeschlagen"
+      "failed": "Kommissionierung fehlgeschlagen",
+      "locationNone": "Kein Lagerplatz",
+      "reserved": "Reserviert",
+      "available": "Verfügbar",
+      "sortByLocation": "Nach Lagerplatz",
+      "reason": {
+        "noStock": "Nicht kommissionierbar: kein Bestand",
+        "partialStock": "Nicht voll kommissionierbar: Bestand reicht nicht"
+      }
     },
     "requests": {
       "title": "Offene Anforderungen",

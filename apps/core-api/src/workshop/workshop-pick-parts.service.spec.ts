@@ -854,9 +854,9 @@ describe('WorkshopPickPartsService', () => {
   });
 
   it.each([
-    ['no stock', 2, [], 0, '2', '2'],
-    ['partial stock', 5, [], 2, '5', '3'],
-    ['enough free stock', 2, [], 9, '2', '0'],
+    ['no stock', 2, [], 0, '2', '2', '0', '0', false],
+    ['partial stock', 5, [], 2, '5', '3', '0', '2', true],
+    ['enough free stock', 2, [], 9, '2', '0', '0', '9', true],
     [
       'an open reservation covers the rest',
       3,
@@ -864,6 +864,9 @@ describe('WorkshopPickPartsService', () => {
       1,
       '3',
       '0',
+      '2',
+      '1',
+      true,
     ],
   ])(
     'reports the Fehlmenge of a pending line without reserving: %s',
@@ -874,8 +877,19 @@ describe('WorkshopPickPartsService', () => {
       freeStock,
       remaining,
       shortage,
+      reserved,
+      available,
+      hasLocation,
     ) => {
       arrangeShortagePick({ lineQuantity, reservations, freeStock });
+      mockPrisma.storageLocation.findMany.mockResolvedValue([
+        {
+          id: 'bin-a',
+          code: 'A-01',
+          name: 'Fach 01',
+          parent: { name: 'Regal A' },
+        },
+      ]);
       mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
         {
           id: 'line-1',
@@ -888,7 +902,21 @@ describe('WorkshopPickPartsService', () => {
       const result = await service.getPickAvailability('wo-1');
 
       expect(result.lines).toEqual([
-        { workshopTaskLineItemId: 'line-1', remaining, shortage },
+        {
+          workshopTaskLineItemId: 'line-1',
+          remaining,
+          shortage,
+          reserved,
+          available,
+          location: hasLocation
+            ? {
+                id: 'bin-a',
+                code: 'A-01',
+                name: 'Fach 01',
+                parentName: 'Regal A',
+              }
+            : null,
+        },
       ]);
       const stockQuery = mockPrisma.inventoryStock.findMany.mock.calls[0][0];
       expect(stockQuery.where).toMatchObject({

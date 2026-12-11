@@ -13753,6 +13753,16 @@ export interface components {
             /** Format: uuid */
             catalogItemId: string;
         };
+        WorkshopPickAvailabilityLocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example A-01 */
+            code: string;
+            /** @example Regal A, Fach 01 */
+            name: string;
+            /** @description Name of the parent location (warehouse or shelf). */
+            parentName: string | null;
+        };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -13766,6 +13776,18 @@ export interface components {
              * @example 1
              */
             shortage: string;
+            /**
+             * @description Quantity an open reservation already holds for the line.
+             * @example 2
+             */
+            reserved: string;
+            /**
+             * @description Free stock of the article at the active site.
+             * @example 5
+             */
+            available: string;
+            /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
+            location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
