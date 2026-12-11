@@ -27,7 +27,7 @@ const issuedLine = {
   blocksCompletion: false,
 }
 
-function detail(lineItems: unknown[], blockedByParts: boolean) {
+function detail(lineItems: unknown[], blockedByParts: boolean, stagingToteCode: string | null = null) {
   return {
     taskId: TASK_ID,
     taskTitle: 'Ölservice nach Herstellervorgabe',
@@ -40,6 +40,7 @@ function detail(lineItems: unknown[], blockedByParts: boolean) {
     odometer: 80000,
     vehicle: { id: 'v1', make: 'VW', model: 'Golf', year: 2018, vin: 'VIN123', plate: 'W-12345AB' },
     bay: null,
+    stagingToteCode,
     sequence: 1,
     scheduledDate: null,
     blockedByParts,
@@ -259,6 +260,77 @@ test.describe('Mechanic receive refused by the server (AUT-2039)', () => {
     await expect(completeButton(page)).toBeDisabled()
     expect(problems, 'only the intended 422 on receive is allowed').toEqual([])
     await testInfo.attach('mechanic-parts-receive-422-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
+/**
+ * AUT-2054: the mechanic sees in which tote the staged parts lie (task detail and queue card).
+ */
+const TOTE = 'ZZ-TOTE-W1'
+
+for (const viewport of [
+  { name: '375', width: 375, height: 812 },
+  { name: '1024', width: 1024, height: 768 },
+]) {
+  test.describe(`Mechanic sees the staging tote (AUT-2054, ${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+    test('staged part shows the tote code on the task', async ({ page }, testInfo) => {
+      const problems = collectProblems(page)
+      await mockApis(page, () => detail([stagedLine], true, TOTE))
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+      await expect(page.getByText(stagedLine.description)).toBeVisible()
+      await expect(page.getByText(taskDetailText.parts.tote.replace('{{code}}', TOTE), { exact: true })).toBeVisible()
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+      expect(problems, 'console, page and request errors').toEqual([])
+      await testInfo.attach(`mechanic-parts-tote-de-${viewport.name}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    })
+  })
+}
+
+test.describe('Mechanic queue card names the staging tote (AUT-2054)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('all parts staged: card says where they are ready', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    await mockApis(page, () => detail([stagedLine], true, TOTE))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill(
+        json({
+          data: [
+            {
+              taskId: TASK_ID,
+              taskTitle: 'Bremsen vorne',
+              taskStatus: 'NOT_STARTED',
+              orderId: 'order-1',
+              orderNumber: 'WO-2026-0003',
+              reportedComplaint: null,
+              vehicle: { id: 'v1', make: 'VW', model: 'Golf', year: 2018, plate: 'W-12345AB' },
+              bay: null,
+              stagingToteCode: TOTE,
+              sequence: 1,
+              scheduledDate: null,
+              hasOpenLaborEntry: false,
+              partLines: [{ id: stagedLine.id, description: stagedLine.description, qty: 2, partExecutionStatus: 'STAGED' }],
+              updatedAt: '2026-08-27T10:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    )
+    await new AutoCorePage(page, '').navigate('/mechanic')
+
+    await expect(page.getByText(deWorkshop.mechanic.queue.parts.readyIn.replace('{{code}}', TOTE), { exact: true })).toBeVisible()
+    expect(problems, 'console, page and request errors').toEqual([])
+    await testInfo.attach('mechanic-queue-tote-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })

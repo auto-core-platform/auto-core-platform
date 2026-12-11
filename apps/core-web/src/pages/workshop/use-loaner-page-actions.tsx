@@ -66,6 +66,7 @@ type UseLoanerPageActionsOptions = {
   openHandOver: (booking: LoanerBooking) => void
   openReturn: (booking: LoanerBooking) => void
   openExtend: (booking: LoanerBooking) => void
+  openEdit: (booking: LoanerBooking) => void
 }
 
 /**
@@ -88,6 +89,7 @@ export function useLoanerPageActions({
   openHandOver,
   openReturn,
   openExtend,
+  openEdit,
 }: UseLoanerPageActionsOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -113,6 +115,7 @@ export function useLoanerPageActions({
       handOver: withBooking(openHandOver),
       return: withBooking(openReturn),
       extend: withBooking(openExtend),
+      edit: withBooking(openEdit),
     },
   }
 
@@ -176,6 +179,12 @@ export function LoanerBookingActionButtons({
         actionId={idFor(ENTITY_ACTION_IDS.loanerBookingHandOver)}
         variant='default'
         label={t('loaner.handOver')}
+      />
+      <RegistryActionByIdButton
+        {...buttonProps}
+        actionId={idFor(ENTITY_ACTION_IDS.loanerBookingEdit)}
+        variant='outline'
+        label={t('loaner.edit')}
       />
       <RegistryActionByIdButton
         {...buttonProps}

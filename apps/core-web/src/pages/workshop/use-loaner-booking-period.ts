@@ -11,8 +11,8 @@ import {
 type OrderTimes = { id: string; scheduled_start_at?: string | null; scheduled_end_at?: string | null }
 
 /** Period state of the loaner booking dialog: prefill from the order, quick ranges and the plausibility check. */
-export function useLoanerBookingPeriod(orders: OrderTimes[], selectedOrderId: string) {
-  const [period, setPeriod] = useState<LoanerPeriod>(() => defaultLoanerPeriod())
+export function useLoanerBookingPeriod(orders: OrderTimes[], selectedOrderId: string, initial?: LoanerPeriod) {
+  const [period, setPeriod] = useState<LoanerPeriod>(() => initial ?? defaultLoanerPeriod())
   const selectedOrder = orders.find((order) => order.id === selectedOrderId)
 
   return {

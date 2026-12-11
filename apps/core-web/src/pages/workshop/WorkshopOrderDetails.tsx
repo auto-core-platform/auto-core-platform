@@ -9,8 +9,6 @@ import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBann
 import { InvoiceOverrunWarning } from "@/components/workshop/InvoiceOverrunWarning";
 import { LazyNamespaceContentGate } from "@/features/i18n/LazyNamespaceContentGate";
 import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
-import { WorkshopOrderMeasurementsSection } from "@/components/workshop/WorkshopOrderMeasurementsSection";
-import { TyreMeasurementSection } from "@/features/tyre-report/TyreMeasurementSection";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useAccess } from "@/access/use-access";
 import type { WorkshopOrder } from "@/api/types";
@@ -21,6 +19,7 @@ import {
 } from "@/features/actions/action-role-predicates";
 import { OrderTopBar, CustomerVehicleInfo } from "./components/OrderHeader";
 import { OrderAdvisorPanels } from "./components/OrderAdvisorPanels";
+import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderLoading, OrderNotFound } from "./components/OrderLoadStates";
 import { TaskList } from "./components/TaskList";
@@ -129,17 +128,11 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
         <OrderOpenLoanerNotice order={order} />
 
-        <VehicleIdentityBanner vehicleId={order.vehicle.id} />
         <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
-        <WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />
-        <TyreMeasurementSection parent={{ kind: 'order', id: order.id }} orderId={order.id} />
-        <div className="min-w-0">
-          <WorkshopOrderMeasurementsSection orderId={order.id} />
-        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           <motion.div
-            className="space-y-6 lg:col-span-1"
+            className="order-2 space-y-6 lg:order-none lg:col-span-1"
             initial={{ opacity: 0, x: -8 }}
             animate={{
               opacity: 1,
@@ -162,7 +155,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           </motion.div>
 
           <motion.div
-            className="space-y-6 lg:col-span-2"
+            className="order-1 space-y-6 lg:order-none lg:col-span-2"
             initial={{ opacity: 0, x: 8 }}
             animate={{
               opacity: 1,
@@ -215,6 +208,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             />
           </motion.div>
         </div>
+
+        <VehicleIdentityBanner vehicleId={order.vehicle.id} />
+        <OrderMeasurementsGroup
+          orderId={order.id}
+          vehicleId={order.vehicle.id}
+          tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />}
+        />
 
         <CheckoutFooter
           {...checkout.footerProps}

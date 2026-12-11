@@ -82,6 +82,13 @@ describe('push message', () => {
     expect(
       buildPushMessage({
         ...base,
+        eventType: NotificationEventType.WORKSHOP_PARTS_READY,
+        decision: null,
+      })?.title,
+    ).toBe('Teile bereit');
+    expect(
+      buildPushMessage({
+        ...base,
         eventType: NotificationEventType.PUSH_TEST,
         orderId: null,
         orderNumber: null,
@@ -110,6 +117,7 @@ describe('push message', () => {
       NotificationEventType.WORKSHOP_TASK_WAITING_CUSTOMER,
       NotificationEventType.WORKSHOP_ORDER_READY,
       NotificationEventType.WORKSHOP_PART_REQUESTED,
+      NotificationEventType.WORKSHOP_PARTS_READY,
       NotificationEventType.PUSH_TEST,
     ]) {
       for (const locale of ['de', 'en'] as const) {

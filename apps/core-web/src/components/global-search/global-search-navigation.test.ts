@@ -246,6 +246,14 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     },
   )
 
+  it.each(['Kommission', 'Teile bereitstellen', 'Pick'])('finds the parts picking page by "%s" (AUT-2053)', (query) => {
+    expect(getPaletteSections(context('SALES'), query).flatMap(hrefs)).toContain('/workshop/pick-list')
+  })
+
+  it('keeps the parts picking page out of the palette for TECH (AUT-2053)', () => {
+    expect(getPaletteSections(context('TECH'), 'Kommission').flatMap(hrefs)).not.toContain('/workshop/pick-list')
+  })
+
   it('keeps the open campaigns page out of the palette for roles without vehicle.notice.plan (AUT-1798)', () => {
     expect(getPaletteSections(context('TECH'), 'Rückruf').flatMap(hrefs)).not.toContain('/vehicles/open-campaigns')
   })

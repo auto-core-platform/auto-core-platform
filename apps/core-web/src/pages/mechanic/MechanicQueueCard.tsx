@@ -47,7 +47,13 @@ function PartsIndicator({ item }: { item: MechanicQueueItem }) {
   const { t } = useTranslation('workshop')
   const readiness = getMechanicQueuePartsReadiness(item)
   if (readiness.kind === 'ready') {
-    return <span className="text-sm font-medium text-success">{t('mechanic.queue.parts.ready')}</span>
+    return (
+      <span className="text-sm font-medium text-success">
+        {readiness.toteCode
+          ? t('mechanic.queue.parts.readyIn', { code: readiness.toteCode })
+          : t('mechanic.queue.parts.ready')}
+      </span>
+    )
   }
   if (readiness.kind === 'open') {
     return (

@@ -33,7 +33,7 @@ import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
 import {
   getOpenPickPartLines,
-  getTotalRequiredQuantity,
+  comparePickUrgency,
   getWorkshopCustomerDisplayName,
   hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
@@ -399,6 +399,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
+    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,
@@ -411,8 +412,29 @@ function countPickablePartLines(order: WorkshopOrder) {
   return getOpenPickPartLines(order).length
 }
 
-function totalPickablePartQuantity(order: WorkshopOrder) {
-  return getTotalRequiredQuantity(getOpenPickPartLines(order))
+type PickListComparator = (left: WorkshopOrder, right: WorkshopOrder) => number
+
+const byText = (value: (order: WorkshopOrder) => string): PickListComparator => (left, right) =>
+  value(left).localeCompare(value(right))
+const byNumber = (value: (order: WorkshopOrder) => number): PickListComparator => (left, right) =>
+  value(left) - value(right)
+const createdAtMs = (order: WorkshopOrder) => Number(new Date(order.createdAt))
+
+const vehicleText = (order: WorkshopOrder) => `${order.vehicle.year} ${order.vehicle.make} ${order.vehicle.model}`
+
+const PICK_LIST_COMPARATORS: Record<string, PickListComparator> = {
+  orderNo: byText((order) => order.order_number ?? ''),
+  order_number: byText((order) => order.order_number ?? ''),
+  customer: byText(getWorkshopCustomerDisplayName),
+  vehicle: byText(vehicleText),
+  status: byText((order) => order.status),
+  partLines: byNumber(countPickablePartLines),
+  pickProgress: byNumber(countPickablePartLines),
+  neededFrom: comparePickUrgency,
+  mechanic: byText((order) => order.mechanic_name ?? ''),
+  plate: byText((order) => order.vehicle.plate ?? ''),
+  createdAt: byNumber(createdAtMs),
+  openedAt: byNumber(createdAtMs),
 }
 
 function comparePickListOrders(
@@ -421,37 +443,9 @@ function comparePickListOrders(
   sortField?: string,
   sortDirection: 'asc' | 'desc' = 'desc',
 ) {
-  const direction = sortDirection === 'asc' ? 1 : -1
-
-  if (sortField === 'orderNo' || sortField === 'order_number') {
-    return direction * (left.order_number ?? '').localeCompare(right.order_number ?? '')
-  }
-
-  if (sortField === 'customer') {
-    return direction * getWorkshopCustomerDisplayName(left).localeCompare(getWorkshopCustomerDisplayName(right))
-  }
-
-  if (sortField === 'vehicle') {
-    const leftVehicle = `${left.vehicle.year} ${left.vehicle.make} ${left.vehicle.model}`
-    const rightVehicle = `${right.vehicle.year} ${right.vehicle.make} ${right.vehicle.model}`
-    return direction * leftVehicle.localeCompare(rightVehicle)
-  }
-
-  if (sortField === 'status') {
-    return direction * left.status.localeCompare(right.status)
-  }
-
-  if (sortField === 'partLines') {
-    return direction * (countPickablePartLines(left) - countPickablePartLines(right))
-  }
-
-  if (sortField === 'requiredQty') {
-    return direction * (totalPickablePartQuantity(left) - totalPickablePartQuantity(right))
-  }
-
-  const leftCreatedAt = Number(new Date(left.createdAt))
-  const rightCreatedAt = Number(new Date(right.createdAt))
-  return direction * (leftCreatedAt - rightCreatedAt)
+  const comparator = sortField ? PICK_LIST_COMPARATORS[sortField] : undefined
+  if (!comparator) return comparePickUrgency(left, right)
+  return (sortDirection === 'asc' ? 1 : -1) * comparator(left, right)
 }
 
 async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {

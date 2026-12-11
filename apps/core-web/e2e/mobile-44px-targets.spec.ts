@@ -90,7 +90,7 @@ async function frameCallAndPencil(page: Page, call: Locator, pencil: Locator) {
     element.style.scrollMarginTop = `${headerHeight + 8}px`
     element.scrollIntoView({ block: 'start', inline: 'nearest' })
   })
-  for (const height of [812, 1000, 1200, 1400]) {
+  for (const height of [812, 1000, 1200, 1400, 2000, 2800]) {
     await page.setViewportSize({ width: PHONE.width, height })
     await call.evaluate((element) => element.scrollIntoView({ block: 'start', inline: 'nearest' }))
     const callFrame = await visibleFrame(call)
