@@ -944,7 +944,7 @@ jobs:
         run: npm test --workspace=core-web -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   frontend-e2e:
-    # Playwright UI smoke, split into 4 LPT-balanced shards that run in parallel on separate runners.
+    # Playwright UI smoke, split into 6 LPT-balanced shards that run in parallel on separate runners.
     # The suite runs against a production bundle built with the E2E flags baked in: `run-ui-smoke.sh`
     # builds it, serves it with `vite preview`, and merges `--last-failed` retries via blob-report.
     name: Frontend UI Smoke (shard ${{ matrix.shard }}/${{ strategy.job-total }})

@@ -4,6 +4,14 @@ const isCI = !!process.env.CI
 /* Optional local override for agent VMs whose preinstalled Chromium differs from @playwright/test. Unset in CI. */
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
 
+/* Project routing. Each spec runs in exactly one project; chromium excludes the files the other projects own. */
+/** login.spec.ts and friends rewrite dev-server modules (or need the real login form), so they run on the dev server. */
+const DEV_SERVER_SPECS = /(?:^|[\\/])(?:login|landing-demo-email-link|i18n-en-login|login-smoke)\.spec\.ts$/
+/** pwa-shell.spec.ts needs the real production build (`npm run build:pwa`): the service worker is not registered in the e2e bundle. */
+const PWA_SPECS = /(?:^|[\\/])pwa-shell\.spec\.ts$/
+/** Advisory screenshot suite (AUT-657), its own `visual` project under e2e/visual. */
+const VISUAL_SPECS = /\.visual\.spec\.ts$/
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -42,8 +50,8 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // login.spec.ts and landing-demo-email-link.spec.ts rewrite dev-server modules; they run on the dev server below.
-      testIgnore: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$|pwa-shell\.spec\.ts$|\.visual\.spec\.ts$/,
+      // Everything except the specs that the dev-server, pwa and visual projects below own.
+      testIgnore: [DEV_SERVER_SPECS, PWA_SPECS, VISUAL_SPECS],
       // Titles tagged @mobile run in the chromium-mobile project below.
       grepInvert: /@mobile/,
     },
@@ -57,20 +65,19 @@ export default defineConfig({
     {
       name: 'chromium-dev-server',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5175' },
-      testMatch: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$/,
+      testMatch: DEV_SERVER_SPECS,
     },
     {
-      // pwa-shell.spec.ts needs the real production build (`npm run build:pwa`): the service worker is not registered in the e2e bundle.
       name: 'chromium-pwa',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5176' },
-      testMatch: /pwa-shell\.spec\.ts$/,
+      testMatch: PWA_SPECS,
     },
     {
-      // AUT-657: advisory screenshot suite. Run it with `npm run test:visual`; `test:e2e` selects the three projects above.
+      // AUT-657: advisory screenshot suite. Run it with `npm run test:visual`; `test:e2e` selects the four projects above.
       // Baselines come from Linux Chromium in the CI image (mcr.microsoft.com/playwright), see e2e/README.md.
       name: 'visual',
       testDir: './e2e/visual',
-      testMatch: /\.visual\.spec\.ts$/,
+      testMatch: VISUAL_SPECS,
       // A retry would hide a flaky screenshot, so this project never retries.
       retries: 0,
       snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
