@@ -703,6 +703,7 @@
   "pick": {
     "dealerStock": "Händlerbestand",
     "queue": {
+      "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
       "description": "Auftragszeile wählen, um die Kommissionierung zu öffnen und Teile bereitzustellen.",
       "workshopOrders": "Werkstattaufträge",
@@ -713,8 +714,10 @@
         "orderNo": "Auftragsnr.",
         "customer": "Kunde",
         "vehicle": "Fahrzeug",
-        "partLines": "Teilepositionen",
-        "totalQty": "Gesamtmenge",
+        "plate": "Kennzeichen",
+        "neededFrom": "Benötigt ab",
+        "mechanic": "Mechaniker",
+        "progress": "Offen / Positionen",
         "opened": "Eröffnet",
         "status": "Status"
       }

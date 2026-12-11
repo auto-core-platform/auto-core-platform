@@ -703,6 +703,7 @@
   "pick": {
     "dealerStock": "Dealer stock",
     "queue": {
+      "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
       "description": "Select an order row to open the pick drawer and stage required parts.",
       "workshopOrders": "Workshop Orders",
@@ -713,8 +714,10 @@
         "orderNo": "Order No.",
         "customer": "Customer",
         "vehicle": "Vehicle",
-        "partLines": "Part Lines",
-        "totalQty": "Total Qty",
+        "plate": "Plate",
+        "neededFrom": "Needed from",
+        "mechanic": "Mechanic",
+        "progress": "Open / lines",
         "opened": "Opened",
         "status": "Status"
       }

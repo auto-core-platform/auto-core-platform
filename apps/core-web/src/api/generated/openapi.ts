@@ -13625,6 +13625,10 @@ export interface components {
             reportedIssue?: string | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            mechanic_id?: string | null;
+            /** @description Assigned mechanic name; only set on list rows (AUT-2049). */
+            mechanic_name?: string | null;
+            scheduled_start_at?: string | null;
             callback_phone?: string | null;
             approval_limit_cents?: number | null;
             staging_location_id?: string | null;

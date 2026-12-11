@@ -316,10 +316,72 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     // WO-2026-0004 has one STAGED line (qty 2) and one PENDING_PICK line (qty 2): only the open one counts.
     const row = page.getByRole('row').filter({ hasText: 'WO-2026-0004' });
     await expect(row).toHaveCount(1);
+    // Progress is open / pickable lines (1 / 2), never a quantity summed over different parts (AUT-2049).
     const cells = row.getByRole('cell');
-    await expect(cells.nth(3)).toHaveText('1');
-    await expect(cells.nth(4)).toHaveText('2');
+    await expect(cells.nth(6)).toHaveText('1 / 2');
+    await expect(page.getByRole('columnheader', { name: 'Gesamtmenge' })).toHaveCount(0);
     await testInfo.attach('pick-queue-open-line-counts-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-2049: urgency order, plate, start and mechanic visible.
+  test('sorts by urgency and shows plate, start and mechanic at desktop width', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const open = (id: string) => pickTask([pickPart(`l-${id}`, `OPEN-${id}`, 'PENDING_PICK')]);
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-newest', order_number: 'WO-2026-0005', status: 'INTAKE', tasks: open('n'),
+        createdAt: '2026-06-03T08:00:00.000Z', scheduled_start_at: null,
+      }),
+      createMockWorkshopOrder({
+        id: 'ws-late', order_number: 'WO-2026-0004', status: 'INTAKE', tasks: open('l'),
+        createdAt: '2026-06-02T08:00:00.000Z', scheduled_start_at: '2026-06-12T09:00:00.000Z',
+      }),
+      createMockWorkshopOrder({
+        id: 'ws-soon', order_number: 'WO-2026-0003', status: 'INTAKE', tasks: open('s'),
+        createdAt: '2026-06-01T08:00:00.000Z', scheduled_start_at: '2026-06-10T07:30:00.000Z',
+        mechanic_name: 'Max Mechaniker',
+        vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-12345A' },
+      }),
+      createMockWorkshopOrder({
+        id: 'ws-running', order_number: 'WO-2026-0002', status: 'IN_PROGRESS', tasks: open('r'),
+        createdAt: '2026-06-04T08:00:00.000Z', scheduled_start_at: '2026-06-20T09:00:00.000Z',
+      }),
+    ]);
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+
+    for (const name of [PICK.queue.columns.plate, PICK.queue.columns.neededFrom, PICK.queue.columns.mechanic]) {
+      await expect(page.getByRole('columnheader', { name })).toBeVisible();
+    }
+    const orderNumbers = page.locator('[data-table-row="true"], tbody tr').locator('td:first-child');
+    await expect(orderNumbers).toHaveText(['WO-2026-0002', 'WO-2026-0003', 'WO-2026-0004', 'WO-2026-0005']);
+    const soonRow = page.getByRole('row').filter({ hasText: 'WO-2026-0003' });
+    await expect(soonRow.getByText('W-12345A', { exact: true })).toBeVisible();
+    await expect(soonRow.getByText('Max Mechaniker', { exact: true })).toBeVisible();
+    await testInfo.attach('pick-queue-urgency-order-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('shows plate, start and mechanic on the card at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-card', order_number: 'WO-2026-0003', status: 'INTAKE',
+        tasks: pickTask([pickPart('l-c', 'OPEN-C', 'PENDING_PICK')]),
+        scheduled_start_at: '2026-06-10T07:30:00.000Z', mechanic_name: 'Max Mechaniker',
+      }),
+    ]);
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    const card = page.locator('[data-table-row="true"]').first();
+    await expect(card.getByText('Max Mechaniker')).toBeVisible();
+    await testInfo.attach('pick-queue-columns-card-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

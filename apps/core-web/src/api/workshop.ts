@@ -33,7 +33,7 @@ import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { downloadPdfFromGetUrl, type PollPdfOptions } from '@/lib/async-pdf'
 import {
   getOpenPickPartLines,
-  getTotalRequiredQuantity,
+  comparePickUrgency,
   getWorkshopCustomerDisplayName,
   hasOpenPickQuantity,
 } from '@/features/workshop/pick-utils'
@@ -399,6 +399,7 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
     reportedIssue: order.reportedIssue ?? order.reported_issue ?? '',
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,
     mechanic_id: order.mechanic_id ?? order.mechanicId ?? null,
+    scheduled_start_at: order.scheduled_start_at ?? order.scheduledStartAt ?? null,
     bayId: order.bayId ?? order.bay_id ?? null,
     bay_id: order.bay_id ?? order.bayId ?? null,
     stagingLocationId: order.stagingLocationId ?? order.staging_location_id ?? null,
@@ -409,10 +410,6 @@ export function normalizeOrder(order: RawWorkshopOrder): WorkshopOrder {
 
 function countPickablePartLines(order: WorkshopOrder) {
   return getOpenPickPartLines(order).length
-}
-
-function totalPickablePartQuantity(order: WorkshopOrder) {
-  return getTotalRequiredQuantity(getOpenPickPartLines(order))
 }
 
 function comparePickListOrders(
@@ -445,13 +442,27 @@ function comparePickListOrders(
     return direction * (countPickablePartLines(left) - countPickablePartLines(right))
   }
 
-  if (sortField === 'requiredQty') {
-    return direction * (totalPickablePartQuantity(left) - totalPickablePartQuantity(right))
+  if (sortField === 'neededFrom') {
+    return direction * comparePickUrgency(left, right)
   }
 
-  const leftCreatedAt = Number(new Date(left.createdAt))
-  const rightCreatedAt = Number(new Date(right.createdAt))
-  return direction * (leftCreatedAt - rightCreatedAt)
+  if (sortField === 'mechanic') {
+    return direction * (left.mechanic_name ?? '').localeCompare(right.mechanic_name ?? '')
+  }
+
+  if (sortField === 'plate') {
+    return direction * (left.vehicle.plate ?? '').localeCompare(right.vehicle.plate ?? '')
+  }
+
+  if (sortField === 'pickProgress') {
+    return direction * (countPickablePartLines(left) - countPickablePartLines(right))
+  }
+
+  if (sortField === 'createdAt' || sortField === 'openedAt') {
+    return direction * (Number(new Date(left.createdAt)) - Number(new Date(right.createdAt)))
+  }
+
+  return comparePickUrgency(left, right)
 }
 
 async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {

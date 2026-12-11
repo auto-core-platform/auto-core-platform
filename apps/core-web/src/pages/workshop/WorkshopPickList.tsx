@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { formatDate, formatNumber } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { ArrowRight, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -15,8 +15,8 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
 import {
   getWorkshopCustomerDisplayName,
-  getOpenPickPartLines,
-  getTotalRequiredQuantity,
+  getPickNeededFrom,
+  getPickProgress,
 } from '@/features/workshop/pick-utils'
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -26,17 +26,12 @@ interface WorkshopPickQueueRow {
   orderNo: string
   customer: string
   vehicle: string
+  plate: string
+  mechanic: string
+  neededFrom: string | null
   openedAt: string
   status: WorkshopOrder['status']
-  partLines: number
-  requiredQty: number
-}
-
-function formatQuantity(value: number) {
-  return formatNumber(value, {
-    maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
-    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
-  })
+  pickProgress: { open: number; total: number }
 }
 
 export default function WorkshopPickList() {
@@ -51,16 +46,17 @@ export default function WorkshopPickList() {
   const rows = useMemo<WorkshopPickQueueRow[]>(() => {
     const source = responseData?.data ?? []
     return source.map((order) => {
-      const requiredPartLines = getOpenPickPartLines(order)
       return {
         id: order.id,
         orderNo: order.order_number ?? order.id,
         customer: getWorkshopCustomerDisplayName(order),
         vehicle: `${formatVehicleLabel(order.vehicle)}`,
+        plate: order.vehicle.plate ?? '',
+        mechanic: order.mechanic_name ?? '',
+        neededFrom: getPickNeededFrom(order),
         openedAt: formatDate(order.createdAt),
         status: order.status,
-        partLines: requiredPartLines.length,
-        requiredQty: getTotalRequiredQuantity(requiredPartLines),
+        pickProgress: getPickProgress(order),
       }
     })
   }, [responseData])
@@ -89,18 +85,41 @@ export default function WorkshopPickList() {
       ),
     },
     {
-      accessorKey: 'partLines',
+      accessorKey: 'plate',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.partLines')} />
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.plate')} />
       ),
-      cell: ({ row }) => <span className='tabular-nums'>{row.original.partLines}</span>,
+      cell: ({ row }) => row.original.plate || <span className='text-muted-foreground'>—</span>,
     },
     {
-      accessorKey: 'requiredQty',
+      accessorKey: 'neededFrom',
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.totalQty')} />
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.neededFrom')} />
       ),
-      cell: ({ row }) => <span className='tabular-nums'>{formatQuantity(row.original.requiredQty)}</span>,
+      cell: ({ row }) =>
+        row.original.neededFrom ? (
+          <span className='tabular-nums'>{formatDateTime(row.original.neededFrom)}</span>
+        ) : (
+          <span className='text-muted-foreground'>—</span>
+        ),
+    },
+    {
+      accessorKey: 'mechanic',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.mechanic')} />
+      ),
+      cell: ({ row }) => row.original.mechanic || <span className='text-muted-foreground'>—</span>,
+    },
+    {
+      accessorKey: 'pickProgress',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
+      ),
+      cell: ({ row }) => (
+        <span className='tabular-nums'>
+          {t('pick.queue.progressValue', row.original.pickProgress)}
+        </span>
+      ),
     },
     {
       accessorKey: 'openedAt',
