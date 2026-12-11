@@ -8,6 +8,8 @@ import {
   createMockCustomerDetailResponse,
   createMockWorkshopOrder,
 } from './utils/mock-factories'
+import { DE_COMMON } from './helpers/de-common'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { DE_STATUS } from './helpers/de-enums'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
@@ -796,34 +798,54 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
 })
 
 test.describe('AUT-2093: Reifenlager single search field', () => {
-  test('WHEN the list is shown THEN only the plate/VIN field searches, no toolbar Filtern field, and the plate filter survives reload', async ({ page }, testInfo) => {
+  test('WHEN G-482UA is searched THEN only the plate/VIN field exists, vehicleSearch=G-482UA is requested, one row shows, and reload keeps it', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
+    const flowErrors = trackFlowErrors(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
     )
-    await mockCursorList(page, { path: '/api/tyre-sets', rows: [mockTyreSet] })
+    const rows = [
+      { ...mockTyreSet, id: 'set-g', number: 'TS-000002', label: 'Winterräder G-482UA', vehiclePlate: 'G-482UA' },
+      { ...mockTyreSet, id: 'set-w', number: 'TS-000003', label: 'Sommerräder W-77', vehiclePlate: 'W-77' },
+    ]
+    const requests = await mockCursorList(page, {
+      path: '/api/tyre-sets',
+      rows,
+      filterRows: (all, params) => {
+        const search = params.get('vehicleSearch')
+        return search ? all.filter((row) => row.vehiclePlate.includes(search)) : all
+      },
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
     await page.setViewportSize({ width: 1280, height: 800 })
-    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?plate=G-482UA')
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
     await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByText('Sommerräder W-77').first()).toBeVisible()
 
     const plate = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
-    await expect(plate).toHaveValue('G-482UA')
-    await expect(page.getByPlaceholder(/Filtern/)).toHaveCount(0)
-    await expect(page.getByRole('searchbox')).toHaveCount(0)
+    await plate.fill('G-482UA')
+    await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
+    await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
+    expect(requests.list.some((url) => url.searchParams.get('vehicleSearch') === 'G-482UA')).toBe(true)
+    await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
 
     await page.reload()
     await waitForDeNamespace(page, 'inventory')
     await expect(page).toHaveURL(/plate=G-482UA/)
     await expect(plate).toHaveValue('G-482UA')
-    await expect(page.getByPlaceholder(/Filtern/)).toHaveCount(0)
+    await expect(page.getByText('Winterräder G-482UA').first()).toBeVisible()
+    await expect(page.getByText('Sommerräder W-77')).toHaveCount(0)
+    expect(requests.list.at(-1)?.searchParams.get('vehicleSearch')).toBe('G-482UA')
+    await expect(page.getByPlaceholder(DE_COMMON.dataTable.filterPlaceholder)).toHaveCount(0)
     await waitForRouteFade(page)
     await testInfo.attach('aut-2093-single-search-reload-1280-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    expect(flowErrors.consoleErrors).toEqual([])
+    expect(flowErrors.failedResponses).toEqual([])
   })
 })
 

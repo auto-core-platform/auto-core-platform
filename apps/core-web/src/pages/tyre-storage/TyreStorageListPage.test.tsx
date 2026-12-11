@@ -10,6 +10,7 @@ import * as locationsApi from '@/api/locations'
 import { fetchWithAuth } from '@/api/client'
 import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deCommon from '../../../../../locales/de/common.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import enInventory from '../../../../../locales/en/inventory.json'
 import TyreStorageListPage from './TyreStorageListPage'
@@ -99,11 +100,16 @@ describe('TyreStorageListPage', () => {
     })
   })
 
-  it('shows exactly one search field: the plate/VIN filter, no toolbar "Filtern…" search (AUT-2093)', () => {
+  it('shows exactly one search field and sends its value as search (AUT-2093)', async () => {
     renderPage()
-    expect(screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin)).toBeInTheDocument()
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
-    expect(screen.queryByPlaceholderText(/Filtern/)).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(deCommon.dataTable.filterPlaceholder)).not.toBeInTheDocument()
+    fireEvent.change(screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin), {
+      target: { value: 'G-482UA' },
+    })
+    await waitFor(() => {
+      const params = vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]
+      expect(params).toMatchObject({ search: 'G-482UA' })
+    })
   })
 
   it('renders list action buttons from the registry with data-action-id (AUT-706)', () => {
