@@ -12,6 +12,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { TYRE_SET_LIST_SORT_FIELDS } from '../tyre-set-list.sort.js';
 
 export class TyreSetListQueryDto {
   @ApiPropertyOptional()
@@ -69,9 +70,9 @@ export class TyreSetListQueryDto {
   @Max(100)
   pageSize?: number;
 
-  @ApiPropertyOptional({ enum: ['updatedAt'] })
+  @ApiPropertyOptional({ enum: TYRE_SET_LIST_SORT_FIELDS })
   @IsOptional()
-  @IsString()
+  @IsIn(TYRE_SET_LIST_SORT_FIELDS)
   sortField?: string;
 
   @ApiPropertyOptional({ enum: ['asc', 'desc'] })

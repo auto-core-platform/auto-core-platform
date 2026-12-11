@@ -54,6 +54,8 @@ export type TyreSetOffsetListParams = {
   dueTo?: string
   page?: number
   pageSize?: number
+  sortField?: string
+  sortDirection?: 'asc' | 'desc'
 }
 
 export function useTyreSets(
@@ -71,6 +73,10 @@ export function useTyreSets(
   if (params.dueTo) query.set('dueTo', params.dueTo)
   if (params.page) query.set('page', String(params.page))
   if (params.pageSize) query.set('pageSize', String(params.pageSize))
+  if (params.sortField) {
+    query.set('sortField', params.sortField)
+    query.set('sortDirection', params.sortDirection ?? 'asc')
+  }
   const scopeDigest = options?.scopeDigest
 
   return useQuery<TyreSetListResponse>({

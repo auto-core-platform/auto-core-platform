@@ -24973,7 +24973,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },
@@ -25141,7 +25149,15 @@
             "schema": {
               "type": "string",
               "enum": [
-                "updatedAt"
+                "updatedAt",
+                "label",
+                "number",
+                "customerName",
+                "vehiclePlate",
+                "season",
+                "status",
+                "binLabel",
+                "plannedSwapOn"
               ]
             }
           },

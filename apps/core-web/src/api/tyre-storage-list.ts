@@ -7,7 +7,7 @@ import { tyreSetSearchParam, tyreStorageKeys, useTyreSets, type TyreSet, type Ty
 const NO_TYRE_SETS: TyreSet[] = []
 
 /**
- * Cursor mode is only the default order (the list has no column sort on the server) of the full list; the due view
+ * Cursor mode is only the default order of the full list (the cursor API sorts by updatedAt only); the due view
  * and any sort keep the offset list.
  */
 export function isTyreSetCursorEligible(viewMode: 'all' | 'due', query: Pick<DataTableQueryParams, 'sortField'>): boolean {
