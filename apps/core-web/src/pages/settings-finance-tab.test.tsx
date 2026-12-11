@@ -41,6 +41,9 @@ vi.mock('@/api/useFinance', () => ({
   }),
 }))
 
+vi.mock('@/components/settings/inventory-count-four-eyes-settings', () => ({
+  InventoryCountFourEyesSettings: () => <div data-testid="inventory-count-four-eyes-settings" />,
+}))
 vi.mock('@/components/settings/split-invoicing-settings', () => ({
   SplitInvoicingSettings: () => <div data-testid="split-invoicing-settings" />,
 }))

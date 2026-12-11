@@ -39,6 +39,7 @@ export function toTyreSetListRowDto(row: TyreSetListRow): TyreSetResponseDto {
     status: row.status,
     storedSince: row.stored_since?.toISOString().slice(0, 10) ?? null,
     plannedSwapOn: row.planned_swap_on?.toISOString().slice(0, 10) ?? null,
+    swapRemindedAt: row.swap_reminded_at?.toISOString() ?? null,
     binLabel: row.bin_label,
     customerName: `${row.customer.first_name} ${row.customer.last_name}`,
     customerPhone: row.customer.phone,

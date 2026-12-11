@@ -145,6 +145,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   // AUT-1834: blank or over-long vendor name / account number (field_issues of VENDOR_VALIDATION_FAILED).
   'VENDOR_FIELD_BLANK',
   'VENDOR_FIELD_TOO_LONG',
+  // AUT-2167: revenue group create (blank/too long field issues, duplicate name).
+  'REVENUE_GROUP_VALIDATION_FAILED',
+  'REVENUE_GROUP_FIELD_BLANK',
+  'REVENUE_GROUP_FIELD_TOO_LONG',
+  'REVENUE_GROUP_NAME_TAKEN',
   // AUT-1946: blank or over-long quick-register vehicle/customer text (field_issues of WORKSHOP_REGISTER_VALIDATION_FAILED).
   'WORKSHOP_REGISTER_VALIDATION_FAILED',
   'WORKSHOP_REGISTER_FIELD_BLANK',
@@ -798,6 +803,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'INVENTORY_COUNT_POSTING_NO_VALUATION',
   // Completing a stocktake with lines nobody counted (AUT-2114).
   'INVENTORY_COUNT_UNCOUNTED_LINES',
+  // Four-eyes rule: the completer may not post a stocktake (AUT-2122).
+  'INVENTORY_COUNT_FOUR_EYES_REQUIRED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -873,6 +880,7 @@ export const CLIENT_SAFE_HTTP_ERROR_STRUCTURED_DETAIL_KEYS: Partial<
   ONLINE_BOOKING_CUSTOMER_CANDIDATES: ['candidates'],
   LEGAL_ENTITY_VALIDATION_FAILED: ['field_issues'],
   VENDOR_VALIDATION_FAILED: ['field_issues'],
+  REVENUE_GROUP_VALIDATION_FAILED: ['field_issues'],
 };
 
 /**

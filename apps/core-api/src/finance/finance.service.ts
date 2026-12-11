@@ -224,6 +224,13 @@ async function maybeAdvanceInvoiceSequence(
   );
 }
 
+/** Settings only the tenant owner may change. */
+const OWNER_ONLY_SETTINGS = [
+  'bank_reconciliation_enabled',
+  'split_invoicing_enabled',
+  'inventory_count_four_eyes',
+] as const;
+
 @Injectable()
 export class FinanceService {
   constructor(
@@ -257,10 +264,7 @@ export class FinanceService {
 
   async updateSettings(data: UpdateFinanceSettingsDto) {
     assertTenantAdmin(this.tenantContext);
-    if (
-      data.bank_reconciliation_enabled !== undefined ||
-      data.split_invoicing_enabled !== undefined
-    ) {
+    if (OWNER_ONLY_SETTINGS.some((key) => data[key] !== undefined)) {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();
@@ -342,15 +346,32 @@ export class FinanceService {
 
   async createRevenueGroup(data: CreateRevenueGroupDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    const created = await this.prisma.revenueGroup.create({
-      data: {
-        tenant_id: tenantId,
-        ...data,
-        tax_rate: new Prisma.Decimal(data.tax_rate),
-      },
-      include: REVENUE_GROUP_COUNTS,
+    const taken = () =>
+      new ConflictException({ code: 'REVENUE_GROUP_NAME_TAKEN' });
+    const existing = await this.prisma.revenueGroup.findFirst({
+      where: { tenant_id: tenantId, name: data.name },
+      select: { id: true },
     });
-    return toRevenueGroupResponse(created);
+    if (existing) throw taken();
+    try {
+      const created = await this.prisma.revenueGroup.create({
+        data: {
+          tenant_id: tenantId,
+          ...data,
+          tax_rate: new Prisma.Decimal(data.tax_rate),
+        },
+        include: REVENUE_GROUP_COUNTS,
+      });
+      return toRevenueGroupResponse(created);
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw taken();
+      }
+      throw error;
+    }
   }
 
   async updateRevenueGroup(id: number, data: UpdateRevenueGroupDto) {
@@ -387,9 +408,7 @@ export class FinanceService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
-        throw new ConflictException(
-          'A revenue group with this name already exists',
-        );
+        throw new ConflictException({ code: 'REVENUE_GROUP_NAME_TAKEN' });
       }
       throw error;
     }

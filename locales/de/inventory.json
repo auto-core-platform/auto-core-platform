@@ -455,6 +455,16 @@
         "LAST_EK": "Letzter EK",
         "MANUAL": "Manuell"
       },
+      "history": {
+        "title": "Verlauf",
+        "created": "Angelegt",
+        "opened": "Geöffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "cancelled": "Storniert",
+        "by": "von {{name}}",
+        "at": "am {{date}}"
+      },
       "cancelReason": "Grund der Stornierung"
     },
     "post": {
@@ -701,7 +711,7 @@
   "tyreStorage": {
     "list": {
       "title": "Reifenlager",
-      "description": "Kundenreifensätze, Lagerorte und saisonale Wechselplanung (nur manuelle Kontaktaufnahme).",
+      "description": "Kundenreifensätze, Lagerorte und saisonale Wechselplanung.",
       "filters": {
         "plateVin": "Suche",
         "searchPlateVin": "Kennz., Kunde, Fach …",
@@ -749,7 +759,38 @@
         },
         "appointment": "Termin {{date}}",
         "swapOn": "Wechsel {{date}}",
-        "empty": "Nichts fällig."
+        "empty": "Nichts fällig.",
+        "reminder": {
+          "selectAll": "Alle auswählen",
+          "selectRow": "{{label}} auswählen",
+          "selected_one": "{{count}} ausgewählt",
+          "selected_other": "{{count}} ausgewählt",
+          "send": "Erinnerung senden",
+          "tooMany": "Max. {{max}} pro Versand",
+          "remindedAt": "Erinnert am {{date}}",
+          "dialogTitle": "Erinnerung senden",
+          "hintLabel": "Hinweis zum Versand",
+          "consentNote": "Nur Kunden mit Einwilligung erhalten die Mail.",
+          "loading": "Vorschau wird erstellt…",
+          "previewError": "Vorschau nicht möglich.",
+          "summary_one": "{{count}} Kunde wird benachrichtigt.",
+          "summary_other": "{{count}} Kunden werden benachrichtigt.",
+          "skippedTitle": "Übersprungen ({{count}})",
+          "reasons": {
+            "NO_EMAIL": "Keine E-Mail-Adresse",
+            "NO_CONSENT": "Keine Einwilligung",
+            "NOT_AVAILABLE": "Nicht mehr eingelagert",
+            "SELLER_INCOMPLETE": "Betriebsdaten fehlen"
+          },
+          "sampleTitle": "Beispielnachricht",
+          "confirm": "Senden ({{count}})",
+          "sending": "Wird gesendet…",
+          "sendError": "Versand fehlgeschlagen.",
+          "done_one": "{{count}} Erinnerung versendet.",
+          "done_other": "{{count}} Erinnerungen versendet.",
+          "close": "Fertig",
+          "cancel": "Abbrechen"
+        }
       }
     },
     "detail": {

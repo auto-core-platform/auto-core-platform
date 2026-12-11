@@ -8,6 +8,7 @@ import { WorkshopOrderPdfController } from './workshop-order-pdf.controller.js';
 import { WorkshopOrderTasksController } from './workshop-order-tasks.controller.js';
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
+import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 import { WorkshopHolidayController } from './workshop-holidays.controller.js';
 import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
@@ -311,6 +312,7 @@ describe('WorkshopHolidayController', () => {
       providers: [
         { provide: WorkshopHolidayService, useValue: mockHolidayService },
         { provide: WorkshopCalendarImpactService, useValue: {} },
+        { provide: WorkshopSiteCopyService, useValue: {} },
       ],
     }).compile();
 
@@ -361,6 +363,7 @@ describe('WorkshopSettingsController', () => {
       controllers: [WorkshopSettingsController],
       providers: [
         { provide: WorkshopSettingsService, useValue: mockSettingsService },
+        { provide: WorkshopSiteCopyService, useValue: {} },
       ],
     }).compile();
 

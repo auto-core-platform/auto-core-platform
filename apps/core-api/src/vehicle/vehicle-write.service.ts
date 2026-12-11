@@ -59,7 +59,15 @@ export class VehicleWriteService {
     assertVehicleYear(dto.year);
     assertVehicleVin(dto.vin);
 
-    return buildVehicleCreatePayload(normalizedDto, tenantId);
+    const makeBrandId = await this.persistence.findMakeBrandId(
+      tenantId,
+      dto.make,
+    );
+
+    return {
+      ...buildVehicleCreatePayload(normalizedDto, tenantId),
+      make_brand_id: makeBrandId,
+    };
   }
 
   async prepareUpdate(
@@ -81,7 +89,14 @@ export class VehicleWriteService {
       assertVehicleVin(dto.vin);
     }
 
-    return buildVehicleUpdatePayload(existingVehicle, normalizedDto);
+    const payload = buildVehicleUpdatePayload(existingVehicle, normalizedDto);
+    if (dto.make === undefined) {
+      return payload;
+    }
+    return {
+      ...payload,
+      make_brand_id: await this.persistence.findMakeBrandId(tenantId, dto.make),
+    };
   }
 
   /**
