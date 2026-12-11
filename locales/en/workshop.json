@@ -601,6 +601,15 @@
       "show": "Show",
       "tooltip": "{{mechanic}} also on {{orders}} at the same time"
     },
+    "unassigned": {
+      "showAll": "Show all",
+      "region": "Not yet planned",
+      "title": "No bay ({{count}})",
+      "schedule": "Plan",
+      "scheduleFor": "Plan {{orderNumber}}",
+      "noMechanic": "No mechanic",
+      "noSlot": "No slot"
+    },
     "onlineRequest": {
       "region": "Online requests",
       "label": "Online request ({{name}})",
@@ -639,6 +648,8 @@
       "closedTitle": "Workshop closed",
       "closedDescription": "Adjust opening hours or holidays in Settings.",
       "closedDayDrop": "Workshop closed on {{date}}",
+      "bayOccupied": "Bay occupied by {{orderNumber}} on {{date}}, {{range}}",
+      "dragOccupied": "Occupied by {{orderNumber}}",
       "rescheduled": "{{orderNumber}} moved: {{target}}",
       "rescheduledNoNumber": "Moved: {{target}}",
       "undo": "Undo",
@@ -675,7 +686,14 @@
       "toastVehicleNotFound": "Vehicle not found. Please search.",
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
-      "toastCreateFailed": "Failed to create workshop order"
+      "toastCreateFailed": "Failed to create workshop order",
+      "appointmentType": "Appointment type",
+      "appointmentTypeNone": "Free-text appointment",
+      "appointmentTypeOption": "{{name}} ({{minutes}} min)",
+      "duration": "Duration",
+      "durationHours": "{{hours}} h",
+      "durationDay": "Full day",
+      "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Urgent",
@@ -698,6 +716,21 @@
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing"
+    },
+    "quickRegister": {
+      "open": "New customer / vehicle",
+      "title": "New customer with vehicle",
+      "save": "Create and select",
+      "cancel": "Cancel",
+      "created": "Customer and vehicle created.",
+      "duplicateTitle": "Already exists?"
+    },
+    "outsideHoursDialog": {
+      "title": "Outside workshop hours",
+      "message": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",
+      "closed": "closed",
+      "cancel": "Cancel",
+      "confirm": "Schedule anyway"
     }
   },
   "resumeWaitingTasks": {
@@ -769,6 +802,7 @@
       "noParts": "No pickable parts were found for this workshop order.",
       "notEligible": "This workshop order is not in a pick-eligible state.",
       "qtyInvalid": "Quantity for {{itemNo}} must be a whole number greater than or equal to zero.",
+      "qtyInvalidDecimal": "Quantity for {{itemNo}}: number ≥ 0, up to 3 decimals.",
       "notEligibleAnymore": "This workshop order is no longer eligible for picking.",
       "selectToteFirst": "Select a staging tote before confirming the pick.",
       "useAvailable": "Set to {{available}}",
@@ -827,7 +861,16 @@
         "mechanic": "Mechanic",
         "total": "Total (net)"
       },
-      "overdue": "Overdue"
+      "overdue": "Overdue",
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open",
+        "today": "Due today",
+        "waiting": "Waiting (parts/customer)",
+        "ready": "Done – not invoiced",
+        "all": "All"
+      },
+      "emptyFiltered": "No orders in this view."
     },
     "peek": {
       "titleFallback": "Workshop order",

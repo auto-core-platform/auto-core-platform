@@ -1,8 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setSingleKeyShortcutsEnabled } from '@/features/shortcuts/single-key-shortcuts-setting'
 import { PlannerDateNav } from './PlannerDateNav'
+
+function Probe() {
+  return <div data-testid="search">{useLocation().search}</div>
+}
 
 function renderNav(url = '/workshop/planner', viewMode: 'day' | 'week' = 'week') {
   const shiftAnchor = vi.fn()
@@ -16,6 +20,7 @@ function renderNav(url = '/workshop/planner', viewMode: 'day' | 'week' = 'week')
         shiftAnchor={shiftAnchor}
         setAnchorDate={setAnchorDate}
       />
+      <Probe />
     </MemoryRouter>,
   )
   return { shiftAnchor, setAnchorDate }
@@ -64,8 +69,8 @@ describe('PlannerDateNav shortcuts', () => {
     expect(setAnchorDate).not.toHaveBeenCalled()
   })
 
-  it('runs the Cmd+K link ?action=planner.previous with the day step', () => {
-    const { shiftAnchor } = renderNav('/workshop/planner?action=planner.previous', 'day')
-    expect(shiftAnchor).toHaveBeenCalledWith(-1)
+  it('runs the Cmd+K link ?action=planner.previous: one day back, action removed from the URL', () => {
+    renderNav('/workshop/planner?action=planner.previous', 'day')
+    expect(screen.getByTestId('search')).toHaveTextContent('?date=2026-08-24')
   })
 })

@@ -206,183 +206,65 @@ describe("useWorkshopPickList", () => {
     vi.clearAllMocks();
   });
 
-  it("loads all backend pages before applying pick eligibility filters", async () => {
-    vi.mocked(fetchWithAuth)
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          data: [
-            createWorkshopOrder({
-              id: "scheduled-order",
-              status: "SCHEDULED",
-              tasks: [],
-            }),
-          ],
-          meta: {
-            total: 101,
-            page: 1,
-            pageSize: 100,
-            pageCount: 2,
-          },
-        }),
-      )
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          data: [
-            createWorkshopOrder({
-              id: "eligible-order",
-              order_number: "WO-2026-0101",
-            }),
-          ],
-          meta: {
-            total: 101,
-            page: 2,
-            pageSize: 100,
-            pageCount: 2,
-          },
-        }),
-      );
-
-    const queryClient = createQueryClient();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-    );
-
-    const { result } = renderHook(
-      () => useWorkshopPickList({ page: 1, pageSize: 25, filters: [] }),
-      { wrapper },
-    );
-
-    await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
-    });
-
-    expect(fetchWithAuth).toHaveBeenCalledTimes(2);
-    expect(result.current.data?.data.map((order) => order.id)).toEqual([
-      "eligible-order",
-    ]);
-    expect(result.current.data?.meta.total).toBe(1);
-  });
-
-  // AUT-988: the pick-list sort counted free-text PART lines, so rows sorted by numbers they did not show.
-  it.each(["partLines", "pickProgress"])(
-    "sorts by %s using only catalog-backed PART lines",
-    async (sortField) => {
-      const partLine = (id: string, catalogItemId: string | null, qty: number) => ({
-        id,
-        type: "PART" as const,
-        catalogItemId,
-        itemNo: id,
-        description: id,
-        qty,
-        unitPrice: 10,
-      });
-      const withLines = (id: string, lineItems: ReturnType<typeof partLine>[]) =>
-        createWorkshopOrder({
-          id,
-          tasks: [
-            {
-              id: `${id}-task`,
-              title: "Service",
-              lineItemsVersion: 0,
-              status: "IN_PROGRESS",
-              done: false,
-              lineItems,
-            },
-          ],
-        });
-      vi.mocked(fetchWithAuth).mockResolvedValueOnce(
-        createJsonResponse({
-          data: [
-            withLines("mixed-order", [
-              partLine("catalog-a", "catalog-1", 1),
-              partLine("free-1", null, 5),
-              partLine("free-2", null, 5),
-              partLine("free-3", null, 5),
-            ]),
-            withLines("catalog-order", [
-              partLine("catalog-b", "catalog-2", 2),
-              partLine("catalog-c", "catalog-3", 2),
-            ]),
-          ],
-          meta: { total: 2, page: 1, pageSize: 100, pageCount: 1 },
-        }),
-      );
-
-      const queryClient = createQueryClient();
-      const wrapper = ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      );
-
-      const { result } = renderHook(
-        () =>
-          useWorkshopPickList({
-            page: 1,
-            pageSize: 25,
-            filters: [],
-            sortField,
-            sortDirection: "desc",
-          }),
-        { wrapper },
-      );
-
-      await waitFor(() => {
-        expect(result.current.isSuccess).toBe(true);
-      });
-
-      expect(result.current.data?.data.map((order) => order.id)).toEqual([
-        "catalog-order",
-        "mixed-order",
-      ]);
-    },
-  );
-
-  // AUT-2049: default order is urgency, not newest first.
-  it("sorts the pick list by urgency by default: running first, then earliest start, no start last", async () => {
-    const withPart = (id: string, overrides: Partial<WorkshopOrder>) =>
-      createWorkshopOrder({
-        id,
-        tasks: [
-          {
-            id: `${id}-task`,
-            title: "Service",
-            lineItemsVersion: 0,
-            status: "IN_PROGRESS",
-            done: false,
-            lineItems: [
-              { id: `${id}-l`, type: "PART" as const, catalogItemId: "c", itemNo: "P", description: "P", qty: 1, unitPrice: 1 },
-            ],
-          },
-        ],
-        ...overrides,
-      });
+  it("loads one page from the pick-list endpoint with a single request", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValueOnce(
       createJsonResponse({
-        data: [
-          withPart("no-start-new", { createdAt: "2026-04-20T00:00:00.000Z" }),
-          withPart("later", { scheduled_start_at: "2026-05-02T08:00:00.000Z", createdAt: "2026-04-19T00:00:00.000Z" }),
-          withPart("sooner", { scheduled_start_at: "2026-05-01T08:00:00.000Z", createdAt: "2026-04-21T00:00:00.000Z" }),
-          withPart("running", { status: "IN_PROGRESS", scheduled_start_at: "2026-05-09T08:00:00.000Z" }),
-        ],
-        meta: { total: 4, page: 1, pageSize: 100, pageCount: 1 },
+        data: [createWorkshopOrder({ id: "eligible-order", order_number: "WO-2026-0101" })],
+        meta: { total: 250, page: 3, pageSize: 25, pageCount: 10 },
       }),
     );
+
     const queryClient = createQueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
+
+    const { result } = renderHook(
+      () =>
+        useWorkshopPickList({
+          page: 3,
+          pageSize: 25,
+          search: "WO-2026",
+          sortField: "partLines",
+          sortDirection: "desc",
+          filters: [],
+        }),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1);
+    const url = String(vi.mocked(fetchWithAuth).mock.calls[0][0]);
+    expect(url.startsWith("/api/workshop/pick-list?")).toBe(true);
+    const params = new URL(url, "http://localhost").searchParams;
+    expect(params.get("page")).toBe("3");
+    expect(params.get("pageSize")).toBe("25");
+    expect(params.get("search")).toBe("WO-2026");
+    expect(params.get("sortField")).toBe("partLines");
+    expect(params.get("sortDirection")).toBe("desc");
+    expect(result.current.data?.data.map((order) => order.id)).toEqual(["eligible-order"]);
+    expect(result.current.data?.meta).toEqual({ total: 250, page: 3, pageSize: 25, pageCount: 10 });
+  });
+
+  it("surfaces an error when the pick-list request fails", async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({}, false, 500));
+    const queryClient = createQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
     const { result } = renderHook(
       () => useWorkshopPickList({ page: 1, pageSize: 25, filters: [] }),
       { wrapper },
     );
+
     await waitFor(() => {
-      expect(result.current.isSuccess).toBe(true);
+      expect(result.current.isError).toBe(true);
     });
-    expect(result.current.data?.data.map((order) => order.id)).toEqual([
-      "running",
-      "sooner",
-      "later",
-      "no-start-new",
-    ]);
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1);
   });
 
   it("surfaces backend error messages when creating workshop orders", async () => {

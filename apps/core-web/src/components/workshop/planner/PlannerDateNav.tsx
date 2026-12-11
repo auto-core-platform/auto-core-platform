@@ -3,11 +3,12 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
-import { formatLocalDate } from '@/features/workshop/planner/planner-time'
+import { addLocalDays, formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { plannerNavKeyAction } from '@/features/workshop/planner/planner-nav-keys'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createPlannerNavActions } from '@/features/actions/planner-nav-actions'
-import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { ACTION_DIALOG_SEARCH_PARAM } from '@/features/actions/use-action-dialog-param'
+import { useSearchParams } from 'react-router-dom'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { registerShortcutHelpEntries } from '@/features/shortcuts/shortcut-help-entries'
 import type { PlannerViewMode } from './PlannerViewToggle'
@@ -46,14 +47,35 @@ export function PlannerDateNav({ anchorDate, viewMode, timezone, shiftAnchor, se
     [t],
   )
 
-  // Cmd+K opens the planner with `?action=planner.today|previous|next`.
+  // Cmd+K opens the planner with `?action=planner.today|previous|next`: one URL write sets the date and drops the action.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const actionParam = searchParams.get(ACTION_DIALOG_SEARCH_PARAM)
   const navActions = React.useMemo(() => createPlannerNavActions(t), [t])
-  useActionParamDispatch((actionId) => {
-    const action = navActions.find((candidate) => candidate.id === actionId)
-    if (!action) return false
-    action.run({}, { today: goToday, page: (direction) => shiftAnchor(direction * step) })
-    return true
-  })
+  React.useEffect(() => {
+    const action = navActions.find((candidate) => candidate.id === actionParam)
+    if (!action) return
+    let target = anchorDate
+    action.run(
+      {},
+      {
+        today: () => {
+          target = formatLocalDate(new Date(), timezone)
+        },
+        page: (direction) => {
+          target = addLocalDays(anchorDate, direction * step)
+        },
+      },
+    )
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.delete(ACTION_DIALOG_SEARCH_PARAM)
+        next.set('date', target)
+        return next
+      },
+      { replace: true },
+    )
+  }, [actionParam, navActions, anchorDate, step, timezone, setSearchParams])
 
   return (
     <>

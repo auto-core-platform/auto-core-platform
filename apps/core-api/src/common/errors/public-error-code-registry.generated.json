@@ -3688,6 +3688,14 @@
         "endAt"
       ]
     },
+    "WORKSHOP_BAY_OCCUPIED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "startAt",
+        "endAt"
+      ]
+    },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
       "params": []
@@ -3810,6 +3818,13 @@
         "itemNo",
         "requested",
         "available"
+      ]
+    },
+    "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": {
+      "public": true,
+      "params": [
+        "itemNo",
+        "unit"
       ]
     },
     "WORKSHOP_PICK_SOURCE_BIN_MISSING": {

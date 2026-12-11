@@ -601,6 +601,15 @@
       "show": "Anzeigen",
       "tooltip": "{{mechanic}} gleichzeitig in {{orders}}"
     },
+    "unassigned": {
+      "showAll": "Alle anzeigen",
+      "region": "Noch nicht eingeplant",
+      "title": "Ohne Bühne ({{count}})",
+      "schedule": "Einplanen",
+      "scheduleFor": "{{orderNumber}} einplanen",
+      "noMechanic": "Kein Mechaniker",
+      "noSlot": "Kein Termin"
+    },
     "onlineRequest": {
       "region": "Online-Anfragen",
       "label": "Online-Anfrage ({{name}})",
@@ -639,6 +648,8 @@
       "closedTitle": "Werkstatt geschlossen",
       "closedDescription": "Öffnungszeiten oder Feiertage in den Einstellungen anpassen.",
       "closedDayDrop": "Werkstatt am {{date}} geschlossen",
+      "bayOccupied": "Bühne am {{date}} von {{range}} durch {{orderNumber}} belegt",
+      "dragOccupied": "Belegt durch {{orderNumber}}",
       "rescheduled": "{{orderNumber}} verschoben: {{target}}",
       "rescheduledNoNumber": "Verschoben: {{target}}",
       "undo": "Rückgängig",
@@ -675,7 +686,14 @@
       "toastVehicleNotFound": "Fahrzeug nicht gefunden. Bitte suchen.",
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
-      "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden"
+      "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
+      "appointmentType": "Terminart",
+      "appointmentTypeNone": "Freitext-Termin",
+      "appointmentTypeOption": "{{name}} ({{minutes}} min)",
+      "duration": "Dauer",
+      "durationHours": "{{hours}} h",
+      "durationDay": "Ganzer Tag",
+      "durationMinutes": "{{minutes}} min"
     },
     "tyre": {
       "urgent": "Dringend",
@@ -698,6 +716,21 @@
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss"
+    },
+    "quickRegister": {
+      "open": "Neuer Kunde / neues Fahrzeug",
+      "title": "Neuer Kunde mit Fahrzeug",
+      "save": "Anlegen und wählen",
+      "cancel": "Abbrechen",
+      "created": "Kunde und Fahrzeug angelegt.",
+      "duplicateTitle": "Bereits vorhanden?"
+    },
+    "outsideHoursDialog": {
+      "title": "Außerhalb der Öffnungszeiten",
+      "message": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
+      "closed": "geschlossen",
+      "cancel": "Abbrechen",
+      "confirm": "Trotzdem planen"
     }
   },
   "resumeWaitingTasks": {
@@ -769,6 +802,7 @@
       "noParts": "Keine kommissionierbaren Teile für diesen Auftrag.",
       "notEligible": "Dieser Auftrag ist nicht für Kommissionierung freigegeben.",
       "qtyInvalid": "Menge für {{itemNo}} muss eine ganze Zahl ≥ 0 sein.",
+      "qtyInvalidDecimal": "Menge für {{itemNo}}: Zahl ≥ 0, max. 3 Nachkommastellen.",
       "notEligibleAnymore": "Dieser Auftrag ist nicht mehr für Kommissionierung geeignet.",
       "selectToteFirst": "Vor der Bestätigung einen Bereitstellungsbehälter wählen.",
       "useAvailable": "Auf {{available}} setzen",
@@ -827,7 +861,16 @@
         "mechanic": "Mechaniker",
         "total": "Summe (netto)"
       },
-      "overdue": "Überfällig"
+      "overdue": "Überfällig",
+      "quickFilters": {
+        "label": "Statusfilter",
+        "open": "Offen",
+        "today": "Heute fällig",
+        "waiting": "Wartet (Teile/Kunde)",
+        "ready": "Fertig – nicht abgerechnet",
+        "all": "Alle"
+      },
+      "emptyFiltered": "Keine Aufträge in dieser Ansicht."
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",

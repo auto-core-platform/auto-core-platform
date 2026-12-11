@@ -14,6 +14,23 @@ import {
   createMockWorkshopOrder,
 } from './utils/mock-factories';
 
+/** Failing /api/workshop/ responses and page or console errors of the flow (other bootstrap calls are unmocked). */
+function collectWorkshopFlowErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+      errors.push(`console: ${message.text()}`);
+    }
+  });
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
+  page.on('response', (response) => {
+    if (response.url().includes('/api/workshop/') && response.status() >= 400) {
+      errors.push(`http ${response.status()}: ${response.url()}`);
+    }
+  });
+  return errors;
+}
+
 const LIVE_PICK_SKU = '06J-115-403-Q';
 const RUN_SEEDED_SMOKE_TESTS = process.env.E2E_LIVE_BACKEND === 'true';
 
@@ -93,11 +110,12 @@ const pickTask = (lineItems: unknown[]) => [
   { id: 'task-1', title: 'Service', done: false, status: 'NOT_STARTED', mechanicNotes: '', lineItems },
 ];
 
+/** AUT-2051: the API already filters to open pick quantity; the queue reads one page from `/pick-list`. */
 async function mockQueueOrders(page: Page, orders: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) });
   });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -106,15 +124,9 @@ async function mockQueueOrders(page: Page, orders: unknown[]) {
   });
 }
 
-/** One fully staged order plus one order with a staged and an open line. */
+/** The pick-list API drops the fully staged order; only the order with an open line is returned. */
 async function mockMixedQueue(page: Page) {
   await mockQueueOrders(page, [
-    createMockWorkshopOrder({
-      id: 'ws-done',
-      order_number: 'WO-2026-0003',
-      status: 'IN_PROGRESS',
-      tasks: pickTask([pickPart('l-done', 'BP-1014-ZF', 'STAGED')]),
-    }),
     createMockWorkshopOrder({
       id: 'ws-open',
       order_number: 'WO-2026-0004',
@@ -127,7 +139,12 @@ async function mockMixedQueue(page: Page) {
   ]);
 }
 
-async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty?: number) {
+async function mockPickQueueBaseRoutes(
+  page: Page,
+  orderId = 'ws-123',
+  pickedQty?: number,
+  lineOverrides: Record<string, unknown> = {},
+) {
   const mockedOrder = createMockWorkshopOrder({
     id: orderId,
     order_number: 'WO-2026-0099',
@@ -149,6 +166,7 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty
             qty: 2,
             unitPrice: 19.9,
             ...(pickedQty === undefined ? {} : { pickedQty }),
+            ...lineOverrides,
           },
         ],
       },
@@ -215,6 +233,7 @@ async function mockPickQueueBaseRoutes(page: Page, orderId = 'ws-123', pickedQty
       body: JSON.stringify(createMockListResponse([mockedOrder])),
     });
   });
+  await mockQueueOrders(page, [mockedOrder]);
 
   await page.route(new RegExp(`.*/api/workshop/orders/${orderId}(\\?.*)?$`), async (route) => {
     await route.fulfill({
@@ -362,7 +381,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(row.getByText('WO-2026-0099', { exact: true })).toBeVisible()
   })
 
-  test('hides fully picked orders from the queue at 375px', async ({ page }, testInfo) => {
+  test('lists the order with an open line in the queue at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await mockMixedQueue(page);
 
@@ -372,7 +391,6 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const rows = page.locator('[data-table-row="true"]');
     await expect(rows).toHaveCount(1);
     await expect(rows.first().getByText('WO-2026-0004', { exact: true })).toBeVisible();
-    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
     await testInfo.attach('pick-queue-only-open-orders-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -408,14 +426,11 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const flowErrors = trackFlowErrors(page);
     await page.setViewportSize({ width: 1280, height: 800 });
     const open = (id: string) => pickTask([pickPart(`l-${id}`, `OPEN-${id}`, 'PENDING_PICK')]);
+    // The pick-list API returns the urgency order (AUT-2051 sorts server-side; see workshop-pick-list.helpers.spec.ts).
     await mockQueueOrders(page, [
       createMockWorkshopOrder({
-        id: 'ws-newest', order_number: 'WO-2026-0005', status: 'INTAKE', tasks: open('n'),
-        createdAt: '2026-06-03T08:00:00.000Z', scheduled_start_at: null,
-      }),
-      createMockWorkshopOrder({
-        id: 'ws-late', order_number: 'WO-2026-0004', status: 'INTAKE', tasks: open('l'),
-        createdAt: '2026-06-02T08:00:00.000Z', scheduled_start_at: '2026-06-12T09:00:00.000Z',
+        id: 'ws-running', order_number: 'WO-2026-0002', status: 'IN_PROGRESS', tasks: open('r'),
+        createdAt: '2026-06-04T08:00:00.000Z', scheduled_start_at: '2026-06-20T09:00:00.000Z',
       }),
       createMockWorkshopOrder({
         id: 'ws-soon', order_number: 'WO-2026-0003', status: 'INTAKE', tasks: open('s'),
@@ -424,8 +439,12 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-12345A' },
       }),
       createMockWorkshopOrder({
-        id: 'ws-running', order_number: 'WO-2026-0002', status: 'IN_PROGRESS', tasks: open('r'),
-        createdAt: '2026-06-04T08:00:00.000Z', scheduled_start_at: '2026-06-20T09:00:00.000Z',
+        id: 'ws-late', order_number: 'WO-2026-0004', status: 'INTAKE', tasks: open('l'),
+        createdAt: '2026-06-02T08:00:00.000Z', scheduled_start_at: '2026-06-12T09:00:00.000Z',
+      }),
+      createMockWorkshopOrder({
+        id: 'ws-newest', order_number: 'WO-2026-0005', status: 'INTAKE', tasks: open('n'),
+        createdAt: '2026-06-03T08:00:00.000Z', scheduled_start_at: null,
       }),
     ]);
 
@@ -482,7 +501,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       await mockPickQueueBaseRoutes(page);
       await mockSettingsBootstrap(page);
       const searches: string[] = [];
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
         const search = new URL(route.request().url()).searchParams.get('search') ?? '';
         searches.push(search);
         const hit = search.toLowerCase() === term.toLowerCase();
@@ -545,22 +564,49 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await mockQueueOrders(page, [
-      createMockWorkshopOrder({
-        id: 'ws-done',
-        order_number: 'WO-2026-0003',
-        status: 'IN_PROGRESS',
-        tasks: pickTask([pickPart('l-done', 'BP-1014-ZF', 'CONSUMED')]),
-      }),
-    ]);
+    await mockQueueOrders(page, []);
 
     await page.goto('/workshop/pick-list');
     await page.waitForLoadState('networkidle');
 
     await expect(page.getByRole('heading', { name: PICK.queue.title, exact: true })).toBeVisible();
     await expect(page.locator('[data-table-row="true"]')).toHaveCount(0);
-    await expect(page.getByText('WO-2026-0003', { exact: true })).toHaveCount(0);
     await testInfo.attach('pick-queue-empty-all-picked-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-2051: one request per list page, none to the order list, search and sort reach the API.
+  test('loads the queue with one pick-list request per page at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = collectWorkshopFlowErrors(page);
+    await mockMixedQueue(page);
+    await mockSettingsBootstrap(page);
+    const pickListUrls: string[] = [];
+    const orderListUrls: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === '/api/workshop/pick-list') pickListUrls.push(url.search);
+      if (url.pathname === '/api/workshop/orders') orderListUrls.push(url.search);
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('[data-table-row="true"]')).toHaveCount(1);
+    expect(pickListUrls).toHaveLength(1);
+    expect(orderListUrls).toHaveLength(0);
+
+    await page.getByPlaceholder(PICK.queue.searchPlaceholder).fill('0004');
+    await expect.poll(() => pickListUrls.length).toBe(2);
+    await page.waitForLoadState('networkidle');
+    expect(new URLSearchParams(pickListUrls[1]).get('search')).toBe('0004');
+    expect(pickListUrls.every((query) => new URLSearchParams(query).get('pageSize') !== '100')).toBe(true);
+    expect(orderListUrls).toHaveLength(0);
+    // Any failing /api call or console error in the flow, and no error alert on the page.
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(flowErrors).toEqual([]);
+    await testInfo.attach('pick-queue-single-request-search-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -890,6 +936,102 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  // AUT-2057: litre/metre articles take decimal quantities with a comma; piece articles stay whole.
+  test('picks 4,5 l of a litre article and shows the unit at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        problems.push(`console: ${message.text()}`);
+      }
+    });
+    page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+    page.on('response', (response) => {
+      if (response.url().includes('/api/workshop/') && response.status() >= 400) {
+        problems.push(`http ${response.status()}: ${response.url()}`);
+      }
+    });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { qty: 4.5, unit: 'l' });
+    const requestBodies: Array<Record<string, unknown>> = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'T-1', movedLines: [] }),
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    const quantityInput = dialog.getByLabel(
+      PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
+    );
+    await expect(quantityInput).toHaveValue('4,5');
+    await expect(dialog.getByText(/Benötigt: 4,5 l/)).toBeVisible();
+    await quantityInput.fill('4,5');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await testInfo.attach('pick-drawer-litre-decimal-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await dialog
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+    await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+    expect(requestBodies[0]).toEqual({
+      destinationLocationId: 'loc-tote-001',
+      items: [{ workshopTaskLineItemId: 'line-1', quantity: 4.5 }],
+    });
+    expect(problems).toEqual([]);
+  });
+
+  test('rejects 0,5 for a piece article without calling the API at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { unit: 'pcs' });
+    let pickCalls = 0;
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        pickCalls += 1;
+        await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.waitForLoadState('networkidle');
+    await page.getByText(mockedOrder.order_number).first().click();
+
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await expect(dialog.getByText(/Benötigt: 2 Stk\./)).toBeVisible();
+    await dialog
+      .getByLabel(PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'))
+      .fill('0.5');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await dialog
+      .locator('[data-pick-drawer-header="true"]')
+      .getByRole('button', { name: PICK.drawer.confirm, exact: true })
+      .click();
+
+    const message = PICK.drawer.qtyInvalid.replace('{{itemNo}}', '06J-115-403-Q');
+    await expect(dialog.getByText(message)).toBeVisible();
+    expect(pickCalls).toBe(0);
+    await testInfo.attach('pick-drawer-piece-fraction-rejected-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('marks a line without stock as Fehlmenge before picking', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
@@ -957,7 +1099,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         ],
       };
       // Registered last, so these win over the base mocks.
-      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',

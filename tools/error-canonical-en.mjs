@@ -28,6 +28,7 @@ export const CANONICAL_EN_MESSAGES = {
     "This bay is held by an online request from {{customerName}}.",
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS:
     "This bay is held by an online request.",
+  WORKSHOP_BAY_OCCUPIED: "This bay is occupied by {{orderNumber}}.",
   CATALOG_ITEM_SKU_TAKEN: "This part number is already in use.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:

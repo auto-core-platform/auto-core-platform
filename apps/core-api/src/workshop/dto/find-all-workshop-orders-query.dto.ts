@@ -41,6 +41,15 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @IsOptional()
   @Matches(ESTIMATE_STATES_PATTERN)
   estimateStates?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'AUT-2034: `true` returns only orders with a task waiting for parts or for the customer.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  waitingTasks?: 'true';
 }
 
 export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {

@@ -20,6 +20,9 @@ import {
 } from '@nestjs/swagger';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { WorkshopAppointmentTypeAccessGuard } from './workshop-appointment-type-access.guard.js';
+import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
+import { WorkshopOrderResponseDto } from './dto/workshop-response.dto.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
@@ -30,6 +33,7 @@ import {
   UpdateWorkshopOrderDto,
   UndoWorkshopOrderNotesDto,
   WorkshopOrdersCappedCountQueryDto,
+  WorkshopPickListQueryDto,
 } from './dto/index.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import {
@@ -59,6 +63,7 @@ export class WorkshopOrdersController {
   ) {}
 
   @Post('orders')
+  @UseGuards(WorkshopAppointmentTypeAccessGuard)
   @RequireCapability('pickerl57a', { bodyFlag: 'createPickerlTask' })
   @ApiOperation({ operationId: 'WorkshopController_create' })
   @DryRunSupported()
@@ -109,6 +114,24 @@ export class WorkshopOrdersController {
       scheduledFrom: query.scheduledFrom,
       scheduledBefore: query.scheduledBefore,
       estimateStates: query.estimateStates,
+      waitingTasks: query.waitingTasks,
+    });
+  }
+
+  @Get('pick-list')
+  @ApiOperation({
+    operationId: 'WorkshopController_pickList',
+    summary:
+      'Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051)',
+  })
+  @ApiWorkshopPaginationQueries()
+  @ApiPaginatedResponse(WorkshopOrderResponseDto)
+  pickList(@Query() query: WorkshopPickListQueryDto) {
+    return this.intakeService.pickList({
+      search: query.search,
+      ...parsePaginationParams(query.page, query.pageSize),
+      sortField: query.sortField,
+      sortDirection: query.sortDirection,
     });
   }
 
