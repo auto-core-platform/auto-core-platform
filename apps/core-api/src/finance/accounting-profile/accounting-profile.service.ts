@@ -19,6 +19,7 @@ import {
   toProfilePatchInput,
 } from './accounting-profile-update-data.js';
 import { validateAccountingProfilePatch } from './accounting-profile.validation.js';
+import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
 
 @Injectable()
 export class AccountingProfileService {
@@ -149,7 +150,7 @@ export class AccountingProfileService {
 
   private async loadRevenueGroups(tenantId: string) {
     return this.prisma.revenueGroup.findMany({
-      where: { tenant_id: tenantId, is_active: true },
+      where: { tenant_id: tenantId, ...REVENUE_GROUPS_REQUIRING_MAPPING },
       orderBy: { id: 'asc' },
       select: {
         id: true,

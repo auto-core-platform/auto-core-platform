@@ -18,3 +18,11 @@ export function toRevenueGroupResponse(group: RevenueGroupWithCounts) {
     margin_rule_count: _count.marginRules,
   };
 }
+
+/**
+ * Groups that need an accounting mapping: active ones, plus deactivated ones that articles still use
+ * (those articles keep producing invoice lines with this category).
+ */
+export const REVENUE_GROUPS_REQUIRING_MAPPING = {
+  OR: [{ is_active: true }, { catalog_items: { some: {} } }],
+} satisfies Prisma.RevenueGroupWhereInput;

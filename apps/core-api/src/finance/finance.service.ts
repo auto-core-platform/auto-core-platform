@@ -369,7 +369,7 @@ export class FinanceService {
     }
     try {
       const updated = await this.prisma.revenueGroup.update({
-        where: { id: existing.id },
+        where: { id: existing.id, tenant_id: tenantId },
         data: {
           ...(data.name !== undefined ? { name: data.name.trim() } : {}),
           ...(data.account_number !== undefined

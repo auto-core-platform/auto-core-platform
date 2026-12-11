@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -141,10 +137,7 @@ describe('MarginRuleService', () => {
   describe('create', () => {
     it('creates a margin rule successfully with brand and revenue group', async () => {
       mockPrisma.brand.findFirst.mockResolvedValue({ id: 10, name: 'Bosch' });
-      mockPrisma.revenueGroup.findFirst.mockResolvedValue({
-        id: 20,
-        name: 'Spare Parts',
-      });
+      mockPrisma.revenueGroup.findFirst.mockResolvedValue({ id: 20, name: 'Spare Parts' });
 
       const createdRow = {
         id: 'rule-new',
@@ -293,26 +286,44 @@ describe('MarginRuleService', () => {
   });
 
   describe('update', () => {
-    it('only accepts an active revenue group unless the rule already uses it (AUT-2169)', async () => {
-      mockPrisma.marginRule.findFirst.mockResolvedValue({
-        id: 'rule-1',
-        tenant_id: 'tenant-1',
-        revenue_group_id: 20,
-        markup_percent: new Prisma.Decimal('35.00'),
-        use_supplier_rrp: false,
-      });
+    const existingRule = {
+      id: 'rule-1',
+      tenant_id: 'tenant-1',
+      revenue_group_id: 20,
+      markup_percent: new Prisma.Decimal('35.00'),
+      use_supplier_rrp: false,
+    };
+
+    it('rejects switching to a deactivated revenue group (AUT-2169)', async () => {
+      mockPrisma.marginRule.findFirst.mockResolvedValue(existingRule);
       mockPrisma.revenueGroup.findFirst.mockResolvedValue(null);
       await expect(
         service.update('rule-1', { revenue_group_id: 21 }),
-      ).rejects.toThrow('not found');
+      ).rejects.toBeInstanceOf(BadRequestException);
       expect(mockPrisma.revenueGroup.findFirst).toHaveBeenCalledWith({
         where: { id: 21, tenant_id: 'tenant-1', is_active: true },
         select: { id: true },
       });
-      mockPrisma.revenueGroup.findFirst.mockClear();
-      await service
-        .update('rule-1', { revenue_group_id: 20 })
-        .catch(() => undefined);
+    });
+
+    it('keeps the group a rule already uses even once it is deactivated (AUT-2169)', async () => {
+      mockPrisma.marginRule.findFirst.mockResolvedValue(existingRule);
+      mockPrisma.revenueGroup.findFirst.mockResolvedValue({ id: 20 });
+      mockPrisma.marginRule.update.mockResolvedValue({
+        ...existingRule,
+        name: 'Rule',
+        priority: 1,
+        brand_id: null,
+        brand: null,
+        revenue_group: { id: 20, name: 'Old' },
+        cost_min: null,
+        cost_max: null,
+        rounding: MarginRoundingStrategy.NONE,
+        is_active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await service.update('rule-1', { revenue_group_id: 20 });
       expect(mockPrisma.revenueGroup.findFirst).toHaveBeenCalledWith({
         where: { id: 20, tenant_id: 'tenant-1' },
         select: { id: true },
@@ -340,10 +351,7 @@ describe('MarginRuleService', () => {
         markup_percent: new Prisma.Decimal('35.00'),
         use_supplier_rrp: false,
       });
-      mockPrisma.brand.findFirst.mockResolvedValue({
-        id: 11,
-        name: 'Continental',
-      });
+      mockPrisma.brand.findFirst.mockResolvedValue({ id: 11, name: 'Continental' });
 
       const updatedRow = {
         id: 'rule-1',
@@ -428,9 +436,7 @@ describe('MarginRuleService', () => {
     it('throws NotFoundException if rule does not exist or belongs to another tenant', async () => {
       mockPrisma.marginRule.deleteMany.mockResolvedValue({ count: 0 });
 
-      await expect(service.delete('missing-rule')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.delete('missing-rule')).rejects.toThrow(NotFoundException);
     });
 
     it('throws ForbiddenException if non-admin (TECH) tries to delete', async () => {
@@ -440,9 +446,7 @@ describe('MarginRuleService', () => {
         role: 'TECH',
       });
 
-      await expect(service.delete('rule-1')).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(service.delete('rule-1')).rejects.toThrow(ForbiddenException);
     });
   });
 

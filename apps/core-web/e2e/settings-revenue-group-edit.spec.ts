@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockRevenueGroup } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
+import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 
 /** AUT-2169: revenue groups can be edited (name, account) and deactivated from the row actions. */
@@ -10,8 +11,8 @@ const rg = deSettings.revenueGroups
 const ROUTE = '/api/finance/revenue-groups'
 
 const seedGroups = () => [
-  createMockRevenueGroup({ id: 1, name: 'Ersatzteile 20%', account_number: '4000', is_default: true }),
-  createMockRevenueGroup({ id: 2, name: 'Parts / Goods 20%', account_number: '4000', is_default: false, catalog_item_count: 12, margin_rule_count: 2 }),
+  createMockRevenueGroup({ id: 1, name: 'Ersatzteile 20%', tax_rate: 20, account_number: '4000', is_default: true }),
+  createMockRevenueGroup({ id: 2, name: 'Parts / Goods 20%', tax_rate: 20, account_number: '4000', is_default: false, catalog_item_count: 12, margin_rule_count: 2 }),
 ]
 
 async function open(page: import('@playwright/test').Page, groups: ReturnType<typeof seedGroups>, patched: unknown[], failPatch = false) {
@@ -98,3 +99,48 @@ test('an inactive group is marked in the list and can be reactivated', async ({ 
   await testInfo.attach('revenue-group-reactivated-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+const margin = deSettings.marginRules
+
+const ruleUsing = (group: { id: number; name: string }) => ({
+  id: 'rule-1', tenant_id: 'tenant-1', name: 'Regel', priority: 10, brand_id: null, brand: null,
+  revenue_group_id: group.id, revenue_group: group, cost_min: null, cost_max: null, markup_percent: 30,
+  use_supplier_rrp: false, rounding: 'NONE', is_active: true,
+  createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+})
+
+async function openMarginRules(page: import('@playwright/test').Page, rules: unknown[]) {
+  await mockCommonSettingsApi(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(ROUTE), (route) => route.fulfill(json(seedGroups().map((g, i) => (i === 1 ? { ...g, is_active: false } : g)))))
+  await page.route(/\/api\/margin-rules(\/threshold)?(\?.*)?$/, (route) =>
+    route.fulfill(json(route.request().url().includes('threshold') ? { thresholdPercent: 10 } : rules)))
+  await new AutoCorePage(page, '').navigate('/settings/margin-rules')
+}
+
+for (const width of [375, 1280] as const) {
+  test.describe(`Margin rule picker without inactive groups at ${width}px (AUT-2169)`, () => {
+    test.use({ viewport: { width, height: 900 } })
+
+    test('a new rule cannot pick the deactivated group', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await openMarginRules(page, [])
+      await page.getByRole('button', { name: margin.createButton }).first().click()
+      await page.getByRole('combobox', { name: margin.form.revenueGroup }).click()
+      await expect(page.getByRole('option', { name: 'Ersatzteile 20%' })).toBeVisible()
+      await expect(page.getByRole('option', { name: 'Parts / Goods 20%' })).toHaveCount(0)
+      await testInfo.attach(`margin-rule-picker-without-inactive-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('a rule that already uses the group still shows it', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await openMarginRules(page, [ruleUsing({ id: 2, name: 'Parts / Goods 20%' })])
+      await expect(page.getByText('Parts / Goods 20%').first()).toBeVisible()
+      await page.getByRole('button', { name: margin.editAria.replace('{{name}}', 'Regel') }).first().click()
+      await expect(page.getByRole('combobox', { name: margin.form.revenueGroup })).toContainText('Parts / Goods 20%')
+      await testInfo.attach(`margin-rule-keeps-inactive-group-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+  })
+}

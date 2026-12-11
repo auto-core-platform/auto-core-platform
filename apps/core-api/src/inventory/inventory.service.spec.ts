@@ -40,6 +40,7 @@ describe('InventoryService', () => {
       create: jest.fn(),
     },
     brand: { findFirst: jest.fn() },
+    revenueGroup: { findFirst: jest.fn() },
     inventoryStock: { findMany: jest.fn() },
     siteMembership: { findMany: jest.fn() },
     inventoryTransaction: { groupBy: jest.fn() },
@@ -85,6 +86,21 @@ describe('InventoryService', () => {
       await expect(
         service.createItem({ ...base, unit: 'banane' }),
       ).rejects.toMatchObject({ response: { code: 'INVENTORY_UNIT_INVALID' } });
+    });
+  });
+
+  describe('createItem revenue group (AUT-2169)', () => {
+    const base = { sku: 'RG-1', name: 'Teil', cost_price: 1, retail_price: 2 };
+
+    it('rejects a deactivated or foreign revenue group', async () => {
+      mockPrismaService.revenueGroup.findFirst.mockResolvedValue(null);
+      await expect(
+        service.createItem({ ...base, revenue_group_id: 7 }),
+      ).rejects.toThrow('Revenue group with ID 7');
+      expect(mockPrismaService.revenueGroup.findFirst).toHaveBeenCalledWith({
+        where: { id: 7, tenant_id: 'tenant-1', is_active: true },
+      });
+      expect(mockPrismaService.catalogItem.create).not.toHaveBeenCalled();
     });
   });
 

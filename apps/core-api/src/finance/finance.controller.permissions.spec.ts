@@ -30,6 +30,7 @@ function guardFor(role: string, handler: Handler) {
 const proto = FinanceController.prototype;
 const writes: [string, Handler][] = [
   ['createRevenueGroup', proto.createRevenueGroup],
+  ['updateRevenueGroup', proto.updateRevenueGroup],
   ['updateSettings', proto.updateSettings],
   ['upsertCostBearerPayer', proto.upsertCostBearerPayer],
   ['deleteCostBearerPayer', proto.deleteCostBearerPayer],

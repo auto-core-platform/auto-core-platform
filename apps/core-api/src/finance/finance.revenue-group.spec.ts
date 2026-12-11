@@ -63,7 +63,7 @@ describe('FinanceService revenue groups (AUT-2169)', () => {
     );
     expect(prisma.revenueGroup.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 7 },
+        where: { id: 7, tenant_id: TENANT_ID },
         data: { account_number: '4010' },
       }),
     );
