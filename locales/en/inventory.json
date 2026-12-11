@@ -711,7 +711,7 @@
   "tyreStorage": {
     "list": {
       "title": "Tyre storage",
-      "description": "Customer tyre sets, storage locations, and seasonal swap planning (manual outreach only).",
+      "description": "Customer tyre sets, storage locations, and seasonal swap planning.",
       "filters": {
         "plateVin": "Search",
         "searchPlateVin": "Plate, customer, bin …",
@@ -759,7 +759,38 @@
         },
         "appointment": "Appt. {{date}}",
         "swapOn": "Swap {{date}}",
-        "empty": "Nothing due."
+        "empty": "Nothing due.",
+        "reminder": {
+          "selectAll": "Select all",
+          "selectRow": "Select {{label}}",
+          "selected_one": "{{count}} selected",
+          "selected_other": "{{count}} selected",
+          "send": "Send reminder",
+          "tooMany": "Max. {{max}} per send",
+          "remindedAt": "Reminded {{date}}",
+          "dialogTitle": "Send reminder",
+          "hintLabel": "Note on sending",
+          "consentNote": "Only customers with consent get the email.",
+          "loading": "Preparing preview…",
+          "previewError": "Preview not possible.",
+          "summary_one": "{{count}} customer will be notified.",
+          "summary_other": "{{count}} customers will be notified.",
+          "skippedTitle": "Skipped ({{count}})",
+          "reasons": {
+            "NO_EMAIL": "No email address",
+            "NO_CONSENT": "No consent",
+            "NOT_AVAILABLE": "No longer in storage",
+            "SELLER_INCOMPLETE": "Company details missing"
+          },
+          "sampleTitle": "Sample message",
+          "confirm": "Send ({{count}})",
+          "sending": "Sending…",
+          "sendError": "Sending failed.",
+          "done_one": "{{count}} reminder sent.",
+          "done_other": "{{count}} reminders sent.",
+          "close": "Done",
+          "cancel": "Cancel"
+        }
       }
     },
     "detail": {
