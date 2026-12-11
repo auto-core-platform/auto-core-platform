@@ -784,7 +784,7 @@ describe('Inventory count (e2e)', () => {
     }
     const created = await createCount({ scope: 'ITEM_LIST', itemIds });
     const opened = await act(created.id, 'open', 200);
-    const expected = ['W-1', 'W-2', 'W-4', 'W-5'];
+    const expected = ['W-2', 'W-4', 'W-1', 'W-5']; // A2 (W-2, W-4), A10, GEN
 
     expect(opened.lines.map((line) => line.sku)).toEqual(expected);
     for (let reload = 0; reload < 2; reload += 1) {
