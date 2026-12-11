@@ -67,8 +67,11 @@ export function useWorkshopOrderQuickFilter(
       const others = previous.filter((filter) => filter.id !== 'status' && !WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.id))
       return key === DEFAULT_WORKSHOP_ORDER_QUICK_FILTER ? others : [...others, { id: 'status', value: key }]
     })
-  const emptyState = (createAction: ReactNode) =>
-    active === 'all'
+  /** No empty state while the list failed: the table shows its error instead. */
+  const emptyState = (isError: boolean, createAction: ReactNode) =>
+    isError
+      ? undefined
+      : active === 'all'
       ? { message: t('orders.list.empty'), action: createAction }
       : { message: t('orders.list.emptyFiltered') }
   return { active, select, emptyState }

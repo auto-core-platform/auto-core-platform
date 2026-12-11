@@ -69,7 +69,8 @@ export default function WorkshopOrderList() {
         presentationLatencyRef={presentationLatencyRef}
         searchPlaceholder={t('orders.list.searchPlaceholder')}
         toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
-        emptyState={list.isError ? undefined : quick.emptyState(
+        emptyState={quick.emptyState(
+          list.isError,
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className='h-4 w-4 mr-2' />
             {t('orders.list.emptyAction')}
