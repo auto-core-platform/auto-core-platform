@@ -290,6 +290,9 @@ export const ENTITY_ACTION_IDS = {
   legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
   legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
   dashboardAddWidget: 'dashboard.addWidget',
+  plannerToday: 'planner.today',
+  plannerPrevious: 'planner.previous',
+  plannerNext: 'planner.next',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

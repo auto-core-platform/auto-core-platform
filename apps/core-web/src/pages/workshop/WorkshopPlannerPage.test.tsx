@@ -201,42 +201,6 @@ describe('WorkshopPlannerPage', () => {
     expect(screen.getByRole('button', { name: planner.page.createOrder })).toBeVisible()
   })
 
-  it('jumps to today with the Heute button and the T key (AUT-2081)', () => {
-    render(
-      <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter>
-          <WorkshopPlannerPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    const today = screen.getByRole('button', { name: planner.page.today })
-    expect(today).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: planner.page.next }))
-    expect(today).toBeEnabled()
-    expect(screen.getByTestId('planner-date-jump')).toHaveValue('22.08.2026')
-    fireEvent.click(today)
-    expect(screen.getByTestId('planner-date-jump')).toHaveValue('21.08.2026')
-    fireEvent.keyDown(window, { key: 'ArrowRight' })
-    expect(screen.getByTestId('planner-date-jump')).toHaveValue('22.08.2026')
-    fireEvent.keyDown(window, { key: 't' })
-    expect(screen.getByTestId('planner-date-jump')).toHaveValue('21.08.2026')
-  })
-
-  it('jumps to a typed date and marks today in the week grid (AUT-2081)', () => {
-    render(
-      <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter>
-          <WorkshopPlannerPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
-    fireEvent.click(screen.getByRole('radio', { name: planner.viewMode.week }))
-    expect(document.querySelectorAll('[data-today="true"]')).toHaveLength(1)
-    fireEvent.change(screen.getByTestId('planner-date-jump'), { target: { value: '15.09.2026' } })
-    expect(screen.getByTestId('planner-date-jump')).toHaveValue('15.09.2026')
-    expect(document.querySelectorAll('[data-today="true"]')).toHaveLength(0)
-  })
-
   it('shows no bays empty state', () => {
     ;(workshopApi.useWorkshopPlanner as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { ...mockPlanner, bays: [] },

@@ -245,6 +245,12 @@
         "label": "Open tyre preparation",
         "description": "Tyre jobs of the target day."
       },
+      "planner": {
+        "heading": "Workshop planner",
+        "today": { "label": "Planner: Today", "description": "Jump to today." },
+        "previous": { "label": "Planner: Previous", "description": "Back one day or week." },
+        "next": { "label": "Planner: Next", "description": "Forward one day or week." }
+      },
       "findFreeSlot": {
         "label": "Free slot 3 h",
         "description": "Find the next free 3-hour windows."

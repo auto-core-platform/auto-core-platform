@@ -276,3 +276,16 @@ describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
     }
   })
 })
+
+describe('palette entries of the planner header (AUT-2081)', () => {
+  it('WHEN the user types "Planer" THEN Heute, Zurück and Weiter open the planner with their action id', () => {
+    const found = getPaletteSections(context('OWNER'), 'Planer:').flatMap((section) => hrefs(section))
+    expect(found).toEqual(
+      expect.arrayContaining([
+        '/workshop/planner?action=planner.today',
+        '/workshop/planner?action=planner.previous',
+        '/workshop/planner?action=planner.next',
+      ]),
+    )
+  })
+})

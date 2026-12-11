@@ -1,22 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { plannerNavKeyAction } from './planner-nav-keys'
 
-function key(k: string, extra: Partial<KeyboardEvent> = {}, target: EventTarget | null = document.body) {
-  return { key: k, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, target, ...extra }
-}
-
 describe('plannerNavKeyAction', () => {
-  it('maps T to today and arrows to the step', () => {
-    expect(plannerNavKeyAction(key('t'), 7)).toBe('today')
-    expect(plannerNavKeyAction(key('T'), 7)).toBe('today')
-    expect(plannerNavKeyAction(key('ArrowLeft'), 7)).toBe(-7)
-    expect(plannerNavKeyAction(key('ArrowRight'), 1)).toBe(1)
+  it('maps t to today and arrows to the view step (1 day, 7 days)', () => {
+    expect(plannerNavKeyAction('t', 7, document.body)).toBe('today')
+    expect(plannerNavKeyAction('arrowleft', 7, document.body)).toBe(-7)
+    expect(plannerNavKeyAction('arrowright', 1, document.body)).toBe(1)
+    expect(plannerNavKeyAction('arrowleft', 1, document.body)).toBe(-1)
   })
 
-  it('ignores other keys, modifiers and typing targets', () => {
-    expect(plannerNavKeyAction(key('x'), 1)).toBeNull()
-    expect(plannerNavKeyAction(key('t', { metaKey: true }), 1)).toBeNull()
-    expect(plannerNavKeyAction(key('t', { defaultPrevented: true }), 1)).toBeNull()
-    expect(plannerNavKeyAction(key('t', {}, document.createElement('input')), 1)).toBeNull()
+  it('leaves arrows to a focused element and ignores other keys', () => {
+    expect(plannerNavKeyAction('arrowright', 7, document.createElement('div'))).toBeNull()
+    expect(plannerNavKeyAction('x', 1, document.body)).toBeNull()
   })
 })

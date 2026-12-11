@@ -1,18 +1,14 @@
-/** Planner paging shortcuts: `T` = today, arrows = previous / next period. Ignored while typing or with modifiers. */
+/** Planner paging keys of the shared shortcut dispatcher (receives lowercased keys): T = today, arrows page. */
 export type PlannerNavKeyAction = 'today' | number | null
 
-type KeyLike = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target' | 'defaultPrevented'>
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  return target.isContentEditable || target.closest('input, textarea, select, [role="dialog"], [role="listbox"], [role="menu"]') !== null
-}
-
-export function plannerNavKeyAction(event: KeyLike, step: number): PlannerNavKeyAction {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return null
-  if (isTypingTarget(event.target)) return null
-  if (event.key === 't' || event.key === 'T') return 'today'
-  if (event.key === 'ArrowLeft') return -step
-  if (event.key === 'ArrowRight') return step
+/**
+ * Arrow keys only page while nothing has focus: on a focused element (e.g. the sideways-scrolling week grid)
+ * they keep their native meaning.
+ */
+export function plannerNavKeyAction(key: string, step: number, target: EventTarget | null): PlannerNavKeyAction {
+  if (key === 't') return 'today'
+  if (target !== document.body) return null
+  if (key === 'arrowleft') return -step
+  if (key === 'arrowright') return step
   return null
 }
