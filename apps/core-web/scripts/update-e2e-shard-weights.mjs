@@ -16,26 +16,28 @@ const defaultWeightsPath = path.join(scriptDir, 'e2e-shard-weights.json')
 export function collectFileDurations(reports) {
   const seenTests = new Set()
   const secondsByFile = {}
-
-  function visitSuite(suite) {
-    for (const spec of suite.specs ?? []) {
-      const file = `e2e/${spec.file}`
+  for (const report of reports) {
+    for (const spec of listSpecs(report.suites ?? [])) {
       for (const test of spec.tests ?? []) {
-        const firstResult = test.results?.[0]
-        if (!firstResult || typeof firstResult.duration !== 'number') continue
-        const testKey = `${test.projectName}|${spec.id}`
-        if (seenTests.has(testKey)) continue
-        seenTests.add(testKey)
-        secondsByFile[file] = (secondsByFile[file] ?? 0) + firstResult.duration / 1000
+        addFirstResult(secondsByFile, seenTests, spec, test)
       }
     }
-    for (const child of suite.suites ?? []) visitSuite(child)
-  }
-
-  for (const report of reports) {
-    for (const suite of report.suites ?? []) visitSuite(suite)
   }
   return secondsByFile
+}
+
+/** All specs of a suite tree, nested describes included. */
+function listSpecs(suites) {
+  return suites.flatMap((suite) => [...(suite.specs ?? []), ...listSpecs(suite.suites ?? [])])
+}
+
+function addFirstResult(secondsByFile, seenTests, spec, test) {
+  const duration = test.results?.[0]?.duration
+  const testKey = `${test.projectName}|${spec.id}`
+  if (typeof duration !== 'number' || seenTests.has(testKey)) return
+  seenTests.add(testKey)
+  const file = `e2e/${spec.file}`
+  secondsByFile[file] = (secondsByFile[file] ?? 0) + duration / 1000
 }
 
 /**
