@@ -18226,6 +18226,7 @@ export interface components {
             completedAt?: string | null;
             postedAt?: string | null;
             cancelledAt?: string | null;
+            cancelReason?: string | null;
             createdAt: string;
             lineCount: number;
             countedLineCount: number;
@@ -18278,6 +18279,10 @@ export interface components {
             positionCount: number;
             /** @description Value of those differences at cost price. */
             totalValue: string;
+        };
+        CancelInventoryCountDto: {
+            /** @description Why the count is cancelled; kept on the count and in the audit trail. */
+            reason: string;
         };
         PlatformTenantOnboardingStepsDto: {
             adminInvited: boolean;
@@ -34526,7 +34531,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

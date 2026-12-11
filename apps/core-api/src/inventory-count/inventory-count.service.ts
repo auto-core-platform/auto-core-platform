@@ -438,7 +438,7 @@ export class InventoryCountService {
     return this.load(this.prisma, access, id);
   }
 
-  async cancel(id: string): Promise<InventoryCountResponseDto> {
+  async cancel(id: string, reason: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     await this.prisma.$transaction(async (tx) => {
       const count = await this.requireStatus(tx, access, id, [
@@ -454,11 +454,11 @@ export class InventoryCountService {
         tx,
         access,
         id,
-        [DRAFT, OPEN, COUNTING, COMPLETED],
+        [count.status],
         CANCELLED,
-        { cancelled_at: new Date() },
+        { cancelled_at: new Date(), cancel_reason: reason },
       );
-      await this.auditCount(tx, id, 'inventory_count.cancel', {});
+      await this.auditCount(tx, id, 'inventory_count.cancel', { reason });
     });
     return this.load(this.prisma, access, id);
   }

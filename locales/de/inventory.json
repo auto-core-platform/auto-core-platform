@@ -427,7 +427,8 @@
         "AVG": "Ø-EK",
         "LAST_EK": "Letzter EK",
         "MANUAL": "Manuell"
-      }
+      },
+      "cancelReason": "Grund der Stornierung"
     },
     "post": {
       "title": "Differenzen buchen",
@@ -465,8 +466,11 @@
     },
     "cancelConfirm": {
       "title": "Inventur abbrechen?",
-      "description": "Nicht gebuchte Zählungen entfallen.",
-      "confirm": "Inventur abbrechen"
+      "description": "Nicht gebuchte Zählungen entfallen. Der Grund wird gespeichert.",
+      "confirm": "Inventur abbrechen",
+      "reasonLabel": "Grund",
+      "reasonRequired": "Bitte einen Grund angeben.",
+      "back": "Zurück"
     }
   },
   "stockTransfers": {

@@ -23129,6 +23129,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -60758,6 +60768,10 @@
             "type": "string",
             "nullable": true
           },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           },
@@ -60924,6 +60938,19 @@
         "required": [
           "positionCount",
           "totalValue"
+        ]
+      },
+      "CancelInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the count is cancelled; kept on the count and in the audit trail."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "PlatformTenantOnboardingStepsDto": {
