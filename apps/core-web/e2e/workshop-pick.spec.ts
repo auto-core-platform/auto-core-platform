@@ -583,7 +583,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     // Only the deliberate pick-shortages 500 fails.
     expect(flowErrors.filter((entry) => !entry.includes('/api/workshop/pick-shortages') && !entry.includes('status of 500'))).toEqual([]);
 
-    await page.getByRole('button', { name: PICK.queue.columns.progress }).first().click();
+    await page.getByRole('button', { name: PICK.queue.columns.staging }).first().click();
     await page.getByRole('option', { name: PICK.queue.progress.state.partial }).click();
 
     const rows = page.locator('[data-table-row="true"]');
