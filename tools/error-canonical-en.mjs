@@ -189,6 +189,10 @@ export const CANONICAL_EN_MESSAGES = {
   CUSTOMER_EMAIL_TAKEN: 'This email already belongs to {{existingCustomerName}}.',
   CUSTOMER_NAME_REQUIRED:
     'Enter a name: last or first name, or the company name for companies.',
+  REVENUE_GROUP_VALIDATION_FAILED: 'Some fields are invalid.',
+  REVENUE_GROUP_FIELD_BLANK: 'The field must not be blank.',
+  REVENUE_GROUP_FIELD_TOO_LONG: 'The value is too long.',
+  REVENUE_GROUP_NAME_TAKEN: 'Name already taken.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   FISCAL_LOCK_DATE_MUST_BE_PAST:

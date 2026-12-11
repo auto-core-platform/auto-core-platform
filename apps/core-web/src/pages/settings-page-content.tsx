@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Box, ChevronDown, ChevronRight, Folder, Trash2 } from "lucide-react"
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { can } from "@/access/access"
@@ -10,10 +10,21 @@ import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
 import { LocationCreateCard } from "./location-create-card"
+import { LocationEditDialog } from "./location-edit-dialog"
+import { LocationTreeItem } from "./location-tree-item"
 import { useLocationTree, useDeleteLocation, type StorageLocation } from "@/api/locations"
 import { Button } from "@/components/ui/button"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Card, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
@@ -42,7 +53,6 @@ import { DataImportSettingsTab } from "@/components/settings/data-import/DataImp
 import { CustomFieldsSettingsTab } from "@/components/settings/CustomFieldsSettingsTab"
 import { TyreStorageSettingsTab } from "@/components/settings/TyreStorageSettingsTab"
 import { OnlineBookingSettingsTab } from "@/components/settings/OnlineBookingSettingsTab"
-import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/error-utils"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
@@ -56,93 +66,55 @@ import {
     SETTINGS_SECTION_META,
     type SettingsTab,
 } from "./settings-page-tabs"
+import { SettingsScopeNote } from "@/components/settings/settings-scope-note"
 import { SettingsOverview } from "@/components/settings/SettingsOverview"
 import { SettingsTabLoadingState } from "@/components/settings/settings-tab-shared"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { Breadcrumbs } from "@/components/navigation/Breadcrumbs"
 import { Empty, EmptyDescription } from "@/components/ui/empty"
 
-// Delete needs stock.location.manage; readers get no button.
-function LocationDeleteAction({ location, onDelete, canDelete }: { location: StorageLocation; onDelete: (id: string) => void; canDelete: boolean }) {
+// Editing and deleting need stock.location.manage; readers get no buttons.
+function LocationRowActions({ location, onDelete, onEdit }: { location: StorageLocation; onDelete: (id: string) => void; onEdit: (location: StorageLocation) => void }) {
     const { t } = useTranslation(['settings'])
-    if (!canDelete) return null
+    const [confirmOpen, setConfirmOpen] = React.useState(false)
     return (
-        <div className="ml-auto shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100">
+        <div className="ml-auto flex shrink-0 opacity-0 transition-opacity pointer-coarse:opacity-100 hover-capable:group-hover:opacity-100 focus-within:opacity-100">
             <Button
                 variant="ghost"
                 size="icon"
-                className="min-h-11 min-w-11 text-destructive hover:text-destructive/80 hover:bg-destructive/10"
+                className="min-h-11 min-w-11"
+                aria-label={t('storageLocations.editAria', { name: location.name, code: location.code })}
+                onClick={(e) => {
+                    e.stopPropagation()
+                    onEdit(location)
+                }}
+            >
+                <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="min-h-11 min-w-11 text-destructive hover:text-destructive/80"
                 aria-label={t('storageLocations.deleteAria', { name: location.name, code: location.code })}
                 onClick={(e) => {
                     e.stopPropagation()
-                    if (confirm(t('storageLocations.deleteConfirm', { name: location.name }))) {
-                        onDelete(location.id)
-                    }
+                    setConfirmOpen(true)
                 }}
             >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-4 w-4" />
             </Button>
-        </div>
-    )
-}
-
-// ─── Location Tree Item (reused from former LocationManagement) ────────────
-const LocationTreeItem = ({
-    location,
-    level = 0,
-    onDelete,
-    canDelete,
-}: {
-    location: StorageLocation;
-    level?: number;
-    onDelete: (id: string) => void;
-    canDelete: boolean;
-}) => {
-    const [expanded, setExpanded] = React.useState(true)
-    const hasChildren = location.children && location.children.length > 0
-
-    return (
-        <div className="select-none">
-            <div
-                className={cn(
-                    "flex items-center gap-2 p-2 hover:bg-muted rounded-md group",
-                    level > 0 && "ml-4 border-l-2 border-border"
-                )}
-            >
-                <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                    onClick={() => setExpanded(!expanded)}
-                    aria-expanded={hasChildren ? expanded : undefined}
-                >
-                    <span className="flex w-4 shrink-0 items-center gap-1 text-muted-foreground">
-                        {hasChildren && (
-                            expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />
-                        )}
-                    </span>
-
-                    {location.type === 'warehouse' ? <Folder className="h-4 w-4 shrink-0 text-info" /> :
-                        location.type === 'bin' ? <Box className="h-4 w-4 shrink-0 text-success" /> :
-                            <span className="mx-1 h-2 w-2 shrink-0 rounded-full bg-muted-foreground/40" />}
-
-                    <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 sm:flex-row sm:items-center sm:gap-2">
-                        <span className="max-w-full break-normal font-medium text-sm">{location.name}</span>
-                        <Badge variant="outline" className="h-5 shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors group-hover:text-foreground sm:ml-2">
-                            {location.code}
-                        </Badge>
-                    </span>
-                </button>
-
-                <LocationDeleteAction location={location} onDelete={onDelete} canDelete={canDelete} />
-            </div>
-
-            {expanded && hasChildren && (
-                <div className="ml-2">
-                    {location.children!.map(child => (
-                        <LocationTreeItem key={child.id} location={child} level={level + 1} onDelete={onDelete} canDelete={canDelete} />
-                    ))}
-                </div>
-            )}
+            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{t('storageLocations.deleteTitle')}</AlertDialogTitle>
+                        <AlertDialogDescription>{t('storageLocations.deleteConfirm', { name: location.name })}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>{t('storageLocations.cancel')}</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => onDelete(location.id)}>{t('storageLocations.deleteAction')}</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }
@@ -150,7 +122,9 @@ const LocationTreeItem = ({
 // ─── Storage Locations Tab Content ─────────────────────────────────────────
 function StorageLocationsTab() {
     const { t } = useTranslation(['settings', 'common'])
-    const { data: tree, isLoading, refetch } = useLocationTree()
+    const { data: tree, isLoading, refetch } = useLocationTree({ includeInactive: true })
+    const { data: activeTree } = useLocationTree()
+    const [editing, setEditing] = React.useState<StorageLocation | null>(null)
     const deleteMutation = useDeleteLocation()
     const canManage = can(useAccess(), 'stock.location.manage')
 
@@ -178,7 +152,11 @@ function StorageLocationsTab() {
                         ) : (
                             <div className="space-y-1">
                                 {tree?.map(loc => (
-                                    <LocationTreeItem key={loc.id} location={loc} onDelete={handleDelete} canDelete={canManage} />
+                                    <LocationTreeItem
+                                        key={loc.id}
+                                        location={loc}
+                                        renderActions={canManage ? row => <LocationRowActions location={row} onDelete={handleDelete} onEdit={setEditing} /> : undefined}
+                                    />
                                 ))}
                             </div>
                         )}
@@ -186,7 +164,8 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            {canManage ? <LocationCreateCard tree={tree} refetch={refetch} /> : null}
+            {canManage ? <LocationCreateCard tree={activeTree} refetch={refetch} /> : null}
+            {canManage ? <LocationEditDialog location={editing} tree={tree ?? []} onClose={() => setEditing(null)} /> : null}
         </div>
     )
 }
@@ -386,6 +365,7 @@ export default function SettingsPage() {
                 title={sectionTitle}
             />
 
+            <SettingsScopeNote section={activeSection} />
             <SettingsReadOnlyHint section={activeSection} />
 
             <SettingsSectionPanel

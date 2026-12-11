@@ -11,7 +11,7 @@ const NONE = 'none'
  * `null` = explicitly no group.
  */
 export function useRevenueGroupChoice(enabled: boolean, initial?: number | null) {
-  const groups = useRevenueGroups(enabled)
+  const groups = useRevenueGroups({ enabled })
   const [chosen, setChosen] = React.useState<number | null | undefined>(initial)
   const defaultId = groups.data?.find((group) => group.is_default)?.id
   return {

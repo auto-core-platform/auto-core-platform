@@ -1,5 +1,13 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { LocationType, type StorageLocation } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  LocationType,
+  type Prisma,
+  type StorageLocation,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   type LocationScope,
@@ -42,7 +50,7 @@ export async function createStorageLocation(
 }
 
 export async function updateStorageLocation(
-  prisma: PrismaService,
+  prisma: PrismaService | Prisma.TransactionClient,
   scope: LocationScope,
   id: string,
   data: {
@@ -50,13 +58,22 @@ export async function updateStorageLocation(
     code?: string;
     type?: LocationType;
     parentId?: string;
+    isActive?: boolean;
   },
 ) {
   const location = await prisma.storageLocation.findFirst({
-    where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
+    where: {
+      id,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+      deletedAt: null,
+    },
   });
   if (!location) {
     throw new NotFoundException('Location not found');
+  }
+  if (location.is_system) {
+    throw new ConflictException('System locations cannot be changed');
   }
 
   await validateLocationUpdatePayload(prisma, scope, id, data, location);
@@ -68,8 +85,12 @@ export async function updateStorageLocation(
       code: data.code,
       type: data.type,
       parent_id: data.parentId,
+      is_active: data.isActive,
     },
   });
+  if (data.isActive === false) {
+    await deactivateDescendants(prisma, scope, id);
+  }
 
   const updated = await prisma.storageLocation.findFirst({
     where: { id, tenant_id: scope.tenantId, site_id: scope.siteId },
@@ -80,37 +101,108 @@ export async function updateStorageLocation(
   return updated;
 }
 
-async function validateLocationUpdatePayload(
-  prisma: PrismaService,
+/** A deactivated location takes its sub-locations with it, so no active child hangs under an inactive parent. */
+async function deactivateDescendants(
+  prisma: PrismaService | Prisma.TransactionClient,
   scope: LocationScope,
   id: string,
-  data: {
-    name?: string;
-    code?: string;
-    type?: LocationType;
-    parentId?: string;
-  },
-  location: StorageLocation,
 ): Promise<void> {
-  if (data.code && data.code !== location.code) {
-    const existing = await prisma.storageLocation.findFirst({
+  let parentIds = [id];
+  while (parentIds.length > 0) {
+    const children = await prisma.storageLocation.findMany({
       where: {
         tenant_id: scope.tenantId,
         site_id: scope.siteId,
-        code: data.code,
+        parent_id: { in: parentIds },
       },
+      select: { id: true },
     });
-    if (existing) {
-      throw new BadRequestException('Code already in use at this site');
+    parentIds = children.map((child) => child.id);
+    if (parentIds.length > 0) {
+      await prisma.storageLocation.updateMany({
+        where: {
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+          id: { in: parentIds },
+        },
+        data: { is_active: false },
+      });
     }
   }
+}
 
-  if (data.type || data.parentId !== undefined) {
-    const type = data.type ?? location.type;
-    const parentId = data.parentId ?? location.parent_id;
-    if (parentId === id) {
-      throw new BadRequestException('Cannot set location as its own parent');
-    }
-    await validateLocationHierarchy(prisma, type, parentId, scope);
+type LocationUpdateData = {
+  name?: string;
+  code?: string;
+  type?: LocationType;
+  parentId?: string;
+  isActive?: boolean;
+};
+
+type LocationDb = PrismaService | Prisma.TransactionClient;
+
+async function assertCodeAvailable(
+  prisma: LocationDb,
+  scope: LocationScope,
+  code: string,
+): Promise<void> {
+  const existing = await prisma.storageLocation.findFirst({
+    where: { tenant_id: scope.tenantId, site_id: scope.siteId, code },
+  });
+  if (existing) {
+    throw new BadRequestException('Code already in use at this site');
+  }
+}
+
+async function assertHierarchyUpdate(
+  prisma: LocationDb,
+  scope: LocationScope,
+  id: string,
+  data: LocationUpdateData,
+  location: StorageLocation,
+): Promise<void> {
+  const typeChanged = data.type !== undefined && data.type !== location.type;
+  const parentChanged =
+    data.parentId !== undefined && data.parentId !== location.parent_id;
+  if (!typeChanged && !parentChanged) return;
+  const parentId = data.parentId ?? location.parent_id;
+  if (parentId === id) {
+    throw new BadRequestException('Cannot set location as its own parent');
+  }
+  await validateLocationHierarchy(
+    prisma,
+    data.type ?? location.type,
+    parentId,
+    scope,
+  );
+}
+
+async function validateLocationUpdatePayload(
+  prisma: LocationDb,
+  scope: LocationScope,
+  id: string,
+  data: LocationUpdateData,
+  location: StorageLocation,
+): Promise<void> {
+  if (data.code && data.code !== location.code) {
+    await assertCodeAvailable(prisma, scope, data.code);
+  }
+  if (data.isActive === true && !location.is_active && location.parent_id) {
+    await assertParentActive(prisma, scope, location.parent_id);
+  }
+  await assertHierarchyUpdate(prisma, scope, id, data, location);
+}
+
+async function assertParentActive(
+  prisma: PrismaService | Prisma.TransactionClient,
+  scope: LocationScope,
+  parentId: string,
+): Promise<void> {
+  const parent = await prisma.storageLocation.findFirst({
+    where: { id: parentId, tenant_id: scope.tenantId, site_id: scope.siteId },
+    select: { is_active: true },
+  });
+  if (parent && !parent.is_active) {
+    throw new BadRequestException('Activate the parent location first');
   }
 }

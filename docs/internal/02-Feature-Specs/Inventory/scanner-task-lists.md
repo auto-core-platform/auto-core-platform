@@ -22,7 +22,7 @@ Warehouse staff can start work from the autoscan home screen by selecting a good
 | Home-screen category | SOAP discovery call | Eligibility and selection |
 | --- | --- | --- |
 | Goods receipt | `GetArticleAcceptingContainerSummaries`, `Status=New` | New receivable purchase orders in the request site using the existing `SENT` mapping. Continue partly accepted orders through the existing goods-receipt flow (`Edited`). Keep `Finished` for completed history. Selection opens the same purchase order by its scanner number. |
-| Put-away | `GetArticleStoringContainerSummaries` | One row per purchase order with a positive remaining put-away quantity in the mapped receiving scope. Selection opens that order through `GetArticleStoringContainers`. This summary handler is missing in ACP. |
+| Put-away | `GetArticleStoringContainerSummaries` | One row per purchase order with a positive remaining put-away quantity in the mapped receiving scope. Selection opens that order through `GetArticleStoringContainers`. Implemented in AUT-2439; summary, detail and writes share one site, warehouse-root and receiving-bin scope. |
 | Stocktake | `GetInventoryAcquisitionSummaries` | Existing `OPEN` and `COUNTING` sessions for the mapped site and warehouse scope. Selection opens the count by its `IV-…` number. |
 | Workshop orders | `GetCustomerOrderSummaries`, `Type=ServiceOrder` | Existing eligible workshop orders with a pickable part flow. Selection uses the existing `W:` number and the linked user's workshop permission. |
 | Parts sales orders | `GetCustomerOrderSummaries`, `Type=PartSalesOrder` | Existing eligible parts sales orders. Selection uses the existing `S:` number and the linked user's sales permission. |

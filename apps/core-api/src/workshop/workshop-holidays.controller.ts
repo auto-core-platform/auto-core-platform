@@ -18,6 +18,10 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  CopyFromSiteDto,
+  CopyHolidaysFromSiteResponseDto,
+} from './dto/workshop-copy-from-site.dto.js';
+import {
   CreateWorkshopHolidayDto,
   ImportWorkshopHolidaysDto,
   ImportWorkshopHolidaysResponseDto,
@@ -32,6 +36,7 @@ import {
 } from './dto/workshop-calendar-impact.dto.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
+import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 
 @ApiTags('Workshop')
 @Controller('workshop/holidays')
@@ -39,6 +44,7 @@ export class WorkshopHolidayController {
   constructor(
     private readonly holidayService: WorkshopHolidayService,
     private readonly calendarImpactService: WorkshopCalendarImpactService,
+    private readonly siteCopyService: WorkshopSiteCopyService,
   ) {}
 
   @Get()
@@ -68,6 +74,14 @@ export class WorkshopHolidayController {
   @ApiOkResponse({ type: ImportWorkshopHolidaysResponseDto })
   importHolidays(@Body() dto: ImportWorkshopHolidaysDto) {
     return this.holidayService.importPublicHolidays(dto);
+  }
+
+  @Post('copy-from-site')
+  @HttpCode(200)
+  @ApiOperation({ operationId: 'WorkshopController_copyHolidaysFromSite' })
+  @ApiOkResponse({ type: CopyHolidaysFromSiteResponseDto })
+  copyHolidaysFromSite(@Body() dto: CopyFromSiteDto) {
+    return this.siteCopyService.copyHolidays(dto.sourceSiteId);
   }
 
   @Patch(':id')

@@ -9,7 +9,7 @@ import {
   createMockWorkshopOrder,
 } from './utils/mock-factories'
 import { DE_COMMON } from './helpers/de-common'
-import { trackFlowErrors } from './helpers/flow-errors'
+import { collectFlowErrors, trackFlowErrors } from './helpers/flow-errors'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { DE_STATUS } from './helpers/de-enums'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
@@ -291,6 +291,153 @@ test.describe('Reifenlager', () => {
         contentType: 'image/png',
       })
     }
+  })
+
+  test.describe('season-swap reminder from the due view (AUT-2100)', () => {
+    const reminder = DE_INVENTORY.tyreStorage.list.due.reminder
+
+    async function openDueView(page: Page, reminded: ReadonlySet<string> = new Set()) {
+      const dueRow = (id: string, plate: string, email: string | null) => ({
+        ...mockTyreSet,
+        id,
+        label: `Winterräder ${plate}`,
+        vehiclePlate: plate,
+        customerName: `Kunde ${plate}`,
+        customerEmail: email,
+        plannedSwapOn: '2026-12-05',
+        nextWorkshopOrder: null,
+        swapRemindedAt: reminded.has(id) ? '2026-12-11T09:00:00.000Z' : null,
+      })
+      await page.clock.setFixedTime(new Date('2026-12-11T09:00:00.000Z'))
+      for (const path of ['/api/inventory/locations', '/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+      }
+      await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+        route.fulfill({
+          json: {
+            data: [
+              dueRow('set-a', 'W-1A', 'a@example.test'),
+              dueRow('set-b', 'W-2B', 'b@example.test'),
+              dueRow('set-c', 'W-3C', null),
+            ],
+          },
+        }),
+      )
+      await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage?action=tyreSet.showDue')
+    }
+
+    for (const [width, height] of [[1280, 900], [375, 812]] as const) {
+      test(`previews, skips customers without consent and marks the sent sets at ${width}px`, async ({ page }, testInfo) => {
+        test.setTimeout(90_000)
+        const errors = collectFlowErrors(page)
+        await page.setViewportSize({ width, height })
+        const reminded = new Set<string>()
+        let sentIds: string[] = []
+        await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders/preview'), (route) =>
+          route.fulfill({
+            json: {
+              sendableIds: ['set-a'],
+              skipped: [{ tyreSetId: 'set-b', reason: 'NO_CONSENT' }],
+              sample: {
+                subject: 'Erinnerung: Reifenwechsel für Winterräder W-1A',
+                text: 'Sehr geehrte Damen und Herren,\n\nBuchen Sie Ihren Termin für den Reifenwechsel online: https://app.example.test/book/shop-ab12?type=t1',
+              },
+            },
+          }),
+        )
+        await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders'), async (route) => {
+          sentIds = (route.request().postDataJSON() as { tyreSetIds: string[] }).tyreSetIds
+          reminded.add('set-a')
+          await route.fulfill({
+            json: { sentIds: ['set-a'], skipped: [{ tyreSetId: 'set-b', reason: 'NO_CONSENT' }] },
+          })
+        })
+        await openDueView(page, reminded)
+
+        await page.getByRole('checkbox', { name: reminder.selectRow.replace('{{label}}', 'W-1A') }).click()
+        await page.getByRole('checkbox', { name: reminder.selectRow.replace('{{label}}', 'W-2B') }).click()
+        await expect(page.getByText('2 ausgewählt')).toBeVisible()
+        const sendButton = page.getByRole('button', { name: reminder.send })
+        const rowTarget = page.getByRole('checkbox', { name: reminder.selectRow.replace('{{label}}', 'W-1A') }).locator('xpath=..')
+        expect((await sendButton.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+        expect((await rowTarget.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+        expect((await rowTarget.boundingBox())?.width).toBeGreaterThanOrEqual(44)
+        await sendButton.click()
+
+        const dialog = page.getByRole('dialog')
+        await expect(dialog.getByText('1 Kunde wird benachrichtigt.')).toBeVisible()
+        await expect(dialog.getByText(reminder.reasons.NO_CONSENT)).toBeVisible()
+        await expect(dialog.getByText(/Buchen Sie Ihren Termin/)).toBeVisible()
+        await testInfo.attach(`tyre-reminder-preview-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '1') }).click()
+        await expect(dialog.getByText('1 Erinnerung versendet.')).toBeVisible()
+        expect(sentIds).toEqual(['set-a'])
+        await dialog.getByRole('button', { name: reminder.close }).click()
+
+        const sentRow = page.getByRole('listitem').filter({ hasText: 'W-1A' })
+        await expect(sentRow.getByText(/Erinnert am \d{2}\.\d{2}\.\d{4}/)).toBeVisible()
+        await expect(page.getByRole('listitem').filter({ hasText: 'W-2B' }).getByText(/Erinnert am/)).toHaveCount(0)
+        await expectNoPageScroll(page)
+        await testInfo.attach(`tyre-reminder-sent-marked-de-${width}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+        expect(errors).toEqual([])
+      })
+    }
+
+    test('shows the preview error and keeps sending disabled', async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders/preview'), (route) =>
+        route.fulfill({ status: 500, json: { message: 'boom' } }),
+      )
+      await openDueView(page)
+
+      await page.getByRole('checkbox', { name: reminder.selectRow.replace('{{label}}', 'W-1A') }).click()
+      await page.getByRole('button', { name: reminder.send }).click()
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText(reminder.previewError)).toBeVisible()
+      await expect(dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '0') })).toBeDisabled()
+      await testInfo.attach('tyre-reminder-preview-error-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('lists every customer as skipped when none has consent or an address', async ({ page }, testInfo) => {
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/reminders/preview'), (route) =>
+        route.fulfill({
+          json: {
+            sendableIds: [],
+            skipped: [
+              { tyreSetId: 'set-c', reason: 'NO_EMAIL' },
+              { tyreSetId: 'set-b', reason: 'NO_CONSENT' },
+              { tyreSetId: 'set-a', reason: 'NO_CONSENT' },
+            ],
+            sample: null,
+          },
+        }),
+      )
+      await openDueView(page)
+
+      await page.getByRole('checkbox', { name: reminder.selectAll }).click()
+      await page.getByRole('button', { name: reminder.send }).click()
+
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('0 Kunden werden benachrichtigt.')).toBeVisible()
+      await expect(dialog.getByText(reminder.reasons.NO_EMAIL)).toBeVisible()
+      await expect(dialog.getByText(reminder.reasons.NO_CONSENT)).toHaveCount(2)
+      await expect(dialog.getByRole('button', { name: reminder.confirm.replace('{{count}}', '0') })).toBeDisabled()
+      await testInfo.attach('tyre-reminder-all-skipped-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
   })
 
   test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {

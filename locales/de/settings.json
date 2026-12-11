@@ -196,6 +196,7 @@
       "defaultCheckbox": "Als Standard für neue Artikel setzen",
       "creating": "Wird angelegt…",
       "create": "Gruppe anlegen",
+      "accountInUse": "Wird auch von „{{name}}“ verwendet",
       "taxRateOther": "Anderer Satz …",
       "taxRateCustom": "Eigener Satz (%)",
       "taxRateConfirm": "Abweichenden Satz bestätigen",
@@ -301,7 +302,9 @@
       "created": "Lagerort angelegt",
       "createFailed": "Lagerort konnte nicht angelegt werden",
       "deleted": "Lagerort gelöscht",
-      "deleteFailed": "Lagerort konnte nicht gelöscht werden"
+      "deleteFailed": "Lagerort konnte nicht gelöscht werden",
+      "updated": "Lagerort gespeichert",
+      "updateFailed": "Lagerort konnte nicht gespeichert werden"
     },
     "series": {
       "toggle": "Als Serie anlegen",
@@ -315,7 +318,19 @@
         "tooMany": "Maximal {{max}} pro Serie",
         "missingPrefix": "Name und Code angeben"
       }
-    }
+    },
+    "edit": {
+      "title": "Lagerort bearbeiten",
+      "save": "Speichern",
+      "active": "Aktiv",
+      "activeHint": "Inaktive Orte erscheinen nicht in Auswahlen. Unterorte werden mit deaktiviert.",
+      "activeHintAria": "Hinweis zu Aktiv"
+    },
+    "editAria": "Lagerort {{name}} ({{code}}) bearbeiten",
+    "inactive": "Inaktiv",
+    "deleteTitle": "Lagerort löschen?",
+    "deleteAction": "Löschen",
+    "cancel": "Abbrechen"
   },
   "marginRules": {
     "createButton": "Margenregel",
@@ -2394,5 +2409,32 @@
         "RETRY_BUDGET_EXHAUSTED": "Alle Versuche verbraucht"
       }
     }
+  },
+  "scopeNote": {
+    "site": "Gilt für Standort:",
+    "tenant": "Gilt für alle Standorte",
+    "switchAria": "Standort wechseln",
+    "switchFailed": "Standort konnte nicht gewechselt werden"
+  },
+  "copyFromSite": {
+    "button": "Von Standort übernehmen",
+    "sourceLabel": "Quell-Standort",
+    "sourcePlaceholder": "Standort wählen",
+    "cancel": "Abbrechen",
+    "confirm": "Übernehmen",
+    "hours": {
+      "title": "Öffnungszeiten übernehmen",
+      "effect": "Slot-Größe und Wochenzeiten des gewählten Standorts ersetzen die Werte dieses Standorts."
+    },
+    "holidays": {
+      "title": "Feiertage übernehmen",
+      "effect": "Feiertage des gewählten Standorts werden ergänzt. Vorhandene Tage bleiben unverändert."
+    },
+    "toast": {
+      "hoursCopied": "Öffnungszeiten von {{site}} übernommen",
+      "holidaysCopied": "{{copied}} Feiertage von {{site}} übernommen ({{skipped}} übersprungen)",
+      "failed": "Übernahme fehlgeschlagen"
+    },
+    "hintLabel": "Hinweis zur Übernahme"
   }
 }

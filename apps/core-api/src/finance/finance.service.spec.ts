@@ -743,3 +743,96 @@ describe('FinanceService.updateSettings', () => {
     expect(touchingLockDate).toEqual(['20260130202423_add_finance_module']);
   });
 });
+
+describe('FinanceService.createRevenueGroup (AUT-2168)', () => {
+  function setup() {
+    const tx = {
+      revenueGroup: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: jest.fn().mockResolvedValue({ id: 6 }),
+      },
+    };
+    const { service, prisma } = createService();
+    (prisma as unknown as Record<string, unknown>).revenueGroup = {
+      findFirst: jest.fn().mockResolvedValue(null),
+    };
+    (prisma as unknown as Record<string, unknown>).$transaction = jest.fn(
+      async (fn: (c: typeof tx) => Promise<unknown>) => fn(tx),
+    );
+    return { service, tx };
+  }
+  const dto = { name: 'Teile 20', tax_rate: 20, account_number: '4010' };
+
+  it('clears the previous default in the same transaction when setting a new one', async () => {
+    const { service, tx } = setup();
+    await service.createRevenueGroup({ ...dto, is_default: true });
+    expect(tx.revenueGroup.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: TENANT_ID, is_default: true },
+      data: { is_default: false },
+    });
+    expect(tx.revenueGroup.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves existing defaults untouched for a non-default group', async () => {
+    const { service, tx } = setup();
+    await service.createRevenueGroup(dto);
+    expect(tx.revenueGroup.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
+  const dto = { name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
+
+  function build(revenueGroup: Record<string, jest.Mock>) {
+    const prisma = {
+      revenueGroup,
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({ revenueGroup }),
+    } as unknown as PrismaService;
+    const tenantContext = {
+      getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+    } as unknown as TenantContextService;
+    return new FinanceService(
+      prisma,
+      tenantContext,
+      {} as unknown as SiteContextService,
+    );
+  }
+
+  it('creates the group when the name is free in the tenant', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 1 });
+    const findFirst = jest.fn().mockResolvedValue(null);
+    await build({ findFirst, create }).createRevenueGroup(dto);
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: TENANT_ID, name: 'Werkstatt' },
+      }),
+    );
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a duplicate name with 409 REVENUE_GROUP_NAME_TAKEN', async () => {
+    const create = jest.fn();
+    const findFirst = jest.fn().mockResolvedValue({ id: 7 });
+    await expect(
+      build({ findFirst, create }).createRevenueGroup(dto),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'REVENUE_GROUP_NAME_TAKEN' },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('maps a racing P2002 to REVENUE_GROUP_NAME_TAKEN', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const create = jest.fn().mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('dup', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(
+      build({ findFirst, create }).createRevenueGroup(dto),
+    ).rejects.toMatchObject({ response: { code: 'REVENUE_GROUP_NAME_TAKEN' } });
+  });
+});

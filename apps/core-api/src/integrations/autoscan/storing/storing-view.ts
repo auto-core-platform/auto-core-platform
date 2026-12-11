@@ -27,3 +27,16 @@ export type StoringView = {
   vendorName: string;
   lines: StoringLineView[];
 };
+
+/** One row of the put-away task list: the contract's `ArticleStoringContainerSummary`. */
+export type StoringSummaryView = {
+  id: string;
+  number: string;
+  /** Earliest in-scope receipt, as the site-local date `YYYY-MM-DD`. */
+  date: string;
+  /** Net quantity stored so far, completed lines included; null when the lines' units differ. */
+  stored: Prisma.Decimal | null;
+  /** Net quantity received into the receiving bin; null when the lines' units differ. */
+  received: Prisma.Decimal | null;
+  unit: string;
+};

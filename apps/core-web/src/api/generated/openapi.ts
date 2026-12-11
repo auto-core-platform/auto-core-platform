@@ -2865,6 +2865,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/holidays/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyHolidaysFromSite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays/{id}": {
         parameters: {
             query?: never;
@@ -2891,6 +2907,22 @@ export interface paths {
         get: operations["WorkshopController_getSettings"];
         put: operations["WorkshopController_updateSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/settings/copy-from-site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyOpeningHoursFromSite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7594,6 +7626,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/due-for-swap/reminders/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview the season-swap reminder: who is sendable, who is skipped and why (AUT-2100) */
+        post: operations["TyreStorageController_previewSwapReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/due-for-swap/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mail the season-swap reminder with booking link to customers with consent (AUT-2100) */
+        post: operations["TyreStorageController_sendSwapReminders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/prepare": {
         parameters: {
             query?: never;
@@ -9311,6 +9377,7 @@ export interface components {
             /** @enum {string} */
             type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
             parent_id?: string | null;
+            is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
             _count?: components["schemas"]["LocationCountsDto"];
             /** Format: date-time */
@@ -9326,6 +9393,7 @@ export interface components {
             /** @enum {string} */
             type: "warehouse" | "aisle" | "shelf" | "bin" | "customer_storage" | "staging_tote" | "vehicle_lot" | "in_transit";
             parent_id?: string | null;
+            is_active: boolean;
             parent?: components["schemas"]["LocationParentResponseDto"];
             _count?: components["schemas"]["LocationCountsDto"];
             /** Format: date-time */
@@ -12873,6 +12941,14 @@ export interface components {
             skipped: number;
             yearFrom: number;
             yearTo: number;
+        };
+        CopyFromSiteDto: {
+            /** Format: uuid */
+            sourceSiteId: string;
+        };
+        CopyHolidaysFromSiteResponseDto: {
+            copied: number;
+            skipped: number;
         };
         UpdateWorkshopHolidayDto: {
             name?: string;
@@ -19390,6 +19466,11 @@ export interface components {
             status: components["schemas"]["TyreSetStatus"];
             storedSince?: string | null;
             plannedSwapOn?: string | null;
+            /**
+             * Format: date-time
+             * @description When the season-swap reminder was last mailed (AUT-2100).
+             */
+            swapRemindedAt?: string | null;
             binLabel?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
@@ -19407,6 +19488,29 @@ export interface components {
         };
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
+        };
+        TyreSwapReminderRequestDto: {
+            tyreSetIds: string[];
+        };
+        TyreSwapReminderSkippedDto: {
+            /** Format: uuid */
+            tyreSetId: string;
+            /** @enum {string} */
+            reason: "NO_EMAIL" | "NO_CONSENT" | "NOT_AVAILABLE" | "SELLER_INCOMPLETE";
+        };
+        TyreSwapReminderSampleDto: {
+            subject: string;
+            text: string;
+        };
+        TyreSwapReminderPreviewResponseDto: {
+            sendableIds: string[];
+            skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
+            /** @description The message of the first sendable set; null when none is. */
+            sample: components["schemas"]["TyreSwapReminderSampleDto"] | null;
+        };
+        TyreSwapReminderSendResponseDto: {
+            sentIds: string[];
+            skipped: components["schemas"]["TyreSwapReminderSkippedDto"][];
         };
         TyrePrepareItemDto: {
             workshopOrderId: string;
@@ -21413,7 +21517,9 @@ export interface operations {
     };
     LocationController_getTree: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21472,7 +21578,9 @@ export interface operations {
     };
     LocationController_findAll: {
         parameters: {
-            query?: never;
+            query?: {
+                includeInactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26728,6 +26836,29 @@ export interface operations {
             };
         };
     };
+    WorkshopController_copyHolidaysFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyHolidaysFromSiteResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_deleteHoliday: {
         parameters: {
             query?: never;
@@ -26801,6 +26932,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateWorkshopSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_copyOpeningHoursFromSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyFromSiteDto"];
             };
         };
         responses: {
@@ -35782,6 +35936,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TyreStorageController_previewSwapReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSwapReminderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSwapReminderPreviewResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_sendSwapReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyreSwapReminderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSwapReminderSendResponseDto"];
+                };
             };
         };
     };
