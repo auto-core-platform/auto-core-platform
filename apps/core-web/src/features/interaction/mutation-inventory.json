@@ -836,6 +836,13 @@
       "serverConfirmedReason": "Updating tyre settings enforces the tyre.settings.update permission and validates ranges (lead time 1-10, swap dates, due window) on the server."
     },
     {
+      "operationId": "tyreOutbound.change",
+      "owningHook": "useTyreOutboundChange",
+      "sourceFile": "api/tyre-outbound.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Assigning or removing the outgoing set is validated on the server: same tenant, site and vehicle, set in storage, booked order, and conflicts with other orders."
+    },
+    {
       "operationId": "tyreStorage.previewSwapReminders",
       "owningHook": "usePreviewTyreSwapReminders",
       "sourceFile": "api/tyre-storage.ts",

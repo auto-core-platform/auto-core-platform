@@ -85,6 +85,7 @@ beforeEach(() => {
     if (path.startsWith('/api/brands')) {
       return httpResponse(200, { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1 } })
     }
+    if (path.startsWith('/api/finance/revenue-groups')) return httpResponse(200, [])
     if (path.startsWith('/api/inventory/locations')) return httpResponse(200, [])
     if (path.startsWith('/api/inventory/price-operations')) return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
     if (init?.method === 'POST' && path === '/api/inventory') {
@@ -172,6 +173,7 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
   it('reopens a row whose response was lost with its entries and no field error', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
       if (init?.method === 'POST' && String(url) === '/api/inventory') throw new TypeError('Failed to fetch')
+      if (String(url).startsWith('/api/finance/revenue-groups')) return httpResponse(200, [])
       if (String(url).startsWith('/api/inventory/price-operations')) return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
       if (String(url).startsWith('/api/inventory/locations')) return httpResponse(200, [])
       if (String(url).startsWith('/api/inventory')) return httpResponse(200, { data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 1 } })
@@ -198,6 +200,7 @@ describe('InventoryList create behind a pending row (ADR-0036 R1)', () => {
       const path = String(url)
       if (init?.method === 'POST' && path === '/api/inventory') return httpResponse(409, { statusCode: 409, message: 'Conflict' })
       if (path.startsWith('/api/brands')) return httpResponse(200, { data: [{ id: 7, name: 'Bosch', isVehicleMake: false, isPartManufacturer: true }], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })
+      if (path.startsWith('/api/finance/revenue-groups')) return httpResponse(200, [])
       if (path.startsWith('/api/inventory/price-operations')) return httpResponse(200, { data: [], meta: { hasNextPage: false, nextCursor: null } })
       if (path.startsWith('/api/inventory/locations')) return httpResponse(200, [])
       if (path.startsWith('/api/inventory')) return httpResponse(200, { data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 1 } })

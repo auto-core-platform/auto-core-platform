@@ -33,7 +33,15 @@ const settings = {
   slot_minutes: 30,
   openingHours: openings,
 };
-const bays = [{ id: 'bay-1', name: 'Bay 1', sort_order: 0, is_active: true }];
+const bays = [
+  {
+    id: 'bay-1',
+    name: 'Bay 1',
+    kind: 'OTHER' as const,
+    sort_order: 0,
+    is_active: true,
+  },
+];
 const leave = {
   id: 'leave-1',
   start_on: new Date('2026-08-24T00:00:00.000Z'),
@@ -109,7 +117,15 @@ describe('workshop-planner.grid', () => {
           from: '2026-08-24T00:00:00.000Z',
           to: '2026-08-26T22:00:00.000Z',
         },
-        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 0, isActive: true }],
+        bays: [
+          {
+            id: 'bay-1',
+            name: 'Bay 1',
+            kind: 'OTHER',
+            sortOrder: 0,
+            isActive: true,
+          },
+        ],
         openings: expect.any(Array),
         holidays: [],
         employeesAway: [
