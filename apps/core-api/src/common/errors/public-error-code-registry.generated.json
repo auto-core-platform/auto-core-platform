@@ -3688,6 +3688,14 @@
         "endAt"
       ]
     },
+    "WORKSHOP_BAY_OCCUPIED": {
+      "public": true,
+      "params": [
+        "orderNumber",
+        "startAt",
+        "endAt"
+      ]
+    },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
       "public": true,
       "params": []

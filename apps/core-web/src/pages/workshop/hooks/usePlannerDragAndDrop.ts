@@ -25,7 +25,7 @@ export function usePlannerDragAndDrop(params: {
   performReschedule: (orderId: string, bayId: string, startIso: string, durationMs: number) => void
 }) {
   const [activeBookingId, setActiveBookingId] = React.useState<string | null>(null)
-  const { targetLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
+  const { targetLabel, blockedLabel, setTargetLabel, handleDragOver } = usePlannerDragTarget(params)
   const sensors = useDndSensors({ enableKeyboard: false })
 
   const activeBooking = activeBookingId
@@ -75,5 +75,5 @@ export function usePlannerDragAndDrop(params: {
     [params, setTargetLabel],
   )
 
-  return { sensors, activeBooking, targetLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
+  return { sensors, activeBooking, targetLabel, blockedLabel, handleDragStart, handleDragOver, handleDragCancel, handleDragEnd }
 }

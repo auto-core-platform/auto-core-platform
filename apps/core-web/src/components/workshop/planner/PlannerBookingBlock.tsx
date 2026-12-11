@@ -23,6 +23,8 @@ interface PlannerBookingBlockProps {
   /** Booked on a closed day or outside opening hours (AUT-2137). */
   isConflict?: boolean
   targetLabel?: string | null
+  /** Drag overlay only: the drop window is already taken by another order (AUT-2065). */
+  blockedLabel?: string | null
   week?: { date: string; timezone: string }
 }
 
@@ -238,12 +240,22 @@ function blockClassName(opts: {
   )
 }
 
-function DragTargetLabel({ label }: { label?: string | null }) {
+function DragTargetLabel({ label, blockedLabel }: { label?: string | null; blockedLabel?: string | null }) {
   if (!label) return null
   return (
-    <p data-testid="planner-drag-target" className="max-w-full truncate font-medium tabular-nums text-primary">
-      {label}
-    </p>
+    <>
+      <p
+        data-testid="planner-drag-target"
+        className={`max-w-full truncate font-medium tabular-nums ${blockedLabel ? 'text-destructive' : 'text-primary'}`}
+      >
+        {label}
+      </p>
+      {blockedLabel && (
+        <p data-testid="planner-drag-blocked" role="status" className="max-w-full truncate font-semibold text-destructive">
+          {blockedLabel}
+        </p>
+      )}
+    </>
   )
 }
 
@@ -253,6 +265,7 @@ export function PlannerBookingBlock({
   isDragging = false,
   isConflict = false,
   targetLabel,
+  blockedLabel,
   week,
 }: PlannerBookingBlockProps) {
   const navigate = useNavigate()
@@ -289,7 +302,7 @@ export function PlannerBookingBlock({
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} isMoving={isMoving} isMechanicAway={isMechanicAway} isConflict={isConflict} week={week} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />
-      <DragTargetLabel label={isDragging ? targetLabel : null} />
+      <DragTargetLabel label={isDragging ? targetLabel : null} blockedLabel={isDragging ? blockedLabel : null} />
     </button>
   )
 }

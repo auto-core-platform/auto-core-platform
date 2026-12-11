@@ -3,8 +3,9 @@ import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 
-export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
+export function usePlannerPendingReschedule(t: TFunction<'workshop'>, plannerTimezone: string) {
   const updateOrder = useUpdateWorkshopOrder()
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
 
@@ -24,7 +25,10 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
           scheduledEndAt: end.toISOString(),
         })
         .catch((error: unknown) => {
-          toast.error(getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')))
+          toast.error(
+            bayOccupiedMessage(error, t, plannerTimezone) ??
+              getPermissionAwareErrorMessage(error, t('planner.page.rescheduleFailed')),
+          )
         })
         .finally(() => {
           setPendingMoves((previous) => {
@@ -34,7 +38,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>) {
           })
         })
     },
-    [pendingMoves, t, updateOrder],
+    [pendingMoves, plannerTimezone, t, updateOrder],
   )
 
   return { pendingMoves, performReschedule }

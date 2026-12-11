@@ -21,6 +21,7 @@ import {
   findOccupyingHolds,
   WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
   WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+  WORKSHOP_BAY_OCCUPIED_CODE,
 } from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
@@ -422,9 +423,13 @@ export class WorkshopScheduleService {
         continue;
       }
       if (window.start < input.end && window.end > input.start) {
-        throw new ConflictException(
-          `Bay is already occupied by ${order.order_number}`,
-        );
+        throw new ConflictException({
+          message: `Bay is already occupied by ${order.order_number}`,
+          code: WORKSHOP_BAY_OCCUPIED_CODE,
+          orderNumber: order.order_number,
+          startAt: window.start.toISOString(),
+          endAt: window.end.toISOString(),
+        });
       }
     }
   }

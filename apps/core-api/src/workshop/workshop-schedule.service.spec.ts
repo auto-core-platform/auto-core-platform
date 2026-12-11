@@ -255,6 +255,36 @@ describe('WorkshopScheduleService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('AUT-2065: names the blocking order and its window with WORKSHOP_BAY_OCCUPIED', async () => {
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      {
+        id: 'wo-existing',
+        order_number: 'WO-2026-0001',
+        status: WorkshopOrderStatus.SCHEDULED,
+        scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
+        scheduled_end_at: new Date('2026-08-21T09:30:00.000Z'),
+      },
+    ]);
+
+    const error = await service
+      .assertCanBook({
+        status: WorkshopOrderStatus.SCHEDULED,
+        vehicleId: 'v-1',
+        bayId: 'bay-1',
+        scheduledStartAt: '2026-08-21T08:00:00.000Z',
+        scheduledEndAt: '2026-08-21T09:00:00.000Z',
+      })
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'WORKSHOP_BAY_OCCUPIED',
+      orderNumber: 'WO-2026-0001',
+      startAt: '2026-08-21T08:30:00.000Z',
+      endAt: '2026-08-21T09:30:00.000Z',
+    });
+  });
+
   it('rejects an inactive mechanic', async () => {
     mockPrisma.employee.findFirst.mockResolvedValue(null);
 

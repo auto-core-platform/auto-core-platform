@@ -22,7 +22,7 @@ describe('usePlannerPendingReschedule', () => {
     let resolve!: () => void
     mutateAsync.mockReturnValue(new Promise<void>((r) => { resolve = r }))
 
-    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, 'Europe/Vienna'))
 
     act(() => {
       result.current.performReschedule(
@@ -48,7 +48,7 @@ describe('usePlannerPendingReschedule', () => {
 
   it('ignores duplicate drops while pending', async () => {
     mutateAsync.mockReturnValue(new Promise(() => {}))
-    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, 'Europe/Vienna'))
 
     act(() => {
       result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
@@ -64,7 +64,7 @@ describe('usePlannerPendingReschedule', () => {
 
   it('toasts on failure', async () => {
     mutateAsync.mockRejectedValue(new Error('fail'))
-    const { result } = renderHook(() => usePlannerPendingReschedule(t))
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, 'Europe/Vienna'))
 
     await act(async () => {
       result.current.performReschedule('order-1', 'bay-1', '2026-08-21T11:00:00.000Z', 3_600_000)
@@ -73,5 +73,26 @@ describe('usePlannerPendingReschedule', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('planner.page.rescheduleFailed'),
     )
+  })
+
+  it('AUT-2065: names the blocking order and its window when the bay is occupied', async () => {
+    mutateAsync.mockRejectedValue({
+      status: 409,
+      data: {
+        code: 'WORKSHOP_BAY_OCCUPIED',
+        orderNumber: 'WO-2026-0001',
+        startAt: '2026-12-07T07:00:00.000Z',
+        endAt: '2026-12-07T09:00:00.000Z',
+      },
+    })
+    const tOccupied = ((key: string, options?: Record<string, string>) =>
+      key === 'planner.page.bayOccupied' ? `${options?.orderNumber} ${options?.range}` : key) as never
+    const { result } = renderHook(() => usePlannerPendingReschedule(tOccupied, 'Europe/Vienna'))
+
+    await act(async () => {
+      result.current.performReschedule('order-1', 'bay-1', '2026-12-07T07:00:00.000Z', 3_600_000)
+    })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('WO-2026-0001 08:00–10:00'))
   })
 })
