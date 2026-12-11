@@ -20191,6 +20191,18 @@ export interface components {
             metricCalculation?: "count" | "sum";
             metricField?: string;
         };
+        OnlineBookingRulesDto: {
+            /** @description Earliest bookable slot, hours from now */
+            minLeadHours: number;
+            /** @description Booking horizon in days */
+            maxDaysAhead: number;
+            /** @description Max online appointments per local day */
+            dailyOnlineCap: number;
+            /** @description Share of the day capacity online may use */
+            onlineSharePercent: number;
+            /** @description Lifetime of a verified request in hours */
+            holdTtlHours: number;
+        };
         OnlineBookingSettingsResponseDto: {
             enabled: boolean;
             /** @description Requests in HELD or PENDING_VERIFICATION; switching off closes them */
@@ -20199,11 +20211,18 @@ export interface components {
             siteId: string | null;
             /** @description False while no email can be sent (NOTIFICATION_EMAIL_MODE off): customers cannot receive the confirmation code */
             emailDeliveryAvailable: boolean;
+            /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
+            rules: components["schemas"]["OnlineBookingRulesDto"] | null;
         };
         UpdateOnlineBookingSettingsDto: {
             enabled?: boolean;
             /** @example werkstatt-wien */
             publicSlug?: string;
+            minLeadHours?: number;
+            maxDaysAhead?: number;
+            dailyOnlineCap?: number;
+            onlineSharePercent?: number;
+            holdTtlHours?: number;
         };
         WorkshopAppointmentTypeResponseDto: {
             id: string;
