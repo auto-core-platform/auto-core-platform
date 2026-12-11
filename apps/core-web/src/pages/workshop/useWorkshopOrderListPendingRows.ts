@@ -12,6 +12,7 @@ import {
   type WorkshopOrderListPendingRow,
 } from '@/components/workshop/workshop-order-intake-create'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
+import { workshopWaitingStates } from './workshop-order-waiting'
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { useRetainedQueryData } from '@/hooks/useRetainedQueryData'
 import { formatDate } from '@/lib/format'
@@ -38,6 +39,7 @@ export function useWorkshopOrderListRows(
       openedAt: formatDate(order.createdAt),
       status: order.status,
       estimateState: order.estimateState ?? null,
+      waitingStates: workshopWaitingStates(order),
     }))
   }, [visibleOrders])
   const pending = useWorkshopOrderListPendingRows(loadedRows, dataUpdatedAt, infinite)

@@ -4,6 +4,7 @@ import {
   PartsReservationStatus,
   Prisma,
   WorkshopOrderStatus,
+  WorkshopTaskStatus,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -158,7 +159,14 @@ export interface FindAllWorkshopOrdersParams {
   scheduledBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
+  /** AUT-2034: `true` keeps orders with a task waiting for parts or the customer. */
+  waitingTasks?: string;
 }
+
+const WAITING_TASK_STATUSES: WorkshopTaskStatus[] = [
+  WorkshopTaskStatus.WAITING_PARTS,
+  WorkshopTaskStatus.WAITING_CUSTOMER,
+];
 
 const WORKSHOP_ORDER_STATUS_VALUES = new Set<string>(
   Object.values(WorkshopOrderStatus),
@@ -274,6 +282,7 @@ export function buildWorkshopOrderListWhere(
     | 'scheduledFrom'
     | 'scheduledBefore'
     | 'estimateStates'
+    | 'waitingTasks'
   >,
 ): Prisma.WorkshopOrderWhereInput {
   const estimateStates = parseEstimateStates(params.estimateStates);
@@ -297,6 +306,16 @@ export function buildWorkshopOrderListWhere(
       : {}),
     ...buildScheduledStartFilter(params),
     ...estimateFilter,
+    ...(params.waitingTasks === 'true'
+      ? {
+          tasks: {
+            some: {
+              tenant_id: tenantId,
+              status: { in: WAITING_TASK_STATUSES },
+            },
+          },
+        }
+      : {}),
   };
 }
 

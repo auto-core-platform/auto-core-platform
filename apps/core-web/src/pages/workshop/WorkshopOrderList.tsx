@@ -15,6 +15,7 @@ import { WorkshopOrderPeekSheet } from '@/features/peek/WorkshopOrderPeekSheet'
 import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { useWorkshopOrderListRowBehaviour } from './useWorkshopOrderListRowBehaviour'
 import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
+import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './WorkshopOrderQuickFilters'
 import { useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
 
 export default function WorkshopOrderList() {
@@ -26,6 +27,7 @@ export default function WorkshopOrderList() {
   const presentationLatencyRef = useRef<number | null>(null)
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useWorkshopOrderListState(queryParams)
+  const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError, list.dataUpdatedAt, list.infinite)
   const columns = useWorkshopOrderListColumns(t, tCommon, rows.pendingActions)
@@ -64,15 +66,13 @@ export default function WorkshopOrderList() {
         isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
         presentationLatencyRef={presentationLatencyRef}
         searchPlaceholder={t('orders.list.searchPlaceholder')}
-        emptyState={list.isError ? undefined : {
-          message: t('orders.list.empty'),
-          action: (
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus className='h-4 w-4 mr-2' />
-              {t('orders.list.emptyAction')}
-            </Button>
-          ),
-        }}
+        toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />}
+        emptyState={list.isError ? undefined : quick.emptyState(
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className='h-4 w-4 mr-2' />
+            {t('orders.list.emptyAction')}
+          </Button>,
+        )}
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

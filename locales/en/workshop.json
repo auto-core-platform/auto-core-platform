@@ -798,7 +798,17 @@
         "estimate": "Estimate",
         "opened": "Opened",
         "status": "Status"
-      }
+      },
+      "quickFilters": {
+        "label": "Status filter",
+        "open": "Open",
+        "today": "Due today",
+        "waiting": "Waiting (parts/customer)",
+        "ready": "Done – not invoiced",
+        "all": "All"
+      },
+      "emptyFiltered": "No orders in this view.",
+      "emptyFilteredAction": "Show all"
     },
     "peek": {
       "titleFallback": "Workshop order",
