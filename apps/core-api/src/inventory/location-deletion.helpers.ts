@@ -30,12 +30,17 @@ export function assertCanDeleteLocationBasic(
     throw new ConflictException('System locations cannot be deleted');
   }
   if (location._count.children > 0) {
-    throw new BadRequestException(
-      'Cannot delete location with children. Delete children first.',
-    );
+    throw new BadRequestException({
+      code: 'LOCATION_HAS_CHILDREN',
+      message: 'Cannot delete location with children. Delete children first.',
+    });
   }
   if (location._count.stocks > 0) {
-    throw new BadRequestException('Cannot delete location containing stock.');
+    throw new BadRequestException({
+      code: 'LOCATION_HAS_STOCK',
+      message: 'Cannot delete location containing stock.',
+      stockCount: String(location._count.stocks),
+    });
   }
 }
 

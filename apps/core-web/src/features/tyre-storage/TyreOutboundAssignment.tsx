@@ -73,7 +73,7 @@ function TyreOutboundAssignmentForOrder({ orderId, sets }: Props) {
               size="sm"
               variant="outline"
               disabled={change.isPending}
-              action={createTyreOutboundRemoveAction(t)}
+              action={createTyreOutboundRemoveAction(t('tyreStorage.outbound.remove'))}
               record={{ orderId }}
               runContext={{ remove: () => run(null) }}
               access={access}

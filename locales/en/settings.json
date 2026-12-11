@@ -176,6 +176,12 @@
         "removed": "Payer removed",
         "removeFailed": "Could not remove payer"
       }
+    },
+    "inventoryFourEyes": {
+      "title": "Post stocktake",
+      "toggle": "Four-eyes principle",
+      "toggleHint": "Whoever completed a stocktake may not post it. A second person must post. Only the owner can change this.",
+      "ownerOnly": "Owner only"
     }
   },
   "revenueGroups": {
@@ -190,6 +196,7 @@
       "defaultCheckbox": "Set as default for new items",
       "creating": "Creating...",
       "create": "Create Group",
+      "accountInUse": "Also used by “{{name}}”",
       "taxRateOther": "Other rate…",
       "taxRateCustom": "Custom rate (%)",
       "taxRateConfirm": "Confirm non-standard rate",
@@ -2388,5 +2395,32 @@
         "RETRY_BUDGET_EXHAUSTED": "All attempts used"
       }
     }
+  },
+  "scopeNote": {
+    "site": "Applies to site:",
+    "tenant": "Applies to all sites",
+    "switchAria": "Switch site",
+    "switchFailed": "Could not switch site"
+  },
+  "copyFromSite": {
+    "button": "Copy from site",
+    "sourceLabel": "Source site",
+    "sourcePlaceholder": "Select site",
+    "cancel": "Cancel",
+    "confirm": "Copy",
+    "hours": {
+      "title": "Copy opening hours",
+      "effect": "Slot size and weekly hours of the selected site replace this site's values."
+    },
+    "holidays": {
+      "title": "Copy holidays",
+      "effect": "Holidays of the selected site are added. Existing days stay unchanged."
+    },
+    "toast": {
+      "hoursCopied": "Opening hours copied from {{site}}",
+      "holidaysCopied": "{{copied}} holidays copied from {{site}} ({{skipped}} skipped)",
+      "failed": "Copy failed"
+    },
+    "hintLabel": "About copying"
   }
 }

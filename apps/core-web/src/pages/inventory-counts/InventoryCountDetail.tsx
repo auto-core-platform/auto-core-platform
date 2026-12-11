@@ -28,6 +28,7 @@ import { can } from '@/access/access'
 import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, type LineFilter } from './inventory-count-logic'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
+import { InventoryCountHistory } from './InventoryCountHistory'
 import { InventoryCountCancelDialog } from './InventoryCountCancelDialog'
 import { InventoryCountLines } from './InventoryCountLines'
 import { InventoryCountPostDialog } from './InventoryCountPostDialog'
@@ -181,6 +182,7 @@ export default function InventoryCountDetail() {
   return (
     <div className="space-y-6">
       <CountHeader count={count} context={context} />
+      <InventoryCountHistory count={count} />
       <InventoryCountProgress count={count} />
       <LinesCard count={count} filter={lineFilter} onFilterChange={setLineFilter} />
       <InventoryCountCompleteDialog

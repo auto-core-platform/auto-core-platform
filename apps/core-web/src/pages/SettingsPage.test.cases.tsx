@@ -52,7 +52,7 @@ function renderSettingsRouter(initialEntry: string) {
 
 beforeEach(() => {
   accessState.role = 'ADMIN'
-  authSessionResult.data = {}
+  authSessionResult.data = { activeSiteId: 'site-graz' }
   authSessionResult.isLoading = false
 })
 

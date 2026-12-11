@@ -180,6 +180,24 @@ export function createTyreStorageListActions(
   ]
 }
 
+export type TyreReminderActionRecord = { selectedCount: number; maxCount: number }
+
+/** "Erinnerung senden" of the due view. It acts on the ticked sets, so it is not offered in Cmd+K. */
+export function createTyreSendReminderAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreReminderActionRecord, { openReminder: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetSendReminder,
+    kind: 'dialog',
+    label: t('tyreStorage.list.due.reminder.send'),
+    isAllowed: canWriteTyreSet,
+    isEnabled: (record) => record.selectedCount > 0 && record.selectedCount <= record.maxCount,
+    run: (_record, context) => {
+      context.openReminder()
+    },
+  }
+}
+
 export type TyreSwapActionRecord = { orderId: string; hasStoredSet: boolean }
 export type TyreSwapActionContext = {
   navigate: NavigateFunction
@@ -214,12 +232,12 @@ export type TyreOutboundRemoveContext = { remove: () => void }
 
 /** Removes the outgoing set assignment of a booked order (AUT-2440); same gate as assigning. */
 export function createTyreOutboundRemoveAction(
-  t: TFunction<'inventory'>,
+  label: string,
 ): EntityActionDefinition<{ orderId: string }, TyreOutboundRemoveContext> {
   return {
     id: ENTITY_ACTION_IDS.tyreSetOutboundRemove,
     kind: 'run',
-    label: t('tyreStorage.outbound.remove'),
+    label,
     isAllowed: (access) => can(access, 'tyre.set.check_out'),
     isEnabled: () => true,
     run: (_record, context) => {

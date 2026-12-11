@@ -143,6 +143,7 @@ export const ENTITY_ACTION_IDS = {
   tyreSetExportDueCsv: 'tyreSet.exportDueCsv',
   tyreSetShowAll: 'tyreSet.showAll',
   tyreSetShowDue: 'tyreSet.showDue',
+  tyreSetSendReminder: 'tyreSet.sendReminder',
   inventoryCountCreate: 'inventoryCount.create',
   inventoryCountOpen: 'inventoryCount.open',
   inventoryCountComplete: 'inventoryCount.complete',

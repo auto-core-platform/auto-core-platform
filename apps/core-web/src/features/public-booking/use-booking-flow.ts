@@ -3,6 +3,7 @@ import { fetchAltchaChallenge, submitBookingRequest, verifyBookingRequest } from
 import type { PublicBookingHold, PublicBookingProfile } from '@/api/public-online-booking'
 import { i18n } from '@/lib/i18n'
 import { solveAltcha } from './altcha-solver'
+import { preselectedBookingTypeId } from './booking-type-preselect'
 import { bookingErrorMessage, isSlotTaken } from './booking-errors'
 import { EMPTY_CONTACT, firstFormIssue, isValidCode } from './booking-validation'
 import type { ContactValues } from './booking-validation'
@@ -12,7 +13,7 @@ export type BookingStage = 'form' | 'code' | 'done'
 
 /** All state of the booking flow: type, slot, contact, then the emailed code, then the hold. */
 export function useBookingFlow(slug: string, profile: PublicBookingProfile) {
-  const [typeId, setTypeId] = useState<string | null>(null)
+  const [typeId, setTypeId] = useState<string | null>(() => preselectedBookingTypeId(window.location.search, profile))
   const [slotStart, setSlotStart] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [now, setNow] = useState(() => new Date())

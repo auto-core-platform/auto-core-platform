@@ -39,7 +39,7 @@ export async function transitionInventoryCount(
   countId: string,
   from: readonly Status[],
   to: Status,
-  data: Prisma.InventoryCountUpdateManyMutationInput = {},
+  data: Prisma.InventoryCountUncheckedUpdateManyInput = {},
 ): Promise<void> {
   const legal = from.filter((status) =>
     INVENTORY_COUNT_TRANSITIONS[status].includes(to),

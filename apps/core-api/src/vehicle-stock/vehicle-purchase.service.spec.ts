@@ -44,6 +44,8 @@ describe('VehiclePurchaseService', () => {
     financeSettings: { upsert: jest.Mock; update: jest.Mock };
     vendor: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock };
+    brand: { findFirst: jest.Mock };
+    vehicleMakeAlias: { findFirst: jest.Mock };
     vehicleParty: { findMany: jest.Mock };
     storageLocation: { findFirst: jest.Mock };
     vehicleLedgerEntry: { count: jest.Mock };
@@ -78,6 +80,8 @@ describe('VehiclePurchaseService', () => {
       },
       vendor: { findFirst: jest.fn() },
       customer: { findFirst: jest.fn() },
+      brand: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
       storageLocation: { findFirst: jest.fn() },
       vehicleLedgerEntry: { count: jest.fn() },
