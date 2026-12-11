@@ -452,16 +452,46 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2083-week-compact-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('AUT-2083: WHEN the desktop week and day grids scroll sideways THEN the bay column stays pinned', async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 1100, height: 812 })
-    await openLayout(page, 'day', overlapping)
+  test('AUT-2083: WHEN the 1024px week grid scrolls sideways and down THEN bay names and the day header stay on top', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 1024, height: 700 })
+    const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
+    await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
+    await page.addInitScript(() => {
+      window.localStorage.setItem('workshop-planner-view', 'week')
+      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+    })
+    await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+
     const scroller = page.locator('div.overflow-x-auto').filter({ hasText: P.grid.bay }).first()
-    await scroller.evaluate((el) => { el.scrollLeft = 400 })
     const label = scroller.getByText('Planner Bay 02', { exact: true })
-    const [box, host] = await Promise.all([label.boundingBox(), scroller.boundingBox()])
-    expect(Math.abs(box!.x - host!.x)).toBeLessThan(4)
-    expect(await label.evaluate((el) => getComputedStyle(el).position)).toBe('sticky')
-    await testInfo.attach('aut-2083-day-bay-pinned-de-1100', { body: await page.screenshot(), contentType: 'image/png' })
+    const header = scroller.getByText(P.grid.bay, { exact: true })
+    await expect(label).toBeVisible()
+    await scroller.evaluate((el) => {
+      el.scrollLeft = 300
+      el.scrollTop = 40
+    })
+    await scroller.scrollIntoViewIfNeeded()
+    const metrics = await scroller.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }))
+    expect(metrics.left).toBeGreaterThan(0)
+    expect(metrics.top).toBeGreaterThan(0)
+
+    const host = (await scroller.boundingBox())!
+    const topmost = (locator: Locator) => locator.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return !!hit && el.contains(hit)
+    })
+    const labelBox = (await label.boundingBox())!
+    expect(Math.abs(labelBox.x - host.x)).toBeLessThan(4)
+    expect(await topmost(label)).toBe(true)
+    const dayHeader = scroller.getByText(/^Fr.*21\. Aug/)
+    const headerBox = (await dayHeader.boundingBox())!
+    expect(Math.abs(headerBox.y - host.y)).toBeLessThan(4)
+    expect(await topmost(dayHeader)).toBe(true)
+    expect(await topmost(header)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-2083-week-pinned-scrolled-de-1024', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const mode of ['day', 'week'] as const) {

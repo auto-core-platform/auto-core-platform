@@ -111,7 +111,7 @@ function WeekDayCell({
       {hiddenCount > 0 && (
         <button
           type="button"
-          className="relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
+          className="relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring max-lg:min-h-11 max-lg:min-w-11"
           aria-label={t('planner.grid.moreOrders', { count: hiddenCount, date: formatDateLabel(date, timezone) })}
           onClick={() => onShowDay(date)}
         >
@@ -179,7 +179,7 @@ export function PlannerWeekGrid({
       <div className="space-y-3" data-testid="planner-week-compact">
         {days.map((day) => (
           <section key={day.date} className="overflow-hidden rounded-lg border border-border bg-card">
-            <h3 className="sticky top-0 z-20 border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground">
+            <h3 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground">
               {formatDateLabel(day.date, timezone)}
             </h3>
             {bays.map((bay) => (
@@ -202,13 +202,13 @@ export function PlannerWeekGrid({
         className="grid min-w-max"
         style={{ gridTemplateColumns: `140px repeat(${dates.length}, minmax(128px, 1fr))` }}
       >
-        <div className="sticky top-0 left-0 z-30 border-b border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
+        <div className="sticky top-0 left-0 z-50 border-b border-border bg-muted px-3 py-2 text-xs font-medium text-muted-foreground">
           {t('planner.grid.bay')}
         </div>
         {dates.map((date) => (
           <div
             key={date}
-            className="sticky top-0 z-20 border-b border-l border-border bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground"
+            className="sticky top-0 z-40 border-b border-l border-border bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground"
           >
             {formatDateLabel(date, timezone)}
           </div>
@@ -216,7 +216,7 @@ export function PlannerWeekGrid({
 
         {bays.map((bay) => (
           <Fragment key={bay.id}>
-            <div className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
+            <div className="sticky left-0 z-30 border-b border-border bg-card px-3 py-2 text-sm font-semibold text-foreground">
               {plannerBayLabel(bay, t('planner.grid.inactiveBay'))}
             </div>
             {days.map((day) => renderCell(bay, day))}
