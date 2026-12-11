@@ -322,7 +322,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(row).toHaveCount(1);
     // Progress is open / pickable lines (1 / 2), never a quantity summed over different parts (AUT-2049).
     const cells = row.getByRole('cell');
-    await expect(cells.nth(3)).toHaveText('1 / 2');
+    await expect(cells.nth(4)).toHaveText('1 / 2');
     await expect(page.getByRole('columnheader', { name: 'Gesamtmenge' })).toHaveCount(0);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await testInfo.attach('pick-queue-open-line-counts-de-desktop', {

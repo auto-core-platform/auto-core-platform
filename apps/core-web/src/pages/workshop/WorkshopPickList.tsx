@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDateTime } from '@/lib/format'
 import { ArrowRight, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -29,7 +29,6 @@ interface WorkshopPickQueueRow {
   plate: string
   mechanic: string
   neededFrom: string | null
-  openedAt: string
   status: WorkshopOrder['status']
   pickProgress: { open: number; total: number }
 }
@@ -66,7 +65,6 @@ export default function WorkshopPickList() {
         plate: order.vehicle.plate ?? '',
         mechanic: order.mechanic_name ?? '',
         neededFrom: getPickNeededFrom(order),
-        openedAt: formatDate(order.createdAt),
         status: order.status,
         pickProgress: getPickProgress(order),
       }
@@ -81,44 +79,6 @@ export default function WorkshopPickList() {
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.orderNo')} />
       ),
       cell: ({ row }) => <span className='font-medium'>{row.original.orderNo}</span>,
-    },
-    {
-      accessorKey: 'customer',
-      meta: { mobile: 'title' },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.customer')} />
-      ),
-    },
-    {
-      accessorKey: 'vehicle',
-      meta: { mobile: 'subtitle' },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.vehicle')} />
-      ),
-    },
-    {
-      accessorKey: 'pickProgress',
-      meta: { mobile: 'additional' },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
-      ),
-      cell: ({ row }) => (
-        <CardValue label={t('pick.queue.columns.progress')}>
-          <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
-        </CardValue>
-      ),
-    },
-    {
-      accessorKey: 'plate',
-      meta: { mobile: 'additional' },
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.plate')} />
-      ),
-      cell: ({ row }) => (
-        <CardValue label={t('pick.queue.columns.plate')}>
-          {row.original.plate || <span className='text-muted-foreground'>—</span>}
-        </CardValue>
-      ),
     },
     {
       accessorKey: 'neededFrom',
@@ -137,6 +97,18 @@ export default function WorkshopPickList() {
       ),
     },
     {
+      accessorKey: 'plate',
+      meta: { mobile: 'additional' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.plate')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.plate')}>
+          {row.original.plate || <span className='text-muted-foreground'>—</span>}
+        </CardValue>
+      ),
+    },
+    {
       accessorKey: 'mechanic',
       meta: { mobile: 'additional' },
       header: ({ column }) => (
@@ -149,11 +121,30 @@ export default function WorkshopPickList() {
       ),
     },
     {
-      accessorKey: 'openedAt',
+      accessorKey: 'pickProgress',
+      meta: { mobile: 'additional' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('pick.queue.columns.opened')} />
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
       ),
-      cell: ({ row }) => <span className='text-muted-foreground'>{row.original.openedAt}</span>,
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.progress')}>
+          <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
+        </CardValue>
+      ),
+    },
+    {
+      accessorKey: 'customer',
+      meta: { mobile: 'title' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.customer')} />
+      ),
+    },
+    {
+      accessorKey: 'vehicle',
+      meta: { mobile: 'subtitle' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.vehicle')} />
+      ),
     },
     {
       accessorKey: 'status',
