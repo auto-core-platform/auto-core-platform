@@ -693,7 +693,7 @@
     },
     "outsideHoursDialog": {
       "title": "Outside workshop hours",
-      "description": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",
+      "message": "{{range}} is outside opening hours ({{hours}}). Schedule anyway?",
       "closed": "closed",
       "cancel": "Cancel",
       "confirm": "Schedule anyway"

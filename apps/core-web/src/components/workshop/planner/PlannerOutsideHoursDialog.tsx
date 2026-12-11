@@ -39,7 +39,7 @@ export function PlannerOutsideHoursDialog({ drag, timezone }: Props) {
         <AlertDialogHeader>
           <AlertDialogTitle>{t('planner.outsideHoursDialog.title')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('planner.outsideHoursDialog.description', { range, hours: hoursLabel })}
+            {t('planner.outsideHoursDialog.message', { range, hours: hoursLabel })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -693,7 +693,7 @@
     },
     "outsideHoursDialog": {
       "title": "Außerhalb der Öffnungszeiten",
-      "description": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
+      "message": "{{range}} Uhr liegt außerhalb der Öffnungszeiten ({{hours}}). Trotzdem planen?",
       "closed": "geschlossen",
       "cancel": "Abbrechen",
       "confirm": "Trotzdem planen"
