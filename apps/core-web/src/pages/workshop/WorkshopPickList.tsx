@@ -34,6 +34,11 @@ interface WorkshopPickQueueRow {
   pickProgress: { open: number; total: number }
 }
 
+/** Card rows have no column header: label the value there, hide the label in the table. */
+function CardLabel({ label }: { label: string }) {
+  return <span className='hidden text-muted-foreground in-data-[table-list=true]:block'>{label}</span>
+}
+
 export default function WorkshopPickList() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -86,39 +91,58 @@ export default function WorkshopPickList() {
     },
     {
       accessorKey: 'plate',
+      meta: { mobile: 'additional' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.plate')} />
       ),
-      cell: ({ row }) => row.original.plate || <span className='text-muted-foreground'>—</span>,
+      cell: ({ row }) => (
+        <>
+          <CardLabel label={t('pick.queue.columns.plate')} />
+          {row.original.plate || <span className='text-muted-foreground'>—</span>}
+        </>
+      ),
     },
     {
       accessorKey: 'neededFrom',
+      meta: { mobile: 'additional' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.neededFrom')} />
       ),
-      cell: ({ row }) =>
-        row.original.neededFrom ? (
-          <span className='tabular-nums'>{formatDateTime(row.original.neededFrom)}</span>
-        ) : (
-          <span className='text-muted-foreground'>—</span>
-        ),
+      cell: ({ row }) => (
+        <>
+          <CardLabel label={t('pick.queue.columns.neededFrom')} />
+          {row.original.neededFrom ? (
+            <span className='tabular-nums'>{formatDateTime(row.original.neededFrom)}</span>
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          )}
+        </>
+      ),
     },
     {
       accessorKey: 'mechanic',
+      meta: { mobile: 'additional' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.mechanic')} />
       ),
-      cell: ({ row }) => row.original.mechanic || <span className='text-muted-foreground'>—</span>,
+      cell: ({ row }) => (
+        <>
+          <CardLabel label={t('pick.queue.columns.mechanic')} />
+          {row.original.mechanic || <span className='text-muted-foreground'>—</span>}
+        </>
+      ),
     },
     {
       accessorKey: 'pickProgress',
+      meta: { mobile: 'additional' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.progress')} />
       ),
       cell: ({ row }) => (
-        <span className='tabular-nums'>
-          {t('pick.queue.progressValue', row.original.pickProgress)}
-        </span>
+        <>
+          <CardLabel label={t('pick.queue.columns.progress')} />
+          <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
+        </>
       ),
     },
     {
