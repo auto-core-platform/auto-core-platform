@@ -109,4 +109,11 @@ export class InventoryCountPostingPreviewDto {
   positionCount!: number;
   @ApiProperty({ description: 'Value of those differences at cost price.' })
   totalValue!: string;
+  @ApiProperty({ description: 'Stichtag of the count (YYYY-MM-DD).' })
+  effectiveDate!: string;
+  @ApiProperty({
+    description:
+      'Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag.',
+  })
+  movementsSinceEffectiveDate!: number;
 }

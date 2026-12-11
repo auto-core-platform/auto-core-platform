@@ -106,6 +106,26 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText('Noch keine Reifenmessung vorhanden.')).not.toBeInTheDocument()
   })
 
+  it('WHEN the set has customer, vehicle, phone and an order event THEN each is a link (AUT-2101)', async () => {
+    Object.assign(state.tyreSet, {
+      customerName: 'Markus Gruber', vehiclePlate: 'G-482UA', customerPhone: '+436641234567',
+      events: [{ id: 'ev-1', eventType: 'CHECK_OUT', occurredAt: '2026-01-02T10:00:00Z', workshopOrderId: 'wo-9', note: null }],
+    })
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Markus Gruber' })).toHaveAttribute('href', '/customers/customer-1')
+    expect(screen.getByRole('link', { name: 'G-482UA' })).toHaveAttribute('href', '/vehicles/vehicle-1')
+    expect(screen.getByRole('link', { name: '+436641234567' })).toHaveAttribute('href', 'tel:+436641234567')
+    expect(screen.getByRole('link', { name: deInventory.tyreStorage.detail.openOrder })).toHaveAttribute('href', '/workshop/orders/wo-9')
+  })
+
+  it('WHEN no vehicle, phone or order exists THEN plain text without links (AUT-2101)', async () => {
+    Object.assign(state.tyreSet, { customerName: 'Markus Gruber', vehicleId: undefined, vehiclePlate: null, customerPhone: null })
+    renderPage()
+    expect(await screen.findByText(deInventory.shared.noVehicle)).toBeVisible()
+    expect(screen.queryByRole('link', { name: deInventory.tyreStorage.detail.openOrder })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+  })
+
   it('shows the counter photo of a wheel stored at Einlagern in the report (AUT-2102)', async () => {
     state.tyreSet.latestMeasurement = { ...measurement, wheels: [{ ...measurement.wheels[0], mediaId: 'photo-1' }, ...measurement.wheels.slice(1)] }
     state.photos = [{ id: 'photo-1', preview_url: 'https://example.test/fl.jpg' }]

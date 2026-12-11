@@ -29,6 +29,20 @@ function bookableOrder(
 }
 
 describe('workshop-planner.bookings', () => {
+  it('maps the reported issue and omits it when blank', () => {
+    const [withIssue] = buildPlannerBookings(
+      [bookableOrder({ reported_issue: '  Bremsen quietschen ' })],
+      null,
+    );
+    const [blank] = buildPlannerBookings(
+      [bookableOrder({ reported_issue: '   ' })],
+      null,
+    );
+
+    expect(withIssue.reportedIssue).toBe('Bremsen quietschen');
+    expect(blank).not.toHaveProperty('reportedIssue');
+  });
+
   it('maps a scheduled order to a BOOKING occupancy at its slot', () => {
     const [booking] = buildPlannerBookings(
       [
