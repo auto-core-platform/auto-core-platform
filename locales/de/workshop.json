@@ -1579,7 +1579,8 @@
     },
     "bookingForm": {
       "invalidRange": "Ende muss nach dem Start liegen",
-      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
+      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht"
     },
     "createBooking": "Buchung anlegen",
     "handOverTitle": "Übergabe protokollieren",
@@ -1649,8 +1650,7 @@
       "newReturn": "Neues Rückgabedatum",
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
-      "invalidDate": "Rückgabe muss nach dem Start liegen",
-      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
+      "invalidDate": "Rückgabe muss nach dem Start liegen"
     },
     "handoverSummary": {
       "title": "Bei Ausgabe",

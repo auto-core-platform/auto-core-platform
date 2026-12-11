@@ -12,16 +12,27 @@ export function readOverlapConflict(error: unknown): OverlapConflict | null {
   return { customerLabel: conflict.customerLabel ?? '', plannedFrom: conflict.plannedFrom, plannedTo: conflict.plannedTo }
 }
 
-/** The inline error that names the booking a change collides with. */
-export function LoanerOverlapAlert({ conflict }: { conflict: OverlapConflict }) {
+/** The booked period a reservation update 409 carries (no customer: the API only reports the period there). */
+export type BookedPeriod = { bookedFrom: string; bookedTo: string }
+
+export function readBookedPeriod(error: unknown): BookedPeriod | null {
+  const body = getErrorBody(error) as Partial<BookedPeriod> | undefined
+  if (!body?.bookedFrom || !body.bookedTo) return null
+  return { bookedFrom: body.bookedFrom, bookedTo: body.bookedTo }
+}
+
+/** The inline error that names the booking a change collides with, or at least its period. */
+export function LoanerOverlapAlert({ conflict }: { conflict: OverlapConflict | BookedPeriod }) {
   const { t } = useTranslation('workshop')
   return (
     <p role='alert' className='text-base text-destructive md:text-sm'>
-      {t('loaner.bookingForm.conflict', {
-        customer: conflict.customerLabel,
-        from: formatDateTime(conflict.plannedFrom),
-        to: formatDateTime(conflict.plannedTo),
-      })}
+      {'bookedFrom' in conflict
+        ? t('loaner.bookingForm.conflictPeriod', { from: conflict.bookedFrom, to: conflict.bookedTo })
+        : t('loaner.bookingForm.conflict', {
+            customer: conflict.customerLabel,
+            from: formatDateTime(conflict.plannedFrom),
+            to: formatDateTime(conflict.plannedTo),
+          })}
     </p>
   )
 }

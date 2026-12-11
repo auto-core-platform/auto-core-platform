@@ -37,3 +37,24 @@ export function bookingFormError(input: BookingFormInput): BookingFormProblem | 
   if (!isValidBookingRange(input.plannedFrom, input.plannedTo)) return 'badRange'
   return null
 }
+
+type BookingFields = {
+  plannedFrom: string
+  plannedTo: string
+  workshopOrderId: string | null
+  notes: string | null
+}
+
+/** Only what differs from the saved booking, so a note-only edit does not touch (and re-check) the period. */
+export function changedBookingFields(
+  saved: { plannedFrom: string; plannedTo: string; workshopOrderId: string | null; notes: string | null },
+  next: BookingFields,
+): Partial<BookingFields> {
+  const same = (a: string, b: string) => new Date(a).getTime() === new Date(b).getTime()
+  return {
+    ...(same(saved.plannedFrom, next.plannedFrom) ? {} : { plannedFrom: next.plannedFrom }),
+    ...(same(saved.plannedTo, next.plannedTo) ? {} : { plannedTo: next.plannedTo }),
+    ...(saved.workshopOrderId === next.workshopOrderId ? {} : { workshopOrderId: next.workshopOrderId }),
+    ...(normalizeBookingNotes(saved.notes ?? '') === next.notes ? {} : { notes: next.notes }),
+  }
+}

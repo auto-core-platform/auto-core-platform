@@ -1579,7 +1579,8 @@
     },
     "bookingForm": {
       "invalidRange": "End must be after start",
-      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
+      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})",
+      "conflictPeriod": "The vehicle is already booked from {{from}} to {{to}}"
     },
     "createBooking": "Create booking",
     "handOverTitle": "Log handover",
@@ -1649,8 +1650,7 @@
       "newReturn": "New return date",
       "plusOneDay": "+1 day",
       "untilOrderEnd": "Until order end",
-      "invalidDate": "Return must be after the start",
-      "conflict": "Overlaps with {{customer}} ({{from}} – {{to}})"
+      "invalidDate": "Return must be after the start"
     },
     "handoverSummary": {
       "title": "At hand-over",

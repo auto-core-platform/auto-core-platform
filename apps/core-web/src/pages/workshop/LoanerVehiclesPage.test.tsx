@@ -329,7 +329,7 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('WHEN a reserved booking is edited THEN the dialog is prefilled and only the changes are saved', async () => {
+  it('WHEN a reserved booking is edited THEN the dialog is prefilled and only the changed fields are sent', async () => {
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
       data: { data: [{ ...reservedBooking, notes: 'Alt' }] },
       isLoading: false,
@@ -347,21 +347,35 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(updateBookingMutate).toHaveBeenCalledWith({
         id: 'booking-reserved',
-        data: {
-          plannedFrom: new Date('2026-10-10T11:00').toISOString(),
-          plannedTo: reservedBooking.plannedTo,
-          workshopOrderId: null,
-          notes: null,
-        },
+        data: { plannedFrom: new Date('2026-10-10T11:00').toISOString(), notes: null },
       })
     })
     expect(toast.success).toHaveBeenCalledWith('Buchung geändert')
   })
 
-  it('WHEN the new period overlaps another booking THEN the dialog names it and stays open', async () => {
+  it('WHEN only the note changes THEN no period or order is sent', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, workshopOrderId: 'order-1', workshopOrder: { id: 'order-1', orderNumber: 'WO-1' } }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Notiz (optional)'), {
+      target: { value: 'Kunde informiert' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      expect(updateBookingMutate).toHaveBeenCalledWith({ id: 'booking-reserved', data: { notes: 'Kunde informiert' } })
+    })
+  })
+
+  it('WHEN the new period overlaps another booking THEN the dialog names the booked period and stays open', async () => {
+    // The API names only the booked period (no customer) when a reserved booking is moved.
     updateBookingMutate.mockRejectedValue(
       Object.assign(new Error('overlap'), {
-        data: { conflict: { customerLabel: 'Next', plannedFrom: '2026-10-13T08:00:00.000Z', plannedTo: '2026-10-15T18:00:00.000Z' } },
+        data: { code: 'LOANER_BOOKING_OVERLAP', bookedFrom: '13.10.2026 10:00', bookedTo: '15.10.2026 20:00' },
       }),
     )
     renderPage()
@@ -369,7 +383,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Überschneidung mit Next')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Der Wagen ist von 13.10.2026 10:00 bis 15.10.2026 20:00 bereits gebucht')
     expect(screen.getByRole('heading', { name: 'Buchung bearbeiten' })).toBeInTheDocument()
   })
 

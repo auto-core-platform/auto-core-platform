@@ -6,9 +6,9 @@ import { useUpdateLoanerBooking } from '@/api/loaner-booking-update'
 import { useCreateLoanerBooking, type LoanerBooking } from '@/api/loaner-vehicles'
 import type { Customer } from '@/api/types'
 import { getErrorMessage } from '@/lib/error-utils'
-import { bookingFormError, normalizeBookingNotes } from './loaner-booking-form'
+import { bookingFormError, changedBookingFields, normalizeBookingNotes } from './loaner-booking-form'
 import { toLocalDateTimeInput } from './loaner-datetime'
-import { readOverlapConflict, type OverlapConflict } from './loaner-overlap-conflict'
+import { readBookedPeriod, readOverlapConflict, type BookedPeriod, type OverlapConflict } from './loaner-overlap-conflict'
 
 /** What the dialog works on: a new booking for a vehicle (with a prefilled range), or an existing reservation. */
 export type LoanerBookingFormTarget =
@@ -35,7 +35,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [workshopOrderId, setWorkshopOrderId] = useState(editing?.workshopOrderId ?? '')
   const [notes, setNotes] = useState(editing?.notes ?? '')
-  const [conflict, setConflict] = useState<OverlapConflict | null>(null)
+  const [conflict, setConflict] = useState<OverlapConflict | BookedPeriod | null>(null)
   const customerId = editing?.customerId ?? customer?.id
 
   const edit = <T,>(setter: (value: T) => void) => (value: T) => {
@@ -64,7 +64,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
     if (target.kind === 'edit') {
       await updateBooking.mutateAsync({
         id: target.booking.id,
-        data: { ...period, workshopOrderId: workshopOrderId || null, notes: note },
+        data: changedBookingFields(target.booking, { ...period, workshopOrderId: workshopOrderId || null, notes: note }),
       })
       return t('loaner.toast.bookingUpdated')
     }
@@ -88,7 +88,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
       toast.success(await persist())
       onDone()
     } catch (error) {
-      const overlap = readOverlapConflict(error)
+      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
       const fallback = editing ? t('loaner.toast.saveFailed') : t('loaner.toast.bookingFailed')
       if (overlap) setConflict(overlap)
       else toast.error(getErrorMessage(error, fallback))
@@ -108,7 +108,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
     setFrom: (from: string) => edit(setRange)({ ...range, from }),
     setTo: (to: string) => edit(setRange)({ ...range, to }),
     setWorkshopOrderId: edit(setWorkshopOrderId),
-    setNotes,
+    setNotes: edit(setNotes),
     save,
   }
 }

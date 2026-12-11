@@ -1311,12 +1311,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
           body: JSON.stringify({
             statusCode: 409,
             code: 'LOANER_BOOKING_OVERLAP',
-            message: 'overlap',
-            conflict: {
-              customerLabel: 'Next Customer',
-              plannedFrom: '2026-10-12T19:00:00.000Z',
-              plannedTo: '2026-10-14T18:00:00.000Z',
-            },
+            message: 'The loaner vehicle already has an overlapping active booking.',
+            bookedFrom: '13.10.2026 10:00',
+            bookedTo: '15.10.2026 20:00',
           }),
         })
       })
@@ -1327,10 +1324,61 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await dialog.getByLabel('Geplant bis').fill('2026-10-13T21:00')
       await dialog.getByRole('button', { name: 'Speichern' }).click()
 
-      const alert = dialog.getByRole('alert').filter({ hasText: 'Überschneidung mit Next Customer' })
+      const alert = dialog.getByRole('alert').filter({ hasText: 'Der Wagen ist von 13.10.2026 10:00 bis 15.10.2026 20:00 bereits gebucht' })
       await expect(alert).toBeVisible()
       await expect(dialog).toBeVisible()
       await testInfo.attach('booking-edit-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test('switches the linked workshop order and sends only the order (de, desktop)', async ({ page }, testInfo) => {
+      const errors = watchErrors(page)
+      const linked = {
+        ...mockBookings.data[0],
+        workshopOrderId: 'order-1',
+        workshopOrder: { id: 'order-1', orderNumber: 'WO-2026-0001' },
+      }
+      let patchBody: Record<string, unknown> | undefined
+      await setupLoanerRoutes(page)
+      await mockBookingsList(page, [linked])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            createMockListResponse([
+              { id: 'order-1', orderNumber: 'WO-2026-0001' },
+              { id: 'order-2', orderNumber: 'WO-2026-0002' },
+            ]),
+          ),
+        }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...linked, workshopOrderId: 'order-2', workshopOrder: { id: 'order-2', orderNumber: 'WO-2026-0002' } }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await expect(page.getByRole('link', { name: 'WO-2026-0001' })).toBeVisible()
+      await page.getByRole('button', { name: 'Bearbeiten' }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('combobox')).toContainText('WO-2026-0001')
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'WO-2026-0002' }).click()
+      await expect(dialog.getByRole('combobox')).toContainText('WO-2026-0002')
+      await testInfo.attach('booking-edit-order-switched-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Speichern' }).click()
+
+      await expect.poll(() => patchBody).toEqual({ workshopOrderId: 'order-2' })
+      await expect(page.getByRole('dialog')).toHaveCount(0)
       expect(errors).toEqual([])
     })
 
@@ -1372,6 +1420,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       const cardNote = card.getByTestId('loaner-note-booking-overdue')
       await expect(cardNote).toContainText('…')
       await expect(cardNote).not.toContainText('weitergegeben wird')
+      await cardNote.scrollIntoViewIfNeeded()
       await testInfo.attach('overdue-card-note-truncated-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
       const more = card.getByRole('button', { name: 'mehr' })
