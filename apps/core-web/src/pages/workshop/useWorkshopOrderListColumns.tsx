@@ -160,7 +160,14 @@ export function useWorkshopOrderListColumns(
           <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} />
         ),
         cell: ({ row }) =>
-          isDataTablePendingRow(row.original) ? null : <StatusBadge status={row.original.status} />,
+          isDataTablePendingRow(row.original) ? null : (
+            <div className="flex flex-wrap items-center gap-1">
+              <StatusBadge status={row.original.status} />
+              {(row.original.waitingStates ?? []).map((state) => (
+                <StatusBadge key={state} status={state} />
+              ))}
+            </div>
+          ),
       },
       {
         accessorKey: 'total',

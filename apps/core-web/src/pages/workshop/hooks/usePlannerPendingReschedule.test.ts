@@ -128,4 +128,25 @@ describe('usePlannerPendingReschedule', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('planner.page.rescheduleFailed'))
   })
+
+  it('AUT-2065: names the blocking order and its window when the bay is occupied', async () => {
+    mutateAsync.mockRejectedValue({
+      status: 409,
+      data: {
+        code: 'WORKSHOP_BAY_OCCUPIED',
+        orderNumber: 'WO-2026-0001',
+        startAt: '2026-12-07T07:00:00.000Z',
+        endAt: '2026-12-07T09:00:00.000Z',
+      },
+    })
+    const tOccupied = ((key: string, options?: Record<string, string>) =>
+      key === 'planner.page.bayOccupied' ? `${options?.orderNumber} ${options?.range}` : key) as never
+    const { result } = renderHook(() => usePlannerPendingReschedule(tOccupied, context))
+
+    await act(async () => {
+      result.current.performReschedule('order-1', 'bay-1', '2026-12-07T07:00:00.000Z', 3_600_000)
+    })
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('WO-2026-0001 08:00–10:00'))
+  })
 })

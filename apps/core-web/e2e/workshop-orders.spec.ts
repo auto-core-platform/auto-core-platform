@@ -95,7 +95,7 @@ test.describe('Workshop Orders list', () => {
       await new AutoCorePage(page, 'Order').navigate('/workshop/orders')
       await expect(page.locator('li[data-table-row="true"]').first()).toBeVisible()
       await expect(page.getByTestId('data-table-count')).toHaveText('60 Treffer')
-      expect(Object.fromEntries(requests.list[0].searchParams)).toEqual({ pagination: 'cursor', limit: '50' })
+      expect(Object.fromEntries(requests.list[0].searchParams)).toEqual({ pagination: 'cursor', limit: '50', statuses: 'SCHEDULED,INTAKE,IN_PROGRESS' })
       await expect(page.getByRole('combobox', { name: DE_COMMON.dataTable.rowsPerPageAria })).toHaveCount(0)
 
       const loadMore = page.getByRole('button', { name: DE_COMMON.dataTable.infinite.loadMore })

@@ -100,7 +100,7 @@ test.describe('AUT-2033: workshop order list columns', () => {
 
   test('WHEN the list is empty THEN the empty state shows', async ({ page }, testInfo) => {
     await setup(page, [])
-    await expect(page.getByText(LIST.empty)).toBeVisible()
+    await expect(page.getByText(LIST.emptyFiltered)).toBeVisible()
     await testInfo.attach('order-list-columns-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

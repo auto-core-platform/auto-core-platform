@@ -135,7 +135,7 @@ test.describe('Full-stack Cmd+K workshop command flow', () => {
     // The competing proposal now loses the bay: the UI reports the failure and keeps no success state.
     await competing.getByRole('button', { name: 'Jetzt anwenden' }).click()
     const conflictAlert = competing.getByRole('alert')
-    await expect(conflictAlert).toContainText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.')
+    await expect(conflictAlert).toContainText(/Diese Bühne ist durch WO-\d{4}-\d{4} belegt/)
     await expect(conflictAlert).not.toContainText(/Bay is already occupied/)
     await expect(competing.getByRole('heading', { name: 'Angewendet' })).toHaveCount(0)
 

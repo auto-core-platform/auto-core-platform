@@ -51,6 +51,27 @@ export function plannerOrderFilter(
   };
 }
 
+/**
+ * Active orders without a bay that still need planning: their slot overlaps the range, or they have no slot at all.
+ * Never narrowed by a bay filter (they have no bay), so callers skip it when one bay is requested.
+ */
+export function plannerUnassignedOrderFilter(
+  range: PlannerRange,
+): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'bay_id' | 'OR'> {
+  return {
+    status: { in: ACTIVE_STATUSES },
+    bay_id: null,
+    OR: [
+      {
+        scheduled_start_at: { lt: range.to },
+        scheduled_end_at: { gt: range.from },
+      },
+      { scheduled_start_at: null },
+      { scheduled_end_at: null },
+    ],
+  };
+}
+
 /** Booked leave only, so cancelled leave never shows as away. */
 export function plannerLeaveFilter(bounds: {
   fromLocalDate: Date;
