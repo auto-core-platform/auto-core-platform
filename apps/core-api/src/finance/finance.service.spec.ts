@@ -660,7 +660,6 @@ describe('FinanceService.updateSettings', () => {
   });
 });
 
-
 describe('FinanceService.createRevenueGroup (AUT-2167)', () => {
   const dto = { name: 'Werkstatt', tax_rate: 20, account_number: '4000' };
 
