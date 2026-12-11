@@ -19,7 +19,10 @@
         "average_net_revenue_per_order": "2342.40",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "149.51",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "153.00",
+        "presence_utilisation_percent": "92.16",
+        "missing_attendance_days": 0
       },
       {
         "key": "Grok Bot",
@@ -38,7 +41,10 @@
         "average_net_revenue_per_order": "1685.33",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "110.51",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "153.00",
+        "presence_utilisation_percent": "89.71",
+        "missing_attendance_days": 0
       },
       {
         "key": "Lukas Hofer",
@@ -57,7 +63,10 @@
         "average_net_revenue_per_order": "2136.18",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "133.05",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "153.00",
+        "presence_utilisation_percent": "94.44",
+        "missing_attendance_days": 0
       }
     ],
     "meta": {
@@ -85,7 +94,10 @@
       "average_net_revenue_per_order": "1943.83",
       "effective_hourly_rate": "128.00",
       "revenue_per_clocked_hour": "132.59",
-      "open_labor_entry_count": 0
+      "open_labor_entry_count": 0,
+      "attended_hours": "459.00",
+      "presence_utilisation_percent": "92.10",
+      "missing_attendance_days": 0
     },
     "throughput": {
       "periods": [
@@ -123,7 +135,10 @@
         "average_net_revenue_per_order": "2188.80",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "150.07",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "175.95",
+        "presence_utilisation_percent": "16.58",
+        "missing_attendance_days": 0
       },
       {
         "key": "Grok Bot",
@@ -142,7 +157,10 @@
         "average_net_revenue_per_order": "1452.80",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "108.62",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "175.95",
+        "presence_utilisation_percent": "15.20",
+        "missing_attendance_days": 0
       },
       {
         "key": "Lukas Hofer",
@@ -161,7 +179,10 @@
         "average_net_revenue_per_order": "1971.20",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "135.94",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "145.35",
+        "presence_utilisation_percent": "19.95",
+        "missing_attendance_days": 0
       }
     ],
     "meta": {
@@ -189,7 +210,10 @@
       "average_net_revenue_per_order": "1515.20",
       "effective_hourly_rate": "128.00",
       "revenue_per_clocked_hour": "138.97",
-      "open_labor_entry_count": 0
+      "open_labor_entry_count": 0,
+      "attended_hours": "497.25",
+      "presence_utilisation_percent": "17.08",
+      "missing_attendance_days": 0
     },
     "throughput": {
       "periods": [
@@ -227,7 +251,10 @@
         "average_net_revenue_per_order": "2466.13",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "149.80",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "160.65",
+        "presence_utilisation_percent": "92.23",
+        "missing_attendance_days": 0
       },
       {
         "key": "Grok Bot",
@@ -246,7 +273,10 @@
         "average_net_revenue_per_order": "1773.51",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "110.27",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "160.65",
+        "presence_utilisation_percent": "90.10",
+        "missing_attendance_days": 0
       },
       {
         "key": "Lukas Hofer",
@@ -265,7 +295,10 @@
         "average_net_revenue_per_order": "2242.84",
         "effective_hourly_rate": "128.00",
         "revenue_per_clocked_hour": "132.80",
-        "open_labor_entry_count": 0
+        "open_labor_entry_count": 0,
+        "attended_hours": "160.65",
+        "presence_utilisation_percent": "94.62",
+        "missing_attendance_days": 0
       }
     ],
     "meta": {
@@ -293,7 +326,10 @@
       "average_net_revenue_per_order": "2160.83",
       "effective_hourly_rate": "128.00",
       "revenue_per_clocked_hour": "131.13",
-      "open_labor_entry_count": 0
+      "open_labor_entry_count": 0,
+      "attended_hours": "481.95",
+      "presence_utilisation_percent": "92.32",
+      "missing_attendance_days": 0
     },
     "throughput": {
       "periods": [

@@ -1,5 +1,6 @@
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useCallback, useMemo } from 'react'
+import { confirmFinishForTaskStatus } from '@/features/workshop/finish-order-gate'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -69,6 +70,9 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
       status: WorkshopTaskStatus,
       previousStatus?: WorkshopTaskStatus,
     ): Promise<void> => {
+      // Completing the last task finishes the order: ask first, like the order page (AUT-2026).
+      const choice = await confirmFinishForTaskStatus({ orderId, taskId, status })
+      if (!choice) return
       const run = async (reasonText?: string): Promise<void> => {
         await runUpdateWorkshopOrderTaskStatus(
           orderId,
@@ -87,6 +91,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
                 resume: (text) => run(text ?? ''),
               }),
           },
+          choice.notifyCustomer,
         )
       }
       await run()

@@ -800,8 +800,13 @@
         "vehicle": "Fahrzeug",
         "estimate": "KVA",
         "opened": "Eröffnet",
-        "status": "Status"
-      }
+        "status": "Status",
+        "plate": "Kennzeichen",
+        "scheduled": "Termin",
+        "mechanic": "Mechaniker",
+        "total": "Summe (netto)"
+      },
+      "overdue": "Überfällig"
     },
     "peek": {
       "titleFallback": "Werkstattauftrag",
@@ -958,6 +963,23 @@
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
     "backToOrders": "Zurück zu Werkstattaufträgen",
+    "finishOrder": {
+      "title": "Auftrag {{number}} fertigmelden?",
+      "lastTask": "Letzte offene Aufgabe: „{{title}}“.",
+      "timeHeading": "Ist-Zeit",
+      "hours": "{{value}} h",
+      "timeTotal": "Gesamt",
+      "noTime": "Keine Arbeitszeit gestempelt (Ist 0,00 h).",
+      "openHeading": "Offene Punkte",
+      "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
+      "openEstimate": "KVA {{number}} nicht freigegeben.",
+      "openParts_one": "{{count}} Teil noch nicht entnommen.",
+      "openParts_other": "{{count}} Teile noch nicht entnommen.",
+      "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
+      "notifyLabel": "Kunde benachrichtigen",
+      "notify": "Kunde wird per E-Mail benachrichtigt, sofern eine bestätigte Adresse vorliegt.",
+      "confirm": "Fertigmelden"
+    },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
     "deleteTaskDescriptionGeneric": "Diese Aufgabe aus dem Werkstattauftrag löschen?",
@@ -1111,7 +1133,21 @@
     "resending": "Wird gesendet …",
     "resend": "Erneut senden",
     "queued": "Versand läuft …",
-    "sent": "Zugestellt oder in der Warteschlange beim Provider."
+    "sent": "Zugestellt oder in der Warteschlange beim Provider.",
+    "notice": {
+      "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, um die Benachrichtigung zu senden.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
+      "BLOCKED_EMAIL_MISSING": "Beim Kunden ist keine E-Mail-Adresse hinterlegt.",
+      "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "Am Fahrzeug fehlen Marke und Modell.",
+      "BLOCKED_SELLER_INCOMPLETE": "Die Verkäuferangaben sind unvollständig.",
+      "NOT_QUEUED": "Nicht eingereiht – Kontaktdaten korrigieren.",
+      "QUEUED": "Abholbenachrichtigung wartet auf Versand.",
+      "SENT": "Abholbenachrichtigung wurde gesendet.",
+      "FAILED": "Abholbenachrichtigung konnte nicht zugestellt werden.",
+      "SUPPRESSED": "Abholbenachrichtigung wurde nicht gesendet.",
+      "unknown": "Status der Abholbenachrichtigung unbekannt."
+    }
   },
   "mechanicFinding": {
     "title": "Mechaniker-Befunde",
@@ -1315,6 +1351,11 @@
     "regenerateDraft": "Entwurf neu erzeugen",
     "discardDraft": "Entwurf verwerfen",
     "creatingDraft": "Entwurf wird erstellt…",
+    "draftBlockedOpenTasks_one": "Erst möglich, wenn alle Aufgaben erledigt sind (1 offen)",
+    "draftBlockedOpenTasks_other": "Erst möglich, wenn alle Aufgaben erledigt sind ({{count}} offen)",
+    "draftBlockedNotCompleted": "Erst möglich, wenn der Auftrag abgeschlossen ist",
+    "openTask": "Aufgabe öffnen",
+    "openTaskLabel": "Aufgabe öffnen: {{task}}",
     "issuing": "Wird ausgestellt…",
     "loadingInvoice": "Rechnung wird geladen…",
     "colItem": "Position",

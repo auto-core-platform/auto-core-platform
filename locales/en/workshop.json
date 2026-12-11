@@ -800,8 +800,13 @@
         "vehicle": "Vehicle",
         "estimate": "Estimate",
         "opened": "Opened",
-        "status": "Status"
-      }
+        "status": "Status",
+        "plate": "Plate",
+        "scheduled": "Appointment",
+        "mechanic": "Mechanic",
+        "total": "Total (net)"
+      },
+      "overdue": "Overdue"
     },
     "peek": {
       "titleFallback": "Workshop order",
@@ -958,6 +963,23 @@
     "notFoundTitle": "Workshop order not found",
     "notFoundDescription": "The selected workshop order does not exist.",
     "backToOrders": "Back to workshop orders",
+    "finishOrder": {
+      "title": "Mark order {{number}} as finished?",
+      "lastTask": "Last open task: \"{{title}}\".",
+      "timeHeading": "Actual time",
+      "hours": "{{value}} h",
+      "timeTotal": "Total",
+      "noTime": "No labor time clocked (actual 0.00 h).",
+      "openHeading": "Open items",
+      "openLoaner": "Loaner car not returned yet.",
+      "openEstimate": "Estimate {{number}} not approved.",
+      "openParts_one": "{{count}} part not picked yet.",
+      "openParts_other": "{{count}} parts not picked yet.",
+      "notifyHintLabel": "Customer notification hint",
+      "notifyLabel": "Notify customer",
+      "notify": "The customer is notified by email if a confirmed address exists.",
+      "confirm": "Mark finished"
+    },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
     "deleteTaskDescriptionGeneric": "Delete this task from the workshop order?",
@@ -1111,7 +1133,21 @@
     "resending": "Sending…",
     "resend": "Resend",
     "queued": "Sending in progress…",
-    "sent": "Delivered or queued with the provider."
+    "sent": "Delivered or queued with the provider.",
+    "notice": {
+      "BLOCKED_NO_CUSTOMER": "Assign a customer to send the notice.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "Confirm the customer email for order communication.",
+      "BLOCKED_EMAIL_MISSING": "The customer has no email address.",
+      "BLOCKED_EMAIL_INVALID": "The customer email address is invalid.",
+      "BLOCKED_VEHICLE_INCOMPLETE": "The vehicle needs a make and model.",
+      "BLOCKED_SELLER_INCOMPLETE": "Seller details are incomplete.",
+      "NOT_QUEUED": "Not queued – fix contact details.",
+      "QUEUED": "Pickup notice is waiting to be sent.",
+      "SENT": "Pickup notice was sent.",
+      "FAILED": "Pickup notice could not be delivered.",
+      "SUPPRESSED": "Pickup notice was not sent.",
+      "unknown": "Pickup notice status unknown."
+    }
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
@@ -1315,6 +1351,11 @@
     "regenerateDraft": "Regenerate draft",
     "discardDraft": "Discard draft",
     "creatingDraft": "Creating draft...",
+    "draftBlockedOpenTasks_one": "Only possible once all tasks are done (1 open)",
+    "draftBlockedOpenTasks_other": "Only possible once all tasks are done ({{count}} open)",
+    "draftBlockedNotCompleted": "Only possible once the order is completed",
+    "openTask": "Open task",
+    "openTaskLabel": "Open task: {{task}}",
     "issuing": "Issuing...",
     "loadingInvoice": "Loading invoice...",
     "colItem": "Item",
