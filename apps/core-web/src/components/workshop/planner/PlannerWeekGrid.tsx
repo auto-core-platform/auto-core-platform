@@ -197,7 +197,7 @@ export function PlannerWeekGrid({
   }
 
   return (
-    <div className="overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
+    <div className="isolate overflow-x-auto lg:max-h-[75vh] rounded-lg border border-border bg-card">
       <div
         className="grid min-w-max"
         style={{ gridTemplateColumns: `140px repeat(${dates.length}, minmax(128px, 1fr))` }}

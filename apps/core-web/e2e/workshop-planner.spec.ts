@@ -495,6 +495,38 @@ test.describe('Blueprint: Workshop Planner', () => {
   })
 
   for (const mode of ['day', 'week'] as const) {
+    test(`AUT-2083: WHEN the ${mode} grid passes under the top bar on a scrolled page THEN the sidebar toggle stays tappable`, async ({ page }, testInfo) => {
+      const errors = collectBrowserErrors(page)
+      await page.setViewportSize({ width: 1100, height: 500 })
+      const bays = [mockBay, secondBay, ...[3, 4, 5, 6, 7].map((n) => createMockBay({ id: `bay-planner-00${n}`, name: `Planner Bay 0${n}`, sortOrder: n }))]
+      await setupPlannerRoutes(page, { ...mockPlanner, bays, bookings: overlapping, employeesAway: [] })
+      await page.addInitScript((view) => {
+        window.localStorage.setItem('workshop-planner-view', view)
+        window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+      }, mode)
+      await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+      const corner = page.getByText(P.grid.bay, { exact: true }).first()
+      await expect(corner).toBeVisible()
+
+      await page.evaluate(async () => {
+        const grid = document.querySelector('[class*="isolate"][class*="overflow-x-auto"]')!
+        window.scrollTo(0, window.scrollY + grid.getBoundingClientRect().top + 40)
+      })
+      const toggle = page.locator('[data-slot="sidebar-trigger"]').first()
+      await expect(toggle).toBeVisible()
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+      const hitsToggle = await toggle.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return !!hit && el.contains(hit)
+      })
+      expect(hitsToggle).toBe(true)
+      expect(errors).toEqual([])
+      await testInfo.attach(`aut-2083-${mode}-topbar-over-grid-de-1100`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const mode of ['day', 'week'] as const) {
     test(`AUT-1117: dragging the second ${mode} card reschedules to the target slot`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 812 })
       const orderPath = '/api/workshop/orders/0011'
