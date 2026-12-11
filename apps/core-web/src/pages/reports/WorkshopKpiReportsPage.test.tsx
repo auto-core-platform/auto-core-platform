@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { useMySites } from '@/api/sites'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopKpiReport, type WorkshopKpiReport, type WorkshopKpiReportRow } from '@/api/workshop-kpi-reports'
@@ -8,6 +9,7 @@ import { i18n } from '@/lib/i18n'
 import deReports from '../../../../../locales/de/reports.json'
 import WorkshopKpiReportsPage, { serializeWorkshopKpiCsv, serializeWorkshopKpiMatrixCsv } from './WorkshopKpiReportsPage'
 import { formatKpiPeriod, splitKpiRows } from './workshop-kpi-format'
+import { useWorkshopKpiUrlState } from './workshop-kpi-url'
 import { UnbilledWorkCard } from './workshop-kpi-report-cards'
 
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
@@ -400,6 +402,64 @@ describe('KPI period grouping (AUT-1971)', () => {
     expect(csv).not.toContain('Summe Zeitraum')
     expect(csv).toContain('2026-11;')
     expect(csv).toContain('251.00')
+  })
+})
+
+function setupAt(url: string) {
+  vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }, { id: 'site-2', name: 'Graz' }] } as never)
+  vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+  vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
+  render(<MemoryRouter initialEntries={[url]}><WorkshopKpiReportsPage /><SearchProbe /></MemoryRouter>)
+}
+
+function SearchProbe() {
+  return <span data-testid="search">{useLocation().search}</span>
+}
+
+describe('WorkshopKpiReportsPage URL state', () => {
+  it('loads range, site and grouping from the URL', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=site-2&groupBy=week')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith({ siteId: 'site-2', from: '2026-12-01', to: '2026-12-06', groupBy: 'week' })
+  })
+
+  it('ignores invalid parameters and falls back to the defaults', () => {
+    setupAt('/workshop/reports/kpis?from=bad&groupBy=year')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1', groupBy: 'mechanic' }))
+    expect(vi.mocked(useWorkshopKpiReport).mock.calls.at(-1)?.[0].from).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('falls back to the active site when the URL site is not accessible', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06&siteId=gone')
+    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.objectContaining({ siteId: 'site-1' }))
+  })
+
+  it('keeps the previous date when a date field is cleared', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06')
+    fireEvent.change(document.getElementById('workshop-report-to') as HTMLInputElement, { target: { value: '' } })
+    expect(screen.getByTestId('search').textContent).toBe('?from=2026-12-01&to=2026-12-06')
+  })
+
+  it('writes a changed date into the URL', () => {
+    setupAt('/workshop/reports/kpis?from=2026-12-01&to=2026-12-06')
+    fireEvent.change(document.getElementById('workshop-report-to') as HTMLInputElement, { target: { value: '2026-12-10' } })
+    expect(screen.getByTestId('search').textContent).toContain('to=2026-12-10')
+  })
+})
+
+describe('useWorkshopKpiUrlState writes', () => {
+  it.each([
+    ['from', '2026-11-15'],
+    ['to', '2026-12-02'],
+    ['siteId', 'site-2'],
+    ['groupBy', 'month'],
+  ] as const)('writes %s into the URL and reads it back', (key, value) => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter initialEntries={['/workshop/reports/kpis?from=2026-12-01&to=2026-12-06']}>{children}</MemoryRouter>
+    )
+    const { result } = renderHook(() => ({ state: useWorkshopKpiUrlState(), search: useLocation().search }), { wrapper })
+    act(() => result.current.state.update(key, value))
+    expect(new URLSearchParams(result.current.search).get(key)).toBe(value)
+    expect(result.current.state[key]).toBe(value)
   })
 })
 
