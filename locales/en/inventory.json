@@ -433,7 +433,8 @@
         "AVG": "Avg cost",
         "LAST_EK": "Last cost",
         "MANUAL": "Manual"
-      }
+      },
+      "cancelReason": "Cancellation reason"
     },
     "post": {
       "title": "Post differences",
@@ -459,7 +460,10 @@
     "print": {
       "title": "Count sheet {{number}}",
       "location": "Location",
-      "item": "Item"
+      "item": "Item",
+      "page": "Page",
+      "counter": "Counter",
+      "signature": "Signature"
     },
     "errors": {
       "listLoadFailed": "Could not load stocktakes.",
@@ -475,8 +479,12 @@
     },
     "cancelConfirm": {
       "title": "Cancel stocktake?",
-      "description": "Unposted counts are discarded.",
-      "confirm": "Cancel stocktake"
+      "discardInfo": "Unposted counts are discarded.",
+      "confirm": "Cancel stocktake",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "back": "Back",
+      "hintLabel": "Cancel hint"
     }
   },
   "stockTransfers": {
@@ -788,6 +796,7 @@
       "dispose": "Dispose",
       "location": "Location",
       "selectRack": "Select rack",
+      "bin": "Bin",
       "noRack": "No tyre rack created yet.",
       "noRackLink": "Create location",
       "noOtherRack": "No other tyre rack available.",
@@ -932,6 +941,12 @@
       "inkRequired": "Please sign",
       "cmdPrint": "Print storage receipt",
       "cmdSign": "Sign storage receipt"
+    },
+    "binOccupancy": {
+      "occupied": "Occupied by {{occupants}}",
+      "confirm": "Use anyway",
+      "suggest": "Next free bin: {{bin}}",
+      "loadFailed": "Could not load bin occupancy."
     },
     "swap": {
       "title": "Wheel swap",

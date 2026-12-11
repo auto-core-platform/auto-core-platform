@@ -7627,6 +7627,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/bin-occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sets stored in a bin and the next free bin of the rack */
+        get: operations["TyreStorageController_binOccupancy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/capped-count": {
         parameters: {
             query?: never;
@@ -18289,6 +18306,7 @@ export interface components {
             completedAt?: string | null;
             postedAt?: string | null;
             cancelledAt?: string | null;
+            cancelReason?: string | null;
             createdAt: string;
             lineCount: number;
             countedLineCount: number;
@@ -18345,6 +18363,10 @@ export interface components {
             effectiveDate: string;
             /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
             movementsSinceEffectiveDate: number;
+        };
+        CancelInventoryCountDto: {
+            /** @description Why the count is cancelled; kept on the count and in the audit trail. */
+            reason: string;
         };
         PlatformTenantOnboardingStepsDto: {
             adminInvited: boolean;
@@ -19363,6 +19385,19 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreBinOccupantDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example TS-000004 */
+            number: string;
+            customerName: string;
+        };
+        TyreBinOccupancyResponseDto: {
+            /** @description Sets with status IN_STORAGE in the same bin of the rack */
+            occupants: components["schemas"]["TyreBinOccupantDto"][];
+            /** @description Next free numbered bin of the rack */
+            suggestedBinLabel: string;
         };
         TyreSetPaginatedResponseDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
@@ -34617,7 +34652,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -35727,6 +35766,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_binOccupancy: {
+        parameters: {
+            query: {
+                binLabel?: string;
+                /** @description Set that is being moved or re-stored; never counts as occupant */
+                excludeSetId?: string;
+                /** @description Rack (storage location) */
+                locationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreBinOccupancyResponseDto"];
                 };
             };
         };

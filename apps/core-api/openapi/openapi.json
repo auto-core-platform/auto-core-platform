@@ -23162,6 +23162,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -24911,6 +24921,58 @@
             }
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/bin-occupancy": {
+      "get": {
+        "operationId": "TyreStorageController_binOccupancy",
+        "parameters": [
+          {
+            "name": "binLabel",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeSetId",
+            "required": false,
+            "in": "query",
+            "description": "Set that is being moved or re-stored; never counts as occupant",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "query",
+            "description": "Rack (storage location)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreBinOccupancyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sets stored in a bin and the next free bin of the rack",
         "tags": [
           "tyre-sets"
         ]
@@ -60900,6 +60962,10 @@
             "type": "string",
             "nullable": true
           },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "type": "string"
           },
@@ -61076,6 +61142,19 @@
           "totalValue",
           "effectiveDate",
           "movementsSinceEffectiveDate"
+        ]
+      },
+      "CancelInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the count is cancelled; kept on the count and in the audit trail."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "PlatformTenantOnboardingStepsDto": {
@@ -64187,6 +64266,47 @@
           "leadWorkingDays",
           "state",
           "items"
+        ]
+      },
+      "TyreBinOccupantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "example": "TS-000004"
+          },
+          "customerName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "customerName"
+        ]
+      },
+      "TyreBinOccupancyResponseDto": {
+        "type": "object",
+        "properties": {
+          "occupants": {
+            "description": "Sets with status IN_STORAGE in the same bin of the rack",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreBinOccupantDto"
+            }
+          },
+          "suggestedBinLabel": {
+            "type": "string",
+            "description": "Next free numbered bin of the rack"
+          }
+        },
+        "required": [
+          "occupants",
+          "suggestedBinLabel"
         ]
       },
       "TyreSetPaginatedResponseDto": {

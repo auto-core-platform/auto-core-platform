@@ -12,6 +12,7 @@ import {
   type EinlagernDraft,
   type EinlagernStep,
 } from './tyre-einlagern-model'
+import { useBinOccupancyGate } from './use-bin-occupancy-gate'
 import { useEinlagernAutofill } from './use-einlagern-flow'
 
 type CustomerWithVehicles = NormalizedCustomer & { vehicles?: components['schemas']['VehicleSummaryDto'][] }
@@ -46,12 +47,12 @@ export function useEinlagernData({ existing, customerId, draft, hydrate }: DataI
 }
 
 /** Phone steps, the required-field gate of a save attempt and the focus jump to the first missing field. */
-export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft, needsConfirm = false) {
+export function useEinlagernSteps(existing: TyreSet | null | undefined, draft: EinlagernDraft, needsConfirm = false, binBlocked = false) {
   const steps = existing ? EINLAGERN_STEPS.filter((id) => id !== 'set') : EINLAGERN_STEPS
   const [step, setStep] = useState<EinlagernStep>(steps[0])
   const [showErrors, setShowErrors] = useState(false)
   const [focusTick, setFocusTick] = useState(0)
-  const invalidStep = firstInvalidStep(draft, Boolean(existing), needsConfirm)
+  const invalidStep = firstInvalidStep(draft, Boolean(existing), needsConfirm, binBlocked)
 
   const goToStep = (next: EinlagernStep) => {
     setStep(next)
@@ -88,4 +89,11 @@ export function useDiscardGuard(touched: boolean, onClose: () => void) {
     requestClose,
     onMeasurementState: (state: { isDirty: boolean }) => setMeasurementDirty(state.isDirty),
   }
+}
+
+/** Bin occupancy gate and step guard together: an occupied bin or a pending check blocks the save. */
+export function useEinlagernGuards(existing: TyreSet | null | undefined, draft: EinlagernDraft, sameSeasonSets: TyreSet[]) {
+  const bin = useBinOccupancyGate({ locationId: draft.locationId, binLabel: draft.binLabel, excludeSetId: existing?.id })
+  const steps = useEinlagernSteps(existing, draft, sameSeasonSets.some((set) => set.status === 'IN_STORAGE'), bin.blocked)
+  return { bin, ...steps }
 }
