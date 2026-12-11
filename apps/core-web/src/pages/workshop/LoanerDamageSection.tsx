@@ -1,6 +1,5 @@
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import { LoanerDamageAddForm } from './LoanerDamageAddForm'
 import { LoanerDamageKnownList, type LoanerDamageConfirm } from './LoanerDamageKnownList'
 import type { LoanerDamageDraft } from './loaner-damage'
@@ -34,23 +33,21 @@ function LoanerDamageDraftList({ drafts, onChange }: { drafts: LoanerDamageDraft
   return (
     <ul className='space-y-2' data-testid='loaner-damage-drafts'>
       {drafts.map((draft) => (
-        <li key={draft.key} className='flex items-center gap-3 rounded-md border border-warning/60 bg-warning/10 p-2 text-sm'>
+        <li key={draft.key} className='flex items-center gap-3 rounded-md border border-border bg-muted/40 p-2 text-sm'>
           {draft.photoDataUrl ? (
             <img src={draft.photoDataUrl} alt={t('loaner.damage.photoAlt')} className='h-14 w-14 rounded object-cover' />
           ) : null}
           <p className='min-w-0 flex-1 break-words'>
             <span className='font-medium'>{t(`loaner.damage.zone.${draft.zone}`)}</span> · {draft.note}
           </p>
-          <Button
+          <button
             type='button'
-            variant='ghost'
-            size='icon'
-            className='h-11 w-11'
+            className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
             aria-label={t('loaner.damage.remove')}
             onClick={() => onChange(drafts.filter((entry) => entry.key !== draft.key))}
           >
             <Trash2 className='h-4 w-4' />
-          </Button>
+          </button>
         </li>
       ))}
     </ul>

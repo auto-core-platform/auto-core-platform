@@ -37,7 +37,7 @@ export function LoanerDamageFollowUpDialog({ vehicleId, count, onClose }: Props)
         <DialogHeader>
           <DialogTitle>{t('loaner.damage.followUpTitle', { count })}</DialogTitle>
         </DialogHeader>
-        <div className='flex flex-col gap-2'>
+        <DialogFooter className='flex-col gap-2 sm:flex-col sm:space-x-0'>
           <Button className='h-11' disabled={update.isPending} onClick={toWorkshop}>
             {t('loaner.damage.followUpWorkshop')}
           </Button>
@@ -51,8 +51,6 @@ export function LoanerDamageFollowUpDialog({ vehicleId, count, onClose }: Props)
           >
             {t('loaner.damage.followUpOrder')}
           </Button>
-        </div>
-        <DialogFooter>
           <Button variant='ghost' className='h-11' onClick={onClose}>
             {t('loaner.damage.followUpLater')}
           </Button>
