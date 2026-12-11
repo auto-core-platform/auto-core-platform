@@ -899,6 +899,7 @@
     "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": "Only catalog parts can be picked.",
     "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": "Order cannot be picked.",
     "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": "{{itemNo}}: {{available}} reserved, {{requested}} needed.",
+    "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": "{{itemNo}}: whole quantities only.",
     "WORKSHOP_PICK_SOURCE_BIN_MISSING": "{{itemNo}}: no source bin.",
     "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": "Source bin unavailable.",
     "WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE": "Source stock unavailable.",

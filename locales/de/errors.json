@@ -899,6 +899,7 @@
     "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": "Nur Katalogteile sind kommissionierbar.",
     "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": "Auftrag nicht kommissionierbar.",
     "WORKSHOP_PICK_QUANTITY_EXCEEDS_RESERVED": "{{itemNo}}: {{available}} reserviert, {{requested}} benötigt.",
+    "WORKSHOP_PICK_QUANTITY_NOT_WHOLE": "{{itemNo}}: nur ganze Mengen.",
     "WORKSHOP_PICK_SOURCE_BIN_MISSING": "{{itemNo}}: kein Quell-Lagerplatz.",
     "WORKSHOP_PICK_SOURCE_LOCATION_UNAVAILABLE": "Quell-Lagerplatz nicht verfügbar.",
     "WORKSHOP_PICK_SOURCE_STOCK_UNAVAILABLE": "Quellbestand nicht verfügbar.",
