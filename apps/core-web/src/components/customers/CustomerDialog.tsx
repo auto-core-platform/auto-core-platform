@@ -276,11 +276,11 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                         </CustomerMoreDetails>
 
                         <CreateCustomFieldsSection
-                                entity="CUSTOMER"
-                                disabled={isEdit}
-                                value={form.getValues('custom_fields')}
-                                onChange={(value) => form.setValue('custom_fields', value)}
-                            />
+                            entity="CUSTOMER"
+                            disabled={isEdit}
+                            value={form.watch('custom_fields')}
+                            onChange={(value) => form.setValue('custom_fields', value)}
+                        />
                     </form>
                 </Form>
                 <p className="text-xs text-muted-foreground">{t('dialog.requiredHint')}</p>

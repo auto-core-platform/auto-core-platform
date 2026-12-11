@@ -361,11 +361,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         </VehicleMoreDetails>
 
                         <CreateCustomFieldsSection
-                                entity="VEHICLE"
-                                disabled={isEdit}
-                                value={form.getValues('custom_fields')}
-                                onChange={(value) => form.setValue('custom_fields', value)}
-                            />
+                            entity="VEHICLE"
+                            disabled={isEdit}
+                            value={form.watch('custom_fields')}
+                            onChange={(value) => form.setValue('custom_fields', value)}
+                        />
 
                         <p className="text-xs text-muted-foreground">{t('vehicles:dialog.requiredNote')}</p>
                     </form>

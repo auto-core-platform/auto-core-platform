@@ -31,7 +31,20 @@ describe('CustomerDialog custom fields', () => {
     fireEvent.change(await screen.findByLabelText('Ansprechpartner'), { target: { value: 'Hr. Huber' } })
     fireEvent.change(screen.getByLabelText(/Nachname/), { target: { value: 'Muster' } })
     fireEvent.click(screen.getByRole('button', { name: /anlegen/i }))
-    await waitFor(() => expect(create).toHaveBeenCalled())
-    expect(create.mock.calls[0][0]).toMatchObject({ custom_fields: { ansprechpartner: 'Hr. Huber' } })
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ custom_fields: { ansprechpartner: 'Hr. Huber' } })),
+    )
+  })
+
+  it('shows the values of a refused create again and keeps them', async () => {
+    const create = vi.fn().mockResolvedValue({ id: 'c1' })
+    vi.mocked(customersApi.useCreateCustomer).mockReturnValue({ mutateAsync: create, isPending: false } as unknown as ReturnType<typeof customersApi.useCreateCustomer>)
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    render(
+      <MemoryRouter>
+        <CustomerDialog open onOpenChange={vi.fn()} initialValues={{ last_name: 'Muster', custom_fields: { ansprechpartner: 'Hr. Huber' } }} />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.getByLabelText('Ansprechpartner')).toHaveValue('Hr. Huber'))
   })
 })

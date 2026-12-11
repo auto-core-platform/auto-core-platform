@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 
 test.describe("Custom fields (AUT-1043)", () => {
@@ -146,64 +146,115 @@ test.describe("Custom fields (AUT-1043)", () => {
     });
   });
 
-  for (const viewport of [{ name: "375", width: 375, height: 800 }, { name: "1280", width: 1280, height: 800 }]) {
-    test(`vehicle create dialog saves the custom field with the vehicle (${viewport.name})`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width: viewport.width, height: viewport.height });
-      await page.addInitScript(() => {
-        window.localStorage.setItem("e2e-custom-fields-enabled", "true");
-      });
-      await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify([
-            {
-              id: "def-key",
-              entity: "VEHICLE",
-              key: "schluesselnummer",
-              label: "Schlüsselnummer",
-              type: "TEXT",
-              options: null,
-              purpose: "Schlüsselverwaltung",
-              personal_data: false,
-              retention_class: "PARENT_OBJECT",
-              archived: false,
-              sort_order: 0,
-              createdAt: "2026-11-24T00:00:00.000Z",
-              updatedAt: "2026-11-24T00:00:00.000Z",
-            },
-          ]),
-        });
-      });
-      let created: Record<string, unknown> | null = null;
-      await page.route(AutoCorePage.apiRouteMatcher("/api/vehicles"), async (route) => {
-        if (route.request().method() === "POST") {
-          created = route.request().postDataJSON();
-          await route.fulfill({
-            status: 201,
-            contentType: "application/json",
-            body: JSON.stringify({ id: "veh-new", ...created }),
-          });
-          return;
-        }
-        await route.fallback();
-      });
+  const CREATE_CASES = [
+    {
+      entity: "VEHICLE",
+      slug: "vehicle",
+      apiPath: "/api/vehicles",
+      url: "/vehicles?action=vehicle.create",
+      key: "schluesselnummer",
+      label: "Schlüsselnummer",
+      value: "K-4711",
+      submit: "Fahrzeug anlegen",
+      fill: async (dialog: Locator) => {
+        await dialog.getByLabel("Marke").fill("VW");
+        await dialog.getByLabel("Modell").fill("Golf");
+        await dialog.getByLabel("Baujahr").fill("2021");
+      },
+    },
+    {
+      entity: "CUSTOMER",
+      slug: "customer",
+      apiPath: "/api/customers",
+      url: "/customers?action=customer.create",
+      key: "ansprechpartner",
+      label: "Ansprechpartner",
+      value: "Hr. Huber",
+      submit: "Kunde anlegen",
+      fill: async (dialog: Locator) => {
+        await dialog.getByLabel("Nachname").fill("Muster");
+      },
+    },
+  ] as const;
 
-      await page.goto("/vehicles?action=vehicle.create");
-      const dialog = page.getByRole("dialog");
-      const section = dialog.getByTestId("custom-fields-create-vehicle");
-      await expect(section).toBeVisible();
-      await dialog.getByLabel("Marke").fill("VW");
-      await dialog.getByLabel("Modell").fill("Golf");
-      await dialog.getByLabel("Baujahr").fill("2021");
-      await section.getByLabel("Schlüsselnummer").fill("K-4711");
-      await section.scrollIntoViewIfNeeded();
-      await testInfo.attach(`custom-fields-vehicle-create-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
+  for (const entityCase of CREATE_CASES) {
+    for (const viewport of [{ name: "375", width: 375, height: 800 }, { name: "1280", width: 1280, height: 800 }]) {
+      test(`${entityCase.slug} create dialog saves the custom field with the record (${viewport.name})`, async ({ page }, testInfo) => {
+        const problems: string[] = [];
+        // Ambient endpoints (sites, saved views, ...) have no backend in this suite; the guard covers the create flow itself.
+        const inFlow = (url: string) => url.includes(entityCase.apiPath) || url.includes("/api/custom-fields/");
+        page.on("console", (message) => {
+          if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) problems.push(`console: ${message.text()}`);
+        });
+        page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
+        page.on("requestfailed", (request) => {
+          if (inFlow(request.url())) problems.push(`requestfailed: ${request.url()}`);
+        });
+        page.on("response", (response) => {
+          if (response.status() >= 400 && inFlow(response.url())) problems.push(`http ${response.status()}: ${response.url()}`);
+        });
+
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.addInitScript(() => {
+          window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+        });
+        await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify([
+              {
+                id: "def-create",
+                entity: entityCase.entity,
+                key: entityCase.key,
+                label: entityCase.label,
+                type: "TEXT",
+                options: null,
+                purpose: "Anlage",
+                personal_data: false,
+                retention_class: "PARENT_OBJECT",
+                archived: false,
+                sort_order: 0,
+                createdAt: "2026-11-24T00:00:00.000Z",
+                updatedAt: "2026-11-24T00:00:00.000Z",
+              },
+            ]),
+          });
+        });
+        let created: Record<string, unknown> | null = null;
+        await page.route(AutoCorePage.apiRouteMatcher(entityCase.apiPath), async (route) => {
+          if (route.request().method() === "POST") {
+            created = route.request().postDataJSON();
+            await route.fulfill({
+              status: 201,
+              contentType: "application/json",
+              body: JSON.stringify({ id: "rec-new", ...created }),
+            });
+            return;
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 50 } }),
+          });
+        });
+
+        await page.goto(entityCase.url);
+        const dialog = page.getByRole("dialog");
+        const section = dialog.getByTestId(`custom-fields-create-${entityCase.slug}`);
+        await expect(section).toBeVisible();
+        await entityCase.fill(dialog);
+        await section.getByLabel(entityCase.label).fill(entityCase.value);
+        await section.scrollIntoViewIfNeeded();
+        await testInfo.attach(`custom-fields-${entityCase.slug}-create-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+        await dialog.getByRole("button", { name: entityCase.submit }).click();
+        await expect.poll(() => created?.custom_fields).toEqual({ [entityCase.key]: entityCase.value });
+        await expect(dialog).toBeHidden();
+        expect(problems).toEqual([]);
       });
-      await dialog.getByRole("button", { name: "Fahrzeug anlegen" }).click();
-      await expect.poll(() => created?.custom_fields).toEqual({ schluesselnummer: "K-4711" });
-    });
+    }
   }
 });

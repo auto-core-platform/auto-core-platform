@@ -106,11 +106,30 @@ function CreateField({
   )
 }
 
+/** Typed payload of the raw entries: empty fields are left out, `undefined` when nothing is set. */
+function toPayload(active: CustomFieldDefinition[], raw: CustomFieldValues): CustomFieldValues | undefined {
+  const typed: CustomFieldValues = {}
+  for (const d of active) {
+    const current = raw[d.key]
+    const out = typeof current === 'string' ? toTypedValue(d, current) : current
+    if (out !== undefined) typed[d.key] = out
+  }
+  return Object.keys(typed).length > 0 ? typed : undefined
+}
+
 function CreateCustomFieldsContent({ entity, value, onChange }: SectionProps) {
   const { t } = useTranslation('common')
   const { data: definitions = [] } = useCustomFieldDefinitions(entity, { enabled: true })
   const [raw, setRaw] = useState<CustomFieldValues>(() => ({ ...value }))
+  const [seen, setSeen] = useState(value)
   const active = definitions.filter((def) => !def.archived)
+
+  // The form owns the values: when it changes them from outside (a refused create reopened with its draft),
+  // the inputs follow; our own edits come back equal and are left alone.
+  if (value !== seen) {
+    setSeen(value)
+    if (JSON.stringify(value ?? null) !== JSON.stringify(toPayload(active, raw) ?? null)) setRaw({ ...value })
+  }
   if (active.length === 0) return null
 
   const update = (def: CustomFieldDefinition, next: unknown) => {
@@ -118,13 +137,7 @@ function CreateCustomFieldsContent({ entity, value, onChange }: SectionProps) {
     if (next === undefined || next === '') delete nextRaw[def.key]
     else nextRaw[def.key] = next
     setRaw(nextRaw)
-    const typed: CustomFieldValues = {}
-    for (const d of active) {
-      const current = nextRaw[d.key]
-      const out = typeof current === 'string' ? toTypedValue(d, current) : current
-      if (out !== undefined) typed[d.key] = out
-    }
-    onChange(Object.keys(typed).length > 0 ? typed : undefined)
+    onChange(toPayload(active, nextRaw))
   }
 
   return (
