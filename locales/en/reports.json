@@ -76,7 +76,7 @@
         "stockedSince": "In stock since",
         "daysSinceIssue": "Days since issue"
       },
-      "hint": "Turnover = issued cost ÷ average stock value in the period.",
+      "formula": "Turnover = issued cost ÷ average stock value in the period.",
       "hintLabel": "Explanation: parts turnover",
       "slowMoversEmpty": "No matching parts in stock."
     },

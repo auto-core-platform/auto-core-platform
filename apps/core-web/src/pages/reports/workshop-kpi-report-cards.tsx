@@ -308,7 +308,7 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
         <div className="flex items-center gap-1">
           <CardTitle>{t('workshopKpi.partsTurnover.title')}</CardTitle>
           <InfoHint label={t('workshopKpi.partsTurnover.hintLabel')} data-testid="kpi-hint-turnover">
-            {t('workshopKpi.partsTurnover.hint')}
+            {t('workshopKpi.partsTurnover.formula')}
           </InfoHint>
         </div>
       </CardHeader>

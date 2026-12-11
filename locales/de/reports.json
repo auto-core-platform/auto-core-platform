@@ -76,7 +76,7 @@
         "stockedSince": "Am Lager seit",
         "daysSinceIssue": "Tage seit Abgang"
       },
-      "hint": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
+      "formula": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
       "hintLabel": "Erklärung: Lagerumschlag",
       "slowMoversEmpty": "Keine passenden Teile im Bestand."
     },
