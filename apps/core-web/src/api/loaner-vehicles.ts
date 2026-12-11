@@ -294,7 +294,7 @@ function fetchLoanerBookingList(path: 'overdue' | 'not-picked-up', errorMessage:
   )
 }
 
-function invalidateLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
+export function invalidateLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
   queryClient.invalidateQueries({ queryKey: loanerKeys.all })
   queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
 }
@@ -342,10 +342,7 @@ export function useHandOverLoanerBooking() {
         },
       );
     },
-    onSuccess: (booking) => {
-      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
-      queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
-    },
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
 }
 
@@ -369,10 +366,7 @@ export function useReturnLoanerBooking() {
         },
       );
     },
-    onSuccess: (booking) => {
-      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
-      queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
-    },
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
 }
 

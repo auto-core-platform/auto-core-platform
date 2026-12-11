@@ -1621,7 +1621,6 @@
     "overdueCall": "Anrufen: {{phone}}",
     "overdueDue": "Fällig war: {{date}}",
     "overdueNoPhone": "Keine Telefonnummer",
-    "overdueNote": "Notiz: {{note}}",
     "overdueOrderLink": "Auftrag öffnen",
     "notPickedUpTitle": "Nicht abgeholt",
     "notPickedUpSince": "{{customer}} · seit {{date}}",
@@ -1654,6 +1653,20 @@
     "noOpenOrders": "Keine offenen Werkstattaufträge für diesen Kunden.",
     "plannedFrom": "Geplant von",
     "plannedTo": "Geplant bis",
+    "edit": "Bearbeiten",
+    "editBookingTitle": "Buchung bearbeiten",
+    "note": {
+      "label": "Notiz",
+      "field": "Notiz (optional)",
+      "placeholder": "z. B. Kindersitz gewünscht",
+      "more": "mehr",
+      "less": "weniger"
+    },
+    "bookingForm": {
+      "invalidRange": "Ende muss nach dem Start liegen",
+      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})",
+      "conflictPeriod": "Der Wagen ist von {{from}} bis {{to}} bereits gebucht"
+    },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
       "quick": "Schnellwahl",
@@ -1683,6 +1696,7 @@
       "saveFailed": "Speichern fehlgeschlagen",
       "selectVehicleFirst": "Bitte zuerst ein Ersatzfahrzeug auswählen",
       "customerRequired": "Kunde ist erforderlich",
+      "bookingUpdated": "Buchung geändert",
       "bookingCreated": "Buchung angelegt",
       "bookingFailed": "Buchung fehlgeschlagen",
       "handOverSuccess": "Übergabe protokolliert",
@@ -1731,8 +1745,7 @@
       "newReturn": "Neues Rückgabedatum",
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
-      "invalidDate": "Rückgabe muss nach dem Start liegen",
-      "conflict": "Überschneidung mit {{customer}} ({{from}} – {{to}})"
+      "invalidDate": "Rückgabe muss nach dem Start liegen"
     },
     "handoverSummary": {
       "title": "Bei Ausgabe",
@@ -2497,6 +2510,7 @@
     "bookingRequestReschedule": "Buchungsanfrage mit anderem Termin annehmen",
     "bookingRequestReject": "Buchungsanfrage ablehnen",
     "bookingRequestOption": "{{request}}",
+    "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen"
   },
