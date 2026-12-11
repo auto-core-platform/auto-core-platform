@@ -10,7 +10,7 @@ import { DE_SHELL } from './helpers/de-shell';
 
 const LAPTOP = { width: 1366, height: 768 };
 const MOBILE = { width: 390, height: 844 };
-const ADMIN_ENTRY_COUNT = 32;
+const ADMIN_ENTRY_COUNT = 33;
 const GROUP_LABELS = ['Übersicht', 'Verkauf', 'Werkstatt', 'Fahrzeuge', 'Lager & Einkauf', 'Finanzen', 'Verwaltung'];
 
 function mainNavigation(page: Page) {
